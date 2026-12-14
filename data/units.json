@@ -1,0 +1,13 @@
+{
+	"_comment": "Units and commanders. All entries are placeholders until the creative lead's beings replace them. move = action points per month. symbol = letter on the placeholder token until assets/units/<id>.png exists.",
+	"units": [
+		{ "id": "dawn_herald", "name": "Dawn Herald (placeholder)", "commander": true, "symbol": "H",
+		  "hp": 14, "strength": 5, "morale": 10, "magic_resistance": 6, "armor": 2, "move": 3, "tags": ["human"] },
+		{ "id": "dawn_spearman", "name": "Dawn Spearman (placeholder)", "commander": false, "symbol": "s",
+		  "hp": 8, "strength": 4, "morale": 6, "magic_resistance": 4, "armor": 1, "move": 3, "tags": ["human"] },
+		{ "id": "dusk_seer", "name": "Dusk Seer (placeholder)", "commander": true, "symbol": "S",
+		  "hp": 10, "strength": 3, "morale": 9, "magic_resistance": 9, "armor": 0, "move": 3, "tags": ["human", "mage"] },
+		{ "id": "dusk_shade", "name": "Dusk Shade (placeholder)", "commander": false, "symbol": "d",
+		  "hp": 6, "strength": 3, "morale": 99, "magic_resistance": 7, "armor": 0, "move": 4, "tags": ["spirit", "mindless"] }
+	]
+}
