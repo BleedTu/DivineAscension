@@ -1,0 +1,82 @@
+class_name RecruitCommand
+extends Command
+## Recruits one group of a unit at a site the player holds. Each site has a few recruitment slots a month.
+## Troops join the player's army on the site at once; a recruited commander leads a new army there, which
+## cannot move until next month.
+
+const TYPE: String = "recruit"
+
+var site_id: int = 0
+var unit_id: String = ""
+
+
+static func create(player_id: int, site: int, unit: String) -> RecruitCommand:
+	var command: RecruitCommand = RecruitCommand.new()
+	command.player = player_id
+	command.site_id = site
+	command.unit_id = unit
+	return command
+
+
+func type_name() -> String:
+	return TYPE
+
+
+func validate(content: ContentDB, state: GameState) -> CommandResult:
+	var site: SiteState = state.get_site(site_id)
+	if site == null or site.owner != player:
+		return CommandResult.refused("You do not hold that site.")
+	var site_def: SiteDef = content.get_site(site.def_id)
+	if site_def == null or not site_def.recruit:
+		return CommandResult.refused("Nobody can be recruited here.")
+	if site.slots_left(site_def.recruit_slots, state.turn) <= 0:
+		return CommandResult.refused("This site has recruited all it can this month.")
+	var faction: FactionDef = content.get_faction(state.players[player].faction_id)
+	var unit: UnitDef = content.get_unit(unit_id)
+	if unit == null or faction == null or not faction.recruits.has(unit_id):
+		return CommandResult.refused("Your faction cannot recruit that.")
+	if not Economy.can_afford(state.players[player], unit.cost):
+		return CommandResult.refused("Not enough resources (%s)." % Economy.describe(unit.cost))
+	if not unit.commander and army_here(state, site, player) == null:
+		return CommandResult.refused("Troops need a commander on the site to lead them.")
+	return CommandResult.accepted()
+
+
+func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
+	var site: SiteState = state.get_site(site_id)
+	var unit: UnitDef = content.get_unit(unit_id)
+	Economy.pay(state.players[player], unit.cost)
+	site.recruited_count = (site.recruited_count if site.recruited_turn == state.turn else 0) + 1
+	site.recruited_turn = state.turn
+	var army: ArmyState
+	if unit.commander:
+		army = ArmyState.new()
+		army.id = state.new_id()
+		army.owner = player
+		army.pos = site.pos.duplicate_pos()
+		var leader: UnitState = UnitState.create(state.new_id(), unit)
+		army.units.append(leader)
+		army.leader_id = leader.id
+		army.ap = 0
+		state.armies[army.id] = army
+	else:
+		army = army_here(state, site, player)
+		for _i: int in unit.recruit_count:
+			army.units.append(UnitState.create(state.new_id(), unit))
+	return [GameEvent.make(GameEvent.RECRUITED, {"player": player, "site": site_id, "unit": unit_id, "count": unit.recruit_count, "army": army.id})]
+
+
+## The player's first army on the site, or null.
+static func army_here(state: GameState, site: SiteState, player_id: int) -> ArmyState:
+	for army: ArmyState in state.armies_at(site.pos):
+		if army.owner == player_id:
+			return army
+	return null
+
+
+func _fields() -> Dictionary:
+	return {"site": site_id, "unit": unit_id}
+
+
+static func from_fields(data: Dictionary) -> RecruitCommand:
+	return RecruitCommand.create(DictRead.get_int(data, "player"), DictRead.get_int(data, "site"), DictRead.get_string(data, "unit"))

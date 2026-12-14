@@ -1,6 +1,7 @@
 class_name ArmyState
 extends RefCounted
 ## A commander and the troops travelling with it. Armies are the only things that move on the map.
+## Neutral armies (owner [constant GameState.NEUTRAL]) have no commander and stay where they are.
 
 var id: int = 0
 ## Player id of the owner.
@@ -8,11 +9,17 @@ var owner: int = 0
 var pos: WorldPos = WorldPos.new()
 ## The leading commander first, then the troops.
 var units: Array[UnitState] = []
+## Unit id of the commander leading the army; 0 for neutral armies. If it dies, the army scatters.
+var leader_id: int = 0
 ## Action points left this month.
 var ap: int = 0
 
 
+## The leading commander, or (for neutral armies) the first unit; null when empty.
 func commander() -> UnitState:
+	for unit: UnitState in units:
+		if unit.id == leader_id:
+			return unit
 	return null if units.is_empty() else units[0]
 
 
@@ -30,7 +37,7 @@ func to_dict() -> Dictionary:
 	var unit_list: Array[Dictionary] = []
 	for unit: UnitState in units:
 		unit_list.append(unit.to_dict())
-	return {"id": id, "owner": owner, "pos": pos.to_dict(), "ap": ap, "units": unit_list}
+	return {"id": id, "owner": owner, "pos": pos.to_dict(), "ap": ap, "leader": leader_id, "units": unit_list}
 
 
 static func from_dict(data: Dictionary) -> ArmyState:
@@ -39,6 +46,7 @@ static func from_dict(data: Dictionary) -> ArmyState:
 	army.owner = DictRead.get_int(data, "owner")
 	army.pos = WorldPos.from_dict(DictRead.get_dict(data, "pos"))
 	army.ap = DictRead.get_int(data, "ap")
+	army.leader_id = DictRead.get_int(data, "leader")
 	for entry: Dictionary in DictRead.get_dict_array(data, "units"):
 		army.units.append(UnitState.from_dict(entry))
 	return army

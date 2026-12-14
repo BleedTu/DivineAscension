@@ -1,21 +1,23 @@
 {
-	"_comment": "Playable factions. Both are placeholders until the creative lead's faction designs replace them.",
+	"_comment": "Playable factions. Both are placeholders until the creative lead's faction designs replace them. recruits = units this faction can recruit at its citadels (commanders included).",
 	"factions": [
 		{
 			"id": "dawn_covenant",
 			"name": "Dawn Covenant (placeholder)",
 			"color": "#e8c66a",
 			"commander": "dawn_herald",
-			"start_units": [ { "unit": "dawn_spearman", "count": 6 } ],
-			"start_resources": { "gold": 100, "iron": 10 }
+			"start_units": [ { "unit": "dawn_spearman", "count": 6 }, { "unit": "dawn_archer", "count": 2 } ],
+			"start_resources": { "gold": 100, "iron": 10 },
+			"recruits": ["dawn_spearman", "dawn_archer", "dawn_herald"]
 		},
 		{
 			"id": "dusk_conclave",
 			"name": "Dusk Conclave (placeholder)",
 			"color": "#9a6bd6",
 			"commander": "dusk_seer",
-			"start_units": [ { "unit": "dusk_shade", "count": 5 } ],
-			"start_resources": { "gold": 80, "iron": 0 }
+			"start_units": [ { "unit": "dusk_shade", "count": 6 }, { "unit": "dusk_slinger", "count": 2 } ],
+			"start_resources": { "gold": 100, "iron": 0 },
+			"recruits": ["dusk_shade", "dusk_slinger", "dusk_seer"]
 		}
 	]
 }

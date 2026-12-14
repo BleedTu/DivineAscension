@@ -42,3 +42,31 @@ func test_right_click_style_deselect() -> void:
 	assert_eq(view.selected_army, -1)
 	view.select_next_army()
 	assert_ne(view.selected_army, -1, "Tab selects an army again")
+
+
+func test_clicking_a_guarded_site_in_range_attacks_it() -> void:
+	var army: ArmyState = Game.core.state.get_army(view.selected_army)
+	for _month: int in 12:
+		var reach: Pathfinder.Reach = Game.core.reach_of(army.id)
+		var targets: Array[Vector2i] = []
+		targets.assign(reach.attack_from.keys())
+		if not targets.is_empty():
+			targets.sort()
+			var before: int = Game.core.command_log.size()
+			view._click(targets[0])
+			assert_eq(Game.core.command_log.size(), before + 1, "the click sent a command")
+			var move: MoveCommand = Game.core.command_log[before] as MoveCommand
+			assert_not_null(move)
+			assert_eq(move.target.cell, targets[0])
+			return
+		# Walk toward the nearest guard: the bot's choice of path is good enough here.
+		ConquestBot.play_turn(Game.core, Game.core.state.current().id)
+		ConquestBot.run_ai_turns(Game.core)
+		army = Game.core.state.armies_of(0)[0]
+		view.select_army(army.id)
+	fail_test("no attack came into range")
+
+
+func test_owner_colors_are_grey_for_neutrals() -> void:
+	assert_eq(MapView.owner_color(GameState.NEUTRAL), MapView.NEUTRAL_COLOR)
+	assert_ne(MapView.owner_color(0), MapView.NEUTRAL_COLOR)

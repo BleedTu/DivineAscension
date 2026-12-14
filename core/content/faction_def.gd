@@ -11,6 +11,8 @@ var commander: String = ""
 ## Starting troops as unit id -> count, in file order.
 var start_units: Dictionary[String, int] = {}
 var start_resources: Dictionary[String, int] = {}
+## Units this faction can recruit at its sites (commanders included).
+var recruits: PackedStringArray = PackedStringArray()
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef:
@@ -25,6 +27,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 	for key: Variant in resources.keys():
 		var resource_id: String = str(key)
 		def.start_resources[resource_id] = DictRead.get_int(resources, resource_id)
+	def.recruits = DictRead.get_string_array(data, "recruits")
 	if def.id.is_empty():
 		errors.append("faction entry without an id")
 	if def.commander.is_empty():

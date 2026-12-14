@@ -1,0 +1,123 @@
+class_name ConquestRules
+extends RefCounted
+## What happens when an army arrives somewhere: battles with whoever holds the tile, then capturing the site.
+##
+## Rules after a battle:
+## - Dead units are removed from their armies.
+## - The beaten defenders are wiped out: their survivors scatter.
+## - A beaten attacker keeps its survivors (routed ones included) on the tile it attacked from.
+## - A player army whose commander died scatters, win or lose. Neutral armies need no commander.
+## - Capturing a lair clears it: its owner-to-be gets the bounty and the lair becomes its cleared site.
+
+
+## Fights the armies at [param target] with [param army] (already standing next to it). Returns the events;
+## when the attacker wins, it has moved onto the tile and taken any site there.
+static func attack(content: ContentDB, state: GameState, army: ArmyState, target: WorldPos) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	var defenders: Array[ArmyState] = hostile_armies_at(state, target, army.owner)
+	var report: Battle.Report = Battle.fight(content, state.rng, [army], defenders)
+	var data: Dictionary = report.to_dict()
+	data["pos"] = target.to_dict()
+	data["attacker"] = army.id
+	events.append(GameEvent.make(GameEvent.BATTLE, data))
+	_remove_dead(state, report)
+	if report.winner == Battle.ATTACKER:
+		for defender: ArmyState in defenders:
+			events.append(_destroy(state, defender, "defeated"))
+	else:
+		for defender: ArmyState in defenders:
+			if state.get_army(defender.id) != null and _lost_commander(defender):
+				events.append(_destroy(state, defender, "leaderless"))
+	if _lost_commander(army):
+		events.append(_destroy(state, army, "leaderless"))
+		return events
+	if report.winner == Battle.ATTACKER:
+		var from: WorldPos = army.pos.duplicate_pos()
+		army.pos = target.duplicate_pos()
+		events.append(GameEvent.make(GameEvent.ARMY_MOVED, {"army": army.id, "from": from.to_dict(), "to": target.to_dict(), "path": [[target.cell.x, target.cell.y]]}))
+		events.append_array(enter(content, state, army))
+	return events
+
+
+## Takes the site under [param army], if any and not already its owner's. Clears lairs.
+static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	if army.owner < 0:
+		return events
+	var site: SiteState = state.site_at(army.pos)
+	if site == null or site.owner == army.owner:
+		return events
+	var def: SiteDef = content.get_site(site.def_id)
+	var previous: int = site.owner
+	if def != null and def.is_lair:
+		var player: PlayerState = state.players[army.owner]
+		Economy.add(player, def.bounty)
+		events.append(GameEvent.make(GameEvent.LAIR_CLEARED, {"site": site.id, "player": army.owner, "bounty": def.bounty.duplicate()}))
+		if def.cleared_into.is_empty():
+			state.sites.erase(site.id)
+			return events
+		site.def_id = def.cleared_into
+		site.lair_age = 0
+	site.owner = army.owner
+	events.append(GameEvent.make(GameEvent.SITE_CAPTURED, {"site": site.id, "player": army.owner, "from": previous}))
+	if wild_left(content, state, army.pos.world) == 0 and _was_wild(previous, def):
+		events.append(GameEvent.make(GameEvent.WORLD_TAMED, {"world": army.pos.world, "player": army.owner}))
+	return events
+
+
+## Armies on [param pos] that are hostile to [param owner] (everyone not owned by them, neutrals included).
+static func hostile_armies_at(state: GameState, pos: WorldPos, owner: int) -> Array[ArmyState]:
+	var found: Array[ArmyState] = []
+	for army: ArmyState in state.armies_at(pos):
+		if army.owner != owner:
+			found.append(army)
+	return found
+
+
+## Neutral armies plus lairs still standing on a world. Zero means the world is tamed.
+static func wild_left(content: ContentDB, state: GameState, world: int) -> int:
+	var total: int = 0
+	for army_id: int in state.army_ids_sorted():
+		var army: ArmyState = state.armies[army_id]
+		if army.owner == GameState.NEUTRAL and army.pos.world == world:
+			total += 1
+	for site_id: int in state.site_ids_sorted():
+		var site: SiteState = state.sites[site_id]
+		var def: SiteDef = content.get_site(site.def_id)
+		if site.pos.world == world and def != null and def.is_lair:
+			total += 1
+	return total
+
+
+static func _was_wild(previous_owner: int, def: SiteDef) -> bool:
+	return previous_owner < 0 or (def != null and def.is_lair)
+
+
+static func _remove_dead(state: GameState, report: Battle.Report) -> void:
+	var dead: Dictionary[int, bool] = {}
+	for unit_id: int in report.dead:
+		dead[unit_id] = true
+	for army_id: int in state.army_ids_sorted():
+		var army: ArmyState = state.armies[army_id]
+		var survivors: Array[UnitState] = []
+		for unit: UnitState in army.units:
+			if not dead.has(unit.id):
+				survivors.append(unit)
+		army.units = survivors
+
+
+## A player army is lost when its leading commander is gone; neutral armies only when nobody is left.
+static func _lost_commander(army: ArmyState) -> bool:
+	if army.units.is_empty():
+		return true
+	if army.owner == GameState.NEUTRAL:
+		return false
+	for unit: UnitState in army.units:
+		if unit.id == army.leader_id:
+			return false
+	return true
+
+
+static func _destroy(state: GameState, army: ArmyState, reason: String) -> GameEvent:
+	state.remove_army(army.id)
+	return GameEvent.make(GameEvent.ARMY_DESTROYED, {"army": army.id, "owner": army.owner, "reason": reason, "pos": army.pos.to_dict()})

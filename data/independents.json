@@ -1,0 +1,13 @@
+{
+	"_comment": "Independent (neutral) groups guarding sites. count = [min, max] rolled when the map is made. Placeholders until the creative lead's neutral powers replace them.",
+	"groups": [
+		{ "id": "village_militia", "name": "Village militia",
+		  "units": [ { "unit": "militia", "count": [3, 6] } ] },
+		{ "id": "town_guard", "name": "Town guard",
+		  "units": [ { "unit": "militia", "count": [5, 8] }, { "unit": "guard_archer", "count": [2, 4] } ] },
+		{ "id": "mine_bandits", "name": "Bandits",
+		  "units": [ { "unit": "bandit", "count": [3, 6] } ] },
+		{ "id": "beast_lair", "name": "Beasts",
+		  "units": [ { "unit": "wolf", "count": [3, 5] }, { "unit": "brute", "count": [0, 1] } ] }
+	]
+}

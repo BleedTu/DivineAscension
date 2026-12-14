@@ -4,7 +4,7 @@ A 2D turn-based fantasy strategy game. The Creator God has vanished, and every f
 
 - Research and roadmap: [Core systems research & engine feasibility](https://claude.ai/artifact/GFYwNhh9mgfCx5Q4LEPJUc)
 - Engine: Godot 4.7 (Compatibility renderer), typed GDScript
-- Current phase: **Phase 0 · Foundation** (gate: save, load, replay)
+- Current phase: **Phase 1 · Core loop** (gate: tame one world). Phase 0 (save, load, replay) is done.
 
 ## Running
 
@@ -14,11 +14,13 @@ Open the folder in Godot 4.7 and press Play, or from Git Bash:
 GODOT=/c/Users/Anwender/Desktop/Godot_v4.7.2-stable_win64.exe
 "$GODOT" --path .                       # play
 "$GODOT" --path . -- --seed=4242        # play a specific map
+"$GODOT" --path . -- --seed=4242 --demo-battle   # bot plays until the first battle, then shows its replay
+"$GODOT" --headless --path . -s res://tools/tame_sim.gd -- --seeds=5 --months=80   # balance: months for the bot to tame a world
 GODOT=$GODOT tools/run_tests.sh         # all tests, headless
 GODOT=$GODOT tools/lint.sh              # fail on any GDScript warning
 ```
 
-Controls: left click selects an army or moves it to a highlighted tile; right click deselects; Tab picks the next army; Enter ends the turn; WASD, arrow keys or middle-drag pan; mouse wheel zooms; F5 saves; F9 loads.
+Controls: left click selects an army, moves it to a highlighted tile, or attacks a tile outlined in red (the path turns red and shows crossed swords); clicking your own citadel opens its recruit panel; right click deselects; Tab picks the next army; Enter ends the turn; in a battle replay Space skips and Esc closes; WASD, arrow keys or middle-drag pan; mouse wheel zooms; F5 saves; F9 loads.
 
 ## Architecture: own core + Godot
 
@@ -26,8 +28,8 @@ Controls: left click selects an army or moves it to a highlighted tile; right cl
 | --- | --- | --- |
 | `data/` | Content as JSON: terrain, worlds, units, factions, rules. The creative lead edits these. | No |
 | `core/` | The rules engine: game state, commands, map generation, pathfinding, turns, saving. Plain classes. | **No** |
-| `ai/` | AI players. They use `GameCore` exactly like a human. | **No** |
-| `game/` | Godot side: the `Game` autoload, map view, camera, HUD, placeholder art. | Yes |
+| `ai/` | AI players. They use `GameCore` exactly like a human. `ConquestBot` recruits, picks beatable targets and attacks. | **No** |
+| `game/` | Godot side: the `Game` autoload, map view, camera, HUD, battle replay, placeholder art. | Yes |
 | `tests/` | GUT tests, run headless. | Test only |
 
 The rules that hold it together (`tests/unit/test_architecture.gd` checks the first two):
@@ -48,11 +50,23 @@ The rules that hold it together (`tests/unit/test_architecture.gd` checks the fi
 
 Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds one `WorldMap` per world, and the turn resolver processes all of them each month. Phase 0 generates one world; gates between worlds arrive in Phase 2.
 
+## The core loop (Phase 1)
+
+- **Sites** (`data/sites.json`): citadels recruit and pay income; villages, towns and mines pay income; lairs grow beasts every few months and pay a bounty when cleared, then turn into ruins. Unclaimed sites start with an independent guard (`data/independents.json`).
+- **Months:** at the start of each month every owner collects income, wounded units heal, and lairs grow.
+- **Recruiting:** a citadel recruits a few groups a month. Troops join a commander standing on the site; a recruited commander starts a new army that moves next month.
+- **Battles** (`core/rules/battle.gd`) are resolved instantly by the core and recorded as a log. Back-rank shooters fire at anyone; everyone else fights the enemy front line. Sides that lose half their units start to flee, except fearless units (morale 99). The defender holds after 20 rounds. A player army whose commander dies scatters.
+- **Battle replay** (`game/battle/battle_replay.gd`) only plays the log back, so it can never disagree with the result.
+- **Taming a world:** when no independent guards or lairs are left on a world, the player gets a `world_tamed` event. `tests/unit/ai/test_tame_gate.gd` checks that the bot can do this with every faction.
+
 ## Adding content
 
 - **A unit or commander:** add an entry to `data/units.json`.
 - **A faction:** add it to `data/factions.json`, naming its commander and starting troops.
 - **Terrain:** add it to `data/terrain.json` and use it in a world's bands in `data/worlds.json`.
+- **A site:** add it to `data/sites.json`, then list it in a world's `sites` in `data/worlds.json` with a count and allowed terrain.
+- **An independent group:** add it to `data/independents.json` (units with count ranges) and name it as a site's `guard`.
+- **Unit stats used in battle:** rank (front/back), attack, defense, strength, armor, morale, weapons (damage range, ranged or not), cost and recruit_count.
 
 Broken references (a faction naming a unit that doesn't exist, for example) are reported at startup and fail `test_content_db.gd`.
 
@@ -62,8 +76,9 @@ Art is found by content id. Drop a PNG at the matching path and it replaces the 
 
 - `assets/terrain/<terrain id>.png`, e.g. `assets/terrain/forest.png` (drawn at 32×32)
 - `assets/units/<unit id>.png`, e.g. `assets/units/dawn_herald.png` (the army's commander, drawn at 26×26)
+- `assets/sites/<site id>.png`, e.g. `assets/sites/citadel.png` (drawn at 28×28 under the armies)
 
-Until then, terrain is a coloured tile with a small mark, and armies are lettered tokens in the faction colour.
+Until then, terrain is a coloured tile with a small mark, sites are lettered plaques with an owner-coloured border, and armies are lettered tokens in the faction colour (grey for independents).
 
 ## Commits
 
