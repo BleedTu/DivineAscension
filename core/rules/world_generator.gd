@@ -1,0 +1,124 @@
+class_name WorldGenerator
+extends RefCounted
+## Builds a random world map from a [WorldDef] and picks starting tiles for the players.
+##
+## Responsible for: terrain from two noise layers (elevation and moisture) read through the def's bands, and
+## spread-out starting tiles on the largest connected land area. Uses only the [GameRng] it is given, so the
+## same seed always gives the same map.
+
+## How many times a map is rerolled when its largest land area is too small.
+const MAX_ATTEMPTS: int = 12
+
+## A generated map and the starting tile of each player, in seat order.
+class Result:
+	var map: WorldMap
+	var starts: Array[Vector2i] = []
+
+
+static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_count: int) -> Result:
+	var result: Result = Result.new()
+	for attempt: int in MAX_ATTEMPTS:
+		var map: WorldMap = _make_terrain(def, rng)
+		var land: Array[Vector2i] = _largest_area(content, map)
+		var enough_land: bool = land.size() >= int(def.min_land_share * map.width * map.height)
+		if enough_land or attempt == MAX_ATTEMPTS - 1:
+			result.map = map
+			result.starts = _pick_starts(map, land, def.start_terrain, start_count, rng)
+			break
+	return result
+
+
+static func _make_terrain(def: WorldDef, rng: GameRng) -> WorldMap:
+	var map: WorldMap = WorldMap.create(def.id, def.width, def.height, def.elevation_bands[0].terrain)
+	var elevation: FastNoiseLite = _noise(rng, def.noise_frequency)
+	var moisture: FastNoiseLite = _noise(rng, def.noise_frequency * 1.3)
+	for y: int in def.height:
+		for x: int in def.width:
+			var height_value: float = (elevation.get_noise_2d(x, y) + 1.0) * 0.5
+			if def.edge_sea:
+				# 0 in the middle of the map, 1 at the border: push the border down into the sea band.
+				var edge: float = maxf(absf(x / (def.width - 1.0) * 2.0 - 1.0), absf(y / (def.height - 1.0) * 2.0 - 1.0))
+				height_value *= 1.0 - pow(edge, 6.0)
+			var terrain_id: String = _band_terrain(def.elevation_bands, height_value)
+			if terrain_id == WorldDef.LOWLAND:
+				terrain_id = _band_terrain(def.lowland_bands, (moisture.get_noise_2d(x, y) + 1.0) * 0.5)
+			map.set_terrain(Vector2i(x, y), terrain_id)
+	return map
+
+
+static func _noise(rng: GameRng, frequency: float) -> FastNoiseLite:
+	var noise: FastNoiseLite = FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.seed = rng.next_seed()
+	noise.frequency = frequency
+	noise.fractal_octaves = 3
+	return noise
+
+
+static func _band_terrain(bands: Array[WorldDef.Band], value: float) -> String:
+	for band: WorldDef.Band in bands:
+		if value < band.upper:
+			return band.terrain
+	return bands[bands.size() - 1].terrain if not bands.is_empty() else ""
+
+
+## The tiles of the largest connected passable area, in scan order.
+static func _largest_area(content: ContentDB, map: WorldMap) -> Array[Vector2i]:
+	var seen: Dictionary[Vector2i, bool] = {}
+	var best: Array[Vector2i] = []
+	for y: int in map.height:
+		for x: int in map.width:
+			var cell: Vector2i = Vector2i(x, y)
+			if seen.has(cell) or not _passable(content, map, cell):
+				continue
+			var area: Array[Vector2i] = [cell]
+			seen[cell] = true
+			var index: int = 0
+			while index < area.size():
+				var current: Vector2i = area[index]
+				index += 1
+				for direction: Vector2i in Pathfinder.STRAIGHT:
+					var next: Vector2i = current + direction
+					if map.in_bounds(next) and not seen.has(next) and _passable(content, map, next):
+						seen[next] = true
+						area.append(next)
+			if area.size() > best.size():
+				best = area
+	best.sort()
+	return best
+
+
+static func _passable(content: ContentDB, map: WorldMap, cell: Vector2i) -> bool:
+	var terrain: TerrainDef = content.get_terrain(map.terrain_at(cell))
+	return terrain != null and terrain.passable
+
+
+## Picks [param count] tiles from [param land]: the first at random, each next one as far as possible from
+## those already picked. Prefers [param preferred_terrain] and turns the chosen tiles into it.
+static func _pick_starts(map: WorldMap, land: Array[Vector2i], preferred_terrain: String, count: int,
+		rng: GameRng) -> Array[Vector2i]:
+	var starts: Array[Vector2i] = []
+	if land.is_empty():
+		return starts
+	var candidates: Array[Vector2i] = []
+	for cell: Vector2i in land:
+		if preferred_terrain.is_empty() or map.terrain_at(cell) == preferred_terrain:
+			candidates.append(cell)
+	if candidates.is_empty():
+		candidates = land
+	starts.append(candidates[rng.range_int(0, candidates.size() - 1)])
+	while starts.size() < count:
+		var best_cell: Vector2i = candidates[0]
+		var best_distance: int = -1
+		for cell: Vector2i in candidates:
+			var nearest: int = 1 << 30
+			for start: Vector2i in starts:
+				nearest = mini(nearest, maxi(absi(cell.x - start.x), absi(cell.y - start.y)))
+			if nearest > best_distance:
+				best_distance = nearest
+				best_cell = cell
+		starts.append(best_cell)
+	if not preferred_terrain.is_empty():
+		for start: Vector2i in starts:
+			map.set_terrain(start, preferred_terrain)
+	return starts

@@ -1,0 +1,21 @@
+{
+	"_comment": "Playable factions. Both are placeholders until the creative lead's faction designs replace them.",
+	"factions": [
+		{
+			"id": "dawn_covenant",
+			"name": "Dawn Covenant (placeholder)",
+			"color": "#e8c66a",
+			"commander": "dawn_herald",
+			"start_units": [ { "unit": "dawn_spearman", "count": 6 } ],
+			"start_resources": { "gold": 100, "iron": 10 }
+		},
+		{
+			"id": "dusk_conclave",
+			"name": "Dusk Conclave (placeholder)",
+			"color": "#9a6bd6",
+			"commander": "dusk_seer",
+			"start_units": [ { "unit": "dusk_shade", "count": 5 } ],
+			"start_resources": { "gold": 80, "iron": 0 }
+		}
+	]
+}

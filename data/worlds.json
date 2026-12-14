@@ -1,0 +1,28 @@
+{
+	"_comment": "Worlds (map layers). Phase 0 generates only the first. Names are placeholders for the creative lead's worlds.",
+	"worlds": [
+		{
+			"id": "mortal_realm",
+			"name": "Mortal Realm (placeholder)",
+			"width": 40,
+			"height": 28,
+			"generator": {
+				"noise_frequency": 0.09,
+				"edge_sea": true,
+				"elevation_bands": [
+					{ "max": 0.30, "terrain": "sea" },
+					{ "max": 0.62, "terrain": "@lowland" },
+					{ "max": 0.74, "terrain": "hills" },
+					{ "max": 9.0, "terrain": "mountains" }
+				],
+				"lowland_bands": [
+					{ "max": 0.45, "terrain": "plains" },
+					{ "max": 0.68, "terrain": "forest" },
+					{ "max": 9.0, "terrain": "swamp" }
+				],
+				"start_terrain": "plains",
+				"min_land_share": 0.35
+			}
+		}
+	]
+}

@@ -1,0 +1,11 @@
+{
+	"_comment": "Terrain types. move_cost = action points to enter. color = placeholder tile colour until assets/terrain/<id>.png exists.",
+	"terrain": [
+		{ "id": "plains", "name": "Plains", "move_cost": 1, "passable": true, "color": "#9bb55f" },
+		{ "id": "forest", "name": "Forest", "move_cost": 2, "passable": true, "color": "#3f7a3a" },
+		{ "id": "swamp", "name": "Swamp", "move_cost": 2, "passable": true, "color": "#5d6e4a" },
+		{ "id": "hills", "name": "Hills", "move_cost": 2, "passable": true, "color": "#a38b5a" },
+		{ "id": "mountains", "name": "Mountains", "move_cost": 3, "passable": true, "color": "#7c7671" },
+		{ "id": "sea", "name": "Sea", "move_cost": 1, "passable": false, "color": "#2f5d8a" }
+	]
+}

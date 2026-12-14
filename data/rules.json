@@ -1,0 +1,18 @@
+{
+	"_comment": "General rules. One turn is one month; month names are placeholders for the creative lead's calendar.",
+	"diagonal_movement": true,
+	"calendar": [
+		{ "name": "Early Spring", "season": "spring" },
+		{ "name": "Mid Spring", "season": "spring" },
+		{ "name": "Late Spring", "season": "spring" },
+		{ "name": "Early Summer", "season": "summer" },
+		{ "name": "Mid Summer", "season": "summer" },
+		{ "name": "Late Summer", "season": "summer" },
+		{ "name": "Early Autumn", "season": "autumn" },
+		{ "name": "Mid Autumn", "season": "autumn" },
+		{ "name": "Late Autumn", "season": "autumn" },
+		{ "name": "Early Winter", "season": "winter" },
+		{ "name": "Mid Winter", "season": "winter" },
+		{ "name": "Late Winter", "season": "winter" }
+	]
+}

@@ -1,0 +1,59 @@
+class_name GameSetup
+extends RefCounted
+## The choices a new game starts from: seed, world and players. Setup plus the command log is enough to
+## rebuild any game exactly.
+
+## One seat at the table.
+class Seat:
+	var name: String = ""
+	var faction_id: String = ""
+	var is_ai: bool = false
+
+var game_seed: int = 0
+## World the game is generated on (Phase 0: one world).
+var world_id: String = ""
+var seats: Array[Seat] = []
+
+
+static func create(seed_value: int, world_def_id: String) -> GameSetup:
+	var setup: GameSetup = GameSetup.new()
+	setup.game_seed = seed_value
+	setup.world_id = world_def_id
+	return setup
+
+
+func add_seat(seat_name: String, faction: String, ai: bool) -> GameSetup:
+	var seat: Seat = Seat.new()
+	seat.name = seat_name
+	seat.faction_id = faction
+	seat.is_ai = ai
+	seats.append(seat)
+	return self
+
+
+## Problems that stop a game from starting with [param content]; empty when the setup is usable.
+func validate(content: ContentDB) -> PackedStringArray:
+	var problems: PackedStringArray = PackedStringArray()
+	if content.get_world(world_id) == null:
+		problems.append("unknown world '%s'" % world_id)
+	if seats.size() < 1:
+		problems.append("no players")
+	for seat: Seat in seats:
+		if content.get_faction(seat.faction_id) == null:
+			problems.append("unknown faction '%s'" % seat.faction_id)
+	return problems
+
+
+func to_dict() -> Dictionary:
+	var seat_list: Array[Dictionary] = []
+	for seat: Seat in seats:
+		seat_list.append({"name": seat.name, "faction": seat.faction_id, "ai": seat.is_ai})
+	# The seed is text: JSON numbers would lose 64-bit precision.
+	return {"seed": str(game_seed), "world": world_id, "seats": seat_list}
+
+
+static func from_dict(data: Dictionary) -> GameSetup:
+	var setup: GameSetup = GameSetup.create(DictRead.get_string(data, "seed", "0").to_int(), DictRead.get_string(data, "world"))
+	for entry: Dictionary in DictRead.get_dict_array(data, "seats"):
+		setup.add_seat(DictRead.get_string(entry, "name"), DictRead.get_string(entry, "faction"), DictRead.get_bool(entry, "ai", false))
+	return setup

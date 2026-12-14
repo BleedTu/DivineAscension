@@ -1,0 +1,14 @@
+class_name CommandCodec
+extends RefCounted
+## Turns stored command dictionaries (from saves and replays) back into [Command]s.
+## Every command type is listed here.
+
+
+## Returns the command, or null when the type is unknown.
+static func from_dict(data: Dictionary) -> Command:
+	match DictRead.get_string(data, "type"):
+		MoveCommand.TYPE:
+			return MoveCommand.from_fields(data)
+		EndTurnCommand.TYPE:
+			return EndTurnCommand.from_fields(data)
+	return null

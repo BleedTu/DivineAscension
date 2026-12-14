@@ -1,0 +1,95 @@
+extends Node
+## Autoload "Game": the bridge between Godot and the rules engine ([GameCore]).
+##
+## Responsible for: loading content once, starting/saving/loading games, passing player commands to the core,
+## running AI turns, and telling the scenes what happened through signals.
+## Must never: contain game rules. Rules live in core/; this node only forwards and reports.
+
+## A new or loaded game is ready; scenes should redraw everything.
+signal game_started
+## Commands were accepted; [param events] says what happened, for animations and messages.
+signal events_happened(events: Array[GameEvent])
+## A command was refused; [param reason] is shown to the player.
+signal command_refused(reason: String)
+
+const SAVE_DIR: String = "user://saves"
+const QUICK_SLOT: String = "quicksave"
+
+var content: ContentDB
+## The running game; null before the first game starts.
+var core: GameCore
+
+
+func _ready() -> void:
+	content = ContentDB.load_from_dir()
+	for problem: String in content.errors:
+		push_error("Content: %s" % problem)
+
+
+## A two-player setup: you against an idle AI, on the first world in data/worlds.json.
+func default_setup(game_seed: int) -> GameSetup:
+	var setup: GameSetup = GameSetup.create(game_seed, content.world_order[0])
+	setup.add_seat("You", content.faction_order[0], false)
+	setup.add_seat("Rival", content.faction_order[1 % content.faction_order.size()], true)
+	return setup
+
+
+func start_new_game(setup: GameSetup) -> bool:
+	var started: GameCore = GameCore.new_game(content, setup)
+	if started == null:
+		push_error("Could not start a game: %s" % ", ".join(setup.validate(content) + content.errors))
+		return false
+	core = started
+	IdleAi.run_ai_turns(core)
+	game_started.emit()
+	return true
+
+
+## Submits a command from the local player; returns whether it was accepted. AI turns that follow run at once.
+func submit(command: Command) -> bool:
+	var result: CommandResult = core.submit(command)
+	if not result.ok:
+		command_refused.emit(result.reason)
+		return false
+	var events: Array[GameEvent] = result.events
+	events.append_array(IdleAi.run_ai_turns(core))
+	events_happened.emit(events)
+	return true
+
+
+func end_turn() -> bool:
+	return submit(EndTurnCommand.create(core.state.current().id))
+
+
+## Writes the game to a save slot. Returns an error message, or "" on success.
+func save_game(slot: String = QUICK_SLOT) -> String:
+	if core == null:
+		return "No game to save."
+	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
+	var file: FileAccess = FileAccess.open(_slot_path(slot), FileAccess.WRITE)
+	if file == null:
+		return "Could not write the save (%s)." % error_string(FileAccess.get_open_error())
+	file.store_string(JSON.stringify(core.to_save_dict(), "\t"))
+	file.close()
+	return ""
+
+
+## Loads a save slot and makes it the running game. Returns an error message, or "" on success.
+func load_game(slot: String = QUICK_SLOT) -> String:
+	var path: String = _slot_path(slot)
+	if not FileAccess.file_exists(path):
+		return "No save in slot '%s'." % slot
+	var parsed: Variant = DictRead.parse_json(FileAccess.get_file_as_string(path))
+	if not parsed is Dictionary:
+		return "The save is damaged."
+	var data: Dictionary = parsed
+	var loaded: GameCore = GameCore.from_save_dict(content, data)
+	if loaded == null:
+		return "The save is damaged or from an incompatible version."
+	core = loaded
+	game_started.emit()
+	return ""
+
+
+func _slot_path(slot: String) -> String:
+	return SAVE_DIR.path_join("%s.json" % slot)
