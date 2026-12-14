@@ -2,8 +2,12 @@
 	"_comment": "General rules. One turn is one month; month names are placeholders for the creative lead's calendar.",
 	"diagonal_movement": true,
 	"combat": {
-		"_comment": "max_rounds: battle length; the defender holds if time runs out. rout_losses: share of a side lost before its units start to flee. heal_percent: hp regained each month.",
-		"max_rounds": 20,
+		"_comment": "max_rounds: battle length; the defender holds if time runs out. rout_losses: share of a side lost before its units start to flee. heal_percent: hp regained each month. field_height / min_field_width: battlefield size in squares; the field grows wider for big armies. middle_gap: empty columns between the two armies at the start. cover_penalty: lower hit chance for ranged attacks on a unit in cover.",
+		"max_rounds": 60,
+		"field_height": 20,
+		"min_field_width": 28,
+		"middle_gap": 14,
+		"cover_penalty": 0.2,
 		"rout_losses": 0.5,
 		"heal_percent": 10
 	},

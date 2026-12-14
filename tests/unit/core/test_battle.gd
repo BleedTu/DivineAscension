@@ -51,7 +51,7 @@ func test_report_matches_the_units_hit_points() -> void:
 		hp[DictRead.get_int(entry, "uid")] = DictRead.get_int(entry, "hp")
 	var killed: Array[int] = []
 	for action: Dictionary in report.actions:
-		if action.has("routed"):
+		if DictRead.get_string(action, "kind") != "strike":
 			continue
 		if DictRead.get_bool(action, "hit"):
 			var target: int = DictRead.get_int(action, "target")

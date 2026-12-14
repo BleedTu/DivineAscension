@@ -1,0 +1,33 @@
+class_name BattleObjectDef
+extends RefCounted
+## Something that stands on a battlefield square: a tree, a rock, a house, a piece of wall. From the
+## "objects" list in data/battlefield.json.
+
+var id: String = ""
+var name: String = ""
+## Letter on the placeholder square until assets/battle/<id>.png exists.
+var symbol: String = "?"
+var color: Color = Color.GRAY
+var hp: int = 10
+var armor: int = 0
+## Ranged attacks against a unit next to it, from the far side, hit less often.
+var cover: bool = false
+## Part of a fortification: the defender stands behind it and never breaks it.
+var wall: bool = false
+
+
+static func from_dict(data: Dictionary, errors: PackedStringArray) -> BattleObjectDef:
+	var def: BattleObjectDef = BattleObjectDef.new()
+	def.id = DictRead.get_string(data, "id")
+	def.name = DictRead.get_string(data, "name", def.id)
+	def.symbol = DictRead.get_string(data, "symbol", "?")
+	def.color = Color.from_string(DictRead.get_string(data, "color"), Color.GRAY)
+	def.hp = DictRead.get_int(data, "hp", 10)
+	def.armor = DictRead.get_int(data, "armor")
+	def.cover = DictRead.get_bool(data, "cover", false)
+	def.wall = DictRead.get_bool(data, "wall", false)
+	if def.id.is_empty():
+		errors.append("battle object without an id")
+	if def.hp < 1:
+		errors.append("battle object '%s': hp must be at least 1" % def.id)
+	return def

@@ -1,11 +1,16 @@
 {
-	"_comment": "Terrain types. move_cost = action points to enter. color = placeholder tile colour until assets/terrain/<id>.png exists.",
+	"_comment": "Terrain types. move_cost = action points to enter. color = placeholder tile colour until assets/terrain/<id>.png exists. battle = obstacles scattered over the middle of a battlefield fought on this terrain: density is the share of squares that get one (data/battlefield.json).",
 	"terrain": [
-		{ "id": "plains", "name": "Plains", "move_cost": 1, "passable": true, "color": "#9bb55f" },
-		{ "id": "forest", "name": "Forest", "move_cost": 2, "passable": true, "color": "#3f7a3a" },
-		{ "id": "swamp", "name": "Swamp", "move_cost": 2, "passable": true, "color": "#5d6e4a" },
-		{ "id": "hills", "name": "Hills", "move_cost": 2, "passable": true, "color": "#a38b5a" },
-		{ "id": "mountains", "name": "Mountains", "move_cost": 3, "passable": true, "color": "#7c7671" },
+		{ "id": "plains", "name": "Plains", "move_cost": 1, "passable": true, "color": "#9bb55f",
+		  "battle": [ { "object": "bush", "density": 0.02 } ] },
+		{ "id": "forest", "name": "Forest", "move_cost": 2, "passable": true, "color": "#3f7a3a",
+		  "battle": [ { "object": "tree", "density": 0.12 }, { "object": "bush", "density": 0.05 } ] },
+		{ "id": "swamp", "name": "Swamp", "move_cost": 2, "passable": true, "color": "#5d6e4a",
+		  "battle": [ { "object": "reeds", "density": 0.12 }, { "object": "tree", "density": 0.02 } ] },
+		{ "id": "hills", "name": "Hills", "move_cost": 2, "passable": true, "color": "#a38b5a",
+		  "battle": [ { "object": "rock", "density": 0.05 }, { "object": "bush", "density": 0.04 } ] },
+		{ "id": "mountains", "name": "Mountains", "move_cost": 3, "passable": true, "color": "#7c7671",
+		  "battle": [ { "object": "rock", "density": 0.12 } ] },
 		{ "id": "sea", "name": "Sea", "move_cost": 1, "passable": false, "color": "#2f5d8a" }
 	]
 }
