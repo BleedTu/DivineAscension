@@ -1,0 +1,18 @@
+
+# type(system): what changed            (one line, about 72 characters at most)
+#
+# - first change, concrete
+# - second change
+#
+# type:   feat | fix | refactor | perf | test | docs | build | chore
+# system: what it touches, e.g. sim, combat, save, ui, map, tools
+#
+# Every commit has a body (after a blank line) listing its changes as "- " points.
+#
+# Example:
+#   feat(combat): add wall modifiers
+#
+#   - Walls defined as data in content/walls.json
+#   - CombatResolver applies wall HP before defenders
+#
+# Merge commits into main name the roadmap phase and gate.

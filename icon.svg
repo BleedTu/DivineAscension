@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Placeholder icon: a rising star over a broken circle. Replace with final art. -->
+  <rect width="128" height="128" rx="20" fill="#1d1b2e"/>
+  <circle cx="64" cy="70" r="38" fill="none" stroke="#6b5fb5" stroke-width="6" stroke-dasharray="40 12"/>
+  <path d="M64 20 L72 48 L100 48 L77 64 L86 92 L64 75 L42 92 L51 64 L28 48 L56 48 Z" fill="#e8c66a"/>
+</svg>

@@ -1,0 +1,9 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Export output
+/build/
+
+# Temporary lint settings (tools/lint.sh)
+/override.cfg
