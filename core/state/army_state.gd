@@ -1,0 +1,44 @@
+class_name ArmyState
+extends RefCounted
+## A commander and the troops travelling with it. Armies are the only things that move on the map.
+
+var id: int = 0
+## Player id of the owner.
+var owner: int = 0
+var pos: WorldPos = WorldPos.new()
+## The leading commander first, then the troops.
+var units: Array[UnitState] = []
+## Action points left this month.
+var ap: int = 0
+
+
+func commander() -> UnitState:
+	return null if units.is_empty() else units[0]
+
+
+## Action points the army gets each month: the slowest unit sets the pace.
+func max_ap(content: ContentDB) -> int:
+	var slowest: int = 0
+	for unit: UnitState in units:
+		var def: UnitDef = content.get_unit(unit.def_id)
+		var move: int = def.move if def != null else 1
+		slowest = move if slowest == 0 else mini(slowest, move)
+	return slowest
+
+
+func to_dict() -> Dictionary:
+	var unit_list: Array[Dictionary] = []
+	for unit: UnitState in units:
+		unit_list.append(unit.to_dict())
+	return {"id": id, "owner": owner, "pos": pos.to_dict(), "ap": ap, "units": unit_list}
+
+
+static func from_dict(data: Dictionary) -> ArmyState:
+	var army: ArmyState = ArmyState.new()
+	army.id = DictRead.get_int(data, "id")
+	army.owner = DictRead.get_int(data, "owner")
+	army.pos = WorldPos.from_dict(DictRead.get_dict(data, "pos"))
+	army.ap = DictRead.get_int(data, "ap")
+	for entry: Dictionary in DictRead.get_dict_array(data, "units"):
+		army.units.append(UnitState.from_dict(entry))
+	return army
