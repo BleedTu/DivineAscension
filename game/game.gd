@@ -26,7 +26,7 @@ func _ready() -> void:
 		push_error("Content: %s" % problem)
 
 
-## A two-player setup: you against an idle AI, on the first world in data/worlds.json.
+## A two-player setup: you against the conquest AI, on the first world in data/worlds.json.
 func default_setup(game_seed: int) -> GameSetup:
 	var setup: GameSetup = GameSetup.create(game_seed, content.world_order[0])
 	setup.add_seat("You", content.faction_order[0], false)
@@ -40,7 +40,7 @@ func start_new_game(setup: GameSetup) -> bool:
 		push_error("Could not start a game: %s" % ", ".join(setup.validate(content) + content.errors))
 		return false
 	core = started
-	IdleAi.run_ai_turns(core)
+	ConquestBot.run_ai_turns(core)
 	game_started.emit()
 	return true
 
@@ -52,7 +52,7 @@ func submit(command: Command) -> bool:
 		command_refused.emit(result.reason)
 		return false
 	var events: Array[GameEvent] = result.events
-	events.append_array(IdleAi.run_ai_turns(core))
+	events.append_array(ConquestBot.run_ai_turns(core))
 	events_happened.emit(events)
 	return true
 

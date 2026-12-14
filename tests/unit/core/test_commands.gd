@@ -85,13 +85,14 @@ func test_end_turn_passes_to_next_player_then_new_month() -> void:
 	var types: PackedStringArray = PackedStringArray()
 	for event: GameEvent in result.events:
 		types.append(event.type)
-	assert_eq(types, PackedStringArray([GameEvent.TURN_ENDED, GameEvent.MONTH_STARTED, GameEvent.PLAYER_TURN_STARTED]))
+	assert_eq(types, PackedStringArray([GameEvent.TURN_ENDED, GameEvent.INCOME, GameEvent.INCOME, GameEvent.MONTH_STARTED, GameEvent.PLAYER_TURN_STARTED]),
+		"income for both players (they hold their citadels), then the new month")
 
 
-func test_idle_ai_ends_its_turn() -> void:
+func test_ai_plays_and_ends_its_turn() -> void:
 	core.state.players[1].is_ai = true
 	core.submit(EndTurnCommand.create(0))
-	IdleAi.run_ai_turns(core)
+	ConquestBot.run_ai_turns(core)
 	assert_eq(core.state.current_player, 0)
 	assert_eq(core.state.turn, 1)
 
@@ -99,5 +100,5 @@ func test_idle_ai_ends_its_turn() -> void:
 func test_all_ai_game_does_not_loop_forever() -> void:
 	for player: PlayerState in core.state.players:
 		player.is_ai = true
-	IdleAi.run_ai_turns(core)
+	ConquestBot.run_ai_turns(core)
 	assert_eq(core.state.turn, 1, "one round, then it stops")
