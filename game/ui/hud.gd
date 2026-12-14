@@ -1,15 +1,19 @@
 class_name Hud
 extends CanvasLayer
-## The on-screen interface: month and player bar, turn and save buttons, the selected army panel, messages
-## and the key help. Built in code so it needs no hand-made scene while everything is placeholder.
+## The on-screen interface: month and player bar with income, turn and save buttons, the selected army panel,
+## the recruit panel for a selected site, tile info under the mouse, messages and the key help.
+## Built in code so it needs no hand-made scene while everything is placeholder.
 
-const MESSAGE_SECONDS: float = 2.5
+const MESSAGE_SECONDS: float = 3.0
 
 var map_view: MapView
 var _status: Label
 var _army_info: Label
+var _tile_info: Label
 var _message: Label
 var _message_time: float = 0.0
+var _recruit_panel: PanelContainer
+var _recruit_list: VBoxContainer
 
 
 func _ready() -> void:
@@ -18,14 +22,16 @@ func _ready() -> void:
 	Game.events_happened.connect(_on_events)
 	Game.command_refused.connect(show_message)
 	map_view.selection_changed.connect(_on_selection_changed)
+	map_view.site_selected.connect(func(_site_id: int) -> void: _refresh_recruit())
+	map_view.hover_changed.connect(_on_hover)
 
 
 func show_message(text: String) -> void:
 	_message.text = text
-	_message.reset_size()
-	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 96)
 	_message.visible = true
 	_message_time = MESSAGE_SECONDS
+	_message.reset_size()
+	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 110)
 
 
 func _process(delta: float) -> void:
@@ -67,6 +73,7 @@ func _build() -> void:
 	top.add_child(bar)
 	_status = Label.new()
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status.clip_text = true
 	bar.add_child(_status)
 	bar.add_child(_button("New game", _new_game))
 	bar.add_child(_button("Save (F5)", _save))
@@ -76,33 +83,44 @@ func _build() -> void:
 	var army_panel: PanelContainer = PanelContainer.new()
 	root.add_child(army_panel)
 	_army_info = Label.new()
-	_army_info.custom_minimum_size = Vector2(260, 0)
+	_army_info.custom_minimum_size = Vector2(280, 0)
 	army_panel.add_child(_army_info)
 	army_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	army_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
 
-	var help: Label = Label.new()
-	help.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	help.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	help.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_recruit_panel = PanelContainer.new()
+	root.add_child(_recruit_panel)
+	_recruit_list = VBoxContainer.new()
+	_recruit_list.custom_minimum_size = Vector2(320, 0)
+	_recruit_panel.add_child(_recruit_list)
+	_recruit_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_recruit_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
+	_recruit_panel.offset_top = 48
+	_recruit_panel.visible = false
+
+	_tile_info = _outlined_label(14)
+	_tile_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(_tile_info)
+
+	var help: Label = _outlined_label(14)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	help.add_theme_color_override("font_outline_color", Color.BLACK)
-	help.add_theme_constant_override("outline_size", 4)
-	help.text = "Left click: select / move   Right click: deselect   Tab: next army\nWASD / arrows / middle drag: pan   Wheel: zoom"
+	help.text = "Left click: select / move / attack   Right click: deselect   Tab: next army\nWASD / arrows / middle drag: pan   Wheel: zoom"
 	root.add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 
-	_message = Label.new()
-	_message.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_message.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_message.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_message.add_theme_font_size_override("font_size", 20)
-	_message.add_theme_color_override("font_outline_color", Color.BLACK)
-	_message.add_theme_constant_override("outline_size", 6)
+	_message = _outlined_label(20)
 	_message.visible = false
 	root.add_child(_message)
-	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 96)
+
+
+func _outlined_label(font_size: int) -> Label:
+	var label: Label = Label.new()
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 5)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
 
 
 func _button(text: String, action: Callable) -> Button:
@@ -120,21 +138,43 @@ func _refresh() -> void:
 	var player: PlayerState = state.current()
 	var month: ContentDB.Month = Game.content.month_for_turn(state.turn)
 	var faction: FactionDef = Game.content.get_faction(player.faction_id)
+	var income: Dictionary[String, int] = Economy.income_of(Game.content, state, player.id)
 	var stock: PackedStringArray = PackedStringArray()
 	for resource_id: String in player.resources:
-		stock.append("%s %d" % [resource_id.capitalize(), player.resources[resource_id]])
-	_status.text = "  %s, Year %d   |   %s (%s)   |   %s" % [
-		month.name, Game.content.year_for_turn(state.turn), player.name,
-		faction.name if faction != null else player.faction_id, "   ".join(stock)]
+		var gain: int = income[resource_id] if income.has(resource_id) else 0
+		stock.append("%s %d (+%d)" % [resource_id.capitalize(), player.resources[resource_id], gain])
+	var wild: int = ConquestRules.wild_left(Game.content, state, map_view.world_index)
+	_status.text = "  %s, Year %d  |  %s  |  %s  |  Sites %d  |  Wilds left %d" % [
+		month.name, Game.content.year_for_turn(state.turn), player.name, "  ".join(stock),
+		state.sites_of(player.id).size(), wild]
+	_status.tooltip_text = faction.name if faction != null else player.faction_id
 	_on_selection_changed(map_view.selected_army)
+	_refresh_recruit()
 
 
 func _on_events(events: Array[GameEvent]) -> void:
 	_refresh()
+	var human: int = Game.core.state.current().id
 	for event: GameEvent in events:
-		if event.type == GameEvent.MONTH_STARTED:
-			var turn: int = DictRead.get_int(event.data, "turn")
-			show_message("%s, Year %d" % [Game.content.month_for_turn(turn).name, Game.content.year_for_turn(turn)])
+		var player_id: int = DictRead.get_int(event.data, "player", -99)
+		match event.type:
+			GameEvent.MONTH_STARTED:
+				var turn: int = DictRead.get_int(event.data, "turn")
+				show_message("%s, Year %d" % [Game.content.month_for_turn(turn).name, Game.content.year_for_turn(turn)])
+			GameEvent.SITE_CAPTURED:
+				if player_id == human:
+					var site: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
+					var def: SiteDef = Game.content.get_site(site.def_id) if site != null else null
+					show_message("%s taken." % (def.name if def != null else "Site"))
+			GameEvent.LAIR_CLEARED:
+				if player_id == human:
+					show_message("Lair cleared! Bounty: %s" % Economy.describe(_int_dict(DictRead.get_dict(event.data, "bounty"))))
+			GameEvent.WORLD_TAMED:
+				if player_id == human:
+					show_message("The world is tamed: no wild guards or lairs remain.")
+			GameEvent.ARMY_DESTROYED:
+				if DictRead.get_int(event.data, "owner") == human:
+					show_message("An army was lost (%s)." % DictRead.get_string(event.data, "reason"))
 
 
 func _on_selection_changed(army_id: int) -> void:
@@ -143,17 +183,97 @@ func _on_selection_changed(army_id: int) -> void:
 		_army_info.text = "No army selected"
 		return
 	var counts: Dictionary[String, int] = {}
+	var order: PackedStringArray = PackedStringArray()
 	for unit: UnitState in army.units:
+		if not counts.has(unit.def_id):
+			order.append(unit.def_id)
 		counts[unit.def_id] = (counts[unit.def_id] if counts.has(unit.def_id) else 0) + 1
 	var lines: PackedStringArray = PackedStringArray()
-	var leader: UnitDef = Game.content.get_unit(army.commander().def_id)
+	var leader_state: UnitState = army.commander()
+	var leader: UnitDef = Game.content.get_unit(leader_state.def_id) if leader_state != null else null
+	var faction: FactionDef = Game.content.get_faction(Game.core.state.players[army.owner].faction_id) if army.owner >= 0 else null
+	if faction != null:
+		lines.append(faction.name)
 	lines.append("Commander: %s" % (leader.name if leader != null else "?"))
-	lines.append("Movement: %d / %d" % [army.ap, army.max_ap(Game.content)])
+	lines.append("Movement: %d / %d   Strength: %d" % [army.ap, army.max_ap(Game.content), roundi(ConquestBot.army_power(Game.content, army))])
 	lines.append("Troops:")
-	for def_id: String in counts:
+	for def_id: String in order:
 		var def: UnitDef = Game.content.get_unit(def_id)
 		lines.append("  %d x %s" % [counts[def_id], def.name if def != null else def_id])
 	_army_info.text = "\n".join(lines)
+
+
+func _on_hover(cell: Vector2i) -> void:
+	if Game.core == null:
+		return
+	var state: GameState = Game.core.state
+	var map: WorldMap = state.worlds[map_view.world_index]
+	if not map.in_bounds(cell):
+		_tile_info.text = ""
+		return
+	var pos: WorldPos = WorldPos.at(map_view.world_index, cell)
+	var terrain: TerrainDef = Game.content.get_terrain(map.terrain_at(cell))
+	var parts: PackedStringArray = PackedStringArray()
+	parts.append("%s (move %d)" % [terrain.name, terrain.move_cost] if terrain.passable else "%s (impassable)" % terrain.name)
+	var site: SiteState = state.site_at(pos)
+	if site != null:
+		var def: SiteDef = Game.content.get_site(site.def_id)
+		var held: String = _owner_name(site.owner) if site.owner >= 0 else "unclaimed"
+		var income: String = Economy.describe(def.income) if not def.income.is_empty() else "no income"
+		parts.append("%s, %s, %s/month" % [def.name, held, income])
+	for army: ArmyState in state.armies_at(pos):
+		parts.append("%s: %d units, strength %d" % [_owner_name(army.owner), army.units.size(), roundi(ConquestBot.army_power(Game.content, army))])
+	_tile_info.text = "   |   ".join(parts)
+	_tile_info.reset_size()
+	_tile_info.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 54)
+
+
+func _refresh_recruit() -> void:
+	for child: Node in _recruit_list.get_children():
+		child.queue_free()
+	var state: GameState = Game.core.state if Game.core != null else null
+	var site: SiteState = state.get_site(map_view.selected_site) if state != null else null
+	var def: SiteDef = Game.content.get_site(site.def_id) if site != null else null
+	if site == null or def == null or not def.recruit or site.owner != state.current().id:
+		_recruit_panel.visible = false
+		return
+	_recruit_panel.visible = true
+	var slots: int = site.slots_left(def.recruit_slots, state.turn)
+	var title: Label = Label.new()
+	title.text = "%s: recruit (%d of %d left this month)" % [def.name, slots, def.recruit_slots]
+	_recruit_list.add_child(title)
+	var player: PlayerState = state.current()
+	var faction: FactionDef = Game.content.get_faction(player.faction_id)
+	var has_army: bool = RecruitCommand.army_here(state, site, player.id) != null
+	for unit_id: String in faction.recruits:
+		var unit: UnitDef = Game.content.get_unit(unit_id)
+		var button: Button = Button.new()
+		button.focus_mode = Control.FOCUS_NONE
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var label: String = "%s x%d" % [unit.name, unit.recruit_count] if not unit.commander else "%s (new army)" % unit.name
+		button.text = "%s  -  %s" % [label, Economy.describe(unit.cost)]
+		button.disabled = slots <= 0 or not Economy.can_afford(player, unit.cost) or (not unit.commander and not has_army)
+		if not unit.commander and not has_army:
+			button.tooltip_text = "Troops need a commander on this site."
+		var site_id: int = site.id
+		var player_id: int = player.id
+		button.pressed.connect(func() -> void: Game.submit(RecruitCommand.create(player_id, site_id, unit_id)))
+		_recruit_list.add_child(button)
+
+
+func _owner_name(owner_id: int) -> String:
+	if owner_id == GameState.NEUTRAL:
+		return "Independents"
+	if owner_id < 0 or owner_id >= Game.core.state.players.size():
+		return "Nobody"
+	return Game.core.state.players[owner_id].name
+
+
+static func _int_dict(source: Dictionary) -> Dictionary[String, int]:
+	var result: Dictionary[String, int] = {}
+	for key: Variant in source.keys():
+		result[str(key)] = DictRead.get_int(source, str(key))
+	return result
 
 
 func _end_turn() -> void:
