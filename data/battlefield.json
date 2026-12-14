@@ -1,0 +1,22 @@
+{
+	"_comment": "Battlefields. Every battle is fought on its own grid, built from the overworld tile: the tile's terrain scatters obstacles (see battle in data/terrain.json) and its site can add a layout. objects = things that stand on the battlefield. hp/armor = how hard they are to break; units break them when they block the way. cover = ranged attacks against a unit next to it, from the far side, hit less often. wall = part of a fortification: the defender stands behind it and never breaks it. symbol/color = placeholder until assets/battle/<id>.png exists. layouts = what a site adds: scatter (objects placed in the defender's half, by count) and an optional wall line in front of the defender with a gate in the middle. All names are placeholders.",
+	"objects": [
+		{ "id": "tree", "name": "Tree", "symbol": "T", "color": "#2c5e2a", "hp": 14, "armor": 1, "cover": true },
+		{ "id": "bush", "name": "Bush", "symbol": "b", "color": "#6b8f3d", "hp": 5, "armor": 0, "cover": true },
+		{ "id": "reeds", "name": "Reeds", "symbol": "r", "color": "#7d8a4f", "hp": 4, "armor": 0, "cover": true },
+		{ "id": "rock", "name": "Rock", "symbol": "R", "color": "#6f6a64", "hp": 40, "armor": 6, "cover": true },
+		{ "id": "house", "name": "House", "symbol": "H", "color": "#a0764a", "hp": 30, "armor": 3, "cover": true },
+		{ "id": "palisade", "name": "Palisade", "symbol": "|", "color": "#7a5a34", "hp": 30, "armor": 2, "cover": true, "wall": true },
+		{ "id": "wooden_gate", "name": "Wooden Gate", "symbol": "G", "color": "#9a7444", "hp": 20, "armor": 2, "cover": true, "wall": true },
+		{ "id": "stone_wall", "name": "Stone Wall", "symbol": "#", "color": "#8d8a86", "hp": 90, "armor": 8, "cover": true, "wall": true },
+		{ "id": "iron_gate", "name": "Iron Gate", "symbol": "G", "color": "#5d6168", "hp": 45, "armor": 6, "cover": true, "wall": true }
+	],
+	"layouts": [
+		{ "id": "village_houses", "scatter": [ { "object": "house", "count": 5 } ] },
+		{ "id": "town_palisade", "wall": "palisade", "gate": "wooden_gate", "gate_size": 2,
+		  "scatter": [ { "object": "house", "count": 3 } ] },
+		{ "id": "citadel_walls", "wall": "stone_wall", "gate": "iron_gate", "gate_size": 2 },
+		{ "id": "mine_rocks", "scatter": [ { "object": "rock", "count": 5 } ] },
+		{ "id": "ruins_rubble", "scatter": [ { "object": "rock", "count": 3 }, { "object": "bush", "count": 3 } ] }
+	]
+}

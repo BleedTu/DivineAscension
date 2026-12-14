@@ -2,15 +2,22 @@ class_name UnitDef
 extends RefCounted
 ## One unit or commander type from data/units.json.
 
-## One weapon. Ranged weapons are used from the back rank; melee weapons add the user's strength.
+## One weapon. Ranged weapons shoot up to [member range] squares; melee weapons strike an adjacent enemy and
+## add the user's strength.
 class Weapon:
 	var name: String = ""
 	var damage_min: int = 1
 	var damage_max: int = 1
 	var ranged: bool = false
+	## Squares a ranged weapon reaches ("range" in the data); 1 for melee.
+	var reach: int = 1
 
 const FRONT: String = "front"
+const MID: String = "mid"
 const BACK: String = "back"
+## Deployment order on the battlefield, from the edge of the field toward the enemy.
+const RANKS: PackedStringArray = ["back", "mid", "front"]
+const DEFAULT_RANGE: int = 8
 ## Morale at or above this never breaks (mindless beings).
 const FEARLESS: int = 99
 
@@ -20,8 +27,10 @@ var name: String = ""
 var commander: bool = false
 ## Letter shown on the placeholder token until assets/units/<id>.png exists.
 var symbol: String = "?"
-## Battle line: front (melee) or back (behind it).
+## Where the unit deploys on the battlefield: front, mid or back.
 var rank: String = FRONT
+## Squares moved per battle round.
+var battle_move: int = 1
 var hp: int = 1
 var attack: int = 10
 var defense: int = 10
@@ -54,6 +63,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> UnitDef:
 	def.morale = DictRead.get_int(data, "morale")
 	def.magic_resistance = DictRead.get_int(data, "magic_resistance")
 	def.move = DictRead.get_int(data, "move", 3)
+	def.battle_move = maxi(DictRead.get_int(data, "battle_move", 1), 1)
 	def.recruit_count = DictRead.get_int(data, "recruit_count", 1)
 	def.tags = DictRead.get_string_array(data, "tags")
 	var costs: Dictionary = DictRead.get_dict(data, "cost")
@@ -67,6 +77,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> UnitDef:
 		weapon.damage_min = roundi(DictRead.to_float(damage[0], 1.0)) if damage.size() > 0 else 1
 		weapon.damage_max = roundi(DictRead.to_float(damage[1], 1.0)) if damage.size() > 1 else weapon.damage_min
 		weapon.ranged = DictRead.get_bool(entry, "ranged", false)
+		weapon.reach = maxi(DictRead.get_int(entry, "range", DEFAULT_RANGE if weapon.ranged else 1), 1)
 		if weapon.damage_max < weapon.damage_min:
 			errors.append("unit '%s': weapon '%s' has damage max below min" % [def.id, weapon.name])
 		def.weapons.append(weapon)
@@ -76,8 +87,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> UnitDef:
 		errors.append("unit '%s': hp must be at least 1" % def.id)
 	if def.move < 1:
 		errors.append("unit '%s': move must be at least 1" % def.id)
-	if def.rank != FRONT and def.rank != BACK:
-		errors.append("unit '%s': rank must be front or back" % def.id)
+	if not RANKS.has(def.rank):
+		errors.append("unit '%s': rank must be front, mid or back" % def.id)
 	if def.weapons.is_empty():
 		errors.append("unit '%s': needs at least one weapon" % def.id)
 	if def.recruit_count < 1:
@@ -103,7 +114,7 @@ func melee_weapon() -> Weapon:
 
 ## A rough fighting value for one unit at full health, used by the AI to compare armies.
 func power() -> float:
-	var best: Weapon = ranged_weapon() if rank == BACK and ranged_weapon() != null else melee_weapon()
+	var best: Weapon = ranged_weapon() if ranged_weapon() != null else melee_weapon()
 	var damage: float = (best.damage_min + best.damage_max) * 0.5 if best != null else 1.0
 	if best != null and not best.ranged:
 		damage += strength

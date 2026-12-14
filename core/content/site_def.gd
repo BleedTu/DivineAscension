@@ -15,6 +15,8 @@ var recruit: bool = false
 var recruit_slots: int = 1
 ## Independent group (data/independents.json) guarding it when the map is made; "" for none.
 var guard: String = ""
+## Battle layout (data/battlefield.json) added to battlefields fought here; "" for none.
+var battle_layout: String = ""
 ## Lair settings; [member is_lair] is false when the site is not a lair.
 var is_lair: bool = false
 var grow_every: int = 0
@@ -35,6 +37,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 	def.recruit = DictRead.get_bool(data, "recruit", false)
 	def.recruit_slots = maxi(DictRead.get_int(data, "recruit_slots", 1), 1)
 	def.guard = DictRead.get_string(data, "guard")
+	def.battle_layout = DictRead.get_string(data, "battle_layout")
 	var lair: Dictionary = DictRead.get_dict(data, "lair")
 	if not lair.is_empty():
 		def.is_lair = true

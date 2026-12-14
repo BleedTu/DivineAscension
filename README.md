@@ -20,7 +20,7 @@ GODOT=$GODOT tools/run_tests.sh         # all tests, headless
 GODOT=$GODOT tools/lint.sh              # fail on any GDScript warning
 ```
 
-Controls: left click selects an army, moves it to a highlighted tile, or attacks a tile outlined in red (the path turns red and shows crossed swords); clicking your own citadel opens its recruit panel; right click deselects; Tab picks the next army; Enter ends the turn; in a battle replay Space skips and Esc closes; WASD, arrow keys or middle-drag pan; mouse wheel zooms; F5 saves; F9 loads.
+Controls: left click selects an army, moves it to a highlighted tile, or attacks a tile outlined in red (the path turns red and shows crossed swords); clicking your own citadel opens its recruit panel; right click deselects; Tab picks the next army; Enter ends the turn; in a battle replay Space skips, Esc closes and holding Tab shows the ground; WASD, arrow keys or middle-drag pan; mouse wheel zooms; F5 saves; F9 loads.
 
 ## Architecture: own core + Godot
 
@@ -55,8 +55,9 @@ Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds on
 - **Sites** (`data/sites.json`): citadels recruit and pay income; villages, towns and mines pay income; lairs grow beasts every few months and pay a bounty when cleared, then turn into ruins. Unclaimed sites start with an independent guard (`data/independents.json`).
 - **Months:** at the start of each month every owner collects income, wounded units heal, and lairs grow.
 - **Recruiting:** a citadel recruits a few groups a month. Troops join a commander standing on the site; a recruited commander starts a new army that moves next month.
-- **Battles** (`core/rules/battle.gd`) are resolved instantly by the core and recorded as a log. Back-rank shooters fire at anyone; everyone else fights the enemy front line. Sides that lose half their units start to flee, except fearless units (morale 99). The defender holds after 20 rounds. A player army whose commander dies scatters.
-- **Battle replay** (`game/battle/battle_replay.gd`) only plays the log back, so it can never disagree with the result.
+- **Battles** are fought on their own battlefield (`core/rules/battlefield.gd`), a grid about 28 × 20 squares built from the overworld tile. The tile's terrain scatters obstacles (trees in forests, rocks in mountains, reeds in swamps). The site adds its layout: houses in villages, a palisade with a gate around towns, stone walls with an iron gate around citadels. Big armies widen the field.
+- **Deployment and fighting** (`core/rules/battle.gd`): the attacker deploys on the left, the defender on the right, each unit in its rank (back, mid, front). Each round units step toward the nearest enemy, the attacker first. They strike adjacent enemies, or shoot the nearest one in range (half damage past half range, harder to hit in cover). They break obstacles in their way. Defenders never break their own walls, so attackers must break in. Sides that lose half their units start to flee toward their own edge, except fearless units (morale 99). The defender holds after 60 rounds. A player army whose commander dies scatters.
+- **Battle replay** (`game/battle/battle_replay.gd`) only plays the log back, so it can never disagree with the result. It draws the field, then each round's moves and strikes; hold Tab to see the ground.
 - **Taming a world:** when no independent guards or lairs are left on a world, the player gets a `world_tamed` event. `tests/unit/ai/test_tame_gate.gd` checks that the bot can do this with every faction.
 
 ## Adding content
@@ -65,8 +66,9 @@ Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds on
 - **A faction:** add it to `data/factions.json`, naming its commander and starting troops.
 - **Terrain:** add it to `data/terrain.json` and use it in a world's bands in `data/worlds.json`.
 - **A site:** add it to `data/sites.json`, then list it in a world's `sites` in `data/worlds.json` with a count and allowed terrain.
+- **Battlefield obstacles and site layouts:** add objects and layouts to `data/battlefield.json`. A terrain lists its obstacles in its `battle` entry (`data/terrain.json`); a site names its layout with `battle_layout` (`data/sites.json`).
 - **An independent group:** add it to `data/independents.json` (units with count ranges) and name it as a site's `guard`.
-- **Unit stats used in battle:** rank (front/back), attack, defense, strength, armor, morale, weapons (damage range, ranged or not), cost and recruit_count.
+- **Unit stats used in battle:** rank (front/mid/back), battle_move (squares a round), attack, defense, strength, armor, morale, weapons (damage range, ranged or not, range in squares), cost and recruit_count.
 
 Broken references (a faction naming a unit that doesn't exist, for example) are reported at startup and fail `test_content_db.gd`.
 
@@ -77,6 +79,7 @@ Art is found by content id. Drop a PNG at the matching path and it replaces the 
 - `assets/terrain/<terrain id>.png`, e.g. `assets/terrain/forest.png` (drawn at 32×32)
 - `assets/units/<unit id>.png`, e.g. `assets/units/dawn_herald.png` (the army's commander, drawn at 26×26)
 - `assets/sites/<site id>.png`, e.g. `assets/sites/citadel.png` (drawn at 28×28 under the armies)
+- `assets/battle/<object id>.png`, e.g. `assets/battle/tree.png` (one battlefield square; units on the battlefield use their `assets/units/` art)
 
 Until then, terrain is a coloured tile with a small mark, sites are lettered plaques with an owner-coloured border, and armies are lettered tokens in the faction colour (grey for independents).
 

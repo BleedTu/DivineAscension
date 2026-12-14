@@ -9,6 +9,8 @@ var move_cost: int = 1
 var passable: bool = true
 ## Placeholder colour until assets/terrain/<id>.png exists.
 var color: Color = Color.MAGENTA
+## Obstacles scattered over the middle of a battlefield fought on this terrain.
+var battle: Array[BattleLayoutDef.Scatter] = []
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef:
@@ -18,6 +20,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef
 	def.move_cost = DictRead.get_int(data, "move_cost", 1)
 	def.passable = DictRead.get_bool(data, "passable", true)
 	def.color = Color.from_string(DictRead.get_string(data, "color"), Color.MAGENTA)
+	def.battle = BattleLayoutDef.Scatter.list_from(DictRead.get_dict_array(data, "battle"))
 	if def.id.is_empty():
 		errors.append("terrain entry without an id")
 	if def.move_cost < 1:

@@ -1,30 +1,42 @@
 class_name BattleReplay
 extends Control
-## Plays back a battle from its log: the core has already decided it, this only shows what happened.
+## Plays back a battle from its log on its battlefield: the core has already decided it, this only shows what
+## happened.
 ##
-## Attackers stand on the left, defenders on the right, each in a back and a front rank. Every strike draws a
-## line from attacker to target with the damage; the dead are crossed out, the fleeing fade.
-## Space or the button skips to the end; Esc or Close dismisses it. Queued battles play one after another.
+## The field is drawn in the overworld tile's terrain colour with its obstacles and walls. Each round plays in
+## two beats: every unit steps to where the log says it moved, then every strike, shot and blow against an
+## obstacle of that round flashes at once with its damage. The dead are crossed out, fleeing units fade.
+## Space skips, Esc closes, holding Tab hides the units to show the ground. Queued battles play one after another.
 
 ## The last queued battle was closed.
 signal finished
 
-const STEP_SECONDS: float = 0.14
-const MAX_ROUND_PAUSE: float = 0.35
-const PANEL: Rect2 = Rect2(40, 60, 1200, 600)
+const MOVE_SECONDS: float = 0.3
+const FIGHT_SECONDS: float = 0.5
+const PANEL: Rect2 = Rect2(40, 50, 1200, 620)
+const ATTACK_FLASH: Color = Color(1, 0.85, 0.3)
+const DEFEND_FLASH: Color = Color(0.5, 0.8, 1)
 
 var _queue: Array[Dictionary] = []
 ## The battle being shown (a [method Battle.Report.to_dict] plus pos and attacker).
 var _battle: Dictionary = {}
-## Per unit id: {def, side, rank, hp, max_hp, dead, routed, pos}
+## Per unit id: def, side, hp, max_hp, from, to (Vector2 squares), dead, routed, fled.
 var _units: Dictionary[int, Dictionary] = {}
-var _actions: Array[Dictionary] = []
-var _next_action: int = 0
-var _timer: float = 0.0
+## Per object id: def, cell (Vector2), hp, max_hp, destroyed.
+var _objects: Dictionary[int, Dictionary] = {}
+## The log split by round: entry r - 1 holds round r's actions.
+var _rounds: Array[Array] = []
 var _round: int = 0
-## The strike being shown: {from, to, text, color}.
-var _flash: Dictionary = {}
+## "move", "fight" or "done".
+var _phase: String = "done"
+var _timer: float = 0.0
+## Strikes shown this beat: from, to (Vector2 squares), text, color.
+var _flashes: Array[Dictionary] = []
 var _speed: float = 1.0
+var _field_size: Vector2i = Vector2i(28, 20)
+var _cell: float = 20.0
+var _origin: Vector2 = Vector2.ZERO
+var _ground: Color = Color(0.4, 0.5, 0.3)
 var _title: Label
 var _status: Label
 var _skip_button: Button
@@ -35,11 +47,11 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
-	_title = _label(Vector2(PANEL.position.x + 20, PANEL.position.y + 12), 20)
-	_status = _label(Vector2(PANEL.position.x + 20, PANEL.end.y - 44), 16)
-	_skip_button = _button("Skip (Space)", Vector2(PANEL.end.x - 260, PANEL.end.y - 48), _skip)
-	_close_button = _button("Close (Esc)", Vector2(PANEL.end.x - 130, PANEL.end.y - 48), _close)
-	var faster: Button = _button("Speed x1", Vector2(PANEL.end.x - 390, PANEL.end.y - 48), Callable())
+	_title = _label(Vector2(PANEL.position.x + 20, PANEL.position.y + 10), 18)
+	_status = _label(Vector2(PANEL.position.x + 20, PANEL.end.y - 42), 15)
+	_skip_button = _button("Skip (Space)", Vector2(PANEL.end.x - 260, PANEL.end.y - 46), _skip)
+	_close_button = _button("Close (Esc)", Vector2(PANEL.end.x - 130, PANEL.end.y - 46), _close)
+	var faster: Button = _button("Speed x1", Vector2(PANEL.end.x - 390, PANEL.end.y - 46), Callable())
 	faster.pressed.connect(func() -> void:
 		_speed = 3.0 if _speed == 1.0 else 1.0
 		faster.text = "Speed x%d" % int(_speed))
@@ -62,20 +74,27 @@ func _start_next() -> void:
 		finished.emit()
 		return
 	_battle = _queue.pop_front()
-	_actions.assign(DictRead.get_array(_battle, "actions"))
-	_next_action = 0
-	_timer = 0.3
-	_round = 0
-	_flash = {}
+	_load_field(DictRead.get_dict(_battle, "field"))
 	_units.clear()
 	for unit_data: Dictionary in DictRead.get_dict_array(_battle, "units"):
-		var copy: Dictionary = unit_data.duplicate()
-		copy["dead"] = false
-		copy["routed"] = false
-		_units[DictRead.get_int(unit_data, "uid")] = copy
-	_layout()
+		var start: Vector2 = Vector2(DictRead.get_float(unit_data, "x"), DictRead.get_float(unit_data, "y"))
+		_units[DictRead.get_int(unit_data, "uid")] = {"def": DictRead.get_string(unit_data, "def"),
+			"side": DictRead.get_int(unit_data, "side"), "hp": DictRead.get_int(unit_data, "hp"),
+			"max_hp": DictRead.get_int(unit_data, "max_hp", 1), "from": start, "to": start,
+			"dead": false, "routed": false, "fled": false}
+	_rounds.clear()
+	for action: Dictionary in DictRead.get_dict_array(_battle, "actions"):
+		var round_number: int = DictRead.get_int(action, "round", 1)
+		while _rounds.size() < round_number:
+			_rounds.append([])
+		_rounds[round_number - 1].append(action)
+	_round = 0
+	_phase = "fight"
+	_timer = 0.4
+	_flashes.clear()
 	var owners: Array = DictRead.get_array(_battle, "owners")
-	_title.text = "Battle: %s (attacking) vs %s" % [_side_name(DictRead.to_float(owners[0])), _side_name(DictRead.to_float(owners[1]))]
+	_title.text = "Battle: %s (attacking) vs %s   |   %s" % [_side_name(owners, Battle.ATTACKER),
+		_side_name(owners, Battle.DEFENDER), _place_name(DictRead.get_dict(_battle, "field"))]
 	_status.text = ""
 	_skip_button.visible = true
 	_close_button.text = "Close (Esc)"
@@ -83,68 +102,135 @@ func _start_next() -> void:
 	queue_redraw()
 
 
+func _load_field(field: Dictionary) -> void:
+	_field_size = Vector2i(maxi(DictRead.get_int(field, "width", 28), 1), maxi(DictRead.get_int(field, "height", 20), 1))
+	var area: Rect2 = Rect2(PANEL.position + Vector2(20, 48), PANEL.size - Vector2(40, 112))
+	_cell = minf(area.size.x / _field_size.x, area.size.y / _field_size.y)
+	_origin = area.position + (area.size - Vector2(_field_size) * _cell) * 0.5
+	var terrain: TerrainDef = Game.content.get_terrain(DictRead.get_string(field, "terrain"))
+	_ground = terrain.color.darkened(0.15) if terrain != null else Color(0.4, 0.5, 0.3)
+	_objects.clear()
+	for object_data: Dictionary in DictRead.get_dict_array(field, "objects"):
+		var hp: int = DictRead.get_int(object_data, "hp", 1)
+		_objects[DictRead.get_int(object_data, "oid")] = {"def": DictRead.get_string(object_data, "def"),
+			"cell": Vector2(DictRead.get_float(object_data, "x"), DictRead.get_float(object_data, "y")),
+			"hp": hp, "max_hp": maxi(hp, 1), "destroyed": false}
+
+
 func _process(delta: float) -> void:
-	if not visible or _next_action >= _actions.size():
+	if not visible or _phase == "done":
 		return
 	_timer -= delta * _speed
-	while _timer <= 0.0 and _next_action < _actions.size():
-		_play(_actions[_next_action])
-		_next_action += 1
-		_timer += STEP_SECONDS
-		if _next_action < _actions.size() and DictRead.get_int(_actions[_next_action], "round") != _round:
-			_timer += MAX_ROUND_PAUSE
-	if _next_action >= _actions.size():
-		_show_result()
+	if _timer <= 0.0:
+		_next_beat()
 	queue_redraw()
+
+
+## Moves on: from a round's movement to its fighting, or from fighting to the next round's movement.
+func _next_beat() -> void:
+	_settle_moves()
+	_flashes.clear()
+	if _phase == "move":
+		_fight(_round)
+		_phase = "fight"
+		_timer = FIGHT_SECONDS
+	elif _round < _rounds.size():
+		_round += 1
+		_start_moves(_round)
+		_phase = "move"
+		_timer = MOVE_SECONDS
+	else:
+		_show_result()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
-	if not visible or key == null or not key.pressed:
+	if not visible or key == null:
 		return
-	if key.physical_keycode == KEY_SPACE:
+	if key.physical_keycode == KEY_TAB:
+		queue_redraw()
+	elif key.pressed and key.physical_keycode == KEY_SPACE:
 		_skip()
-	elif key.physical_keycode == KEY_ESCAPE:
+	elif key.pressed and key.physical_keycode == KEY_ESCAPE:
 		_close()
 	get_viewport().set_input_as_handled()
 
 
-func _play(action: Dictionary) -> void:
-	_round = DictRead.get_int(action, "round")
-	if action.has("routed"):
-		var fled: Dictionary = _unit(DictRead.get_int(action, "routed"))
-		fled["routed"] = true
-		_flash = {}
+func _start_moves(round_number: int) -> void:
+	for action: Dictionary in _rounds[round_number - 1]:
+		if DictRead.get_string(action, "kind") == "move":
+			var unit: Dictionary = _unit(DictRead.get_int(action, "unit"))
+			if not unit.is_empty():
+				unit["to"] = Vector2(DictRead.get_float(action, "x"), DictRead.get_float(action, "y"))
+
+
+func _settle_moves() -> void:
+	for unit_id: int in _units:
+		var unit: Dictionary = _units[unit_id]
+		unit["from"] = unit["to"]
+
+
+## Applies one round's strikes, breaks and flights, and shows them as flashes.
+func _fight(round_number: int) -> void:
+	if round_number < 1 or round_number > _rounds.size():
 		return
-	var actor: Dictionary = _unit(DictRead.get_int(action, "actor"))
-	var target: Dictionary = _unit(DictRead.get_int(action, "target"))
-	var hit: bool = DictRead.get_bool(action, "hit")
-	var damage: int = DictRead.get_int(action, "damage")
-	if hit:
-		target["hp"] = DictRead.get_int(target, "hp") - damage
-	if DictRead.get_bool(action, "killed"):
-		target["dead"] = true
-	var color: Color = Color(1, 0.85, 0.3) if DictRead.get_int(actor, "side") == Battle.ATTACKER else Color(0.5, 0.8, 1)
-	_flash = {"from": actor.get("pos", Vector2.ZERO), "to": target.get("pos", Vector2.ZERO),
-		"text": ("-%d" % damage) if hit else "miss", "color": color}
+	for action: Dictionary in _rounds[round_number - 1]:
+		match DictRead.get_string(action, "kind"):
+			"strike":
+				var actor: Dictionary = _unit(DictRead.get_int(action, "actor"))
+				var target: Dictionary = _unit(DictRead.get_int(action, "target"))
+				if actor.is_empty() or target.is_empty():
+					continue
+				var hit: bool = DictRead.get_bool(action, "hit")
+				var damage: int = DictRead.get_int(action, "damage")
+				if hit:
+					target["hp"] = DictRead.get_int(target, "hp") - damage
+				if DictRead.get_bool(action, "killed"):
+					target["dead"] = true
+				_flashes.append({"from": actor["to"], "to": target["to"], "text": ("-%d" % damage) if hit else "miss",
+					"color": ATTACK_FLASH if DictRead.get_int(actor, "side") == Battle.ATTACKER else DEFEND_FLASH})
+			"break":
+				var breaker: Dictionary = _unit(DictRead.get_int(action, "actor"))
+				var object_id: int = DictRead.get_int(action, "object")
+				if breaker.is_empty() or not _objects.has(object_id):
+					continue
+				var object: Dictionary = _objects[object_id]
+				object["hp"] = DictRead.get_int(object, "hp") - DictRead.get_int(action, "damage")
+				object["destroyed"] = DictRead.get_bool(action, "destroyed")
+				_flashes.append({"from": breaker["to"], "to": object["cell"], "text": "-%d" % DictRead.get_int(action, "damage"),
+					"color": Color(0.85, 0.75, 0.6)})
+			"rout":
+				var fleeing: Dictionary = _unit(DictRead.get_int(action, "unit"))
+				if not fleeing.is_empty():
+					fleeing["routed"] = true
+			"flee":
+				var gone: Dictionary = _unit(DictRead.get_int(action, "unit"))
+				if not gone.is_empty():
+					gone["fled"] = true
 
 
 func _skip() -> void:
-	while _next_action < _actions.size():
-		_play(_actions[_next_action])
-		_next_action += 1
-	_flash = {}
+	_settle_moves()
+	if _phase == "move":
+		_fight(_round)
+	while _round < _rounds.size():
+		_round += 1
+		_start_moves(_round)
+		_settle_moves()
+		_fight(_round)
+	_flashes.clear()
 	_show_result()
 	queue_redraw()
 
 
 func _close() -> void:
-	if _next_action < _actions.size():
+	if _phase != "done":
 		_skip()
 	_start_next()
 
 
 func _show_result() -> void:
+	_phase = "done"
 	var winner: int = DictRead.get_int(_battle, "winner")
 	var owners: Array = DictRead.get_array(_battle, "owners")
 	var losses: Array[int] = [0, 0]
@@ -152,8 +238,8 @@ func _show_result() -> void:
 		var unit: Dictionary = _units[unit_id]
 		if DictRead.get_bool(unit, "dead"):
 			losses[DictRead.get_int(unit, "side")] += 1
-	_status.text = "%s wins after %d rounds.   Losses: attacker %d, defender %d" % [
-		_side_name(DictRead.to_float(owners[winner])), DictRead.get_int(_battle, "rounds"), losses[0], losses[1]]
+	_status.text = "%s wins after %d rounds.   Losses: attacker %d, defender %d.   Hold Tab to see the ground." % [
+		_side_name(owners, winner), DictRead.get_int(_battle, "rounds"), losses[0], losses[1]]
 	_skip_button.visible = false
 	_close_button.text = "Next (Esc)" if not _queue.is_empty() else "Close (Esc)"
 
@@ -162,32 +248,9 @@ func _unit(unit_id: int) -> Dictionary:
 	return _units[unit_id] if _units.has(unit_id) else {}
 
 
-## Places every unit: attackers left (back rank outermost), defenders right, each rank in a grid.
-func _layout() -> void:
-	var area_top: float = PANEL.position.y + 60
-	var area_height: float = PANEL.size.y - 130
-	var columns_x: Array[float] = [PANEL.position.x + 70, PANEL.position.x + 330, PANEL.end.x - 330, PANEL.end.x - 70]
-	for side: int in 2:
-		for rank: String in [UnitDef.BACK, UnitDef.FRONT]:
-			var ids: Array[int] = []
-			for unit_id: int in _units:
-				var unit: Dictionary = _units[unit_id]
-				if DictRead.get_int(unit, "side") == side and DictRead.get_string(unit, "rank") == rank:
-					ids.append(unit_id)
-			ids.sort()
-			var column: int = (0 if rank == UnitDef.BACK else 1) if side == Battle.ATTACKER else (3 if rank == UnitDef.BACK else 2)
-			var spacing: float = clampf(sqrt(220.0 * area_height / maxf(ids.size(), 1.0)), 9.0, 40.0)
-			var per_column: int = maxi(int(area_height / spacing), 1)
-			var columns: int = ceili(float(ids.size()) / per_column)
-			var direction: float = -1.0 if side == Battle.ATTACKER else 1.0
-			for i: int in ids.size():
-				var col: int = floori(float(i) / per_column)
-				var row: int = i % per_column
-				var rows_here: int = mini(per_column, ids.size() - col * per_column)
-				var y: float = area_top + area_height * 0.5 + (row - (rows_here - 1) * 0.5) * spacing
-				var x: float = columns_x[column] + direction * (col - (columns - 1) * 0.5) * spacing
-				_units[ids[i]]["pos"] = Vector2(x, y)
-				_units[ids[i]]["size"] = spacing * 0.42
+## Screen position of the centre of square [param cell] (fractional while moving).
+func _screen(cell: Vector2) -> Vector2:
+	return _origin + (cell + Vector2(0.5, 0.5)) * _cell
 
 
 func _draw() -> void:
@@ -196,51 +259,100 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.55))
 	draw_rect(PANEL, Color(0.13, 0.12, 0.16, 0.97))
 	draw_rect(PANEL, Color(1, 1, 1, 0.25), false, 2.0)
-	draw_line(Vector2(PANEL.get_center().x, PANEL.position.y + 50), Vector2(PANEL.get_center().x, PANEL.end.y - 60), Color(1, 1, 1, 0.08), 2.0)
+	var field_rect: Rect2 = Rect2(_origin, Vector2(_field_size) * _cell)
+	draw_rect(field_rect, _ground)
+	if _cell >= 10.0:
+		for x: int in range(1, _field_size.x):
+			draw_line(_origin + Vector2(x * _cell, 0), _origin + Vector2(x * _cell, field_rect.size.y), Color(0, 0, 0, 0.08))
+		for y: int in range(1, _field_size.y):
+			draw_line(_origin + Vector2(0, y * _cell), _origin + Vector2(field_rect.size.x, y * _cell), Color(0, 0, 0, 0.08))
+	draw_rect(field_rect, Color(0, 0, 0, 0.5), false, 1.5)
+	for object_id: int in _objects:
+		_draw_object(_objects[object_id])
 	if _round > 0:
-		draw_string(ThemeDB.fallback_font, Vector2(PANEL.get_center().x - 60, PANEL.position.y + 34), "Round %d" % _round, HORIZONTAL_ALIGNMENT_CENTER, 120, 16, Color(1, 1, 1, 0.7))
+		draw_string(ThemeDB.fallback_font, Vector2(PANEL.end.x - 140, PANEL.position.y + 30), "Round %d" % _round,
+			HORIZONTAL_ALIGNMENT_RIGHT, 120, 15, Color(1, 1, 1, 0.7))
+	if Input.is_physical_key_pressed(KEY_TAB):
+		return
 	var owners: Array = DictRead.get_array(_battle, "owners")
+	var progress: float = clampf(1.0 - _timer / MOVE_SECONDS, 0.0, 1.0) if _phase == "move" else 1.0
 	for unit_id: int in _units:
 		var unit: Dictionary = _units[unit_id]
-		var side_owner: int = roundi(DictRead.to_float(owners[DictRead.get_int(unit, "side")])) if owners.size() == 2 else -1
-		_draw_unit(unit, MapView.owner_color(side_owner))
-	if not _flash.is_empty():
-		var from: Vector2 = _flash["from"]
-		var to: Vector2 = _flash["to"]
-		var color: Color = _flash["color"]
-		draw_line(from, to, color, 2.0, true)
-		draw_string(ThemeDB.fallback_font, to + Vector2(-20, -14), str(_flash["text"]), HORIZONTAL_ALIGNMENT_CENTER, 40, 15, color)
+		var side: int = DictRead.get_int(unit, "side")
+		var owner_value: float = DictRead.to_float(owners[side], -1.0) if side < owners.size() else -1.0
+		_draw_unit(unit, MapView.owner_color(roundi(owner_value)), progress)
+	for flash: Dictionary in _flashes:
+		var from_cell: Vector2 = flash["from"]
+		var to_cell: Vector2 = flash["to"]
+		var from: Vector2 = _screen(from_cell)
+		var to: Vector2 = _screen(to_cell)
+		var color: Color = flash["color"]
+		draw_line(from, to, Color(color, 0.8), 1.5, true)
+		draw_string(ThemeDB.fallback_font, to + Vector2(-16, -_cell * 0.5), str(flash["text"]), HORIZONTAL_ALIGNMENT_CENTER, 32,
+			clampi(int(_cell * 0.6), 9, 14), color)
 
 
-func _draw_unit(unit: Dictionary, color: Color) -> void:
-	if not unit.has("pos"):
+func _draw_object(object: Dictionary) -> void:
+	if DictRead.get_bool(object, "destroyed"):
 		return
-	var pos: Vector2 = unit["pos"]
-	var radius: float = DictRead.get_float(unit, "size", 8.0)
+	var cell: Vector2 = object["cell"]
+	var def_id: String = DictRead.get_string(object, "def")
+	var rect: Rect2 = Rect2(_origin + cell * _cell, Vector2(_cell, _cell)).grow(-1)
+	var art: Texture2D = PlaceholderArt.texture("battle", def_id)
+	if art != null:
+		draw_texture_rect(art, rect, false)
+		return
+	var def: BattleObjectDef = Game.content.get_battle_object(def_id)
+	var color: Color = def.color if def != null else Color.GRAY
+	var share: float = DictRead.get_float(object, "hp") / DictRead.get_float(object, "max_hp", 1.0)
+	draw_rect(rect, color.lerp(Color(0.25, 0.2, 0.15), 0.6 * (1.0 - clampf(share, 0.0, 1.0))))
+	if _cell >= 12.0 and def != null:
+		draw_string(ThemeDB.fallback_font, rect.position + Vector2(0, rect.size.y * 0.75), def.symbol, HORIZONTAL_ALIGNMENT_CENTER,
+			rect.size.x, int(_cell * 0.6), Color(0, 0, 0, 0.6))
+
+
+func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
+	if DictRead.get_bool(unit, "fled"):
+		return
+	var from: Vector2 = unit["from"]
+	var to: Vector2 = unit["to"]
+	var pos: Vector2 = _screen(from.lerp(to, progress))
+	var radius: float = _cell * 0.4
+	if DictRead.get_bool(unit, "dead"):
+		var cross: Color = Color(0.8, 0.15, 0.15, 0.6)
+		draw_line(pos + Vector2(-radius, -radius) * 0.7, pos + Vector2(radius, radius) * 0.7, cross, 1.5)
+		draw_line(pos + Vector2(radius, -radius) * 0.7, pos + Vector2(-radius, radius) * 0.7, cross, 1.5)
+		return
+	var alpha: float = 0.4 if DictRead.get_bool(unit, "routed") else 1.0
 	var def: UnitDef = Game.content.get_unit(DictRead.get_string(unit, "def"))
-	var dead: bool = DictRead.get_bool(unit, "dead")
-	var routed: bool = DictRead.get_bool(unit, "routed")
-	var alpha: float = 0.25 if dead or routed else 1.0
-	draw_circle(pos, radius, Color(color, alpha))
-	draw_circle(pos, radius, Color(color.darkened(0.6), alpha), false, 1.5)
-	if radius >= 7.0 and def != null:
-		draw_string(ThemeDB.fallback_font, pos + Vector2(-radius, radius * 0.4), def.symbol, HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, int(radius * 1.1), Color(0, 0, 0, alpha * 0.85))
-	if dead:
-		draw_line(pos + Vector2(-radius, -radius), pos + Vector2(radius, radius), Color(0.9, 0.2, 0.2), 2.0)
-		draw_line(pos + Vector2(radius, -radius), pos + Vector2(-radius, radius), Color(0.9, 0.2, 0.2), 2.0)
-		return
-	var max_hp: float = maxf(DictRead.get_float(unit, "max_hp", 1.0), 1.0)
-	var share: float = clampf(DictRead.get_float(unit, "hp") / max_hp, 0.0, 1.0)
-	var bar: Rect2 = Rect2(pos + Vector2(-radius, radius + 2), Vector2(radius * 2.0, 3))
-	draw_rect(bar, Color(0, 0, 0, 0.6 * alpha))
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), Color(0.3, 0.9, 0.3, alpha))
+	var art: Texture2D = PlaceholderArt.texture("units", def.id) if def != null else null
+	if art != null:
+		draw_texture_rect(art, Rect2(pos - Vector2(radius, radius), Vector2(radius, radius) * 2.0), false, Color(1, 1, 1, alpha))
+	else:
+		draw_circle(pos, radius, Color(color, alpha))
+		draw_circle(pos, radius, Color(color.darkened(0.6), alpha), false, 1.0)
+		if radius >= 6.0 and def != null:
+			draw_string(ThemeDB.fallback_font, pos + Vector2(-radius, radius * 0.45), def.symbol, HORIZONTAL_ALIGNMENT_CENTER,
+				radius * 2.0, int(radius * 1.2), Color(0, 0, 0, alpha * 0.85))
+	var share: float = clampf(DictRead.get_float(unit, "hp") / maxf(DictRead.get_float(unit, "max_hp", 1.0), 1.0), 0.0, 1.0)
+	if share < 1.0 and radius >= 4.0:
+		var bar: Rect2 = Rect2(pos + Vector2(-radius, radius + 1), Vector2(radius * 2.0, 2))
+		draw_rect(bar, Color(0, 0, 0, 0.6 * alpha))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), Color(0.3, 0.9, 0.3, alpha))
 
 
-func _side_name(owner_value: float) -> String:
-	var player_id: int = roundi(owner_value)
-	if player_id < 0 or Game.core == null or player_id >= Game.core.state.players.size():
+func _side_name(owners: Array, side: int) -> String:
+	var owner_id: int = roundi(DictRead.to_float(owners[side], -1.0)) if side < owners.size() else -1
+	if owner_id < 0 or Game.core == null or owner_id >= Game.core.state.players.size():
 		return "Independents"
-	return Game.core.state.players[player_id].name
+	return Game.core.state.players[owner_id].name
+
+
+func _place_name(field: Dictionary) -> String:
+	var terrain: TerrainDef = Game.content.get_terrain(DictRead.get_string(field, "terrain"))
+	var place: String = terrain.name if terrain != null else "Unknown ground"
+	var layout: String = DictRead.get_string(field, "layout")
+	return place if layout.is_empty() else "%s, %s" % [place, layout.capitalize()]
 
 
 func _label(at: Vector2, font_size: int) -> Label:

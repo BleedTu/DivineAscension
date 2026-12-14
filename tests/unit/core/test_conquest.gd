@@ -74,8 +74,7 @@ func test_a_beaten_attacker_stays_where_it_attacked_from() -> void:
 	TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(2, 0), {"brute": 6})
 	_move(army, Vector2i(2, 0))
 	var survivor: ArmyState = core.state.get_army(army.id)
-	if survivor != null:
-		assert_ne(survivor.pos.cell, Vector2i(2, 0))
+	assert_true(survivor == null or survivor.pos.cell != Vector2i(2, 0), "a beaten attacker never takes the tile")
 
 
 func test_a_leaderless_army_scatters() -> void:

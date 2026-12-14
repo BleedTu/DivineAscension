@@ -26,9 +26,18 @@ var factions: Dictionary[String, FactionDef] = {}
 var faction_order: PackedStringArray = PackedStringArray()
 var sites: Dictionary[String, SiteDef] = {}
 var groups: Dictionary[String, GroupDef] = {}
+var battle_objects: Dictionary[String, BattleObjectDef] = {}
+var battle_layouts: Dictionary[String, BattleLayoutDef] = {}
 var diagonal_movement: bool = true
 ## Battle length in rounds; the defender holds when time runs out.
-var max_rounds: int = 20
+var max_rounds: int = 60
+## Battlefield height in squares, and its narrowest width (big armies widen it).
+var field_height: int = 20
+var min_field_width: int = 28
+## Empty columns between the armies when a battle starts.
+var middle_gap: int = 14
+## How much less often ranged attacks hit a unit in cover.
+var cover_penalty: float = 0.2
 ## Share of a side lost before its units start to flee.
 var rout_losses: float = 0.5
 ## Hit points units regain each month, as a percentage of their maximum.
@@ -60,6 +69,12 @@ static func load_from_dir(dir: String = DEFAULT_DIR) -> ContentDB:
 	for entry: Dictionary in db._read_list(dir, "independents.json", "groups"):
 		var def: GroupDef = GroupDef.from_dict(entry, db.errors)
 		db._add(db.groups, def.id, def, "independent group")
+	for entry: Dictionary in db._read_list(dir, "battlefield.json", "objects"):
+		var def: BattleObjectDef = BattleObjectDef.from_dict(entry, db.errors)
+		db._add(db.battle_objects, def.id, def, "battle object")
+	for entry: Dictionary in db._read_list(dir, "battlefield.json", "layouts"):
+		var def: BattleLayoutDef = BattleLayoutDef.from_dict(entry, db.errors)
+		db._add(db.battle_layouts, def.id, def, "battle layout")
 	db._read_rules(dir)
 	db._check_references()
 	return db
@@ -93,6 +108,18 @@ func get_group(id: String) -> GroupDef:
 	if not groups.has(id):
 		return null
 	return groups[id]
+
+
+func get_battle_object(id: String) -> BattleObjectDef:
+	if not battle_objects.has(id):
+		return null
+	return battle_objects[id]
+
+
+func get_battle_layout(id: String) -> BattleLayoutDef:
+	if not battle_layouts.has(id):
+		return null
+	return battle_layouts[id]
 
 
 func get_world(id: String) -> WorldDef:
@@ -140,7 +167,11 @@ func _read_rules(dir: String) -> void:
 	var data: Dictionary = parsed
 	diagonal_movement = DictRead.get_bool(data, "diagonal_movement", true)
 	var combat: Dictionary = DictRead.get_dict(data, "combat")
-	max_rounds = maxi(DictRead.get_int(combat, "max_rounds", 20), 1)
+	max_rounds = maxi(DictRead.get_int(combat, "max_rounds", 60), 1)
+	field_height = clampi(DictRead.get_int(combat, "field_height", 20), 4, 100)
+	min_field_width = clampi(DictRead.get_int(combat, "min_field_width", 28), 8, 400)
+	middle_gap = clampi(DictRead.get_int(combat, "middle_gap", 14), 2, 100)
+	cover_penalty = clampf(DictRead.get_float(combat, "cover_penalty", 0.2), 0.0, 1.0)
 	rout_losses = clampf(DictRead.get_float(combat, "rout_losses", 0.5), 0.0, 1.0)
 	heal_percent = clampi(DictRead.get_int(combat, "heal_percent", 10), 0, 100)
 	for entry: Dictionary in DictRead.get_dict_array(data, "calendar"):
@@ -175,6 +206,17 @@ func _check_references() -> void:
 			errors.append("site '%s' grows unknown unit '%s'" % [site.id, site.grow_unit])
 		if site.is_lair and not site.cleared_into.is_empty() and not sites.has(site.cleared_into):
 			errors.append("site '%s' clears into unknown site '%s'" % [site.id, site.cleared_into])
+	for site: SiteDef in sites.values():
+		if not site.battle_layout.is_empty() and not battle_layouts.has(site.battle_layout):
+			errors.append("site '%s' names unknown battle layout '%s'" % [site.id, site.battle_layout])
+	for layout: BattleLayoutDef in battle_layouts.values():
+		for object_id: String in layout.referenced_objects():
+			if not battle_objects.has(object_id):
+				errors.append("battle layout '%s' names unknown object '%s'" % [layout.id, object_id])
+	for terrain_def: TerrainDef in terrain.values():
+		for scatter: BattleLayoutDef.Scatter in terrain_def.battle:
+			if not battle_objects.has(scatter.object):
+				errors.append("terrain '%s' names unknown battle object '%s'" % [terrain_def.id, scatter.object])
 	for group: GroupDef in groups.values():
 		for entry: GroupDef.Entry in group.entries:
 			if not units.has(entry.unit):

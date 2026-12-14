@@ -15,7 +15,7 @@ extends RefCounted
 static func attack(content: ContentDB, state: GameState, army: ArmyState, target: WorldPos) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	var defenders: Array[ArmyState] = hostile_armies_at(state, target, army.owner)
-	var report: Battle.Report = Battle.fight(content, state.rng, [army], defenders)
+	var report: Battle.Report = Battle.fight(content, state.rng, [army], defenders, Battle.Setting.at(content, state, target))
 	var data: Dictionary = report.to_dict()
 	data["pos"] = target.to_dict()
 	data["attacker"] = army.id
