@@ -2,19 +2,40 @@ class_name UnitDef
 extends RefCounted
 ## One unit or commander type from data/units.json.
 
+## One weapon. Ranged weapons are used from the back rank; melee weapons add the user's strength.
+class Weapon:
+	var name: String = ""
+	var damage_min: int = 1
+	var damage_max: int = 1
+	var ranged: bool = false
+
+const FRONT: String = "front"
+const BACK: String = "back"
+## Morale at or above this never breaks (mindless beings).
+const FEARLESS: int = 99
+
 var id: String = ""
 var name: String = ""
 ## Commanders lead armies; only they move on the map.
 var commander: bool = false
 ## Letter shown on the placeholder token until assets/units/<id>.png exists.
 var symbol: String = "?"
+## Battle line: front (melee) or back (behind it).
+var rank: String = FRONT
 var hp: int = 1
+var attack: int = 10
+var defense: int = 10
 var strength: int = 0
+var armor: int = 0
 var morale: int = 0
 var magic_resistance: int = 0
-var armor: int = 0
 ## Action points per month.
 var move: int = 3
+var weapons: Array[Weapon] = []
+## Price of one recruited group, by resource id.
+var cost: Dictionary[String, int] = {}
+## Units in one recruited group.
+var recruit_count: int = 1
 var tags: PackedStringArray = PackedStringArray()
 
 
@@ -24,17 +45,67 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> UnitDef:
 	def.name = DictRead.get_string(data, "name", def.id)
 	def.commander = DictRead.get_bool(data, "commander", false)
 	def.symbol = DictRead.get_string(data, "symbol", "?")
+	def.rank = DictRead.get_string(data, "rank", FRONT)
 	def.hp = DictRead.get_int(data, "hp", 1)
+	def.attack = DictRead.get_int(data, "attack", 10)
+	def.defense = DictRead.get_int(data, "defense", 10)
 	def.strength = DictRead.get_int(data, "strength")
+	def.armor = DictRead.get_int(data, "armor")
 	def.morale = DictRead.get_int(data, "morale")
 	def.magic_resistance = DictRead.get_int(data, "magic_resistance")
-	def.armor = DictRead.get_int(data, "armor")
 	def.move = DictRead.get_int(data, "move", 3)
+	def.recruit_count = DictRead.get_int(data, "recruit_count", 1)
 	def.tags = DictRead.get_string_array(data, "tags")
+	var costs: Dictionary = DictRead.get_dict(data, "cost")
+	for key: Variant in costs.keys():
+		var resource_id: String = str(key)
+		def.cost[resource_id] = DictRead.get_int(costs, resource_id)
+	for entry: Dictionary in DictRead.get_dict_array(data, "weapons"):
+		var weapon: Weapon = Weapon.new()
+		weapon.name = DictRead.get_string(entry, "name", "Weapon")
+		var damage: Array = DictRead.get_array(entry, "damage")
+		weapon.damage_min = roundi(DictRead.to_float(damage[0], 1.0)) if damage.size() > 0 else 1
+		weapon.damage_max = roundi(DictRead.to_float(damage[1], 1.0)) if damage.size() > 1 else weapon.damage_min
+		weapon.ranged = DictRead.get_bool(entry, "ranged", false)
+		if weapon.damage_max < weapon.damage_min:
+			errors.append("unit '%s': weapon '%s' has damage max below min" % [def.id, weapon.name])
+		def.weapons.append(weapon)
 	if def.id.is_empty():
 		errors.append("unit entry without an id")
 	if def.hp < 1:
 		errors.append("unit '%s': hp must be at least 1" % def.id)
 	if def.move < 1:
 		errors.append("unit '%s': move must be at least 1" % def.id)
+	if def.rank != FRONT and def.rank != BACK:
+		errors.append("unit '%s': rank must be front or back" % def.id)
+	if def.weapons.is_empty():
+		errors.append("unit '%s': needs at least one weapon" % def.id)
+	if def.recruit_count < 1:
+		errors.append("unit '%s': recruit_count must be at least 1" % def.id)
 	return def
+
+
+## The first ranged weapon, or null.
+func ranged_weapon() -> Weapon:
+	for weapon: Weapon in weapons:
+		if weapon.ranged:
+			return weapon
+	return null
+
+
+## The first melee weapon; a unit with only ranged weapons fights in melee with its first one.
+func melee_weapon() -> Weapon:
+	for weapon: Weapon in weapons:
+		if not weapon.ranged:
+			return weapon
+	return weapons[0] if not weapons.is_empty() else null
+
+
+## A rough fighting value for one unit at full health, used by the AI to compare armies.
+func power() -> float:
+	var best: Weapon = ranged_weapon() if rank == BACK and ranged_weapon() != null else melee_weapon()
+	var damage: float = (best.damage_min + best.damage_max) * 0.5 if best != null else 1.0
+	if best != null and not best.ranged:
+		damage += strength
+	var skill: float = 1.0 + (attack + defense - 20) * 0.05
+	return maxf(hp * (1.0 + armor * 0.15) * damage * skill, 1.0)

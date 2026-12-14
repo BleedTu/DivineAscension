@@ -2,7 +2,8 @@ class_name ContentDB
 extends RefCounted
 ## All game content read from the data/ folder: terrain, worlds, units, factions and general rules.
 ##
-## Responsible for: loading the JSON files, turning them into typed defs and checking that every reference
+## Responsible for: loading the JSON files (terrain, worlds, units, factions, sites, independents, rules),
+## turning them into typed defs and checking that every reference
 ## resolves (a faction's commander exists, a world's bands name real terrain...).
 ## Must never: hold game state. Content is read-only once loaded; the same content is shared by every game.
 
@@ -23,7 +24,15 @@ var world_order: PackedStringArray = PackedStringArray()
 var units: Dictionary[String, UnitDef] = {}
 var factions: Dictionary[String, FactionDef] = {}
 var faction_order: PackedStringArray = PackedStringArray()
+var sites: Dictionary[String, SiteDef] = {}
+var groups: Dictionary[String, GroupDef] = {}
 var diagonal_movement: bool = true
+## Battle length in rounds; the defender holds when time runs out.
+var max_rounds: int = 20
+## Share of a side lost before its units start to flee.
+var rout_losses: float = 0.5
+## Hit points units regain each month, as a percentage of their maximum.
+var heal_percent: int = 10
 var calendar: Array[Month] = []
 
 
@@ -45,6 +54,12 @@ static func load_from_dir(dir: String = DEFAULT_DIR) -> ContentDB:
 		var def: FactionDef = FactionDef.from_dict(entry, db.errors)
 		db._add(db.factions, def.id, def, "faction")
 		db.faction_order.append(def.id)
+	for entry: Dictionary in db._read_list(dir, "sites.json", "sites"):
+		var def: SiteDef = SiteDef.from_dict(entry, db.errors)
+		db._add(db.sites, def.id, def, "site")
+	for entry: Dictionary in db._read_list(dir, "independents.json", "groups"):
+		var def: GroupDef = GroupDef.from_dict(entry, db.errors)
+		db._add(db.groups, def.id, def, "independent group")
 	db._read_rules(dir)
 	db._check_references()
 	return db
@@ -66,6 +81,18 @@ func get_faction(id: String) -> FactionDef:
 	if not factions.has(id):
 		return null
 	return factions[id]
+
+
+func get_site(id: String) -> SiteDef:
+	if not sites.has(id):
+		return null
+	return sites[id]
+
+
+func get_group(id: String) -> GroupDef:
+	if not groups.has(id):
+		return null
+	return groups[id]
 
 
 func get_world(id: String) -> WorldDef:
@@ -112,6 +139,10 @@ func _read_rules(dir: String) -> void:
 		return
 	var data: Dictionary = parsed
 	diagonal_movement = DictRead.get_bool(data, "diagonal_movement", true)
+	var combat: Dictionary = DictRead.get_dict(data, "combat")
+	max_rounds = maxi(DictRead.get_int(combat, "max_rounds", 20), 1)
+	rout_losses = clampf(DictRead.get_float(combat, "rout_losses", 0.5), 0.0, 1.0)
+	heal_percent = clampi(DictRead.get_int(combat, "heal_percent", 10), 0, 100)
 	for entry: Dictionary in DictRead.get_dict_array(data, "calendar"):
 		var month: Month = Month.new()
 		month.name = DictRead.get_string(entry, "name")
@@ -133,7 +164,25 @@ func _check_references() -> void:
 		for terrain_id: String in world.referenced_terrain():
 			if not terrain.has(terrain_id):
 				errors.append("world '%s' names unknown terrain '%s'" % [world.id, terrain_id])
+	for world: WorldDef in worlds.values():
+		for site_id: String in world.referenced_sites():
+			if not sites.has(site_id):
+				errors.append("world '%s' names unknown site '%s'" % [world.id, site_id])
+	for site: SiteDef in sites.values():
+		if not site.guard.is_empty() and not groups.has(site.guard):
+			errors.append("site '%s' names unknown group '%s'" % [site.id, site.guard])
+		if site.is_lair and not units.has(site.grow_unit):
+			errors.append("site '%s' grows unknown unit '%s'" % [site.id, site.grow_unit])
+		if site.is_lair and not site.cleared_into.is_empty() and not sites.has(site.cleared_into):
+			errors.append("site '%s' clears into unknown site '%s'" % [site.id, site.cleared_into])
+	for group: GroupDef in groups.values():
+		for entry: GroupDef.Entry in group.entries:
+			if not units.has(entry.unit):
+				errors.append("group '%s' names unknown unit '%s'" % [group.id, entry.unit])
 	for faction: FactionDef in factions.values():
+		for unit_id: String in faction.recruits:
+			if not units.has(unit_id):
+				errors.append("faction '%s' recruits unknown unit '%s'" % [faction.id, unit_id])
 		var commander: UnitDef = get_unit(faction.commander)
 		if commander == null:
 			errors.append("faction '%s' names unknown commander '%s'" % [faction.id, faction.commander])

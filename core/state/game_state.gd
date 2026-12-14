@@ -1,13 +1,17 @@
 class_name GameState
 extends RefCounted
-## Everything that changes during a game: the worlds, players, armies, the calendar and the random generator.
+## Everything that changes during a game: the worlds, players, armies, sites, the calendar and the random generator.
 ##
 ## Responsible for: holding the game's facts and turning them into a dictionary and back. Saving is
 ## [method to_dict]; loading is [method from_dict]; [method checksum] tells whether two states are identical.
 ## Must never: contain rules (those live in core/rules and core/commands) or anything visual.
 
 ## Bump when the saved layout changes in a way old saves cannot be read.
-const FORMAT: int = 1
+const FORMAT: int = 2
+## Owner id of independent (neutral) armies.
+const NEUTRAL: int = -1
+## Owner id of a site nobody holds.
+const NOBODY: int = -2
 
 ## Months played; 0 is the first month.
 var turn: int = 0
@@ -17,6 +21,8 @@ var players: Array[PlayerState] = []
 var worlds: Array[WorldMap] = []
 ## Armies by id. Iterate [method army_ids_sorted] when order matters, so every run sees the same order.
 var armies: Dictionary[int, ArmyState] = {}
+## Sites by id. Iterate [method site_ids_sorted] when order matters.
+var sites: Dictionary[int, SiteState] = {}
 var rng: GameRng = GameRng.new()
 ## Next free id for armies and units.
 var next_id: int = 1
@@ -42,6 +48,41 @@ func army_ids_sorted() -> Array[int]:
 	ids.assign(armies.keys())
 	ids.sort()
 	return ids
+
+
+func site_ids_sorted() -> Array[int]:
+	var ids: Array[int] = []
+	ids.assign(sites.keys())
+	ids.sort()
+	return ids
+
+
+func get_site(site_id: int) -> SiteState:
+	if not sites.has(site_id):
+		return null
+	return sites[site_id]
+
+
+## The site on a tile, or null.
+func site_at(pos: WorldPos) -> SiteState:
+	for site_id: int in site_ids_sorted():
+		var site: SiteState = sites[site_id]
+		if site.pos.equals(pos):
+			return site
+	return null
+
+
+func sites_of(player_id: int) -> Array[SiteState]:
+	var found: Array[SiteState] = []
+	for site_id: int in site_ids_sorted():
+		var site: SiteState = sites[site_id]
+		if site.owner == player_id:
+			found.append(site)
+	return found
+
+
+func remove_army(army_id: int) -> void:
+	armies.erase(army_id)
 
 
 ## Armies on one tile, in id order.
@@ -73,6 +114,9 @@ func to_dict() -> Dictionary:
 	var army_list: Array[Dictionary] = []
 	for army_id: int in army_ids_sorted():
 		army_list.append(armies[army_id].to_dict())
+	var site_list: Array[Dictionary] = []
+	for site_id: int in site_ids_sorted():
+		site_list.append(sites[site_id].to_dict())
 	return {
 		"format": FORMAT,
 		"turn": turn,
@@ -82,6 +126,7 @@ func to_dict() -> Dictionary:
 		"players": player_list,
 		"worlds": world_list,
 		"armies": army_list,
+		"sites": site_list,
 	}
 
 
@@ -104,6 +149,9 @@ static func from_dict(data: Dictionary) -> GameState:
 	for entry: Dictionary in DictRead.get_dict_array(data, "armies"):
 		var army: ArmyState = ArmyState.from_dict(entry)
 		state.armies[army.id] = army
+	for entry: Dictionary in DictRead.get_dict_array(data, "sites"):
+		var site: SiteState = SiteState.from_dict(entry)
+		state.sites[site.id] = site
 	if state.players.is_empty() or state.worlds.is_empty():
 		return null
 	if state.current_player < 0 or state.current_player >= state.players.size():

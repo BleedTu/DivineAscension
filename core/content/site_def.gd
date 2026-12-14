@@ -1,0 +1,58 @@
+class_name SiteDef
+extends RefCounted
+## One kind of map site from data/sites.json: what it pays, whether units are recruited there, who guards it.
+
+var id: String = ""
+var name: String = ""
+## Letter on the placeholder marker until assets/sites/<id>.png exists.
+var symbol: String = "?"
+var color: Color = Color.WHITE
+## Paid to the owner every month, by resource id.
+var income: Dictionary[String, int] = {}
+## Units may be recruited here.
+var recruit: bool = false
+## Groups that can be recruited here each month.
+var recruit_slots: int = 1
+## Independent group (data/independents.json) guarding it when the map is made; "" for none.
+var guard: String = ""
+## Lair settings; [member is_lair] is false when the site is not a lair.
+var is_lair: bool = false
+var grow_every: int = 0
+var grow_unit: String = ""
+var max_units: int = 0
+var bounty: Dictionary[String, int] = {}
+## Site this lair turns into once cleared; "" removes it.
+var cleared_into: String = ""
+
+
+static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
+	var def: SiteDef = SiteDef.new()
+	def.id = DictRead.get_string(data, "id")
+	def.name = DictRead.get_string(data, "name", def.id)
+	def.symbol = DictRead.get_string(data, "symbol", "?")
+	def.color = Color.from_string(DictRead.get_string(data, "color"), Color.WHITE)
+	def.income = _int_dict(DictRead.get_dict(data, "income"))
+	def.recruit = DictRead.get_bool(data, "recruit", false)
+	def.recruit_slots = maxi(DictRead.get_int(data, "recruit_slots", 1), 1)
+	def.guard = DictRead.get_string(data, "guard")
+	var lair: Dictionary = DictRead.get_dict(data, "lair")
+	if not lair.is_empty():
+		def.is_lair = true
+		def.grow_every = DictRead.get_int(lair, "grow_every", 3)
+		def.grow_unit = DictRead.get_string(lair, "grow_unit")
+		def.max_units = DictRead.get_int(lair, "max_units", 10)
+		def.bounty = _int_dict(DictRead.get_dict(lair, "bounty"))
+		def.cleared_into = DictRead.get_string(lair, "cleared_into")
+		if def.grow_every < 1:
+			errors.append("site '%s': grow_every must be at least 1" % def.id)
+	if def.id.is_empty():
+		errors.append("site entry without an id")
+	return def
+
+
+static func _int_dict(source: Dictionary) -> Dictionary[String, int]:
+	var result: Dictionary[String, int] = {}
+	for key: Variant in source.keys():
+		var resource_id: String = str(key)
+		result[resource_id] = DictRead.get_int(source, resource_id)
+	return result

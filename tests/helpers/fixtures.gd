@@ -43,6 +43,42 @@ static func play_random_months(core: GameCore, months: int, chooser: GameRng) ->
 			core.submit(EndTurnCommand.create(player_id))
 
 
+## A game on a hand-made map with no armies or sites, for setting up exact situations with
+## [method add_army] and [method add_site]. Player 0 plays the first faction, player 1 the second.
+static func arena(rows: PackedStringArray, game_seed: int = 1) -> GameCore:
+	var core: GameCore = new_core(game_seed)
+	core.state.worlds[0] = map_from_rows(rows)
+	core.state.armies.clear()
+	core.state.sites.clear()
+	return core
+
+
+## Adds an army at [param cell] on world 0 with [param units] (unit id -> count). For a player army the
+## first commander among the units leads it. Action points start full.
+static func add_army(core: GameCore, owner_id: int, cell: Vector2i, units: Dictionary[String, int]) -> ArmyState:
+	var army: ArmyState = ArmyState.new()
+	army.id = core.state.new_id()
+	army.owner = owner_id
+	army.pos = WorldPos.at(0, cell)
+	for unit_id: String in units:
+		var def: UnitDef = core.content.get_unit(unit_id)
+		for _i: int in units[unit_id]:
+			var unit: UnitState = UnitState.create(core.state.new_id(), def)
+			army.units.append(unit)
+			if def.commander and army.leader_id == 0 and owner_id >= 0:
+				army.leader_id = unit.id
+	army.ap = army.max_ap(core.content)
+	core.state.armies[army.id] = army
+	return army
+
+
+static func add_site(core: GameCore, def_id: String, cell: Vector2i, owner_id: int = GameState.NOBODY) -> SiteState:
+	var site: SiteState = SiteState.create(core.state.new_id(), core.content.get_site(def_id), WorldPos.at(0, cell))
+	site.owner = owner_id
+	core.state.sites[site.id] = site
+	return site
+
+
 ## A tiny hand-made map from rows of letters: p plains, f forest, m mountains, ~ sea.
 static func map_from_rows(rows: PackedStringArray) -> WorldMap:
 	var letters: Dictionary[String, String] = {"p": "plains", "f": "forest", "m": "mountains", "~": "sea", "h": "hills", "s": "swamp"}

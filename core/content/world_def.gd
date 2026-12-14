@@ -9,6 +9,12 @@ class Band:
 	## Terrain id, or "@lowland" to look the tile up in the lowland bands by moisture instead.
 	var terrain: String = ""
 
+## How many of one site to place, and on which terrain.
+class SiteRule:
+	var site: String = ""
+	var count: int = 0
+	var terrain: PackedStringArray = PackedStringArray()
+
 ## Marker terrain in elevation bands meaning "pick by moisture from the lowland bands".
 const LOWLAND: String = "@lowland"
 
@@ -23,6 +29,11 @@ var elevation_bands: Array[Band] = []
 var lowland_bands: Array[Band] = []
 ## Terrain players prefer to start on.
 var start_terrain: String = ""
+## Site placed under each player's starting army (their first citadel); "" for none.
+var start_site: String = ""
+## Minimum tiles between two sites (and between a site and a start).
+var site_spacing: int = 2
+var site_rules: Array[SiteRule] = []
 ## The largest connected passable area must cover at least this share of the map, or the map is rerolled.
 var min_land_share: float = 0.35
 
@@ -40,6 +51,14 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 	def.lowland_bands = _read_bands(generator, "lowland_bands")
 	def.start_terrain = DictRead.get_string(generator, "start_terrain")
 	def.min_land_share = DictRead.get_float(generator, "min_land_share", 0.35)
+	def.start_site = DictRead.get_string(generator, "start_site")
+	def.site_spacing = DictRead.get_int(generator, "site_spacing", 2)
+	for entry: Dictionary in DictRead.get_dict_array(generator, "sites"):
+		var rule: SiteRule = SiteRule.new()
+		rule.site = DictRead.get_string(entry, "site")
+		rule.count = DictRead.get_int(entry, "count")
+		rule.terrain = DictRead.get_string_array(entry, "terrain")
+		def.site_rules.append(rule)
 	if def.id.is_empty():
 		errors.append("world entry without an id")
 	if def.width < 8 or def.height < 8:
@@ -47,6 +66,16 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 	if def.elevation_bands.is_empty():
 		errors.append("world '%s': no elevation_bands" % def.id)
 	return def
+
+
+## Every site id this world places, for reference checks.
+func referenced_sites() -> PackedStringArray:
+	var ids: PackedStringArray = PackedStringArray()
+	for rule: SiteRule in site_rules:
+		ids.append(rule.site)
+	if not start_site.is_empty():
+		ids.append(start_site)
+	return ids
 
 
 ## Every terrain id the bands name (without the lowland marker), for reference checks.
@@ -57,6 +86,8 @@ func referenced_terrain() -> PackedStringArray:
 			ids.append(band.terrain)
 	if not start_terrain.is_empty():
 		ids.append(start_terrain)
+	for rule: SiteRule in site_rules:
+		ids.append_array(rule.terrain)
 	return ids
 
 

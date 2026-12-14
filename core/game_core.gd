@@ -43,17 +43,29 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 		player.is_ai = seat.is_ai
 		player.resources.assign(faction.start_resources)
 		initial.players.append(player)
-		var start: Vector2i = generated.starts[mini(seat_index, generated.starts.size() - 1)]
+		var start: WorldPos = WorldPos.at(0, generated.starts[mini(seat_index, generated.starts.size() - 1)])
+		if not world_def.start_site.is_empty():
+			var citadel: SiteState = SiteState.create(initial.new_id(), game_content.get_site(world_def.start_site), start)
+			citadel.owner = player.id
+			initial.sites[citadel.id] = citadel
 		var army: ArmyState = ArmyState.new()
 		army.id = initial.new_id()
 		army.owner = player.id
-		army.pos = WorldPos.at(0, start)
-		army.units.append(UnitState.create(initial.new_id(), game_content.get_unit(faction.commander)))
+		army.pos = start
+		var leader: UnitState = UnitState.create(initial.new_id(), game_content.get_unit(faction.commander))
+		army.units.append(leader)
+		army.leader_id = leader.id
 		for unit_id: String in faction.start_units:
 			for _i: int in faction.start_units[unit_id]:
 				army.units.append(UnitState.create(initial.new_id(), game_content.get_unit(unit_id)))
 		army.ap = army.max_ap(game_content)
 		initial.armies[army.id] = army
+	for placement: WorldGenerator.Placement in generated.placements:
+		var def: SiteDef = game_content.get_site(placement.site)
+		var site: SiteState = SiteState.create(initial.new_id(), def, WorldPos.at(0, placement.cell))
+		initial.sites[site.id] = site
+		if not def.guard.is_empty():
+			Independents.spawn_group(game_content, initial, def.guard, site.pos)
 	return initial
 
 

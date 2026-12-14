@@ -1,0 +1,45 @@
+class_name SiteState
+extends RefCounted
+## One site on the map (citadel, village, lair...) and who holds it.
+
+var id: int = 0
+## Which entry of data/sites.json this site is.
+var def_id: String = ""
+var pos: WorldPos = WorldPos.new()
+## Player id of the owner, or [constant GameState.NOBODY].
+var owner: int = GameState.NOBODY
+## Turn this site last recruited on; -1 for never.
+var recruited_turn: int = -1
+## Groups recruited here on [member recruited_turn].
+var recruited_count: int = 0
+## Months since a lair last grew.
+var lair_age: int = 0
+
+
+static func create(site_id: int, def: SiteDef, at: WorldPos) -> SiteState:
+	var site: SiteState = SiteState.new()
+	site.id = site_id
+	site.def_id = def.id
+	site.pos = at
+	return site
+
+
+## Recruitment slots left this month at a site with [param slots] per month.
+func slots_left(slots: int, turn: int) -> int:
+	return slots - (recruited_count if recruited_turn == turn else 0)
+
+
+func to_dict() -> Dictionary:
+	return {"id": id, "def": def_id, "pos": pos.to_dict(), "owner": owner, "recruited": recruited_turn, "recruited_count": recruited_count, "lair_age": lair_age}
+
+
+static func from_dict(data: Dictionary) -> SiteState:
+	var site: SiteState = SiteState.new()
+	site.id = DictRead.get_int(data, "id")
+	site.def_id = DictRead.get_string(data, "def")
+	site.pos = WorldPos.from_dict(DictRead.get_dict(data, "pos"))
+	site.owner = DictRead.get_int(data, "owner", GameState.NOBODY)
+	site.recruited_turn = DictRead.get_int(data, "recruited", -1)
+	site.recruited_count = DictRead.get_int(data, "recruited_count")
+	site.lair_age = DictRead.get_int(data, "lair_age")
+	return site

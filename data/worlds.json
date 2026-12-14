@@ -21,7 +21,15 @@
 					{ "max": 9.0, "terrain": "swamp" }
 				],
 				"start_terrain": "plains",
-				"min_land_share": 0.35
+				"start_site": "citadel",
+				"min_land_share": 0.35,
+				"site_spacing": 2,
+				"sites": [
+					{ "site": "village", "count": 12, "terrain": ["plains", "forest", "hills"] },
+					{ "site": "town", "count": 3, "terrain": ["plains"] },
+					{ "site": "mine", "count": 4, "terrain": ["hills", "mountains"] },
+					{ "site": "lair", "count": 4, "terrain": ["forest", "swamp", "hills", "mountains"] }
+				]
 			}
 		}
 	]

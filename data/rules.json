@@ -1,6 +1,12 @@
 {
 	"_comment": "General rules. One turn is one month; month names are placeholders for the creative lead's calendar.",
 	"diagonal_movement": true,
+	"combat": {
+		"_comment": "max_rounds: battle length; the defender holds if time runs out. rout_losses: share of a side lost before its units start to flee. heal_percent: hp regained each month.",
+		"max_rounds": 20,
+		"rout_losses": 0.5,
+		"heal_percent": 10
+	},
 	"calendar": [
 		{ "name": "Early Spring", "season": "spring" },
 		{ "name": "Mid Spring", "season": "spring" },

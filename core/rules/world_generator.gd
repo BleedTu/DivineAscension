@@ -2,17 +2,23 @@ class_name WorldGenerator
 extends RefCounted
 ## Builds a random world map from a [WorldDef] and picks starting tiles for the players.
 ##
-## Responsible for: terrain from two noise layers (elevation and moisture) read through the def's bands, and
-## spread-out starting tiles on the largest connected land area. Uses only the [GameRng] it is given, so the
+## Responsible for: terrain from two noise layers (elevation and moisture) read through the def's bands,
+## spread-out starting tiles on the largest connected land area, and where each site goes. Uses only the [GameRng] it is given, so the
 ## same seed always gives the same map.
 
 ## How many times a map is rerolled when its largest land area is too small.
 const MAX_ATTEMPTS: int = 12
 
-## A generated map and the starting tile of each player, in seat order.
+## A site to create: which kind, and where.
+class Placement:
+	var site: String = ""
+	var cell: Vector2i = Vector2i.ZERO
+
+## A generated map, the starting tile of each player (in seat order) and the sites to place.
 class Result:
 	var map: WorldMap
 	var starts: Array[Vector2i] = []
+	var placements: Array[Placement] = []
 
 
 static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_count: int) -> Result:
@@ -24,6 +30,7 @@ static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_coun
 		if enough_land or attempt == MAX_ATTEMPTS - 1:
 			result.map = map
 			result.starts = _pick_starts(map, land, def.start_terrain, start_count, rng)
+			result.placements = _place_sites(map, land, def, result.starts, rng)
 			break
 	return result
 
@@ -122,3 +129,32 @@ static func _pick_starts(map: WorldMap, land: Array[Vector2i], preferred_terrain
 		for start: Vector2i in starts:
 			map.set_terrain(start, preferred_terrain)
 	return starts
+
+
+## Places each site rule's sites on random land tiles of its terrain, keeping [member WorldDef.site_spacing]
+## tiles between any two sites and from every start. Places fewer when the map runs out of room.
+static func _place_sites(map: WorldMap, land: Array[Vector2i], def: WorldDef, starts: Array[Vector2i],
+		rng: GameRng) -> Array[Placement]:
+	var placements: Array[Placement] = []
+	var taken: Array[Vector2i] = starts.duplicate()
+	for rule: WorldDef.SiteRule in def.site_rules:
+		for _n: int in rule.count:
+			var candidates: Array[Vector2i] = []
+			for cell: Vector2i in land:
+				if (rule.terrain.is_empty() or rule.terrain.has(map.terrain_at(cell))) and _far_from(cell, taken, def.site_spacing):
+					candidates.append(cell)
+			if candidates.is_empty():
+				break
+			var placement: Placement = Placement.new()
+			placement.site = rule.site
+			placement.cell = candidates[rng.range_int(0, candidates.size() - 1)]
+			placements.append(placement)
+			taken.append(placement.cell)
+	return placements
+
+
+static func _far_from(cell: Vector2i, others: Array[Vector2i], spacing: int) -> bool:
+	for other: Vector2i in others:
+		if maxi(absi(cell.x - other.x), absi(cell.y - other.y)) <= spacing:
+			return false
+	return true
