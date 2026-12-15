@@ -5,6 +5,7 @@ extends Node
 ##   --seed=N             start with map seed N instead of a random one
 ##   --screenshot=PATH    save a screenshot to PATH after the first frames, then quit (for checks)
 ##   --demo-battle        attack the nearest guard at start, so the screenshot shows the battle replay
+##   --world=N            show world N (1 = the starting world) at start
 
 var _map_view: MapView
 var _camera: MapCamera
@@ -26,20 +27,31 @@ func _ready() -> void:
 	overlay.add_child(_replay)
 	Game.game_started.connect(_on_game_started)
 	Game.events_happened.connect(_on_events)
+	_map_view.world_changed.connect(_on_world_changed)
 
 	var options: Dictionary[String, String] = _user_options()
 	var game_seed: int = options["seed"].to_int() if options.has("seed") else randi()
 	Game.start_new_game(Game.default_setup(game_seed))
 	if options.has("demo-battle"):
 		_demo_battle()
+	if options.has("world"):
+		_map_view.show_world(options["world"].to_int() - 1)
 	if options.has("screenshot"):
 		await _take_screenshot(options["screenshot"])
 
 
 func _on_game_started() -> void:
+	_on_world_changed(_map_view.world_index)
+
+
+## Fits the camera to the shown world and centres it on the selected army when it is there.
+func _on_world_changed(world: int) -> void:
+	if Game.core == null:
+		return
 	_camera.bounds = Rect2(Vector2.ZERO, _map_view.world_size())
 	var army: ArmyState = Game.core.state.get_army(_map_view.selected_army)
-	_camera.focus(_map_view.cell_center(army.pos.cell) if army != null else _map_view.world_size() * 0.5)
+	var on_this_world: bool = army != null and army.pos.world == world
+	_camera.focus(_map_view.cell_center(army.pos.cell) if on_this_world else _map_view.world_size() * 0.5)
 
 
 ## Shows the battles a human player fought (attacking or defending).

@@ -2,8 +2,10 @@ class_name MapView
 extends Node2D
 ## Draws one world of the running game and turns mouse clicks into commands.
 ##
-## Responsible for: terrain, sites, armies (players' and neutral), the selected army's reachable tiles and the
-## path or attack preview; selecting armies and sites and sending [MoveCommand]s through the Game autoload.
+## Responsible for: terrain, sites, gates, armies (players' and neutral), the selected army's reachable tiles
+## and the path or attack preview; selecting armies and sites and sending [MoveCommand]s through the Game
+## autoload. Reach and paths span worlds: switch to another world ([method show_world]) and the tiles the
+## selected army can reach there through gates light up.
 ## Must never: change the game state itself. It reads [member GameCore.state] and submits commands.
 
 ## The selected army changed (-1 = none).
@@ -12,6 +14,8 @@ signal selection_changed(army_id: int)
 signal site_selected(site_id: int)
 ## The mouse moved to another tile (may be outside the map).
 signal hover_changed(cell: Vector2i)
+## Another world is shown.
+signal world_changed(world: int)
 
 const TILE: int = 32
 const GRID_COLOR: Color = Color(0, 0, 0, 0.14)
@@ -20,6 +24,7 @@ const PATH_COLOR: Color = Color(1, 0.95, 0.6, 0.95)
 const ATTACK_COLOR: Color = Color(1, 0.35, 0.3, 0.95)
 const SELECT_COLOR: Color = Color(1, 1, 1)
 const NEUTRAL_COLOR: Color = Color(0.55, 0.55, 0.55)
+const GATE_COLOR: Color = Color(0.78, 0.6, 1.0)
 
 ## Index of the world being shown.
 var world_index: int = 0
@@ -46,6 +51,28 @@ func cell_center(cell: Vector2i) -> Vector2:
 	return Vector2(cell * TILE) + Vector2(TILE, TILE) * 0.5
 
 
+## Shows world [param index] (wrapping around the game's worlds).
+func show_world(index: int) -> void:
+	if Game.core == null:
+		return
+	var count: int = Game.core.state.worlds.size()
+	var wrapped: int = posmod(index, count)
+	if wrapped == world_index:
+		return
+	world_index = wrapped
+	_hover = Vector2i(-1, -1)
+	world_changed.emit(world_index)
+	queue_redraw()
+
+
+## The display name of a world of the running game.
+static func world_name(index: int) -> String:
+	if Game.core == null or index < 0 or index >= Game.core.state.worlds.size():
+		return "?"
+	var def: WorldDef = Game.content.get_world(Game.core.state.worlds[index].def_id)
+	return def.name if def != null else Game.core.state.worlds[index].def_id
+
+
 ## Colour of an owner: their faction colour, grey for neutrals and nobody.
 static func owner_color(owner_id: int) -> Color:
 	if owner_id < 0 or Game.core == null or owner_id >= Game.core.state.players.size():
@@ -54,11 +81,14 @@ static func owner_color(owner_id: int) -> Color:
 	return faction.color if faction != null else Color.WHITE
 
 
+## Selects an army and shows the world it is on.
 func select_army(army_id: int) -> void:
 	selected_army = army_id
 	_refresh_reach()
-	selection_changed.emit(selected_army)
 	var army: ArmyState = Game.core.state.get_army(army_id) if Game.core != null else null
+	if army != null:
+		show_world(army.pos.world)
+	selection_changed.emit(selected_army)
 	var site: SiteState = Game.core.state.site_at(army.pos) if army != null else null
 	select_site(site.id if site != null and site.owner == army.owner else -1)
 	queue_redraw()
@@ -85,6 +115,7 @@ func select_next_army() -> void:
 
 func _on_game_started() -> void:
 	world_index = 0
+	world_changed.emit(world_index)
 	var own: Array[ArmyState] = Game.core.state.armies_of(Game.core.state.current().id)
 	select_army(own[0].id if not own.is_empty() else -1)
 
@@ -102,8 +133,7 @@ func _refresh_reach() -> void:
 	_reach = null
 	if Game.core == null:
 		return
-	var army: ArmyState = Game.core.state.get_army(selected_army)
-	if army != null and army.pos.world == world_index:
+	if Game.core.state.get_army(selected_army) != null:
 		_reach = Game.core.reach_of(selected_army)
 
 
@@ -135,7 +165,8 @@ func _click(cell: Vector2i) -> void:
 	if not map.in_bounds(cell):
 		return
 	var here: WorldPos = WorldPos.at(world_index, cell)
-	if selected_army != -1 and _reach != null and (_reach.can_reach(cell) or _reach.can_attack(cell)):
+	var place: Vector3i = Pathfinder.node(here)
+	if selected_army != -1 and _reach != null and (_reach.can_reach(place) or _reach.can_attack(place)):
 		var own_here: bool = false
 		for army: ArmyState in state.armies_at(here):
 			own_here = own_here or army.owner == state.current().id
@@ -146,7 +177,7 @@ func _click(cell: Vector2i) -> void:
 		if army.owner == state.current().id and army.id != selected_army:
 			select_army(army.id)
 			return
-	if selected_army != -1 and _reach != null and _reach.can_reach(cell):
+	if selected_army != -1 and _reach != null and _reach.can_reach(place):
 		Game.submit(MoveCommand.create(state.current().id, selected_army, here))
 		return
 	var site: SiteState = state.site_at(here)
@@ -210,6 +241,18 @@ func _draw_terrain_mark(terrain_id: String, rect: Rect2) -> void:
 		"sea":
 			draw_arc(center + Vector2(-4, 0), 4, PI, TAU, 6, Color(1, 1, 1, 0.15), 1.5)
 			draw_arc(center + Vector2(4, 0), 4, PI, TAU, 6, Color(1, 1, 1, 0.15), 1.5)
+		"cavern":
+			draw_circle(center + Vector2(-6, 4), 1.5, shade)
+			draw_circle(center + Vector2(5, -3), 1.5, shade)
+		"fungal_grove":
+			draw_line(center + Vector2(0, 0), center + Vector2(0, 8), shade, 2.0)
+			draw_arc(center + Vector2(0, 1), 7, PI, TAU, 10, shade, 3.0)
+		"crags":
+			draw_colored_polygon(PackedVector2Array([center + Vector2(-5, -8), center + Vector2(2, 8), center + Vector2(-11, 8)]), shade)
+			draw_colored_polygon(PackedVector2Array([center + Vector2(6, -4), center + Vector2(12, 8), center + Vector2(0, 8)]), shade)
+		"deep_rock":
+			draw_line(center + Vector2(-9, -9), center + Vector2(9, 9), Color(1, 1, 1, 0.05), 1.0)
+			draw_line(center + Vector2(-9, 0), center + Vector2(0, 9), Color(1, 1, 1, 0.05), 1.0)
 
 
 ## A site fills its tile with a plaque in its colour, its letter, and a border in its owner's colour.
@@ -225,6 +268,12 @@ func _draw_site(site: SiteState) -> void:
 		draw_string(ThemeDB.fallback_font, rect.position + Vector2(2, 12), symbol, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0, 0, 0, 0.8))
 	var border: Color = owner_color(site.owner) if site.owner >= 0 else Color(0, 0, 0, 0.45)
 	draw_rect(rect, border, false, 3.0 if site.owner >= 0 else 1.5)
+	if site.link != null:
+		# A gate: a glowing ring, with the number of the world it leads to.
+		var center: Vector2 = rect.get_center()
+		draw_arc(center, TILE * 0.5, 0, TAU, 28, GATE_COLOR, 3.0, true)
+		draw_string(ThemeDB.fallback_font, rect.position + Vector2(rect.size.x - 10, 12), str(site.link.world + 1),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.15, 0.05, 0.25))
 	if site.id == selected_site:
 		draw_rect(rect.grow(2), SELECT_COLOR, false, 1.5)
 
@@ -232,29 +281,45 @@ func _draw_site(site: SiteState) -> void:
 func _draw_reach() -> void:
 	if _reach == null:
 		return
-	for cell: Vector2i in _reach.costs:
-		if cell != _reach.start:
-			draw_rect(Rect2(Vector2(cell * TILE), Vector2(TILE, TILE)), REACH_COLOR)
-	for cell: Vector2i in _reach.attack_from:
-		draw_rect(Rect2(Vector2(cell * TILE), Vector2(TILE, TILE)).grow(-1), ATTACK_COLOR, false, 2.0)
+	for place: Vector3i in _reach.costs:
+		if place != _reach.start and place.z == world_index:
+			draw_rect(Rect2(Vector2(place.x, place.y) * TILE, Vector2(TILE, TILE)), REACH_COLOR)
+	for place: Vector3i in _reach.attack_from:
+		if place.z == world_index:
+			draw_rect(Rect2(Vector2(place.x, place.y) * TILE, Vector2(TILE, TILE)).grow(-1), ATTACK_COLOR, false, 2.0)
 
 
+## The route to the hovered tile. Only the stretches on this world are drawn; a ring marks where the route
+## comes out of a gate.
 func _draw_path() -> void:
-	if _reach == null or not (_reach.can_reach(_hover) or _reach.can_attack(_hover)):
+	var target: Vector3i = Vector3i(_hover.x, _hover.y, world_index)
+	if _reach == null or not (_reach.can_reach(target) or _reach.can_attack(target)):
 		return
-	var attacking: bool = _reach.can_attack(_hover)
+	var attacking: bool = _reach.can_attack(target)
 	var color: Color = ATTACK_COLOR if attacking else PATH_COLOR
-	var points: PackedVector2Array = PackedVector2Array([cell_center(_reach.start)])
-	for cell: Vector2i in _reach.path_to(_hover):
-		points.append(cell_center(cell))
-	draw_polyline(points, color, 3.0, true)
+	var route: Array[Vector3i] = [_reach.start]
+	route.append_array(_reach.path_to(target))
+	var points: PackedVector2Array = PackedVector2Array()
+	for index: int in route.size():
+		var step: Vector3i = route[index]
+		if step.z != world_index:
+			if points.size() > 1:
+				draw_polyline(points, color, 3.0, true)
+			points.clear()
+			continue
+		var at: Vector2 = cell_center(Vector2i(step.x, step.y))
+		if index > 0 and route[index - 1].z != world_index:
+			draw_arc(at, 10.0, 0, TAU, 20, GATE_COLOR, 2.5, true)
+		points.append(at)
+	if points.size() > 1:
+		draw_polyline(points, color, 3.0, true)
 	var end: Vector2 = cell_center(_hover)
 	if attacking:
 		# Crossed swords: the move ends in a battle.
 		draw_line(end + Vector2(-8, -8), end + Vector2(8, 8), color, 3.0)
 		draw_line(end + Vector2(8, -8), end + Vector2(-8, 8), color, 3.0)
 	draw_circle(end + Vector2(0, -14), 8.0, Color(0, 0, 0, 0.7))
-	draw_string(ThemeDB.fallback_font, end + Vector2(-8, -10), str(_reach.cost_to(_hover)), HORIZONTAL_ALIGNMENT_CENTER, 16, 12, color)
+	draw_string(ThemeDB.fallback_font, end + Vector2(-8, -10), str(_reach.cost_to(target)), HORIZONTAL_ALIGNMENT_CENTER, 16, 12, color)
 
 
 func _draw_army(army: ArmyState) -> void:

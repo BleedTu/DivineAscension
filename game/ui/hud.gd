@@ -1,13 +1,15 @@
 class_name Hud
 extends CanvasLayer
-## The on-screen interface: month and player bar with income, turn and save buttons, the selected army panel,
-## the recruit panel for a selected site, tile info under the mouse, messages and the key help.
+## The on-screen interface: month and player bar with income, the world switcher, turn and save buttons, the
+## selected army panel, the recruit panel for a selected site, tile info under the mouse, messages and the key
+## help.
 ## Built in code so it needs no hand-made scene while everything is placeholder.
 
 const MESSAGE_SECONDS: float = 3.0
 
 var map_view: MapView
 var _status: Label
+var _world_label: Label
 var _army_info: Label
 var _tile_info: Label
 var _message: Label
@@ -24,6 +26,7 @@ func _ready() -> void:
 	map_view.selection_changed.connect(_on_selection_changed)
 	map_view.site_selected.connect(func(_site_id: int) -> void: _refresh_recruit())
 	map_view.hover_changed.connect(_on_hover)
+	map_view.world_changed.connect(func(_world: int) -> void: _refresh())
 
 
 func show_message(text: String) -> void:
@@ -50,6 +53,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_end_turn()
 		KEY_TAB:
 			map_view.select_next_army()
+		KEY_PAGEUP:
+			map_view.show_world(map_view.world_index - 1)
+		KEY_PAGEDOWN:
+			map_view.show_world(map_view.world_index + 1)
 		KEY_F5:
 			_save()
 		KEY_F9:
@@ -80,6 +87,22 @@ func _build() -> void:
 	bar.add_child(_button("Load (F9)", _load))
 	bar.add_child(_button("End turn (Enter)", _end_turn))
 
+	var world_panel: PanelContainer = PanelContainer.new()
+	root.add_child(world_panel)
+	var world_row: HBoxContainer = HBoxContainer.new()
+	world_row.add_theme_constant_override("separation", 8)
+	world_panel.add_child(world_row)
+	var previous: Button = _button("<", func() -> void: map_view.show_world(map_view.world_index - 1))
+	previous.tooltip_text = "Previous world (PgUp)"
+	world_row.add_child(previous)
+	_world_label = Label.new()
+	world_row.add_child(_world_label)
+	var next: Button = _button(">", func() -> void: map_view.show_world(map_view.world_index + 1))
+	next.tooltip_text = "Next world (PgDn)"
+	world_row.add_child(next)
+	world_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 8)
+	world_panel.offset_top = 44
+
 	var army_panel: PanelContainer = PanelContainer.new()
 	root.add_child(army_panel)
 	_army_info = Label.new()
@@ -105,7 +128,7 @@ func _build() -> void:
 	var help: Label = _outlined_label(14)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	help.text = "Left click: select / move / attack   Right click: deselect   Tab: next army\nWASD / arrows / middle drag: pan   Wheel: zoom"
+	help.text = "Left click: select / move / attack   Right click: deselect   Tab: next army\nPgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom"
 	root.add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 
@@ -144,9 +167,11 @@ func _refresh() -> void:
 		var gain: int = income[resource_id] if income.has(resource_id) else 0
 		stock.append("%s %d (+%d)" % [resource_id.capitalize(), player.resources[resource_id], gain])
 	var wild: int = ConquestRules.wild_left(Game.content, state, map_view.world_index)
-	_status.text = "  %s, Year %d  |  %s  |  %s  |  Sites %d  |  Wilds left %d" % [
-		month.name, Game.content.year_for_turn(state.turn), player.name, "  ".join(stock),
-		state.sites_of(player.id).size(), wild]
+	_world_label.text = "World %d of %d: %s   |   wilds left %d" % [map_view.world_index + 1, state.worlds.size(),
+		MapView.world_name(map_view.world_index), wild] if wild > 0 else "World %d of %d: %s   |   tamed" % [
+		map_view.world_index + 1, state.worlds.size(), MapView.world_name(map_view.world_index)]
+	_status.text = "  %s, Year %d  |  %s  |  %s  |  Sites %d" % [
+		month.name, Game.content.year_for_turn(state.turn), player.name, "  ".join(stock), state.sites_of(player.id).size()]
 	_status.tooltip_text = faction.name if faction != null else player.faction_id
 	_on_selection_changed(map_view.selected_army)
 	_refresh_recruit()
@@ -171,7 +196,10 @@ func _on_events(events: Array[GameEvent]) -> void:
 					show_message("Lair cleared! Bounty: %s" % Economy.describe(_int_dict(DictRead.get_dict(event.data, "bounty"))))
 			GameEvent.WORLD_TAMED:
 				if player_id == human:
-					show_message("The world is tamed: no wild guards or lairs remain.")
+					show_message("%s is tamed: no wild guards or lairs remain." % MapView.world_name(DictRead.get_int(event.data, "world")))
+			GameEvent.GATE_CROSSED:
+				if DictRead.get_int(event.data, "owner") == human:
+					show_message("Your army passes through the gate into %s." % MapView.world_name(DictRead.get_int(event.data, "to")))
 			GameEvent.ARMY_DESTROYED:
 				if DictRead.get_int(event.data, "owner") == human:
 					show_message("An army was lost (%s)." % DictRead.get_string(event.data, "reason"))
@@ -219,8 +247,12 @@ func _on_hover(cell: Vector2i) -> void:
 	if site != null:
 		var def: SiteDef = Game.content.get_site(site.def_id)
 		var held: String = _owner_name(site.owner) if site.owner >= 0 else "unclaimed"
-		var income: String = Economy.describe(def.income) if not def.income.is_empty() else "no income"
-		parts.append("%s, %s, %s/month" % [def.name, held, income])
+		if site.link != null:
+			parts.append("%s, leads to %s (%d, %d)" % [def.name, MapView.world_name(site.link.world), site.link.cell.x, site.link.cell.y])
+		else:
+			var paid: Dictionary[String, int] = WorldRules.site_income(Game.content, state, site)
+			var income: String = Economy.describe(paid) if not paid.is_empty() else "no income"
+			parts.append("%s, %s, %s/month" % [def.name, held, income])
 	for army: ArmyState in state.armies_at(pos):
 		parts.append("%s: %d units, strength %d" % [_owner_name(army.owner), army.units.size(), roundi(ConquestBot.army_power(Game.content, army))])
 	_tile_info.text = "   |   ".join(parts)
