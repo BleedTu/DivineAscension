@@ -1,8 +1,9 @@
 class_name Hud
 extends CanvasLayer
 ## The on-screen interface: month and player bar with income, the world switcher, turn and save buttons, the
-## selected army panel, the recruit panel for a selected site, tile info under the mouse, messages and the key
-## help.
+## selected army panel, the recruit panel for a selected site, the ritual panel for a selected caster, the
+## banner for running Rites of Ascension, tile info under the mouse, messages, the key help, the new game
+## dialog and the end screen.
 ## Built in code so it needs no hand-made scene while everything is placeholder.
 
 const MESSAGE_SECONDS: float = 3.0
@@ -16,17 +17,28 @@ var _message: Label
 var _message_time: float = 0.0
 var _recruit_panel: PanelContainer
 var _recruit_list: VBoxContainer
+var _ritual_panel: RitualPanel
+var _rite_banner: Label
+var _new_game_dialog: NewGameDialog
+var _end_screen: EndScreen
 
 
 func _ready() -> void:
 	_build()
-	Game.game_started.connect(_refresh)
+	Game.game_started.connect(_on_game_started)
 	Game.events_happened.connect(_on_events)
 	Game.command_refused.connect(show_message)
 	map_view.selection_changed.connect(_on_selection_changed)
 	map_view.site_selected.connect(func(_site_id: int) -> void: _refresh_recruit())
 	map_view.hover_changed.connect(_on_hover)
 	map_view.world_changed.connect(func(_world: int) -> void: _refresh())
+
+
+func _on_game_started() -> void:
+	_end_screen.visible = false
+	_refresh()
+	if Game.core.state.is_over():
+		_end_screen.show_result()
 
 
 func show_message(text: String) -> void:
@@ -121,6 +133,18 @@ func _build() -> void:
 	_recruit_panel.offset_top = 48
 	_recruit_panel.visible = false
 
+	_ritual_panel = RitualPanel.new()
+	root.add_child(_ritual_panel)
+	_ritual_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_ritual_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_ritual_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
+	_ritual_panel.offset_bottom = -64
+
+	_rite_banner = _outlined_label(17)
+	_rite_banner.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	_rite_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(_rite_banner)
+
 	_tile_info = _outlined_label(14)
 	_tile_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(_tile_info)
@@ -135,6 +159,12 @@ func _build() -> void:
 	_message = _outlined_label(20)
 	_message.visible = false
 	root.add_child(_message)
+
+	_new_game_dialog = NewGameDialog.new()
+	root.add_child(_new_game_dialog)
+	_end_screen = EndScreen.new()
+	root.add_child(_end_screen)
+	_end_screen.new_game_requested.connect(_new_game)
 
 
 func _outlined_label(font_size: int) -> Label:
@@ -170,8 +200,10 @@ func _refresh() -> void:
 	_world_label.text = "World %d of %d: %s   |   wilds left %d" % [map_view.world_index + 1, state.worlds.size(),
 		MapView.world_name(map_view.world_index), wild] if wild > 0 else "World %d of %d: %s   |   tamed" % [
 		map_view.world_index + 1, state.worlds.size(), MapView.world_name(map_view.world_index)]
-	_status.text = "  %s, Year %d  |  %s  |  %s  |  Sites %d" % [
-		month.name, Game.content.year_for_turn(state.turn), player.name, "  ".join(stock), state.sites_of(player.id).size()]
+	_status.text = "  %s, Year %d  |  %s  |  %s  |  Sites %d  Holy %d" % [
+		month.name, Game.content.year_for_turn(state.turn), player.name, "  ".join(stock), state.sites_of(player.id).size(),
+		VictoryRules.holy_sites_of(Game.content, state, player.id)]
+	_refresh_rite_banner()
 	_status.tooltip_text = faction.name if faction != null else player.faction_id
 	_on_selection_changed(map_view.selected_army)
 	_refresh_recruit()
@@ -197,6 +229,18 @@ func _on_events(events: Array[GameEvent]) -> void:
 			GameEvent.WORLD_TAMED:
 				if player_id == human:
 					show_message("%s is tamed: no wild guards or lairs remain." % MapView.world_name(DictRead.get_int(event.data, "world")))
+			GameEvent.RITUAL_CAST:
+				if player_id == human:
+					var ritual: RitualDef = Game.content.get_ritual(DictRead.get_string(event.data, "ritual"))
+					show_message("%s: %s" % [ritual.name, RitualPanel.describe(ritual)] if ritual != null else "Ritual cast.")
+			GameEvent.ASCENSION_BEGUN:
+				show_message("%s %s begun the Rite of Ascension!" % [_owner_name(player_id), "have" if player_id == human else "has"])
+			GameEvent.ASCENSION_BROKEN:
+				show_message("%s Rite of Ascension is broken: holy sites were lost." % ("Your" if player_id == human else _owner_name(player_id) + "'s"))
+			GameEvent.PLAYER_ELIMINATED:
+				show_message("%s %s out of the game." % [_owner_name(player_id), "are" if player_id == human else "is"])
+			GameEvent.GAME_WON:
+				_end_screen.show_result()
 			GameEvent.GATE_CROSSED:
 				if DictRead.get_int(event.data, "owner") == human:
 					show_message("Your army passes through the gate into %s." % MapView.world_name(DictRead.get_int(event.data, "to")))
@@ -206,6 +250,7 @@ func _on_events(events: Array[GameEvent]) -> void:
 
 
 func _on_selection_changed(army_id: int) -> void:
+	_ritual_panel.show_for(army_id)
 	var army: ArmyState = Game.core.state.get_army(army_id) if Game.core != null else null
 	if army == null:
 		_army_info.text = "No army selected"
@@ -252,7 +297,7 @@ func _on_hover(cell: Vector2i) -> void:
 		else:
 			var paid: Dictionary[String, int] = WorldRules.site_income(Game.content, state, site)
 			var income: String = Economy.describe(paid) if not paid.is_empty() else "no income"
-			parts.append("%s, %s, %s/month" % [def.name, held, income])
+			parts.append("%s%s, %s, %s/month" % [def.name, " (holy)" if def.holy else "", held, income])
 	for army: ArmyState in state.armies_at(pos):
 		parts.append("%s: %d units, strength %d" % [_owner_name(army.owner), army.units.size(), roundi(ConquestBot.army_power(Game.content, army))])
 	_tile_info.text = "   |   ".join(parts)
@@ -314,7 +359,27 @@ func _end_turn() -> void:
 
 
 func _new_game() -> void:
-	Game.start_new_game(Game.default_setup(randi()))
+	_new_game_dialog.open()
+
+
+## One line per running Rite of Ascension, above the map.
+func _refresh_rite_banner() -> void:
+	var state: GameState = Game.core.state
+	var lines: PackedStringArray = PackedStringArray()
+	for player: PlayerState in state.players:
+		if player.ascension_left <= 0:
+			continue
+		var held: int = VictoryRules.holy_sites_of(Game.content, state, player.id)
+		if player.is_ai:
+			lines.append("%s's Rite of Ascension: %d months left (holds %d of %d holy sites needed). Take one to break it!" % [
+				player.name, player.ascension_left, held, player.ascension_shrines])
+		else:
+			lines.append("Your Rite of Ascension: %d months left. Keep %d holy sites (you hold %d)." % [
+				player.ascension_left, player.ascension_shrines, held])
+	_rite_banner.text = "\n".join(lines)
+	_rite_banner.visible = not lines.is_empty()
+	_rite_banner.reset_size()
+	_rite_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 44)
 
 
 func _save() -> void:

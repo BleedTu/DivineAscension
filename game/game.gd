@@ -26,11 +26,13 @@ func _ready() -> void:
 		push_error("Content: %s" % problem)
 
 
-## A two-player setup: you against the conquest AI, on the first world in data/worlds.json.
-func default_setup(game_seed: int) -> GameSetup:
+## A two-player setup: you against the AI, starting on the first world in data/worlds.json. You play
+## [param faction_id] (the first faction when "") and the rival plays the next one.
+func default_setup(game_seed: int, faction_id: String = "") -> GameSetup:
+	var mine: int = maxi(content.faction_order.find(faction_id), 0)
 	var setup: GameSetup = GameSetup.create(game_seed, content.world_order[0])
-	setup.add_seat("You", content.faction_order[0], false)
-	setup.add_seat("Rival", content.faction_order[1 % content.faction_order.size()], true)
+	setup.add_seat("You", content.faction_order[mine], false)
+	setup.add_seat("Rival", content.faction_order[(mine + 1) % content.faction_order.size()], true)
 	return setup
 
 
