@@ -1,5 +1,5 @@
 {
-	"_comment": "Sites on the map. income is paid to the owner each month. recruit = units can be recruited here, recruit_slots groups per month. guard = independent group defending it at the start (data/independents.json). lair = grows monsters over time and pays a bounty when cleared, then becomes cleared_into. battle_layout = what the site adds to battlefields fought on it (data/battlefield.json layouts). capturable = false for sites nobody can hold (gates between worlds). holy = counts toward the Rite of Ascension (data/rituals.json). garrison = troops (unit id -> count) that defend the site for its owner whenever a rival attacks it, back at full strength for every battle; a rival must fight them to take the site even when no army is there. symbol/color = placeholder marker until assets/sites/<id>.png exists. All names are placeholders.",
+	"_comment": "Sites on the map. income is paid to the owner each month. recruit = units can be recruited here, recruit_slots groups per month. guard = independent group defending it at the start (data/independents.json). lair = grows monsters over time and pays a bounty when cleared, then becomes cleared_into. battle_layout = what the site adds to battlefields fought on it (data/battlefield.json layouts). capturable = false for sites nobody can hold (gates between worlds). holy = counts toward the Rite of Ascension (data/rituals.json). garrison = troops (unit id -> count) that defend the site for its owner whenever a rival attacks it, back at full strength for every battle; a rival must fight them to take the site even when no army is there. loot = loot table (data/items.json) rolled the first time the site is taken from the wild, with loot_chance percent. symbol/color = placeholder marker until assets/sites/<id>.png exists. All names are placeholders.",
 	"sites": [
 		{ "id": "citadel", "name": "Citadel", "symbol": "C", "color": "#d8d2c4", "recruit": true, "recruit_slots": 3, "battle_layout": "citadel_walls",
 		  "garrison": { "militia": 12, "guard_archer": 6, "brute": 1 },
@@ -11,16 +11,16 @@
 		{ "id": "mine", "name": "Mine", "symbol": "M", "color": "#9e9e9e",
 		  "income": { "gold": 2, "iron": 4 }, "guard": "mine_bandits", "battle_layout": "mine_rocks" },
 		{ "id": "lair", "name": "Beast Lair", "symbol": "L", "color": "#7a2e2e",
-		  "guard": "beast_lair",
+		  "guard": "beast_lair", "loot": "lair_treasure", "loot_chance": 60,
 		  "lair": { "grow_every": 3, "grow_unit": "wolf", "max_units": 12, "bounty": { "gold": 40 }, "cleared_into": "ruins" } },
 		{ "id": "ruins", "name": "Ruins", "symbol": "r", "color": "#6d6457", "battle_layout": "ruins_rubble" },
 		{ "id": "deep_hall", "name": "Deep Hall", "symbol": "D", "color": "#a08a6c",
-		  "income": { "gold": 10, "iron": 2 }, "guard": "hall_keepers", "battle_layout": "village_houses" },
+		  "income": { "gold": 10, "iron": 2 }, "guard": "hall_keepers", "loot": "lair_treasure", "loot_chance": 35, "battle_layout": "village_houses" },
 		{ "id": "crawler_nest", "name": "Crawler Nest", "symbol": "N", "color": "#5a3a6e",
-		  "guard": "crawler_nest",
+		  "guard": "crawler_nest", "loot": "lair_treasure", "loot_chance": 60,
 		  "lair": { "grow_every": 3, "grow_unit": "cave_crawler", "max_units": 10, "bounty": { "gold": 50 }, "cleared_into": "ruins" } },
 		{ "id": "shrine", "name": "Shrine", "symbol": "S", "color": "#f2f0e6", "holy": true,
-		  "income": { "gold": 3, "divinity": 3 }, "guard": "shrine_keepers", "battle_layout": "ruins_rubble" },
+		  "income": { "gold": 3, "divinity": 3 }, "guard": "shrine_keepers", "loot": "ancient_treasure", "loot_chance": 40, "battle_layout": "ruins_rubble" },
 		{ "id": "gate", "name": "Rift Gate", "symbol": "G", "color": "#b48be6", "capturable": false, "battle_layout": "rift_stones" }
 	]
 }

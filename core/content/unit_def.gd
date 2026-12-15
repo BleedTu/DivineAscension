@@ -99,6 +99,34 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> UnitDef:
 	return def
 
 
+## A copy with [param bonus] (stat name -> change, see [constant ItemDef.STATS]) added: what a commander wearing
+## items fights as. Returns this def itself when there is no bonus.
+func boosted(bonus: Dictionary[String, int]) -> UnitDef:
+	if bonus.is_empty():
+		return self
+	var copy: UnitDef = UnitDef.new()
+	copy.id = id
+	copy.name = name
+	copy.commander = commander
+	copy.caster = caster
+	copy.symbol = symbol
+	copy.rank = rank
+	copy.battle_move = battle_move
+	copy.hp = hp
+	copy.move = move
+	copy.weapons = weapons
+	copy.cost = cost
+	copy.recruit_count = recruit_count
+	copy.tags = tags
+	copy.attack = attack + (bonus["attack"] if bonus.has("attack") else 0)
+	copy.defense = defense + (bonus["defense"] if bonus.has("defense") else 0)
+	copy.strength = strength + (bonus["strength"] if bonus.has("strength") else 0)
+	copy.armor = armor + (bonus["armor"] if bonus.has("armor") else 0)
+	copy.morale = morale + (bonus["morale"] if bonus.has("morale") else 0)
+	copy.magic_resistance = magic_resistance + (bonus["magic_resistance"] if bonus.has("magic_resistance") else 0)
+	return copy
+
+
 ## The first ranged weapon, or null.
 func ranged_weapon() -> Weapon:
 	for weapon: Weapon in weapons:

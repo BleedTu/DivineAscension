@@ -13,6 +13,8 @@ var game_seed: int = 0
 ## World the players start on. Worlds joined to it by gates are made too.
 var world_id: String = ""
 var seats: Array[Seat] = []
+## Whether random events (data/events.json) happen. Chaos rises either way.
+var random_events: bool = true
 
 
 static func create(seed_value: int, world_def_id: String) -> GameSetup:
@@ -49,11 +51,12 @@ func to_dict() -> Dictionary:
 	for seat: Seat in seats:
 		seat_list.append({"name": seat.name, "faction": seat.faction_id, "ai": seat.is_ai})
 	# The seed is text: JSON numbers would lose 64-bit precision.
-	return {"seed": str(game_seed), "world": world_id, "seats": seat_list}
+	return {"seed": str(game_seed), "world": world_id, "seats": seat_list, "random_events": random_events}
 
 
 static func from_dict(data: Dictionary) -> GameSetup:
 	var setup: GameSetup = GameSetup.create(DictRead.get_string(data, "seed", "0").to_int(), DictRead.get_string(data, "world"))
 	for entry: Dictionary in DictRead.get_dict_array(data, "seats"):
 		setup.add_seat(DictRead.get_string(entry, "name"), DictRead.get_string(entry, "faction"), DictRead.get_bool(entry, "ai", false))
+	setup.random_events = DictRead.get_bool(data, "random_events", true)
 	return setup

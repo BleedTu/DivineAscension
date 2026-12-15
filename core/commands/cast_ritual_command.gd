@@ -72,10 +72,15 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 					unit_state.hp = def.hp
 		RitualDef.GAIN:
 			Economy.add(owner, ritual.gain)
+		RitualDef.ITEM:
+			var item: ItemState = Items.give(content, state, army, ritual.item)
+			if item != null:
+				events.append(Items.found_event(army, item, "ritual"))
 		RitualDef.ASCENSION:
 			owner.ascension_left = ritual.months
 			owner.ascension_shrines = ritual.shrines
 			events.append(GameEvent.make(GameEvent.ASCENSION_BEGUN, {"player": player, "months": ritual.months, "shrines": ritual.shrines}))
+	WorldEvents.add_chaos(content, state, ritual.chaos)
 	events.push_front(GameEvent.make(GameEvent.RITUAL_CAST, data))
 	return events
 

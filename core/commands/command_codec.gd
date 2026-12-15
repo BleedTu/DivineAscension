@@ -15,4 +15,8 @@ static func from_dict(data: Dictionary) -> Command:
 			return RecruitCommand.from_fields(data)
 		CastRitualCommand.TYPE:
 			return CastRitualCommand.from_fields(data)
+		EquipItemCommand.TYPE:
+			return EquipItemCommand.from_fields(data)
+		GiveItemCommand.TYPE:
+			return GiveItemCommand.from_fields(data)
 	return null

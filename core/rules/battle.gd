@@ -99,7 +99,7 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 			for unit: UnitState in army.units:
 				var fighter: Fighter = Fighter.new()
 				fighter.unit = unit
-				fighter.def = content.get_unit(unit.def_id)
+				fighter.def = Items.fighting_def(content, army, unit)
 				fighter.army_id = army.id
 				fighter.side = side
 				fighter.hp = unit.hp

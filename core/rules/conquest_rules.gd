@@ -9,6 +9,9 @@ extends RefCounted
 ## - A player army whose commander died scatters, win or lose. Neutral armies need no commander.
 ## - Capturing a lair clears it: its owner-to-be gets the bounty and the lair becomes its cleared site.
 ## - Some sites (gates) cannot be held: entering them takes nothing.
+## - A site with loot rolls its loot table the first time it is taken from the wild (see [Items]).
+## - The winner of a battle takes the items of every army it destroyed; a dead wearer's items fall into its
+##   army's baggage.
 ## - A site with a garrison (citadels) held by a rival is attacked, never just walked into: its garrison fights
 ##   for the owner beside any armies there. The garrison is not on the map and is whole again for the next battle.
 
@@ -30,12 +33,17 @@ static func attack(content: ContentDB, state: GameState, army: ArmyState, target
 	_remove_dead(state, report)
 	if report.winner == Battle.ATTACKER:
 		for defender: ArmyState in defenders:
+			if not _lost_commander(army):
+				events.append_array(_loot(content, defender, army))
 			events.append(_destroy(state, defender, "defeated"))
 	else:
 		for defender: ArmyState in defenders:
 			if state.get_army(defender.id) != null and _lost_commander(defender):
 				events.append(_destroy(state, defender, "leaderless"))
 	if _lost_commander(army):
+		var holder: ArmyState = _first_standing(state, defenders) if report.winner == Battle.DEFENDER else null
+		if holder != null:
+			events.append_array(_loot(content, army, holder))
 		events.append(_destroy(state, army, "leaderless"))
 		return events
 	if report.winner == Battle.ATTACKER:
@@ -97,10 +105,17 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	if def != null and not def.capturable:
 		return events
 	var previous: int = site.owner
+	var loot_event: GameEvent = null
+	if def != null and previous == GameState.NOBODY and not def.loot.is_empty() and not site.looted:
+		site.looted = true
+		if state.rng.range_int(1, 100) <= def.loot_chance:
+			loot_event = Items.find(content, state, army, def.loot, "site")
 	if def != null and def.is_lair:
 		var player: PlayerState = state.players[army.owner]
 		Economy.add(player, def.bounty)
 		events.append(GameEvent.make(GameEvent.LAIR_CLEARED, {"site": site.id, "player": army.owner, "bounty": def.bounty.duplicate()}))
+		if loot_event != null:
+			events.append(loot_event)
 		if def.cleared_into.is_empty():
 			state.sites.erase(site.id)
 			return events
@@ -108,6 +123,8 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 		site.lair_age = 0
 	site.owner = army.owner
 	events.append(GameEvent.make(GameEvent.SITE_CAPTURED, {"site": site.id, "player": army.owner, "from": previous}))
+	if loot_event != null and not events.has(loot_event):
+		events.append(loot_event)
 	return events
 
 
@@ -148,6 +165,24 @@ static func wild_left(content: ContentDB, state: GameState, world: int) -> int:
 	return total
 
 
+## [param to] takes what [param from] carried; an ITEM_FOUND event per item.
+static func _loot(content: ContentDB, from: ArmyState, to: ArmyState) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	var taken: Array[ItemState] = from.items.duplicate()
+	Items.loot(content, from, to)
+	if to.owner >= 0:
+		for item: ItemState in taken:
+			events.append(Items.found_event(to, item, "loot"))
+	return events
+
+
+static func _first_standing(state: GameState, armies: Array[ArmyState]) -> ArmyState:
+	for candidate: ArmyState in armies:
+		if state.get_army(candidate.id) != null and not _lost_commander(candidate):
+			return candidate
+	return null
+
+
 static func _remove_dead(state: GameState, report: Battle.Report) -> void:
 	var dead: Dictionary[int, bool] = {}
 	for unit_id: int in report.dead:
@@ -159,6 +194,7 @@ static func _remove_dead(state: GameState, report: Battle.Report) -> void:
 			if not dead.has(unit.id):
 				survivors.append(unit)
 		army.units = survivors
+		Items.drop_from_dead(army)
 
 
 ## A player army is lost when its leading commander is gone; neutral armies only when nobody is left.

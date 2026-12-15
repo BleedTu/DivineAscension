@@ -30,14 +30,16 @@ const HOLY_VALUE: float = 40.0
 const BREAK_RITE_VALUE: float = 400.0
 
 
-## Plays [param player_id]'s turn (rituals, recruiting and moving) and ends it. Returns everything that
+## Plays [param player_id]'s turn (items, rituals, recruiting and moving) and ends it. Returns everything that
 ## happened. [param attack_players]: whether rival players' sites and armies count as targets, and whether it
 ## races for the Rite of Ascension (off when taming a world alone, so the game is not won before it is tamed).
 static func play_turn(core: GameCore, player_id: int, attack_players: bool = false) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	if core.state.is_over():
 		return events
+	events.append_array(_equip_items(core, player_id))
 	events.append_array(_cast_rituals(core, player_id, attack_players))
+	events.append_array(_equip_items(core, player_id))
 	events.append_array(_recruit(core, player_id))
 	for army: ArmyState in core.state.armies_of(player_id):
 		if core.state.get_army(army.id) != null:
@@ -63,10 +65,31 @@ static func run_ai_turns(core: GameCore) -> Array[GameEvent]:
 static func army_power(content: ContentDB, army: ArmyState) -> float:
 	var total: float = 0.0
 	for unit: UnitState in army.units:
-		var def: UnitDef = content.get_unit(unit.def_id)
+		var def: UnitDef = Items.fighting_def(content, army, unit)
 		if def != null:
 			total += def.power() * float(unit.hp) / float(def.hp)
 	return total
+
+
+## Each army's leader puts on whatever in the baggage beats what it wears in that slot.
+static func _equip_items(core: GameCore, player_id: int) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	for army: ArmyState in core.state.armies_of(player_id):
+		var leader: UnitState = army.commander()
+		if leader == null or not Items.can_wear(core.content.get_unit(leader.def_id)):
+			continue
+		for item: ItemState in army.items.duplicate():
+			var def: ItemDef = core.content.get_item(item.def_id)
+			if item.bearer != ItemState.BAGGAGE or def == null:
+				continue
+			var worn: ItemState = Items.worn_in(core.content, army, leader.id, def.slot)
+			var worn_def: ItemDef = core.content.get_item(worn.def_id) if worn != null else null
+			if worn_def != null and worn_def.value() >= def.value():
+				continue
+			var result: CommandResult = core.submit(EquipItemCommand.create(player_id, army.id, item.id, leader.id))
+			if result.ok:
+				events.append_array(result.events)
+	return events
 
 
 ## Casts rituals with every caster army: the Rite of Ascension when it can, healing when badly hurt, then
@@ -117,6 +140,10 @@ static func _ritual_choice(core: GameCore, army: ArmyState, rituals: Array[Ritua
 				var needed: int = rite.cost[_first_key(rite.cost)] if rite != null and not rite.cost.is_empty() else 0
 				var have: int = player.resources[_first_key(rite.cost)] if rite != null and player.resources.has(_first_key(rite.cost)) else 0
 				score = 500.0 if seeking_divinity and have < needed else 0.0
+			RitualDef.ITEM:
+				if seeking_divinity:
+					continue
+				score = _item_gain(core, army, ritual.item) * 15.0
 			RitualDef.SUMMON:
 				if seeking_divinity:
 					continue
@@ -126,6 +153,17 @@ static func _ritual_choice(core: GameCore, army: ArmyState, rituals: Array[Ritua
 			best_score = score
 			best = ritual.id
 	return best
+
+
+## How much better the leader of [param army] gets wearing a new [param item_id] (0 when it would not).
+static func _item_gain(core: GameCore, army: ArmyState, item_id: String) -> float:
+	var def: ItemDef = core.content.get_item(item_id)
+	var leader: UnitState = army.commander()
+	if def == null or leader == null or not Items.can_wear(core.content.get_unit(leader.def_id)):
+		return 0.0
+	var worn: ItemState = Items.worn_in(core.content, army, leader.id, def.slot)
+	var worn_def: ItemDef = core.content.get_item(worn.def_id) if worn != null else null
+	return maxf(def.value() - (worn_def.value() if worn_def != null else 0.0), 0.0)
 
 
 static func _first_key(amounts: Dictionary[String, int]) -> String:

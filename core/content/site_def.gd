@@ -21,6 +21,9 @@ var capturable: bool = true
 var holy: bool = false
 ## Troops (unit id -> count) defending the site for its owner in every battle against a rival.
 var garrison: Dictionary[String, int] = {}
+## Loot table (data/items.json) rolled the first time the site is taken from the wild, and the chance in percent.
+var loot: String = ""
+var loot_chance: int = 0
 ## Battle layout (data/battlefield.json) added to battlefields fought here; "" for none.
 var battle_layout: String = ""
 ## Lair settings; [member is_lair] is false when the site is not a lair.
@@ -47,6 +50,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 	def.capturable = DictRead.get_bool(data, "capturable", true)
 	def.holy = DictRead.get_bool(data, "holy", false)
 	def.garrison = _int_dict(DictRead.get_dict(data, "garrison"))
+	def.loot = DictRead.get_string(data, "loot")
+	def.loot_chance = clampi(DictRead.get_int(data, "loot_chance", 100 if not def.loot.is_empty() else 0), 0, 100)
 	var lair: Dictionary = DictRead.get_dict(data, "lair")
 	if not lair.is_empty():
 		def.is_lair = true

@@ -1,7 +1,7 @@
 extends GutTest
 ## The Phase 1 gate, grown with Phase 2: one faction alone, played by the conquest bot, clears every guard and
 ## lair of every world, crossing gates to reach them. Also a balance alarm: if content changes make a world
-## untameable, this fails.
+## untameable, this fails. Random events are off: revolts, beasts and rifts would keep bringing the wild back.
 
 const SEEDS: Array[int] = [1, 3]
 const MAX_MONTHS: int = 110
@@ -12,6 +12,7 @@ func test_conquest_bot_tames_every_world_with_every_faction() -> void:
 	for faction_id: String in db.faction_order:
 		for game_seed: int in SEEDS:
 			var setup: GameSetup = GameSetup.create(game_seed, db.world_order[0]).add_seat("Bot", faction_id, true)
+			setup.random_events = false
 			var core: GameCore = GameCore.new_game(db, setup)
 			var tamed: Dictionary[int, int] = {}
 			while core.state.turn < MAX_MONTHS and not core.state.is_over() and ConquestRules.wild_left_everywhere(db, core.state) > 0:

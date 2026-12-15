@@ -30,6 +30,12 @@ var next_id: int = 1
 var winner: int = -1
 ## How they won: "conquest" or "ascension"; "" while the game goes on.
 var victory: String = ""
+## The Chaos level: how far the world has come apart since the Creator vanished (see [WorldEvents]).
+var chaos: int = 0
+## Whether random events happen (from [member GameSetup.random_events]).
+var random_events: bool = true
+## Unique items (data/items.json) already found this game; they never appear again.
+var uniques_found: PackedStringArray = PackedStringArray()
 
 
 func is_over() -> bool:
@@ -141,6 +147,9 @@ func to_dict() -> Dictionary:
 		"next_id": next_id,
 		"winner": winner,
 		"victory": victory,
+		"chaos": chaos,
+		"random_events": random_events,
+		"uniques_found": Array(uniques_found),
 		"rng": rng.to_dict(),
 		"players": player_list,
 		"worlds": world_list,
@@ -159,6 +168,9 @@ static func from_dict(data: Dictionary) -> GameState:
 	state.next_id = DictRead.get_int(data, "next_id", 1)
 	state.winner = DictRead.get_int(data, "winner", -1)
 	state.victory = DictRead.get_string(data, "victory")
+	state.chaos = DictRead.get_int(data, "chaos")
+	state.random_events = DictRead.get_bool(data, "random_events", true)
+	state.uniques_found = DictRead.get_string_array(data, "uniques_found")
 	state.rng = GameRng.from_dict(DictRead.get_dict(data, "rng"))
 	for entry: Dictionary in DictRead.get_dict_array(data, "players"):
 		state.players.append(PlayerState.from_dict(entry))

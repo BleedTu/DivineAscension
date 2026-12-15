@@ -2,7 +2,8 @@ class_name ContentDB
 extends RefCounted
 ## All game content read from the data/ folder: terrain, worlds, units, factions and general rules.
 ##
-## Responsible for: loading the JSON files (terrain, worlds, units, factions, sites, independents, rules),
+## Responsible for: loading the JSON files (terrain, worlds, units, factions, sites, independents, rituals, items,
+## events, rules),
 ## turning them into typed defs and checking that every reference
 ## resolves (a faction's commander exists, a world's bands name real terrain...).
 ## Must never: hold game state. Content is read-only once loaded; the same content is shared by every game.
@@ -35,6 +36,19 @@ var battle_layouts: Dictionary[String, BattleLayoutDef] = {}
 var rituals: Dictionary[String, RitualDef] = {}
 ## Ritual ids in file order: the order they are listed and tried in.
 var ritual_order: PackedStringArray = PackedStringArray()
+var items: Dictionary[String, ItemDef] = {}
+var item_order: PackedStringArray = PackedStringArray()
+var loot_tables: Dictionary[String, LootTableDef] = {}
+var events: Dictionary[String, EventDef] = {}
+## Event ids in file order: the order they are weighed in.
+var event_order: PackedStringArray = PackedStringArray()
+## The Chaos level: where it starts, its monthly rise and its top, and the monthly event chance (percent, plus
+## percent per point of Chaos).
+var chaos_start: int = 0
+var chaos_per_month: int = 1
+var chaos_max: int = 100
+var event_chance: float = 12.0
+var event_chance_per_chaos: float = 0.4
 var diagonal_movement: bool = true
 ## Battle length in rounds; the defender holds when time runs out.
 var max_rounds: int = 60
@@ -85,6 +99,17 @@ static func load_from_dir(dir: String = DEFAULT_DIR) -> ContentDB:
 		var ritual: RitualDef = RitualDef.from_dict(entry, db.errors)
 		db._add(db.rituals, ritual.id, ritual, "ritual")
 		db.ritual_order.append(ritual.id)
+	for entry: Dictionary in db._read_list(dir, "items.json", "items"):
+		var item: ItemDef = ItemDef.from_dict(entry, db.errors)
+		db._add(db.items, item.id, item, "item")
+		db.item_order.append(item.id)
+	for entry: Dictionary in db._read_list(dir, "items.json", "loot_tables"):
+		var table: LootTableDef = LootTableDef.from_dict(entry, db.errors)
+		db._add(db.loot_tables, table.id, table, "loot table")
+	for entry: Dictionary in db._read_list(dir, "events.json", "events"):
+		var event_def: EventDef = EventDef.from_dict(entry, db.errors)
+		db._add(db.events, event_def.id, event_def, "event")
+		db.event_order.append(event_def.id)
 	for entry: Dictionary in db._read_list(dir, "worlds.json", "gates"):
 		db.gate_links.append(GateLinkDef.from_dict(entry, db.errors))
 	for entry: Dictionary in db._read_list(dir, "units.json", "units"):
@@ -109,6 +134,24 @@ static func load_from_dir(dir: String = DEFAULT_DIR) -> ContentDB:
 	db._read_rules(dir)
 	db._check_references()
 	return db
+
+
+func get_item(id: String) -> ItemDef:
+	if not items.has(id):
+		return null
+	return items[id]
+
+
+func get_loot_table(id: String) -> LootTableDef:
+	if not loot_tables.has(id):
+		return null
+	return loot_tables[id]
+
+
+func get_event(id: String) -> EventDef:
+	if not events.has(id):
+		return null
+	return events[id]
 
 
 func get_terrain(id: String) -> TerrainDef:
@@ -221,6 +264,12 @@ func _read_rules(dir: String) -> void:
 	cover_penalty = clampf(DictRead.get_float(combat, "cover_penalty", 0.2), 0.0, 1.0)
 	rout_losses = clampf(DictRead.get_float(combat, "rout_losses", 0.5), 0.0, 1.0)
 	heal_percent = clampi(DictRead.get_int(combat, "heal_percent", 10), 0, 100)
+	var chaos: Dictionary = DictRead.get_dict(data, "chaos")
+	chaos_max = maxi(DictRead.get_int(chaos, "max", 100), 1)
+	chaos_start = clampi(DictRead.get_int(chaos, "start", 0), 0, chaos_max)
+	chaos_per_month = DictRead.get_int(chaos, "per_month", 1)
+	event_chance = clampf(DictRead.get_float(chaos, "event_chance", 12.0), 0.0, 100.0)
+	event_chance_per_chaos = maxf(DictRead.get_float(chaos, "event_chance_per_chaos", 0.4), 0.0)
 	for entry: Dictionary in DictRead.get_dict_array(data, "calendar"):
 		var month: Month = Month.new()
 		month.name = DictRead.get_string(entry, "name")
@@ -268,6 +317,8 @@ func _check_references() -> void:
 		for unit_id: String in site.garrison:
 			if not units.has(unit_id):
 				errors.append("site '%s' garrisons unknown unit '%s'" % [site.id, unit_id])
+		if not site.loot.is_empty() and not loot_tables.has(site.loot):
+			errors.append("site '%s' names unknown loot table '%s'" % [site.id, site.loot])
 		if not site.battle_layout.is_empty() and not battle_layouts.has(site.battle_layout):
 			errors.append("site '%s' names unknown battle layout '%s'" % [site.id, site.battle_layout])
 	for layout: BattleLayoutDef in battle_layouts.values():
@@ -281,6 +332,8 @@ func _check_references() -> void:
 	for ritual: RitualDef in rituals.values():
 		if not ritual.faction.is_empty() and not factions.has(ritual.faction):
 			errors.append("ritual '%s' names unknown faction '%s'" % [ritual.id, ritual.faction])
+		if ritual.kind == RitualDef.ITEM and not items.has(ritual.item):
+			errors.append("ritual '%s' gives unknown item '%s'" % [ritual.id, ritual.item])
 		if ritual.kind == RitualDef.SUMMON and not units.has(ritual.unit):
 			errors.append("ritual '%s' summons unknown unit '%s'" % [ritual.id, ritual.unit])
 	for faction: FactionDef in factions.values():
@@ -303,6 +356,21 @@ func _check_references() -> void:
 		for unit_id: String in faction.start_units:
 			if not units.has(unit_id):
 				errors.append("faction '%s' names unknown unit '%s'" % [faction.id, unit_id])
+	for table: LootTableDef in loot_tables.values():
+		for item_id: String in table.items:
+			if not items.has(item_id):
+				errors.append("loot table '%s' names unknown item '%s'" % [table.id, item_id])
+	for event_def: EventDef in events.values():
+		for site_id: String in event_def.site_types:
+			if not sites.has(site_id):
+				errors.append("event '%s' names unknown site '%s'" % [event_def.id, site_id])
+		for effect: EventDef.Effect in event_def.effects:
+			if effect.kind == EventDef.UNITS and not units.has(effect.unit):
+				errors.append("event '%s' names unknown unit '%s'" % [event_def.id, effect.unit])
+			if effect.kind == EventDef.ITEM and not loot_tables.has(effect.table):
+				errors.append("event '%s' names unknown loot table '%s'" % [event_def.id, effect.table])
+			if (effect.kind == EventDef.REVOLT or effect.kind == EventDef.SPAWN) and not groups.has(effect.group):
+				errors.append("event '%s' names unknown group '%s'" % [event_def.id, effect.group])
 	if terrain.is_empty():
 		errors.append("no terrain defined")
 	if worlds.is_empty():

@@ -32,6 +32,8 @@ static func new_game(game_content: ContentDB, game_setup: GameSetup) -> GameCore
 static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> GameState:
 	var initial: GameState = GameState.new()
 	initial.rng = GameRng.from_seed(game_setup.game_seed)
+	initial.chaos = game_content.chaos_start
+	initial.random_events = game_setup.random_events
 	var world_ids: PackedStringArray = game_content.worlds_linked_from(game_setup.world_id)
 	var results: Array[WorldGenerator.Result] = []
 	for world_index: int in world_ids.size():
