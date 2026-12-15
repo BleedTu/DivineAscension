@@ -9,6 +9,10 @@ extends RefCounted
 ## beings) with a human about 34 px tall and 2 px of free space under the feet; items are 32x32 or 64x64.
 ## Unit sprites stand on their square, feet at its bottom, and may reach above it. They are drawn smoothly
 ## scaled; terrain, sites and battlefield objects stay pixel-sharp.
+##
+## Large beings, as in CoE5: on the battlefield every sprite keeps its true size ([method unit_rect]), so a
+## 128 px dragon is drawn twice as big as a 64 px soldier and stands over its 2x2 or 3x3 squares. On the world
+## map every sprite is shrunk or grown to the normal token size ([method token_rect]).
 
 ## The canvas size of a normal unit sprite; a sprite twice this size is a huge being and is drawn twice as big.
 const UNIT_CANVAS: float = 64.0
@@ -73,6 +77,12 @@ static func unit_rect(art_size: Vector2, feet: Vector2, canvas_size: float) -> R
 	var scale: float = canvas_size / UNIT_CANVAS
 	var drawn: Vector2 = art_size * scale
 	return Rect2(feet - Vector2(drawn.x * 0.5, drawn.y - FOOT_SPACE * scale), drawn)
+
+
+## Where to draw a unit sprite as a world map token: scaled so the whole canvas is [param width] wide,
+## whatever its size, so huge beings look as big as anyone else on the map.
+static func token_rect(art_size: Vector2, feet: Vector2, width: float) -> Rect2:
+	return unit_rect(art_size, feet, width * UNIT_CANVAS / maxf(art_size.x, 1.0))
 
 
 ## The size in pixels of [param kind]/[param id]'s art, or zero when there is none.

@@ -21,6 +21,8 @@
 		  "units": [ { "unit": "wolf", "count": [4, 7] }, { "unit": "brute", "count": [0, 1] } ] },
 		{ "id": "rift_spawn", "name": "Rift spawn",
 		  "units": [ { "unit": "cave_crawler", "count": [4, 6] }, { "unit": "brute", "count": [1, 2] } ] },
+		{ "id": "dragon", "name": "Dragon",
+		  "units": [ { "unit": "dragon", "count": [1, 1] } ] },
 		{ "id": "rift_wardens", "name": "Rift wardens",
 		  "units": [ { "unit": "cave_crawler", "count": [3, 5] }, { "unit": "brute", "count": [0, 1] } ] }
 	]

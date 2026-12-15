@@ -28,7 +28,9 @@ class Fighter:
 	var army_id: int = 0
 	var side: int = 0
 	var hp: int = 0
+	## Its top-left square; a large being covers [member size] x [member size] squares from here.
 	var cell: Vector2i = Vector2i.ZERO
+	var size: int = 1
 	var dead: bool = false
 	var routed: bool = false
 	## Ran off the field while fleeing.
@@ -41,6 +43,17 @@ class Fighter:
 
 	func on_field() -> bool:
 		return not dead and not fled
+
+	## Every square it covers, standing with its top-left square on [param anchor].
+	func cells_at(anchor: Vector2i) -> Array[Vector2i]:
+		var found: Array[Vector2i] = []
+		for dy: int in size:
+			for dx: int in size:
+				found.append(anchor + Vector2i(dx, dy))
+		return found
+
+	func cells() -> Array[Vector2i]:
+		return cells_at(cell)
 
 ## Where a battle is fought: the overworld tile's terrain and its site's battle layout.
 class Setting:
@@ -71,7 +84,7 @@ class Report:
 	var owners: Array[int] = [0, 0]
 	## The field at the start: width, height, terrain, layout, wall_x, objects [{oid, def, x, y, hp}].
 	var field: Dictionary = {}
-	## Every unit at the start: uid, def, side, army, rank, hp, max_hp, x, y.
+	## Every unit at the start: uid, def, side, army, rank, hp, max_hp, x, y (top-left square), size.
 	var units: Array[Dictionary] = []
 	## In order, each with its round and kind:
 	## move {unit, x, y} · strike {actor, target, weapon, ranged, hit, damage, killed} ·
@@ -94,6 +107,7 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 	report.owners = [attackers[0].owner, defenders[0].owner]
 	var fighters: Array[Fighter] = []
 	var ranks: Array[Dictionary] = [{}, {}]
+	var sizes: Dictionary[int, int] = {}
 	for side: int in 2:
 		for army: ArmyState in (attackers if side == ATTACKER else defenders):
 			for unit: UnitState in army.units:
@@ -103,6 +117,9 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 				fighter.army_id = army.id
 				fighter.side = side
 				fighter.hp = unit.hp
+				fighter.size = clampi(fighter.def.size, 1, UnitDef.MAX_SIZE)
+				if fighter.size > 1:
+					sizes[unit.id] = fighter.size
 				fighters.append(fighter)
 				var side_ranks: Dictionary = ranks[side]
 				if not side_ranks.has(fighter.def.rank):
@@ -111,14 +128,15 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 				ids.append(unit.id)
 				side_ranks[fighter.def.rank] = ids
 	var field: Battlefield = Battlefield.build(content, rng, where.terrain_id, where.layout_id,
-		_typed_ranks(ranks[ATTACKER]), _typed_ranks(ranks[DEFENDER]))
+		_typed_ranks(ranks[ATTACKER]), _typed_ranks(ranks[DEFENDER]), sizes)
 	var occupancy: Dictionary[Vector2i, Fighter] = {}
 	for fighter: Fighter in fighters:
 		fighter.cell = field.deployment[fighter.unit.id]
-		occupancy[fighter.cell] = fighter
+		for cell: Vector2i in fighter.cells():
+			occupancy[cell] = fighter
 		report.units.append({"uid": fighter.unit.id, "def": fighter.unit.def_id, "side": fighter.side,
 			"army": fighter.army_id, "rank": fighter.def.rank, "hp": fighter.hp, "max_hp": fighter.def.hp,
-			"x": fighter.cell.x, "y": fighter.cell.y})
+			"x": fighter.cell.x, "y": fighter.cell.y, "size": fighter.size})
 	report.field = field.to_dict()
 	var start_counts: Array[int] = [_count(fighters, ATTACKER), _count(fighters, DEFENDER)]
 	for round_number: int in range(1, content.max_rounds + 1):
@@ -150,9 +168,10 @@ static func _move_side(side: int, field: Battlefield, fighters: Array[Fighter], 
 	var occupied: Dictionary[Vector2i, bool] = {}
 	for fighter: Fighter in fighters:
 		if fighter.on_field():
-			occupied[fighter.cell] = true
-			if fighter.side != side and fighter.active():
-				targets.append(fighter.cell)
+			for cell: Vector2i in fighter.cells():
+				occupied[cell] = true
+				if fighter.side != side and fighter.active():
+					targets.append(cell)
 	var dist: PackedInt32Array = field.distances(targets, side, occupied)
 	for fighter: Fighter in _shuffled(fighters, rng, side):
 		fighter.blocked_by = null
@@ -177,29 +196,61 @@ static func _holds_position(fighter: Fighter, fighters: Array[Fighter], occupanc
 	return ranged != null and not _nearest_in_reach(fighter, fighters, ranged.reach).is_empty()
 
 
-## Steps to the neighbouring square closest to an enemy. Stops (and remembers the obstacle) when the best way
-## forward is through an obstacle. Returns whether the unit moved.
+## Steps to the neighbouring position closest to an enemy (for a large being, the one that brings its nearest
+## square closest). Stops (and remembers the obstacle) when the best way forward is through an obstacle.
+## Returns whether the unit moved.
 static func _step_toward_enemy(fighter: Fighter, field: Battlefield, dist: PackedInt32Array,
 		occupancy: Dictionary[Vector2i, Fighter]) -> bool:
-	var here: int = dist[fighter.cell.y * field.width + fighter.cell.x]
+	var here: int = _footprint_distance(fighter, fighter.cell, field, dist)
 	var options: Array[Vector2i] = []
+	var scores: Dictionary[Vector2i, int] = {}
 	for step: Vector2i in Battlefield.NEIGHBOURS:
 		var next: Vector2i = fighter.cell + step
-		if field.in_bounds(next) and dist[next.y * field.width + next.x] < Battlefield.BLOCKED:
+		var score: int = _footprint_distance(fighter, next, field, dist)
+		if score < Battlefield.BLOCKED:
 			options.append(next)
-	options.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return dist[a.y * field.width + a.x] < dist[b.y * field.width + b.x])
+			scores[next] = score
+	options.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return scores[a] < scores[b])
 	for next: Vector2i in options:
-		var obstacle: Battlefield.Obstacle = field.obstacle_at(next)
-		if obstacle != null:
+		var blocked: bool = false
+		var breakable: Battlefield.Obstacle = null
+		for cell: Vector2i in fighter.cells_at(next):
+			var obstacle: Battlefield.Obstacle = field.obstacle_at(cell)
+			if obstacle == null:
+				continue
 			if Battlefield.can_break(obstacle, fighter.side):
-				fighter.blocked_by = obstacle
-				return false
+				breakable = obstacle if breakable == null else breakable
+			else:
+				blocked = true
+		if blocked:
 			continue
-		if occupancy.has(next) or dist[next.y * field.width + next.x] >= here:
+		if breakable != null:
+			fighter.blocked_by = breakable
+			return false
+		if not _free_for(fighter, next, occupancy) or scores[next] >= here:
 			continue
 		_place(fighter, next, occupancy)
 		return true
 	return false
+
+
+## The distance to the nearest enemy from the closest square [param fighter] would cover with its top-left
+## square on [param anchor]; [constant Battlefield.BLOCKED] when it would not fit on the field.
+static func _footprint_distance(fighter: Fighter, anchor: Vector2i, field: Battlefield, dist: PackedInt32Array) -> int:
+	var best: int = Battlefield.BLOCKED
+	for cell: Vector2i in fighter.cells_at(anchor):
+		if not field.in_bounds(cell):
+			return Battlefield.BLOCKED
+		best = mini(best, dist[cell.y * field.width + cell.x])
+	return best
+
+
+## Whether no other unit stands on any square [param fighter] would cover at [param anchor].
+static func _free_for(fighter: Fighter, anchor: Vector2i, occupancy: Dictionary[Vector2i, Fighter]) -> bool:
+	for cell: Vector2i in fighter.cells_at(anchor):
+		if occupancy.has(cell) and occupancy[cell] != fighter:
+			return false
+	return true
 
 
 ## A fleeing unit runs toward its own edge and leaves the field when it gets there.
@@ -207,16 +258,25 @@ static func _flee(fighter: Fighter, field: Battlefield, occupancy: Dictionary[Ve
 		report: Report) -> void:
 	var direction: int = -1 if fighter.side == ATTACKER else 1
 	for _step: int in fighter.def.battle_move:
-		if fighter.cell.x + direction < 0 or fighter.cell.x + direction >= field.width:
-			occupancy.erase(fighter.cell)
+		var edge: int = fighter.cell.x + (direction if direction < 0 else fighter.size - 1 + direction)
+		if edge < 0 or edge >= field.width:
+			_vacate(fighter, occupancy)
 			fighter.fled = true
 			report.actions.append({"round": round_number, "kind": "flee", "unit": fighter.unit.id})
 			return
 		for dy: int in [0, -1, 1]:
 			var next: Vector2i = fighter.cell + Vector2i(direction, dy)
-			if field.in_bounds(next) and field.obstacle_at(next) == null and not occupancy.has(next):
+			if _fits(fighter, next, field, occupancy):
 				_place(fighter, next, occupancy)
 				break
+
+
+## Whether [param fighter] could stand at [param anchor]: on the field, clear of obstacles and other units.
+static func _fits(fighter: Fighter, anchor: Vector2i, field: Battlefield, occupancy: Dictionary[Vector2i, Fighter]) -> bool:
+	for cell: Vector2i in fighter.cells_at(anchor):
+		if not field.in_bounds(cell) or field.obstacle_at(cell) != null:
+			return false
+	return _free_for(fighter, anchor, occupancy)
 
 
 static func _attack_phase(content: ContentDB, field: Battlefield, fighters: Array[Fighter],
@@ -247,13 +307,14 @@ static func _strike(content: ContentDB, field: Battlefield, fighter: Fighter, ta
 	if weapon == null:
 		return
 	var chance: float = hit_chance(fighter.def.attack, target.def.defense)
-	if weapon.ranged and field.has_cover(target.cell, fighter.cell):
+	# Large beings are too big to hide behind cover.
+	if weapon.ranged and target.size == 1 and field.has_cover(target.cell, fighter.cell):
 		chance = maxf(chance - content.cover_penalty, 0.05)
 	var hit: bool = rng.unit_float() < chance
 	var damage: int = 0
 	if hit:
 		damage = rng.range_int(weapon.damage_min, weapon.damage_max)
-		if weapon.ranged and _distance(fighter.cell, target.cell) * 2 > weapon.reach:
+		if weapon.ranged and _gap(fighter, target) * 2 > weapon.reach:
 			damage = floori(damage / 2.0)
 		if not weapon.ranged:
 			damage += fighter.def.strength
@@ -262,7 +323,7 @@ static func _strike(content: ContentDB, field: Battlefield, fighter: Fighter, ta
 		target.unit.hp = maxi(target.hp, 0)
 		if target.hp <= 0:
 			target.dead = true
-			occupancy.erase(target.cell)
+			_vacate(target, occupancy)
 	report.actions.append({"round": round_number, "kind": "strike", "actor": fighter.unit.id, "target": target.unit.id,
 		"weapon": weapon.name, "ranged": weapon.ranged, "hit": hit, "damage": damage, "killed": target.dead})
 
@@ -297,13 +358,16 @@ static func _check_morale(content: ContentDB, fighters: Array[Fighter], start_co
 				report.actions.append({"round": round_number, "kind": "rout", "unit": fighter.unit.id})
 
 
+## Fighting enemies touching any square [param fighter] covers (each once, in the order found).
 static func _adjacent_enemies(fighter: Fighter, occupancy: Dictionary[Vector2i, Fighter]) -> Array[Fighter]:
 	var found: Array[Fighter] = []
-	for step: Vector2i in Battlefield.NEIGHBOURS:
-		var cell: Vector2i = fighter.cell + step
-		if occupancy.has(cell):
+	for own: Vector2i in fighter.cells():
+		for step: Vector2i in Battlefield.NEIGHBOURS:
+			var cell: Vector2i = own + step
+			if not occupancy.has(cell):
+				continue
 			var other: Fighter = occupancy[cell]
-			if other.side != fighter.side and other.active():
+			if other != fighter and other.side != fighter.side and other.active() and not found.has(other):
 				found.append(other)
 	return found
 
@@ -315,7 +379,7 @@ static func _nearest_in_reach(fighter: Fighter, fighters: Array[Fighter], reach:
 	for other: Fighter in fighters:
 		if other.side == fighter.side or not other.active():
 			continue
-		var distance: int = _distance(fighter.cell, other.cell)
+		var distance: int = _gap(fighter, other)
 		if distance < best:
 			best = distance
 			found.clear()
@@ -324,15 +388,25 @@ static func _nearest_in_reach(fighter: Fighter, fighters: Array[Fighter], reach:
 	return found
 
 
-## Squares between two cells, diagonal steps counting as one.
-static func _distance(a: Vector2i, b: Vector2i) -> int:
-	return maxi(absi(a.x - b.x), absi(a.y - b.y))
+## Steps between the nearest squares of two units, diagonal steps counting as one (1 = touching).
+static func _gap(a: Fighter, b: Fighter) -> int:
+	var gap_x: int = maxi(maxi(b.cell.x - (a.cell.x + a.size - 1), a.cell.x - (b.cell.x + b.size - 1)), 0)
+	var gap_y: int = maxi(maxi(b.cell.y - (a.cell.y + a.size - 1), a.cell.y - (b.cell.y + b.size - 1)), 0)
+	return maxi(gap_x, gap_y)
 
 
-static func _place(fighter: Fighter, cell: Vector2i, occupancy: Dictionary[Vector2i, Fighter]) -> void:
-	occupancy.erase(fighter.cell)
-	fighter.cell = cell
-	occupancy[cell] = fighter
+static func _place(fighter: Fighter, anchor: Vector2i, occupancy: Dictionary[Vector2i, Fighter]) -> void:
+	_vacate(fighter, occupancy)
+	fighter.cell = anchor
+	for cell: Vector2i in fighter.cells():
+		occupancy[cell] = fighter
+
+
+## Takes [param fighter] off every square it covered.
+static func _vacate(fighter: Fighter, occupancy: Dictionary[Vector2i, Fighter]) -> void:
+	for cell: Vector2i in fighter.cells():
+		if occupancy.has(cell) and occupancy[cell] == fighter:
+			occupancy.erase(cell)
 
 
 ## Fighters still fighting on [param side].

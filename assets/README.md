@@ -17,6 +17,18 @@ rules (CoE5 modding manual).
 - A normal unit is drawn on a 64 × 64 canvas. A human is about **34 px tall**, with **2 px of free space**
   between the feet and the bottom edge. Centre the figure left to right.
 - A huge being (a dragon, a titan) uses a 128 × 128 canvas and is drawn twice as big, from the same feet.
+
+## Large beings
+
+As in Conquest of Elysium 5, a large being is big on the battlefield and normal-sized on the world map.
+
+- Give the unit a `size` in `data/units.json`: `1` (one square, the default), `2` (covers 2 × 2 battlefield
+  squares, like an ogre) or `3` (covers 3 × 3, like a dragon). Draw size 2 and 3 units on a 128 × 128 canvas.
+- **Battlefield:** the sprite is drawn at its true size: a 128 × 128 sprite is 3 squares wide, twice a
+  soldier, standing over its whole block. Several enemies can attack it at once from all sides, and ranged
+  attackers hit it even behind cover.
+- **World map:** every sprite is shrunk to the normal token size (48 px wide), so a dragon's army looks like
+  any other army. If one looks too small or too big there, set `draw_size` (percent, default 100).
 - The sprite stands on its square, feet on the square's bottom edge, and reaches above it. On the map a 64 px
   canvas is drawn 48 px wide on a 32 px tile; on the battlefield it is drawn 1.5 squares wide. Units are
   scaled smoothly, so the art does not need to be pixel-exact at those sizes.

@@ -1,5 +1,5 @@
 {
-	"_comment": "Units and commanders. All entries are placeholders until the creative lead's beings replace them. move = action points per month. rank = front, mid or back: where the unit deploys on the battlefield. battle_move = squares moved per battle round (default 1). attack/defense = combat skill. weapons: damage [min, max]; ranged weapons shoot up to range squares (default 8) and do half damage beyond half range; melee weapons strike an adjacent enemy. cost and recruit_count = price of one recruited group (units without a cost are only summoned by rituals). caster = this commander can cast rituals (data/rituals.json). symbol = letter on the placeholder token until assets/units/<id>.png exists.",
+	"_comment": "Units and commanders. All entries are placeholders until the creative lead's beings replace them. move = action points per month. rank = front, mid or back: where the unit deploys on the battlefield. battle_move = squares moved per battle round (default 1). attack/defense = combat skill. weapons: damage [min, max]; ranged weapons shoot up to range squares (default 8) and do half damage beyond half range; melee weapons strike an adjacent enemy. cost and recruit_count = price of one recruited group (units without a cost are only summoned by rituals). caster = this commander can cast rituals (data/rituals.json). size = squares a side the unit covers on the battlefield: 1 (default), 2 for a large being (2x2) or 3 for a huge one (3x3); large beings are drawn at their art's full size in battle (a 128x128 sprite) and token-sized on the world map. draw_size = percent to grow or shrink the world map token (default 100). symbol = letter on the placeholder token until assets/units/<id>.png exists.",
 	"units": [
 		{ "id": "dawn_herald", "name": "Dawn Herald (placeholder)", "commander": true, "caster": true, "symbol": "H", "rank": "front",
 		  "hp": 16, "attack": 12, "defense": 12, "strength": 3, "armor": 3, "morale": 12, "magic_resistance": 6, "move": 3,
@@ -53,7 +53,10 @@
 		  "hp": 9, "attack": 10, "defense": 8, "strength": 2, "armor": 2, "morale": 8, "magic_resistance": 4, "move": 3,
 		  "weapons": [ { "name": "Mandibles", "damage": [2, 5] } ], "tags": ["beast", "independent"] },
 		{ "id": "brute", "name": "Brute (placeholder)", "symbol": "B", "rank": "front",
-		  "hp": 24, "attack": 10, "defense": 8, "strength": 4, "armor": 2, "morale": 10, "magic_resistance": 5, "move": 2,
-		  "weapons": [ { "name": "Great Club", "damage": [3, 8] } ], "tags": ["giant", "independent"] }
+		  "hp": 24, "attack": 10, "defense": 8, "strength": 4, "armor": 2, "morale": 10, "magic_resistance": 5, "move": 2, "size": 2,
+		  "weapons": [ { "name": "Great Club", "damage": [3, 8] } ], "tags": ["giant", "independent"] },
+		{ "id": "dragon", "name": "Dragon (placeholder)", "symbol": "D", "rank": "front", "size": 3,
+		  "hp": 110, "attack": 14, "defense": 11, "strength": 7, "armor": 6, "morale": 99, "magic_resistance": 10, "move": 3,
+		  "weapons": [ { "name": "Jaws", "damage": [5, 12] } ], "tags": ["dragon", "beast", "independent"] }
 	]
 }

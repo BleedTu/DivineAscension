@@ -120,7 +120,7 @@ Art is found by content id. Drop a PNG at the matching path and it replaces the 
 | Site | `assets/sites/<site id>.png` | 28 × 28 |
 | Battlefield object | `assets/battle/<object id>.png` | 24 × 24 |
 
-Units stand on their square and reach above it, on the map and on the battlefield. Terrain, sites and battlefield objects may also be drawn at exactly 2× or 3× for sharper zooming. `tools/content_report.gd` flags art of the wrong size or with a misspelled name.
+Units stand on their square and reach above it, on the map and on the battlefield. Large beings, such as the placeholder dragon, set `size` 2 or 3 in `data/units.json`: they cover 2 × 2 or 3 × 3 battlefield squares and are drawn at full size in battle (use a 128 × 128 sprite), but token-sized on the world map. Terrain, sites and battlefield objects may also be drawn at exactly 2× or 3× for sharper zooming. `tools/content_report.gd` flags art of the wrong size or with a misspelled name.
 
 Until then, terrain is a coloured tile with a small mark, sites are lettered plaques with an owner-coloured border, and armies are lettered tokens in the faction colour (grey for independents).
 

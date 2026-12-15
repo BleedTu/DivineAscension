@@ -345,7 +345,10 @@ func _draw_army(army: ArmyState) -> void:
 		draw_set_transform(feet - Vector2(0, 4), 0.0, Vector2(1.0, 0.4))
 		draw_circle(Vector2.ZERO, 12.0, Color(color, 0.85))
 		draw_set_transform(Vector2.ZERO)
-		draw_texture_rect(art, PlaceholderArt.unit_rect(PlaceholderArt.size_of("units", leader.def_id), feet, UNIT_SPRITE), false)
+		# Every sprite is token-sized on the map, large beings included; draw_size fine-tunes it per unit.
+		var def: UnitDef = Game.content.get_unit(leader.def_id)
+		var width: float = UNIT_SPRITE * (def.draw_size / 100.0 if def != null else 1.0)
+		draw_texture_rect(art, PlaceholderArt.token_rect(PlaceholderArt.size_of("units", leader.def_id), feet, width), false)
 	else:
 		draw_circle(center, radius, color)
 		draw_circle(center, radius, color.darkened(0.6), false, 2.0)

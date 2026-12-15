@@ -79,8 +79,11 @@ func _start_next() -> void:
 	_load_field(DictRead.get_dict(_battle, "field"))
 	_units.clear()
 	for unit_data: Dictionary in DictRead.get_dict_array(_battle, "units"):
-		var start: Vector2 = Vector2(DictRead.get_float(unit_data, "x"), DictRead.get_float(unit_data, "y"))
-		_units[DictRead.get_int(unit_data, "uid")] = {"def": DictRead.get_string(unit_data, "def"),
+		# Positions are kept as the centre of the unit's block, so large beings move and are hit at their middle.
+		var footprint: int = maxi(DictRead.get_int(unit_data, "size", 1), 1)
+		var start: Vector2 = Vector2(DictRead.get_float(unit_data, "x"), DictRead.get_float(unit_data, "y")) \
+			+ Vector2.ONE * (footprint - 1) * 0.5
+		_units[DictRead.get_int(unit_data, "uid")] = {"def": DictRead.get_string(unit_data, "def"), "size": footprint,
 			"side": DictRead.get_int(unit_data, "side"), "hp": DictRead.get_int(unit_data, "hp"),
 			"max_hp": DictRead.get_int(unit_data, "max_hp", 1), "from": start, "to": start,
 			"dead": false, "routed": false, "fled": false}
@@ -163,7 +166,8 @@ func _start_moves(round_number: int) -> void:
 		if DictRead.get_string(action, "kind") == "move":
 			var unit: Dictionary = _unit(DictRead.get_int(action, "unit"))
 			if not unit.is_empty():
-				unit["to"] = Vector2(DictRead.get_float(action, "x"), DictRead.get_float(action, "y"))
+				unit["to"] = Vector2(DictRead.get_float(action, "x"), DictRead.get_float(action, "y")) \
+					+ Vector2.ONE * (DictRead.get_int(unit, "size", 1) - 1) * 0.5
 
 
 func _settle_moves() -> void:
@@ -329,7 +333,9 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
 	var from: Vector2 = unit["from"]
 	var to: Vector2 = unit["to"]
 	var pos: Vector2 = _screen(from.lerp(to, progress))
-	var radius: float = _cell * 0.4
+	# A large being covers size x size squares; [param pos] is the centre of that block.
+	var span: float = _cell * DictRead.get_int(unit, "size", 1)
+	var radius: float = span * 0.4
 	if DictRead.get_bool(unit, "dead"):
 		var cross: Color = Color(0.8, 0.15, 0.15, 0.6)
 		draw_line(pos + Vector2(-radius, -radius) * 0.7, pos + Vector2(radius, radius) * 0.7, cross, 1.5)
@@ -339,10 +345,10 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
 	var def: UnitDef = Game.content.get_unit(DictRead.get_string(unit, "def"))
 	var art: CanvasTexture = PlaceholderArt.smooth_texture("units", def.id) if def != null else null
 	if art != null:
-		# Stands on its square like on the map: a 64 px sprite is drawn 1.5 squares wide, a huge one 3.
-		var feet: Vector2 = pos + Vector2(0, _cell * 0.5)
-		draw_set_transform(feet - Vector2(0, _cell * 0.12), 0.0, Vector2(1.0, 0.4))
-		draw_circle(Vector2.ZERO, _cell * 0.4, Color(color, 0.7 * alpha))
+		# Stands on its block: a 64 px sprite is drawn 1.5 squares wide, a 128 px large being 3 squares wide.
+		var feet: Vector2 = pos + Vector2(0, span * 0.5)
+		draw_set_transform(feet - Vector2(0, span * 0.12), 0.0, Vector2(1.0, 0.4))
+		draw_circle(Vector2.ZERO, span * 0.4, Color(color, 0.7 * alpha))
 		draw_set_transform(Vector2.ZERO)
 		draw_texture_rect(art, PlaceholderArt.unit_rect(PlaceholderArt.size_of("units", def.id), feet, _cell * BATTLE_UNIT_SPRITE),
 			false, Color(1, 1, 1, alpha))

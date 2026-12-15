@@ -13,6 +13,8 @@
 		{ "id": "lair", "name": "Beast Lair", "symbol": "L", "color": "#7a2e2e",
 		  "guard": "beast_lair", "loot": "lair_treasure", "loot_chance": 60,
 		  "lair": { "grow_every": 3, "grow_unit": "wolf", "max_units": 12, "bounty": { "gold": 40 }, "cleared_into": "ruins" } },
+		{ "id": "dragon_roost", "name": "Dragon Roost", "symbol": "D", "color": "#b4462e",
+		  "income": { "gold": 5 }, "guard": "dragon", "loot": "ancient_treasure", "loot_chance": 100, "battle_layout": "ruins_rubble" },
 		{ "id": "ruins", "name": "Ruins", "symbol": "r", "color": "#6d6457", "battle_layout": "ruins_rubble" },
 		{ "id": "deep_hall", "name": "Deep Hall", "symbol": "D", "color": "#a08a6c",
 		  "income": { "gold": 10, "iron": 2 }, "guard": "hall_keepers", "loot": "lair_treasure", "loot_chance": 35, "battle_layout": "village_houses" },

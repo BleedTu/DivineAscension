@@ -105,15 +105,36 @@ func test_units_close_in_and_fight() -> void:
 	assert_eq(report.winner, Battle.ATTACKER)
 
 
-func test_moves_are_one_square_at_a_time_and_never_share_a_square() -> void:
-	var result: Array = _fight(5, DAWN, {"wolf": 6, "brute": 1}, Battle.Setting.of("forest", "village_houses"))
-	var report: Battle.Report = result[0]
+## The squares a unit covers with its top-left square on [param anchor].
+func _block(anchor: Vector2i, footprint: int) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for dy: int in footprint:
+		for dx: int in footprint:
+			cells.append(anchor + Vector2i(dx, dy))
+	return cells
+
+
+## Steps between the nearest squares of two blocks (1 = touching).
+func _gap(a: Vector2i, a_size: int, b: Vector2i, b_size: int) -> int:
+	var gap_x: int = maxi(maxi(b.x - (a.x + a_size - 1), a.x - (b.x + b_size - 1)), 0)
+	var gap_y: int = maxi(maxi(b.y - (a.y + a_size - 1), a.y - (b.y + b_size - 1)), 0)
+	return maxi(gap_x, gap_y)
+
+
+## Follows a battle log square by square and checks every move: no further than the unit's speed, on the
+## field, never onto an obstacle or another unit (large beings by every square they cover), and every melee
+## strike between touching units.
+func _check_log(report: Battle.Report) -> void:
 	var where: Dictionary[int, Vector2i] = {}
+	var sizes: Dictionary[int, int] = {}
 	var speed: Dictionary[int, int] = {}
 	for entry: Dictionary in report.units:
 		var unit_id: int = DictRead.get_int(entry, "uid")
 		where[unit_id] = Vector2i(DictRead.get_int(entry, "x"), DictRead.get_int(entry, "y"))
+		sizes[unit_id] = DictRead.get_int(entry, "size", 1)
 		speed[unit_id] = TestFixtures.content().get_unit(DictRead.get_string(entry, "def")).battle_move
+	var width: int = DictRead.get_int(report.field, "width")
+	var height: int = DictRead.get_int(report.field, "height")
 	var objects: Dictionary[Vector2i, bool] = {}
 	var object_cells: Dictionary[int, Vector2i] = {}
 	for entry: Dictionary in DictRead.get_dict_array(report.field, "objects"):
@@ -128,14 +149,21 @@ func test_moves_are_one_square_at_a_time_and_never_share_a_square() -> void:
 				var to: Vector2i = Vector2i(DictRead.get_int(action, "x"), DictRead.get_int(action, "y"))
 				var step: Vector2i = (to - where[unit_id]).abs()
 				assert_lte(maxi(step.x, step.y), speed[unit_id], "unit %d moved too far" % unit_id)
-				assert_false(objects.has(to), "unit %d walked into an obstacle" % unit_id)
+				for cell: Vector2i in _block(to, sizes[unit_id]):
+					assert_true(cell.x >= 0 and cell.y >= 0 and cell.x < width and cell.y < height, "unit %d left the field" % unit_id)
+					assert_false(objects.has(cell), "unit %d walked into an obstacle" % unit_id)
 				for other: int in where:
 					if other != unit_id and not gone.has(other):
-						assert_ne(where[other], to, "units %d and %d share a square" % [unit_id, other])
+						assert_gt(_gap(where[other], sizes[other], to, sizes[unit_id]), 0,
+							"units %d and %d share a square" % [unit_id, other])
 				where[unit_id] = to
 			"strike":
+				var actor: int = DictRead.get_int(action, "actor")
+				var target: int = DictRead.get_int(action, "target")
+				if not DictRead.get_bool(action, "ranged"):
+					assert_eq(_gap(where[actor], sizes[actor], where[target], sizes[target]), 1, "melee needs a touching enemy")
 				if DictRead.get_bool(action, "killed"):
-					gone[DictRead.get_int(action, "target")] = true
+					gone[target] = true
 			"flee":
 				gone[DictRead.get_int(action, "unit")] = true
 			"break":
@@ -143,19 +171,49 @@ func test_moves_are_one_square_at_a_time_and_never_share_a_square() -> void:
 					objects.erase(object_cells[DictRead.get_int(action, "object")])
 
 
+func test_moves_are_one_square_at_a_time_and_never_share_a_square() -> void:
+	var result: Array = _fight(5, DAWN, {"wolf": 6, "brute": 1}, Battle.Setting.of("forest", "village_houses"))
+	var report: Battle.Report = result[0]
+	_check_log(report)
+
+
 func test_melee_strikes_are_between_neighbours() -> void:
 	var result: Array = _fight(4, {"dawn_herald": 1, "dawn_spearman": 8}, {"bandit": 8}, Battle.Setting.of("hills"))
 	var report: Battle.Report = result[0]
-	var where: Dictionary[int, Vector2i] = {}
-	for entry: Dictionary in report.units:
-		where[DictRead.get_int(entry, "uid")] = Vector2i(DictRead.get_int(entry, "x"), DictRead.get_int(entry, "y"))
-	for action: Dictionary in report.actions:
-		var kind: String = DictRead.get_string(action, "kind")
-		if kind == "move":
-			where[DictRead.get_int(action, "unit")] = Vector2i(DictRead.get_int(action, "x"), DictRead.get_int(action, "y"))
-		elif kind == "strike" and not DictRead.get_bool(action, "ranged"):
-			var gap: Vector2i = (where[DictRead.get_int(action, "actor")] - where[DictRead.get_int(action, "target")]).abs()
-			assert_eq(maxi(gap.x, gap.y), 1, "melee needs an adjacent enemy")
+	_check_log(report)
+
+
+func test_large_beings_cover_a_block_of_squares() -> void:
+	var field: Battlefield = Battlefield.build(TestFixtures.content(), GameRng.from_seed(1), "plains", "",
+		_ranks({"front": [1, 2, 3, 4]}), _ranks({"front": [5, 6]}), {2: 2, 3: 3, 5: 3})
+	var covered: Dictionary[Vector2i, int] = {}
+	for unit_id: int in field.deployment:
+		for cell: Vector2i in _block(field.deployment[unit_id], field.size_of(unit_id)):
+			assert_true(field.in_bounds(cell), "unit %d deploys off the field" % unit_id)
+			assert_false(covered.has(cell), "units %d and %d deploy on the same square" % [unit_id, covered.get(cell, 0)])
+			covered[cell] = unit_id
+	assert_eq(covered.size(), 1 + 4 + 9 + 1 + 9 + 1, "each unit covers size x size squares")
+	assert_gt(field.deployment[3].x, field.deployment[1].x, "the biggest stand nearest the enemy")
+	assert_lt(field.deployment[5].x, field.deployment[6].x, "for the defender too")
+
+
+func test_a_dragon_fights_as_one_huge_body() -> void:
+	for game_seed: int in [1, 2, 3]:
+		var result: Array = _fight(game_seed, {"dawn_herald": 1, "dawn_spearman": 15, "dawn_archer": 4, "sunguard": 3},
+			{"dragon": 1, "brute": 2}, Battle.Setting.of("hills"))
+		var report: Battle.Report = result[0]
+		_check_log(report)
+		var dragon_size: int = 0
+		var attackers_on_it: Dictionary[int, bool] = {}
+		for entry: Dictionary in report.units:
+			if DictRead.get_string(entry, "def") == "dragon":
+				dragon_size = DictRead.get_int(entry, "size")
+				for action: Dictionary in report.actions:
+					if DictRead.get_string(action, "kind") == "strike" and not DictRead.get_bool(action, "ranged") \
+							and DictRead.get_int(action, "target") == DictRead.get_int(entry, "uid"):
+						attackers_on_it[DictRead.get_int(action, "actor")] = true
+		assert_eq(dragon_size, 3)
+		assert_gt(attackers_on_it.size(), 1, "several units can surround a large being at once")
 
 
 func test_attackers_break_through_a_palisade_to_win() -> void:
