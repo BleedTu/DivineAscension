@@ -13,7 +13,13 @@ extends Control
 ## Sprites are drawn facing right; each side starts facing the other (attackers right, defenders left) and a
 ## unit turns toward where it moves and whom it strikes.
 ## Space skips, Esc closes, holding Tab hides the units to show the ground. Queued battles play one after another.
+##
+## It also shows an army's troops ([method show_troops]): your armies on a tile lined up on its battlefield as
+## they would deploy, nothing moving. The units of the chosen army are lit, the others darkened; clicking a unit
+## emits [signal troop_clicked].
 
+## A unit was clicked while troops are shown.
+signal troop_clicked(unit_id: int, army_id: int)
 ## The last queued battle was closed.
 signal finished
 
@@ -55,6 +61,9 @@ var _status: Label
 var _skip_button: Button
 var _close_button: Button
 var _speed_button: Button
+## Showing troops (no battle): the army whose units are lit.
+var _muster: bool = false
+var _lit_army: int = -1
 
 
 func _ready() -> void:
@@ -100,24 +109,56 @@ func is_playing() -> bool:
 	return visible
 
 
+## Shows troops: [param muster] is a [method Battle.muster] report's data. The units of [param lit_army] are lit.
+## A battle queued meanwhile plays after this is closed.
+func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String) -> void:
+	_battle = muster
+	_muster = true
+	_lit_army = lit_army
+	_load_field(DictRead.get_dict(muster, "field"))
+	_load_units()
+	_rounds.clear()
+	_round = 0
+	_phase = "done"
+	_flashes.clear()
+	_title.text = title
+	_status.text = hint
+	_skip_button.visible = false
+	_speed_button.visible = false
+	_close_button.text = "Close (Esc)"
+	visible = true
+	queue_redraw()
+
+
+func is_showing_troops() -> bool:
+	return visible and _muster
+
+
+func _gui_input(event: InputEvent) -> void:
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if not _muster or click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+		return
+	for unit_id: int in _units:
+		var unit: Dictionary = _units[unit_id]
+		var span: float = _cell * DictRead.get_int(unit, "size", 1)
+		var cell: Vector2 = unit["to"]
+		var center: Vector2 = _screen(cell)
+		if Rect2(center - Vector2(span, span) * 0.5, Vector2(span, span)).has_point(click.position):
+			troop_clicked.emit(unit_id, DictRead.get_int(unit, "army"))
+			accept_event()
+			return
+
+
 func _start_next() -> void:
 	if _queue.is_empty():
 		visible = false
 		finished.emit()
 		return
 	_battle = _queue.pop_front()
+	_muster = false
+	_speed_button.visible = true
 	_load_field(DictRead.get_dict(_battle, "field"))
-	_units.clear()
-	for unit_data: Dictionary in DictRead.get_dict_array(_battle, "units"):
-		# Positions are kept as the centre of the unit's block, so large beings move and are hit at their middle.
-		var footprint: int = maxi(DictRead.get_int(unit_data, "size", 1), 1)
-		var start: Vector2 = Vector2(DictRead.get_float(unit_data, "x"), DictRead.get_float(unit_data, "y")) \
-			+ Vector2.ONE * (footprint - 1) * 0.5
-		_units[DictRead.get_int(unit_data, "uid")] = {"def": DictRead.get_string(unit_data, "def"), "size": footprint,
-			"side": DictRead.get_int(unit_data, "side"), "hp": DictRead.get_int(unit_data, "hp"),
-			"max_hp": DictRead.get_int(unit_data, "max_hp", 1), "from": start, "to": start,
-			"face": 1 if DictRead.get_int(unit_data, "side") == Battle.ATTACKER else -1, "striking": false,
-			"dead": false, "routed": false, "fled": false}
+	_load_units()
 	_rounds.clear()
 	for action: Dictionary in DictRead.get_dict_array(_battle, "actions"):
 		var round_number: int = DictRead.get_int(action, "round", 1)
@@ -136,6 +177,20 @@ func _start_next() -> void:
 	_close_button.text = "Close (Esc)"
 	visible = true
 	queue_redraw()
+
+
+func _load_units() -> void:
+	_units.clear()
+	for unit_data: Dictionary in DictRead.get_dict_array(_battle, "units"):
+		# Positions are kept as the centre of the unit's block, so large beings move and are hit at their middle.
+		var footprint: int = maxi(DictRead.get_int(unit_data, "size", 1), 1)
+		var start: Vector2 = Vector2(DictRead.get_float(unit_data, "x"), DictRead.get_float(unit_data, "y")) \
+			+ Vector2.ONE * (footprint - 1) * 0.5
+		_units[DictRead.get_int(unit_data, "uid")] = {"def": DictRead.get_string(unit_data, "def"), "size": footprint,
+			"side": DictRead.get_int(unit_data, "side"), "hp": DictRead.get_int(unit_data, "hp"),
+			"max_hp": DictRead.get_int(unit_data, "max_hp", 1), "from": start, "to": start,
+			"face": 1 if DictRead.get_int(unit_data, "side") == Battle.ATTACKER else -1, "striking": false,
+			"dead": false, "routed": false, "fled": false, "army": DictRead.get_int(unit_data, "army")}
 
 
 func _load_field(field: Dictionary) -> void:
@@ -203,7 +258,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if key.physical_keycode == KEY_TAB:
 		queue_redraw()
-	elif key.pressed and key.physical_keycode == KEY_SPACE:
+	elif key.pressed and key.physical_keycode == KEY_SPACE and not _muster:
 		_skip()
 	elif key.pressed and key.physical_keycode == KEY_ESCAPE:
 		_close()
@@ -301,6 +356,7 @@ func _skip() -> void:
 func _close() -> void:
 	if _phase != "done":
 		_skip()
+	_muster = false
 	_start_next()
 
 
@@ -451,6 +507,13 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
 	draw_rect(bar, Color(0.05, 0.02, 0.02, 0.8 * alpha))
 	var filled: float = maxf(bar.size.y * share, 0.0)
 	draw_rect(Rect2(bar.position + Vector2(0, bar.size.y - filled), Vector2(bar.size.x, filled)), Color(0.85, 0.12, 0.1, alpha))
+	if _muster:
+		# The chosen army's units lit, the others darkened.
+		if DictRead.get_int(unit, "army") == _lit_army:
+			draw_rect(card, Color(1, 1, 1, 0.1))
+			draw_rect(card, Color(1, 0.85, 0.4, 0.9), false, 2.0)
+		else:
+			draw_rect(card, Color(0, 0, 0, 0.5))
 
 
 func _side_name(owners: Array, side: int) -> String:

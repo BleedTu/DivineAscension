@@ -100,44 +100,27 @@ class Report:
 			"routed": routed.duplicate()}
 
 
+## How [param armies] stand on the battlefield of [param setting] before a fight, as attackers with nobody
+## against them: a [Report] with the field and the units only (no actions), for showing an army's troops.
+## Use its own [param rng] (not the game's), so looking changes nothing.
+static func muster(content: ContentDB, rng: GameRng, armies: Array[ArmyState], setting: Setting = null) -> Report:
+	var report: Report = Report.new()
+	report.owners = [armies[0].owner if not armies.is_empty() else GameState.NOBODY, GameState.NOBODY]
+	report.winner = ATTACKER
+	var nobody: Array[ArmyState] = []
+	_line_up(content, rng, armies, nobody, setting if setting != null else Setting.new(), report)
+	return report
+
+
 static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState], defenders: Array[ArmyState],
 		setting: Setting = null) -> Report:
 	var where: Setting = setting if setting != null else Setting.new()
 	var report: Report = Report.new()
 	report.owners = [attackers[0].owner, defenders[0].owner]
-	var fighters: Array[Fighter] = []
-	var ranks: Array[Dictionary] = [{}, {}]
-	var sizes: Dictionary[int, int] = {}
-	for side: int in 2:
-		for army: ArmyState in (attackers if side == ATTACKER else defenders):
-			for unit: UnitState in army.units:
-				var fighter: Fighter = Fighter.new()
-				fighter.unit = unit
-				fighter.def = Items.fighting_def(content, army, unit)
-				fighter.army_id = army.id
-				fighter.side = side
-				fighter.hp = unit.hp
-				fighter.size = clampi(fighter.def.size, 1, UnitDef.MAX_SIZE)
-				if fighter.size > 1:
-					sizes[unit.id] = fighter.size
-				fighters.append(fighter)
-				var side_ranks: Dictionary = ranks[side]
-				if not side_ranks.has(fighter.def.rank):
-					side_ranks[fighter.def.rank] = PackedInt32Array()
-				var ids: PackedInt32Array = side_ranks[fighter.def.rank]
-				ids.append(unit.id)
-				side_ranks[fighter.def.rank] = ids
-	var field: Battlefield = Battlefield.build(content, rng, where.terrain_id, where.layout_id,
-		_typed_ranks(ranks[ATTACKER]), _typed_ranks(ranks[DEFENDER]), sizes)
-	var occupancy: Dictionary[Vector2i, Fighter] = {}
-	for fighter: Fighter in fighters:
-		fighter.cell = field.deployment[fighter.unit.id]
-		for cell: Vector2i in fighter.cells():
-			occupancy[cell] = fighter
-		report.units.append({"uid": fighter.unit.id, "def": fighter.unit.def_id, "side": fighter.side,
-			"army": fighter.army_id, "rank": fighter.def.rank, "hp": fighter.hp, "max_hp": fighter.def.hp,
-			"x": fighter.cell.x, "y": fighter.cell.y, "size": fighter.size})
-	report.field = field.to_dict()
+	var lineup: Lineup = _line_up(content, rng, attackers, defenders, where, report)
+	var field: Battlefield = lineup.field
+	var fighters: Array[Fighter] = lineup.fighters
+	var occupancy: Dictionary[Vector2i, Fighter] = lineup.occupancy
 	var start_counts: Array[int] = [_count(fighters, ATTACKER), _count(fighters, DEFENDER)]
 	for round_number: int in range(1, content.max_rounds + 1):
 		if _count(fighters, ATTACKER) == 0 or _count(fighters, DEFENDER) == 0:
@@ -439,3 +422,53 @@ static func _typed_ranks(source: Dictionary) -> Dictionary[String, PackedInt32Ar
 		var ids: PackedInt32Array = source[key]
 		typed[str(key)] = ids
 	return typed
+
+
+## The field and the fighters standing on it, before the first round.
+class Lineup:
+	var field: Battlefield
+	var fighters: Array[Fighter] = []
+	var occupancy: Dictionary[Vector2i, Fighter] = {}
+
+
+## Builds the field, deploys both sides and records the field and the units in [param report].
+static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyState], defenders: Array[ArmyState],
+		where: Setting, report: Report) -> Lineup:
+	var fighters: Array[Fighter] = []
+	var ranks: Array[Dictionary] = [{}, {}]
+	var sizes: Dictionary[int, int] = {}
+	for side: int in 2:
+		for army: ArmyState in (attackers if side == ATTACKER else defenders):
+			for unit: UnitState in army.units:
+				var fighter: Fighter = Fighter.new()
+				fighter.unit = unit
+				fighter.def = Items.fighting_def(content, army, unit)
+				fighter.army_id = army.id
+				fighter.side = side
+				fighter.hp = unit.hp
+				fighter.size = clampi(fighter.def.size, 1, UnitDef.MAX_SIZE)
+				if fighter.size > 1:
+					sizes[unit.id] = fighter.size
+				fighters.append(fighter)
+				var side_ranks: Dictionary = ranks[side]
+				if not side_ranks.has(fighter.def.rank):
+					side_ranks[fighter.def.rank] = PackedInt32Array()
+				var ids: PackedInt32Array = side_ranks[fighter.def.rank]
+				ids.append(unit.id)
+				side_ranks[fighter.def.rank] = ids
+	var field: Battlefield = Battlefield.build(content, rng, where.terrain_id, where.layout_id,
+		_typed_ranks(ranks[ATTACKER]), _typed_ranks(ranks[DEFENDER]), sizes)
+	var occupancy: Dictionary[Vector2i, Fighter] = {}
+	for fighter: Fighter in fighters:
+		fighter.cell = field.deployment[fighter.unit.id]
+		for cell: Vector2i in fighter.cells():
+			occupancy[cell] = fighter
+		report.units.append({"uid": fighter.unit.id, "def": fighter.unit.def_id, "side": fighter.side,
+			"army": fighter.army_id, "rank": fighter.def.rank, "hp": fighter.hp, "max_hp": fighter.def.hp,
+			"x": fighter.cell.x, "y": fighter.cell.y, "size": fighter.size})
+	report.field = field.to_dict()
+	var lineup: Lineup = Lineup.new()
+	lineup.field = field
+	lineup.fighters = fighters
+	lineup.occupancy = occupancy
+	return lineup

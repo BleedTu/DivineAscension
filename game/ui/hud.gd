@@ -3,8 +3,12 @@ extends CanvasLayer
 ## The on-screen interface: month and player bar with income, the world switcher, turn and save buttons, the
 ## selected army panel, the recruit panel for a selected site, the ritual and item panels for a selected army,
 ## the banner for players counting months toward a win, the ways to win, the Chaos level, the chronicle of
-## events, tile info under the mouse, messages, the key help, the new game dialog and the end screen.
+## events, tile info under the mouse, messages, the key help, the new game dialog and the end screen; the list of
+## your armies on the selected tile; the report of the last month (battles first) and battle statistics.
 ## Built in code so it needs no hand-made scene while everything is placeholder.
+
+## The player asked to watch a battle (BATTLE event data).
+signal battle_view_requested(battle: Dictionary)
 
 const MESSAGE_SECONDS: float = 3.0
 
@@ -24,6 +28,12 @@ var _goals: GoalsPanel
 var _goal_banner: Label
 var _new_game_dialog: NewGameDialog
 var _end_screen: EndScreen
+var _army_list: ArmyList
+var _report: RoundReport
+var _stats: BattleStats
+## While handling the events of a month's end: the news gathered for the report.
+var _collecting: bool = false
+var _news: PackedStringArray = PackedStringArray()
 
 
 func _ready() -> void:
@@ -75,6 +85,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			map_view.step_world(1)
 		KEY_L:
 			_chronicle.toggle()
+		KEY_R:
+			_report.reopen()
 		KEY_G:
 			_goals.toggle()
 		KEY_F5:
@@ -102,6 +114,7 @@ func _build() -> void:
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status.clip_text = true
 	bar.add_child(_status)
+	bar.add_child(_button("Report (R)", func() -> void: _report.reopen()))
 	bar.add_child(_button("Goals (G)", func() -> void: _goals.toggle()))
 	bar.add_child(_button("Chronicle (L)", func() -> void: _chronicle.toggle()))
 	bar.add_child(_button("New game", _new_game))
@@ -156,16 +169,23 @@ func _build() -> void:
 	side.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 	side.offset_bottom = -64
 
+	_army_list = ArmyList.new()
+	_army_list.map_view = map_view
+	root.add_child(_army_list)
+	_army_list.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 8)
+	_army_list.offset_top = 92
+
 	_chronicle = Chronicle.new()
 	root.add_child(_chronicle)
 	_chronicle.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 8)
 	_chronicle.offset_top = 92
+	_chronicle.offset_left = 250
 
 	_goals = GoalsPanel.new()
 	root.add_child(_goals)
 	_goals.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 8)
 	_goals.offset_top = 92
-	_goals.offset_left = 460
+	_goals.offset_left = 700
 
 	_goal_banner = _outlined_label(17)
 	_goal_banner.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
@@ -179,13 +199,25 @@ func _build() -> void:
 	var help: Label = _outlined_label(14)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	help.text = "Left click: select / move / attack   Right click: deselect   Tab: next army   G: goals   L: chronicle\nPgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom"
+	help.text = "Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect\nTab: next army   R: report   G: goals   L: chronicle   PgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom"
 	root.add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 
 	_message = _outlined_label(20)
 	_message.visible = false
 	root.add_child(_message)
+
+	_stats = BattleStats.new()
+	root.add_child(_stats)
+	_stats.view_requested.connect(func(battle: Dictionary) -> void: battle_view_requested.emit(battle))
+	_stats.goto_requested.connect(_go_to)
+	_report = RoundReport.new()
+	root.add_child(_report)
+	_report.view_requested.connect(func(battle: Dictionary) -> void: battle_view_requested.emit(battle))
+	_report.stats_requested.connect(_stats.open)
+	_report.goto_requested.connect(_go_to)
+	# The statistics open over the report.
+	root.move_child(_stats, -1)
 
 	_new_game_dialog = NewGameDialog.new()
 	root.add_child(_new_game_dialog)
@@ -240,54 +272,85 @@ func _refresh() -> void:
 	_refresh_recruit()
 
 
+## Shows where [param pos] is on the map.
+func _go_to(pos: WorldPos) -> void:
+	_report.close()
+	_stats.close()
+	map_view.go_to(pos)
+
+
+## A message for the player: shown at once during their turn, gathered for the report at a month's end.
+func _say(text: String) -> void:
+	if _collecting:
+		_news.append(text)
+	else:
+		show_message(text)
+
+
 func _on_events(events: Array[GameEvent]) -> void:
 	_refresh()
 	var human: int = Game.core.state.current().id
+	_collecting = false
+	for event: GameEvent in events:
+		_collecting = _collecting or event.type == GameEvent.MONTH_STARTED
+	_news.clear()
+	var battles: Array[Dictionary] = []
+	var heading: String = "Messages"
 	for event: GameEvent in events:
 		var player_id: int = DictRead.get_int(event.data, "player", -99)
 		match event.type:
 			GameEvent.MONTH_STARTED:
 				var turn: int = DictRead.get_int(event.data, "turn")
-				show_message("%s, Year %d" % [Game.content.month_for_turn(turn).name, Game.content.year_for_turn(turn)])
+				var date: String = "%s, Year %d" % [Game.content.month_for_turn(turn).name, Game.content.year_for_turn(turn)]
+				show_message(date)
+				heading = "Messages: %s" % date
+			GameEvent.BATTLE:
+				var owners: Array = DictRead.get_array(event.data, "owners")
+				if owners.has(human) or owners.has(float(human)):
+					battles.append(event.data)
+					_chronicle.add("Battle at %s: %s" % [BattleStats.place_name(event.data), BattleStats.outcome(event.data, human)])
+			GameEvent.ATTACK_ORDERED:
+				if DictRead.get_int(event.data, "owner") == human:
+					show_message("Attack ordered: the battle is fought when the month ends.")
 			GameEvent.SITE_CAPTURED:
 				var site: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
 				var def: SiteDef = Game.content.get_site(site.def_id) if site != null else null
 				if player_id == human:
-					show_message("%s taken." % (def.name if def != null else "Site"))
+					_say("%s taken." % (def.name if def != null else "Site"))
 				elif DictRead.get_int(event.data, "from", -99) == human:
 					_chronicle.add("Your %s was lost to %s." % [def.name if def != null else "site", _owner_name(player_id) if player_id >= 0 else "rebels"])
 			GameEvent.LAIR_CLEARED:
 				if player_id == human:
-					show_message("Lair cleared! Bounty: %s" % Economy.describe(_int_dict(DictRead.get_dict(event.data, "bounty"))))
+					_say("Lair cleared! Bounty: %s" % Economy.describe(_int_dict(DictRead.get_dict(event.data, "bounty"))))
 			GameEvent.WORLD_TAMED:
 				if player_id == human:
-					show_message("%s is tamed: no wild guards or lairs remain." % MapView.world_name(DictRead.get_int(event.data, "world")))
+					_say("%s is tamed: no wild guards or lairs remain." % MapView.world_name(DictRead.get_int(event.data, "world")))
 			GameEvent.WORLD_EVENT:
 				if player_id == human:
 					var text: String = DictRead.get_string(event.data, "text")
-					show_message(text)
+					_say(text)
 					_chronicle.add(text)
 			GameEvent.ITEM_FOUND:
 				if player_id == human:
 					var item: ItemDef = Game.content.get_item(DictRead.get_string(event.data, "def"))
 					var found: String = "Found %s (%s)." % [item.name, item.describe()] if item != null else "Found an item."
 					if DictRead.get_string(event.data, "source") != "event":
-						show_message(found)
+						_say(found)
 					_chronicle.add(found)
 			GameEvent.RITUAL_CAST:
 				if player_id == human:
 					var ritual: RitualDef = Game.content.get_ritual(DictRead.get_string(event.data, "ritual"))
-					show_message("%s: %s" % [ritual.name, RitualPanel.describe(ritual)] if ritual != null else "Ritual cast.")
+					_say("%s: %s" % [ritual.name, RitualPanel.describe(ritual)] if ritual != null else "Ritual cast.")
 			GameEvent.SECRET_LEARNED:
 				if player_id == human:
 					var secret: SecretDef = Game.content.get_secret(DictRead.get_string(event.data, "secret"))
 					var told: String = secret.text if secret != null and not secret.text.is_empty() else "You learned a secret."
-					show_message(told)
+					_say(told)
 					_chronicle.add(told)
 			GameEvent.WAY_OPENED:
 				var opened_to: String = MapView.world_name(DictRead.get_int(event.data, "world"))
 				if player_id == human:
-					show_message("The way is open: a rift leads to %s." % opened_to)
+					_say("The way is open: a rift leads to %s." % opened_to)
 					_chronicle.add("You opened a rift to %s." % opened_to)
 				else:
 					_chronicle.add("%s tore open a rift to somewhere hidden." % _owner_name(player_id))
@@ -298,27 +361,31 @@ func _on_events(events: Array[GameEvent]) -> void:
 				if goal != null and player_id == human:
 					_chronicle.add("%s: held for %d of %d months." % [goal.name, months, needed])
 				elif goal != null and months == 1:
-					show_message("%s holds all it needs for %s! %d months until they win." % [_owner_name(player_id), goal.name, needed - months])
+					_say("%s holds all it needs for %s! %d months until they win." % [_owner_name(player_id), goal.name, needed - months])
 					_chronicle.add("%s began counting months toward %s." % [_owner_name(player_id), goal.name])
 			GameEvent.GOAL_BROKEN:
 				var lost: VictoryDef = Game.content.get_victory(DictRead.get_string(event.data, "goal"))
 				if lost != null:
 					var whose: String = "Your" if player_id == human else _owner_name(player_id) + "'s"
-					show_message("%s hold on %s is broken." % [whose, lost.name])
+					_say("%s hold on %s is broken." % [whose, lost.name])
 					_chronicle.add("%s hold on %s was broken." % [whose, lost.name])
 			GameEvent.PLAYER_ELIMINATED:
-				show_message("%s %s out of the game." % [_owner_name(player_id), "are" if player_id == human else "is"])
+				_say("%s %s out of the game." % [_owner_name(player_id), "are" if player_id == human else "is"])
 			GameEvent.GAME_WON:
 				_end_screen.show_result()
 			GameEvent.GATE_CROSSED:
 				if DictRead.get_int(event.data, "owner") == human:
-					show_message("Your army passes through the gate into %s." % MapView.world_name(DictRead.get_int(event.data, "to")))
+					_say("Your army passes through the gate into %s." % MapView.world_name(DictRead.get_int(event.data, "to")))
 			GameEvent.ARMY_DESTROYED:
 				if DictRead.get_int(event.data, "owner") == human:
-					show_message("An army was lost (%s)." % DictRead.get_string(event.data, "reason"))
+					_say("An army was lost (%s)." % DictRead.get_string(event.data, "reason"))
+	_collecting = false
+	if not battles.is_empty() or not _news.is_empty():
+		_report.show_report(heading, battles, _news)
 
 
 func _on_selection_changed(army_id: int) -> void:
+	_army_list.refresh()
 	_ritual_panel.show_for(army_id)
 	_item_panel.show_for(army_id)
 	var army: ArmyState = Game.core.state.get_army(army_id) if Game.core != null else null
@@ -339,6 +406,11 @@ func _on_selection_changed(army_id: int) -> void:
 		lines.append(faction.name)
 	lines.append("Commander: %s" % (leader.name if leader != null else "?"))
 	lines.append("Movement: %d / %d   Strength: %d" % [army.ap, army.max_ap(Game.content), roundi(ConquestBot.army_power(Game.content, army))])
+	if army.attack_target != null:
+		lines.append("Attacks (%d, %d) when the month ends" % [army.attack_target.cell.x, army.attack_target.cell.y])
+	var together: int = map_view.selected_armies().size()
+	if together > 1:
+		lines.append("%d armies selected: they move together" % together)
 	lines.append("Troops:")
 	for def_id: String in order:
 		var def: UnitDef = Game.content.get_unit(def_id)

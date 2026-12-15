@@ -43,6 +43,17 @@ static func play_random_months(core: GameCore, months: int, chooser: GameRng) ->
 			core.submit(EndTurnCommand.create(player_id))
 
 
+## Moves [param army] to [param pos] as its owner, then fights the month's battles at once, as the end of the
+## month would (without the month's income, healing and growth). The result holds the events of both.
+static func move_and_fight(core: GameCore, army: ArmyState, pos: WorldPos) -> CommandResult:
+	var result: CommandResult = core.submit(MoveCommand.create(army.owner, army.id, pos))
+	if result.ok:
+		var fought: Array[GameEvent] = ConquestRules.resolve_attacks(core.content, core.state)
+		fought.append_array(VictoryRules.check(core.content, core.state, fought))
+		result.events.append_array(fought)
+	return result
+
+
 ## A game on a hand-made map with no armies or sites, for setting up exact situations with
 ## [method add_army] and [method add_site]. Player 0 plays the first faction, player 1 the second. Random
 ## events are off, so months only do what the test sets up.

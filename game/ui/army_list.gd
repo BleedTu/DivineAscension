@@ -1,0 +1,126 @@
+class_name ArmyList
+extends VBoxContainer
+## The commanders on the selected army's tile (armies waiting to attack count as on the tile they attack), top left: each with its portrait card, name, movement left (one
+## diamond per point) and crossed swords when it waits to attack. Click one to select it; Shift+click to add
+## it to (or take it out of) the armies that move together. The selected ones are lit.
+
+const ROW_SIZE: Vector2 = Vector2(230, 50)
+
+var map_view: MapView
+
+
+func _ready() -> void:
+	add_theme_constant_override("separation", 3)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func refresh() -> void:
+	for child: Node in get_children():
+		remove_child(child)
+		child.queue_free()
+	if Game.core == null or map_view == null:
+		return
+	var state: GameState = Game.core.state
+	var lead: ArmyState = state.get_army(map_view.selected_army)
+	if lead == null:
+		return
+	var chosen: Array[int] = map_view.selected_armies()
+	var at: WorldPos = MapView.shown_pos(lead)
+	for army_id: int in state.army_ids_sorted():
+		var army: ArmyState = state.armies[army_id]
+		if army.owner == lead.owner and MapView.shown_pos(army).equals(at):
+			add_child(_row(army, chosen.has(army.id)))
+
+
+func _row(army: ArmyState, lit: bool) -> PanelContainer:
+	var row: PanelContainer = PanelContainer.new()
+	row.custom_minimum_size = ROW_SIZE
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.3, 0.29, 0.28, 0.95) if lit else Color(0.08, 0.075, 0.07, 0.88)
+	style.border_color = MapView.BRACKET_COLOR if army.id == map_view.selected_army else Color(0, 0, 0, 0.6)
+	style.set_border_width_all(2)
+	style.set_content_margin_all(3)
+	row.add_theme_stylebox_override("panel", style)
+	row.tooltip_text = "Click: select.  Shift+click: move together with the other lit armies."
+	var line: HBoxContainer = HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_constant_override("separation", 8)
+	row.add_child(line)
+	var portrait: ArmyCard = ArmyCard.new()
+	portrait.army_id = army.id
+	portrait.custom_minimum_size = Vector2(42, 42)
+	line.add_child(portrait)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override("separation", 0)
+	line.add_child(column)
+	var label: Label = Label.new()
+	var leader: UnitState = army.commander()
+	var def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
+	label.text = "%s (%d)" % [(def.name if def != null else "Army").trim_suffix(" (placeholder)"), army.units.size()]
+	label.add_theme_color_override("font_color", Color.WHITE if lit else Color(0.75, 0.73, 0.7))
+	column.add_child(label)
+	var status: ArmyStatus = ArmyStatus.new()
+	status.army_id = army.id
+	status.custom_minimum_size = Vector2(150, 16)
+	column.add_child(status)
+	var army_id: int = army.id
+	row.gui_input.connect(func(event: InputEvent) -> void:
+		var click: InputEventMouseButton = event as InputEventMouseButton
+		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+			if click.shift_pressed:
+				map_view.toggle_in_group(army_id)
+			else:
+				map_view.select_army(army_id)
+			row.accept_event())
+	return row
+
+
+## An army's card as on the map: its owner's colour with its commander's sprite.
+class ArmyCard:
+	extends Control
+
+	var army_id: int = -1
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var army: ArmyState = Game.core.state.get_army(army_id) if Game.core != null else null
+		if army == null:
+			return
+		var card: Rect2 = Rect2(Vector2.ZERO, size)
+		var color: Color = MapView.owner_color(army.owner)
+		draw_rect(card, color.darkened(0.45))
+		draw_rect(card, Color(color, 0.35))
+		var leader: UnitState = army.commander()
+		var art: CanvasTexture = PlaceholderArt.smooth_texture("units", leader.def_id) if leader != null else null
+		if art != null:
+			PlaceholderArt.draw_in_card(self, art, card)
+		draw_rect(card, color.lightened(0.3), false, 1.5)
+
+
+## Movement left as diamonds (lit for points left, dim for those spent), and crossed swords when the army waits
+## to attack.
+class ArmyStatus:
+	extends Control
+
+	var army_id: int = -1
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var army: ArmyState = Game.core.state.get_army(army_id) if Game.core != null else null
+		if army == null:
+			return
+		var most: int = army.max_ap(Game.content)
+		var x: float = 6.0
+		for point: int in most:
+			var lit: bool = point < army.ap
+			var at: Vector2 = Vector2(x, size.y * 0.5)
+			var diamond: PackedVector2Array = PackedVector2Array([at + Vector2(0, -6), at + Vector2(6, 0), at + Vector2(0, 6), at + Vector2(-6, 0)])
+			draw_colored_polygon(diamond, Color(0.95, 0.95, 0.95) if lit else Color(1, 1, 1, 0.18))
+			x += 15.0
+		if army.attack_target != null:
+			MiniIcon.draw_icon(self, MiniIcon.Kind.SWORDS, Rect2(Vector2(x + 6, 0), Vector2(size.y, size.y)), Color(0.95, 0.95, 0.97))

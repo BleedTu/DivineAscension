@@ -262,7 +262,7 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 			guarded_by_player = guarded_by_player or defender.owner >= 0
 		if (guarded_by_player or site.owner >= 0) and not attack_players:
 			continue
-		if guard_power * SAFETY > power:
+		if guard_power * SAFETY > power + _joining_power(core, player_id, site.pos):
 			continue
 		var value: float = _site_value(core.content, state, site, player_id, defenders, attack_players)
 		if value <= 0.0 and defenders.is_empty():
@@ -284,6 +284,16 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 		if best_score < 10.0 and _threatened_home(core, player_id, power) and far.cost_to(home) >= 0 and far.cost_to(home) <= 10:
 			return home
 	return home if best == here else best
+
+
+## Strength of [param player_id]'s armies already ordered to attack [param pos] this month: an army sent there
+## too fights beside them.
+static func _joining_power(core: GameCore, player_id: int, pos: WorldPos) -> float:
+	var total: float = 0.0
+	for army: ArmyState in core.state.armies_of(player_id):
+		if army.attack_target != null and army.attack_target.equals(pos):
+			total += army_power(core.content, army)
+	return total
 
 
 ## The place of the rival army most worth attacking that is not on a site, or [member Pathfinder.Reach.start]

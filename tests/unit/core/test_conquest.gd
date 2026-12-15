@@ -14,6 +14,11 @@ func _move(army: ArmyState, cell: Vector2i) -> CommandResult:
 	return core.submit(MoveCommand.create(army.owner, army.id, WorldPos.at(0, cell)))
 
 
+## Moves and fights the month's battles at once.
+func _attack(army: ArmyState, cell: Vector2i) -> CommandResult:
+	return TestFixtures.move_and_fight(core, army, WorldPos.at(0, cell))
+
+
 func _end_month() -> void:
 	for _seat: int in core.state.players.size():
 		core.submit(EndTurnCommand.create(core.state.current().id))
@@ -66,7 +71,7 @@ func test_attacking_a_weak_guard_wins_and_takes_the_site() -> void:
 	var village: SiteState = TestFixtures.add_site(core, "village", Vector2i(2, 0))
 	var guard: ArmyState = TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(2, 0), {"militia": 2})
 	assert_true(core.reach_of(army.id).can_attack(Vector3i(2, 0, 0)))
-	var result: CommandResult = _move(army, Vector2i(2, 0))
+	var result: CommandResult = _attack(army, Vector2i(2, 0))
 	assert_true(result.ok, result.reason)
 	assert_has(_types(result), GameEvent.BATTLE)
 	assert_null(core.state.get_army(guard.id), "the beaten guard is gone")
@@ -77,7 +82,7 @@ func test_attacking_a_weak_guard_wins_and_takes_the_site() -> void:
 func test_a_beaten_attacker_stays_where_it_attacked_from() -> void:
 	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), {"dawn_herald": 1, "dawn_spearman": 2})
 	TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(2, 0), {"brute": 6})
-	_move(army, Vector2i(2, 0))
+	_attack(army, Vector2i(2, 0))
 	var survivor: ArmyState = core.state.get_army(army.id)
 	assert_true(survivor == null or survivor.pos.cell != Vector2i(2, 0), "a beaten attacker never takes the tile")
 
@@ -87,7 +92,7 @@ func test_a_leaderless_army_scatters() -> void:
 	TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(1, 0), {"militia": 1})
 	army.units[0].hp = 0
 	army.leader_id = -5
-	var result: CommandResult = _move(army, Vector2i(1, 0))
+	var result: CommandResult = _attack(army, Vector2i(1, 0))
 	assert_true(result.ok, result.reason)
 	assert_null(core.state.get_army(army.id))
 	assert_has(_types(result), GameEvent.ARMY_DESTROYED)
@@ -99,7 +104,7 @@ func test_clearing_a_lair_pays_its_bounty_and_tames_the_world() -> void:
 	TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(1, 0), {"wolf": 1})
 	assert_eq(ConquestRules.wild_left(core.content, core.state, 0), 2)
 	var gold: int = core.state.players[0].resources["gold"]
-	var result: CommandResult = _move(army, Vector2i(1, 0))
+	var result: CommandResult = _attack(army, Vector2i(1, 0))
 	assert_true(result.ok, result.reason)
 	assert_eq(lair.def_id, "ruins")
 	assert_eq(core.state.players[0].resources["gold"], gold + 40)

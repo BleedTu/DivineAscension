@@ -15,6 +15,10 @@ var leader_id: int = 0
 var ap: int = 0
 ## Items it carries, worn or in its baggage (see [Items]).
 var items: Array[ItemState] = []
+## The tile it will attack at the end of this month, or null. An army with an attack order waits where it is.
+var attack_target: WorldPos = null
+## When the attack was ordered (a [method GameState.new_id] value): earlier orders are fought first.
+var attack_order: int = 0
 
 
 ## The leading commander, or (for neutral armies) the first unit; null when empty.
@@ -60,7 +64,12 @@ func to_dict() -> Dictionary:
 	var item_list: Array[Dictionary] = []
 	for item: ItemState in items:
 		item_list.append(item.to_dict())
-	return {"id": id, "owner": owner, "pos": pos.to_dict(), "ap": ap, "leader": leader_id, "units": unit_list, "items": item_list}
+	var data: Dictionary = {"id": id, "owner": owner, "pos": pos.to_dict(), "ap": ap, "leader": leader_id, "units": unit_list,
+		"items": item_list}
+	if attack_target != null:
+		data["attack"] = attack_target.to_dict()
+		data["attack_order"] = attack_order
+	return data
 
 
 static func from_dict(data: Dictionary) -> ArmyState:
@@ -74,4 +83,7 @@ static func from_dict(data: Dictionary) -> ArmyState:
 		army.units.append(UnitState.from_dict(entry))
 	for entry: Dictionary in DictRead.get_dict_array(data, "items"):
 		army.items.append(ItemState.from_dict(entry))
+	if data.has("attack"):
+		army.attack_target = WorldPos.from_dict(DictRead.get_dict(data, "attack"))
+		army.attack_order = DictRead.get_int(data, "attack_order")
 	return army
