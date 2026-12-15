@@ -18,6 +18,15 @@
 		  "battle": [ { "object": "mushroom", "density": 0.12 }, { "object": "rock", "density": 0.02 } ] },
 		{ "id": "crags", "name": "Crags", "move_cost": 3, "passable": true, "color": "#4f4a47",
 		  "battle": [ { "object": "rock", "density": 0.14 } ] },
-		{ "id": "deep_rock", "name": "Solid Rock", "move_cost": 1, "passable": false, "color": "#231f1d" }
+		{ "id": "deep_rock", "name": "Solid Rock", "move_cost": 1, "passable": false, "color": "#231f1d" },
+		{ "id": "ash_waste", "name": "Ash Waste", "move_cost": 1, "passable": true, "color": "#5b4038",
+		  "battle": [ { "object": "rock", "density": 0.03 } ] },
+		{ "id": "brimstone", "name": "Brimstone", "move_cost": 3, "passable": true, "color": "#7d3a22",
+		  "battle": [ { "object": "rock", "density": 0.12 } ] },
+		{ "id": "lava", "name": "Lava", "move_cost": 1, "passable": false, "color": "#c4461c" },
+		{ "id": "cloudfield", "name": "Cloudfield", "move_cost": 1, "passable": true, "color": "#dfe4ee" },
+		{ "id": "golden_meadow", "name": "Golden Meadow", "move_cost": 2, "passable": true, "color": "#e6d38a",
+		  "battle": [ { "object": "bush", "density": 0.04 } ] },
+		{ "id": "sky", "name": "Open Sky", "move_cost": 1, "passable": false, "color": "#a9c8ea" }
 	]
 }

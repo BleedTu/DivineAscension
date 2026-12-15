@@ -3,9 +3,15 @@ extends Control
 ## Plays back a battle from its log on its battlefield: the core has already decided it, this only shows what
 ## happened.
 ##
-## The field is drawn in the overworld tile's terrain colour with its obstacles and walls. Each round plays in
+## The field fills the screen: a clear grid on the overworld tile's ground (its terrain art tiled, each tile
+## covering 2 x 2 squares, or patches of its colour), with its obstacles and walls. Each unit is a card on its
+## square (a large being's card covers its whole block) in its owner's colour, grey for independents, with its
+## sprite inside and its health as a red bar down the card's left edge, as on the world map. Each round plays in
 ## two beats: every unit steps to where the log says it moved, then every strike, shot and blow against an
-## obstacle of that round flashes at once with its damage. The dead are crossed out, fleeing units fade.
+## obstacle of that round flashes at once with its damage, and each unit that strikes shows its attack pose
+## (units/<id>_attack.png) if it has one. The dead are removed, fleeing units fade.
+## Sprites are drawn facing right; each side starts facing the other (attackers right, defenders left) and a
+## unit turns toward where it moves and whom it strikes.
 ## Space skips, Esc closes, holding Tab hides the units to show the ground. Queued battles play one after another.
 
 ## The last queued battle was closed.
@@ -13,16 +19,18 @@ signal finished
 
 const MOVE_SECONDS: float = 0.3
 const FIGHT_SECONDS: float = 0.5
-const PANEL: Rect2 = Rect2(40, 50, 1200, 620)
-## How many squares wide a normal 64 px unit sprite is drawn on the battlefield (huge ones twice that).
-const BATTLE_UNIT_SPRITE: float = 1.5
+## Height of the strips at the top (title) and bottom (result and buttons) laid over the field.
+const BAR_HEIGHT: float = 44.0
+## Grid lines between squares.
+const GRID_LINE: Color = Color(0, 0, 0, 0.45)
 const ATTACK_FLASH: Color = Color(1, 0.85, 0.3)
 const DEFEND_FLASH: Color = Color(0.5, 0.8, 1)
 
 var _queue: Array[Dictionary] = []
 ## The battle being shown (a [method Battle.Report.to_dict] plus pos and attacker).
 var _battle: Dictionary = {}
-## Per unit id: def, side, hp, max_hp, from, to (Vector2 squares), dead, routed, fled.
+## Per unit id: def, side, hp, max_hp, from, to (Vector2 squares), face (1 right, -1 left), striking, dead,
+## routed, fled.
 var _units: Dictionary[int, Dictionary] = {}
 ## Per object id: def, cell (Vector2), hp, max_hp, destroyed.
 var _objects: Dictionary[int, Dictionary] = {}
@@ -39,24 +47,46 @@ var _field_size: Vector2i = Vector2i(28, 20)
 var _cell: float = 20.0
 var _origin: Vector2 = Vector2.ZERO
 var _ground: Color = Color(0.4, 0.5, 0.3)
+## The ground's patches: one pixel per square, drawn smoothly over the field. Null when terrain art is tiled.
+var _patches: CanvasTexture
+var _ground_art: Texture2D
 var _title: Label
 var _status: Label
 var _skip_button: Button
 var _close_button: Button
+var _speed_button: Button
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
-	_title = _label(Vector2(PANEL.position.x + 20, PANEL.position.y + 10), 18)
-	_status = _label(Vector2(PANEL.position.x + 20, PANEL.end.y - 42), 15)
-	_skip_button = _button("Skip (Space)", Vector2(PANEL.end.x - 260, PANEL.end.y - 46), _skip)
-	_close_button = _button("Close (Esc)", Vector2(PANEL.end.x - 130, PANEL.end.y - 46), _close)
-	var faster: Button = _button("Speed x1", Vector2(PANEL.end.x - 390, PANEL.end.y - 46), Callable())
-	faster.pressed.connect(func() -> void:
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_title = _label(18)
+	_status = _label(15)
+	_skip_button = _button("Skip (Space)", _skip)
+	_close_button = _button("Close (Esc)", _close)
+	_speed_button = _button("Speed x1", Callable())
+	_speed_button.pressed.connect(func() -> void:
 		_speed = 3.0 if _speed == 1.0 else 1.0
-		faster.text = "Speed x%d" % int(_speed))
+		_speed_button.text = "Speed x%d" % int(_speed))
+	get_viewport().size_changed.connect(_layout)
+	_layout()
+
+
+## Covers the whole screen, places the title, status and buttons on the strips, and fits the field to it.
+func _layout() -> void:
+	var area: Vector2 = get_viewport_rect().size
+	position = Vector2.ZERO
+	size = area
+	_title.position = Vector2(16, 9)
+	_status.position = Vector2(16, area.y - BAR_HEIGHT + 10)
+	_close_button.position = Vector2(area.x - 130, area.y - BAR_HEIGHT + 5)
+	_skip_button.position = Vector2(area.x - 260, area.y - BAR_HEIGHT + 5)
+	_speed_button.position = Vector2(area.x - 390, area.y - BAR_HEIGHT + 5)
+	_cell = minf(area.x / _field_size.x, area.y / _field_size.y)
+	_origin = (area - Vector2(_field_size) * _cell) * 0.5
+	queue_redraw()
 
 
 ## Queues a battle event's data to be shown.
@@ -86,6 +116,7 @@ func _start_next() -> void:
 		_units[DictRead.get_int(unit_data, "uid")] = {"def": DictRead.get_string(unit_data, "def"), "size": footprint,
 			"side": DictRead.get_int(unit_data, "side"), "hp": DictRead.get_int(unit_data, "hp"),
 			"max_hp": DictRead.get_int(unit_data, "max_hp", 1), "from": start, "to": start,
+			"face": 1 if DictRead.get_int(unit_data, "side") == Battle.ATTACKER else -1, "striking": false,
 			"dead": false, "routed": false, "fled": false}
 	_rounds.clear()
 	for action: Dictionary in DictRead.get_dict_array(_battle, "actions"):
@@ -109,17 +140,35 @@ func _start_next() -> void:
 
 func _load_field(field: Dictionary) -> void:
 	_field_size = Vector2i(maxi(DictRead.get_int(field, "width", 28), 1), maxi(DictRead.get_int(field, "height", 20), 1))
-	var area: Rect2 = Rect2(PANEL.position + Vector2(20, 48), PANEL.size - Vector2(40, 112))
-	_cell = minf(area.size.x / _field_size.x, area.size.y / _field_size.y)
-	_origin = area.position + (area.size - Vector2(_field_size) * _cell) * 0.5
-	var terrain: TerrainDef = Game.content.get_terrain(DictRead.get_string(field, "terrain"))
+	_layout()
+	var terrain_id: String = DictRead.get_string(field, "terrain")
+	var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
 	_ground = terrain.color.darkened(0.15) if terrain != null else Color(0.4, 0.5, 0.3)
+	_ground_art = PlaceholderArt.texture("terrain", terrain_id)
+	_patches = _make_patches(_ground, terrain_id.hash()) if _ground_art == null else null
 	_objects.clear()
 	for object_data: Dictionary in DictRead.get_dict_array(field, "objects"):
 		var hp: int = DictRead.get_int(object_data, "hp", 1)
 		_objects[DictRead.get_int(object_data, "oid")] = {"def": DictRead.get_string(object_data, "def"),
 			"cell": Vector2(DictRead.get_float(object_data, "x"), DictRead.get_float(object_data, "y")),
 			"hp": hp, "max_hp": maxi(hp, 1), "destroyed": false}
+
+
+## Ground without art: patches of lighter and darker [param ground], one pixel per square, drawn smoothly.
+## Only for looks; the patches come from [param pattern] (the terrain), not the game's random numbers.
+func _make_patches(ground: Color, pattern: int) -> CanvasTexture:
+	var noise: FastNoiseLite = FastNoiseLite.new()
+	noise.seed = pattern
+	noise.frequency = 0.12
+	var image: Image = Image.create(_field_size.x, _field_size.y, false, Image.FORMAT_RGBA8)
+	for y: int in _field_size.y:
+		for x: int in _field_size.x:
+			var shade: float = noise.get_noise_2d(x, y)
+			image.set_pixel(x, y, ground.lightened(shade * 0.18) if shade > 0.0 else ground.darkened(-shade * 0.22))
+	var patches: CanvasTexture = CanvasTexture.new()
+	patches.diffuse_texture = ImageTexture.create_from_image(image)
+	patches.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	return patches
 
 
 func _process(delta: float) -> void:
@@ -134,7 +183,7 @@ func _process(delta: float) -> void:
 ## Moves on: from a round's movement to its fighting, or from fighting to the next round's movement.
 func _next_beat() -> void:
 	_settle_moves()
-	_flashes.clear()
+	_end_strikes()
 	if _phase == "move":
 		_fight(_round)
 		_phase = "fight"
@@ -168,6 +217,22 @@ func _start_moves(round_number: int) -> void:
 			if not unit.is_empty():
 				unit["to"] = Vector2(DictRead.get_float(action, "x"), DictRead.get_float(action, "y")) \
 					+ Vector2.ONE * (DictRead.get_int(unit, "size", 1) - 1) * 0.5
+				_turn_toward(unit, unit["to"])
+
+
+## Turns [param unit] to face the square [param toward] (a Vector2), if it lies to one side.
+func _turn_toward(unit: Dictionary, toward: Variant) -> void:
+	var cell: Vector2 = toward
+	var here: Vector2 = unit["from"]
+	if absf(cell.x - here.x) > 0.01:
+		unit["face"] = 1 if cell.x > here.x else -1
+
+
+## Clears the flashes and attack poses of the beat just shown.
+func _end_strikes() -> void:
+	_flashes.clear()
+	for unit_id: int in _units:
+		_units[unit_id]["striking"] = false
 
 
 func _settle_moves() -> void:
@@ -193,6 +258,8 @@ func _fight(round_number: int) -> void:
 					target["hp"] = DictRead.get_int(target, "hp") - damage
 				if DictRead.get_bool(action, "killed"):
 					target["dead"] = true
+				actor["striking"] = true
+				_turn_toward(actor, target["to"])
 				_flashes.append({"from": actor["to"], "to": target["to"], "text": ("-%d" % damage) if hit else "miss",
 					"color": ATTACK_FLASH if DictRead.get_int(actor, "side") == Battle.ATTACKER else DEFEND_FLASH})
 			"break":
@@ -203,6 +270,8 @@ func _fight(round_number: int) -> void:
 				var object: Dictionary = _objects[object_id]
 				object["hp"] = DictRead.get_int(object, "hp") - DictRead.get_int(action, "damage")
 				object["destroyed"] = DictRead.get_bool(action, "destroyed")
+				breaker["striking"] = true
+				_turn_toward(breaker, object["cell"])
 				_flashes.append({"from": breaker["to"], "to": object["cell"], "text": "-%d" % DictRead.get_int(action, "damage"),
 					"color": Color(0.85, 0.75, 0.6)})
 			"rout":
@@ -224,7 +293,7 @@ func _skip() -> void:
 		_start_moves(_round)
 		_settle_moves()
 		_fight(_round)
-	_flashes.clear()
+	_end_strikes()
 	_show_result()
 	queue_redraw()
 
@@ -262,24 +331,39 @@ func _screen(cell: Vector2) -> Vector2:
 func _draw() -> void:
 	if not visible:
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.55))
-	draw_rect(PANEL, Color(0.13, 0.12, 0.16, 0.97))
-	draw_rect(PANEL, Color(1, 1, 1, 0.25), false, 2.0)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.06, 0.07))
 	var field_rect: Rect2 = Rect2(_origin, Vector2(_field_size) * _cell)
-	draw_rect(field_rect, _ground)
-	if _cell >= 10.0:
-		for x: int in range(1, _field_size.x):
-			draw_line(_origin + Vector2(x * _cell, 0), _origin + Vector2(x * _cell, field_rect.size.y), Color(0, 0, 0, 0.08))
-		for y: int in range(1, _field_size.y):
-			draw_line(_origin + Vector2(0, y * _cell), _origin + Vector2(field_rect.size.x, y * _cell), Color(0, 0, 0, 0.08))
-	draw_rect(field_rect, Color(0, 0, 0, 0.5), false, 1.5)
+	_draw_ground(field_rect)
+	for x: int in range(0, _field_size.x + 1):
+		draw_line(_origin + Vector2(x * _cell, 0), _origin + Vector2(x * _cell, field_rect.size.y), GRID_LINE)
+	for y: int in range(0, _field_size.y + 1):
+		draw_line(_origin + Vector2(0, y * _cell), _origin + Vector2(field_rect.size.x, y * _cell), GRID_LINE)
 	for object_id: int in _objects:
 		_draw_object(_objects[object_id])
+	if not Input.is_physical_key_pressed(KEY_TAB):
+		_draw_units_and_strikes()
+	# Strips for the title, the result and the buttons, over the field.
+	draw_rect(Rect2(0, 0, size.x, BAR_HEIGHT), Color(0, 0, 0, 0.6))
+	draw_rect(Rect2(0, size.y - BAR_HEIGHT, size.x, BAR_HEIGHT), Color(0, 0, 0, 0.6))
 	if _round > 0:
-		draw_string(ThemeDB.fallback_font, Vector2(PANEL.end.x - 140, PANEL.position.y + 30), "Round %d" % _round,
-			HORIZONTAL_ALIGNMENT_RIGHT, 120, 15, Color(1, 1, 1, 0.7))
-	if Input.is_physical_key_pressed(KEY_TAB):
-		return
+		draw_string(ThemeDB.fallback_font, Vector2(size.x - 156, 30), "Round %d" % _round, HORIZONTAL_ALIGNMENT_RIGHT, 140, 17,
+			Color(1, 1, 1, 0.8))
+
+
+func _draw_ground(field_rect: Rect2) -> void:
+	if _ground_art != null:
+		# The terrain's art, tiled: each tile covers 2 x 2 squares.
+		var tile_scale: float = 2.0 * _cell / maxf(_ground_art.get_width(), 1.0)
+		draw_set_transform(field_rect.position, 0.0, Vector2(tile_scale, tile_scale))
+		draw_texture_rect(_ground_art, Rect2(Vector2.ZERO, field_rect.size / tile_scale), true)
+		draw_set_transform(Vector2.ZERO)
+	elif _patches != null:
+		draw_texture_rect(_patches, field_rect, false)
+	else:
+		draw_rect(field_rect, _ground)
+
+
+func _draw_units_and_strikes() -> void:
 	var owners: Array = DictRead.get_array(_battle, "owners")
 	var progress: float = clampf(1.0 - _timer / MOVE_SECONDS, 0.0, 1.0) if _phase == "move" else 1.0
 	# Back rows first, so sprites standing lower on the field overlap the ones behind them.
@@ -303,9 +387,12 @@ func _draw() -> void:
 		var from: Vector2 = _screen(from_cell)
 		var to: Vector2 = _screen(to_cell)
 		var color: Color = flash["color"]
-		draw_line(from, to, Color(color, 0.8), 1.5, true)
-		draw_string(ThemeDB.fallback_font, to + Vector2(-16, -_cell * 0.5), str(flash["text"]), HORIZONTAL_ALIGNMENT_CENTER, 32,
-			clampi(int(_cell * 0.6), 9, 14), color)
+		draw_line(from, to, Color(color, 0.8), 2.0, true)
+		var font_size: int = clampi(int(_cell * 0.5), 11, 20)
+		var at: Vector2 = to + Vector2(-_cell, -_cell * 0.15)
+		draw_string_outline(ThemeDB.fallback_font, at, str(flash["text"]), HORIZONTAL_ALIGNMENT_CENTER, _cell * 2.0, font_size, 4,
+			Color(0, 0, 0, 0.85))
+		draw_string(ThemeDB.fallback_font, at, str(flash["text"]), HORIZONTAL_ALIGNMENT_CENTER, _cell * 2.0, font_size, color)
 
 
 func _draw_object(object: Dictionary) -> void:
@@ -328,41 +415,42 @@ func _draw_object(object: Dictionary) -> void:
 
 
 func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
-	if DictRead.get_bool(unit, "fled"):
+	if DictRead.get_bool(unit, "fled") or DictRead.get_bool(unit, "dead"):
 		return
 	var from: Vector2 = unit["from"]
 	var to: Vector2 = unit["to"]
 	var pos: Vector2 = _screen(from.lerp(to, progress))
-	# A large being covers size x size squares; [param pos] is the centre of that block.
+	# A large being's card covers its size x size block; [param pos] is the centre of that block.
 	var span: float = _cell * DictRead.get_int(unit, "size", 1)
-	var radius: float = span * 0.4
-	if DictRead.get_bool(unit, "dead"):
-		var cross: Color = Color(0.8, 0.15, 0.15, 0.6)
-		draw_line(pos + Vector2(-radius, -radius) * 0.7, pos + Vector2(radius, radius) * 0.7, cross, 1.5)
-		draw_line(pos + Vector2(radius, -radius) * 0.7, pos + Vector2(-radius, radius) * 0.7, cross, 1.5)
-		return
-	var alpha: float = 0.4 if DictRead.get_bool(unit, "routed") else 1.0
+	var card: Rect2 = Rect2(pos - Vector2(span, span) * 0.5, Vector2(span, span)).grow(-1.0)
+	var alpha: float = 0.45 if DictRead.get_bool(unit, "routed") else 1.0
+	draw_rect(card, Color(color.darkened(0.35), alpha))
 	var def: UnitDef = Game.content.get_unit(DictRead.get_string(unit, "def"))
 	var art: CanvasTexture = PlaceholderArt.smooth_texture("units", def.id) if def != null else null
+	var pose: CanvasTexture = PlaceholderArt.attack_texture(def.id) if def != null and DictRead.get_bool(unit, "striking") else null
+	if pose != null and art != null:
+		art = pose
+	var hp_bar: float = maxf(3.0, card.size.x * 0.08)
 	if art != null:
-		# Stands on its block: a 64 px sprite is drawn 1.5 squares wide, a 128 px large being 3 squares wide.
-		var feet: Vector2 = pos + Vector2(0, span * 0.5)
-		draw_set_transform(feet - Vector2(0, span * 0.12), 0.0, Vector2(1.0, 0.4))
-		draw_circle(Vector2.ZERO, span * 0.4, Color(color, 0.7 * alpha))
-		draw_set_transform(Vector2.ZERO)
-		draw_texture_rect(art, PlaceholderArt.unit_rect(PlaceholderArt.size_of("units", def.id), feet, _cell * BATTLE_UNIT_SPRITE),
-			false, Color(1, 1, 1, alpha))
-	else:
-		draw_circle(pos, radius, Color(color, alpha))
-		draw_circle(pos, radius, Color(color.darkened(0.6), alpha), false, 1.0)
-		if radius >= 6.0 and def != null:
-			draw_string(ThemeDB.fallback_font, pos + Vector2(-radius, radius * 0.45), def.symbol, HORIZONTAL_ALIGNMENT_CENTER,
-				radius * 2.0, int(radius * 1.2), Color(0, 0, 0, alpha * 0.85))
+		# The sprite stands right of the health bar, mirrored when facing left.
+		var room: Rect2 = Rect2(card.position + Vector2(hp_bar, 0), card.size - Vector2(hp_bar, 0))
+		PlaceholderArt.draw_in_card(self, art, room, DictRead.get_int(unit, "face", 1), 1.0, Color(1, 1, 1, alpha))
+	elif def != null and _cell >= 10.0:
+		draw_string(ThemeDB.fallback_font, card.position + Vector2(0, card.size.y * 0.72), def.symbol, HORIZONTAL_ALIGNMENT_CENTER,
+			card.size.x, int(card.size.y * 0.55), Color(0, 0, 0, 0.7 * alpha))
+	# A bevelled frame in the owner's colour, brighter while the unit strikes.
+	var light: Color = Color(color.lightened(0.6 if DictRead.get_bool(unit, "striking") else 0.3), alpha)
+	var dark: Color = Color(color.darkened(0.7), alpha)
+	draw_line(card.position, Vector2(card.end.x, card.position.y), light, 1.5)
+	draw_line(card.position, Vector2(card.position.x, card.end.y), light, 1.5)
+	draw_line(Vector2(card.position.x, card.end.y), card.end, dark, 1.5)
+	draw_line(Vector2(card.end.x, card.position.y), card.end, dark, 1.5)
+	# Health: a red bar down the left edge, emptying from the top.
 	var share: float = clampf(DictRead.get_float(unit, "hp") / maxf(DictRead.get_float(unit, "max_hp", 1.0), 1.0), 0.0, 1.0)
-	if share < 1.0 and radius >= 4.0:
-		var bar: Rect2 = Rect2(pos + Vector2(-radius, radius + 1), Vector2(radius * 2.0, 2))
-		draw_rect(bar, Color(0, 0, 0, 0.6 * alpha))
-		draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), Color(0.3, 0.9, 0.3, alpha))
+	var bar: Rect2 = Rect2(card.position + Vector2(1.5, 2), Vector2(hp_bar - 1.5, card.size.y - 4))
+	draw_rect(bar, Color(0.05, 0.02, 0.02, 0.8 * alpha))
+	var filled: float = maxf(bar.size.y * share, 0.0)
+	draw_rect(Rect2(bar.position + Vector2(0, bar.size.y - filled), Vector2(bar.size.x, filled)), Color(0.85, 0.12, 0.1, alpha))
 
 
 func _side_name(owners: Array, side: int) -> String:
@@ -379,18 +467,16 @@ func _place_name(field: Dictionary) -> String:
 	return place if layout.is_empty() else "%s, %s" % [place, layout.capitalize()]
 
 
-func _label(at: Vector2, font_size: int) -> Label:
+func _label(font_size: int) -> Label:
 	var label: Label = Label.new()
-	label.position = at
 	label.add_theme_font_size_override("font_size", font_size)
 	add_child(label)
 	return label
 
 
-func _button(text: String, at: Vector2, action: Callable) -> Button:
+func _button(text: String, action: Callable) -> Button:
 	var button: Button = Button.new()
 	button.text = text
-	button.position = at
 	button.focus_mode = Control.FOCUS_NONE
 	if action.is_valid():
 		button.pressed.connect(action)

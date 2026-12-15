@@ -1,7 +1,8 @@
 class_name RitualPanel
 extends PanelContainer
 ## Lists the rituals the selected army's commander can cast, with their cost and effect. A button is greyed out,
-## with the reason as its tooltip, when the ritual cannot be cast now. Hidden for armies that cannot cast.
+## with the reason as its tooltip, when the ritual cannot be cast now. Rituals hidden behind a secret the player
+## has not learned are not listed. Hidden for armies that cannot cast.
 
 var _list: VBoxContainer
 
@@ -30,6 +31,8 @@ func show_for(army_id: int) -> void:
 	_list.add_child(title)
 	var player: PlayerState = state.players[army.owner]
 	for ritual: RitualDef in Game.content.rituals_for(player.faction_id):
+		if not ritual.known_by(player):
+			continue
 		var command: CastRitualCommand = CastRitualCommand.create(player.id, army.id, ritual.id)
 		var check: CommandResult = command.validate(Game.content, state)
 		var button: Button = Button.new()
@@ -52,7 +55,15 @@ static func describe(ritual: RitualDef) -> String:
 			return "Heals every unit in this army to full health."
 		RitualDef.GAIN:
 			return "Gives %s." % Economy.describe(ritual.gain)
-		RitualDef.ASCENSION:
-			return "Cast in a citadel you hold while holding %d holy sites. Keep holding them for %d months to ascend and win." % [
-				ritual.shrines, ritual.months]
+		RitualDef.ITEM:
+			var item: ItemDef = Game.content.get_item(ritual.item)
+			return "Gives this army %s." % (item.name if item != null else ritual.item)
+		RitualDef.OPEN_WAY:
+			var parts: PackedStringArray = PackedStringArray()
+			for requirement: RequirementDef in ritual.requires:
+				parts.append(requirement.describe(Game.content))
+			var needs: String = " Needs you to %s." % ", ".join(parts) if not parts.is_empty() else ""
+			var once: String = " Can be cast only once." if ritual.once else ""
+			var world: WorldDef = Game.content.get_world(ritual.world)
+			return "Opens a rift here to %s.%s%s" % [world.name if world != null else ritual.world, needs, once]
 	return ""

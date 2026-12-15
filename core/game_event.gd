@@ -19,15 +19,17 @@ const WORLD_TAMED: String = "world_tamed"
 const GATE_CROSSED: String = "gate_crossed"
 ## A ritual was cast: player, army, ritual, and for summons unit and count.
 const RITUAL_CAST: String = "ritual_cast"
-## A Rite of Ascension began: player, months, shrines.
-const ASCENSION_BEGUN: String = "ascension_begun"
-## A running rite moved on a month: player, months_left.
-const ASCENSION_PROGRESS: String = "ascension_progress"
-## A running rite failed because its holy sites were lost: player.
-const ASCENSION_BROKEN: String = "ascension_broken"
+## A player learned a secret (data/secrets.json) by beating the unit that held it: player, secret, unit.
+const SECRET_LEARNED: String = "secret_learned"
+## A ritual opened a passage to another world: player, world (index), from and to (positions).
+const WAY_OPENED: String = "way_opened"
+## A player met every requirement of a way to win for another month: player, goal (id), months, needed.
+const GOAL_PROGRESS: String = "goal_progress"
+## A player stopped meeting a way to win they had been counting months for: player, goal.
+const GOAL_BROKEN: String = "goal_broken"
 ## A player has no army and no site to recruit one: player.
 const PLAYER_ELIMINATED: String = "player_eliminated"
-## The game is over: player, victory ("conquest" or "ascension").
+## The game is over: player, victory ("conquest" or a way to win's id from data/victory.json).
 const GAME_WON: String = "game_won"
 ## An army got an item: {player, army, item, def, source (site, event, ritual, loot)}.
 const ITEM_FOUND: String = "item_found"

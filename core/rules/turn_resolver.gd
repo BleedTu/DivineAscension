@@ -4,7 +4,7 @@ extends RefCounted
 ## month is resolved for every world.
 ##
 ## Responsible for: passing the turn on and running the end-of-month steps in a fixed order: income, healing,
-## lair growth, Chaos and random events, Rites of Ascension, then fresh action points. Every step covers ALL worlds, including ones no player is looking at,
+## lair growth, Chaos and random events, months counted toward the ways to win, then fresh action points. Every step covers ALL worlds, including ones no player is looking at,
 ## and applies each world's own rules there ([WorldRules]).
 
 
@@ -27,7 +27,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	Economy.heal_units(content, state)
 	events.append_array(Independents.grow_lairs(content, state))
 	events.append_array(WorldEvents.resolve_month(content, state))
-	events.append_array(VictoryRules.advance_ascensions(content, state))
+	events.append_array(VictoryRules.advance_goals(content, state))
 	state.turn += 1
 	for army_id: int in state.army_ids_sorted():
 		var army: ArmyState = state.armies[army_id]

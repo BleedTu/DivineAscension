@@ -2,6 +2,11 @@ class_name MapView
 extends Node2D
 ## Draws one world of the running game and turns mouse clicks into commands.
 ##
+## Looks: each tile is 64 px. An army is a card inset in its tile, filled with its owner's colour (grey for
+## independents), showing the place it stands on faintly behind its commander's sprite
+## ([method PlaceholderArt.draw_in_card]). The selected army or site gets corner brackets. Sites fill their
+## tile; owned ones have a border in the owner's colour.
+##
 ## Responsible for: terrain, sites, gates, armies (players' and neutral), the selected army's reachable tiles
 ## and the path or attack preview; selecting armies and sites and sending [MoveCommand]s through the Game
 ## autoload. Reach and paths span worlds: switch to another world ([method show_world]) and the tiles the
@@ -17,10 +22,13 @@ signal hover_changed(cell: Vector2i)
 ## Another world is shown.
 signal world_changed(world: int)
 
-const TILE: int = 32
-## How wide a normal 64 px unit sprite is drawn on the map: it stands on its tile and reaches above it
-## (a human, 34 px in the art, is about 25 px tall here). Huge 128 px sprites are drawn twice as big.
-const UNIT_SPRITE: float = 48.0
+const TILE: int = 64
+
+## Space between a tile's edge and its army card or site, in pixels: the card and the site are 56 px.
+const INSET: float = 4.0
+## Line drawings (terrain marks, path ends) were laid out for 32 px tiles; this scales them.
+const MARK_SCALE: float = TILE / 32.0
+const BRACKET_COLOR: Color = Color(1, 0.82, 0.3)
 const GRID_COLOR: Color = Color(0, 0, 0, 0.14)
 const REACH_COLOR: Color = Color(1, 1, 1, 0.22)
 const PATH_COLOR: Color = Color(1, 0.95, 0.6, 0.95)
@@ -66,6 +74,33 @@ func show_world(index: int) -> void:
 	_hover = Vector2i(-1, -1)
 	world_changed.emit(world_index)
 	queue_redraw()
+
+
+## Shows the next ([param direction] 1) or previous (-1) world among those the current player can see.
+func step_world(direction: int) -> void:
+	var shown: Array[int] = shown_worlds()
+	if shown.is_empty():
+		return
+	var at: int = shown.find(world_index)
+	show_world(shown[0] if at < 0 else shown[posmod(at + direction, shown.size())])
+
+
+## The worlds the current player can see, in game order: every world except those hidden until a secret the
+## player has not learned (data/worlds.json "hidden_until"), unless one of their armies is there.
+static func shown_worlds() -> Array[int]:
+	var shown: Array[int] = []
+	if Game.core == null:
+		return shown
+	var state: GameState = Game.core.state
+	var player: PlayerState = state.current()
+	for index: int in state.worlds.size():
+		var def: WorldDef = Game.content.get_world(state.worlds[index].def_id)
+		var visible_world: bool = def == null or def.hidden_until.is_empty() or player.secrets.has(def.hidden_until)
+		for army: ArmyState in state.armies_of(player.id):
+			visible_world = visible_world or army.pos.world == index
+		if visible_world:
+			shown.append(index)
+	return shown
 
 
 ## The display name of a world of the running game.
@@ -235,7 +270,8 @@ func _draw_terrain(map: WorldMap) -> void:
 
 ## Small marks so terrain reads at a glance even in placeholder colours.
 func _draw_terrain_mark(terrain_id: String, rect: Rect2) -> void:
-	var center: Vector2 = rect.get_center()
+	draw_set_transform(rect.get_center(), 0.0, Vector2(MARK_SCALE, MARK_SCALE))
+	var center: Vector2 = Vector2.ZERO
 	var shade: Color = Color(0, 0, 0, 0.22)
 	match terrain_id:
 		"forest":
@@ -262,29 +298,59 @@ func _draw_terrain_mark(terrain_id: String, rect: Rect2) -> void:
 		"deep_rock":
 			draw_line(center + Vector2(-9, -9), center + Vector2(9, 9), Color(1, 1, 1, 0.05), 1.0)
 			draw_line(center + Vector2(-9, 0), center + Vector2(0, 9), Color(1, 1, 1, 0.05), 1.0)
+	draw_set_transform(Vector2.ZERO)
 
 
-## A site fills its tile with a plaque in its colour, its letter, and a border in its owner's colour.
+## A site fills its tile (inset by [constant INSET]) with its art, or a plaque in its colour with its letter;
+## an owned site has a border in its owner's colour.
 func _draw_site(site: SiteState) -> void:
-	var rect: Rect2 = Rect2(Vector2(site.pos.cell * TILE), Vector2(TILE, TILE)).grow(-2)
-	var def: SiteDef = Game.content.get_site(site.def_id)
-	var art: Texture2D = PlaceholderArt.texture("sites", site.def_id)
-	if art != null:
-		draw_texture_rect(art, rect, false)
-	else:
-		draw_rect(rect, (def.color if def != null else Color.WHITE).darkened(0.1))
-		var symbol: String = def.symbol if def != null else "?"
-		draw_string(ThemeDB.fallback_font, rect.position + Vector2(2, 12), symbol, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0, 0, 0, 0.8))
+	var rect: Rect2 = _inner(site.pos.cell)
+	_draw_site_face(site.def_id, rect, 1.0)
 	var border: Color = owner_color(site.owner) if site.owner >= 0 else Color(0, 0, 0, 0.45)
-	draw_rect(rect, border, false, 3.0 if site.owner >= 0 else 1.5)
+	draw_rect(rect, border, false, 4.0 if site.owner >= 0 else 1.5)
 	if site.link != null:
 		# A gate: a glowing ring, with the number of the world it leads to.
-		var center: Vector2 = rect.get_center()
-		draw_arc(center, TILE * 0.5, 0, TAU, 28, GATE_COLOR, 3.0, true)
-		draw_string(ThemeDB.fallback_font, rect.position + Vector2(rect.size.x - 10, 12), str(site.link.world + 1),
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.15, 0.05, 0.25))
-	if site.id == selected_site:
-		draw_rect(rect.grow(2), SELECT_COLOR, false, 1.5)
+		draw_arc(rect.get_center(), TILE * 0.47, 0, TAU, 40, GATE_COLOR, 4.0, true)
+		draw_string(ThemeDB.fallback_font, rect.position + Vector2(rect.size.x - 16, 18), str(site.link.world + 1),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.15, 0.05, 0.25))
+	if site.id == selected_site and not _army_on(site.pos):
+		_draw_brackets(site.pos.cell)
+
+
+## The site's art in [param rect], or its placeholder plaque, at [param alpha].
+func _draw_site_face(def_id: String, rect: Rect2, alpha: float) -> void:
+	var def: SiteDef = Game.content.get_site(def_id)
+	var art: Texture2D = PlaceholderArt.texture("sites", def_id)
+	if art != null:
+		draw_texture_rect(art, rect, false, Color(1, 1, 1, alpha))
+		return
+	var plaque: Color = (def.color if def != null else Color.WHITE).darkened(0.1)
+	draw_rect(rect, Color(plaque, alpha))
+	var symbol: String = def.symbol if def != null else "?"
+	draw_string(ThemeDB.fallback_font, rect.position + Vector2(0, rect.size.y * 0.68), symbol, HORIZONTAL_ALIGNMENT_CENTER,
+		rect.size.x, int(rect.size.y * 0.5), Color(0, 0, 0, 0.55 * alpha))
+
+
+## The tile [param cell] less [constant INSET] on every side: where a site or an army card is drawn.
+func _inner(cell: Vector2i) -> Rect2:
+	return Rect2(Vector2(cell * TILE), Vector2(TILE, TILE)).grow(-INSET)
+
+
+func _army_on(pos: WorldPos) -> bool:
+	return not Game.core.state.armies_at(pos).is_empty()
+
+
+## Corner brackets around tile [param cell]: the selection.
+func _draw_brackets(cell: Vector2i) -> void:
+	var rect: Rect2 = Rect2(Vector2(cell * TILE), Vector2(TILE, TILE)).grow(1)
+	var arm: float = TILE * 0.28
+	var width: float = 4.0
+	for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
+		var at: Vector2 = rect.position + rect.size * corner
+		var out_x: float = -1.0 if corner.x == 0 else 1.0
+		var out_y: float = -1.0 if corner.y == 0 else 1.0
+		draw_line(at, at - Vector2(out_x * arm, 0), BRACKET_COLOR, width)
+		draw_line(at, at - Vector2(0, out_y * arm), BRACKET_COLOR, width)
 
 
 func _draw_reach() -> void:
@@ -295,7 +361,7 @@ func _draw_reach() -> void:
 			draw_rect(Rect2(Vector2(place.x, place.y) * TILE, Vector2(TILE, TILE)), REACH_COLOR)
 	for place: Vector3i in _reach.attack_from:
 		if place.z == world_index:
-			draw_rect(Rect2(Vector2(place.x, place.y) * TILE, Vector2(TILE, TILE)).grow(-1), ATTACK_COLOR, false, 2.0)
+			draw_rect(Rect2(Vector2(place.x, place.y) * TILE, Vector2(TILE, TILE)).grow(-2), ATTACK_COLOR, false, 3.0)
 
 
 ## The route to the hovered tile. Only the stretches on this world are drawn; a ring marks where the route
@@ -318,45 +384,54 @@ func _draw_path() -> void:
 			continue
 		var at: Vector2 = cell_center(Vector2i(step.x, step.y))
 		if index > 0 and route[index - 1].z != world_index:
-			draw_arc(at, 10.0, 0, TAU, 20, GATE_COLOR, 2.5, true)
+			draw_arc(at, 18.0, 0, TAU, 28, GATE_COLOR, 3.5, true)
 		points.append(at)
 	if points.size() > 1:
 		draw_polyline(points, color, 3.0, true)
 	var end: Vector2 = cell_center(_hover)
 	if attacking:
 		# Crossed swords: the move ends in a battle.
-		draw_line(end + Vector2(-8, -8), end + Vector2(8, 8), color, 3.0)
-		draw_line(end + Vector2(8, -8), end + Vector2(-8, 8), color, 3.0)
-	draw_circle(end + Vector2(0, -14), 8.0, Color(0, 0, 0, 0.7))
-	draw_string(ThemeDB.fallback_font, end + Vector2(-8, -10), str(_reach.cost_to(target)), HORIZONTAL_ALIGNMENT_CENTER, 16, 12, color)
+		draw_line(end + Vector2(-14, -14), end + Vector2(14, 14), color, 4.0)
+		draw_line(end + Vector2(14, -14), end + Vector2(-14, 14), color, 4.0)
+	draw_circle(end + Vector2(0, -22), 12.0, Color(0, 0, 0, 0.7))
+	draw_string(ThemeDB.fallback_font, end + Vector2(-12, -16), str(_reach.cost_to(target)), HORIZONTAL_ALIGNMENT_CENTER, 24, 17, color)
 
 
 func _draw_army(army: ArmyState) -> void:
-	var center: Vector2 = cell_center(army.pos.cell)
+	var card: Rect2 = _inner(army.pos.cell)
 	var color: Color = owner_color(army.owner)
+	# The card: the owner's colour, with the place the army stands on faintly behind it.
+	draw_rect(card, color.darkened(0.45))
+	var site: SiteState = Game.core.state.site_at(army.pos)
+	if site != null:
+		_draw_site_face(site.def_id, card, 0.3)
+	draw_rect(card, Color(color, 0.35))
 	var leader: UnitState = army.commander()
+	var def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
 	var art: CanvasTexture = PlaceholderArt.smooth_texture("units", leader.def_id) if leader != null else null
-	var radius: float = 12.0 if army.owner >= 0 else 10.0
-	if army.id == selected_army:
-		draw_circle(center, 15.0, SELECT_COLOR, false, 2.5)
 	if art != null:
-		# A coloured base under the feet shows whose army it is.
-		var feet: Vector2 = center + Vector2(0, TILE * 0.5)
-		draw_set_transform(feet - Vector2(0, 4), 0.0, Vector2(1.0, 0.4))
-		draw_circle(Vector2.ZERO, 12.0, Color(color, 0.85))
-		draw_set_transform(Vector2.ZERO)
-		# Every sprite is token-sized on the map, large beings included; draw_size fine-tunes it per unit.
-		var def: UnitDef = Game.content.get_unit(leader.def_id)
-		var width: float = UNIT_SPRITE * (def.draw_size / 100.0 if def != null else 1.0)
-		draw_texture_rect(art, PlaceholderArt.token_rect(PlaceholderArt.size_of("units", leader.def_id), feet, width), false)
+		# Every sprite is card-sized on the map, large beings included; draw_size fine-tunes it per unit.
+		PlaceholderArt.draw_in_card(self, art, card, 1, def.draw_size / 100.0 if def != null else 1.0)
 	else:
+		var radius: float = card.size.x * 0.34
+		var center: Vector2 = card.get_center()
 		draw_circle(center, radius, color)
 		draw_circle(center, radius, color.darkened(0.6), false, 2.0)
-		var def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
 		var symbol: String = def.symbol if def != null else "?"
-		draw_string(ThemeDB.fallback_font, center + Vector2(-12, 6), symbol, HORIZONTAL_ALIGNMENT_CENTER, 24, 15, color.darkened(0.75))
+		draw_string(ThemeDB.fallback_font, center + Vector2(-radius, radius * 0.45), symbol, HORIZONTAL_ALIGNMENT_CENTER,
+			radius * 2.0, int(radius * 1.2), color.darkened(0.75))
+	# A bevelled frame: light above and left, dark below and right, in the owner's colour.
+	var light: Color = color.lightened(0.35)
+	var dark: Color = color.darkened(0.6)
+	draw_line(card.position, Vector2(card.end.x, card.position.y), light, 2.0)
+	draw_line(card.position, Vector2(card.position.x, card.end.y), light, 2.0)
+	draw_line(Vector2(card.position.x, card.end.y), card.end, dark, 2.0)
+	draw_line(Vector2(card.end.x, card.position.y), card.end, dark, 2.0)
+	if army.id == selected_army:
+		_draw_brackets(army.pos.cell)
 	# Unit count badge.
-	var badge: Vector2 = center + Vector2(10, 10)
-	draw_circle(badge, 7.5, Color(0.1, 0.1, 0.12))
+	var badge: Vector2 = card.end - Vector2(9, 9)
+	draw_circle(badge, 9.5, Color(0.1, 0.1, 0.12, 0.9))
 	var count: String = str(army.units.size()) if army.units.size() < 100 else "99+"
-	draw_string(ThemeDB.fallback_font, badge + Vector2(-9, 4), count, HORIZONTAL_ALIGNMENT_CENTER, 18, 9, Color.WHITE)
+	draw_string(ThemeDB.fallback_font, badge + Vector2(-12, 5), count, HORIZONTAL_ALIGNMENT_CENTER, 24, 13, Color.WHITE)
+

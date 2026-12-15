@@ -1,6 +1,7 @@
 extends SceneTree
 ## Balance check: the conquest bot plays alone on several maps and reports how long it takes to tame every
-## world (clear every neutral guard and lair, gate guards included), and when each world was tamed. Run headless:
+## world it can reach without a ritual (clear every neutral guard and lair, gate guards included), and when
+## each world was tamed. Run headless:
 ##   "$GODOT" --headless --path . -s res://tools/tame_sim.gd -- --seeds=10 --months=120 --faction=dawn_covenant
 ##   --events             with random events on (off by default: they keep bringing the wild back)
 ##
@@ -23,21 +24,24 @@ func _initialize() -> void:
 			var setup: GameSetup = GameSetup.create(game_seed, content.world_order[0]).add_seat("Bot", faction_id, true)
 			setup.random_events = options.has("events")
 			var core: GameCore = GameCore.new_game(content, setup)
-			var start_wild: int = ConquestRules.wild_left_everywhere(content, core.state)
+			var worlds: Array[int] = []
+			for world_id: String in content.worlds_linked_from(setup.world_id, false):
+				worlds.append(core.state.world_index_of(world_id))
+			var start_wild: int = _wild(content, core, worlds)
 			var tamed_at: PackedStringArray = PackedStringArray()
 			var crossings: int = 0
-			while core.state.turn < max_months and not core.state.is_over() and ConquestRules.wild_left_everywhere(content, core.state) > 0:
+			while core.state.turn < max_months and not core.state.is_over() and _wild(content, core, worlds) > 0:
 				for event: GameEvent in ConquestBot.play_turn(core, 0):
 					if event.type == GameEvent.WORLD_TAMED:
 						tamed_at.append("world %d at %d" % [DictRead.get_int(event.data, "world") + 1, core.state.turn])
 					elif event.type == GameEvent.GATE_CROSSED:
 						crossings += 1
-			var left: int = ConquestRules.wild_left_everywhere(content, core.state)
+			var left: int = _wild(content, core, worlds)
 			if left == 0:
 				tamed += 1
 				total_months += core.state.turn
 			var per_world: PackedStringArray = PackedStringArray()
-			for world: int in core.state.worlds.size():
+			for world: int in worlds:
 				per_world.append(str(ConquestRules.wild_left(content, core.state, world)))
 			lines.append("  seed %2d: %s  (wild %d -> %s, %s, %d gate crossings, armies %d, gold %d)" % [game_seed,
 				"tamed in %d months" % core.state.turn if left == 0 else "NOT tamed", start_wild, "/".join(per_world),
@@ -53,3 +57,10 @@ func _initialize() -> void:
 		print("%s: tamed every world on %d of %d maps, average %.1f months" % [faction_id, tamed, seeds, float(total_months) / maxf(tamed, 1)])
 		print("\n".join(lines))
 	quit()
+
+
+func _wild(content: ContentDB, core: GameCore, worlds: Array[int]) -> int:
+	var total: int = 0
+	for world: int in worlds:
+		total += ConquestRules.wild_left(content, core.state, world)
+	return total

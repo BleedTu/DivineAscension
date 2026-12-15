@@ -3,7 +3,7 @@ extends RefCounted
 ## All game content read from the data/ folder: terrain, worlds, units, factions and general rules.
 ##
 ## Responsible for: loading the JSON files (terrain, worlds, units, factions, sites, independents, rituals, items,
-## events, rules),
+## events, secrets, victory, rules),
 ## turning them into typed defs and checking that every reference
 ## resolves (a faction's commander exists, a world's bands name real terrain...).
 ## Must never: hold game state. Content is read-only once loaded; the same content is shared by every game.
@@ -42,6 +42,9 @@ var loot_tables: Dictionary[String, LootTableDef] = {}
 var events: Dictionary[String, EventDef] = {}
 ## Event ids in file order: the order they are weighed in.
 var event_order: PackedStringArray = PackedStringArray()
+var secrets: Dictionary[String, SecretDef] = {}
+## Ways to win besides conquest (data/victory.json), in file order.
+var victories: Array[VictoryDef] = []
 ## The Chaos level: where it starts, its monthly rise and its top, and the monthly event chance (percent, plus
 ## percent per point of Chaos).
 var chaos_start: int = 0
@@ -67,9 +70,23 @@ var calendar: Array[Month] = []
 
 
 ## The worlds a game starting on [param start_world] is played on: that world first, then every world joined
-## to it through gates (directly or through other worlds), in the order of data/worlds.json.
-func worlds_linked_from(start_world: String) -> PackedStringArray:
+## to it through gates (directly or through other worlds), then every sealed world (reached only through a
+## ritual) with the worlds joined to it, in the order of data/worlds.json. With [param with_sealed] false,
+## only the worlds that can be reached from the start without a ritual.
+func worlds_linked_from(start_world: String, with_sealed: bool = true) -> PackedStringArray:
 	var found: PackedStringArray = PackedStringArray([start_world])
+	_add_linked(found)
+	if not with_sealed:
+		return found
+	for world_id: String in world_order:
+		if not found.has(world_id) and worlds[world_id].sealed:
+			found.append(world_id)
+			_add_linked(found)
+	return found
+
+
+## Adds to [param found] every world joined through gates to a world already in it, in file order.
+func _add_linked(found: PackedStringArray) -> void:
 	var grew: bool = true
 	while grew:
 		grew = false
@@ -81,7 +98,6 @@ func worlds_linked_from(start_world: String) -> PackedStringArray:
 					found.append(world_id)
 					grew = true
 					break
-	return found
 
 
 ## Loads every content file from [param dir]. Check [member errors] before using the result.
@@ -110,6 +126,15 @@ static func load_from_dir(dir: String = DEFAULT_DIR) -> ContentDB:
 		var event_def: EventDef = EventDef.from_dict(entry, db.errors)
 		db._add(db.events, event_def.id, event_def, "event")
 		db.event_order.append(event_def.id)
+	for entry: Dictionary in db._read_list(dir, "secrets.json", "secrets"):
+		var secret: SecretDef = SecretDef.from_dict(entry, db.errors)
+		db._add(db.secrets, secret.id, secret, "secret")
+	for entry: Dictionary in db._read_list(dir, "victory.json", "victories"):
+		var victory: VictoryDef = VictoryDef.from_dict(entry, db.errors)
+		for other: VictoryDef in db.victories:
+			if other.id == victory.id:
+				db.errors.append("duplicate victory id '%s'" % victory.id)
+		db.victories.append(victory)
 	for entry: Dictionary in db._read_list(dir, "worlds.json", "gates"):
 		db.gate_links.append(GateLinkDef.from_dict(entry, db.errors))
 	for entry: Dictionary in db._read_list(dir, "units.json", "units"):
@@ -134,6 +159,31 @@ static func load_from_dir(dir: String = DEFAULT_DIR) -> ContentDB:
 	db._read_rules(dir)
 	db._check_references()
 	return db
+
+
+func get_secret(id: String) -> SecretDef:
+	if not secrets.has(id):
+		return null
+	return secrets[id]
+
+
+func get_victory(id: String) -> VictoryDef:
+	for victory: VictoryDef in victories:
+		if victory.id == id:
+			return victory
+	return null
+
+
+## The ways a player of [param faction_id] can win besides conquest: global ones first, then the faction's own.
+func victories_for(faction_id: String) -> Array[VictoryDef]:
+	var found: Array[VictoryDef] = []
+	for victory: VictoryDef in victories:
+		if victory.faction.is_empty():
+			found.append(victory)
+	for victory: VictoryDef in victories:
+		if not victory.faction.is_empty() and victory.faction == faction_id:
+			found.append(victory)
+	return found
 
 
 func get_item(id: String) -> ItemDef:
@@ -336,6 +386,28 @@ func _check_references() -> void:
 			errors.append("ritual '%s' gives unknown item '%s'" % [ritual.id, ritual.item])
 		if ritual.kind == RitualDef.SUMMON and not units.has(ritual.unit):
 			errors.append("ritual '%s' summons unknown unit '%s'" % [ritual.id, ritual.unit])
+		if ritual.kind == RitualDef.OPEN_WAY:
+			if not worlds.has(ritual.world):
+				errors.append("ritual '%s' opens the way to unknown world '%s'" % [ritual.id, ritual.world])
+			if not sites.has(ritual.site):
+				errors.append("ritual '%s' opens the way with unknown site '%s'" % [ritual.id, ritual.site])
+		if not ritual.secret.is_empty() and not secrets.has(ritual.secret):
+			errors.append("ritual '%s' needs unknown secret '%s'" % [ritual.id, ritual.secret])
+		for requirement: RequirementDef in ritual.requires:
+			for problem: String in requirement.problems(self):
+				errors.append("ritual '%s' needs %s" % [ritual.id, problem])
+	for victory: VictoryDef in victories:
+		if not victory.faction.is_empty() and not factions.has(victory.faction):
+			errors.append("victory '%s' names unknown faction '%s'" % [victory.id, victory.faction])
+		for requirement: RequirementDef in victory.requires:
+			for problem: String in requirement.problems(self):
+				errors.append("victory '%s' needs %s" % [victory.id, problem])
+	for unit_def: UnitDef in units.values():
+		if not unit_def.secret.is_empty() and not secrets.has(unit_def.secret):
+			errors.append("unit '%s' holds unknown secret '%s'" % [unit_def.id, unit_def.secret])
+	for world: WorldDef in worlds.values():
+		if not world.hidden_until.is_empty() and not secrets.has(world.hidden_until):
+			errors.append("world '%s' is hidden until unknown secret '%s'" % [world.id, world.hidden_until])
 	for faction: FactionDef in factions.values():
 		for site_id: String in faction.gathers:
 			if not sites.has(site_id):

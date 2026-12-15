@@ -24,7 +24,8 @@ func _initialize() -> void:
 	var played: Dictionary[String, int] = {}
 	var won: Dictionary[String, int] = {}
 	var kinds: Dictionary[String, int] = {}
-	var totals: Dictionary[String, int] = {"games": 0, "finished": 0, "months": 0, "events": 0, "items": 0, "chaos": 0}
+	var totals: Dictionary[String, int] = {"games": 0, "finished": 0, "months": 0, "events": 0, "items": 0, "chaos": 0,
+		"secrets": 0, "rifts": 0, "goal_months": 0}
 	for first: int in factions.size():
 		for second: int in range(first + 1, factions.size()):
 			for game_seed: int in range(1, seeds + 1):
@@ -39,6 +40,8 @@ func _initialize() -> void:
 		totals["games"], totals["finished"], float(totals["months"]) / maxf(totals["finished"], 1),
 		float(totals["events"]) / maxf(totals["games"], 1), float(totals["items"]) / maxf(totals["games"], 1),
 		float(totals["chaos"]) / maxf(totals["games"], 1)])
+	print("secrets learned %d, rifts opened %d, months counted toward a win %d (all games)" % [
+		totals["secrets"], totals["rifts"], totals["goal_months"]])
 	for faction_id: String in factions:
 		var games: int = played[faction_id] if played.has(faction_id) else 0
 		var wins: int = won[faction_id] if won.has(faction_id) else 0
@@ -72,6 +75,10 @@ func _play(content: ContentDB, game_seed: int, seats: PackedStringArray, max_mon
 		line += "%s by %s in month %d" % [winner, core.state.victory, core.state.turn]
 	else:
 		line += "no winner after %d months" % core.state.turn
-	return line + "  (battles %d, rituals %d, rites %d/%d broken, events %d, items %d, chaos %d)" % [counts.get(GameEvent.BATTLE, 0),
-		counts.get(GameEvent.RITUAL_CAST, 0), counts.get(GameEvent.ASCENSION_BEGUN, 0), counts.get(GameEvent.ASCENSION_BROKEN, 0),
+	totals["secrets"] += counts.get(GameEvent.SECRET_LEARNED, 0)
+	totals["rifts"] += counts.get(GameEvent.WAY_OPENED, 0)
+	totals["goal_months"] += counts.get(GameEvent.GOAL_PROGRESS, 0)
+	return line + "  (battles %d, rituals %d, secrets %d, rifts %d, goal months %d/%d broken, events %d, items %d, chaos %d)" % [
+		counts.get(GameEvent.BATTLE, 0), counts.get(GameEvent.RITUAL_CAST, 0), counts.get(GameEvent.SECRET_LEARNED, 0),
+		counts.get(GameEvent.WAY_OPENED, 0), counts.get(GameEvent.GOAL_PROGRESS, 0), counts.get(GameEvent.GOAL_BROKEN, 0),
 		counts.get(GameEvent.WORLD_EVENT, 0), counts.get(GameEvent.ITEM_FOUND, 0), core.state.chaos]

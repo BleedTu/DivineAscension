@@ -1,6 +1,6 @@
 class_name PlayerState
 extends RefCounted
-## One player (human or AI): their faction and stockpiles.
+## One player (human or AI): their faction, stockpiles, what they have learned and how near they are to winning.
 
 var id: int = 0
 var name: String = ""
@@ -10,15 +10,18 @@ var is_ai: bool = false
 var resources: Dictionary[String, int] = {}
 ## Out of the game: no army and no site to recruit one.
 var eliminated: bool = false
-## Months left of a running Rite of Ascension; 0 when none is running.
-var ascension_left: int = 0
-## Holy sites the running rite needs held every month.
-var ascension_shrines: int = 0
+## Secrets learned (data/secrets.json), in the order learned.
+var secrets: PackedStringArray = PackedStringArray()
+## Rituals cast that may be cast only once.
+var rituals_done: PackedStringArray = PackedStringArray()
+## Months in a row each way to win (data/victory.json id) has been met at the month's end; missing = 0.
+var goal_months: Dictionary[String, int] = {}
 
 
 func to_dict() -> Dictionary:
 	return {"id": id, "name": name, "faction": faction_id, "ai": is_ai, "resources": resources.duplicate(),
-		"eliminated": eliminated, "ascension_left": ascension_left, "ascension_shrines": ascension_shrines}
+		"eliminated": eliminated, "secrets": secrets.duplicate(), "rituals_done": rituals_done.duplicate(),
+		"goal_months": goal_months.duplicate()}
 
 
 static func from_dict(data: Dictionary) -> PlayerState:
@@ -28,8 +31,11 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	player.faction_id = DictRead.get_string(data, "faction")
 	player.is_ai = DictRead.get_bool(data, "ai", false)
 	player.eliminated = DictRead.get_bool(data, "eliminated", false)
-	player.ascension_left = DictRead.get_int(data, "ascension_left")
-	player.ascension_shrines = DictRead.get_int(data, "ascension_shrines")
+	player.secrets = DictRead.get_string_array(data, "secrets")
+	player.rituals_done = DictRead.get_string_array(data, "rituals_done")
+	var goals: Dictionary = DictRead.get_dict(data, "goal_months")
+	for key: Variant in goals.keys():
+		player.goal_months[str(key)] = DictRead.get_int(goals, str(key))
 	var stock: Dictionary = DictRead.get_dict(data, "resources")
 	for key: Variant in stock.keys():
 		var resource_id: String = str(key)

@@ -1,5 +1,5 @@
 {
-	"_comment": "Worlds (map layers). The game starts on the first world and also makes every world joined to it by gates. Names are placeholders for the creative lead's worlds. generator: noise bands pick the terrain; edge_sea pushes the map's border into the lowest elevation band (sea above ground, solid rock below). rules: what is different on this world, resolved for every world each month. income_percent scales what its sites pay, by resource. heal_percent replaces the monthly healing (data/rules.json combat). lair_speed is how many months of growth lairs gain each month. gates: pairs of gate sites joining two worlds; count pairs are made, each end at least spacing tiles from the other gates on its world and min_start_distance from any start. guards names an independent group (data/independents.json) waiting at the gate end on that world.",
+	"_comment": "Worlds (map layers). The game starts on the first world and also makes every world joined to it by gates, every sealed world, and every world joined to those. sealed = no gate leads there at the start; it is reached by a ritual that opens the way (data/rituals.json). hidden_until = a secret (data/secrets.json) the player must learn before the world shows in their world list. Names are placeholders for the creative lead's worlds. generator: noise bands pick the terrain; edge_sea pushes the map's border into the lowest elevation band (sea above ground, solid rock below). rules: what is different on this world, resolved for every world each month. income_percent scales what its sites pay, by resource. heal_percent replaces the monthly healing (data/rules.json combat). lair_speed is how many months of growth lairs gain each month. gates: pairs of gate sites joining two worlds; count pairs are made, each end at least spacing tiles from the other gates on its world and min_start_distance from any start. guards names an independent group (data/independents.json) waiting at the gate end on that world.",
 	"worlds": [
 		{
 			"id": "mortal_realm",
@@ -66,9 +66,82 @@
 				"lair_speed": 2
 			}
 		}
+,
+		{
+			"id": "hell",
+			"name": "Hell (placeholder)",
+			"width": 30,
+			"height": 22,
+			"generator": {
+				"noise_frequency": 0.12,
+				"edge_sea": true,
+				"elevation_bands": [
+					{ "max": 0.30, "terrain": "lava" },
+					{ "max": 0.70, "terrain": "ash_waste" },
+					{ "max": 9.0, "terrain": "brimstone" }
+				],
+				"min_land_share": 0.35,
+				"site_spacing": 2,
+				"sites": [
+					{ "site": "sinners_pit", "count": 1, "terrain": ["ash_waste"] },
+					{ "site": "brimstone_mine", "count": 3, "terrain": ["brimstone", "ash_waste"] },
+					{ "site": "soul_pit", "count": 3, "terrain": ["ash_waste"] }
+				]
+			},
+			"rules": { "heal_percent": 5 }
+		},
+		{
+			"id": "heavenly_origin",
+			"name": "The Heavenly Origin (placeholder)",
+			"sealed": true,
+			"hidden_until": "heavenly_origin",
+			"width": 24,
+			"height": 18,
+			"generator": {
+				"noise_frequency": 0.12,
+				"edge_sea": true,
+				"elevation_bands": [
+					{ "max": 0.28, "terrain": "sky" },
+					{ "max": 0.62, "terrain": "cloudfield" },
+					{ "max": 9.0, "terrain": "golden_meadow" }
+				],
+				"min_land_share": 0.40,
+				"site_spacing": 2,
+				"sites": [
+					{ "site": "heavenly_throne", "count": 1, "terrain": ["cloudfield", "golden_meadow"] },
+					{ "site": "celestial_garden", "count": 3, "terrain": ["golden_meadow", "cloudfield"] }
+				]
+			}
+		},
+		{
+			"id": "ascended_realm",
+			"name": "The Ascended Realm (placeholder)",
+			"hidden_until": "heavenly_origin",
+			"width": 30,
+			"height": 22,
+			"generator": {
+				"noise_frequency": 0.11,
+				"edge_sea": true,
+				"elevation_bands": [
+					{ "max": 0.30, "terrain": "sky" },
+					{ "max": 0.66, "terrain": "cloudfield" },
+					{ "max": 9.0, "terrain": "golden_meadow" }
+				],
+				"min_land_share": 0.40,
+				"site_spacing": 2,
+				"sites": [
+					{ "site": "heavenly_gate", "count": 4, "terrain": ["cloudfield", "golden_meadow"] },
+					{ "site": "angel_choir", "count": 4, "terrain": ["golden_meadow", "cloudfield"] }
+				]
+			}
+		}
 	],
 	"gates": [
 		{ "site": "gate", "worlds": ["mortal_realm", "underworld"], "count": 3, "spacing": 8, "min_start_distance": 6,
-		  "guards": { "underworld": "rift_wardens" } }
+		  "guards": { "underworld": "rift_wardens" } },
+		{ "site": "gate", "worlds": ["underworld", "hell"], "count": 2, "spacing": 8, "min_start_distance": 0,
+		  "guards": { "hell": "hell_wardens" } },
+		{ "site": "celestial_stair", "worlds": ["heavenly_origin", "ascended_realm"], "count": 2, "spacing": 6, "min_start_distance": 0,
+		  "guards": { "ascended_realm": "stair_wardens" } }
 	]
 }

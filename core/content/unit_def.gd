@@ -40,6 +40,8 @@ var battle_move: int = 1
 var size: int = 1
 ## The world map token is drawn this many percent of the normal size (100 = normal), to fine-tune art.
 var draw_size: int = 100
+## A secret (data/secrets.json) the player whose army beats this unit in battle learns; "" for none.
+var secret: String = ""
 var hp: int = 1
 var attack: int = 10
 var defense: int = 10
@@ -76,6 +78,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> UnitDef:
 	def.battle_move = maxi(DictRead.get_int(data, "battle_move", 1), 1)
 	def.size = DictRead.get_int(data, "size", 1)
 	def.draw_size = clampi(DictRead.get_int(data, "draw_size", 100), 25, 200)
+	def.secret = DictRead.get_string(data, "secret")
 	def.recruit_count = DictRead.get_int(data, "recruit_count", 1)
 	def.tags = DictRead.get_string_array(data, "tags")
 	var costs: Dictionary = DictRead.get_dict(data, "cost")
@@ -126,6 +129,7 @@ func boosted(bonus: Dictionary[String, int]) -> UnitDef:
 	copy.battle_move = battle_move
 	copy.size = size
 	copy.draw_size = draw_size
+	copy.secret = secret
 	copy.hp = hp
 	copy.move = move
 	copy.weapons = weapons

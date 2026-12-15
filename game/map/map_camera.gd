@@ -4,8 +4,8 @@ extends Camera2D
 
 const PAN_SPEED: float = 700.0
 const ZOOM_STEP: float = 1.15
-const MIN_ZOOM: float = 0.4
-const MAX_ZOOM: float = 3.0
+const MIN_ZOOM: float = 0.2
+const MAX_ZOOM: float = 2.0
 
 ## Area the camera centre may move in (the world's size in pixels).
 var bounds: Rect2 = Rect2()

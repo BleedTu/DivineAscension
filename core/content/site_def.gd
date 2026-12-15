@@ -17,7 +17,7 @@ var recruit_slots: int = 1
 var guard: String = ""
 ## False for sites nobody can hold, such as gates between worlds.
 var capturable: bool = true
-## Holy sites count toward the Rite of Ascension.
+## Marks holy ground. No rule uses it yet.
 var holy: bool = false
 ## Troops (unit id -> count) defending the site for its owner in every battle against a rival.
 var garrison: Dictionary[String, int] = {}

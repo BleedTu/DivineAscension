@@ -2,8 +2,8 @@ class_name Hud
 extends CanvasLayer
 ## The on-screen interface: month and player bar with income, the world switcher, turn and save buttons, the
 ## selected army panel, the recruit panel for a selected site, the ritual and item panels for a selected army,
-## the banner for running Rites of Ascension, the Chaos level, the chronicle of events, tile info under the
-## mouse, messages, the key help, the new game dialog and the end screen.
+## the banner for players counting months toward a win, the ways to win, the Chaos level, the chronicle of
+## events, tile info under the mouse, messages, the key help, the new game dialog and the end screen.
 ## Built in code so it needs no hand-made scene while everything is placeholder.
 
 const MESSAGE_SECONDS: float = 3.0
@@ -20,7 +20,8 @@ var _recruit_list: VBoxContainer
 var _ritual_panel: RitualPanel
 var _item_panel: ItemPanel
 var _chronicle: Chronicle
-var _rite_banner: Label
+var _goals: GoalsPanel
+var _goal_banner: Label
 var _new_game_dialog: NewGameDialog
 var _end_screen: EndScreen
 
@@ -69,11 +70,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_TAB:
 			map_view.select_next_army()
 		KEY_PAGEUP:
-			map_view.show_world(map_view.world_index - 1)
+			map_view.step_world(-1)
 		KEY_PAGEDOWN:
-			map_view.show_world(map_view.world_index + 1)
+			map_view.step_world(1)
 		KEY_L:
 			_chronicle.toggle()
+		KEY_G:
+			_goals.toggle()
 		KEY_F5:
 			_save()
 		KEY_F9:
@@ -99,6 +102,7 @@ func _build() -> void:
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status.clip_text = true
 	bar.add_child(_status)
+	bar.add_child(_button("Goals (G)", func() -> void: _goals.toggle()))
 	bar.add_child(_button("Chronicle (L)", func() -> void: _chronicle.toggle()))
 	bar.add_child(_button("New game", _new_game))
 	bar.add_child(_button("Save (F5)", _save))
@@ -110,12 +114,12 @@ func _build() -> void:
 	var world_row: HBoxContainer = HBoxContainer.new()
 	world_row.add_theme_constant_override("separation", 8)
 	world_panel.add_child(world_row)
-	var previous: Button = _button("<", func() -> void: map_view.show_world(map_view.world_index - 1))
+	var previous: Button = _button("<", func() -> void: map_view.step_world(-1))
 	previous.tooltip_text = "Previous world (PgUp)"
 	world_row.add_child(previous)
 	_world_label = Label.new()
 	world_row.add_child(_world_label)
-	var next: Button = _button(">", func() -> void: map_view.show_world(map_view.world_index + 1))
+	var next: Button = _button(">", func() -> void: map_view.step_world(1))
 	next.tooltip_text = "Next world (PgDn)"
 	world_row.add_child(next)
 	world_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 8)
@@ -157,10 +161,16 @@ func _build() -> void:
 	_chronicle.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 8)
 	_chronicle.offset_top = 92
 
-	_rite_banner = _outlined_label(17)
-	_rite_banner.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
-	_rite_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(_rite_banner)
+	_goals = GoalsPanel.new()
+	root.add_child(_goals)
+	_goals.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 8)
+	_goals.offset_top = 92
+	_goals.offset_left = 460
+
+	_goal_banner = _outlined_label(17)
+	_goal_banner.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	_goal_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(_goal_banner)
 
 	_tile_info = _outlined_label(14)
 	_tile_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -169,7 +179,7 @@ func _build() -> void:
 	var help: Label = _outlined_label(14)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	help.text = "Left click: select / move / attack   Right click: deselect   Tab: next army   L: chronicle\nPgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom"
+	help.text = "Left click: select / move / attack   Right click: deselect   Tab: next army   G: goals   L: chronicle\nPgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom"
 	root.add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 
@@ -214,17 +224,17 @@ func _refresh() -> void:
 		var gain: int = income[resource_id] if income.has(resource_id) else 0
 		stock.append("%s %d (+%d)" % [resource_id.capitalize(), player.resources[resource_id], gain])
 	var wild: int = ConquestRules.wild_left(Game.content, state, map_view.world_index)
-	_world_label.text = "World %d of %d: %s   |   wilds left %d" % [map_view.world_index + 1, state.worlds.size(),
-		MapView.world_name(map_view.world_index), wild] if wild > 0 else "World %d of %d: %s   |   tamed" % [
-		map_view.world_index + 1, state.worlds.size(), MapView.world_name(map_view.world_index)]
-	_status.text = "  %s, Year %d  |  %s  |  %s  |  Sites %d  Holy %d" % [
-		month.name, Game.content.year_for_turn(state.turn), player.name, "  ".join(stock), state.sites_of(player.id).size(),
-		VictoryRules.holy_sites_of(Game.content, state, player.id)]
+	var shown: Array[int] = MapView.shown_worlds()
+	var place: String = "World %d of %d: %s" % [shown.find(map_view.world_index) + 1, shown.size(), MapView.world_name(map_view.world_index)]
+	_world_label.text = "%s   |   wilds left %d" % [place, wild] if wild > 0 else "%s   |   tamed" % place
+	_status.text = "  %s, Year %d  |  %s  |  %s  |  Sites %d" % [
+		month.name, Game.content.year_for_turn(state.turn), player.name, "  ".join(stock), state.sites_of(player.id).size()]
 	_world_label.text += "   |   Chaos %d" % state.chaos
 	_world_label.tooltip_text = "Chaos %d of %d: each month you have a %.0f%% chance of a random event, and worse events become possible as it rises." % [
 		state.chaos, Game.content.chaos_max, WorldEvents.event_chance(Game.content, state)]
 	_world_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	_refresh_rite_banner()
+	_refresh_goal_banner()
+	_goals.refresh()
 	_status.tooltip_text = faction.name if faction != null else player.faction_id
 	_on_selection_changed(map_view.selected_army)
 	_refresh_recruit()
@@ -268,11 +278,34 @@ func _on_events(events: Array[GameEvent]) -> void:
 				if player_id == human:
 					var ritual: RitualDef = Game.content.get_ritual(DictRead.get_string(event.data, "ritual"))
 					show_message("%s: %s" % [ritual.name, RitualPanel.describe(ritual)] if ritual != null else "Ritual cast.")
-			GameEvent.ASCENSION_BEGUN:
-				show_message("%s %s begun the Rite of Ascension!" % [_owner_name(player_id), "have" if player_id == human else "has"])
-				_chronicle.add("%s began the Rite of Ascension." % _owner_name(player_id))
-			GameEvent.ASCENSION_BROKEN:
-				show_message("%s Rite of Ascension is broken: holy sites were lost." % ("Your" if player_id == human else _owner_name(player_id) + "'s"))
+			GameEvent.SECRET_LEARNED:
+				if player_id == human:
+					var secret: SecretDef = Game.content.get_secret(DictRead.get_string(event.data, "secret"))
+					var told: String = secret.text if secret != null and not secret.text.is_empty() else "You learned a secret."
+					show_message(told)
+					_chronicle.add(told)
+			GameEvent.WAY_OPENED:
+				var opened_to: String = MapView.world_name(DictRead.get_int(event.data, "world"))
+				if player_id == human:
+					show_message("The way is open: a rift leads to %s." % opened_to)
+					_chronicle.add("You opened a rift to %s." % opened_to)
+				else:
+					_chronicle.add("%s tore open a rift to somewhere hidden." % _owner_name(player_id))
+			GameEvent.GOAL_PROGRESS:
+				var goal: VictoryDef = Game.content.get_victory(DictRead.get_string(event.data, "goal"))
+				var months: int = DictRead.get_int(event.data, "months")
+				var needed: int = DictRead.get_int(event.data, "needed")
+				if goal != null and player_id == human:
+					_chronicle.add("%s: held for %d of %d months." % [goal.name, months, needed])
+				elif goal != null and months == 1:
+					show_message("%s holds all it needs for %s! %d months until they win." % [_owner_name(player_id), goal.name, needed - months])
+					_chronicle.add("%s began counting months toward %s." % [_owner_name(player_id), goal.name])
+			GameEvent.GOAL_BROKEN:
+				var lost: VictoryDef = Game.content.get_victory(DictRead.get_string(event.data, "goal"))
+				if lost != null:
+					var whose: String = "Your" if player_id == human else _owner_name(player_id) + "'s"
+					show_message("%s hold on %s is broken." % [whose, lost.name])
+					_chronicle.add("%s hold on %s was broken." % [whose, lost.name])
 			GameEvent.PLAYER_ELIMINATED:
 				show_message("%s %s out of the game." % [_owner_name(player_id), "are" if player_id == human else "is"])
 			GameEvent.GAME_WON:
@@ -404,24 +437,26 @@ func _new_game() -> void:
 	_new_game_dialog.open()
 
 
-## One line per running Rite of Ascension, above the map.
-func _refresh_rite_banner() -> void:
+## One line per player counting months toward a win, above the map.
+func _refresh_goal_banner() -> void:
 	var state: GameState = Game.core.state
 	var lines: PackedStringArray = PackedStringArray()
 	for player: PlayerState in state.players:
-		if player.ascension_left <= 0:
+		if player.eliminated:
 			continue
-		var held: int = VictoryRules.holy_sites_of(Game.content, state, player.id)
-		if player.is_ai:
-			lines.append("%s's Rite of Ascension: %d months left (holds %d of %d holy sites needed). Take one to break it!" % [
-				player.name, player.ascension_left, held, player.ascension_shrines])
-		else:
-			lines.append("Your Rite of Ascension: %d months left. Keep %d holy sites (you hold %d)." % [
-				player.ascension_left, player.ascension_shrines, held])
-	_rite_banner.text = "\n".join(lines)
-	_rite_banner.visible = not lines.is_empty()
-	_rite_banner.reset_size()
-	_rite_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 44)
+		for goal_id: String in player.goal_months:
+			var goal: VictoryDef = Game.content.get_victory(goal_id)
+			if goal == null:
+				continue
+			var held: int = player.goal_months[goal_id]
+			if player.id == state.current().id:
+				lines.append("You hold %s: %d of %d months. Keep it!" % [goal.name, held, goal.months])
+			else:
+				lines.append("%s holds %s: %d of %d months. Take one of its sites to stop them!" % [player.name, goal.name, held, goal.months])
+	_goal_banner.text = "\n".join(lines)
+	_goal_banner.visible = not lines.is_empty()
+	_goal_banner.reset_size()
+	_goal_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 44)
 
 
 func _save() -> void:

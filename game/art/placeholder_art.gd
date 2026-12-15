@@ -10,14 +10,23 @@ extends RefCounted
 ## Unit sprites stand on their square, feet at its bottom, and may reach above it. They are drawn smoothly
 ## scaled; terrain, sites and battlefield objects stay pixel-sharp.
 ##
+## A unit may also have an attack pose, res://assets/units/<id>_attack.png, the same size as its standing
+## sprite. The battle replay shows it while the unit strikes, as in CoE5.
+##
 ## Large beings, as in CoE5: on the battlefield every sprite keeps its true size ([method unit_rect]), so a
 ## 128 px dragon is drawn twice as big as a 64 px soldier and stands over its 2x2 or 3x3 squares. On the world
-## map every sprite is shrunk or grown to the normal token size ([method token_rect]).
+## map every sprite is shrunk or grown to the same size in its army card ([method token_rect]).
 
 ## The canvas size of a normal unit sprite; a sprite twice this size is a huge being and is drawn twice as big.
 const UNIT_CANVAS: float = 64.0
 ## Free space under the feet in a unit sprite, in art pixels.
 const FOOT_SPACE: float = 2.0
+## Added to a unit id for its attack pose: units/<id>_attack.png.
+const ATTACK_POSE: String = "_attack"
+## Units on the map and the battlefield are drawn in cards: a unit's canvas is drawn this many times the
+## card's width, feet on the card's bottom, so a human figure fills most of the card. Whatever reaches past
+## the card (a raised spear) is cut at its edge.
+const CARD_FILL: float = 1.4
 
 ## The sizes (width = height, in pixels) art of each kind may have. Terrain, sites and battlefield objects
 ## may also be drawn at 2x or 3x for sharper zooming; a 128 px unit is a huge being.
@@ -64,6 +73,31 @@ static func smooth_texture(kind: String, id: String) -> CanvasTexture:
 	wrapped.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_smooth[path] = wrapped
 	return wrapped
+
+
+## The attack pose of unit [param unit_id], smoothly scaled, or null when it has none.
+static func attack_texture(unit_id: String) -> CanvasTexture:
+	return smooth_texture("units", unit_id + ATTACK_POSE)
+
+
+## Draws [param art] into [param dest] on [param item], keeping only the part inside [param clip].
+static func draw_clipped(item: CanvasItem, art: Texture2D, dest: Rect2, clip: Rect2, modulate: Color = Color.WHITE) -> void:
+	var shown: Rect2 = dest.abs().intersection(clip.abs())
+	if shown.size.x <= 0.0 or shown.size.y <= 0.0:
+		return
+	var pixels: Vector2 = art.get_size() / dest.size
+	item.draw_texture_rect_region(art, shown, Rect2((shown.position - dest.position) * pixels, shown.size * pixels), modulate)
+
+
+## Draws a unit's sprite in [param card] on [param item]: card-sized whatever the sprite's size, feet on the
+## card's bottom, cut at the card's edges, mirrored when [param face] is -1. [param fill] scales it.
+static func draw_in_card(item: CanvasItem, art: Texture2D, card: Rect2, face: int = 1, fill: float = 1.0,
+		modulate: Color = Color.WHITE) -> void:
+	var feet: Vector2 = Vector2(card.get_center().x, card.end.y - FOOT_SPACE)
+	item.draw_set_transform(feet, 0.0, Vector2(face, 1.0))
+	var dest: Rect2 = token_rect(art.get_size(), Vector2.ZERO, card.size.x * CARD_FILL * fill)
+	draw_clipped(item, art, dest, Rect2(card.position - feet, card.size), modulate)
+	item.draw_set_transform(Vector2.ZERO)
 
 
 static func path_of(kind: String, id: String) -> String:

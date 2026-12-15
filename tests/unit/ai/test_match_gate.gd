@@ -24,7 +24,7 @@ func test_ai_games_are_played_to_a_victory() -> void:
 					won.append(event)
 		assert_true(core.state.is_over(), "seed %d: no winner in %d months" % [game_seed, MAX_MONTHS])
 		assert_eq(won.size(), 1, "seed %d: one GAME_WON event" % game_seed)
-		assert_has(["conquest", "ascension"], core.state.victory)
+		assert_has(["conquest", "heavenly_throne"], core.state.victory)
 		var replayed: GameCore = GameCore.replay(core.content, core.setup, core.command_log)
 		assert_not_null(replayed, "seed %d: every command is accepted again" % game_seed)
 		assert_eq(replayed.state.checksum(), core.state.checksum(), "seed %d: the game replays exactly" % game_seed)

@@ -1,5 +1,5 @@
 {
-	"_comment": "Rituals: cast on the map by an army whose commander is a caster (caster in data/units.json). faction = who may cast it (\"\" for every faction). cost = resources paid; ap = action points the casting army spends; chaos = how much each casting raises the Chaos level (data/rules.json). Effects (kind): summon adds count units of unit to the casting army; heal restores every unit of the army; gain adds resources; item gives the casting army an item (item: its id; worn by the commander if the slot is free); ascension starts the Rite of Ascension: the caster must stand on a citadel its player holds and the player must hold shrines shrine sites; if they still hold that many after months months, they ascend and win. Names are placeholders for the creative lead's rituals.",
+	"_comment": "Rituals: cast on the map by an army whose commander is a caster (caster in data/units.json). faction = who may cast it (\"\" for every faction). cost = resources paid; ap = action points the casting army spends; chaos = how much each casting raises the Chaos level (data/rules.json). Effects (kind): summon adds count units of unit to the casting army; heal restores every unit of the army; gain adds resources; item gives the casting army an item (item: its id; worn by the commander if the slot is free); open_way opens a passage (two linked site sites) from the caster's tile to a random spot on world. secret = hidden and not castable until the player learns that secret (data/secrets.json). requires = conditions to cast it besides its cost, in the requirement format of data/victory.json. once = each player may cast it only once. Names are placeholders for the creative lead's rituals.",
 	"rituals": [
 		{ "id": "call_sunguard", "name": "Call the Sunguard", "faction": "dawn_covenant", "cost": { "radiance": 30 }, "ap": 1,
 		  "effect": { "kind": "summon", "unit": "sunguard", "count": 3 } },
@@ -23,7 +23,8 @@
 		{ "id": "shadowforge", "name": "Shadowforge", "faction": "dusk_conclave", "cost": { "umbra": 45, "iron": 10 }, "ap": 2,
 		  "effect": { "kind": "item", "item": "shadow_dagger" } },
 
-		{ "id": "rite_of_ascension", "name": "Rite of Ascension", "faction": "", "cost": { "divinity": 150 }, "ap": 3, "chaos": 5,
-		  "effect": { "kind": "ascension", "months": 6, "shrines": 3 } }
+		{ "id": "seek_heavenly_origin", "name": "Seek the Heavenly Origin", "faction": "", "secret": "heavenly_origin", "once": true,
+		  "requires": [], "cost": { "gold": 150 }, "ap": 3, "chaos": 5,
+		  "effect": { "kind": "open_way", "world": "heavenly_origin", "site": "heavenly_rift" } }
 	]
 }
