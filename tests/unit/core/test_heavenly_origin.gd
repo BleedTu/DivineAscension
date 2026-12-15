@@ -55,7 +55,7 @@ func test_beating_the_first_sinner_teaches_the_way() -> void:
 	var core: GameCore = TestFixtures.arena(PackedStringArray(["pppppp"]))
 	Independents.spawn_group(core.content, core.state, "first_sinner", WorldPos.at(0, Vector2i(2, 0)))
 	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 0), {"dawn_herald": 1, "dawn_spearman": 40, "lightbearer": 6})
-	var result: CommandResult = core.submit(MoveCommand.create(0, army.id, WorldPos.at(0, Vector2i(2, 0))))
+	var result: CommandResult = TestFixtures.move_and_fight(core, army, WorldPos.at(0, Vector2i(2, 0)))
 	assert_true(result.ok, result.reason)
 	var learned: bool = false
 	for event: GameEvent in result.events:

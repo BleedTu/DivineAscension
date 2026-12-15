@@ -36,6 +36,8 @@ func test_the_ai_attacks_a_beatable_rival_army() -> void:
 	var rival: ArmyState = TestFixtures.add_army(core, 1, Vector2i(3, 0), {"dusk_seer": 1})
 	TestFixtures.add_site(core, "citadel", Vector2i(5, 0), 1)
 	ConquestBot.play_turn(core, 0, true)
+	assert_true(core.state.armies_of(0)[0].attack_target != null, "the rival army is attacked at the end of the month")
+	ConquestRules.resolve_attacks(core.content, core.state)
 	assert_null(core.state.get_army(rival.id), "the rival army was hunted down")
 
 

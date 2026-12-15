@@ -86,7 +86,7 @@ func test_the_winner_takes_what_the_beaten_army_carried() -> void:
 	var army: ArmyState = _army({"dawn_herald": 1, "dawn_spearman": 20})
 	var guard: ArmyState = _army({"militia": 1}, Vector2i(1, 0), GameState.NEUTRAL)
 	Items.give(core.content, core.state, guard, "scale_mail")
-	var result: CommandResult = core.submit(MoveCommand.create(0, army.id, WorldPos.at(0, Vector2i(1, 0))))
+	var result: CommandResult = TestFixtures.move_and_fight(core, army, WorldPos.at(0, Vector2i(1, 0)))
 	assert_true(result.ok, result.reason)
 	assert_null(core.state.get_army(guard.id))
 	assert_eq(army.items.size(), 1)

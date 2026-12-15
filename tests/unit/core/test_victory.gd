@@ -107,7 +107,7 @@ func test_requirements_of_every_kind() -> void:
 func test_beating_the_last_rival_wins_by_conquest() -> void:
 	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), {"dawn_herald": 1, "dawn_spearman": 20})
 	TestFixtures.add_army(core, 1, Vector2i(2, 0), {"dusk_seer": 1})
-	var result: CommandResult = core.submit(MoveCommand.create(0, army.id, WorldPos.at(0, Vector2i(2, 0))))
+	var result: CommandResult = TestFixtures.move_and_fight(core, army, WorldPos.at(0, Vector2i(2, 0)))
 	assert_true(result.ok, result.reason)
 	var types: PackedStringArray = _types(result.events)
 	assert_has(types, GameEvent.PLAYER_ELIMINATED)
@@ -120,7 +120,7 @@ func test_a_player_with_a_citadel_is_not_out() -> void:
 	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), {"dawn_herald": 1, "dawn_spearman": 20})
 	TestFixtures.add_army(core, 1, Vector2i(2, 0), {"dusk_seer": 1})
 	TestFixtures.add_site(core, "citadel", Vector2i(7, 1), 1)
-	assert_true(core.submit(MoveCommand.create(0, army.id, WorldPos.at(0, Vector2i(2, 0)))).ok)
+	assert_true(TestFixtures.move_and_fight(core, army, WorldPos.at(0, Vector2i(2, 0))).ok)
 	assert_false(core.state.players[1].eliminated, "they can still recruit a new commander")
 	assert_false(core.state.is_over())
 
@@ -139,7 +139,7 @@ func test_a_rival_citadel_is_defended_by_its_garrison() -> void:
 	var reach: Pathfinder.Reach = core.reach_of(weak.id)
 	assert_true(reach.can_attack(Vector3i(3, 0, 0)), "an empty rival citadel must be attacked")
 	assert_false(reach.can_reach(Vector3i(3, 0, 0)), "and cannot just be walked into")
-	var result: CommandResult = core.submit(MoveCommand.create(0, weak.id, WorldPos.at(0, Vector2i(3, 0))))
+	var result: CommandResult = TestFixtures.move_and_fight(core, weak, WorldPos.at(0, Vector2i(3, 0)))
 	assert_true(result.ok, result.reason)
 	assert_has(_types(result.events), GameEvent.BATTLE)
 	assert_eq(core.state.site_at(WorldPos.at(0, Vector2i(3, 0))).owner, 1, "the garrison held")
@@ -150,7 +150,7 @@ func test_a_strong_army_storms_a_garrisoned_citadel() -> void:
 	TestFixtures.add_site(core, "citadel", Vector2i(3, 0), 1)
 	TestFixtures.add_army(core, 1, Vector2i(7, 1), {"dusk_seer": 1})
 	var strong: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 0), {"dawn_herald": 1, "dawn_spearman": 30, "lightbearer": 4})
-	assert_true(core.submit(MoveCommand.create(0, strong.id, WorldPos.at(0, Vector2i(3, 0)))).ok)
+	assert_true(TestFixtures.move_and_fight(core, strong, WorldPos.at(0, Vector2i(3, 0))).ok)
 	assert_eq(core.state.site_at(WorldPos.at(0, Vector2i(3, 0))).owner, 0)
 
 

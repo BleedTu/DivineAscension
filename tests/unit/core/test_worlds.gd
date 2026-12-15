@@ -115,7 +115,7 @@ func test_armies_route_through_a_gate_and_fight_on_the_far_side() -> void:
 	var core: GameCore = _two_worlds()
 	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), ARMY)
 	var guard: ArmyState = TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(0, 0), {"cave_crawler": 2}, 1)
-	var result: CommandResult = core.submit(MoveCommand.create(0, army.id, WorldPos.at(1, Vector2i(0, 0))))
+	var result: CommandResult = TestFixtures.move_and_fight(core, army, WorldPos.at(1, Vector2i(0, 0)))
 	assert_true(result.ok, result.reason)
 	var battle: GameEvent = null
 	for event: GameEvent in result.events:

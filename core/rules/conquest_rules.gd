@@ -2,6 +2,17 @@ class_name ConquestRules
 extends RefCounted
 ## What happens when an army arrives somewhere: battles with whoever holds the tile, then capturing the site.
 ##
+## Battles wait for the end of the month. An army ordered to attack ([MoveCommand]) stops next to its target;
+## when the month ends, the orders are carried out, earliest first ([method resolve_attacks]):
+## - All of one player's armies ordered to attack the same tile fight together, as one side.
+## - The defenders are every army on the tile not owned by the attacker (their reinforcements included: a
+##   player's armies that moved onto the tile during the month), plus a rival citadel's garrison.
+## - A tile attacked by several players sees one battle per player, in order: each later attacker fights
+##   whoever holds the tile after the earlier battles (the winner).
+## - Carrying out an order means moving in: if nobody hostile is left there, the attackers simply move in.
+## - An order whose armies are all gone by then is dropped.
+## - (Roadmap: allies, who may join a friend's side instead of fighting the winner.)
+##
 ## Rules after a battle:
 ## - Dead units are removed from their armies.
 ## - The beaten defenders are wiped out: their survivors scatter.
@@ -18,45 +29,112 @@ extends RefCounted
 ##   First Sinner) learns it, unless they know it already.
 
 
-## Fights the armies at [param target] with [param army] (already standing next to it). Returns the events;
-## when the attacker wins, it has moved onto the tile and taken any site there.
-static func attack(content: ContentDB, state: GameState, army: ArmyState, target: WorldPos) -> Array[GameEvent]:
+## Carries out this month's attack orders, earliest first, and clears them. Returns the events.
+static func resolve_attacks(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
-	var defenders: Array[ArmyState] = hostile_armies_at(state, target, army.owner)
-	var garrison: ArmyState = garrison_army(content, state, state.site_at(target), army.owner)
+	var ordered: Array[ArmyState] = []
+	for army_id: int in state.army_ids_sorted():
+		var army: ArmyState = state.armies[army_id]
+		if army.attack_target != null:
+			ordered.append(army)
+	ordered.sort_custom(func(a: ArmyState, b: ArmyState) -> bool: return a.attack_order < b.attack_order)
+	# One wave per tile and player, in the order of the wave's first order.
+	var waves: Array[Array] = []
+	var wave_of: Dictionary[String, int] = {}
+	for army: ArmyState in ordered:
+		var key: String = "%s|%d" % [Pathfinder.node(army.attack_target), army.owner]
+		if not wave_of.has(key):
+			wave_of[key] = waves.size()
+			waves.append([])
+		waves[wave_of[key]].append(army.id)
+	for wave: Array in waves:
+		var attackers: Array[ArmyState] = []
+		var target: WorldPos = null
+		for army_id: int in wave:
+			var army: ArmyState = state.get_army(army_id)
+			if army != null and army.attack_target != null:
+				target = army.attack_target
+				attackers.append(army)
+		if attackers.is_empty():
+			continue
+		var wild_before: int = wild_left(content, state, target.world)
+		events.append_array(attack(content, state, attackers, target))
+		if wild_before > 0 and wild_left(content, state, target.world) == 0:
+			events.append(GameEvent.make(GameEvent.WORLD_TAMED, {"world": target.world, "player": attackers[0].owner}))
+	for army_id: int in state.army_ids_sorted():
+		state.armies[army_id].attack_target = null
+		state.armies[army_id].attack_order = 0
+	return events
+
+
+## Fights the armies at [param target] with [param attackers] (one player's armies, already standing next to
+## it). Returns the events; when the attackers win, the survivors have moved onto the tile and taken any site
+## there. With nobody hostile left on the tile, they just move in.
+static func attack(content: ContentDB, state: GameState, attackers: Array[ArmyState], target: WorldPos) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	var owner: int = attackers[0].owner
+	var defenders: Array[ArmyState] = hostile_armies_at(state, target, owner)
+	var garrison: ArmyState = garrison_army(content, state, state.site_at(target), owner)
+	if defenders.is_empty() and garrison == null:
+		for army: ArmyState in attackers:
+			events.append_array(_move_in(content, state, army, target))
+		return events
 	var fighting: Array[ArmyState] = defenders.duplicate()
 	if garrison != null:
 		fighting.append(garrison)
-	var report: Battle.Report = Battle.fight(content, state.rng, [army], fighting, Battle.Setting.at(content, state, target))
+	var report: Battle.Report = Battle.fight(content, state.rng, attackers, fighting, Battle.Setting.at(content, state, target))
 	var data: Dictionary = report.to_dict()
 	data["pos"] = target.to_dict()
-	data["attacker"] = army.id
+	data["attacker"] = attackers[0].id
+	var attacker_ids: Array[int] = []
+	var leaders: Array[int] = []
+	for army: ArmyState in attackers:
+		attacker_ids.append(army.id)
+		leaders.append(army.leader_id)
+	for army: ArmyState in defenders:
+		if army.leader_id != 0:
+			leaders.append(army.leader_id)
+	data["attackers"] = attacker_ids
+	data["leaders"] = leaders
+	var spoils: Array[String] = []
+	data["spoils"] = spoils
 	events.append(GameEvent.make(GameEvent.BATTLE, data))
 	if report.winner == Battle.ATTACKER:
-		events.append_array(_learn_secrets(content, state, army.owner, defenders))
+		events.append_array(_learn_secrets(content, state, owner, defenders))
 	_remove_dead(state, report)
 	if report.winner == Battle.ATTACKER:
+		var taker: ArmyState = _first_standing(state, attackers)
 		for defender: ArmyState in defenders:
-			if not _lost_commander(army):
-				events.append_array(_loot(content, defender, army))
+			if taker != null:
+				events.append_array(_loot(content, defender, taker, spoils))
 			events.append(_destroy(state, defender, "defeated"))
 	else:
 		for defender: ArmyState in defenders:
 			if state.get_army(defender.id) != null and _lost_commander(defender):
 				events.append(_destroy(state, defender, "leaderless"))
-	if _lost_commander(army):
-		var holder: ArmyState = _first_standing(state, defenders) if report.winner == Battle.DEFENDER else null
-		if holder != null:
-			events.append_array(_loot(content, army, holder))
+	for army: ArmyState in attackers:
+		if not _lost_commander(army):
+			continue
+		var holder: ArmyState = _first_standing(state, defenders) if report.winner == Battle.DEFENDER else _first_standing(state, attackers)
+		if holder != null and holder != army:
+			events.append_array(_loot(content, army, holder, spoils if report.winner == Battle.DEFENDER else []))
 		events.append(_destroy(state, army, "leaderless"))
-		return events
 	if report.winner == Battle.ATTACKER:
-		var from: WorldPos = army.pos.duplicate_pos()
-		army.pos = target.duplicate_pos()
-		events.append(GameEvent.make(GameEvent.ARMY_MOVED, {"army": army.id, "from": from.to_dict(), "to": target.to_dict(), "path": [[target.cell.x, target.cell.y, target.world]]}))
-		if from.world != target.world:
-			events.append(gate_crossed(army, from.world))
-		events.append_array(enter(content, state, army))
+		for army: ArmyState in attackers:
+			if state.get_army(army.id) != null:
+				events.append_array(_move_in(content, state, army, target))
+	return events
+
+
+## [param army] steps onto [param target] (next to it, or through its gate) and takes any site there.
+static func _move_in(content: ContentDB, state: GameState, army: ArmyState, target: WorldPos) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	var from: WorldPos = army.pos.duplicate_pos()
+	army.pos = target.duplicate_pos()
+	events.append(GameEvent.make(GameEvent.ARMY_MOVED, {"army": army.id, "from": from.to_dict(), "to": target.to_dict(), "path": [[target.cell.x, target.cell.y, target.world]]}))
+	if from.world != target.world:
+		events.append(gate_crossed(army, from.world))
+	events.append_array(enter(content, state, army))
 	return events
 
 
@@ -192,13 +270,15 @@ static func _on_eternal_lair(content: ContentDB, state: GameState, pos: WorldPos
 	return def != null and def.is_lair and not def.capturable
 
 
-## [param to] takes what [param from] carried; an ITEM_FOUND event per item.
-static func _loot(content: ContentDB, from: ArmyState, to: ArmyState) -> Array[GameEvent]:
+## [param to] takes what [param from] carried; an ITEM_FOUND event per item. The items' def ids are added to
+## [param spoils].
+static func _loot(content: ContentDB, from: ArmyState, to: ArmyState, spoils: Array[String]) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	var taken: Array[ItemState] = from.items.duplicate()
 	Items.loot(content, from, to)
-	if to.owner >= 0:
-		for item: ItemState in taken:
+	for item: ItemState in taken:
+		spoils.append(item.def_id)
+		if to.owner >= 0:
 			events.append(Items.found_event(to, item, "loot"))
 	return events
 

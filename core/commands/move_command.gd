@@ -2,8 +2,9 @@ class_name MoveCommand
 extends Command
 ## Moves an army along the cheapest path to a tile, if it has the action points. The path may pass through
 ## gates to other worlds. When the target holds hostile armies, the army moves next to it (or to the other end
-## of its gate) and attacks (see [ConquestRules]). Entering a site takes it. Clearing the last wild guard or
-## lair of a world tames it.
+## of its gate), stops there for the month and is ordered to attack: the battle is fought at the end of the
+## month (see [method ConquestRules.resolve_attacks]). Entering a site takes it. Clearing the last wild guard
+## or lair of a world tames it.
 
 const TYPE: String = "move"
 
@@ -29,6 +30,8 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused("That army no longer exists.")
 	if army.owner != player:
 		return CommandResult.refused("That army is not yours.")
+	if army.attack_target != null:
+		return CommandResult.refused("That army is waiting to attack at the end of the month.")
 	if target.world < 0 or target.world >= state.worlds.size():
 		return CommandResult.refused("No such world.")
 	var map: WorldMap = state.worlds[target.world]
@@ -68,9 +71,13 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		if from.world != army.pos.world:
 			events.append(ConquestRules.gate_crossed(army, from.world))
 	if attacking:
-		events.append_array(ConquestRules.attack(content, state, army, target))
-	else:
-		events.append_array(ConquestRules.enter(content, state, army))
+		army.attack_target = target.duplicate_pos()
+		army.attack_order = state.new_id()
+		army.ap = 0
+		events.append(GameEvent.make(GameEvent.ATTACK_ORDERED, {"army": army_id, "owner": army.owner, "target": target.to_dict(),
+			"from": army.pos.to_dict()}))
+		return events
+	events.append_array(ConquestRules.enter(content, state, army))
 	if wild_before > 0 and ConquestRules.wild_left(content, state, target.world) == 0:
 		events.append(GameEvent.make(GameEvent.WORLD_TAMED, {"world": target.world, "player": player}))
 	return events

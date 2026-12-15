@@ -4,7 +4,7 @@ extends Node
 ## Command-line options (after "--"):
 ##   --seed=N             start with map seed N instead of a random one
 ##   --screenshot=PATH    save a screenshot to PATH after the first frames, then quit (for checks)
-##   --demo-battle        attack the nearest guard at start, so the screenshot shows the battle replay
+##   --demo-battle        play until the first battle at start and show its replay (for screenshots)
 ##   --world=N            show world N (1 = the starting world) at start
 ##   --faction=ID         play faction ID (from data/factions.json)
 ##   --autoplay=N         the AI plays your side for N months (or until the game ends), for screenshots
@@ -27,9 +27,10 @@ func _ready() -> void:
 	add_child(overlay)
 	_replay = BattleReplay.new()
 	overlay.add_child(_replay)
+	hud.battle_view_requested.connect(_replay.show_battle)
 	Game.game_started.connect(_on_game_started)
-	Game.events_happened.connect(_on_events)
 	_map_view.world_changed.connect(_on_world_changed)
+	_map_view.look_requested.connect(_camera.focus)
 
 	var options: Dictionary[String, String] = _user_options()
 	var game_seed: int = options["seed"].to_int() if options.has("seed") else randi()
@@ -58,18 +59,6 @@ func _on_world_changed(world: int) -> void:
 	_camera.focus(_map_view.cell_center(army.pos.cell) if on_this_world else _map_view.world_size() * 0.5)
 
 
-## Shows the battles a human player fought (attacking or defending).
-func _on_events(events: Array[GameEvent]) -> void:
-	for event: GameEvent in events:
-		if event.type != GameEvent.BATTLE:
-			continue
-		for owner_value: Variant in DictRead.get_array(event.data, "owners"):
-			var owner_id: int = roundi(DictRead.to_float(owner_value, -1.0))
-			if owner_id >= 0 and owner_id < Game.core.state.players.size() and not Game.core.state.players[owner_id].is_ai:
-				_replay.show_battle(event.data)
-				break
-
-
 ## For screenshots: let the bot play the human's turns until it fights a battle, then show that battle.
 func _demo_battle() -> void:
 	for _turn: int in 30:
@@ -78,6 +67,7 @@ func _demo_battle() -> void:
 		Game.events_happened.emit(events)
 		for event: GameEvent in events:
 			if event.type == GameEvent.BATTLE:
+				_replay.show_battle(event.data)
 				return
 
 
@@ -91,10 +81,10 @@ func _autoplay(months: int) -> void:
 	var own: Array[ArmyState] = Game.core.state.armies_of(Game.core.state.current().id)
 	if not own.is_empty():
 		_map_view.select_army(own[0].id)
-	# Skip the battle replays of the months played, so the map can be seen.
+	# Skip the reports of the months played, so the map can be seen.
 	var shown: Array[GameEvent] = []
 	for event: GameEvent in events:
-		if event.type != GameEvent.BATTLE:
+		if event.type != GameEvent.BATTLE and event.type != GameEvent.MONTH_STARTED:
 			shown.append(event)
 	Game.events_happened.emit(shown)
 

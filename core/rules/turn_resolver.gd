@@ -3,7 +3,8 @@ extends RefCounted
 ## The turn order: players act one after another (eliminated players are skipped); after the last one, the
 ## month is resolved for every world.
 ##
-## Responsible for: passing the turn on and running the end-of-month steps in a fixed order: income, healing,
+## Responsible for: passing the turn on and running the end-of-month steps in a fixed order: the battles
+## ordered this month ([method ConquestRules.resolve_attacks]), income, healing,
 ## lair growth, Chaos and random events, months counted toward the ways to win, then fresh action points. Every step covers ALL worlds, including ones no player is looking at,
 ## and applies each world's own rules there ([WorldRules]).
 
@@ -23,6 +24,7 @@ static func end_player_turn(content: ContentDB, state: GameState) -> Array[GameE
 
 static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
+	events.append_array(ConquestRules.resolve_attacks(content, state))
 	events.append_array(Economy.collect_income(content, state))
 	Economy.heal_units(content, state)
 	events.append_array(Independents.grow_lairs(content, state))

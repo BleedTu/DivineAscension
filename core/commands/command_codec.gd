@@ -9,6 +9,8 @@ static func from_dict(data: Dictionary) -> Command:
 	match DictRead.get_string(data, "type"):
 		MoveCommand.TYPE:
 			return MoveCommand.from_fields(data)
+		GroupMoveCommand.TYPE:
+			return GroupMoveCommand.from_fields(data)
 		EndTurnCommand.TYPE:
 			return EndTurnCommand.from_fields(data)
 		RecruitCommand.TYPE:
