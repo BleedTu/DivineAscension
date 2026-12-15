@@ -1,0 +1,35 @@
+class_name WorldRules
+extends RefCounted
+## The rules that differ from world to world (data/worlds.json "rules"): income, healing and lair growth.
+## Every monthly step asks here for the world it is resolving, so each world keeps its own rules.
+
+
+## The def a world of the game was made from; null for hand-made maps in tests and tools.
+static func def_of(content: ContentDB, state: GameState, world: int) -> WorldDef:
+	if world < 0 or world >= state.worlds.size():
+		return null
+	return content.get_world(state.worlds[world].def_id)
+
+
+## What [param site] pays its owner each month, by resource, after its world's income rule.
+static func site_income(content: ContentDB, state: GameState, site: SiteState) -> Dictionary[String, int]:
+	var paid: Dictionary[String, int] = {}
+	var def: SiteDef = content.get_site(site.def_id)
+	if def == null:
+		return paid
+	var world: WorldDef = def_of(content, state, site.pos.world)
+	for resource_id: String in def.income:
+		paid[resource_id] = world.scale_income(resource_id, def.income[resource_id]) if world != null else def.income[resource_id]
+	return paid
+
+
+## Percent of maximum hit points units on [param world] regain each month.
+static func heal_percent(content: ContentDB, state: GameState, world: int) -> int:
+	var def: WorldDef = def_of(content, state, world)
+	return def.heal_percent if def != null and def.heal_percent >= 0 else content.heal_percent
+
+
+## Months of growth lairs on [param world] gain each month.
+static func lair_speed(content: ContentDB, state: GameState, world: int) -> int:
+	var def: WorldDef = def_of(content, state, world)
+	return def.lair_speed if def != null else 1

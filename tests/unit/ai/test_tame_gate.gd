@@ -1,25 +1,28 @@
 extends GutTest
-## The Phase 1 gate: one faction alone, played by the conquest bot, clears every guard and lair of a world.
-## Also a balance alarm: if content changes make a world untameable, this fails.
+## The Phase 1 gate, grown with Phase 2: one faction alone, played by the conquest bot, clears every guard and
+## lair of every world, crossing gates to reach them. Also a balance alarm: if content changes make a world
+## untameable, this fails.
 
 const SEEDS: Array[int] = [1, 3]
-const MAX_MONTHS: int = 80
+const MAX_MONTHS: int = 110
 
 
-func test_conquest_bot_tames_the_world_with_every_faction() -> void:
+func test_conquest_bot_tames_every_world_with_every_faction() -> void:
 	var db: ContentDB = TestFixtures.content()
 	for faction_id: String in db.faction_order:
 		for game_seed: int in SEEDS:
 			var setup: GameSetup = GameSetup.create(game_seed, db.world_order[0]).add_seat("Bot", faction_id, true)
 			var core: GameCore = GameCore.new_game(db, setup)
-			var tamed_events: int = 0
-			while core.state.turn < MAX_MONTHS and ConquestRules.wild_left(db, core.state, 0) > 0:
+			var tamed: Dictionary[int, int] = {}
+			while core.state.turn < MAX_MONTHS and ConquestRules.wild_left_everywhere(db, core.state) > 0:
 				for event: GameEvent in ConquestBot.play_turn(core, 0):
 					if event.type == GameEvent.WORLD_TAMED:
-						tamed_events += 1
-			assert_eq(ConquestRules.wild_left(db, core.state, 0), 0,
-				"%s seed %d: world not tamed in %d months" % [faction_id, game_seed, MAX_MONTHS])
-			assert_eq(tamed_events, 1, "%s seed %d: one WORLD_TAMED event" % [faction_id, game_seed])
+						var world: int = DictRead.get_int(event.data, "world")
+						tamed[world] = (tamed[world] if tamed.has(world) else 0) + 1
+			for world: int in core.state.worlds.size():
+				assert_eq(ConquestRules.wild_left(db, core.state, world), 0,
+					"%s seed %d: world %d not tamed in %d months" % [faction_id, game_seed, world, MAX_MONTHS])
+				assert_eq(tamed[world] if tamed.has(world) else 0, 1, "%s seed %d: one WORLD_TAMED event for world %d" % [faction_id, game_seed, world])
 
 
 func test_the_bot_plays_a_legal_replayable_game() -> void:

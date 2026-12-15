@@ -21,6 +21,10 @@ var terrain: Dictionary[String, TerrainDef] = {}
 var terrain_order: PackedStringArray = PackedStringArray()
 var worlds: Dictionary[String, WorldDef] = {}
 var world_order: PackedStringArray = PackedStringArray()
+## Gate pairs joining worlds, in file order.
+var gate_links: Array[GateLinkDef] = []
+## Action points to step through a gate.
+var gate_cost: int = 2
 var units: Dictionary[String, UnitDef] = {}
 var factions: Dictionary[String, FactionDef] = {}
 var faction_order: PackedStringArray = PackedStringArray()
@@ -45,6 +49,24 @@ var heal_percent: int = 10
 var calendar: Array[Month] = []
 
 
+## The worlds a game starting on [param start_world] is played on: that world first, then every world joined
+## to it through gates (directly or through other worlds), in the order of data/worlds.json.
+func worlds_linked_from(start_world: String) -> PackedStringArray:
+	var found: PackedStringArray = PackedStringArray([start_world])
+	var grew: bool = true
+	while grew:
+		grew = false
+		for world_id: String in world_order:
+			if found.has(world_id):
+				continue
+			for link: GateLinkDef in gate_links:
+				if link.worlds.has(world_id) and (found.has(link.worlds[0]) or found.has(link.worlds[1])):
+					found.append(world_id)
+					grew = true
+					break
+	return found
+
+
 ## Loads every content file from [param dir]. Check [member errors] before using the result.
 static func load_from_dir(dir: String = DEFAULT_DIR) -> ContentDB:
 	var db: ContentDB = ContentDB.new()
@@ -56,6 +78,8 @@ static func load_from_dir(dir: String = DEFAULT_DIR) -> ContentDB:
 		var def: WorldDef = WorldDef.from_dict(entry, db.errors)
 		db._add(db.worlds, def.id, def, "world")
 		db.world_order.append(def.id)
+	for entry: Dictionary in db._read_list(dir, "worlds.json", "gates"):
+		db.gate_links.append(GateLinkDef.from_dict(entry, db.errors))
 	for entry: Dictionary in db._read_list(dir, "units.json", "units"):
 		var def: UnitDef = UnitDef.from_dict(entry, db.errors)
 		db._add(db.units, def.id, def, "unit")
@@ -166,6 +190,7 @@ func _read_rules(dir: String) -> void:
 		return
 	var data: Dictionary = parsed
 	diagonal_movement = DictRead.get_bool(data, "diagonal_movement", true)
+	gate_cost = clampi(DictRead.get_int(data, "gate_cost", 2), 1, 100)
 	var combat: Dictionary = DictRead.get_dict(data, "combat")
 	max_rounds = maxi(DictRead.get_int(combat, "max_rounds", 60), 1)
 	field_height = clampi(DictRead.get_int(combat, "field_height", 20), 4, 100)
@@ -199,6 +224,17 @@ func _check_references() -> void:
 		for site_id: String in world.referenced_sites():
 			if not sites.has(site_id):
 				errors.append("world '%s' names unknown site '%s'" % [world.id, site_id])
+	for link: GateLinkDef in gate_links:
+		if not sites.has(link.site):
+			errors.append("gate names unknown site '%s'" % link.site)
+		for world_id: String in link.worlds:
+			if not worlds.has(world_id):
+				errors.append("gate '%s' names unknown world '%s'" % [link.site, world_id])
+		for world_id: String in link.guards:
+			if not link.worlds.has(world_id):
+				errors.append("gate '%s' guards world '%s' it does not join" % [link.site, world_id])
+			if not groups.has(link.guards[world_id]):
+				errors.append("gate '%s' names unknown group '%s'" % [link.site, link.guards[world_id]])
 	for site: SiteDef in sites.values():
 		if not site.guard.is_empty() and not groups.has(site.guard):
 			errors.append("site '%s' names unknown group '%s'" % [site.id, site.guard])

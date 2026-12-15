@@ -12,13 +12,13 @@ func _army_of(player_id: int) -> ArmyState:
 	return core.state.armies_of(player_id)[0]
 
 
-## A reachable tile and its cost for [param army], the farthest in sorted order (repeatable).
+## A reachable tile of [param army]'s world, the farthest in sorted order (repeatable).
 func _some_target(army: ArmyState) -> Vector2i:
 	var reach: Pathfinder.Reach = core.reach_of(army.id)
 	var cells: Array[Vector2i] = []
-	for cell: Vector2i in reach.costs:
-		if reach.can_reach(cell):
-			cells.append(cell)
+	for place: Vector3i in reach.costs:
+		if reach.can_reach(place) and place.z == army.pos.world:
+			cells.append(Vector2i(place.x, place.y))
 	cells.sort()
 	return cells[cells.size() - 1]
 
@@ -34,7 +34,7 @@ func test_new_game_gives_each_player_an_army() -> void:
 func test_move_spends_action_points() -> void:
 	var army: ArmyState = _army_of(0)
 	var target: Vector2i = _some_target(army)
-	var cost: int = core.reach_of(army.id).cost_to(target)
+	var cost: int = core.reach_of(army.id).cost_to(Vector3i(target.x, target.y, 0))
 	var before: int = army.ap
 	var result: CommandResult = core.submit(MoveCommand.create(0, army.id, WorldPos.at(0, target)))
 	assert_true(result.ok, result.reason)
@@ -69,7 +69,7 @@ func test_enemy_tile_is_blocked() -> void:
 	var army: ArmyState = _army_of(0)
 	var enemy: ArmyState = _army_of(1)
 	enemy.pos = WorldPos.at(0, army.pos.cell + Vector2i(1, 0))
-	assert_false(core.reach_of(army.id).can_reach(enemy.pos.cell))
+	assert_false(core.reach_of(army.id).can_reach(Pathfinder.node(enemy.pos)))
 
 
 func test_end_turn_passes_to_next_player_then_new_month() -> void:

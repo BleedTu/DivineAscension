@@ -23,6 +23,7 @@ static func spawn_group(content: ContentDB, state: GameState, group_id: String, 
 
 
 ## Each lair grows its guard by one unit every [member SiteDef.grow_every] months, up to its maximum.
+## Lairs on a world with a faster [member WorldDef.lair_speed] age that many months each month.
 ## A lair with no guard left raises a new one.
 static func grow_lairs(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
@@ -31,10 +32,10 @@ static func grow_lairs(content: ContentDB, state: GameState) -> Array[GameEvent]
 		var def: SiteDef = content.get_site(site.def_id)
 		if def == null or not def.is_lair:
 			continue
-		site.lair_age += 1
+		site.lair_age += WorldRules.lair_speed(content, state, site.pos.world)
 		if site.lair_age < def.grow_every:
 			continue
-		site.lair_age = 0
+		site.lair_age -= def.grow_every
 		var guard: ArmyState = null
 		for army: ArmyState in state.armies_at(site.pos):
 			if army.owner == GameState.NEUTRAL:

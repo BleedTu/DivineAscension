@@ -27,12 +27,20 @@ static func new_game(game_content: ContentDB, game_setup: GameSetup) -> GameCore
 	return core
 
 
+## Makes the starting world and every world joined to it by gates (see [method ContentDB.worlds_linked_from]),
+## the gates between them, the players on the starting world, and every world's sites with their guards.
 static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> GameState:
 	var initial: GameState = GameState.new()
 	initial.rng = GameRng.from_seed(game_setup.game_seed)
+	var world_ids: PackedStringArray = game_content.worlds_linked_from(game_setup.world_id)
+	var results: Array[WorldGenerator.Result] = []
+	for world_index: int in world_ids.size():
+		var def: WorldDef = game_content.get_world(world_ids[world_index])
+		var starts: int = game_setup.seats.size() if world_index == 0 else 0
+		results.append(WorldGenerator.generate(game_content, def, initial.rng, starts))
+		initial.worlds.append(results[world_index].map)
 	var world_def: WorldDef = game_content.get_world(game_setup.world_id)
-	var generated: WorldGenerator.Result = WorldGenerator.generate(game_content, world_def, initial.rng, game_setup.seats.size())
-	initial.worlds.append(generated.map)
+	var generated: WorldGenerator.Result = results[0]
 	for seat_index: int in game_setup.seats.size():
 		var seat: GameSetup.Seat = game_setup.seats[seat_index]
 		var faction: FactionDef = game_content.get_faction(seat.faction_id)
@@ -60,13 +68,41 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 				army.units.append(UnitState.create(initial.new_id(), game_content.get_unit(unit_id)))
 		army.ap = army.max_ap(game_content)
 		initial.armies[army.id] = army
-	for placement: WorldGenerator.Placement in generated.placements:
-		var def: SiteDef = game_content.get_site(placement.site)
-		var site: SiteState = SiteState.create(initial.new_id(), def, WorldPos.at(0, placement.cell))
-		initial.sites[site.id] = site
-		if not def.guard.is_empty():
-			Independents.spawn_group(game_content, initial, def.guard, site.pos)
+	for world_index: int in results.size():
+		for placement: WorldGenerator.Placement in results[world_index].placements:
+			var def: SiteDef = game_content.get_site(placement.site)
+			var site: SiteState = SiteState.create(initial.new_id(), def, WorldPos.at(world_index, placement.cell))
+			initial.sites[site.id] = site
+			if not def.guard.is_empty():
+				Independents.spawn_group(game_content, initial, def.guard, site.pos)
+	_make_gates(game_content, initial, world_ids, results)
 	return initial
+
+
+## Places each gate link's pairs between the worlds of this game, each end guarded as its link says.
+static func _make_gates(game_content: ContentDB, initial: GameState, world_ids: PackedStringArray,
+		results: Array[WorldGenerator.Result]) -> void:
+	for link: GateLinkDef in game_content.gate_links:
+		var ends: Array[int] = [world_ids.find(link.worlds[0]), world_ids.find(link.worlds[1])]
+		if ends.has(-1):
+			continue
+		var site_def: SiteDef = game_content.get_site(link.site)
+		for _pair: int in link.count:
+			var cells: Array[Vector2i] = []
+			for world_index: int in ends:
+				cells.append(WorldGenerator.place_gate(results[world_index], game_content.get_world(world_ids[world_index]),
+					link.spacing, link.min_start_distance, initial.rng))
+			if cells.has(Vector2i(-1, -1)):
+				break
+			var a: SiteState = SiteState.create(initial.new_id(), site_def, WorldPos.at(ends[0], cells[0]))
+			var b: SiteState = SiteState.create(initial.new_id(), site_def, WorldPos.at(ends[1], cells[1]))
+			a.link = b.pos.duplicate_pos()
+			b.link = a.pos.duplicate_pos()
+			for site: SiteState in [a, b]:
+				initial.sites[site.id] = site
+				var guard: String = link.guard_on(world_ids[site.pos.world])
+				if not guard.is_empty():
+					Independents.spawn_group(game_content, initial, guard, site.pos)
 
 
 ## Checks [param command] against the rules and, when allowed, applies it and logs it.

@@ -1,7 +1,8 @@
 class_name ConquestBot
 extends RefCounted
 ## A simple AI that expands: it recruits at its citadels and sends armies after the most worthwhile target
-## they can beat: free sites first, then guarded sites and lairs. Weak armies wait at home for recruits.
+## they can beat, on any world it can reach through gates: free sites first, then guarded sites, lairs and the
+## guards of gates. Weak armies wait at home for recruits.
 ##
 ## Responsible for: playing a whole turn for one player through ordinary commands (no special access).
 ## It is the Phase 1 rival and drives the "tame one world" gate test. The full AI arrives in Phase 3.
@@ -109,40 +110,38 @@ static func _move_army(core: GameCore, player_id: int, army: ArmyState, attack_p
 	if army.ap <= 0:
 		return []
 	var state: GameState = core.state
-	var map: WorldMap = state.worlds[army.pos.world]
-	var blocked: Dictionary[Vector2i, bool] = {}
-	for other_id: int in state.army_ids_sorted():
-		var other: ArmyState = state.armies[other_id]
-		if other.owner != player_id and other.pos.world == army.pos.world:
-			blocked[other.pos.cell] = true
-	var far: Pathfinder.Reach = Pathfinder.reachable(core.content, map, army.pos.world, army.pos.cell, WHOLE_MAP, blocked)
-	var target: Vector2i = _pick_target(core, player_id, army, far, attack_players)
-	if target == army.pos.cell:
+	var here: Vector3i = Pathfinder.node(army.pos)
+	var far: Pathfinder.Reach = Pathfinder.reachable(MovementRules.graph_of(core.content, state), here, WHOLE_MAP,
+		MovementRules.blocked_for(state, player_id))
+	var target: Vector3i = _pick_target(core, player_id, army, far, attack_players)
+	if target == here:
 		return []
 	var near: Pathfinder.Reach = core.reach_of(army.id)
-	var goal: Vector2i = target
+	var goal: Vector3i = target
 	if not near.can_reach(target) and not near.can_attack(target):
-		# Walk as far along the long path as this month allows.
-		goal = army.pos.cell
-		for cell: Vector2i in far.path_to(target):
-			if near.can_reach(cell):
-				goal = cell
+		# Walk as far along the long path as this month allows (through gates too).
+		goal = here
+		for step: Vector3i in far.path_to(target):
+			if near.can_reach(step):
+				goal = step
 			else:
 				break
-	if goal == army.pos.cell:
+	if goal == here:
 		return []
-	return core.submit(MoveCommand.create(player_id, army.id, WorldPos.at(army.pos.world, goal))).events
+	return core.submit(MoveCommand.create(player_id, army.id, Pathfinder.pos_of(goal))).events
 
 
-## The best tile to head for: the most valuable beatable target per tile of distance, or home to regroup.
-static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: Pathfinder.Reach, attack_players: bool) -> Vector2i:
+## The best place to head for, on any world: the most valuable beatable target per action point of distance,
+## or home to regroup.
+static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: Pathfinder.Reach, attack_players: bool) -> Vector3i:
 	var state: GameState = core.state
 	var power: float = army_power(core.content, army)
-	var best: Vector2i = army.pos.cell
+	var here: Vector3i = Pathfinder.node(army.pos)
+	var best: Vector3i = here
 	var best_score: float = 0.0
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
-		if site.pos.world != army.pos.world or site.owner == player_id:
+		if site.owner == player_id:
 			continue
 		var defenders: Array[ArmyState] = ConquestRules.hostile_armies_at(state, site.pos, player_id)
 		var guard_power: float = 0.0
@@ -156,14 +155,17 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 			continue
 		if guard_power * SAFETY > power:
 			continue
-		var distance: int = far.cost_to(site.pos.cell)
+		var value: float = _site_value(core.content, state, site)
+		if value <= 0.0 and defenders.is_empty():
+			continue
+		var distance: int = far.cost_to(Pathfinder.node(site.pos))
 		if distance < 0:
 			continue
-		var score: float = (_site_value(core.content, site) + 5.0) / (1.0 + distance) / (1.0 + guard_power / 200.0)
+		var score: float = (value + 5.0) / (1.0 + distance) / (1.0 + guard_power / 200.0)
 		if score > best_score:
 			best_score = score
-			best = site.pos.cell
-	return _home(core, player_id, army, far) if best == army.pos.cell else best
+			best = Pathfinder.node(site.pos)
+	return _home(core, player_id, army, far) if best == here else best
 
 
 ## How many armies the bot wants with the sites it holds now.
@@ -171,30 +173,34 @@ static func wanted_armies(state: GameState, player_id: int) -> int:
 	return mini(BASE_ARMIES + floori(float(state.sites_of(player_id).size()) / SITES_PER_ARMY), MAX_ARMIES)
 
 
-static func _site_value(content: ContentDB, site: SiteState) -> float:
+## What taking [param site] is worth: its income (after its world's rules) and any bounty.
+static func _site_value(content: ContentDB, state: GameState, site: SiteState) -> float:
 	var def: SiteDef = content.get_site(site.def_id)
 	if def == null:
 		return 0.0
 	var value: float = 0.0
-	for resource_id: String in def.income:
-		value += def.income[resource_id] * 3.0
+	var paid: Dictionary[String, int] = WorldRules.site_income(content, state, site)
+	for resource_id: String in paid:
+		value += paid[resource_id] * 3.0
 	for resource_id: String in def.bounty:
 		value += def.bounty[resource_id]
 	return value
 
 
-## The nearest own recruiting site, where reinforcements arrive; the army's own tile when none is reachable.
-static func _home(core: GameCore, player_id: int, army: ArmyState, far: Pathfinder.Reach) -> Vector2i:
-	var best: Vector2i = army.pos.cell
+## The nearest own recruiting site, where reinforcements arrive; the army's own place when none is reachable.
+static func _home(core: GameCore, player_id: int, army: ArmyState, far: Pathfinder.Reach) -> Vector3i:
+	var here: Vector3i = Pathfinder.node(army.pos)
+	var best: Vector3i = here
 	var best_distance: int = -1
 	for site: SiteState in core.state.sites_of(player_id):
 		var def: SiteDef = core.content.get_site(site.def_id)
-		if def == null or not def.recruit or site.pos.world != army.pos.world:
+		if def == null or not def.recruit:
 			continue
-		if site.pos.cell == army.pos.cell:
-			return army.pos.cell
-		var distance: int = far.cost_to(site.pos.cell)
+		var at: Vector3i = Pathfinder.node(site.pos)
+		if at == here:
+			return here
+		var distance: int = far.cost_to(at)
 		if distance >= 0 and (best_distance < 0 or distance < best_distance):
 			best_distance = distance
-			best = site.pos.cell
+			best = at
 	return best

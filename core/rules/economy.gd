@@ -1,17 +1,16 @@
 class_name Economy
 extends RefCounted
-## Income from sites, healing, and paying for things.
+## Income from sites, healing, and paying for things. Income and healing follow each world's rules
+## ([WorldRules]).
 
 
 ## What [param player_id] earns per month from the sites they hold, by resource id.
 static func income_of(content: ContentDB, state: GameState, player_id: int) -> Dictionary[String, int]:
 	var total: Dictionary[String, int] = {}
 	for site: SiteState in state.sites_of(player_id):
-		var def: SiteDef = content.get_site(site.def_id)
-		if def == null:
-			continue
-		for resource_id: String in def.income:
-			total[resource_id] = (total[resource_id] if total.has(resource_id) else 0) + def.income[resource_id]
+		var paid: Dictionary[String, int] = WorldRules.site_income(content, state, site)
+		for resource_id: String in paid:
+			total[resource_id] = (total[resource_id] if total.has(resource_id) else 0) + paid[resource_id]
 	return total
 
 
@@ -26,13 +25,17 @@ static func collect_income(content: ContentDB, state: GameState) -> Array[GameEv
 	return events
 
 
-## Every wounded unit regains [member ContentDB.heal_percent] of its maximum hit points (at least 1).
+## Every wounded unit regains its world's healing share of its maximum hit points (at least 1, none at 0%).
 static func heal_units(content: ContentDB, state: GameState) -> void:
 	for army_id: int in state.army_ids_sorted():
-		for unit: UnitState in state.armies[army_id].units:
+		var army: ArmyState = state.armies[army_id]
+		var percent: int = WorldRules.heal_percent(content, state, army.pos.world)
+		if percent <= 0:
+			continue
+		for unit: UnitState in army.units:
 			var def: UnitDef = content.get_unit(unit.def_id)
 			if def != null and unit.hp < def.hp:
-				unit.hp = mini(def.hp, unit.hp + maxi(ceili(def.hp * content.heal_percent / 100.0), 1))
+				unit.hp = mini(def.hp, unit.hp + maxi(ceili(def.hp * percent / 100.0), 1))
 
 
 static func can_afford(player: PlayerState, cost: Dictionary[String, int]) -> bool:

@@ -1,8 +1,9 @@
 class_name MoveCommand
 extends Command
-## Moves an army along the cheapest path to a tile on its world, if it has the action points.
-## When the target holds hostile armies, the army moves next to it and attacks (see [ConquestRules]).
-## Entering a site takes it.
+## Moves an army along the cheapest path to a tile, if it has the action points. The path may pass through
+## gates to other worlds. When the target holds hostile armies, the army moves next to it (or to the other end
+## of its gate) and attacks (see [ConquestRules]). Entering a site takes it. Clearing the last wild guard or
+## lair of a world tames it.
 
 const TYPE: String = "move"
 
@@ -28,18 +29,19 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused("That army no longer exists.")
 	if army.owner != player:
 		return CommandResult.refused("That army is not yours.")
-	if target.world != army.pos.world:
-		return CommandResult.refused("Armies can only reach other worlds through gates.")
 	if target.world < 0 or target.world >= state.worlds.size():
 		return CommandResult.refused("No such world.")
 	var map: WorldMap = state.worlds[target.world]
 	if not map.in_bounds(target.cell):
 		return CommandResult.refused("That tile is off the map.")
 	var reach: Pathfinder.Reach = MovementRules.reach_of(content, state, army)
-	if not reach.can_reach(target.cell) and not reach.can_attack(target.cell):
+	var goal: Vector3i = Pathfinder.node(target)
+	if not reach.can_reach(goal) and not reach.can_attack(goal):
 		var terrain: TerrainDef = content.get_terrain(map.terrain_at(target.cell))
 		if terrain != null and not terrain.passable:
 			return CommandResult.refused("%s cannot be entered." % terrain.name)
+		if target.world != army.pos.world and not reach.costs.has(goal):
+			return CommandResult.refused("No gate leads there within this month's movement.")
 		return CommandResult.refused("Not enough movement points to get there this month.")
 	return CommandResult.accepted()
 
@@ -47,24 +49,30 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var army: ArmyState = state.get_army(army_id)
 	var reach: Pathfinder.Reach = MovementRules.reach_of(content, state, army)
-	var attacking: bool = reach.can_attack(target.cell)
-	var path: Array[Vector2i] = reach.path_to(target.cell)
+	var goal: Vector3i = Pathfinder.node(target)
+	var attacking: bool = reach.can_attack(goal)
+	var path: Array[Vector3i] = reach.path_to(goal)
+	var wild_before: int = ConquestRules.wild_left(content, state, target.world)
 	var events: Array[GameEvent] = []
-	army.ap -= reach.cost_to(target.cell)
-	var stop: Vector2i = reach.attack_from[target.cell] if attacking else target.cell
-	if stop != army.pos.cell:
+	army.ap -= reach.cost_to(goal)
+	var stop: Vector3i = reach.attack_from[goal] if attacking else goal
+	if stop != Pathfinder.node(army.pos):
 		var from: WorldPos = army.pos.duplicate_pos()
-		army.pos = WorldPos.at(target.world, stop)
+		army.pos = Pathfinder.pos_of(stop)
 		var walked: Array[Array] = []
-		for cell: Vector2i in path:
-			if attacking and cell == target.cell:
+		for step: Vector3i in path:
+			if attacking and step == goal:
 				break
-			walked.append([cell.x, cell.y])
+			walked.append([step.x, step.y, step.z])
 		events.append(GameEvent.make(GameEvent.ARMY_MOVED, {"army": army_id, "from": from.to_dict(), "to": army.pos.to_dict(), "path": walked}))
+		if from.world != army.pos.world:
+			events.append(ConquestRules.gate_crossed(army, from.world))
 	if attacking:
 		events.append_array(ConquestRules.attack(content, state, army, target))
 	else:
 		events.append_array(ConquestRules.enter(content, state, army))
+	if wild_before > 0 and ConquestRules.wild_left(content, state, target.world) == 0:
+		events.append(GameEvent.make(GameEvent.WORLD_TAMED, {"world": target.world, "player": player}))
 	return events
 
 

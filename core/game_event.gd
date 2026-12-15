@@ -15,6 +15,8 @@ const ARMY_DESTROYED: String = "army_destroyed"
 const INCOME: String = "income"
 const RECRUITED: String = "recruited"
 const WORLD_TAMED: String = "world_tamed"
+## An army stepped through a gate: army, owner, from (world index), to (world index).
+const GATE_CROSSED: String = "gate_crossed"
 
 var type: String = ""
 var data: Dictionary = {}

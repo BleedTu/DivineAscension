@@ -1,6 +1,7 @@
 class_name WorldDef
 extends RefCounted
-## One world (map layer) from data/worlds.json, with the settings its generator uses.
+## One world (map layer) from data/worlds.json, with the settings its generator uses and the rules that
+## differ on it.
 
 ## A band of the noise range (0..1) that becomes one terrain. Bands are checked in order; the first whose
 ## [member upper] is above the value wins.
@@ -36,6 +37,12 @@ var site_spacing: int = 2
 var site_rules: Array[SiteRule] = []
 ## The largest connected passable area must cover at least this share of the map, or the map is rerolled.
 var min_land_share: float = 0.35
+## What sites on this world pay, in percent of their normal income, by resource (missing = 100).
+var income_percent: Dictionary[String, int] = {}
+## Monthly healing on this world in percent of maximum hit points; -1 uses the general rule.
+var heal_percent: int = -1
+## Months of growth lairs on this world gain each month.
+var lair_speed: int = 1
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
@@ -59,6 +66,12 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 		rule.count = DictRead.get_int(entry, "count")
 		rule.terrain = DictRead.get_string_array(entry, "terrain")
 		def.site_rules.append(rule)
+	var rules: Dictionary = DictRead.get_dict(data, "rules")
+	var income: Dictionary = DictRead.get_dict(rules, "income_percent")
+	for key: Variant in income.keys():
+		def.income_percent[str(key)] = maxi(DictRead.get_int(income, str(key), 100), 0)
+	def.heal_percent = clampi(DictRead.get_int(rules, "heal_percent", -1), -1, 100)
+	def.lair_speed = maxi(DictRead.get_int(rules, "lair_speed", 1), 0)
 	if def.id.is_empty():
 		errors.append("world entry without an id")
 	if def.width < 8 or def.height < 8:
@@ -66,6 +79,13 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 	if def.elevation_bands.is_empty():
 		errors.append("world '%s': no elevation_bands" % def.id)
 	return def
+
+
+## [param amount] of [param resource_id] after this world's income rule.
+func scale_income(resource_id: String, amount: int) -> int:
+	if not income_percent.has(resource_id):
+		return amount
+	return floori(amount * income_percent[resource_id] / 100.0)
 
 
 ## Every site id this world places, for reference checks.

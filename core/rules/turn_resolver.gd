@@ -3,7 +3,8 @@ extends RefCounted
 ## The turn order: players act one after another; after the last one, the month is resolved for every world.
 ##
 ## Responsible for: passing the turn on and running the end-of-month steps in a fixed order: income, healing,
-## lair growth, then fresh action points. Every step covers ALL worlds, including ones no player is looking at.
+## lair growth, then fresh action points. Every step covers ALL worlds, including ones no player is looking at,
+## and applies each world's own rules there ([WorldRules]).
 
 
 static func end_player_turn(content: ContentDB, state: GameState) -> Array[GameEvent]:

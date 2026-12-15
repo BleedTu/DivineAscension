@@ -4,7 +4,7 @@ A 2D turn-based fantasy strategy game. The Creator God has vanished, and every f
 
 - Research and roadmap: [Core systems research & engine feasibility](https://claude.ai/artifact/GFYwNhh9mgfCx5Q4LEPJUc)
 - Engine: Godot 4.7 (Compatibility renderer), typed GDScript
-- Current phase: **Phase 1 · Core loop** (gate: tame one world). Phase 0 (save, load, replay) is done.
+- Current phase: **Phase 2 · Many worlds** (gate: armies cross worlds). Phase 0 (save, load, replay) and Phase 1 (core loop, battlefields) are done.
 
 ## Running
 
@@ -15,12 +15,13 @@ GODOT=/c/Users/Anwender/Desktop/Godot_v4.7.2-stable_win64.exe
 "$GODOT" --path .                       # play
 "$GODOT" --path . -- --seed=4242        # play a specific map
 "$GODOT" --path . -- --seed=4242 --demo-battle   # bot plays until the first battle, then shows its replay
-"$GODOT" --headless --path . -s res://tools/tame_sim.gd -- --seeds=5 --months=80   # balance: months for the bot to tame a world
+"$GODOT" --path . -- --seed=4242 --world=2       # start looking at the second world
+"$GODOT" --headless --path . -s res://tools/tame_sim.gd -- --seeds=5 --months=120   # balance: months for the bot to tame every world
 GODOT=$GODOT tools/run_tests.sh         # all tests, headless
 GODOT=$GODOT tools/lint.sh              # fail on any GDScript warning
 ```
 
-Controls: left click selects an army, moves it to a highlighted tile, or attacks a tile outlined in red (the path turns red and shows crossed swords); clicking your own citadel opens its recruit panel; right click deselects; Tab picks the next army; Enter ends the turn; in a battle replay Space skips, Esc closes and holding Tab shows the ground; WASD, arrow keys or middle-drag pan; mouse wheel zooms; F5 saves; F9 loads.
+Controls: left click selects an army, moves it to a highlighted tile, or attacks a tile outlined in red (the path turns red and shows crossed swords); clicking your own citadel opens its recruit panel; right click deselects; Tab picks the next army (and shows its world); PageUp / PageDown or the arrows in the world panel switch worlds; Enter ends the turn; in a battle replay Space skips, Esc closes and holding Tab shows the ground; WASD, arrow keys or middle-drag pan; mouse wheel zooms; F5 saves; F9 loads.
 
 ## Architecture: own core + Godot
 
@@ -48,7 +49,13 @@ The rules that hold it together (`tests/unit/test_architecture.gd` checks the fi
 
 ### Multiple worlds
 
-Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds one `WorldMap` per world, and the turn resolver processes all of them each month. Phase 0 generates one world; gates between worlds arrive in Phase 2.
+Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds one `WorldMap` per world, and the turn resolver processes all of them each month.
+
+- **Which worlds:** a game starts on the first world in `data/worlds.json` and is also played on every world joined to it by gates. Today that is the Mortal Realm and the Underworld (both placeholders).
+- **Gates** (`gates` in `data/worlds.json`): pairs of gate sites, one end on each world, placed away from the starts and from each other. A gate end can have its own guard; the Underworld ends start guarded. Gates cannot be captured.
+- **Moving between worlds:** the pathfinder (`core/rules/pathfinder.gd`) searches every world at once. A place is a `Vector3i(x, y, world)`, and each gate is an extra step to its other end costing `gate_cost` (`data/rules.json`). A hostile army on the far end blocks the gate, and can be attacked from the near end: the battle is fought on the far side's terrain.
+- **Per-world rules** (`rules` on a world): `income_percent` scales what its sites pay, `heal_percent` replaces the monthly healing, and `lair_speed` makes lairs grow faster. `core/rules/world_rules.gd` answers for each world, and the month applies them to every world, shown or not. The Underworld pays less gold and more iron, heals slower, and its lairs grow faster.
+- **On screen:** the map shows one world at a time. With an army selected, switching world lights up the tiles it can reach there through a gate, and the path shows where it comes out. A gate shows a ring and the number of the world it leads to; hovering it names the tile at its other end.
 
 ## The core loop (Phase 1)
 
@@ -58,7 +65,7 @@ Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds on
 - **Battles** are fought on their own battlefield (`core/rules/battlefield.gd`), a grid about 28 × 20 squares built from the overworld tile. The tile's terrain scatters obstacles (trees in forests, rocks in mountains, reeds in swamps). The site adds its layout: houses in villages, a palisade with a gate around towns, stone walls with an iron gate around citadels. Big armies widen the field.
 - **Deployment and fighting** (`core/rules/battle.gd`): the attacker deploys on the left, the defender on the right, each unit in its rank (back, mid, front). Each round units step toward the nearest enemy, the attacker first. They strike adjacent enemies, or shoot the nearest one in range (half damage past half range, harder to hit in cover). They break obstacles in their way. Defenders never break their own walls, so attackers must break in. Sides that lose half their units start to flee toward their own edge, except fearless units (morale 99). The defender holds after 60 rounds. A player army whose commander dies scatters.
 - **Battle replay** (`game/battle/battle_replay.gd`) only plays the log back, so it can never disagree with the result. It draws the field, then each round's moves and strikes; hold Tab to see the ground.
-- **Taming a world:** when no independent guards or lairs are left on a world, the player gets a `world_tamed` event. `tests/unit/ai/test_tame_gate.gd` checks that the bot can do this with every faction.
+- **Taming a world:** when no independent guards or lairs are left on a world, the player gets a `world_tamed` event for that world. `tests/unit/ai/test_tame_gate.gd` checks that the bot tames every world with every faction, crossing gates to do it; `tests/unit/core/test_worlds.gd` holds the Phase 2 gate (route through a gate and fight on the far side).
 
 ## Adding content
 
@@ -66,6 +73,7 @@ Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds on
 - **A faction:** add it to `data/factions.json`, naming its commander and starting troops.
 - **Terrain:** add it to `data/terrain.json` and use it in a world's bands in `data/worlds.json`.
 - **A site:** add it to `data/sites.json`, then list it in a world's `sites` in `data/worlds.json` with a count and allowed terrain.
+- **A world:** add it to `worlds` in `data/worlds.json` with its generator bands, sites and `rules`, then join it to an existing world with an entry in `gates` (site, the two worlds, count, guards).
 - **Battlefield obstacles and site layouts:** add objects and layouts to `data/battlefield.json`. A terrain lists its obstacles in its `battle` entry (`data/terrain.json`); a site names its layout with `battle_layout` (`data/sites.json`).
 - **An independent group:** add it to `data/independents.json` (units with count ranges) and name it as a site's `guard`.
 - **Unit stats used in battle:** rank (front/mid/back), battle_move (squares a round), attack, defense, strength, armor, morale, weapons (damage range, ranged or not, range in squares), cost and recruit_count.

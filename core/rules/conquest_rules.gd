@@ -8,6 +8,7 @@ extends RefCounted
 ## - A beaten attacker keeps its survivors (routed ones included) on the tile it attacked from.
 ## - A player army whose commander died scatters, win or lose. Neutral armies need no commander.
 ## - Capturing a lair clears it: its owner-to-be gets the bounty and the lair becomes its cleared site.
+## - Some sites (gates) cannot be held: entering them takes nothing.
 
 
 ## Fights the armies at [param target] with [param army] (already standing next to it). Returns the events;
@@ -34,7 +35,9 @@ static func attack(content: ContentDB, state: GameState, army: ArmyState, target
 	if report.winner == Battle.ATTACKER:
 		var from: WorldPos = army.pos.duplicate_pos()
 		army.pos = target.duplicate_pos()
-		events.append(GameEvent.make(GameEvent.ARMY_MOVED, {"army": army.id, "from": from.to_dict(), "to": target.to_dict(), "path": [[target.cell.x, target.cell.y]]}))
+		events.append(GameEvent.make(GameEvent.ARMY_MOVED, {"army": army.id, "from": from.to_dict(), "to": target.to_dict(), "path": [[target.cell.x, target.cell.y, target.world]]}))
+		if from.world != target.world:
+			events.append(gate_crossed(army, from.world))
 		events.append_array(enter(content, state, army))
 	return events
 
@@ -48,6 +51,8 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	if site == null or site.owner == army.owner:
 		return events
 	var def: SiteDef = content.get_site(site.def_id)
+	if def != null and not def.capturable:
+		return events
 	var previous: int = site.owner
 	if def != null and def.is_lair:
 		var player: PlayerState = state.players[army.owner]
@@ -60,9 +65,12 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 		site.lair_age = 0
 	site.owner = army.owner
 	events.append(GameEvent.make(GameEvent.SITE_CAPTURED, {"site": site.id, "player": army.owner, "from": previous}))
-	if wild_left(content, state, army.pos.world) == 0 and _was_wild(previous, def):
-		events.append(GameEvent.make(GameEvent.WORLD_TAMED, {"world": army.pos.world, "player": army.owner}))
 	return events
+
+
+## The event for [param army] having come through a gate from world [param from_world].
+static func gate_crossed(army: ArmyState, from_world: int) -> GameEvent:
+	return GameEvent.make(GameEvent.GATE_CROSSED, {"army": army.id, "owner": army.owner, "from": from_world, "to": army.pos.world})
 
 
 ## Armies on [param pos] that are hostile to [param owner] (everyone not owned by them, neutrals included).
@@ -72,6 +80,14 @@ static func hostile_armies_at(state: GameState, pos: WorldPos, owner: int) -> Ar
 		if army.owner != owner:
 			found.append(army)
 	return found
+
+
+## Wild things left on every world together.
+static func wild_left_everywhere(content: ContentDB, state: GameState) -> int:
+	var total: int = 0
+	for world: int in state.worlds.size():
+		total += wild_left(content, state, world)
+	return total
 
 
 ## Neutral armies plus lairs still standing on a world. Zero means the world is tamed.
@@ -87,10 +103,6 @@ static func wild_left(content: ContentDB, state: GameState, world: int) -> int:
 		if site.pos.world == world and def != null and def.is_lair:
 			total += 1
 	return total
-
-
-static func _was_wild(previous_owner: int, def: SiteDef) -> bool:
-	return previous_owner < 0 or (def != null and def.is_lair)
 
 
 static func _remove_dead(state: GameState, report: Battle.Report) -> void:
