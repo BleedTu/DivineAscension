@@ -5,7 +5,10 @@ extends Control
 ##
 ## The field is drawn in the overworld tile's terrain colour with its obstacles and walls. Each round plays in
 ## two beats: every unit steps to where the log says it moved, then every strike, shot and blow against an
-## obstacle of that round flashes at once with its damage. The dead are crossed out, fleeing units fade.
+## obstacle of that round flashes at once with its damage, and each unit that strikes shows its attack pose
+## (units/<id>_attack.png) if it has one. The dead are crossed out, fleeing units fade.
+## Sprites are drawn facing right; each side starts facing the other (attackers right, defenders left) and a
+## unit turns toward where it moves and whom it strikes.
 ## Space skips, Esc closes, holding Tab hides the units to show the ground. Queued battles play one after another.
 
 ## The last queued battle was closed.
@@ -22,7 +25,8 @@ const DEFEND_FLASH: Color = Color(0.5, 0.8, 1)
 var _queue: Array[Dictionary] = []
 ## The battle being shown (a [method Battle.Report.to_dict] plus pos and attacker).
 var _battle: Dictionary = {}
-## Per unit id: def, side, hp, max_hp, from, to (Vector2 squares), dead, routed, fled.
+## Per unit id: def, side, hp, max_hp, from, to (Vector2 squares), face (1 right, -1 left), striking, dead,
+## routed, fled.
 var _units: Dictionary[int, Dictionary] = {}
 ## Per object id: def, cell (Vector2), hp, max_hp, destroyed.
 var _objects: Dictionary[int, Dictionary] = {}
@@ -86,6 +90,7 @@ func _start_next() -> void:
 		_units[DictRead.get_int(unit_data, "uid")] = {"def": DictRead.get_string(unit_data, "def"), "size": footprint,
 			"side": DictRead.get_int(unit_data, "side"), "hp": DictRead.get_int(unit_data, "hp"),
 			"max_hp": DictRead.get_int(unit_data, "max_hp", 1), "from": start, "to": start,
+			"face": 1 if DictRead.get_int(unit_data, "side") == Battle.ATTACKER else -1, "striking": false,
 			"dead": false, "routed": false, "fled": false}
 	_rounds.clear()
 	for action: Dictionary in DictRead.get_dict_array(_battle, "actions"):
@@ -134,7 +139,7 @@ func _process(delta: float) -> void:
 ## Moves on: from a round's movement to its fighting, or from fighting to the next round's movement.
 func _next_beat() -> void:
 	_settle_moves()
-	_flashes.clear()
+	_end_strikes()
 	if _phase == "move":
 		_fight(_round)
 		_phase = "fight"
@@ -168,6 +173,22 @@ func _start_moves(round_number: int) -> void:
 			if not unit.is_empty():
 				unit["to"] = Vector2(DictRead.get_float(action, "x"), DictRead.get_float(action, "y")) \
 					+ Vector2.ONE * (DictRead.get_int(unit, "size", 1) - 1) * 0.5
+				_turn_toward(unit, unit["to"])
+
+
+## Turns [param unit] to face the square [param toward] (a Vector2), if it lies to one side.
+func _turn_toward(unit: Dictionary, toward: Variant) -> void:
+	var cell: Vector2 = toward
+	var here: Vector2 = unit["from"]
+	if absf(cell.x - here.x) > 0.01:
+		unit["face"] = 1 if cell.x > here.x else -1
+
+
+## Clears the flashes and attack poses of the beat just shown.
+func _end_strikes() -> void:
+	_flashes.clear()
+	for unit_id: int in _units:
+		_units[unit_id]["striking"] = false
 
 
 func _settle_moves() -> void:
@@ -193,6 +214,8 @@ func _fight(round_number: int) -> void:
 					target["hp"] = DictRead.get_int(target, "hp") - damage
 				if DictRead.get_bool(action, "killed"):
 					target["dead"] = true
+				actor["striking"] = true
+				_turn_toward(actor, target["to"])
 				_flashes.append({"from": actor["to"], "to": target["to"], "text": ("-%d" % damage) if hit else "miss",
 					"color": ATTACK_FLASH if DictRead.get_int(actor, "side") == Battle.ATTACKER else DEFEND_FLASH})
 			"break":
@@ -203,6 +226,8 @@ func _fight(round_number: int) -> void:
 				var object: Dictionary = _objects[object_id]
 				object["hp"] = DictRead.get_int(object, "hp") - DictRead.get_int(action, "damage")
 				object["destroyed"] = DictRead.get_bool(action, "destroyed")
+				breaker["striking"] = true
+				_turn_toward(breaker, object["cell"])
 				_flashes.append({"from": breaker["to"], "to": object["cell"], "text": "-%d" % DictRead.get_int(action, "damage"),
 					"color": Color(0.85, 0.75, 0.6)})
 			"rout":
@@ -224,7 +249,7 @@ func _skip() -> void:
 		_start_moves(_round)
 		_settle_moves()
 		_fight(_round)
-	_flashes.clear()
+	_end_strikes()
 	_show_result()
 	queue_redraw()
 
@@ -344,14 +369,19 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
 	var alpha: float = 0.4 if DictRead.get_bool(unit, "routed") else 1.0
 	var def: UnitDef = Game.content.get_unit(DictRead.get_string(unit, "def"))
 	var art: CanvasTexture = PlaceholderArt.smooth_texture("units", def.id) if def != null else null
+	var pose: CanvasTexture = PlaceholderArt.attack_texture(def.id) if def != null and DictRead.get_bool(unit, "striking") else null
+	if pose != null and art != null:
+		art = pose
 	if art != null:
 		# Stands on its block: a 64 px sprite is drawn 1.5 squares wide, a 128 px large being 3 squares wide.
 		var feet: Vector2 = pos + Vector2(0, span * 0.5)
 		draw_set_transform(feet - Vector2(0, span * 0.12), 0.0, Vector2(1.0, 0.4))
 		draw_circle(Vector2.ZERO, span * 0.4, Color(color, 0.7 * alpha))
-		draw_set_transform(Vector2.ZERO)
-		draw_texture_rect(art, PlaceholderArt.unit_rect(PlaceholderArt.size_of("units", def.id), feet, _cell * BATTLE_UNIT_SPRITE),
+		# Mirrored about the feet when the unit faces left.
+		draw_set_transform(feet, 0.0, Vector2(DictRead.get_int(unit, "face", 1), 1.0))
+		draw_texture_rect(art, PlaceholderArt.unit_rect(art.get_size(), Vector2.ZERO, _cell * BATTLE_UNIT_SPRITE),
 			false, Color(1, 1, 1, alpha))
+		draw_set_transform(Vector2.ZERO)
 	else:
 		draw_circle(pos, radius, Color(color, alpha))
 		draw_circle(pos, radius, Color(color.darkened(0.6), alpha), false, 1.0)

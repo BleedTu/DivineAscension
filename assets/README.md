@@ -34,6 +34,14 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
   scaled smoothly, so the art does not need to be pixel-exact at those sizes.
 - The same image is used on the map (for an army's commander) and on the battlefield. A coloured base under
   the feet shows whose unit it is, so the sprite itself needs no team colour.
+- **Draw every unit facing right.** On the battlefield each side starts facing the other (the defenders are
+  mirrored), and a unit turns toward where it moves and whom it strikes.
+- **Attack pose (optional):** `units/<unit id>_attack.png`, the same size as the standing sprite, with the feet
+  in the same place. The battle replay shows it while the unit strikes, then the standing sprite again. A
+  unit without one keeps standing.
+- Keep the feet line: the lowest solid pixel 2 px above the bottom edge (row 61 of 64), in both poses. A
+  sprite whose feet sit higher floats above its base.
+- Make the body fully opaque; keep partial transparency for soft edges only.
 
 ## Items
 
@@ -52,4 +60,5 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
   `site_28.png` and `battle_24.png`. Draw on a copy, remove the guide lines, save it under the content id.
   Rebuild them with `tools/make_art_templates.gd`.
 - `tools/content_report.gd` lists which content has art yet and flags any file of the wrong size, any file
-  that is not square, and any file whose name matches no content id (a typo).
+  that is not square, any file whose name matches no content id (a typo), and any attack pose without a
+  standing sprite or of a different size.

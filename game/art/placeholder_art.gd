@@ -10,6 +10,9 @@ extends RefCounted
 ## Unit sprites stand on their square, feet at its bottom, and may reach above it. They are drawn smoothly
 ## scaled; terrain, sites and battlefield objects stay pixel-sharp.
 ##
+## A unit may also have an attack pose, res://assets/units/<id>_attack.png, the same size as its standing
+## sprite. The battle replay shows it while the unit strikes, as in CoE5.
+##
 ## Large beings, as in CoE5: on the battlefield every sprite keeps its true size ([method unit_rect]), so a
 ## 128 px dragon is drawn twice as big as a 64 px soldier and stands over its 2x2 or 3x3 squares. On the world
 ## map every sprite is shrunk or grown to the normal token size ([method token_rect]).
@@ -18,6 +21,8 @@ extends RefCounted
 const UNIT_CANVAS: float = 64.0
 ## Free space under the feet in a unit sprite, in art pixels.
 const FOOT_SPACE: float = 2.0
+## Added to a unit id for its attack pose: units/<id>_attack.png.
+const ATTACK_POSE: String = "_attack"
 
 ## The sizes (width = height, in pixels) art of each kind may have. Terrain, sites and battlefield objects
 ## may also be drawn at 2x or 3x for sharper zooming; a 128 px unit is a huge being.
@@ -64,6 +69,11 @@ static func smooth_texture(kind: String, id: String) -> CanvasTexture:
 	wrapped.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_smooth[path] = wrapped
 	return wrapped
+
+
+## The attack pose of unit [param unit_id], smoothly scaled, or null when it has none.
+static func attack_texture(unit_id: String) -> CanvasTexture:
+	return smooth_texture("units", unit_id + ATTACK_POSE)
 
 
 static func path_of(kind: String, id: String) -> String:

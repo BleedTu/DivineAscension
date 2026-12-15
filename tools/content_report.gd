@@ -159,15 +159,28 @@ func _art(content: ContentDB, lines: PackedStringArray) -> void:
 				problems.append("%s.png is %dx%d, not square" % [id, size.x, size.y])
 			elif not allowed.has(int(size.x)):
 				problems.append("%s.png is %dx%d" % [id, size.x, size.y])
+		var poses: int = 0
 		var dir: DirAccess = DirAccess.open("res://assets/" + kind)
 		if dir != null:
 			for file_name: String in dir.get_files():
-				if file_name.get_extension() == "png" and not ids[kind].has(file_name.get_basename()):
+				if file_name.get_extension() != "png" or ids[kind].has(file_name.get_basename()):
+					continue
+				var unit_id: String = file_name.get_basename().trim_suffix(PlaceholderArt.ATTACK_POSE)
+				if kind != "units" or not file_name.get_basename().ends_with(PlaceholderArt.ATTACK_POSE) or not ids[kind].has(unit_id):
 					problems.append("%s matches no %s id" % [file_name, kind])
+					continue
+				poses += 1
+				var standing: Vector2 = PlaceholderArt.size_of(kind, unit_id)
+				var pose: Vector2 = PlaceholderArt.size_of(kind, unit_id + PlaceholderArt.ATTACK_POSE)
+				if standing == Vector2.ZERO:
+					problems.append("%s has no standing sprite %s.png" % [file_name, unit_id])
+				elif pose != standing:
+					problems.append("%s is %dx%d, its standing sprite %dx%d" % [file_name, pose.x, pose.y, standing.x, standing.y])
 		var sizes: PackedStringArray = PackedStringArray()
 		for value: Variant in allowed:
 			sizes.append("%dx%d" % [value, value])
-		lines.append("| assets/%s | %d | %d | %s | %s |" % [kind, found, ids[kind].size() - found, ", ".join(sizes),
+		lines.append("| assets/%s | %d%s | %d | %s | %s |" % [kind, found, " (%d with an attack pose)" % poses if poses > 0 else "",
+			ids[kind].size() - found, ", ".join(sizes),
 			"; ".join(problems) if not problems.is_empty() else "none"])
 
 
