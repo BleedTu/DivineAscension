@@ -14,7 +14,7 @@ func test_conquest_bot_tames_every_world_with_every_faction() -> void:
 			var setup: GameSetup = GameSetup.create(game_seed, db.world_order[0]).add_seat("Bot", faction_id, true)
 			var core: GameCore = GameCore.new_game(db, setup)
 			var tamed: Dictionary[int, int] = {}
-			while core.state.turn < MAX_MONTHS and ConquestRules.wild_left_everywhere(db, core.state) > 0:
+			while core.state.turn < MAX_MONTHS and not core.state.is_over() and ConquestRules.wild_left_everywhere(db, core.state) > 0:
 				for event: GameEvent in ConquestBot.play_turn(core, 0):
 					if event.type == GameEvent.WORLD_TAMED:
 						var world: int = DictRead.get_int(event.data, "world")

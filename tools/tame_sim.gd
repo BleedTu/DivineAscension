@@ -24,7 +24,7 @@ func _initialize() -> void:
 			var start_wild: int = ConquestRules.wild_left_everywhere(content, core.state)
 			var tamed_at: PackedStringArray = PackedStringArray()
 			var crossings: int = 0
-			while core.state.turn < max_months and ConquestRules.wild_left_everywhere(content, core.state) > 0:
+			while core.state.turn < max_months and not core.state.is_over() and ConquestRules.wild_left_everywhere(content, core.state) > 0:
 				for event: GameEvent in ConquestBot.play_turn(core, 0):
 					if event.type == GameEvent.WORLD_TAMED:
 						tamed_at.append("world %d at %d" % [DictRead.get_int(event.data, "world") + 1, core.state.turn])

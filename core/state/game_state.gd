@@ -26,6 +26,23 @@ var sites: Dictionary[int, SiteState] = {}
 var rng: GameRng = GameRng.new()
 ## Next free id for armies and units.
 var next_id: int = 1
+## The player who won, or -1 while the game goes on.
+var winner: int = -1
+## How they won: "conquest" or "ascension"; "" while the game goes on.
+var victory: String = ""
+
+
+func is_over() -> bool:
+	return winner >= 0
+
+
+## Players still in the game, in seat order.
+func players_alive() -> Array[PlayerState]:
+	var alive: Array[PlayerState] = []
+	for player: PlayerState in players:
+		if not player.eliminated:
+			alive.append(player)
+	return alive
 
 
 func new_id() -> int:
@@ -122,6 +139,8 @@ func to_dict() -> Dictionary:
 		"turn": turn,
 		"current_player": current_player,
 		"next_id": next_id,
+		"winner": winner,
+		"victory": victory,
 		"rng": rng.to_dict(),
 		"players": player_list,
 		"worlds": world_list,
@@ -138,6 +157,8 @@ static func from_dict(data: Dictionary) -> GameState:
 	state.turn = DictRead.get_int(data, "turn")
 	state.current_player = DictRead.get_int(data, "current_player")
 	state.next_id = DictRead.get_int(data, "next_id", 1)
+	state.winner = DictRead.get_int(data, "winner", -1)
+	state.victory = DictRead.get_string(data, "victory")
 	state.rng = GameRng.from_dict(DictRead.get_dict(data, "rng"))
 	for entry: Dictionary in DictRead.get_dict_array(data, "players"):
 		state.players.append(PlayerState.from_dict(entry))

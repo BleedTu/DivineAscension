@@ -28,7 +28,8 @@
 					{ "site": "village", "count": 12, "terrain": ["plains", "forest", "hills"] },
 					{ "site": "town", "count": 3, "terrain": ["plains"] },
 					{ "site": "mine", "count": 4, "terrain": ["hills", "mountains"] },
-					{ "site": "lair", "count": 4, "terrain": ["forest", "swamp", "hills", "mountains"] }
+					{ "site": "lair", "count": 4, "terrain": ["forest", "swamp", "hills", "mountains"] },
+					{ "site": "shrine", "count": 4, "terrain": ["plains", "hills", "forest"] }
 				]
 			}
 		},
@@ -54,7 +55,8 @@
 				"sites": [
 					{ "site": "mine", "count": 4, "terrain": ["crags", "cavern"] },
 					{ "site": "deep_hall", "count": 3, "terrain": ["cavern"] },
-					{ "site": "crawler_nest", "count": 3, "terrain": ["fungal_grove", "crags"] }
+					{ "site": "crawler_nest", "count": 3, "terrain": ["fungal_grove", "crags"] },
+					{ "site": "shrine", "count": 2, "terrain": ["cavern", "crags"] }
 				]
 			},
 			"rules": {

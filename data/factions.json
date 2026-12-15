@@ -1,5 +1,5 @@
 {
-	"_comment": "Playable factions. Both are placeholders until the creative lead's faction designs replace them. recruits = units this faction can recruit at its citadels (commanders included).",
+	"_comment": "Playable factions. Both are placeholders until the creative lead's faction designs replace them. recruits = units this faction can recruit at its citadels (commanders included). gathers = the faction's own resources it collects each month from the sites it holds, by site id (on top of the site's normal income). Its rituals are in data/rituals.json.",
 	"factions": [
 		{
 			"id": "dawn_covenant",
@@ -7,8 +7,11 @@
 			"color": "#e8c66a",
 			"commander": "dawn_herald",
 			"start_units": [ { "unit": "dawn_spearman", "count": 6 }, { "unit": "dawn_archer", "count": 2 } ],
-			"start_resources": { "gold": 100, "iron": 10 },
-			"recruits": ["dawn_spearman", "dawn_archer", "dawn_herald"]
+			"start_resources": { "gold": 100, "iron": 10, "radiance": 20, "divinity": 0 },
+			"recruits": ["dawn_spearman", "dawn_archer", "dawn_herald"],
+			"gathers": {
+				"citadel": { "radiance": 4 }, "town": { "radiance": 3 }, "village": { "radiance": 1 }, "shrine": { "radiance": 2 }
+			}
 		},
 		{
 			"id": "dusk_conclave",
@@ -16,8 +19,11 @@
 			"color": "#9a6bd6",
 			"commander": "dusk_seer",
 			"start_units": [ { "unit": "dusk_shade", "count": 6 }, { "unit": "dusk_slinger", "count": 2 } ],
-			"start_resources": { "gold": 100, "iron": 0 },
-			"recruits": ["dusk_shade", "dusk_slinger", "dusk_seer"]
+			"start_resources": { "gold": 100, "iron": 0, "umbra": 20, "divinity": 0 },
+			"recruits": ["dusk_shade", "dusk_slinger", "dusk_seer"],
+			"gathers": {
+				"citadel": { "umbra": 4 }, "mine": { "umbra": 2 }, "ruins": { "umbra": 2 }, "deep_hall": { "umbra": 3 }, "shrine": { "umbra": 2 }
+			}
 		}
 	]
 }

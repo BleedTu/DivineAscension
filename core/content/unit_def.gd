@@ -25,6 +25,8 @@ var id: String = ""
 var name: String = ""
 ## Commanders lead armies; only they move on the map.
 var commander: bool = false
+## This commander can cast rituals.
+var caster: bool = false
 ## Letter shown on the placeholder token until assets/units/<id>.png exists.
 var symbol: String = "?"
 ## Where the unit deploys on the battlefield: front, mid or back.
@@ -53,6 +55,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> UnitDef:
 	def.id = DictRead.get_string(data, "id")
 	def.name = DictRead.get_string(data, "name", def.id)
 	def.commander = DictRead.get_bool(data, "commander", false)
+	def.caster = DictRead.get_bool(data, "caster", false)
 	def.symbol = DictRead.get_string(data, "symbol", "?")
 	def.rank = DictRead.get_string(data, "rank", FRONT)
 	def.hp = DictRead.get_int(data, "hp", 1)

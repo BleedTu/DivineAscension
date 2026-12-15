@@ -32,6 +32,9 @@ var sites: Dictionary[String, SiteDef] = {}
 var groups: Dictionary[String, GroupDef] = {}
 var battle_objects: Dictionary[String, BattleObjectDef] = {}
 var battle_layouts: Dictionary[String, BattleLayoutDef] = {}
+var rituals: Dictionary[String, RitualDef] = {}
+## Ritual ids in file order: the order they are listed and tried in.
+var ritual_order: PackedStringArray = PackedStringArray()
 var diagonal_movement: bool = true
 ## Battle length in rounds; the defender holds when time runs out.
 var max_rounds: int = 60
@@ -78,6 +81,10 @@ static func load_from_dir(dir: String = DEFAULT_DIR) -> ContentDB:
 		var def: WorldDef = WorldDef.from_dict(entry, db.errors)
 		db._add(db.worlds, def.id, def, "world")
 		db.world_order.append(def.id)
+	for entry: Dictionary in db._read_list(dir, "rituals.json", "rituals"):
+		var ritual: RitualDef = RitualDef.from_dict(entry, db.errors)
+		db._add(db.rituals, ritual.id, ritual, "ritual")
+		db.ritual_order.append(ritual.id)
 	for entry: Dictionary in db._read_list(dir, "worlds.json", "gates"):
 		db.gate_links.append(GateLinkDef.from_dict(entry, db.errors))
 	for entry: Dictionary in db._read_list(dir, "units.json", "units"):
@@ -144,6 +151,21 @@ func get_battle_layout(id: String) -> BattleLayoutDef:
 	if not battle_layouts.has(id):
 		return null
 	return battle_layouts[id]
+
+
+func get_ritual(id: String) -> RitualDef:
+	if not rituals.has(id):
+		return null
+	return rituals[id]
+
+
+## The rituals a player of [param faction_id] may cast, in file order.
+func rituals_for(faction_id: String) -> Array[RitualDef]:
+	var found: Array[RitualDef] = []
+	for ritual_id: String in ritual_order:
+		if rituals.has(ritual_id) and rituals[ritual_id].open_to(faction_id):
+			found.append(rituals[ritual_id])
+	return found
 
 
 func get_world(id: String) -> WorldDef:
@@ -243,6 +265,9 @@ func _check_references() -> void:
 		if site.is_lair and not site.cleared_into.is_empty() and not sites.has(site.cleared_into):
 			errors.append("site '%s' clears into unknown site '%s'" % [site.id, site.cleared_into])
 	for site: SiteDef in sites.values():
+		for unit_id: String in site.garrison:
+			if not units.has(unit_id):
+				errors.append("site '%s' garrisons unknown unit '%s'" % [site.id, unit_id])
 		if not site.battle_layout.is_empty() and not battle_layouts.has(site.battle_layout):
 			errors.append("site '%s' names unknown battle layout '%s'" % [site.id, site.battle_layout])
 	for layout: BattleLayoutDef in battle_layouts.values():
@@ -253,6 +278,15 @@ func _check_references() -> void:
 		for scatter: BattleLayoutDef.Scatter in terrain_def.battle:
 			if not battle_objects.has(scatter.object):
 				errors.append("terrain '%s' names unknown battle object '%s'" % [terrain_def.id, scatter.object])
+	for ritual: RitualDef in rituals.values():
+		if not ritual.faction.is_empty() and not factions.has(ritual.faction):
+			errors.append("ritual '%s' names unknown faction '%s'" % [ritual.id, ritual.faction])
+		if ritual.kind == RitualDef.SUMMON and not units.has(ritual.unit):
+			errors.append("ritual '%s' summons unknown unit '%s'" % [ritual.id, ritual.unit])
+	for faction: FactionDef in factions.values():
+		for site_id: String in faction.gathers:
+			if not sites.has(site_id):
+				errors.append("faction '%s' gathers from unknown site '%s'" % [faction.id, site_id])
 	for group: GroupDef in groups.values():
 		for entry: GroupDef.Entry in group.entries:
 			if not units.has(entry.unit):

@@ -13,6 +13,8 @@ var start_units: Dictionary[String, int] = {}
 var start_resources: Dictionary[String, int] = {}
 ## Units this faction can recruit at its sites (commanders included).
 var recruits: PackedStringArray = PackedStringArray()
+## The faction's own resources collected each month from the sites it holds: site id -> resource id -> amount.
+var gathers: Dictionary[String, Dictionary] = {}
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef:
@@ -28,8 +30,23 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 		var resource_id: String = str(key)
 		def.start_resources[resource_id] = DictRead.get_int(resources, resource_id)
 	def.recruits = DictRead.get_string_array(data, "recruits")
+	var gathered: Dictionary = DictRead.get_dict(data, "gathers")
+	for key: Variant in gathered.keys():
+		var amounts: Dictionary = DictRead.get_dict(gathered, str(key))
+		var typed: Dictionary[String, int] = {}
+		for resource: Variant in amounts.keys():
+			typed[str(resource)] = DictRead.get_int(amounts, str(resource))
+		def.gathers[str(key)] = typed
 	if def.id.is_empty():
 		errors.append("faction entry without an id")
 	if def.commander.is_empty():
 		errors.append("faction '%s': no commander" % def.id)
 	return def
+
+
+## What this faction gathers each month from a site of [param site_id], by resource.
+func gathered_at(site_id: String) -> Dictionary[String, int]:
+	var amounts: Dictionary[String, int] = {}
+	if gathers.has(site_id):
+		amounts.assign(gathers[site_id])
+	return amounts

@@ -6,6 +6,8 @@ extends Node
 ##   --screenshot=PATH    save a screenshot to PATH after the first frames, then quit (for checks)
 ##   --demo-battle        attack the nearest guard at start, so the screenshot shows the battle replay
 ##   --world=N            show world N (1 = the starting world) at start
+##   --faction=ID         play faction ID (from data/factions.json)
+##   --autoplay=N         the AI plays your side for N months (or until the game ends), for screenshots
 
 var _map_view: MapView
 var _camera: MapCamera
@@ -31,7 +33,9 @@ func _ready() -> void:
 
 	var options: Dictionary[String, String] = _user_options()
 	var game_seed: int = options["seed"].to_int() if options.has("seed") else randi()
-	Game.start_new_game(Game.default_setup(game_seed))
+	Game.start_new_game(Game.default_setup(game_seed, options["faction"] if options.has("faction") else ""))
+	if options.has("autoplay"):
+		_autoplay(options["autoplay"].to_int())
 	if options.has("demo-battle"):
 		_demo_battle()
 	if options.has("world"):
@@ -75,6 +79,24 @@ func _demo_battle() -> void:
 		for event: GameEvent in events:
 			if event.type == GameEvent.BATTLE:
 				return
+
+
+## For screenshots: the AI plays every side for [param months] months or until someone wins.
+func _autoplay(months: int) -> void:
+	var events: Array[GameEvent] = []
+	var until: int = Game.core.state.turn + months
+	while Game.core.state.turn < until and not Game.core.state.is_over():
+		events.append_array(ConquestBot.play_turn(Game.core, Game.core.state.current().id, true))
+		events.append_array(ConquestBot.run_ai_turns(Game.core))
+	var own: Array[ArmyState] = Game.core.state.armies_of(Game.core.state.current().id)
+	if not own.is_empty():
+		_map_view.select_army(own[0].id)
+	# Skip the battle replays of the months played, so the map can be seen.
+	var shown: Array[GameEvent] = []
+	for event: GameEvent in events:
+		if event.type != GameEvent.BATTLE:
+			shown.append(event)
+	Game.events_happened.emit(shown)
 
 
 func _user_options() -> Dictionary[String, String]:
