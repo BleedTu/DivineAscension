@@ -20,9 +20,9 @@ func test_clicking_a_reachable_tile_moves_the_army() -> void:
 	var army: ArmyState = Game.core.state.get_army(view.selected_army)
 	var reach: Pathfinder.Reach = Game.core.reach_of(army.id)
 	var targets: Array[Vector2i] = []
-	for cell: Vector2i in reach.costs:
-		if reach.can_reach(cell):
-			targets.append(cell)
+	for place: Vector3i in reach.costs:
+		if reach.can_reach(place) and place.z == view.world_index:
+			targets.append(Vector2i(place.x, place.y))
 	targets.sort()
 	view._click(targets[0])
 	assert_eq(army.pos.cell, targets[0])
@@ -49,7 +49,9 @@ func test_clicking_a_guarded_site_in_range_attacks_it() -> void:
 	for _month: int in 12:
 		var reach: Pathfinder.Reach = Game.core.reach_of(army.id)
 		var targets: Array[Vector2i] = []
-		targets.assign(reach.attack_from.keys())
+		for place: Vector3i in reach.attack_from:
+			if place.z == view.world_index:
+				targets.append(Vector2i(place.x, place.y))
 		if not targets.is_empty():
 			targets.sort()
 			var before: int = Game.core.command_log.size()

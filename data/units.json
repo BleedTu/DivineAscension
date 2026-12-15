@@ -39,6 +39,9 @@
 		{ "id": "wolf", "name": "Wolf (placeholder)", "symbol": "w", "rank": "front",
 		  "hp": 6, "attack": 10, "defense": 9, "strength": 1, "armor": 0, "morale": 7, "magic_resistance": 4, "move": 4, "battle_move": 2,
 		  "weapons": [ { "name": "Bite", "damage": [2, 4] } ], "tags": ["beast", "independent"] },
+		{ "id": "cave_crawler", "name": "Cave Crawler (placeholder)", "symbol": "c", "rank": "front",
+		  "hp": 9, "attack": 10, "defense": 8, "strength": 2, "armor": 2, "morale": 8, "magic_resistance": 4, "move": 3,
+		  "weapons": [ { "name": "Mandibles", "damage": [2, 5] } ], "tags": ["beast", "independent"] },
 		{ "id": "brute", "name": "Brute (placeholder)", "symbol": "B", "rank": "front",
 		  "hp": 24, "attack": 10, "defense": 8, "strength": 4, "armor": 2, "morale": 10, "magic_resistance": 5, "move": 2,
 		  "weapons": [ { "name": "Great Club", "damage": [3, 8] } ], "tags": ["giant", "independent"] }

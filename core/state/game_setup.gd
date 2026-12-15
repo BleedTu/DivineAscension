@@ -1,7 +1,7 @@
 class_name GameSetup
 extends RefCounted
-## The choices a new game starts from: seed, world and players. Setup plus the command log is enough to
-## rebuild any game exactly.
+## The choices a new game starts from: seed, starting world and players. Setup plus the command log is enough
+## to rebuild any game exactly. The game is also played on every world gates join to the starting world.
 
 ## One seat at the table.
 class Seat:
@@ -10,7 +10,7 @@ class Seat:
 	var is_ai: bool = false
 
 var game_seed: int = 0
-## World the game is generated on (Phase 0: one world).
+## World the players start on. Worlds joined to it by gates are made too.
 var world_id: String = ""
 var seats: Array[Seat] = []
 

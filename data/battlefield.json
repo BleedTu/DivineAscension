@@ -9,7 +9,9 @@
 		{ "id": "palisade", "name": "Palisade", "symbol": "|", "color": "#7a5a34", "hp": 30, "armor": 2, "cover": true, "wall": true },
 		{ "id": "wooden_gate", "name": "Wooden Gate", "symbol": "G", "color": "#9a7444", "hp": 20, "armor": 2, "cover": true, "wall": true },
 		{ "id": "stone_wall", "name": "Stone Wall", "symbol": "#", "color": "#8d8a86", "hp": 90, "armor": 8, "cover": true, "wall": true },
-		{ "id": "iron_gate", "name": "Iron Gate", "symbol": "G", "color": "#5d6168", "hp": 45, "armor": 6, "cover": true, "wall": true }
+		{ "id": "iron_gate", "name": "Iron Gate", "symbol": "G", "color": "#5d6168", "hp": 45, "armor": 6, "cover": true, "wall": true },
+		{ "id": "mushroom", "name": "Giant Mushroom", "symbol": "f", "color": "#9a7fc0", "hp": 10, "armor": 1, "cover": true },
+		{ "id": "standing_stone", "name": "Standing Stone", "symbol": "S", "color": "#7e7296", "hp": 50, "armor": 7, "cover": true }
 	],
 	"layouts": [
 		{ "id": "village_houses", "scatter": [ { "object": "house", "count": 5 } ] },
@@ -17,6 +19,7 @@
 		  "scatter": [ { "object": "house", "count": 3 } ] },
 		{ "id": "citadel_walls", "wall": "stone_wall", "gate": "iron_gate", "gate_size": 2 },
 		{ "id": "mine_rocks", "scatter": [ { "object": "rock", "count": 5 } ] },
-		{ "id": "ruins_rubble", "scatter": [ { "object": "rock", "count": 3 }, { "object": "bush", "count": 3 } ] }
+		{ "id": "ruins_rubble", "scatter": [ { "object": "rock", "count": 3 }, { "object": "bush", "count": 3 } ] },
+		{ "id": "rift_stones", "scatter": [ { "object": "standing_stone", "count": 6 } ] }
 	]
 }

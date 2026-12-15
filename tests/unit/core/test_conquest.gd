@@ -60,7 +60,7 @@ func test_attacking_a_weak_guard_wins_and_takes_the_site() -> void:
 	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), {"dawn_herald": 1, "dawn_spearman": 15})
 	var village: SiteState = TestFixtures.add_site(core, "village", Vector2i(2, 0))
 	var guard: ArmyState = TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(2, 0), {"militia": 2})
-	assert_true(core.reach_of(army.id).can_attack(Vector2i(2, 0)))
+	assert_true(core.reach_of(army.id).can_attack(Vector3i(2, 0, 0)))
 	var result: CommandResult = _move(army, Vector2i(2, 0))
 	assert_true(result.ok, result.reason)
 	assert_has(_types(result), GameEvent.BATTLE)

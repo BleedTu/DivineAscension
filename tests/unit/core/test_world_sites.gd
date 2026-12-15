@@ -13,42 +13,46 @@ func test_each_player_starts_on_their_own_citadel() -> void:
 		assert_eq(army.commander().id, army.leader_id)
 
 
-func test_sites_follow_the_world_rules() -> void:
+func test_sites_follow_each_worlds_rules() -> void:
 	for game_seed: int in [1, 2, 3, 4, 5]:
 		var core: GameCore = TestFixtures.new_core(game_seed)
-		var world: WorldDef = core.content.get_world(core.setup.world_id)
-		var map: WorldMap = core.state.worlds[0]
-		var counts: Dictionary[String, int] = {}
-		var cells: Array[Vector2i] = []
-		for site_id: int in core.state.site_ids_sorted():
-			var site: SiteState = core.state.sites[site_id]
-			counts[site.def_id] = (counts[site.def_id] if counts.has(site.def_id) else 0) + 1
-			cells.append(site.pos.cell)
-		for rule: WorldDef.SiteRule in world.site_rules:
-			assert_eq(counts[rule.site] if counts.has(rule.site) else 0, rule.count, "seed %d: %s" % [game_seed, rule.site])
-		for site_id: int in core.state.site_ids_sorted():
-			var site: SiteState = core.state.sites[site_id]
-			if site.owner >= 0:
-				continue
+		for world_index: int in core.state.worlds.size():
+			var map: WorldMap = core.state.worlds[world_index]
+			var world: WorldDef = core.content.get_world(map.def_id)
+			var counts: Dictionary[String, int] = {}
+			var cells: Array[Vector2i] = []
+			for site_id: int in core.state.site_ids_sorted():
+				var site: SiteState = core.state.sites[site_id]
+				if site.pos.world != world_index:
+					continue
+				cells.append(site.pos.cell)
+				if site.link != null or site.owner >= 0:
+					continue
+				counts[site.def_id] = (counts[site.def_id] if counts.has(site.def_id) else 0) + 1
+				for rule: WorldDef.SiteRule in world.site_rules:
+					if rule.site == site.def_id:
+						assert_has(rule.terrain, map.terrain_at(site.pos.cell), "seed %d: %s on wrong terrain" % [game_seed, site.def_id])
 			for rule: WorldDef.SiteRule in world.site_rules:
-				if rule.site == site.def_id:
-					assert_has(rule.terrain, map.terrain_at(site.pos.cell), "seed %d: %s on wrong terrain" % [game_seed, site.def_id])
-		for i: int in cells.size():
-			for j: int in range(i + 1, cells.size()):
-				var gap: Vector2i = (cells[i] - cells[j]).abs()
-				assert_gt(maxi(gap.x, gap.y), world.site_spacing, "seed %d: sites %s and %s too close" % [game_seed, cells[i], cells[j]])
+				assert_eq(counts[rule.site] if counts.has(rule.site) else 0, rule.count, "seed %d %s: %s" % [game_seed, world.id, rule.site])
+			for i: int in cells.size():
+				for j: int in range(i + 1, cells.size()):
+					var gap: Vector2i = (cells[i] - cells[j]).abs()
+					assert_gt(maxi(gap.x, gap.y), world.site_spacing, "seed %d %s: sites %s and %s too close" % [game_seed, world.id, cells[i], cells[j]])
 
 
 func test_guarded_sites_start_with_their_guards() -> void:
 	var core: GameCore = TestFixtures.new_core(12)
 	for site_id: int in core.state.site_ids_sorted():
 		var site: SiteState = core.state.sites[site_id]
-		var def: SiteDef = core.content.get_site(site.def_id)
-		var guards: Array[ArmyState] = ConquestRules.hostile_armies_at(core.state, site.pos, 0)
 		if site.owner >= 0:
 			continue
-		if def.guard.is_empty():
-			assert_eq(guards.size(), 0)
+		var def: SiteDef = core.content.get_site(site.def_id)
+		var guard: String = def.guard
+		if site.link != null:
+			guard = core.content.gate_links[0].guard_on(core.state.worlds[site.pos.world].def_id)
+		var guards: Array[ArmyState] = ConquestRules.hostile_armies_at(core.state, site.pos, 0)
+		if guard.is_empty():
+			assert_eq(guards.size(), 0, def.id)
 		else:
 			assert_eq(guards.size(), 1, def.id)
 			assert_eq(guards[0].owner, GameState.NEUTRAL)

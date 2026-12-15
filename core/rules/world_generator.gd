@@ -3,8 +3,8 @@ extends RefCounted
 ## Builds a random world map from a [WorldDef] and picks starting tiles for the players.
 ##
 ## Responsible for: terrain from two noise layers (elevation and moisture) read through the def's bands,
-## spread-out starting tiles on the largest connected land area, and where each site goes. Uses only the [GameRng] it is given, so the
-## same seed always gives the same map.
+## spread-out starting tiles on the largest connected land area, where each site goes, and free tiles for gate
+## ends ([method place_gate]). Uses only the [GameRng] it is given, so the same seed always gives the same map.
 
 ## How many times a map is rerolled when its largest land area is too small.
 const MAX_ATTEMPTS: int = 12
@@ -19,6 +19,10 @@ class Result:
 	var map: WorldMap
 	var starts: Array[Vector2i] = []
 	var placements: Array[Placement] = []
+	## The largest connected land area, where everything is placed.
+	var land: Array[Vector2i] = []
+	## Gate ends placed with [method WorldGenerator.place_gate].
+	var gates: Array[Vector2i] = []
 
 
 static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_count: int) -> Result:
@@ -29,6 +33,7 @@ static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_coun
 		var enough_land: bool = land.size() >= int(def.min_land_share * map.width * map.height)
 		if enough_land or attempt == MAX_ATTEMPTS - 1:
 			result.map = map
+			result.land = land
 			result.starts = _pick_starts(map, land, def.start_terrain, start_count, rng)
 			result.placements = _place_sites(map, land, def, result.starts, rng)
 			break
@@ -105,7 +110,7 @@ static func _passable(content: ContentDB, map: WorldMap, cell: Vector2i) -> bool
 static func _pick_starts(map: WorldMap, land: Array[Vector2i], preferred_terrain: String, count: int,
 		rng: GameRng) -> Array[Vector2i]:
 	var starts: Array[Vector2i] = []
-	if land.is_empty():
+	if land.is_empty() or count <= 0:
 		return starts
 	var candidates: Array[Vector2i] = []
 	for cell: Vector2i in land:
@@ -151,6 +156,29 @@ static func _place_sites(map: WorldMap, land: Array[Vector2i], def: WorldDef, st
 			placements.append(placement)
 			taken.append(placement.cell)
 	return placements
+
+
+## Picks a land tile for a gate end on [param result]'s world: away from other sites by the world's
+## [member WorldDef.site_spacing], from other gate ends by [param gate_spacing] and from starts by
+## [param start_distance]. Gate spacing is relaxed when the map is too crowded. Returns (-1, -1) when no tile fits.
+static func place_gate(result: Result, def: WorldDef, gate_spacing: int, start_distance: int, rng: GameRng) -> Vector2i:
+	var taken: Array[Vector2i] = result.starts.duplicate()
+	for placement: Placement in result.placements:
+		taken.append(placement.cell)
+	taken.append_array(result.gates)
+	var spacing: int = gate_spacing
+	while spacing >= 0:
+		var candidates: Array[Vector2i] = []
+		for cell: Vector2i in result.land:
+			if _far_from(cell, taken, def.site_spacing) and _far_from(cell, result.gates, spacing) \
+					and _far_from(cell, result.starts, start_distance):
+				candidates.append(cell)
+		if not candidates.is_empty():
+			var cell: Vector2i = candidates[rng.range_int(0, candidates.size() - 1)]
+			result.gates.append(cell)
+			return cell
+		spacing -= 2
+	return Vector2i(-1, -1)
 
 
 static func _far_from(cell: Vector2i, others: Array[Vector2i], spacing: int) -> bool:

@@ -11,6 +11,13 @@
 		  "battle": [ { "object": "rock", "density": 0.05 }, { "object": "bush", "density": 0.04 } ] },
 		{ "id": "mountains", "name": "Mountains", "move_cost": 3, "passable": true, "color": "#7c7671",
 		  "battle": [ { "object": "rock", "density": 0.12 } ] },
-		{ "id": "sea", "name": "Sea", "move_cost": 1, "passable": false, "color": "#2f5d8a" }
+		{ "id": "sea", "name": "Sea", "move_cost": 1, "passable": false, "color": "#2f5d8a" },
+		{ "id": "cavern", "name": "Cavern", "move_cost": 1, "passable": true, "color": "#6b6259",
+		  "battle": [ { "object": "rock", "density": 0.03 } ] },
+		{ "id": "fungal_grove", "name": "Fungal Grove", "move_cost": 2, "passable": true, "color": "#5e4a7a",
+		  "battle": [ { "object": "mushroom", "density": 0.12 }, { "object": "rock", "density": 0.02 } ] },
+		{ "id": "crags", "name": "Crags", "move_cost": 3, "passable": true, "color": "#4f4a47",
+		  "battle": [ { "object": "rock", "density": 0.14 } ] },
+		{ "id": "deep_rock", "name": "Solid Rock", "move_cost": 1, "passable": false, "color": "#231f1d" }
 	]
 }
