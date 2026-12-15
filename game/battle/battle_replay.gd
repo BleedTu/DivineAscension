@@ -14,6 +14,8 @@ signal finished
 const MOVE_SECONDS: float = 0.3
 const FIGHT_SECONDS: float = 0.5
 const PANEL: Rect2 = Rect2(40, 50, 1200, 620)
+## How many squares wide a normal 64 px unit sprite is drawn on the battlefield (huge ones twice that).
+const BATTLE_UNIT_SPRITE: float = 1.5
 const ATTACK_FLASH: Color = Color(1, 0.85, 0.3)
 const DEFEND_FLASH: Color = Color(0.5, 0.8, 1)
 
@@ -276,7 +278,17 @@ func _draw() -> void:
 		return
 	var owners: Array = DictRead.get_array(_battle, "owners")
 	var progress: float = clampf(1.0 - _timer / MOVE_SECONDS, 0.0, 1.0) if _phase == "move" else 1.0
+	# Back rows first, so sprites standing lower on the field overlap the ones behind them.
+	var order: Array[int] = []
+	var depth: Dictionary[int, float] = {}
 	for unit_id: int in _units:
+		var unit: Dictionary = _units[unit_id]
+		var from: Vector2 = unit["from"]
+		var to: Vector2 = unit["to"]
+		depth[unit_id] = from.lerp(to, progress).y - (1000.0 if DictRead.get_bool(unit, "dead") else 0.0)
+		order.append(unit_id)
+	order.sort_custom(func(a: int, b: int) -> bool: return depth[a] < depth[b] or (depth[a] == depth[b] and a < b))
+	for unit_id: int in order:
 		var unit: Dictionary = _units[unit_id]
 		var side: int = DictRead.get_int(unit, "side")
 		var owner_value: float = DictRead.to_float(owners[side], -1.0) if side < owners.size() else -1.0
@@ -325,9 +337,15 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
 		return
 	var alpha: float = 0.4 if DictRead.get_bool(unit, "routed") else 1.0
 	var def: UnitDef = Game.content.get_unit(DictRead.get_string(unit, "def"))
-	var art: Texture2D = PlaceholderArt.texture("units", def.id) if def != null else null
+	var art: CanvasTexture = PlaceholderArt.smooth_texture("units", def.id) if def != null else null
 	if art != null:
-		draw_texture_rect(art, Rect2(pos - Vector2(radius, radius), Vector2(radius, radius) * 2.0), false, Color(1, 1, 1, alpha))
+		# Stands on its square like on the map: a 64 px sprite is drawn 1.5 squares wide, a huge one 3.
+		var feet: Vector2 = pos + Vector2(0, _cell * 0.5)
+		draw_set_transform(feet - Vector2(0, _cell * 0.12), 0.0, Vector2(1.0, 0.4))
+		draw_circle(Vector2.ZERO, _cell * 0.4, Color(color, 0.7 * alpha))
+		draw_set_transform(Vector2.ZERO)
+		draw_texture_rect(art, PlaceholderArt.unit_rect(PlaceholderArt.size_of("units", def.id), feet, _cell * BATTLE_UNIT_SPRITE),
+			false, Color(1, 1, 1, alpha))
 	else:
 		draw_circle(pos, radius, Color(color, alpha))
 		draw_circle(pos, radius, Color(color.darkened(0.6), alpha), false, 1.0)

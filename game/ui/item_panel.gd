@@ -1,7 +1,10 @@
 class_name ItemPanel
 extends PanelContainer
 ## The items the selected army carries: who wears each, what it does, and buttons to put it on the army's
-## commander, take it off into the baggage, or hand it to another of your armies on the same tile.
+## commander, take it off into the baggage, or hand it to another of your armies on the same tile. Items
+## with art (assets/items/<id>.png, 32x32 or 64x64) show their icon.
+
+const ICON: Vector2 = Vector2(32, 32)
 
 var _list: VBoxContainer
 
@@ -39,6 +42,15 @@ func show_for(army_id: int) -> void:
 		var row: HBoxContainer = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
 		_list.add_child(row)
+		var art: CanvasTexture = PlaceholderArt.smooth_texture("items", def.id)
+		if art != null:
+			var icon: TextureRect = TextureRect.new()
+			icon.texture = art
+			icon.custom_minimum_size = ICON
+			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			icon.tooltip_text = def.describe()
+			row.add_child(icon)
 		var label: Label = Label.new()
 		label.text = "%s (%s)%s" % [def.name, def.slot, "" if item.bearer != ItemState.BAGGAGE else ", baggage"]
 		label.tooltip_text = def.describe()

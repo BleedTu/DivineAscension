@@ -20,7 +20,8 @@ GODOT=/c/Users/Anwender/Desktop/Godot_v4.7.2-stable_win64.exe
 "$GODOT" --path . -- --seed=8 --autoplay=200     # the AI plays your side for 200 months (or to the end)
 "$GODOT" --headless --path . -s res://tools/tame_sim.gd -- --seeds=5 --months=120   # balance: months for the bot to tame every world
 "$GODOT" --headless --path . -s res://tools/match_sim.gd -- --seeds=10 --months=200 # balance: AI against AI, win rate per faction
-"$GODOT" --headless --path . -s res://tools/content_report.gd -- --out=report.md     # check data/ and list every faction, item and event
+"$GODOT" --headless --path . -s res://tools/content_report.gd -- --out=report.md     # check data/ and art; list every faction, item and event
+"$GODOT" --headless --path . -s res://tools/make_art_templates.gd                    # rebuild the art guide images in assets/templates/
 GODOT=$GODOT tools/run_tests.sh         # all tests, headless
 GODOT=$GODOT tools/lint.sh              # fail on any GDScript warning
 ```
@@ -109,13 +110,17 @@ Broken references (a faction naming a unit that doesn't exist, for example) are 
 
 ## Replacing placeholder art
 
-Art is found by content id. Drop a PNG at the matching path and it replaces the placeholder with no code change:
+Art is found by content id. Drop a PNG at the matching path and it replaces the placeholder with no code change. Sizes follow Conquest of Elysium 5's sprite rules; `assets/README.md` has the details and `assets/templates/` has guide images.
 
-- `assets/terrain/<terrain id>.png`, e.g. `assets/terrain/forest.png` (drawn at 32×32)
-- `assets/units/<unit id>.png`, e.g. `assets/units/dawn_herald.png` (the army's commander, drawn at 26×26)
-- `assets/sites/<site id>.png`, e.g. `assets/sites/citadel.png` (drawn at 28×28 under the armies)
-- `assets/items/<item id>.png` (reserved for item icons; items are listed by name until then)
-- `assets/battle/<object id>.png`, e.g. `assets/battle/tree.png` (one battlefield square; units on the battlefield use their `assets/units/` art)
+| Art | Path | Size |
+| --- | --- | --- |
+| Unit | `assets/units/<unit id>.png` | 64 × 64, huge beings 128 × 128; a human is about 34 px tall, 2 px of space under the feet |
+| Item | `assets/items/<item id>.png` | 32 × 32 or 64 × 64, drawing within the middle 40 × 40 |
+| Terrain | `assets/terrain/<terrain id>.png` | 32 × 32 |
+| Site | `assets/sites/<site id>.png` | 28 × 28 |
+| Battlefield object | `assets/battle/<object id>.png` | 24 × 24 |
+
+Units stand on their square and reach above it, on the map and on the battlefield. Terrain, sites and battlefield objects may also be drawn at exactly 2× or 3× for sharper zooming. `tools/content_report.gd` flags art of the wrong size or with a misspelled name.
 
 Until then, terrain is a coloured tile with a small mark, sites are lettered plaques with an owner-coloured border, and armies are lettered tokens in the faction colour (grey for independents).
 

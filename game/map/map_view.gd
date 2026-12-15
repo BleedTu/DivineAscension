@@ -18,6 +18,9 @@ signal hover_changed(cell: Vector2i)
 signal world_changed(world: int)
 
 const TILE: int = 32
+## How wide a normal 64 px unit sprite is drawn on the map: it stands on its tile and reaches above it
+## (a human, 34 px in the art, is about 25 px tall here). Huge 128 px sprites are drawn twice as big.
+const UNIT_SPRITE: float = 48.0
 const GRID_COLOR: Color = Color(0, 0, 0, 0.14)
 const REACH_COLOR: Color = Color(1, 1, 1, 0.22)
 const PATH_COLOR: Color = Color(1, 0.95, 0.6, 0.95)
@@ -202,10 +205,16 @@ func _draw() -> void:
 			_draw_site(site)
 	_draw_reach()
 	_draw_path()
+	# Back rows first, so sprites standing lower on the map overlap the ones behind them.
+	var shown: Array[ArmyState] = []
 	for army_id: int in state.army_ids_sorted():
 		var army: ArmyState = state.armies[army_id]
 		if army.pos.world == world_index:
-			_draw_army(army)
+			shown.append(army)
+	shown.sort_custom(func(a: ArmyState, b: ArmyState) -> bool:
+		return a.pos.cell.y < b.pos.cell.y or (a.pos.cell.y == b.pos.cell.y and a.id < b.id))
+	for army: ArmyState in shown:
+		_draw_army(army)
 
 
 func _draw_terrain(map: WorldMap) -> void:
@@ -326,12 +335,17 @@ func _draw_army(army: ArmyState) -> void:
 	var center: Vector2 = cell_center(army.pos.cell)
 	var color: Color = owner_color(army.owner)
 	var leader: UnitState = army.commander()
-	var art: Texture2D = PlaceholderArt.texture("units", leader.def_id) if leader != null else null
+	var art: CanvasTexture = PlaceholderArt.smooth_texture("units", leader.def_id) if leader != null else null
 	var radius: float = 12.0 if army.owner >= 0 else 10.0
 	if army.id == selected_army:
 		draw_circle(center, 15.0, SELECT_COLOR, false, 2.5)
 	if art != null:
-		draw_texture_rect(art, Rect2(center - Vector2(13, 13), Vector2(26, 26)), false)
+		# A coloured base under the feet shows whose army it is.
+		var feet: Vector2 = center + Vector2(0, TILE * 0.5)
+		draw_set_transform(feet - Vector2(0, 4), 0.0, Vector2(1.0, 0.4))
+		draw_circle(Vector2.ZERO, 12.0, Color(color, 0.85))
+		draw_set_transform(Vector2.ZERO)
+		draw_texture_rect(art, PlaceholderArt.unit_rect(PlaceholderArt.size_of("units", leader.def_id), feet, UNIT_SPRITE), false)
 	else:
 		draw_circle(center, radius, color)
 		draw_circle(center, radius, color.darkened(0.6), false, 2.0)

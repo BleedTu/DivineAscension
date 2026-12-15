@@ -27,6 +27,7 @@ func _initialize() -> void:
 		_faction(content, content.get_faction(faction_id), lines)
 	_items(content, lines)
 	_events(content, lines)
+	_art(content, lines)
 	var text: String = "\n".join(lines)
 	print(text)
 	if options.has("out"):
@@ -88,6 +89,47 @@ func _ritual_effect(content: ContentDB, ritual: RitualDef) -> String:
 		RitualDef.ASCENSION:
 			return "hold %d holy sites for %d months" % [ritual.shrines, ritual.months]
 	return "heal the army"
+
+
+## Which content has art yet, and art files of the wrong size or named after no content id.
+func _art(content: ContentDB, lines: PackedStringArray) -> void:
+	lines.append("")
+	lines.append("## Art")
+	lines.append("")
+	lines.append("Sizes follow assets/README.md (units 64x64, huge beings 128x128, items 32x32 or 64x64).")
+	lines.append("")
+	lines.append("| Folder | Has art | Missing | Sizes allowed | Problems |")
+	lines.append("| --- | --- | --- | --- | --- |")
+	var ids: Dictionary[String, PackedStringArray] = {
+		"terrain": content.terrain_order,
+		"sites": PackedStringArray(content.sites.keys()),
+		"units": PackedStringArray(content.units.keys()),
+		"battle": PackedStringArray(content.battle_objects.keys()),
+		"items": content.item_order,
+	}
+	for kind: String in PlaceholderArt.SIZES:
+		var allowed: Array = PlaceholderArt.SIZES[kind]
+		var problems: PackedStringArray = PackedStringArray()
+		var found: int = 0
+		for id: String in ids[kind]:
+			var size: Vector2 = PlaceholderArt.size_of(kind, id)
+			if size == Vector2.ZERO:
+				continue
+			found += 1
+			if size.x != size.y:
+				problems.append("%s.png is %dx%d, not square" % [id, size.x, size.y])
+			elif not allowed.has(int(size.x)):
+				problems.append("%s.png is %dx%d" % [id, size.x, size.y])
+		var dir: DirAccess = DirAccess.open("res://assets/" + kind)
+		if dir != null:
+			for file_name: String in dir.get_files():
+				if file_name.get_extension() == "png" and not ids[kind].has(file_name.get_basename()):
+					problems.append("%s matches no %s id" % [file_name, kind])
+		var sizes: PackedStringArray = PackedStringArray()
+		for value: Variant in allowed:
+			sizes.append("%dx%d" % [value, value])
+		lines.append("| assets/%s | %d | %d | %s | %s |" % [kind, found, ids[kind].size() - found, ", ".join(sizes),
+			"; ".join(problems) if not problems.is_empty() else "none"])
 
 
 func _items(content: ContentDB, lines: PackedStringArray) -> void:
