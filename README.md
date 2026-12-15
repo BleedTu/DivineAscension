@@ -130,15 +130,15 @@ Art is found by content id. Drop a PNG at the matching path and it replaces the 
 | Unit | `assets/units/<unit id>.png` | 64 × 64, huge beings 128 × 128; a human is about 34 px tall, 2 px of space under the feet |
 | Unit attack pose (optional) | `assets/units/<unit id>_attack.png` | the same size as the unit's sprite |
 | Item | `assets/items/<item id>.png` | 32 × 32 or 64 × 64, drawing within the middle 40 × 40 |
-| Terrain | `assets/terrain/<terrain id>.png` | 32 × 32 |
-| Site | `assets/sites/<site id>.png` | 28 × 28 |
+| Terrain | `assets/terrain/<terrain id>.png` | 64 × 64 |
+| Site | `assets/sites/<site id>.png` | 56 × 56 |
 | Battlefield object | `assets/battle/<object id>.png` | 24 × 24 |
 
-Units stand on their square and reach above it, on the map and on the battlefield. Large beings, such as the placeholder dragon, set `size` 2 or 3 in `data/units.json`: they cover 2 × 2 or 3 × 3 battlefield squares and are drawn at full size in battle (use a 128 × 128 sprite), but token-sized on the world map. A unit may also have an attack pose, shown in the battle replay while it strikes. Draw every unit facing right: in battle each side starts facing the other, and a unit turns toward where it moves and whom it strikes. Terrain, sites and battlefield objects may also be drawn at exactly 2× or 3× for sharper zooming. `tools/content_report.gd` flags art of the wrong size or with a misspelled name.
+The world map's tiles are 64 px. Each army is a card in its tile, filled with its owner's colour (grey for independents) and showing the site it stands on faintly behind its commander, so armies and their owners read at a glance; the selected army or site gets corner brackets. On the battlefield, units stand on their square and reach above it, drawn 2 squares wide. Large beings, such as the placeholder dragon, set `size` 2 or 3 in `data/units.json`: they cover 2 × 2 or 3 × 3 battlefield squares and are drawn at full size in battle (use a 128 × 128 sprite), but token-sized on the world map. A unit may also have an attack pose, shown in the battle replay while it strikes. Draw every unit facing right: in battle each side starts facing the other, and a unit turns toward where it moves and whom it strikes. Terrain, sites and battlefield objects are drawn pixel-sharp at the listed size (other allowed sizes are scaled). `tools/content_report.gd` flags art of the wrong size or with a misspelled name.
 
 First art in: the Dawn Covenant's herald, spearman and archer (the human sprites), with attack poses for the herald and the spearman.
 
-Until then, terrain is a coloured tile with a small mark, sites are lettered plaques with an owner-coloured border, and armies are lettered tokens in the faction colour (grey for independents).
+Until then, terrain is a coloured tile with a small mark, sites are lettered plaques with an owner-coloured border, and armies without art show a lettered token in their card.
 
 ## Commits
 

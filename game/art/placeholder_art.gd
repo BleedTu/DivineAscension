@@ -15,7 +15,7 @@ extends RefCounted
 ##
 ## Large beings, as in CoE5: on the battlefield every sprite keeps its true size ([method unit_rect]), so a
 ## 128 px dragon is drawn twice as big as a 64 px soldier and stands over its 2x2 or 3x3 squares. On the world
-## map every sprite is shrunk or grown to the normal token size ([method token_rect]).
+## map every sprite is shrunk or grown to the same size in its army card ([method token_rect]).
 
 ## The canvas size of a normal unit sprite; a sprite twice this size is a huge being and is drawn twice as big.
 const UNIT_CANVAS: float = 64.0

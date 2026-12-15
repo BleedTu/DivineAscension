@@ -17,8 +17,9 @@ signal finished
 const MOVE_SECONDS: float = 0.3
 const FIGHT_SECONDS: float = 0.5
 const PANEL: Rect2 = Rect2(40, 50, 1200, 620)
-## How many squares wide a normal 64 px unit sprite is drawn on the battlefield (huge ones twice that).
-const BATTLE_UNIT_SPRITE: float = 1.5
+## How many squares wide a normal 64 px unit sprite is drawn on the battlefield (huge ones twice that): two,
+## so the figure stands about 1.3 squares tall and neighbours in a line overlap a little.
+const BATTLE_UNIT_SPRITE: float = 2.0
 const ATTACK_FLASH: Color = Color(1, 0.85, 0.3)
 const DEFEND_FLASH: Color = Color(0.5, 0.8, 1)
 
