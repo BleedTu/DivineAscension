@@ -13,6 +13,8 @@
 		  "units": [ { "unit": "cave_crawler", "count": [3, 5] } ] },
 		{ "id": "hall_keepers", "name": "Hall keepers",
 		  "units": [ { "unit": "bandit", "count": [3, 5] }, { "unit": "guard_archer", "count": [1, 3] } ] },
+		{ "id": "shrine_keepers", "name": "Shrine keepers",
+		  "units": [ { "unit": "militia", "count": [4, 6] }, { "unit": "guard_archer", "count": [2, 3] }, { "unit": "brute", "count": [0, 1] } ] },
 		{ "id": "rift_wardens", "name": "Rift wardens",
 		  "units": [ { "unit": "cave_crawler", "count": [3, 5] }, { "unit": "brute", "count": [0, 1] } ] }
 	]

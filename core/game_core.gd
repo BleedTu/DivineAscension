@@ -109,12 +109,15 @@ static func _make_gates(game_content: ContentDB, initial: GameState, world_ids: 
 func submit(command: Command) -> CommandResult:
 	if command == null:
 		return CommandResult.refused("No command.")
+	if state.is_over():
+		return CommandResult.refused("The game is over.")
 	if command.player != state.current().id:
 		return CommandResult.refused("It is not your turn.")
 	var check: CommandResult = command.validate(content, state)
 	if not check.ok:
 		return check
 	var events: Array[GameEvent] = command.apply(content, state)
+	events.append_array(VictoryRules.check(content, state, events))
 	command_log.append(command)
 	return CommandResult.accepted(events)
 

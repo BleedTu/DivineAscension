@@ -17,6 +17,18 @@ const RECRUITED: String = "recruited"
 const WORLD_TAMED: String = "world_tamed"
 ## An army stepped through a gate: army, owner, from (world index), to (world index).
 const GATE_CROSSED: String = "gate_crossed"
+## A ritual was cast: player, army, ritual, and for summons unit and count.
+const RITUAL_CAST: String = "ritual_cast"
+## A Rite of Ascension began: player, months, shrines.
+const ASCENSION_BEGUN: String = "ascension_begun"
+## A running rite moved on a month: player, months_left.
+const ASCENSION_PROGRESS: String = "ascension_progress"
+## A running rite failed because its holy sites were lost: player.
+const ASCENSION_BROKEN: String = "ascension_broken"
+## A player has no army and no site to recruit one: player.
+const PLAYER_ELIMINATED: String = "player_eliminated"
+## The game is over: player, victory ("conquest" or "ascension").
+const GAME_WON: String = "game_won"
 
 var type: String = ""
 var data: Dictionary = {}

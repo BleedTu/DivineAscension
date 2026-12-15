@@ -40,7 +40,12 @@ func test_sites_pay_income_each_month() -> void:
 	TestFixtures.add_site(core, "mine", Vector2i(2, 0), 0)
 	var gold: int = core.state.players[0].resources["gold"]
 	var iron: int = core.state.players[0].resources["iron"]
-	assert_eq(Economy.income_of(core.content, core.state, 0), {"gold": 14, "iron": 6} as Dictionary[String, int])
+	var dawn: FactionDef = core.content.get_faction(core.state.players[0].faction_id)
+	var radiance: int = dawn.gathered_at("citadel").get("radiance", 0) + dawn.gathered_at("mine").get("radiance", 0)
+	var expected: Dictionary[String, int] = {"gold": 14, "iron": 6}
+	if radiance > 0:
+		expected["radiance"] = radiance
+	assert_eq(Economy.income_of(core.content, core.state, 0), expected, "site income plus the faction's own resource")
 	_end_month()
 	assert_eq(core.state.players[0].resources["gold"], gold + 14)
 	assert_eq(core.state.players[0].resources["iron"], iron + 6)

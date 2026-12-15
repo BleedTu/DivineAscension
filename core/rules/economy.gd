@@ -1,14 +1,15 @@
 class_name Economy
 extends RefCounted
 ## Income from sites, healing, and paying for things. Income and healing follow each world's rules
-## ([WorldRules]).
+## ([WorldRules]); each faction also gathers its own resources from the sites it holds.
 
 
 ## What [param player_id] earns per month from the sites they hold, by resource id.
 static func income_of(content: ContentDB, state: GameState, player_id: int) -> Dictionary[String, int]:
 	var total: Dictionary[String, int] = {}
+	var faction: FactionDef = content.get_faction(state.players[player_id].faction_id) if player_id >= 0 and player_id < state.players.size() else null
 	for site: SiteState in state.sites_of(player_id):
-		var paid: Dictionary[String, int] = WorldRules.site_income(content, state, site)
+		var paid: Dictionary[String, int] = WorldRules.site_income(content, state, site, faction)
 		for resource_id: String in paid:
 			total[resource_id] = (total[resource_id] if total.has(resource_id) else 0) + paid[resource_id]
 	return total

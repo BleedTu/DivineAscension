@@ -11,15 +11,21 @@ static func def_of(content: ContentDB, state: GameState, world: int) -> WorldDef
 	return content.get_world(state.worlds[world].def_id)
 
 
-## What [param site] pays its owner each month, by resource, after its world's income rule.
-static func site_income(content: ContentDB, state: GameState, site: SiteState) -> Dictionary[String, int]:
+## What [param site] pays its owner each month, by resource, after its world's income rule. With
+## [param faction], what that faction gathers there is added.
+static func site_income(content: ContentDB, state: GameState, site: SiteState, faction: FactionDef = null) -> Dictionary[String, int]:
 	var paid: Dictionary[String, int] = {}
 	var def: SiteDef = content.get_site(site.def_id)
 	if def == null:
 		return paid
 	var world: WorldDef = def_of(content, state, site.pos.world)
-	for resource_id: String in def.income:
-		paid[resource_id] = world.scale_income(resource_id, def.income[resource_id]) if world != null else def.income[resource_id]
+	var amounts: Dictionary[String, int] = def.income.duplicate()
+	if faction != null:
+		var gathered: Dictionary[String, int] = faction.gathered_at(site.def_id)
+		for resource_id: String in gathered:
+			amounts[resource_id] = (amounts[resource_id] if amounts.has(resource_id) else 0) + gathered[resource_id]
+	for resource_id: String in amounts:
+		paid[resource_id] = world.scale_income(resource_id, amounts[resource_id]) if world != null else amounts[resource_id]
 	return paid
 
 

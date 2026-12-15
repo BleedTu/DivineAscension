@@ -1,11 +1,13 @@
 class_name ConquestBot
 extends RefCounted
-## A simple AI that expands: it recruits at its citadels and sends armies after the most worthwhile target
-## they can beat, on any world it can reach through gates: free sites first, then guarded sites, lairs and the
-## guards of gates. Weak armies wait at home for recruits.
+## The AI player. It casts rituals, recruits at its citadels and sends armies after the most worthwhile target
+## they can beat, on any world it can reach through gates: guarded sites, lairs, gate guards, and (against
+## rivals) their sites and armies. It defends its citadels from rival armies nearby, races for the Rite of
+## Ascension once it holds enough holy sites, and goes after a rival's holy sites to break their rite.
+## Weak armies wait at home for recruits.
 ##
 ## Responsible for: playing a whole turn for one player through ordinary commands (no special access).
-## It is the Phase 1 rival and drives the "tame one world" gate test. The full AI arrives in Phase 3.
+## It is the rival in a game against a human, and drives the tame and match balance checks.
 
 ## An army attacks only when it is this many times stronger than the target (by [method army_power]).
 const SAFETY: float = 1.6
@@ -18,10 +20,24 @@ const SITES_PER_ARMY: int = 5
 const MAX_ARMIES: int = 6
 
 
-## Plays [param player_id]'s turn (recruiting and moving) and ends it. Returns everything that happened.
-## [param attack_players]: whether rival players' armies count as targets (off in Phase 1).
+## Ritual casts per army per turn, at most.
+const CASTS_PER_TURN: int = 2
+## A rival army this close (tiles, same world) to one of our citadels is a threat to it.
+const THREAT_RANGE: int = 6
+## Extra worth of a rival's citadel, of a holy site, and of a holy site whose rite is under way.
+const CITADEL_VALUE: float = 120.0
+const HOLY_VALUE: float = 40.0
+const BREAK_RITE_VALUE: float = 400.0
+
+
+## Plays [param player_id]'s turn (rituals, recruiting and moving) and ends it. Returns everything that
+## happened. [param attack_players]: whether rival players' sites and armies count as targets, and whether it
+## races for the Rite of Ascension (off when taming a world alone, so the game is not won before it is tamed).
 static func play_turn(core: GameCore, player_id: int, attack_players: bool = false) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
+	if core.state.is_over():
+		return events
+	events.append_array(_cast_rituals(core, player_id, attack_players))
 	events.append_array(_recruit(core, player_id))
 	for army: ArmyState in core.state.armies_of(player_id):
 		if core.state.get_army(army.id) != null:
@@ -36,9 +52,10 @@ static func play_turn(core: GameCore, player_id: int, attack_players: bool = fal
 static func run_ai_turns(core: GameCore) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	var turns_left: int = core.state.players.size()
-	while core.state.current().is_ai and turns_left > 0:
+	var rivals: bool = core.state.players.size() > 1
+	while core.state.current().is_ai and turns_left > 0 and not core.state.is_over():
 		turns_left -= 1
-		events.append_array(play_turn(core, core.state.current().id))
+		events.append_array(play_turn(core, core.state.current().id, rivals))
 	return events
 
 
@@ -50,6 +67,82 @@ static func army_power(content: ContentDB, army: ArmyState) -> float:
 		if def != null:
 			total += def.power() * float(unit.hp) / float(def.hp)
 	return total
+
+
+## Casts rituals with every caster army: the Rite of Ascension when it can, healing when badly hurt, then
+## prayers for Divinity when the rite is in reach, otherwise the strongest summon it can afford.
+static func _cast_rituals(core: GameCore, player_id: int, ascend: bool) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	var state: GameState = core.state
+	var player: PlayerState = state.players[player_id]
+	var rituals: Array[RitualDef] = core.content.rituals_for(player.faction_id)
+	var rite: RitualDef = _rite(rituals) if ascend else null
+	var seeking_divinity: bool = rite != null and player.ascension_left == 0 \
+		and VictoryRules.holy_sites_of(core.content, state, player_id) >= rite.shrines - 1
+	for army: ArmyState in state.armies_of(player_id):
+		for _cast: int in CASTS_PER_TURN:
+			var choice: String = _ritual_choice(core, army, rituals, rite, seeking_divinity)
+			if choice.is_empty():
+				break
+			var result: CommandResult = core.submit(CastRitualCommand.create(player_id, army.id, choice))
+			if not result.ok:
+				break
+			events.append_array(result.events)
+	return events
+
+
+static func _rite(rituals: Array[RitualDef]) -> RitualDef:
+	for ritual: RitualDef in rituals:
+		if ritual.kind == RitualDef.ASCENSION:
+			return ritual
+	return null
+
+
+static func _ritual_choice(core: GameCore, army: ArmyState, rituals: Array[RitualDef], rite: RitualDef, seeking_divinity: bool) -> String:
+	var allowed: Callable = func(ritual: RitualDef) -> bool:
+		return CastRitualCommand.create(army.owner, army.id, ritual.id).validate(core.content, core.state).ok
+	if rite != null and allowed.call(rite):
+		return rite.id
+	var player: PlayerState = core.state.players[army.owner]
+	var best: String = ""
+	var best_score: float = 0.0
+	for ritual: RitualDef in rituals:
+		if ritual.kind == RitualDef.ASCENSION or not allowed.call(ritual):
+			continue
+		var score: float = 0.0
+		match ritual.kind:
+			RitualDef.HEAL:
+				score = 1000.0 if _health_share(core.content, army) < 0.6 else 0.0
+			RitualDef.GAIN:
+				var needed: int = rite.cost[_first_key(rite.cost)] if rite != null and not rite.cost.is_empty() else 0
+				var have: int = player.resources[_first_key(rite.cost)] if rite != null and player.resources.has(_first_key(rite.cost)) else 0
+				score = 500.0 if seeking_divinity and have < needed else 0.0
+			RitualDef.SUMMON:
+				if seeking_divinity:
+					continue
+				var unit: UnitDef = core.content.get_unit(ritual.unit)
+				score = unit.power() * ritual.count if unit != null else 0.0
+		if score > best_score:
+			best_score = score
+			best = ritual.id
+	return best
+
+
+static func _first_key(amounts: Dictionary[String, int]) -> String:
+	for key: String in amounts:
+		return key
+	return ""
+
+
+static func _health_share(content: ContentDB, army: ArmyState) -> float:
+	var hp: int = 0
+	var full: int = 0
+	for unit: UnitState in army.units:
+		var def: UnitDef = content.get_unit(unit.def_id)
+		if def != null:
+			hp += unit.hp
+			full += def.hp
+	return float(hp) / float(maxi(full, 1))
 
 
 static func _recruit(core: GameCore, player_id: int) -> Array[GameEvent]:
@@ -112,7 +205,7 @@ static func _move_army(core: GameCore, player_id: int, army: ArmyState, attack_p
 	var state: GameState = core.state
 	var here: Vector3i = Pathfinder.node(army.pos)
 	var far: Pathfinder.Reach = Pathfinder.reachable(MovementRules.graph_of(core.content, state), here, WHOLE_MAP,
-		MovementRules.blocked_for(state, player_id))
+		MovementRules.blocked_for(core.content, state, player_id))
 	var target: Vector3i = _pick_target(core, player_id, army, far, attack_players)
 	if target == here:
 		return []
@@ -132,11 +225,14 @@ static func _move_army(core: GameCore, player_id: int, army: ArmyState, attack_p
 
 
 ## The best place to head for, on any world: the most valuable beatable target per action point of distance,
-## or home to regroup.
+## or home to regroup, to defend a threatened citadel, or to cast the Rite of Ascension.
 static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: Pathfinder.Reach, attack_players: bool) -> Vector3i:
 	var state: GameState = core.state
 	var power: float = army_power(core.content, army)
 	var here: Vector3i = Pathfinder.node(army.pos)
+	var home: Vector3i = _home(core, player_id, army, far)
+	if home != here and far.cost_to(home) >= 0 and far.cost_to(home) <= 6 and attack_players and _rite_ready(core, player_id):
+		return home
 	var best: Vector3i = here
 	var best_score: float = 0.0
 	for site_id: int in state.site_ids_sorted():
@@ -144,14 +240,12 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 		if site.owner == player_id:
 			continue
 		var defenders: Array[ArmyState] = ConquestRules.hostile_armies_at(state, site.pos, player_id)
-		var guard_power: float = 0.0
-		var guarded_by_player: bool = false
+		var guard_power: float = ConquestRules.garrison_power(core.content, site, player_id)
+		var guarded_by_player: bool = guard_power > 0.0
 		for defender: ArmyState in defenders:
 			guard_power += army_power(core.content, defender)
 			guarded_by_player = guarded_by_player or defender.owner >= 0
-		if guarded_by_player and not attack_players:
-			continue
-		if site.owner >= 0 and not attack_players:
+		if (guarded_by_player or site.owner >= 0) and not attack_players:
 			continue
 		if guard_power * SAFETY > power:
 			continue
@@ -165,7 +259,82 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 		if score > best_score:
 			best_score = score
 			best = Pathfinder.node(site.pos)
-	return _home(core, player_id, army, far) if best == here else best
+	if attack_players:
+		var prey: Vector3i = _hunt(core, player_id, far, power)
+		if prey != here:
+			var prey_score: float = _hunt_score(core, player_id, far, prey)
+			if prey_score > best_score:
+				best_score = prey_score
+				best = prey
+		if best_score < 10.0 and _threatened_home(core, player_id, power) and far.cost_to(home) >= 0 and far.cost_to(home) <= 10:
+			return home
+	return home if best == here else best
+
+
+## The place of the rival army most worth attacking that is not on a site, or [member Pathfinder.Reach.start]
+## when there is none. Armies near our citadels count far more.
+static func _hunt(core: GameCore, player_id: int, far: Pathfinder.Reach, power: float) -> Vector3i:
+	var state: GameState = core.state
+	var found: Vector3i = far.start
+	var best_score: float = 0.0
+	for other_id: int in state.army_ids_sorted():
+		var other: ArmyState = state.armies[other_id]
+		if other.owner < 0 or other.owner == player_id or state.site_at(other.pos) != null:
+			continue
+		var other_power: float = army_power(core.content, other)
+		if other_power * SAFETY > power:
+			continue
+		var score: float = _hunt_score(core, player_id, far, Pathfinder.node(other.pos))
+		if score > best_score:
+			best_score = score
+			found = Pathfinder.node(other.pos)
+	return found
+
+
+## How much attacking the rival army at [param place] is worth per action point; 0 when out of reach.
+static func _hunt_score(core: GameCore, player_id: int, far: Pathfinder.Reach, place: Vector3i) -> float:
+	var distance: int = far.cost_to(place)
+	if distance < 0:
+		return 0.0
+	var power: float = 0.0
+	for other: ArmyState in core.state.armies_at(Pathfinder.pos_of(place)):
+		if other.owner != player_id:
+			power += army_power(core.content, other)
+	var value: float = 20.0 + power / 10.0
+	if _near_own_citadel(core, player_id, Pathfinder.pos_of(place)):
+		value *= 4.0
+	return value / (1.0 + distance)
+
+
+## Whether a rival army stronger than [param power] stands near one of our citadels.
+static func _threatened_home(core: GameCore, player_id: int, power: float) -> bool:
+	for army_id: int in core.state.army_ids_sorted():
+		var other: ArmyState = core.state.armies[army_id]
+		if other.owner >= 0 and other.owner != player_id and _near_own_citadel(core, player_id, other.pos) \
+				and army_power(core.content, other) * SAFETY > power:
+			return true
+	return false
+
+
+static func _near_own_citadel(core: GameCore, player_id: int, pos: WorldPos) -> bool:
+	for site: SiteState in core.state.sites_of(player_id):
+		var def: SiteDef = core.content.get_site(site.def_id)
+		if def == null or not def.recruit or site.pos.world != pos.world:
+			continue
+		var gap: Vector2i = (site.pos.cell - pos.cell).abs()
+		if maxi(gap.x, gap.y) <= THREAT_RANGE:
+			return true
+	return false
+
+
+## Whether the player could start the Rite of Ascension now if a caster stood in its citadel.
+static func _rite_ready(core: GameCore, player_id: int) -> bool:
+	var player: PlayerState = core.state.players[player_id]
+	if player.ascension_left > 0:
+		return false
+	var rite: RitualDef = _rite(core.content.rituals_for(player.faction_id))
+	return rite != null and Economy.can_afford(player, rite.cost) \
+		and VictoryRules.holy_sites_of(core.content, core.state, player_id) >= rite.shrines
 
 
 ## How many armies the bot wants with the sites it holds now.
@@ -182,6 +351,12 @@ static func _site_value(content: ContentDB, state: GameState, site: SiteState) -
 	var paid: Dictionary[String, int] = WorldRules.site_income(content, state, site)
 	for resource_id: String in paid:
 		value += paid[resource_id] * 3.0
+	if def.recruit and site.owner >= 0:
+		value += CITADEL_VALUE
+	if def.holy:
+		value += HOLY_VALUE
+		if site.owner >= 0 and state.players[site.owner].ascension_left > 0:
+			value += BREAK_RITE_VALUE
 	for resource_id: String in def.bounty:
 		value += def.bounty[resource_id]
 	return value

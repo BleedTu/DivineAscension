@@ -9,6 +9,8 @@ extends RefCounted
 ## - A player army whose commander died scatters, win or lose. Neutral armies need no commander.
 ## - Capturing a lair clears it: its owner-to-be gets the bounty and the lair becomes its cleared site.
 ## - Some sites (gates) cannot be held: entering them takes nothing.
+## - A site with a garrison (citadels) held by a rival is attacked, never just walked into: its garrison fights
+##   for the owner beside any armies there. The garrison is not on the map and is whole again for the next battle.
 
 
 ## Fights the armies at [param target] with [param army] (already standing next to it). Returns the events;
@@ -16,7 +18,11 @@ extends RefCounted
 static func attack(content: ContentDB, state: GameState, army: ArmyState, target: WorldPos) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	var defenders: Array[ArmyState] = hostile_armies_at(state, target, army.owner)
-	var report: Battle.Report = Battle.fight(content, state.rng, [army], defenders, Battle.Setting.at(content, state, target))
+	var garrison: ArmyState = garrison_army(content, state, state.site_at(target), army.owner)
+	var fighting: Array[ArmyState] = defenders.duplicate()
+	if garrison != null:
+		fighting.append(garrison)
+	var report: Battle.Report = Battle.fight(content, state.rng, [army], fighting, Battle.Setting.at(content, state, target))
 	var data: Dictionary = report.to_dict()
 	data["pos"] = target.to_dict()
 	data["attacker"] = army.id
@@ -40,6 +46,43 @@ static func attack(content: ContentDB, state: GameState, army: ArmyState, target
 			events.append(gate_crossed(army, from.world))
 		events.append_array(enter(content, state, army))
 	return events
+
+
+## Whether [param site] has a garrison that would fight a player [param attacker].
+static func garrisoned_against(content: ContentDB, site: SiteState, attacker: int) -> bool:
+	if site == null or site.owner < 0 or site.owner == attacker:
+		return false
+	var def: SiteDef = content.get_site(site.def_id)
+	return def != null and not def.garrison.is_empty()
+
+
+## A stand-in army for [param site]'s garrison against [param attacker], for one battle; null when there is none.
+## It is not added to the state.
+static func garrison_army(content: ContentDB, state: GameState, site: SiteState, attacker: int) -> ArmyState:
+	if not garrisoned_against(content, site, attacker):
+		return null
+	var army: ArmyState = ArmyState.new()
+	army.id = -site.id
+	army.owner = site.owner
+	army.pos = site.pos.duplicate_pos()
+	var def: SiteDef = content.get_site(site.def_id)
+	for unit_id: String in def.garrison:
+		for _i: int in def.garrison[unit_id]:
+			army.units.append(UnitState.create(state.new_id(), content.get_unit(unit_id)))
+	return army
+
+
+## Fighting value of [param site]'s garrison against [param attacker] (0 when none), without creating it.
+static func garrison_power(content: ContentDB, site: SiteState, attacker: int) -> float:
+	if not garrisoned_against(content, site, attacker):
+		return 0.0
+	var total: float = 0.0
+	var def: SiteDef = content.get_site(site.def_id)
+	for unit_id: String in def.garrison:
+		var unit: UnitDef = content.get_unit(unit_id)
+		if unit != null:
+			total += unit.power() * def.garrison[unit_id]
+	return total
 
 
 ## Takes the site under [param army], if any and not already its owner's. Clears lairs.

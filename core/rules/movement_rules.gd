@@ -17,9 +17,13 @@ static func graph_of(content: ContentDB, state: GameState) -> Pathfinder.Graph:
 	return graph
 
 
-## Tiles holding armies hostile to [param owner], on every world.
-static func blocked_for(state: GameState, owner: int) -> Dictionary[Vector3i, bool]:
+## Tiles holding armies hostile to [param owner], or a rival's garrisoned site, on every world.
+static func blocked_for(content: ContentDB, state: GameState, owner: int) -> Dictionary[Vector3i, bool]:
 	var blocked: Dictionary[Vector3i, bool] = {}
+	for site_id: int in state.site_ids_sorted():
+		var site: SiteState = state.sites[site_id]
+		if ConquestRules.garrisoned_against(content, site, owner):
+			blocked[Pathfinder.node(site.pos)] = true
 	for army_id: int in state.army_ids_sorted():
 		var other: ArmyState = state.armies[army_id]
 		if other.owner != owner:
@@ -28,4 +32,4 @@ static func blocked_for(state: GameState, owner: int) -> Dictionary[Vector3i, bo
 
 
 static func reach_of(content: ContentDB, state: GameState, army: ArmyState) -> Pathfinder.Reach:
-	return Pathfinder.reachable(graph_of(content, state), Pathfinder.node(army.pos), army.ap, blocked_for(state, army.owner))
+	return Pathfinder.reachable(graph_of(content, state), Pathfinder.node(army.pos), army.ap, blocked_for(content, state, army.owner))

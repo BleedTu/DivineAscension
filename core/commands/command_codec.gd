@@ -13,4 +13,6 @@ static func from_dict(data: Dictionary) -> Command:
 			return EndTurnCommand.from_fields(data)
 		RecruitCommand.TYPE:
 			return RecruitCommand.from_fields(data)
+		CastRitualCommand.TYPE:
+			return CastRitualCommand.from_fields(data)
 	return null
