@@ -3,9 +3,9 @@ extends Node2D
 ## Draws one world of the running game and turns mouse clicks into commands.
 ##
 ## Looks: each tile is 64 px. An army is a card inset in its tile, filled with its owner's colour (grey for
-## independents), showing the place it stands on faintly behind its commander's sprite, drawn at its own 64 px
-## size. The selected army or site gets corner brackets. Sites fill their tile; owned ones have a border in
-## the owner's colour.
+## independents), showing the place it stands on faintly behind its commander's sprite
+## ([method PlaceholderArt.draw_in_card]). The selected army or site gets corner brackets. Sites fill their
+## tile; owned ones have a border in the owner's colour.
 ##
 ## Responsible for: terrain, sites, gates, armies (players' and neutral), the selected army's reachable tiles
 ## and the path or attack preview; selecting armies and sites and sending [MoveCommand]s through the Game
@@ -23,11 +23,7 @@ signal hover_changed(cell: Vector2i)
 signal world_changed(world: int)
 
 const TILE: int = 64
-## How wide a unit sprite's canvas is drawn in its army card (the card is 56 px): a 64 px sprite is drawn a
-## little larger than its pixels, so a human figure fills most of the card's height; anything reaching past
-## the card (a raised spear) is cut at its edge. Huge 128 px sprites are drawn the same size; draw_size
-## fine-tunes it per unit.
-const UNIT_SPRITE: float = 78.0
+
 ## Space between a tile's edge and its army card or site, in pixels: the card and the site are 56 px.
 const INSET: float = 4.0
 ## Line drawings (terrain marks, path ends) were laid out for 32 px tiles; this scales them.
@@ -415,9 +411,7 @@ func _draw_army(army: ArmyState) -> void:
 	var art: CanvasTexture = PlaceholderArt.smooth_texture("units", leader.def_id) if leader != null else null
 	if art != null:
 		# Every sprite is card-sized on the map, large beings included; draw_size fine-tunes it per unit.
-		var feet: Vector2 = Vector2(card.get_center().x, card.end.y - PlaceholderArt.FOOT_SPACE)
-		var width: float = UNIT_SPRITE * (def.draw_size / 100.0 if def != null else 1.0)
-		_draw_clipped(art, PlaceholderArt.token_rect(PlaceholderArt.size_of("units", leader.def_id), feet, width), card)
+		PlaceholderArt.draw_in_card(self, art, card, 1, def.draw_size / 100.0 if def != null else 1.0)
 	else:
 		var radius: float = card.size.x * 0.34
 		var center: Vector2 = card.get_center()
@@ -441,11 +435,3 @@ func _draw_army(army: ArmyState) -> void:
 	var count: String = str(army.units.size()) if army.units.size() < 100 else "99+"
 	draw_string(ThemeDB.fallback_font, badge + Vector2(-12, 5), count, HORIZONTAL_ALIGNMENT_CENTER, 24, 13, Color.WHITE)
 
-
-## Draws [param art] into [param dest], keeping only the part inside [param clip].
-func _draw_clipped(art: Texture2D, dest: Rect2, clip: Rect2) -> void:
-	var shown: Rect2 = dest.intersection(clip)
-	if shown.size.x <= 0.0 or shown.size.y <= 0.0:
-		return
-	var pixels: Vector2 = art.get_size() / dest.size
-	draw_texture_rect_region(art, shown, Rect2((shown.position - dest.position) * pixels, shown.size * pixels))

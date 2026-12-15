@@ -24,20 +24,20 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
 
 - Give the unit a `size` in `data/units.json`: `1` (one square, the default), `2` (covers 2 × 2 battlefield
   squares, like an ogre) or `3` (covers 3 × 3, like a dragon). Draw size 2 and 3 units on a 128 × 128 canvas.
-- **Battlefield:** the sprite is drawn at its true size: a 128 × 128 sprite is 3 squares wide, twice a
-  soldier, standing over its whole block. Several enemies can attack it at once from all sides, and ranged
-  attackers hit it even behind cover.
+- **Battlefield:** its card covers its whole block and its sprite fills the card, so a size 3 dragon is three
+  times as wide as a soldier. Several enemies can attack it at once from all sides, and ranged attackers hit
+  it even behind cover.
 - **World map:** the map's tiles are 64 px. An army is a 56 px card in its tile, filled with its owner's
-  colour (grey for independents), with the site it stands on shown faintly behind the commander. The
-  commander's sprite is drawn 78 px wide in the card, its feet on the card's bottom, so a human fills most of
-  the card; anything reaching past the card's edge (a raised spear) is cut off. Every sprite is drawn this
-  size, so a dragon's army looks like any other army. If one looks too small or too big there, set
-  `draw_size` (percent, default 100).
-- **Battlefield:** a 64 px canvas is drawn 2 squares wide, standing on its square with its feet on the
-  square's bottom edge, so neighbours in a line overlap a little. Units are scaled smoothly, so the art does
-  not need to be pixel-exact at those sizes.
-- The same image is used on the map (for an army's commander) and on the battlefield. The card on the map and
-  a coloured base under the feet in battle show whose unit it is, so the sprite itself needs no team colour.
+  colour (grey for independents), with the site it stands on shown faintly behind the commander.
+- **Battlefield:** the battle fills the screen with a clear grid. Every unit is a card on its square in its
+  owner's colour, with its health as a red bar down the card's left edge.
+- **In a card** (map and battlefield) the sprite's canvas is drawn 1.4 times the card's width, its feet on the
+  card's bottom, so a human fills most of the card; anything reaching past the card's edge (a raised spear)
+  is cut off. Every sprite is fitted to its card, so on the map a dragon's army looks like any other army. If
+  one looks too small or too big on the map, set `draw_size` (percent, default 100). Units are scaled
+  smoothly, so the art does not need to be pixel-exact.
+- The same image is used on the map (for an army's commander) and on the battlefield. The card's colour shows
+  whose unit it is, so the sprite itself needs no team colour.
 - Keep the figure readable at a glance: a clear silhouette and the weapon or tool that tells what it is.
 - **Draw every unit facing right.** On the battlefield each side starts facing the other (the defenders are
   mirrored), and a unit turns toward where it moves and whom it strikes.
