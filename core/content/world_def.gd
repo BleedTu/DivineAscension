@@ -30,6 +30,12 @@ var elevation_bands: Array[Band] = []
 var lowland_bands: Array[Band] = []
 ## Terrain players prefer to start on.
 var start_terrain: String = ""
+## No gate leads here when the game starts: the world is made in every game and reached through a ritual
+## that opens the way (data/rituals.json "open_way").
+var sealed: bool = false
+## Players do not see this world (in the world list) until they learn this secret (data/secrets.json);
+## "" for always shown. The rules do not depend on it.
+var hidden_until: String = ""
 ## Site placed under each player's starting army (their first citadel); "" for none.
 var start_site: String = ""
 ## Minimum tiles between two sites (and between a site and a start).
@@ -59,6 +65,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 	def.start_terrain = DictRead.get_string(generator, "start_terrain")
 	def.min_land_share = DictRead.get_float(generator, "min_land_share", 0.35)
 	def.start_site = DictRead.get_string(generator, "start_site")
+	def.sealed = DictRead.get_bool(data, "sealed", false)
+	def.hidden_until = DictRead.get_string(data, "hidden_until")
 	def.site_spacing = DictRead.get_int(generator, "site_spacing", 2)
 	for entry: Dictionary in DictRead.get_dict_array(generator, "sites"):
 		var rule: SiteRule = SiteRule.new()

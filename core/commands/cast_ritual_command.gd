@@ -1,8 +1,9 @@
 class_name CastRitualCommand
 extends Command
 ## Casts a ritual (data/rituals.json) with an army whose commander is a caster. The player pays its cost and
-## the army spends its action points. Summons join the casting army; the Rite of Ascension starts the countdown
-## to an ascension victory (see [VictoryRules]).
+## the army spends its action points. Summons join the casting army. Some rituals are hidden until a secret is
+## learned, need conditions met ([RequirementDef]) or can be cast only once. Opening the way places a passage
+## from the caster's tile (or the nearest free tile) to another world ([Passages]).
 
 const TYPE: String = "cast_ritual"
 
@@ -28,8 +29,10 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused("That army is not yours.")
 	var ritual: RitualDef = content.get_ritual(ritual_id)
 	var owner: PlayerState = state.players[player]
-	if ritual == null or not ritual.open_to(owner.faction_id):
-		return CommandResult.refused("Your faction does not know that ritual.")
+	if ritual == null or not ritual.known_by(owner):
+		return CommandResult.refused("You do not know that ritual.")
+	if ritual.once and owner.rituals_done.has(ritual.id):
+		return CommandResult.refused("That ritual can be cast only once.")
 	var leader: UnitState = army.commander()
 	var leader_def: UnitDef = content.get_unit(leader.def_id) if leader != null else null
 	if leader_def == null or not leader_def.caster:
@@ -38,15 +41,15 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused("The army needs %d movement points to cast that." % ritual.ap)
 	if not Economy.can_afford(owner, ritual.cost):
 		return CommandResult.refused("Not enough resources (%s)." % Economy.describe(ritual.cost))
-	if ritual.kind == RitualDef.ASCENSION:
-		if owner.ascension_left > 0:
-			return CommandResult.refused("Your Rite of Ascension is already under way.")
-		var site: SiteState = state.site_at(army.pos)
-		var site_def: SiteDef = content.get_site(site.def_id) if site != null else null
-		if site_def == null or site.owner != player or not site_def.recruit:
-			return CommandResult.refused("The rite must be cast in a citadel you hold.")
-		if VictoryRules.holy_sites_of(content, state, player) < ritual.shrines:
-			return CommandResult.refused("The rite needs %d holy sites held." % ritual.shrines)
+	for requirement: RequirementDef in ritual.requires:
+		if not VictoryRules.meets(content, state, player, requirement):
+			return CommandResult.refused("The ritual needs you to %s." % requirement.describe(content))
+	if ritual.kind == RitualDef.OPEN_WAY:
+		var world_index: int = state.world_index_of(ritual.world)
+		if world_index < 0 or world_index == army.pos.world:
+			return CommandResult.refused("The way cannot be opened from here.")
+		if Passages.near_end(content, state, army.pos) == null:
+			return CommandResult.refused("There is no free ground here to open the way on.")
 	return CommandResult.accepted()
 
 
@@ -56,6 +59,8 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var owner: PlayerState = state.players[player]
 	Economy.pay(owner, ritual.cost)
 	army.ap -= ritual.ap
+	if ritual.once:
+		owner.rituals_done.append(ritual.id)
 	var data: Dictionary = {"player": player, "army": army_id, "ritual": ritual_id}
 	var events: Array[GameEvent] = []
 	match ritual.kind:
@@ -76,10 +81,11 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			var item: ItemState = Items.give(content, state, army, ritual.item)
 			if item != null:
 				events.append(Items.found_event(army, item, "ritual"))
-		RitualDef.ASCENSION:
-			owner.ascension_left = ritual.months
-			owner.ascension_shrines = ritual.shrines
-			events.append(GameEvent.make(GameEvent.ASCENSION_BEGUN, {"player": player, "months": ritual.months, "shrines": ritual.shrines}))
+		RitualDef.OPEN_WAY:
+			var ends: Array[SiteState] = Passages.open(content, state, ritual, army.pos)
+			if not ends.is_empty():
+				events.append(GameEvent.make(GameEvent.WAY_OPENED, {"player": player, "world": ends[1].pos.world,
+					"from": ends[0].pos.to_dict(), "to": ends[1].pos.to_dict()}))
 	WorldEvents.add_chaos(content, state, ritual.chaos)
 	events.push_front(GameEvent.make(GameEvent.RITUAL_CAST, data))
 	return events

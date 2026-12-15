@@ -4,19 +4,50 @@ extends RefCounted
 ##
 ## - Conquest: a player who loses an army or a site and is left with no army and no site to recruit one is
 ##   eliminated. When only one player of several is left, they win. (Only a loss counts, so a player set up
-##   with nothing, as in test arenas, stays in.)
-## - Ascension: a player who started the Rite of Ascension (see [CastRitualCommand]) and still holds the holy
-##   sites it needs when its months run out ascends and wins. Losing them before then breaks the rite.
+##   with nothing, as in test arenas, stays in.) Neutral forces never count.
+## - Ways to win in data/victory.json, global or a faction's own: a player who meets every requirement at the
+##   end of a month counts one more month; reaching the way's months wins. Missing any requirement at a month's
+##   end starts the count again. (The Heavenly Throne: hold the throne and all four Heavenly Gates.)
+
+const CONQUEST: String = "conquest"
 
 
-## Holy sites [param player_id] holds.
-static func holy_sites_of(content: ContentDB, state: GameState, player_id: int) -> int:
-	var held: int = 0
-	for site: SiteState in state.sites_of(player_id):
-		var def: SiteDef = content.get_site(site.def_id)
-		if def != null and def.holy:
-			held += 1
-	return held
+## Whether [param player_id] meets [param requirement] right now.
+static func meets(_content: ContentDB, state: GameState, player_id: int, requirement: RequirementDef) -> bool:
+	var player: PlayerState = state.players[player_id]
+	match requirement.kind:
+		RequirementDef.HOLD:
+			var held: int = 0
+			for site: SiteState in state.sites_of(player_id):
+				if site.def_id == requirement.target:
+					held += 1
+			return held >= requirement.amount
+		RequirementDef.RESOURCE:
+			return player.resources.get(requirement.target, 0) >= requirement.amount
+		RequirementDef.UNIT:
+			var count: int = 0
+			for army: ArmyState in state.armies_of(player_id):
+				for unit: UnitState in army.units:
+					if unit.def_id == requirement.target:
+						count += 1
+			return count >= requirement.amount
+		RequirementDef.SECRET:
+			return player.secrets.has(requirement.target)
+		RequirementDef.WORLD:
+			var world: int = state.world_index_of(requirement.target)
+			for army: ArmyState in state.armies_of(player_id):
+				if army.pos.world == world:
+					return true
+			return false
+	return false
+
+
+## Whether [param player_id] meets every requirement of [param victory] right now.
+static func meets_all(content: ContentDB, state: GameState, player_id: int, victory: VictoryDef) -> bool:
+	for requirement: RequirementDef in victory.requires:
+		if not meets(content, state, player_id, requirement):
+			return false
+	return true
 
 
 ## Eliminates the players who lost their last army and recruit site in [param happened] (a command's events)
@@ -35,29 +66,35 @@ static func check(content: ContentDB, state: GameState, happened: Array[GameEven
 		if player.eliminated or not losers.has(player.id) or not _beaten(content, state, player.id):
 			continue
 		player.eliminated = true
-		player.ascension_left = 0
+		player.goal_months.clear()
 		events.append(GameEvent.make(GameEvent.PLAYER_ELIMINATED, {"player": player.id}))
 	var alive: Array[PlayerState] = state.players_alive()
 	if state.players.size() > 1 and alive.size() == 1:
-		events.append(_win(state, alive[0].id, "conquest"))
+		events.append(_win(state, alive[0].id, CONQUEST))
 	return events
 
 
-## Moves every running Rite of Ascension on by a month. Run once at the end of each month.
-static func advance_ascensions(content: ContentDB, state: GameState) -> Array[GameEvent]:
+## Counts a month toward every way to win each player meets, and breaks the count for those they no longer
+## meet. The first player (by seat) to reach a way's months wins. Run once at the end of each month.
+static func advance_goals(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for player: PlayerState in state.players:
-		if state.is_over() or player.ascension_left <= 0:
+		if state.is_over() or player.eliminated:
 			continue
-		if holy_sites_of(content, state, player.id) < player.ascension_shrines:
-			player.ascension_left = 0
-			events.append(GameEvent.make(GameEvent.ASCENSION_BROKEN, {"player": player.id}))
-			continue
-		player.ascension_left -= 1
-		if player.ascension_left == 0:
-			events.append(_win(state, player.id, "ascension"))
-		else:
-			events.append(GameEvent.make(GameEvent.ASCENSION_PROGRESS, {"player": player.id, "months_left": player.ascension_left}))
+		for victory: VictoryDef in content.victories_for(player.faction_id):
+			var held: int = player.goal_months.get(victory.id, 0)
+			if not meets_all(content, state, player.id, victory):
+				if held > 0:
+					player.goal_months.erase(victory.id)
+					events.append(GameEvent.make(GameEvent.GOAL_BROKEN, {"player": player.id, "goal": victory.id}))
+				continue
+			held += 1
+			player.goal_months[victory.id] = held
+			if held >= victory.months:
+				events.append(_win(state, player.id, victory.id))
+				break
+			events.append(GameEvent.make(GameEvent.GOAL_PROGRESS, {"player": player.id, "goal": victory.id,
+				"months": held, "needed": victory.months}))
 	return events
 
 

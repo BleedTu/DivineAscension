@@ -1,0 +1,8 @@
+{
+	"_comment": "Ways to win besides conquest (being the last player left, which always wins). faction = \"\" for a way every faction can win by, or a faction id for that faction's own. A player who meets every requirement at the end of a month counts one month; reaching months wins; missing any requirement at a month's end starts the count again. Requirements: {\"hold\": site id, \"count\": N} hold N sites of that kind; {\"resource\": id, \"amount\": N} have N stockpiled; {\"unit\": unit id, \"count\": N} have N such units; {\"secret\": id} know a secret; {\"world\": world id} have an army on that world. Faction ways to win go here too, once the creative lead has written them.",
+	"victories": [
+		{ "id": "heavenly_throne", "name": "The Heavenly Throne", "faction": "", "months": 7,
+		  "description": "Hold the Heavenly Throne in the Heavenly Origin and all 4 Heavenly Gates in the Ascended Realm for 7 months in a row.",
+		  "requires": [ { "hold": "heavenly_throne", "count": 1 }, { "hold": "heavenly_gate", "count": 4 } ] }
+	]
+}

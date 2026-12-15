@@ -68,6 +68,33 @@ func show_world(index: int) -> void:
 	queue_redraw()
 
 
+## Shows the next ([param direction] 1) or previous (-1) world among those the current player can see.
+func step_world(direction: int) -> void:
+	var shown: Array[int] = shown_worlds()
+	if shown.is_empty():
+		return
+	var at: int = shown.find(world_index)
+	show_world(shown[0] if at < 0 else shown[posmod(at + direction, shown.size())])
+
+
+## The worlds the current player can see, in game order: every world except those hidden until a secret the
+## player has not learned (data/worlds.json "hidden_until"), unless one of their armies is there.
+static func shown_worlds() -> Array[int]:
+	var shown: Array[int] = []
+	if Game.core == null:
+		return shown
+	var state: GameState = Game.core.state
+	var player: PlayerState = state.current()
+	for index: int in state.worlds.size():
+		var def: WorldDef = Game.content.get_world(state.worlds[index].def_id)
+		var visible_world: bool = def == null or def.hidden_until.is_empty() or player.secrets.has(def.hidden_until)
+		for army: ArmyState in state.armies_of(player.id):
+			visible_world = visible_world or army.pos.world == index
+		if visible_world:
+			shown.append(index)
+	return shown
+
+
 ## The display name of a world of the running game.
 static func world_name(index: int) -> String:
 	if Game.core == null or index < 0 or index >= Game.core.state.worlds.size():

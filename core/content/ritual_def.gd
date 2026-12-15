@@ -1,13 +1,13 @@
 class_name RitualDef
 extends RefCounted
-## One ritual from data/rituals.json: who may cast it, what it costs and what it does.
+## One ritual from data/rituals.json: who may cast it, what it costs, what else it needs and what it does.
 
 const SUMMON: String = "summon"
 const HEAL: String = "heal"
 const GAIN: String = "gain"
-const ASCENSION: String = "ascension"
 const ITEM: String = "item"
-const KINDS: PackedStringArray = ["summon", "heal", "gain", "item", "ascension"]
+const OPEN_WAY: String = "open_way"
+const KINDS: PackedStringArray = ["summon", "heal", "gain", "item", "open_way"]
 
 var id: String = ""
 var name: String = ""
@@ -27,9 +27,15 @@ var gain: Dictionary[String, int] = {}
 var item: String = ""
 ## Raise of the Chaos level each time it is cast.
 var chaos: int = 0
-## ascension: months the rite lasts, and shrines that must be held throughout.
-var months: int = 6
-var shrines: int = 3
+## open_way: the world a passage is opened to, and the site placed at both of its ends.
+var world: String = ""
+var site: String = ""
+## Hidden, and not castable, until the player learns this secret (data/secrets.json); "" for always known.
+var secret: String = ""
+## Conditions the player must meet to cast it, besides paying its cost (see [RequirementDef]).
+var requires: Array[RequirementDef] = []
+## Each player may cast it only once.
+var once: bool = false
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
@@ -46,8 +52,11 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	def.item = DictRead.get_string(effect, "item")
 	def.count = maxi(DictRead.get_int(effect, "count", 1), 1)
 	def.gain = _int_dict(DictRead.get_dict(effect, "resources"))
-	def.months = maxi(DictRead.get_int(effect, "months", 6), 1)
-	def.shrines = maxi(DictRead.get_int(effect, "shrines", 3), 0)
+	def.world = DictRead.get_string(effect, "world")
+	def.site = DictRead.get_string(effect, "site")
+	def.secret = DictRead.get_string(data, "secret")
+	def.requires = RequirementDef.list_from(data, "requires", "ritual '%s'" % def.id, errors)
+	def.once = DictRead.get_bool(data, "once", false)
 	if def.id.is_empty():
 		errors.append("ritual entry without an id")
 	if not KINDS.has(def.kind):
@@ -58,6 +67,11 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 ## Whether a player of [param faction_id] may cast it.
 func open_to(faction_id: String) -> bool:
 	return faction.is_empty() or faction == faction_id
+
+
+## Whether [param player] knows this ritual: open to their faction and its secret learned.
+func known_by(player: PlayerState) -> bool:
+	return open_to(player.faction_id) and (secret.is_empty() or player.secrets.has(secret))
 
 
 static func _int_dict(source: Dictionary) -> Dictionary[String, int]:

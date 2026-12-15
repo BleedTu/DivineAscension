@@ -1,6 +1,7 @@
 class_name Chronicle
 extends PanelContainer
-## A log of what happened to you: random events, items found, sites won and lost, rituals and rites.
+## A log of what happened to you: random events, items found, sites won and lost, secrets, rifts and the
+## months counted toward a win.
 ## Toggled from the top bar or with L; keeps the newest [constant KEEP] entries.
 
 const KEEP: int = 40

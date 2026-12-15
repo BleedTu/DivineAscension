@@ -56,8 +56,8 @@ func show_result() -> void:
 	var faction_name: String = faction.name if faction != null else winner.faction_id
 	var human_won: bool = not winner.is_ai
 	_title.text = "Victory!" if human_won else "Defeat"
-	var how: String = "completed the Rite of Ascension and became the new god" if state.victory == "ascension" \
-		else "conquered every rival"
+	var victory: VictoryDef = Game.content.get_victory(state.victory)
+	var how: String = "claimed %s and won" % victory.name if victory != null else "conquered every rival"
 	_text.text = "%s (%s) %s in %s, Year %d." % [winner.name, faction_name, how,
 		Game.content.month_for_turn(state.turn).name, Game.content.year_for_turn(state.turn)]
 	visible = true

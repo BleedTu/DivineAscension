@@ -49,14 +49,25 @@ func test_guarded_sites_start_with_their_guards() -> void:
 		var def: SiteDef = core.content.get_site(site.def_id)
 		var guard: String = def.guard
 		if site.link != null:
-			guard = core.content.gate_links[0].guard_on(core.state.worlds[site.pos.world].def_id)
+			guard = _gate_guard(core, site)
 		var guards: Array[ArmyState] = ConquestRules.hostile_armies_at(core.state, site.pos, 0)
 		if guard.is_empty():
-			assert_eq(guards.size(), 0, def.id)
+			assert_eq(guards.size(), 0, "%s at %s" % [def.id, site.pos])
 		else:
-			assert_eq(guards.size(), 1, def.id)
-			assert_eq(guards[0].owner, GameState.NEUTRAL)
-			assert_gt(guards[0].units.size(), 0)
+			assert_eq(guards.size(), 1, "%s at %s" % [def.id, site.pos])
+			if guards.size() == 1:
+				assert_eq(guards[0].owner, GameState.NEUTRAL)
+				assert_gt(guards[0].units.size(), 0)
+
+
+## The guard group the gate link joining [param site]'s two worlds puts on its end.
+func _gate_guard(core: GameCore, site: SiteState) -> String:
+	var here: String = core.state.worlds[site.pos.world].def_id
+	var there: String = core.state.worlds[site.link.world].def_id
+	for link: GateLinkDef in core.content.gate_links:
+		if link.site == site.def_id and link.worlds.has(here) and link.worlds.has(there):
+			return link.guard_on(here)
+	return ""
 
 
 func test_content_links_sites_groups_and_recruits() -> void:
@@ -72,4 +83,5 @@ func test_content_links_sites_groups_and_recruits() -> void:
 			assert_not_null(db.get_group(site.guard), site.guard)
 		if site.is_lair:
 			assert_not_null(db.get_unit(site.grow_unit))
-			assert_not_null(db.get_site(site.cleared_into))
+			if not site.cleared_into.is_empty():
+				assert_not_null(db.get_site(site.cleared_into))

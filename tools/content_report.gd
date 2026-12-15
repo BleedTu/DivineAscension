@@ -27,6 +27,7 @@ func _initialize() -> void:
 		_faction(content, content.get_faction(faction_id), lines)
 	_items(content, lines)
 	_events(content, lines)
+	_victories(content, lines)
 	_art(content, lines)
 	var text: String = "\n".join(lines)
 	print(text)
@@ -86,9 +87,47 @@ func _ritual_effect(content: ContentDB, ritual: RitualDef) -> String:
 		RitualDef.ITEM:
 			var item: ItemDef = content.get_item(ritual.item)
 			return item.name if item != null else ritual.item
-		RitualDef.ASCENSION:
-			return "hold %d holy sites for %d months" % [ritual.shrines, ritual.months]
+		RitualDef.OPEN_WAY:
+			var world: WorldDef = content.get_world(ritual.world)
+			var secret: String = " (hidden until: %s)" % ritual.secret if not ritual.secret.is_empty() else ""
+			return "opens a rift to %s%s%s" % [world.name if world != null else ritual.world, secret, ", once" if ritual.once else ""]
 	return "heal the army"
+
+
+## Every way to win besides conquest, and every secret and where it is learned.
+func _victories(content: ContentDB, lines: PackedStringArray) -> void:
+	lines.append("")
+	lines.append("## Ways to win")
+	lines.append("")
+	lines.append("Conquest (being the last player left) always wins.")
+	lines.append("")
+	lines.append("| Way to win | For | Months | Needs |")
+	lines.append("| --- | --- | --- | --- |")
+	for victory: VictoryDef in content.victories:
+		var needs: PackedStringArray = PackedStringArray()
+		for requirement: RequirementDef in victory.requires:
+			needs.append(requirement.describe(content))
+		lines.append("| %s | %s | %d | %s |" % [victory.name, victory.faction if not victory.faction.is_empty() else "everyone",
+			victory.months, ", ".join(needs)])
+	var factions_without: PackedStringArray = PackedStringArray()
+	for faction_id: String in content.faction_order:
+		var own: bool = false
+		for victory: VictoryDef in content.victories:
+			own = own or victory.faction == faction_id
+		if not own:
+			factions_without.append(faction_id)
+	if not factions_without.is_empty():
+		lines.append("")
+		lines.append("Factions with no way to win of their own yet: %s." % ", ".join(factions_without))
+	lines.append("")
+	lines.append("| Secret | Learned by beating |")
+	lines.append("| --- | --- |")
+	for secret_id: String in content.secrets:
+		var holders: PackedStringArray = PackedStringArray()
+		for unit_id: String in content.units:
+			if content.units[unit_id].secret == secret_id:
+				holders.append(content.units[unit_id].name)
+		lines.append("| %s | %s |" % [content.secrets[secret_id].name, ", ".join(holders) if not holders.is_empty() else "nobody (unreachable)"])
 
 
 ## Which content has art yet, and art files of the wrong size or named after no content id.

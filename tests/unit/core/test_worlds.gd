@@ -35,7 +35,11 @@ func test_games_are_played_on_every_world_joined_by_gates() -> void:
 func test_gates_come_in_linked_pairs_on_open_ground() -> void:
 	for game_seed: int in [1, 2, 3, 4]:
 		var core: GameCore = TestFixtures.new_core(game_seed)
-		var link_def: GateLinkDef = core.content.gate_links[0]
+		var expected: Dictionary[int, int] = {}
+		for link_def: GateLinkDef in core.content.gate_links:
+			for world_id: String in link_def.worlds:
+				var index: int = core.state.world_index_of(world_id)
+				expected[index] = expected.get(index, 0) + link_def.count
 		var per_world: Dictionary[int, int] = {}
 		for site_id: int in core.state.site_ids_sorted():
 			var site: SiteState = core.state.sites[site_id]
@@ -48,18 +52,23 @@ func test_gates_come_in_linked_pairs_on_open_ground() -> void:
 			assert_ne(other.pos.world, site.pos.world)
 			var terrain: TerrainDef = core.content.get_terrain(core.state.worlds[site.pos.world].terrain_at(site.pos.cell))
 			assert_true(terrain.passable)
-		assert_eq(per_world, {0: link_def.count, 1: link_def.count} as Dictionary[int, int], "seed %d" % game_seed)
+		assert_eq(per_world, expected, "seed %d" % game_seed)
 
 
 func test_every_gate_can_be_walked_to_from_the_start() -> void:
 	var core: GameCore = TestFixtures.new_core(6)
+	var open: Array[int] = []
+	for world_id: String in core.content.worlds_linked_from(core.setup.world_id, false):
+		open.append(core.state.world_index_of(world_id))
 	var army: ArmyState = core.state.armies_of(0)[0]
 	var far: Pathfinder.Reach = Pathfinder.reachable(MovementRules.graph_of(core.content, core.state), Pathfinder.node(army.pos),
 		100000, {})
 	for site_id: int in core.state.site_ids_sorted():
 		var site: SiteState = core.state.sites[site_id]
-		if site.link != null:
+		if site.link != null and open.has(site.pos.world):
 			assert_true(far.can_reach(Pathfinder.node(site.pos)), "gate at %s" % site.pos)
+		elif site.link != null:
+			assert_false(far.can_reach(Pathfinder.node(site.pos)), "%s at %s needs the ritual" % [site.def_id, site.pos])
 
 
 func test_paths_run_through_gates() -> void:
@@ -177,7 +186,10 @@ func test_gates_survive_saving() -> void:
 	for site_id: int in loaded.site_ids_sorted():
 		if loaded.sites[site_id].link != null:
 			links += 1
-	assert_eq(links, core.content.gate_links[0].count * 2)
+	var expected: int = 0
+	for link_def: GateLinkDef in core.content.gate_links:
+		expected += link_def.count * 2
+	assert_eq(links, expected)
 
 
 func test_the_bot_crosses_into_the_underworld_and_fights_there() -> void:

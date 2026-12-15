@@ -14,6 +14,8 @@ extends RefCounted
 ##   army's baggage.
 ## - A site with a garrison (citadels) held by a rival is attacked, never just walked into: its garrison fights
 ##   for the owner beside any armies there. The garrison is not on the map and is whole again for the next battle.
+## - A player whose army wins a battle against a unit holding a secret (data/units.json "secret", such as the
+##   First Sinner) learns it, unless they know it already.
 
 
 ## Fights the armies at [param target] with [param army] (already standing next to it). Returns the events;
@@ -30,6 +32,8 @@ static func attack(content: ContentDB, state: GameState, army: ArmyState, target
 	data["pos"] = target.to_dict()
 	data["attacker"] = army.id
 	events.append(GameEvent.make(GameEvent.BATTLE, data))
+	if report.winner == Battle.ATTACKER:
+		events.append_array(_learn_secrets(content, state, army.owner, defenders))
 	_remove_dead(state, report)
 	if report.winner == Battle.ATTACKER:
 		for defender: ArmyState in defenders:
@@ -128,6 +132,22 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	return events
 
 
+## [param player_id] learns the secrets held by any unit of the beaten [param armies]. Returns the events.
+static func _learn_secrets(content: ContentDB, state: GameState, player_id: int, armies: Array[ArmyState]) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	if player_id < 0:
+		return events
+	var player: PlayerState = state.players[player_id]
+	for beaten: ArmyState in armies:
+		for unit: UnitState in beaten.units:
+			var def: UnitDef = content.get_unit(unit.def_id)
+			if def == null or def.secret.is_empty() or player.secrets.has(def.secret):
+				continue
+			player.secrets.append(def.secret)
+			events.append(GameEvent.make(GameEvent.SECRET_LEARNED, {"player": player_id, "secret": def.secret, "unit": def.id}))
+	return events
+
+
 ## The event for [param army] having come through a gate from world [param from_world].
 static func gate_crossed(army: ArmyState, from_world: int) -> GameEvent:
 	return GameEvent.make(GameEvent.GATE_CROSSED, {"army": army.id, "owner": army.owner, "from": from_world, "to": army.pos.world})
@@ -150,19 +170,26 @@ static func wild_left_everywhere(content: ContentDB, state: GameState) -> int:
 	return total
 
 
-## Neutral armies plus lairs still standing on a world. Zero means the world is tamed.
+## Neutral armies plus lairs still standing on a world. Zero means the world is tamed. Lairs that can never be
+## cleared (not capturable, like the Pit of the First Sinner) and whoever stands on them do not count.
 static func wild_left(content: ContentDB, state: GameState, world: int) -> int:
 	var total: int = 0
 	for army_id: int in state.army_ids_sorted():
 		var army: ArmyState = state.armies[army_id]
-		if army.owner == GameState.NEUTRAL and army.pos.world == world:
+		if army.owner == GameState.NEUTRAL and army.pos.world == world and not _on_eternal_lair(content, state, army.pos):
 			total += 1
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
 		var def: SiteDef = content.get_site(site.def_id)
-		if site.pos.world == world and def != null and def.is_lair:
+		if site.pos.world == world and def != null and def.is_lair and def.capturable:
 			total += 1
 	return total
+
+
+static func _on_eternal_lair(content: ContentDB, state: GameState, pos: WorldPos) -> bool:
+	var site: SiteState = state.site_at(pos)
+	var def: SiteDef = content.get_site(site.def_id) if site != null else null
+	return def != null and def.is_lair and not def.capturable
 
 
 ## [param to] takes what [param from] carried; an ITEM_FOUND event per item.

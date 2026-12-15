@@ -2,9 +2,10 @@ class_name ConquestBot
 extends RefCounted
 ## The AI player. It casts rituals, recruits at its citadels and sends armies after the most worthwhile target
 ## they can beat, on any world it can reach through gates: guarded sites, lairs, gate guards, and (against
-## rivals) their sites and armies. It defends its citadels from rival armies nearby, races for the Rite of
-## Ascension once it holds enough holy sites, and goes after a rival's holy sites to break their rite.
-## Weak armies wait at home for recruits.
+## rivals) their sites and armies. It defends its citadels from rival armies nearby. Against rivals it also
+## plays for the ways to win (data/victory.json): it hunts units that hold secrets (the First Sinner), casts
+## the ritual that opens the way to the Heavenly Origin once it knows it, goes for the sites a way to win needs,
+## and takes such sites from a rival who is counting months toward winning. Weak armies wait at home for recruits.
 ##
 ## Responsible for: playing a whole turn for one player through ordinary commands (no special access).
 ## It is the rival in a game against a human, and drives the tame and match balance checks.
@@ -24,15 +25,20 @@ const MAX_ARMIES: int = 6
 const CASTS_PER_TURN: int = 2
 ## A rival army this close (tiles, same world) to one of our citadels is a threat to it.
 const THREAT_RANGE: int = 6
-## Extra worth of a rival's citadel, of a holy site, and of a holy site whose rite is under way.
+## Extra worth of a rival's citadel, of a site guarded by a unit holding a secret the bot does not know, of a
+## site a way to win needs, and of such a site held by a rival counting months toward winning.
 const CITADEL_VALUE: float = 120.0
-const HOLY_VALUE: float = 40.0
-const BREAK_RITE_VALUE: float = 400.0
+const SECRET_VALUE: float = 250.0
+const GOAL_VALUE: float = 200.0
+const BREAK_GOAL_VALUE: float = 500.0
+## Ritual scores: opening the way comes before anything else; healing a badly hurt army next.
+const OPEN_WAY_SCORE: float = 3000.0
+const HEAL_SCORE: float = 1000.0
 
 
 ## Plays [param player_id]'s turn (items, rituals, recruiting and moving) and ends it. Returns everything that
 ## happened. [param attack_players]: whether rival players' sites and armies count as targets, and whether it
-## races for the Rite of Ascension (off when taming a world alone, so the game is not won before it is tamed).
+## plays for the ways to win (off when taming a world alone, so the game is not won before it is tamed).
 static func play_turn(core: GameCore, player_id: int, attack_players: bool = false) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	if core.state.is_over():
@@ -92,19 +98,16 @@ static func _equip_items(core: GameCore, player_id: int) -> Array[GameEvent]:
 	return events
 
 
-## Casts rituals with every caster army: the Rite of Ascension when it can, healing when badly hurt, then
-## prayers for Divinity when the rite is in reach, otherwise the strongest summon it can afford.
-static func _cast_rituals(core: GameCore, player_id: int, ascend: bool) -> Array[GameEvent]:
+## Casts rituals with every caster army: opening the way to another world when it knows how (and plays for
+## the ways to win), healing when badly hurt, otherwise the best summon or item it can afford.
+static func _cast_rituals(core: GameCore, player_id: int, ambitious: bool) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	var state: GameState = core.state
 	var player: PlayerState = state.players[player_id]
 	var rituals: Array[RitualDef] = core.content.rituals_for(player.faction_id)
-	var rite: RitualDef = _rite(rituals) if ascend else null
-	var seeking_divinity: bool = rite != null and player.ascension_left == 0 \
-		and VictoryRules.holy_sites_of(core.content, state, player_id) >= rite.shrines - 1
 	for army: ArmyState in state.armies_of(player_id):
 		for _cast: int in CASTS_PER_TURN:
-			var choice: String = _ritual_choice(core, army, rituals, rite, seeking_divinity)
+			var choice: String = _ritual_choice(core, army, rituals, ambitious)
 			if choice.is_empty():
 				break
 			var result: CommandResult = core.submit(CastRitualCommand.create(player_id, army.id, choice))
@@ -114,39 +117,21 @@ static func _cast_rituals(core: GameCore, player_id: int, ascend: bool) -> Array
 	return events
 
 
-static func _rite(rituals: Array[RitualDef]) -> RitualDef:
-	for ritual: RitualDef in rituals:
-		if ritual.kind == RitualDef.ASCENSION:
-			return ritual
-	return null
-
-
-static func _ritual_choice(core: GameCore, army: ArmyState, rituals: Array[RitualDef], rite: RitualDef, seeking_divinity: bool) -> String:
-	var allowed: Callable = func(ritual: RitualDef) -> bool:
-		return CastRitualCommand.create(army.owner, army.id, ritual.id).validate(core.content, core.state).ok
-	if rite != null and allowed.call(rite):
-		return rite.id
-	var player: PlayerState = core.state.players[army.owner]
+static func _ritual_choice(core: GameCore, army: ArmyState, rituals: Array[RitualDef], ambitious: bool) -> String:
 	var best: String = ""
 	var best_score: float = 0.0
 	for ritual: RitualDef in rituals:
-		if ritual.kind == RitualDef.ASCENSION or not allowed.call(ritual):
+		if not CastRitualCommand.create(army.owner, army.id, ritual.id).validate(core.content, core.state).ok:
 			continue
 		var score: float = 0.0
 		match ritual.kind:
+			RitualDef.OPEN_WAY:
+				score = OPEN_WAY_SCORE if ambitious else 0.0
 			RitualDef.HEAL:
-				score = 1000.0 if _health_share(core.content, army) < 0.6 else 0.0
-			RitualDef.GAIN:
-				var needed: int = rite.cost[_first_key(rite.cost)] if rite != null and not rite.cost.is_empty() else 0
-				var have: int = player.resources[_first_key(rite.cost)] if rite != null and player.resources.has(_first_key(rite.cost)) else 0
-				score = 500.0 if seeking_divinity and have < needed else 0.0
+				score = HEAL_SCORE if _health_share(core.content, army) < 0.6 else 0.0
 			RitualDef.ITEM:
-				if seeking_divinity:
-					continue
 				score = _item_gain(core, army, ritual.item) * 15.0
 			RitualDef.SUMMON:
-				if seeking_divinity:
-					continue
 				var unit: UnitDef = core.content.get_unit(ritual.unit)
 				score = unit.power() * ritual.count if unit != null else 0.0
 		if score > best_score:
@@ -164,12 +149,6 @@ static func _item_gain(core: GameCore, army: ArmyState, item_id: String) -> floa
 	var worn: ItemState = Items.worn_in(core.content, army, leader.id, def.slot)
 	var worn_def: ItemDef = core.content.get_item(worn.def_id) if worn != null else null
 	return maxf(def.value() - (worn_def.value() if worn_def != null else 0.0), 0.0)
-
-
-static func _first_key(amounts: Dictionary[String, int]) -> String:
-	for key: String in amounts:
-		return key
-	return ""
 
 
 static func _health_share(content: ContentDB, army: ArmyState) -> float:
@@ -263,14 +242,12 @@ static func _move_army(core: GameCore, player_id: int, army: ArmyState, attack_p
 
 
 ## The best place to head for, on any world: the most valuable beatable target per action point of distance,
-## or home to regroup, to defend a threatened citadel, or to cast the Rite of Ascension.
+## or home to regroup or to defend a threatened citadel.
 static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: Pathfinder.Reach, attack_players: bool) -> Vector3i:
 	var state: GameState = core.state
 	var power: float = army_power(core.content, army)
 	var here: Vector3i = Pathfinder.node(army.pos)
 	var home: Vector3i = _home(core, player_id, army, far)
-	if home != here and far.cost_to(home) >= 0 and far.cost_to(home) <= 6 and attack_players and _rite_ready(core, player_id):
-		return home
 	var best: Vector3i = here
 	var best_score: float = 0.0
 	for site_id: int in state.site_ids_sorted():
@@ -287,7 +264,7 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 			continue
 		if guard_power * SAFETY > power:
 			continue
-		var value: float = _site_value(core.content, state, site)
+		var value: float = _site_value(core.content, state, site, player_id, defenders, attack_players)
 		if value <= 0.0 and defenders.is_empty():
 			continue
 		var distance: int = far.cost_to(Pathfinder.node(site.pos))
@@ -365,23 +342,16 @@ static func _near_own_citadel(core: GameCore, player_id: int, pos: WorldPos) -> 
 	return false
 
 
-## Whether the player could start the Rite of Ascension now if a caster stood in its citadel.
-static func _rite_ready(core: GameCore, player_id: int) -> bool:
-	var player: PlayerState = core.state.players[player_id]
-	if player.ascension_left > 0:
-		return false
-	var rite: RitualDef = _rite(core.content.rituals_for(player.faction_id))
-	return rite != null and Economy.can_afford(player, rite.cost) \
-		and VictoryRules.holy_sites_of(core.content, core.state, player_id) >= rite.shrines
-
-
 ## How many armies the bot wants with the sites it holds now.
 static func wanted_armies(state: GameState, player_id: int) -> int:
 	return mini(BASE_ARMIES + floori(float(state.sites_of(player_id).size()) / SITES_PER_ARMY), MAX_ARMIES)
 
 
-## What taking [param site] is worth: its income (after its world's rules) and any bounty.
-static func _site_value(content: ContentDB, state: GameState, site: SiteState) -> float:
+## What taking [param site] is worth to [param player_id]: its income (after its world's rules), any bounty, a
+## secret its [param defenders] hold that the player does not know, and, when [param ambitious], its part in a
+## way to win (more when a rival holding it is counting months toward winning).
+static func _site_value(content: ContentDB, state: GameState, site: SiteState, player_id: int,
+		defenders: Array[ArmyState], ambitious: bool) -> float:
 	var def: SiteDef = content.get_site(site.def_id)
 	if def == null:
 		return 0.0
@@ -391,13 +361,30 @@ static func _site_value(content: ContentDB, state: GameState, site: SiteState) -
 		value += paid[resource_id] * 3.0
 	if def.recruit and site.owner >= 0:
 		value += CITADEL_VALUE
-	if def.holy:
-		value += HOLY_VALUE
-		if site.owner >= 0 and state.players[site.owner].ascension_left > 0:
-			value += BREAK_RITE_VALUE
+	var player: PlayerState = state.players[player_id]
+	for defender: ArmyState in defenders:
+		for unit: UnitState in defender.units:
+			var unit_def: UnitDef = content.get_unit(unit.def_id)
+			if unit_def != null and not unit_def.secret.is_empty() and not player.secrets.has(unit_def.secret):
+				value += SECRET_VALUE
+	if ambitious:
+		for victory: VictoryDef in content.victories_for(player.faction_id):
+			if not _needs_site(victory, def.id):
+				continue
+			value += GOAL_VALUE
+			if site.owner >= 0 and site.owner != player_id and state.players[site.owner].goal_months.get(victory.id, 0) > 0:
+				value += BREAK_GOAL_VALUE
 	for resource_id: String in def.bounty:
 		value += def.bounty[resource_id]
 	return value
+
+
+## Whether holding a site of [param site_id] is one of [param victory]'s requirements.
+static func _needs_site(victory: VictoryDef, site_id: String) -> bool:
+	for requirement: RequirementDef in victory.requires:
+		if requirement.kind == RequirementDef.HOLD and requirement.target == site_id:
+			return true
+	return false
 
 
 ## The nearest own recruiting site, where reinforcements arrive; the army's own place when none is reachable.

@@ -28,7 +28,7 @@ var rng: GameRng = GameRng.new()
 var next_id: int = 1
 ## The player who won, or -1 while the game goes on.
 var winner: int = -1
-## How they won: "conquest" or "ascension"; "" while the game goes on.
+## How they won: "conquest", or the id of the way to win in data/victory.json; "" while the game goes on.
 var victory: String = ""
 ## The Chaos level: how far the world has come apart since the Creator vanished (see [WorldEvents]).
 var chaos: int = 0
@@ -58,6 +58,14 @@ func new_id() -> int:
 
 func current() -> PlayerState:
 	return players[current_player]
+
+
+## The index of the world made from [param world_def_id] in this game, or -1 when it is not part of it.
+func world_index_of(world_def_id: String) -> int:
+	for index: int in worlds.size():
+		if worlds[index].def_id == world_def_id:
+			return index
+	return -1
 
 
 func get_army(army_id: int) -> ArmyState:

@@ -4,7 +4,7 @@ A 2D turn-based fantasy strategy game. The Creator God has vanished, and every f
 
 - Research and roadmap: [Core systems research & engine feasibility](https://claude.ai/artifact/GFYwNhh9mgfCx5Q4LEPJUc)
 - Engine: Godot 4.7 (Compatibility renderer), typed GDScript
-- Current phase: **Phase 4 · Your content** (gate: content complete). Phase 0 (save, load, replay), Phase 1 (core loop, battlefields), Phase 2 (many worlds) and Phase 3 (rivals, first playable) are done. The systems for items, random events and the Chaos level are in; the factions, beings, worlds, items and events themselves are the creative lead's to write (see "Adding content").
+- Current phase: **Phase 5 · Polish and release** (gate: release build). Phase 0 (save, load, replay), Phase 1 (core loop, battlefields), Phase 2 (many worlds), Phase 3 (rivals, first playable) and Phase 4 (items, random events, the Chaos level) are done. Phase 5 began by reworking how the game is won (see "How the game is won"). The factions, beings, worlds, items, events, secrets and faction ways to win themselves are the creative lead's to write (see "Adding content").
 
 ## Running
 
@@ -34,7 +34,7 @@ Controls: left click selects an army, moves it to a highlighted tile, or attacks
 | --- | --- | --- |
 | `data/` | Content as JSON: terrain, worlds, units, factions, rules. The creative lead edits these. | No |
 | `core/` | The rules engine: game state, commands, map generation, pathfinding, turns, saving. Plain classes. | **No** |
-| `ai/` | AI players. They use `GameCore` exactly like a human. `ConquestBot` casts rituals, recruits, picks beatable targets (wild sites, rival sites and armies), defends home and races for ascension. | **No** |
+| `ai/` | AI players. They use `GameCore` exactly like a human. `ConquestBot` casts rituals, recruits, picks beatable targets (wild sites, rival sites and armies), defends home, hunts secrets and goes for the Heavenly Throne. | **No** |
 | `game/` | Godot side: the `Game` autoload, map view, camera, HUD, battle replay, placeholder art. | Yes |
 | `tests/` | GUT tests, run headless. | Test only |
 
@@ -56,7 +56,7 @@ The rules that hold it together (`tests/unit/test_architecture.gd` checks the fi
 
 Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds one `WorldMap` per world, and the turn resolver processes all of them each month.
 
-- **Which worlds:** a game starts on the first world in `data/worlds.json` and is also played on every world joined to it by gates. Today that is the Mortal Realm and the Underworld (both placeholders).
+- **Which worlds:** a game starts on the first world in `data/worlds.json` and is also played on every world joined to it by gates, and on every **sealed** world (`"sealed": true`: no gate leads there, a ritual opens the way) with the worlds joined to it. Today: the Mortal Realm, the Underworld, Hell, the Heavenly Origin (sealed) and the Ascended Realm (all placeholders). A world with `hidden_until` (a secret) is left out of a player's world list until they learn it.
 - **Gates** (`gates` in `data/worlds.json`): pairs of gate sites, one end on each world, placed away from the starts and from each other. A gate end can have its own guard; the Underworld ends start guarded. Gates cannot be captured.
 - **Moving between worlds:** the pathfinder (`core/rules/pathfinder.gd`) searches every world at once. A place is a `Vector3i(x, y, world)`, and each gate is an extra step to its other end costing `gate_cost` (`data/rules.json`). A hostile army on the far end blocks the gate, and can be attacked from the near end: the battle is fought on the far side's terrain.
 - **Per-world rules** (`rules` on a world): `income_percent` scales what its sites pay, `heal_percent` replaces the monthly healing, and `lair_speed` makes lairs grow faster. `core/rules/world_rules.gd` answers for each world, and the month applies them to every world, shown or not. The Underworld pays less gold and more iron, heals slower, and its lairs grow faster.
@@ -76,17 +76,28 @@ Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds on
 
 - **Two factions** (`data/factions.json`): you pick one in New game, the AI plays the other. Each faction gathers its own power resource from the sites it holds (`gathers`): the Dawn Covenant gathers radiance from settled land, the Dusk Conclave gathers umbra from mines, ruins and deep halls. Everyone also gains **Divinity**, the shared resource, from **shrines** (holy sites, `"holy": true` in `data/sites.json`), four on the Mortal Realm and two in the Underworld.
 - **Rituals** (`data/rituals.json`): an army whose commander is a caster (`"caster": true` in `data/units.json`) can cast its faction's rituals from the ritual panel. Each costs resources and movement. A faction has one of each kind: `summon` (troops join the army: Sunguard, Lightbearer, Shades, Nightmare), `heal` (the army back to full health) and `gain` (turn the faction resource into Divinity).
-- **Ascension victory:** the shared Rite of Ascension costs 150 Divinity and 3 movement. It is cast in a citadel you hold while holding 3 holy sites. It then runs for 6 months, shown in a banner at the top. If you hold fewer than 3 holy sites at any month start the rite breaks and the Divinity is lost; at 0 you win.
-- **Conquest victory:** a player with no army and no citadel (no way to recruit a commander) is out. The last player left wins.
+- **Conquest victory:** a player with no army and no citadel (no way to recruit a commander) is out. The last player left wins. Neutral forces never count. (Ascension and the Divinity it needed are set aside for now; see "How the game is won".)
 - **Citadel garrisons:** a citadel has a garrison (`garrison` in `data/sites.json`) that fights for its owner whenever a rival attacks it, beside any army inside, and is whole again for the next battle. An empty rival citadel cannot be walked into; it must be attacked.
 - **The end:** when someone wins, the end screen says who and how. The game then refuses every command; you can look at the map or start a new game.
-- **The AI** (`ai/conquest_bot.gd`) casts rituals first (the rite when it can, healing when hurt, prayers when close to the rite, otherwise its strongest summon), then picks targets: wild sites, rival sites (citadels, shrines, and above all the shrines of a rival who is running the rite), and rival armies it can beat. It goes home when its citadel is threatened or its rite is ready.
+- **The AI** (`ai/conquest_bot.gd`) casts rituals first (opening the way when it knows how, healing when hurt, otherwise its best summon or item), then picks targets: wild sites, units holding a secret, rival sites (citadels, and above all the sites a way to win needs, more so when a rival is counting months toward winning), and rival armies it can beat. It goes home when its citadel is threatened.
+
+## How the game is won (Phase 5)
+
+- **Conquest:** be the last player left (above).
+- **The Heavenly Throne** (the global way to win, in `data/victory.json`): hold the Heavenly Throne in the Heavenly Origin and all 4 Heavenly Gates in the Ascended Realm at the end of 7 months in a row. Losing any of them starts the count again. A banner shows anyone counting months; the Goals window (G) shows every way to win, what you meet and who is close.
+- **The road there is found in play, not told:**
+  1. Go down through the Underworld into **Hell**. The **First Sinner** waits in his pit, among the damned.
+  2. Beat him in battle and he talks: you learn the secret **the way to the Heavenly Origin** (`data/secrets.json`). Only the victor learns it. His pit can never be taken, and he rises again after 12 months, so others can find him too.
+  3. A hidden ritual appears for your casters: **Seek the Heavenly Origin**. It opens a rift from where the caster stands to the Heavenly Origin, once per player. Its conditions are still to be written (`requires` in `data/rituals.json`); for now it costs 150 gold. Anyone can walk through a rift once it is open.
+  4. In the Heavenly Origin, the **last guardians** hold the Heavenly Throne. Celestial Stairs lead on to the **Ascended Realm**, birthplace of the angels, where angel hosts guard the 4 **Heavenly Gates**, placed at random.
+- **Faction ways to win:** every faction is to have at least one of its own. The system is in (`"faction"` on an entry in `data/victory.json`); the factions' own goals are the creative lead's to write.
+- **Requirements** for ways to win and for rituals (`requires`) are data: `hold` a number of sites of a kind, have a `resource` stockpiled, have a number of a `unit`, know a `secret`, or have an army on a `world`.
 - **The gate:** `tests/unit/ai/test_match_gate.gd` plays AI against AI until someone wins, then replays the whole game from its command log to the same checksum. `tools/match_sim.gd` reports the same over many seeds.
 
 ## Items, events and Chaos (Phase 4)
 
 - **Items** (`data/items.json`): a commander wears one item in each slot (weapon, head, body, hands, feet, misc); the rest ride in the army's baggage. Worn items add to the wearer's battle stats, can speed the whole army (`army_move`) and can pay income. Items come from loot tables: rolled the first time a site with `loot` is taken from the wild (lairs, deep halls, shrines), by events and by item rituals (Forge of Dawn, Shadowforge). The army that destroys another takes everything it carried. **Fragments of the Creator** are unique relics (`"unique": true`) found in shrines' ancient treasure; each appears at most once a game and pays Divinity while worn.
-- **The Chaos level** (`chaos` in `data/rules.json`, shown in the world panel): how far the world has come apart since the Creator vanished. It rises every month, when big summons and the Rite of Ascension are cast (`chaos` on a ritual) and when events say so.
+- **The Chaos level** (`chaos` in `data/rules.json`, shown in the world panel): how far the world has come apart since the Creator vanished. It rises every month, when big summons and Seek the Heavenly Origin are cast (`chaos` on a ritual) and when events say so.
 - **Random events** (`data/events.json`): each month every player rolls for one, more often as Chaos rises; which events can happen depends on the Chaos level (`min_chaos`, `max_chaos`). Early on: harvests, rich veins, pilgrims, sellswords, buried caches. Later: plague, beasts near your lands, revolts, divine sparks, relics, and rifts of chaos. Each event strikes a player, one of their armies, one of their sites or a tile near their lands, and its effects are data (`resources`, `damage`, `heal`, `units`, `item`, `chaos`, `revolt`, `spawn`). Events can be switched off in New game.
 - **Balance tools:** `tools/content_report.gd` checks every reference in `data/` and prints each faction's units (power, power per 100 gold), rituals, items and events. `tools/match_sim.gd` plays every pair of factions against each other on many seeds and prints each faction's win rate.
 
@@ -98,7 +109,9 @@ Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds on
 - **A site:** add it to `data/sites.json`, then list it in a world's `sites` in `data/worlds.json` with a count and allowed terrain.
 - **A world:** add it to `worlds` in `data/worlds.json` with its generator bands, sites and `rules`, then join it to an existing world with an entry in `gates` (site, the two worlds, count, guards).
 - **Battlefield obstacles and site layouts:** add objects and layouts to `data/battlefield.json`. A terrain lists its obstacles in its `battle` entry (`data/terrain.json`); a site names its layout with `battle_layout` (`data/sites.json`).
-- **A ritual:** add it to `data/rituals.json` with its faction (empty for everyone), cost, movement (`ap`), `chaos` it adds, and kind: `summon` (`unit`, `count`), `heal`, `gain` (`resources`), `item` (`item`) or `ascension` (`months`, `shrines`).
+- **A ritual:** add it to `data/rituals.json` with its faction (empty for everyone), cost, movement (`ap`), `chaos` it adds, and kind: `summon` (`unit`, `count`), `heal`, `gain` (`resources`), `item` (`item`) or `open_way` (`world`, `site`). Optional: `secret` (hidden until learned), `requires` (conditions), `once`.
+- **A way to win:** add it to `data/victory.json` with `months` and `requires`; give it a `faction` to make it that faction's own.
+- **A secret:** add it to `data/secrets.json` (name, the text told on learning it) and give it to a unit with `"secret"` in `data/units.json`: the player whose army beats that unit learns it.
 - **An item:** add it to `items` in `data/items.json` (slot, `bonus` stats, `army_move`, `income`, `unique`), then put it in a loot table (`loot_tables`) or a ritual. A site gives loot with `loot` and `loot_chance` in `data/sites.json`.
 - **An event:** add it to `data/events.json` with its Chaos range, weight, target and effects. Its `text` can name `{player}`, `{site}`, `{army}`, `{item}` and `{resources}`.
 - **A whole faction:** a commander and recruits in `data/units.json` (a caster commander can cast rituals), the faction in `data/factions.json` (commander, starting troops and resources, recruits, `gathers` for its own resource), and its rituals in `data/rituals.json`. Run `tools/content_report.gd` to check it, then `tools/match_sim.gd` to see how it does against the others.
