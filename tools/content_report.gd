@@ -1,0 +1,173 @@
+extends SceneTree
+## Checks data/ and prints a report of every faction, item and event, for writing and balancing content.
+## Broken references are listed first (the game refuses to start with them). Run:
+##   "$GODOT" --headless --path . -s res://tools/content_report.gd
+##   --out=report.md     also write the report to a file
+##
+## Power is the AI's rough fighting value of one unit (hp, armor, damage, skill); "per 100 gold" compares
+## what a recruit buys. Use it to spot a unit or summon that is far off the rest, then confirm with
+## tools/match_sim.gd.
+
+func _initialize() -> void:
+	var options: Dictionary[String, String] = {}
+	for argument: String in OS.get_cmdline_user_args():
+		var parts: PackedStringArray = argument.trim_prefix("--").split("=", true, 1)
+		options[parts[0]] = parts[1] if parts.size() > 1 else ""
+	var content: ContentDB = ContentDB.load_from_dir()
+	var lines: PackedStringArray = PackedStringArray()
+	lines.append("# Content report")
+	lines.append("")
+	if content.errors.is_empty():
+		lines.append("No broken references.")
+	else:
+		lines.append("## %d problems (fix these first)" % content.errors.size())
+		for error: String in content.errors:
+			lines.append("- " + error)
+	for faction_id: String in content.faction_order:
+		_faction(content, content.get_faction(faction_id), lines)
+	_items(content, lines)
+	_events(content, lines)
+	_art(content, lines)
+	var text: String = "\n".join(lines)
+	print(text)
+	if options.has("out"):
+		var file: FileAccess = FileAccess.open(options["out"], FileAccess.WRITE)
+		if file != null:
+			file.store_string(text + "\n")
+	quit(0 if content.errors.is_empty() else 1)
+
+
+func _faction(content: ContentDB, faction: FactionDef, lines: PackedStringArray) -> void:
+	lines.append("")
+	lines.append("## %s (%s)" % [faction.name, faction.id])
+	lines.append("Starts with %s; gathers %s." % [Economy.describe(faction.start_resources), _gathers(faction)])
+	lines.append("")
+	lines.append("| Unit | Rank | HP | Power | Group | Cost | Power per 100 gold |")
+	lines.append("| --- | --- | --- | --- | --- | --- | --- |")
+	var listed: PackedStringArray = PackedStringArray([faction.commander])
+	for unit_id: String in faction.recruits:
+		if not listed.has(unit_id):
+			listed.append(unit_id)
+	for ritual: RitualDef in content.rituals_for(faction.id):
+		if ritual.kind == RitualDef.SUMMON and not listed.has(ritual.unit):
+			listed.append(ritual.unit)
+	for unit_id: String in listed:
+		var unit: UnitDef = content.get_unit(unit_id)
+		if unit == null:
+			continue
+		var gold: int = unit.cost["gold"] if unit.cost.has("gold") else 0
+		var group: float = unit.power() * unit.recruit_count
+		var role: String = " (commander%s)" % (", caster" if unit.caster else "") if unit.commander else ""
+		lines.append("| %s%s | %s | %d | %.0f | %d | %s | %s |" % [unit.name, role, unit.rank, unit.hp, unit.power(), unit.recruit_count,
+			Economy.describe(unit.cost) if faction.recruits.has(unit_id) or unit_id == faction.commander else "summoned",
+			"%.0f" % (group * 100.0 / gold) if gold > 0 else "-"])
+	lines.append("")
+	lines.append("| Ritual | Kind | Cost | Move | Does | Chaos |")
+	lines.append("| --- | --- | --- | --- | --- | --- |")
+	for ritual: RitualDef in content.rituals_for(faction.id):
+		lines.append("| %s | %s | %s | %d | %s | %+d |" % [ritual.name, ritual.kind, Economy.describe(ritual.cost), ritual.ap,
+			_ritual_effect(content, ritual), ritual.chaos])
+
+
+func _gathers(faction: FactionDef) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for site_id: String in faction.gathers:
+		parts.append("%s at %s" % [Economy.describe(faction.gathered_at(site_id)), site_id])
+	return ", ".join(parts) if not parts.is_empty() else "nothing of its own"
+
+
+func _ritual_effect(content: ContentDB, ritual: RitualDef) -> String:
+	match ritual.kind:
+		RitualDef.SUMMON:
+			var unit: UnitDef = content.get_unit(ritual.unit)
+			return "%d x %s (power %.0f)" % [ritual.count, unit.name, unit.power() * ritual.count] if unit != null else ritual.unit
+		RitualDef.GAIN:
+			return Economy.describe(ritual.gain)
+		RitualDef.ITEM:
+			var item: ItemDef = content.get_item(ritual.item)
+			return item.name if item != null else ritual.item
+		RitualDef.ASCENSION:
+			return "hold %d holy sites for %d months" % [ritual.shrines, ritual.months]
+	return "heal the army"
+
+
+## Which content has art yet, and art files of the wrong size or named after no content id.
+func _art(content: ContentDB, lines: PackedStringArray) -> void:
+	lines.append("")
+	lines.append("## Art")
+	lines.append("")
+	lines.append("Sizes follow assets/README.md (units 64x64, huge beings 128x128, items 32x32 or 64x64).")
+	lines.append("")
+	lines.append("| Folder | Has art | Missing | Sizes allowed | Problems |")
+	lines.append("| --- | --- | --- | --- | --- |")
+	var ids: Dictionary[String, PackedStringArray] = {
+		"terrain": content.terrain_order,
+		"sites": PackedStringArray(content.sites.keys()),
+		"units": PackedStringArray(content.units.keys()),
+		"battle": PackedStringArray(content.battle_objects.keys()),
+		"items": content.item_order,
+	}
+	for kind: String in PlaceholderArt.SIZES:
+		var allowed: Array = PlaceholderArt.SIZES[kind]
+		var problems: PackedStringArray = PackedStringArray()
+		var found: int = 0
+		for id: String in ids[kind]:
+			var size: Vector2 = PlaceholderArt.size_of(kind, id)
+			if size == Vector2.ZERO:
+				continue
+			found += 1
+			if size.x != size.y:
+				problems.append("%s.png is %dx%d, not square" % [id, size.x, size.y])
+			elif not allowed.has(int(size.x)):
+				problems.append("%s.png is %dx%d" % [id, size.x, size.y])
+		var dir: DirAccess = DirAccess.open("res://assets/" + kind)
+		if dir != null:
+			for file_name: String in dir.get_files():
+				if file_name.get_extension() == "png" and not ids[kind].has(file_name.get_basename()):
+					problems.append("%s matches no %s id" % [file_name, kind])
+		var sizes: PackedStringArray = PackedStringArray()
+		for value: Variant in allowed:
+			sizes.append("%dx%d" % [value, value])
+		lines.append("| assets/%s | %d | %d | %s | %s |" % [kind, found, ids[kind].size() - found, ", ".join(sizes),
+			"; ".join(problems) if not problems.is_empty() else "none"])
+
+
+func _items(content: ContentDB, lines: PackedStringArray) -> void:
+	lines.append("")
+	lines.append("## Items")
+	lines.append("")
+	lines.append("| Item | Slot | Effect | Value | Found in |")
+	lines.append("| --- | --- | --- | --- | --- |")
+	for item_id: String in content.item_order:
+		var item: ItemDef = content.get_item(item_id)
+		var sources: PackedStringArray = PackedStringArray()
+		for table: LootTableDef in content.loot_tables.values():
+			if table.items.has(item_id):
+				sources.append(table.id)
+		for ritual: RitualDef in content.rituals.values():
+			if ritual.kind == RitualDef.ITEM and ritual.item == item_id:
+				sources.append("ritual " + ritual.id)
+		lines.append("| %s | %s | %s | %.0f | %s |" % [item.name, item.slot, item.describe(), item.value(),
+			", ".join(sources) if not sources.is_empty() else "nowhere"])
+
+
+func _events(content: ContentDB, lines: PackedStringArray) -> void:
+	lines.append("")
+	lines.append("## Events")
+	lines.append("")
+	lines.append("Chance a month for each player: %.0f%% at Chaos 0, %.0f%% at Chaos 50, %.0f%% at Chaos %d. Chaos rises %d a month." % [
+		content.event_chance, minf(content.event_chance + content.event_chance_per_chaos * 50, 100.0),
+		minf(content.event_chance + content.event_chance_per_chaos * content.chaos_max, 100.0), content.chaos_max, content.chaos_per_month])
+	lines.append("")
+	lines.append("| Event | Chaos | Weight | Target | Effects |")
+	lines.append("| --- | --- | --- | --- | --- |")
+	for event_id: String in content.event_order:
+		var event_def: EventDef = content.get_event(event_id)
+		var effects: PackedStringArray = PackedStringArray()
+		for effect: EventDef.Effect in event_def.effects:
+			effects.append(effect.kind)
+		var target: String = event_def.target
+		if not event_def.site_types.is_empty():
+			target += " (%s)" % ", ".join(event_def.site_types)
+		lines.append("| %s | %d-%d | %d | %s | %s |" % [event_def.name, event_def.min_chaos, event_def.max_chaos, event_def.weight, target,
+			", ".join(effects)])

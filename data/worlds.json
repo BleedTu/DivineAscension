@@ -29,7 +29,8 @@
 					{ "site": "town", "count": 3, "terrain": ["plains"] },
 					{ "site": "mine", "count": 4, "terrain": ["hills", "mountains"] },
 					{ "site": "lair", "count": 4, "terrain": ["forest", "swamp", "hills", "mountains"] },
-					{ "site": "shrine", "count": 4, "terrain": ["plains", "hills", "forest"] }
+					{ "site": "shrine", "count": 4, "terrain": ["plains", "hills", "forest"] },
+					{ "site": "dragon_roost", "count": 1, "terrain": ["mountains", "hills"] }
 				]
 			}
 		},

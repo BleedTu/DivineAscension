@@ -1,10 +1,55 @@
 # Art assets
 
-Final art goes here, named by content id. Until a file exists, the game draws a placeholder.
+Final art goes here as PNG files named by content id. Until a file exists, the game draws a placeholder. All
+sprites are square with a transparent background. Unit and item sizes follow Conquest of Elysium 5's sprite
+rules (CoE5 modding manual).
 
-| Folder | File name | Example | Drawn at |
+| Folder | File name | Example | Size (width × height) |
 | --- | --- | --- | --- |
-| `terrain/` | `<terrain id>.png` from `data/terrain.json` | `terrain/forest.png` | 32×32 |
-| `units/` | `<unit id>.png` from `data/units.json` | `units/dawn_herald.png` | 26×26 |
-| `sites/` | `<site id>.png` from `data/sites.json` | `sites/citadel.png` | 28×28 |
-| `battle/` | `<object id>.png` from `data/battlefield.json` | `battle/tree.png` | one battlefield square |
+| `units/` | `<unit id>.png` from `data/units.json` | `units/dawn_herald.png` | **64 × 64**; huge beings **128 × 128** |
+| `items/` | `<item id>.png` from `data/items.json` | `items/iron_helm.png` | **32 × 32** or **64 × 64** |
+| `terrain/` | `<terrain id>.png` from `data/terrain.json` | `terrain/forest.png` | **32 × 32** (or 64 × 64, 96 × 96) |
+| `sites/` | `<site id>.png` from `data/sites.json` | `sites/citadel.png` | **28 × 28** (or 56 × 56, 84 × 84) |
+| `battle/` | `<object id>.png` from `data/battlefield.json` | `battle/tree.png` | **24 × 24** (or 48 × 48, 72 × 72) |
+
+## Units
+
+- A normal unit is drawn on a 64 × 64 canvas. A human is about **34 px tall**, with **2 px of free space**
+  between the feet and the bottom edge. Centre the figure left to right.
+- A huge being (a dragon, a titan) uses a 128 × 128 canvas and is drawn twice as big, from the same feet.
+
+## Large beings
+
+As in Conquest of Elysium 5, a large being is big on the battlefield and normal-sized on the world map.
+
+- Give the unit a `size` in `data/units.json`: `1` (one square, the default), `2` (covers 2 × 2 battlefield
+  squares, like an ogre) or `3` (covers 3 × 3, like a dragon). Draw size 2 and 3 units on a 128 × 128 canvas.
+- **Battlefield:** the sprite is drawn at its true size: a 128 × 128 sprite is 3 squares wide, twice a
+  soldier, standing over its whole block. Several enemies can attack it at once from all sides, and ranged
+  attackers hit it even behind cover.
+- **World map:** every sprite is shrunk to the normal token size (48 px wide), so a dragon's army looks like
+  any other army. If one looks too small or too big there, set `draw_size` (percent, default 100).
+- The sprite stands on its square, feet on the square's bottom edge, and reaches above it. On the map a 64 px
+  canvas is drawn 48 px wide on a 32 px tile; on the battlefield it is drawn 1.5 squares wide. Units are
+  scaled smoothly, so the art does not need to be pixel-exact at those sizes.
+- The same image is used on the map (for an army's commander) and on the battlefield. A coloured base under
+  the feet shows whose unit it is, so the sprite itself needs no team colour.
+
+## Items
+
+- Centre the drawing. In a 64 × 64 image, keep it inside the middle **40 × 40** pixels.
+- Shown at 32 × 32 in the item panel.
+
+## Terrain, sites and battlefield objects
+
+- These fill their square exactly and are drawn pixel-sharp. Draw them at the size listed, or at exactly 2× or
+  3× for sharper zooming (the map zooms up to 3×).
+
+## Templates and checks
+
+- `templates/` holds guide images for each size: `unit_64.png` and `unit_128.png` (green feet line, red line
+  at a human's head height, blue centre line), `item_64.png` (the 40 × 40 area), `terrain_32.png`,
+  `site_28.png` and `battle_24.png`. Draw on a copy, remove the guide lines, save it under the content id.
+  Rebuild them with `tools/make_art_templates.gd`.
+- `tools/content_report.gd` lists which content has art yet and flags any file of the wrong size, any file
+  that is not square, and any file whose name matches no content id (a typo).

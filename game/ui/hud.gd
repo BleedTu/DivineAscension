@@ -1,9 +1,9 @@
 class_name Hud
 extends CanvasLayer
 ## The on-screen interface: month and player bar with income, the world switcher, turn and save buttons, the
-## selected army panel, the recruit panel for a selected site, the ritual panel for a selected caster, the
-## banner for running Rites of Ascension, tile info under the mouse, messages, the key help, the new game
-## dialog and the end screen.
+## selected army panel, the recruit panel for a selected site, the ritual and item panels for a selected army,
+## the banner for running Rites of Ascension, the Chaos level, the chronicle of events, tile info under the
+## mouse, messages, the key help, the new game dialog and the end screen.
 ## Built in code so it needs no hand-made scene while everything is placeholder.
 
 const MESSAGE_SECONDS: float = 3.0
@@ -18,6 +18,8 @@ var _message_time: float = 0.0
 var _recruit_panel: PanelContainer
 var _recruit_list: VBoxContainer
 var _ritual_panel: RitualPanel
+var _item_panel: ItemPanel
+var _chronicle: Chronicle
 var _rite_banner: Label
 var _new_game_dialog: NewGameDialog
 var _end_screen: EndScreen
@@ -36,6 +38,7 @@ func _ready() -> void:
 
 func _on_game_started() -> void:
 	_end_screen.visible = false
+	_chronicle.clear()
 	_refresh()
 	if Game.core.state.is_over():
 		_end_screen.show_result()
@@ -69,6 +72,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			map_view.show_world(map_view.world_index - 1)
 		KEY_PAGEDOWN:
 			map_view.show_world(map_view.world_index + 1)
+		KEY_L:
+			_chronicle.toggle()
 		KEY_F5:
 			_save()
 		KEY_F9:
@@ -94,6 +99,7 @@ func _build() -> void:
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status.clip_text = true
 	bar.add_child(_status)
+	bar.add_child(_button("Chronicle (L)", func() -> void: _chronicle.toggle()))
 	bar.add_child(_button("New game", _new_game))
 	bar.add_child(_button("Save (F5)", _save))
 	bar.add_child(_button("Load (F9)", _load))
@@ -133,12 +139,23 @@ func _build() -> void:
 	_recruit_panel.offset_top = 48
 	_recruit_panel.visible = false
 
+	var side: VBoxContainer = VBoxContainer.new()
+	side.add_theme_constant_override("separation", 6)
+	side.alignment = BoxContainer.ALIGNMENT_END
+	root.add_child(side)
+	_item_panel = ItemPanel.new()
+	side.add_child(_item_panel)
 	_ritual_panel = RitualPanel.new()
-	root.add_child(_ritual_panel)
-	_ritual_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_ritual_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_ritual_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
-	_ritual_panel.offset_bottom = -64
+	side.add_child(_ritual_panel)
+	side.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	side.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	side.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
+	side.offset_bottom = -64
+
+	_chronicle = Chronicle.new()
+	root.add_child(_chronicle)
+	_chronicle.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 8)
+	_chronicle.offset_top = 92
 
 	_rite_banner = _outlined_label(17)
 	_rite_banner.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
@@ -152,7 +169,7 @@ func _build() -> void:
 	var help: Label = _outlined_label(14)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	help.text = "Left click: select / move / attack   Right click: deselect   Tab: next army\nPgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom"
+	help.text = "Left click: select / move / attack   Right click: deselect   Tab: next army   L: chronicle\nPgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom"
 	root.add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 
@@ -203,6 +220,10 @@ func _refresh() -> void:
 	_status.text = "  %s, Year %d  |  %s  |  %s  |  Sites %d  Holy %d" % [
 		month.name, Game.content.year_for_turn(state.turn), player.name, "  ".join(stock), state.sites_of(player.id).size(),
 		VictoryRules.holy_sites_of(Game.content, state, player.id)]
+	_world_label.text += "   |   Chaos %d" % state.chaos
+	_world_label.tooltip_text = "Chaos %d of %d: each month you have a %.0f%% chance of a random event, and worse events become possible as it rises." % [
+		state.chaos, Game.content.chaos_max, WorldEvents.event_chance(Game.content, state)]
+	_world_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_refresh_rite_banner()
 	_status.tooltip_text = faction.name if faction != null else player.faction_id
 	_on_selection_changed(map_view.selected_army)
@@ -219,22 +240,37 @@ func _on_events(events: Array[GameEvent]) -> void:
 				var turn: int = DictRead.get_int(event.data, "turn")
 				show_message("%s, Year %d" % [Game.content.month_for_turn(turn).name, Game.content.year_for_turn(turn)])
 			GameEvent.SITE_CAPTURED:
+				var site: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
+				var def: SiteDef = Game.content.get_site(site.def_id) if site != null else null
 				if player_id == human:
-					var site: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
-					var def: SiteDef = Game.content.get_site(site.def_id) if site != null else null
 					show_message("%s taken." % (def.name if def != null else "Site"))
+				elif DictRead.get_int(event.data, "from", -99) == human:
+					_chronicle.add("Your %s was lost to %s." % [def.name if def != null else "site", _owner_name(player_id) if player_id >= 0 else "rebels"])
 			GameEvent.LAIR_CLEARED:
 				if player_id == human:
 					show_message("Lair cleared! Bounty: %s" % Economy.describe(_int_dict(DictRead.get_dict(event.data, "bounty"))))
 			GameEvent.WORLD_TAMED:
 				if player_id == human:
 					show_message("%s is tamed: no wild guards or lairs remain." % MapView.world_name(DictRead.get_int(event.data, "world")))
+			GameEvent.WORLD_EVENT:
+				if player_id == human:
+					var text: String = DictRead.get_string(event.data, "text")
+					show_message(text)
+					_chronicle.add(text)
+			GameEvent.ITEM_FOUND:
+				if player_id == human:
+					var item: ItemDef = Game.content.get_item(DictRead.get_string(event.data, "def"))
+					var found: String = "Found %s (%s)." % [item.name, item.describe()] if item != null else "Found an item."
+					if DictRead.get_string(event.data, "source") != "event":
+						show_message(found)
+					_chronicle.add(found)
 			GameEvent.RITUAL_CAST:
 				if player_id == human:
 					var ritual: RitualDef = Game.content.get_ritual(DictRead.get_string(event.data, "ritual"))
 					show_message("%s: %s" % [ritual.name, RitualPanel.describe(ritual)] if ritual != null else "Ritual cast.")
 			GameEvent.ASCENSION_BEGUN:
 				show_message("%s %s begun the Rite of Ascension!" % [_owner_name(player_id), "have" if player_id == human else "has"])
+				_chronicle.add("%s began the Rite of Ascension." % _owner_name(player_id))
 			GameEvent.ASCENSION_BROKEN:
 				show_message("%s Rite of Ascension is broken: holy sites were lost." % ("Your" if player_id == human else _owner_name(player_id) + "'s"))
 			GameEvent.PLAYER_ELIMINATED:
@@ -251,6 +287,7 @@ func _on_events(events: Array[GameEvent]) -> void:
 
 func _on_selection_changed(army_id: int) -> void:
 	_ritual_panel.show_for(army_id)
+	_item_panel.show_for(army_id)
 	var army: ArmyState = Game.core.state.get_army(army_id) if Game.core != null else null
 	if army == null:
 		_army_info.text = "No army selected"
@@ -273,6 +310,11 @@ func _on_selection_changed(army_id: int) -> void:
 	for def_id: String in order:
 		var def: UnitDef = Game.content.get_unit(def_id)
 		lines.append("  %d x %s" % [counts[def_id], def.name if def != null else def_id])
+	if not army.items.is_empty():
+		lines.append("Items:")
+		for item: ItemState in army.items:
+			var item_def: ItemDef = Game.content.get_item(item.def_id)
+			lines.append("  %s%s" % [item_def.name if item_def != null else item.def_id, "" if item.bearer != ItemState.BAGGAGE else " (baggage)"])
 	_army_info.text = "\n".join(lines)
 
 

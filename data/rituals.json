@@ -1,25 +1,29 @@
 {
-	"_comment": "Rituals: cast on the map by an army whose commander is a caster (caster in data/units.json). faction = who may cast it (\"\" for every faction). cost = resources paid; ap = action points the casting army spends. Effects (kind): summon adds count units of unit to the casting army; heal restores every unit of the army; gain adds resources; ascension starts the Rite of Ascension: the caster must stand on a citadel its player holds and the player must hold shrines shrine sites; if they still hold that many after months months, they ascend and win. Names are placeholders for the creative lead's rituals.",
+	"_comment": "Rituals: cast on the map by an army whose commander is a caster (caster in data/units.json). faction = who may cast it (\"\" for every faction). cost = resources paid; ap = action points the casting army spends; chaos = how much each casting raises the Chaos level (data/rules.json). Effects (kind): summon adds count units of unit to the casting army; heal restores every unit of the army; gain adds resources; item gives the casting army an item (item: its id; worn by the commander if the slot is free); ascension starts the Rite of Ascension: the caster must stand on a citadel its player holds and the player must hold shrines shrine sites; if they still hold that many after months months, they ascend and win. Names are placeholders for the creative lead's rituals.",
 	"rituals": [
 		{ "id": "call_sunguard", "name": "Call the Sunguard", "faction": "dawn_covenant", "cost": { "radiance": 30 }, "ap": 1,
 		  "effect": { "kind": "summon", "unit": "sunguard", "count": 3 } },
 		{ "id": "summon_lightbearer", "name": "Summon a Lightbearer", "faction": "dawn_covenant", "cost": { "radiance": 55, "gold": 20 }, "ap": 1,
-		  "effect": { "kind": "summon", "unit": "lightbearer", "count": 1 } },
+		  "chaos": 1, "effect": { "kind": "summon", "unit": "lightbearer", "count": 1 } },
 		{ "id": "hymn_of_mending", "name": "Hymn of Mending", "faction": "dawn_covenant", "cost": { "radiance": 12 }, "ap": 1,
 		  "effect": { "kind": "heal" } },
 		{ "id": "dawn_prayer", "name": "Dawn Prayer", "faction": "dawn_covenant", "cost": { "radiance": 30 }, "ap": 1,
 		  "effect": { "kind": "gain", "resources": { "divinity": 12 } } },
+		{ "id": "forge_of_dawn", "name": "Forge of Dawn", "faction": "dawn_covenant", "cost": { "radiance": 45, "iron": 10 }, "ap": 2,
+		  "effect": { "kind": "item", "item": "sunsteel_blade" } },
 
 		{ "id": "weave_shades", "name": "Weave Shades", "faction": "dusk_conclave", "cost": { "umbra": 30 }, "ap": 1,
 		  "effect": { "kind": "summon", "unit": "dusk_shade", "count": 5 } },
 		{ "id": "call_nightmare", "name": "Call a Nightmare", "faction": "dusk_conclave", "cost": { "umbra": 55, "gold": 20 }, "ap": 1,
-		  "effect": { "kind": "summon", "unit": "nightmare", "count": 1 } },
+		  "chaos": 1, "effect": { "kind": "summon", "unit": "nightmare", "count": 1 } },
 		{ "id": "dark_mending", "name": "Dark Mending", "faction": "dusk_conclave", "cost": { "umbra": 12 }, "ap": 1,
 		  "effect": { "kind": "heal" } },
 		{ "id": "dusk_vigil", "name": "Dusk Vigil", "faction": "dusk_conclave", "cost": { "umbra": 30 }, "ap": 1,
 		  "effect": { "kind": "gain", "resources": { "divinity": 12 } } },
+		{ "id": "shadowforge", "name": "Shadowforge", "faction": "dusk_conclave", "cost": { "umbra": 45, "iron": 10 }, "ap": 2,
+		  "effect": { "kind": "item", "item": "shadow_dagger" } },
 
-		{ "id": "rite_of_ascension", "name": "Rite of Ascension", "faction": "", "cost": { "divinity": 150 }, "ap": 3,
+		{ "id": "rite_of_ascension", "name": "Rite of Ascension", "faction": "", "cost": { "divinity": 150 }, "ap": 3, "chaos": 5,
 		  "effect": { "kind": "ascension", "months": 6, "shrines": 3 } }
 	]
 }

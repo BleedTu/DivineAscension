@@ -4,7 +4,7 @@ A 2D turn-based fantasy strategy game. The Creator God has vanished, and every f
 
 - Research and roadmap: [Core systems research & engine feasibility](https://claude.ai/artifact/GFYwNhh9mgfCx5Q4LEPJUc)
 - Engine: Godot 4.7 (Compatibility renderer), typed GDScript
-- Current phase: **Phase 3 · Rivals** (gate: a full game against the AI, from setup to victory). Phase 0 (save, load, replay), Phase 1 (core loop, battlefields) and Phase 2 (many worlds) are done.
+- Current phase: **Phase 4 · Your content** (gate: content complete). Phase 0 (save, load, replay), Phase 1 (core loop, battlefields), Phase 2 (many worlds) and Phase 3 (rivals, first playable) are done. The systems for items, random events and the Chaos level are in; the factions, beings, worlds, items and events themselves are the creative lead's to write (see "Adding content").
 
 ## Running
 
@@ -19,12 +19,14 @@ GODOT=/c/Users/Anwender/Desktop/Godot_v4.7.2-stable_win64.exe
 "$GODOT" --path . -- --faction=dusk_conclave     # play the second faction
 "$GODOT" --path . -- --seed=8 --autoplay=200     # the AI plays your side for 200 months (or to the end)
 "$GODOT" --headless --path . -s res://tools/tame_sim.gd -- --seeds=5 --months=120   # balance: months for the bot to tame every world
-"$GODOT" --headless --path . -s res://tools/match_sim.gd -- --seeds=10 --months=200 # balance: AI against AI, who wins, how and when
+"$GODOT" --headless --path . -s res://tools/match_sim.gd -- --seeds=10 --months=200 # balance: AI against AI, win rate per faction
+"$GODOT" --headless --path . -s res://tools/content_report.gd -- --out=report.md     # check data/ and art; list every faction, item and event
+"$GODOT" --headless --path . -s res://tools/make_art_templates.gd                    # rebuild the art guide images in assets/templates/
 GODOT=$GODOT tools/run_tests.sh         # all tests, headless
 GODOT=$GODOT tools/lint.sh              # fail on any GDScript warning
 ```
 
-Controls: left click selects an army, moves it to a highlighted tile, or attacks a tile outlined in red (the path turns red and shows crossed swords); clicking your own citadel opens its recruit panel; selecting an army led by a caster opens its ritual panel (bottom right); "New game" lets you pick your faction; right click deselects; Tab picks the next army (and shows its world); PageUp / PageDown or the arrows in the world panel switch worlds; Enter ends the turn; in a battle replay Space skips, Esc closes and holding Tab shows the ground; WASD, arrow keys or middle-drag pan; mouse wheel zooms; F5 saves; F9 loads.
+Controls: left click selects an army, moves it to a highlighted tile, or attacks a tile outlined in red (the path turns red and shows crossed swords); clicking your own citadel opens its recruit panel; selecting an army led by a caster opens its ritual panel (bottom right); "New game" lets you pick your faction; the item panel above it puts items on, takes them off or hands them to another of your armies on the tile; L opens the chronicle of what happened to you; right click deselects; Tab picks the next army (and shows its world); PageUp / PageDown or the arrows in the world panel switch worlds; Enter ends the turn; in a battle replay Space skips, Esc closes and holding Tab shows the ground; WASD, arrow keys or middle-drag pan; mouse wheel zooms; F5 saves; F9 loads.
 
 ## Architecture: own core + Godot
 
@@ -81,6 +83,13 @@ Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds on
 - **The AI** (`ai/conquest_bot.gd`) casts rituals first (the rite when it can, healing when hurt, prayers when close to the rite, otherwise its strongest summon), then picks targets: wild sites, rival sites (citadels, shrines, and above all the shrines of a rival who is running the rite), and rival armies it can beat. It goes home when its citadel is threatened or its rite is ready.
 - **The gate:** `tests/unit/ai/test_match_gate.gd` plays AI against AI until someone wins, then replays the whole game from its command log to the same checksum. `tools/match_sim.gd` reports the same over many seeds.
 
+## Items, events and Chaos (Phase 4)
+
+- **Items** (`data/items.json`): a commander wears one item in each slot (weapon, head, body, hands, feet, misc); the rest ride in the army's baggage. Worn items add to the wearer's battle stats, can speed the whole army (`army_move`) and can pay income. Items come from loot tables: rolled the first time a site with `loot` is taken from the wild (lairs, deep halls, shrines), by events and by item rituals (Forge of Dawn, Shadowforge). The army that destroys another takes everything it carried. **Fragments of the Creator** are unique relics (`"unique": true`) found in shrines' ancient treasure; each appears at most once a game and pays Divinity while worn.
+- **The Chaos level** (`chaos` in `data/rules.json`, shown in the world panel): how far the world has come apart since the Creator vanished. It rises every month, when big summons and the Rite of Ascension are cast (`chaos` on a ritual) and when events say so.
+- **Random events** (`data/events.json`): each month every player rolls for one, more often as Chaos rises; which events can happen depends on the Chaos level (`min_chaos`, `max_chaos`). Early on: harvests, rich veins, pilgrims, sellswords, buried caches. Later: plague, beasts near your lands, revolts, divine sparks, relics, and rifts of chaos. Each event strikes a player, one of their armies, one of their sites or a tile near their lands, and its effects are data (`resources`, `damage`, `heal`, `units`, `item`, `chaos`, `revolt`, `spawn`). Events can be switched off in New game.
+- **Balance tools:** `tools/content_report.gd` checks every reference in `data/` and prints each faction's units (power, power per 100 gold), rituals, items and events. `tools/match_sim.gd` plays every pair of factions against each other on many seeds and prints each faction's win rate.
+
 ## Adding content
 
 - **A unit or commander:** add an entry to `data/units.json`.
@@ -89,7 +98,10 @@ Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds on
 - **A site:** add it to `data/sites.json`, then list it in a world's `sites` in `data/worlds.json` with a count and allowed terrain.
 - **A world:** add it to `worlds` in `data/worlds.json` with its generator bands, sites and `rules`, then join it to an existing world with an entry in `gates` (site, the two worlds, count, guards).
 - **Battlefield obstacles and site layouts:** add objects and layouts to `data/battlefield.json`. A terrain lists its obstacles in its `battle` entry (`data/terrain.json`); a site names its layout with `battle_layout` (`data/sites.json`).
-- **A ritual:** add it to `data/rituals.json` with its faction (empty for everyone), cost, movement (`ap`) and kind: `summon` (`unit`, `count`), `heal`, `gain` (`gain`: resources) or `ascension` (`months`, `shrines`).
+- **A ritual:** add it to `data/rituals.json` with its faction (empty for everyone), cost, movement (`ap`), `chaos` it adds, and kind: `summon` (`unit`, `count`), `heal`, `gain` (`resources`), `item` (`item`) or `ascension` (`months`, `shrines`).
+- **An item:** add it to `items` in `data/items.json` (slot, `bonus` stats, `army_move`, `income`, `unique`), then put it in a loot table (`loot_tables`) or a ritual. A site gives loot with `loot` and `loot_chance` in `data/sites.json`.
+- **An event:** add it to `data/events.json` with its Chaos range, weight, target and effects. Its `text` can name `{player}`, `{site}`, `{army}`, `{item}` and `{resources}`.
+- **A whole faction:** a commander and recruits in `data/units.json` (a caster commander can cast rituals), the faction in `data/factions.json` (commander, starting troops and resources, recruits, `gathers` for its own resource), and its rituals in `data/rituals.json`. Run `tools/content_report.gd` to check it, then `tools/match_sim.gd` to see how it does against the others.
 - **A power resource:** name it in a faction's `start_resources` and `gathers` (site id → amount a month). The top bar lists every resource a player has.
 - **An independent group:** add it to `data/independents.json` (units with count ranges) and name it as a site's `guard`.
 - **Unit stats used in battle:** rank (front/mid/back), battle_move (squares a round), attack, defense, strength, armor, morale, weapons (damage range, ranged or not, range in squares), cost and recruit_count.
@@ -98,12 +110,17 @@ Broken references (a faction naming a unit that doesn't exist, for example) are 
 
 ## Replacing placeholder art
 
-Art is found by content id. Drop a PNG at the matching path and it replaces the placeholder with no code change:
+Art is found by content id. Drop a PNG at the matching path and it replaces the placeholder with no code change. Sizes follow Conquest of Elysium 5's sprite rules; `assets/README.md` has the details and `assets/templates/` has guide images.
 
-- `assets/terrain/<terrain id>.png`, e.g. `assets/terrain/forest.png` (drawn at 32×32)
-- `assets/units/<unit id>.png`, e.g. `assets/units/dawn_herald.png` (the army's commander, drawn at 26×26)
-- `assets/sites/<site id>.png`, e.g. `assets/sites/citadel.png` (drawn at 28×28 under the armies)
-- `assets/battle/<object id>.png`, e.g. `assets/battle/tree.png` (one battlefield square; units on the battlefield use their `assets/units/` art)
+| Art | Path | Size |
+| --- | --- | --- |
+| Unit | `assets/units/<unit id>.png` | 64 × 64, huge beings 128 × 128; a human is about 34 px tall, 2 px of space under the feet |
+| Item | `assets/items/<item id>.png` | 32 × 32 or 64 × 64, drawing within the middle 40 × 40 |
+| Terrain | `assets/terrain/<terrain id>.png` | 32 × 32 |
+| Site | `assets/sites/<site id>.png` | 28 × 28 |
+| Battlefield object | `assets/battle/<object id>.png` | 24 × 24 |
+
+Units stand on their square and reach above it, on the map and on the battlefield. Large beings, such as the placeholder dragon, set `size` 2 or 3 in `data/units.json`: they cover 2 × 2 or 3 × 3 battlefield squares and are drawn at full size in battle (use a 128 × 128 sprite), but token-sized on the world map. Terrain, sites and battlefield objects may also be drawn at exactly 2× or 3× for sharper zooming. `tools/content_report.gd` flags art of the wrong size or with a misspelled name.
 
 Until then, terrain is a coloured tile with a small mark, sites are lettered plaques with an owner-coloured border, and armies are lettered tokens in the faction colour (grey for independents).
 

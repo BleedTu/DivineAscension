@@ -44,7 +44,8 @@ static func play_random_months(core: GameCore, months: int, chooser: GameRng) ->
 
 
 ## A game on a hand-made map with no armies or sites, for setting up exact situations with
-## [method add_army] and [method add_site]. Player 0 plays the first faction, player 1 the second.
+## [method add_army] and [method add_site]. Player 0 plays the first faction, player 1 the second. Random
+## events are off, so months only do what the test sets up.
 static func arena(rows: PackedStringArray, game_seed: int = 1) -> GameCore:
 	return arena_worlds([rows], game_seed)
 
@@ -57,6 +58,7 @@ static func arena_worlds(rows_by_world: Array[PackedStringArray], game_seed: int
 		core.state.worlds.append(map_from_rows(rows))
 	core.state.armies.clear()
 	core.state.sites.clear()
+	core.state.random_events = false
 	return core
 
 

@@ -6,6 +6,8 @@ extends RefCounted
 ## Columns run from the attacker's edge (x = 0) to the defender's edge (x = width - 1). Each side deploys its
 ## ranks from its own edge inward: back, then mid, then front, with an empty column between ranks. A rank
 ## with more units than the field is tall takes more columns, and the field grows wider to fit.
+## Large beings ([member UnitDef.size] 2 or 3) take a block of size x size squares; in each rank the biggest
+## stand nearest the enemy, in strips as wide as they are. A unit's deployment square is its top-left square.
 ## Terrain obstacles are scattered over the middle; a site's layout adds objects in the defender's half and
 ## may raise a wall line with a gate two columns in front of the defender.
 
@@ -36,15 +38,20 @@ var layout_id: String = ""
 var obstacles: Dictionary[Vector2i, Obstacle] = {}
 ## Column of the wall line, or -1 when there is none.
 var wall_x: int = -1
-## Starting square of each unit, by unit id.
+## Starting square of each unit (its top-left square), by unit id.
 var deployment: Dictionary[int, Vector2i] = {}
+## Footprint of each unit wider than one square, by unit id (missing = 1).
+var sizes: Dictionary[int, int] = {}
 
 
 ## Builds the field for a battle on [param on_terrain] with the site layout [param with_layout] ("" for none).
 ## [param attacker_ranks] and [param defender_ranks] map a rank to the unit ids standing in it, in placing order.
+## [param unit_sizes] gives the footprint of units bigger than one square, by unit id.
 static func build(content: ContentDB, rng: GameRng, on_terrain: String, with_layout: String,
-		attacker_ranks: Dictionary[String, PackedInt32Array], defender_ranks: Dictionary[String, PackedInt32Array]) -> Battlefield:
+		attacker_ranks: Dictionary[String, PackedInt32Array], defender_ranks: Dictionary[String, PackedInt32Array],
+		unit_sizes: Dictionary[int, int] = {}) -> Battlefield:
 	var field: Battlefield = Battlefield.new()
+	field.sizes = unit_sizes
 	field.terrain_id = on_terrain
 	field.layout_id = with_layout
 	field.height = content.field_height
@@ -161,16 +168,41 @@ func _entry_cost(cell: Vector2i, side: int, occupied: Dictionary[Vector2i, bool]
 	return 1 + (CROWD_COST if occupied.has(cell) else 0)
 
 
-## Columns a side needs: one or more per rank in use, and an empty column between ranks.
+func size_of(unit_id: int) -> int:
+	return sizes[unit_id] if sizes.has(unit_id) else 1
+
+
+## Columns a side needs: the strips of each rank in use, and an empty column between ranks.
 func _depth(ranks: Dictionary[String, PackedInt32Array]) -> int:
 	var columns: int = 0
 	var used: int = 0
 	for rank: String in UnitDef.RANKS:
-		var count: int = ranks[rank].size() if ranks.has(rank) else 0
-		if count > 0:
-			columns += ceili(float(count) / height)
-			used += 1
+		var ids: PackedInt32Array = ranks[rank] if ranks.has(rank) else PackedInt32Array()
+		if ids.is_empty():
+			continue
+		for strip: PackedInt32Array in _strips(ids):
+			columns += size_of(strip[0])
+		used += 1
 	return columns + maxi(used - 1, 0)
+
+
+## A rank's units split into strips, the one nearest the enemy first: units of one size per strip (the biggest
+## first), as many as fit in the field's height.
+func _strips(ids: PackedInt32Array) -> Array[PackedInt32Array]:
+	var strips: Array[PackedInt32Array] = []
+	for footprint: int in range(UnitDef.MAX_SIZE, 0, -1):
+		var per_strip: int = maxi(floori(float(height) / footprint), 1)
+		var strip: PackedInt32Array = PackedInt32Array()
+		for unit_id: int in ids:
+			if size_of(unit_id) != footprint:
+				continue
+			strip.append(unit_id)
+			if strip.size() == per_strip:
+				strips.append(strip)
+				strip = PackedInt32Array()
+		if not strip.is_empty():
+			strips.append(strip)
+	return strips
 
 
 ## Places a side's units, rank by rank, starting at column [param edge] and moving [param direction] toward the
@@ -182,18 +214,21 @@ func _deploy(ranks: Dictionary[String, PackedInt32Array], edge: int, direction: 
 		var ids: PackedInt32Array = ranks[rank] if ranks.has(rank) else PackedInt32Array()
 		if ids.is_empty():
 			continue
-		var columns: int = ceili(float(ids.size()) / height)
-		var placed: int = 0
-		# The column nearest the enemy fills first.
-		for c: int in range(columns - 1, -1, -1):
-			var column_x: int = x + c * direction
-			var count: int = mini(height, ids.size() - placed)
-			var top_row: int = floori((height - count) / 2.0)
-			for row: int in count:
-				deployment[ids[placed]] = Vector2i(column_x, top_row + row)
-				placed += 1
-		front = x + (columns - 1) * direction
-		x += (columns + 1) * direction
+		var strips: Array[PackedInt32Array] = _strips(ids)
+		var width_used: int = 0
+		for strip: PackedInt32Array in strips:
+			width_used += size_of(strip[0])
+		# Strips fill from the side nearest the enemy; offsets count from the rank's edge-side column.
+		var offset: int = width_used
+		for strip: PackedInt32Array in strips:
+			var footprint: int = size_of(strip[0])
+			offset -= footprint
+			var left: int = x + offset if direction > 0 else x - offset - footprint + 1
+			var top_row: int = floori((height - strip.size() * footprint) / 2.0)
+			for index: int in strip.size():
+				deployment[strip[index]] = Vector2i(left, maxi(top_row, 0) + index * footprint)
+		front = x + (width_used - 1) * direction
+		x += (width_used + 1) * direction
 	return front
 
 

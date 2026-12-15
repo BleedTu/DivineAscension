@@ -3,6 +3,14 @@
 	"diagonal_movement": true,
 	"_gate_cost": "Action points to step through a gate to its other end, on another world.",
 	"gate_cost": 2,
+	"chaos": {
+		"_comment": "The Chaos level (0..max) measures how far the world has come apart since the Creator vanished. It starts at start, rises by per_month each month, and by rituals and events. Each month every player rolls for a random event (data/events.json) with chance event_chance percent plus event_chance_per_chaos percent per point of Chaos; which events can happen depends on the Chaos level.",
+		"start": 0,
+		"per_month": 1,
+		"max": 100,
+		"event_chance": 12,
+		"event_chance_per_chaos": 0.4
+	},
 	"combat": {
 		"_comment": "max_rounds: battle length; the defender holds if time runs out. rout_losses: share of a side lost before its units start to flee. heal_percent: hp regained each month. field_height / min_field_width: battlefield size in squares; the field grows wider for big armies. middle_gap: empty columns between the two armies at the start. cover_penalty: lower hit chance for ranged attacks on a unit in cover.",
 		"max_rounds": 60,

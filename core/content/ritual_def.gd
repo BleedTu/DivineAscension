@@ -6,7 +6,8 @@ const SUMMON: String = "summon"
 const HEAL: String = "heal"
 const GAIN: String = "gain"
 const ASCENSION: String = "ascension"
-const KINDS: PackedStringArray = ["summon", "heal", "gain", "ascension"]
+const ITEM: String = "item"
+const KINDS: PackedStringArray = ["summon", "heal", "gain", "item", "ascension"]
 
 var id: String = ""
 var name: String = ""
@@ -22,6 +23,10 @@ var unit: String = ""
 var count: int = 1
 ## gain: resources added.
 var gain: Dictionary[String, int] = {}
+## item: the item given to the casting army.
+var item: String = ""
+## Raise of the Chaos level each time it is cast.
+var chaos: int = 0
 ## ascension: months the rite lasts, and shrines that must be held throughout.
 var months: int = 6
 var shrines: int = 3
@@ -34,9 +39,11 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	def.faction = DictRead.get_string(data, "faction")
 	def.cost = _int_dict(DictRead.get_dict(data, "cost"))
 	def.ap = maxi(DictRead.get_int(data, "ap", 1), 0)
+	def.chaos = DictRead.get_int(data, "chaos")
 	var effect: Dictionary = DictRead.get_dict(data, "effect")
 	def.kind = DictRead.get_string(effect, "kind")
 	def.unit = DictRead.get_string(effect, "unit")
+	def.item = DictRead.get_string(effect, "item")
 	def.count = maxi(DictRead.get_int(effect, "count", 1), 1)
 	def.gain = _int_dict(DictRead.get_dict(effect, "resources"))
 	def.months = maxi(DictRead.get_int(effect, "months", 6), 1)

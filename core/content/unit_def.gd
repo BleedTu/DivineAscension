@@ -20,6 +20,8 @@ const RANKS: PackedStringArray = ["back", "mid", "front"]
 const DEFAULT_RANGE: int = 8
 ## Morale at or above this never breaks (mindless beings).
 const FEARLESS: int = 99
+## Battlefield footprints: 1 = one square, 2 = a large being on 2x2 squares, 3 = a huge being on 3x3.
+const MAX_SIZE: int = 3
 
 var id: String = ""
 var name: String = ""
@@ -33,6 +35,11 @@ var symbol: String = "?"
 var rank: String = FRONT
 ## Squares moved per battle round.
 var battle_move: int = 1
+## Squares a side it covers on the battlefield (1, 2 or 3): large beings fill more squares and are drawn bigger
+## there. On the world map every unit is drawn at the normal size.
+var size: int = 1
+## The world map token is drawn this many percent of the normal size (100 = normal), to fine-tune art.
+var draw_size: int = 100
 var hp: int = 1
 var attack: int = 10
 var defense: int = 10
@@ -67,6 +74,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> UnitDef:
 	def.magic_resistance = DictRead.get_int(data, "magic_resistance")
 	def.move = DictRead.get_int(data, "move", 3)
 	def.battle_move = maxi(DictRead.get_int(data, "battle_move", 1), 1)
+	def.size = DictRead.get_int(data, "size", 1)
+	def.draw_size = clampi(DictRead.get_int(data, "draw_size", 100), 25, 200)
 	def.recruit_count = DictRead.get_int(data, "recruit_count", 1)
 	def.tags = DictRead.get_string_array(data, "tags")
 	var costs: Dictionary = DictRead.get_dict(data, "cost")
@@ -90,6 +99,9 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> UnitDef:
 		errors.append("unit '%s': hp must be at least 1" % def.id)
 	if def.move < 1:
 		errors.append("unit '%s': move must be at least 1" % def.id)
+	if def.size < 1 or def.size > MAX_SIZE:
+		errors.append("unit '%s': size must be 1, 2 or 3" % def.id)
+		def.size = clampi(def.size, 1, MAX_SIZE)
 	if not RANKS.has(def.rank):
 		errors.append("unit '%s': rank must be front, mid or back" % def.id)
 	if def.weapons.is_empty():
@@ -97,6 +109,36 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> UnitDef:
 	if def.recruit_count < 1:
 		errors.append("unit '%s': recruit_count must be at least 1" % def.id)
 	return def
+
+
+## A copy with [param bonus] (stat name -> change, see [constant ItemDef.STATS]) added: what a commander wearing
+## items fights as. Returns this def itself when there is no bonus.
+func boosted(bonus: Dictionary[String, int]) -> UnitDef:
+	if bonus.is_empty():
+		return self
+	var copy: UnitDef = UnitDef.new()
+	copy.id = id
+	copy.name = name
+	copy.commander = commander
+	copy.caster = caster
+	copy.symbol = symbol
+	copy.rank = rank
+	copy.battle_move = battle_move
+	copy.size = size
+	copy.draw_size = draw_size
+	copy.hp = hp
+	copy.move = move
+	copy.weapons = weapons
+	copy.cost = cost
+	copy.recruit_count = recruit_count
+	copy.tags = tags
+	copy.attack = attack + (bonus["attack"] if bonus.has("attack") else 0)
+	copy.defense = defense + (bonus["defense"] if bonus.has("defense") else 0)
+	copy.strength = strength + (bonus["strength"] if bonus.has("strength") else 0)
+	copy.armor = armor + (bonus["armor"] if bonus.has("armor") else 0)
+	copy.morale = morale + (bonus["morale"] if bonus.has("morale") else 0)
+	copy.magic_resistance = magic_resistance + (bonus["magic_resistance"] if bonus.has("magic_resistance") else 0)
+	return copy
 
 
 ## The first ranged weapon, or null.

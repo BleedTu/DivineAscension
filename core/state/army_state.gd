@@ -13,6 +13,8 @@ var units: Array[UnitState] = []
 var leader_id: int = 0
 ## Action points left this month.
 var ap: int = 0
+## Items it carries, worn or in its baggage (see [Items]).
+var items: Array[ItemState] = []
 
 
 ## The leading commander, or (for neutral armies) the first unit; null when empty.
@@ -23,21 +25,42 @@ func commander() -> UnitState:
 	return null if units.is_empty() else units[0]
 
 
-## Action points the army gets each month: the slowest unit sets the pace.
+## Action points the army gets each month: the slowest unit sets the pace, and worn items can add to it.
 func max_ap(content: ContentDB) -> int:
 	var slowest: int = 0
 	for unit: UnitState in units:
 		var def: UnitDef = content.get_unit(unit.def_id)
 		var move: int = def.move if def != null else 1
 		slowest = move if slowest == 0 else mini(slowest, move)
-	return slowest
+	for item: ItemState in items:
+		var item_def: ItemDef = content.get_item(item.def_id)
+		if item.bearer != ItemState.BAGGAGE and item_def != null:
+			slowest += item_def.army_move
+	return maxi(slowest, 1) if not units.is_empty() else 0
+
+
+func get_item(item_id: int) -> ItemState:
+	for item: ItemState in items:
+		if item.id == item_id:
+			return item
+	return null
+
+
+func has_unit(unit_id: int) -> bool:
+	for unit: UnitState in units:
+		if unit.id == unit_id:
+			return true
+	return false
 
 
 func to_dict() -> Dictionary:
 	var unit_list: Array[Dictionary] = []
 	for unit: UnitState in units:
 		unit_list.append(unit.to_dict())
-	return {"id": id, "owner": owner, "pos": pos.to_dict(), "ap": ap, "leader": leader_id, "units": unit_list}
+	var item_list: Array[Dictionary] = []
+	for item: ItemState in items:
+		item_list.append(item.to_dict())
+	return {"id": id, "owner": owner, "pos": pos.to_dict(), "ap": ap, "leader": leader_id, "units": unit_list, "items": item_list}
 
 
 static func from_dict(data: Dictionary) -> ArmyState:
@@ -49,4 +72,6 @@ static func from_dict(data: Dictionary) -> ArmyState:
 	army.leader_id = DictRead.get_int(data, "leader")
 	for entry: Dictionary in DictRead.get_dict_array(data, "units"):
 		army.units.append(UnitState.from_dict(entry))
+	for entry: Dictionary in DictRead.get_dict_array(data, "items"):
+		army.items.append(ItemState.from_dict(entry))
 	return army

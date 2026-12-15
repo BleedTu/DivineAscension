@@ -29,6 +29,12 @@ const ASCENSION_BROKEN: String = "ascension_broken"
 const PLAYER_ELIMINATED: String = "player_eliminated"
 ## The game is over: player, victory ("conquest" or "ascension").
 const GAME_WON: String = "game_won"
+## An army got an item: {player, army, item, def, source (site, event, ritual, loot)}.
+const ITEM_FOUND: String = "item_found"
+## An item was put on, taken off or handed to another army: {player, army, item, to_army?, bearer}.
+const ITEM_MOVED: String = "item_moved"
+## A random event happened: {event, player, text, army?, pos?}.
+const WORLD_EVENT: String = "world_event"
 
 var type: String = ""
 var data: Dictionary = {}

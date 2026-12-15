@@ -14,6 +14,8 @@ var recruited_turn: int = -1
 var recruited_count: int = 0
 ## Months since a lair last grew.
 var lair_age: int = 0
+## Its loot (data/sites.json "loot") has been rolled; it is only rolled once.
+var looted: bool = false
 ## For a gate: the tile at its other end, on another world. Null for every other site.
 var link: WorldPos = null
 
@@ -33,6 +35,8 @@ func slots_left(slots: int, turn: int) -> int:
 
 func to_dict() -> Dictionary:
 	var data: Dictionary = {"id": id, "def": def_id, "pos": pos.to_dict(), "owner": owner, "recruited": recruited_turn, "recruited_count": recruited_count, "lair_age": lair_age}
+	if looted:
+		data["looted"] = true
 	if link != null:
 		data["link"] = link.to_dict()
 	return data
@@ -47,6 +51,7 @@ static func from_dict(data: Dictionary) -> SiteState:
 	site.recruited_turn = DictRead.get_int(data, "recruited", -1)
 	site.recruited_count = DictRead.get_int(data, "recruited_count")
 	site.lair_age = DictRead.get_int(data, "lair_age")
+	site.looted = DictRead.get_bool(data, "looted", false)
 	if data.has("link"):
 		site.link = WorldPos.from_dict(DictRead.get_dict(data, "link"))
 	return site

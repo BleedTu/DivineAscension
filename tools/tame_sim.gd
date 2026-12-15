@@ -2,6 +2,7 @@ extends SceneTree
 ## Balance check: the conquest bot plays alone on several maps and reports how long it takes to tame every
 ## world (clear every neutral guard and lair, gate guards included), and when each world was tamed. Run headless:
 ##   "$GODOT" --headless --path . -s res://tools/tame_sim.gd -- --seeds=10 --months=120 --faction=dawn_covenant
+##   --events             with random events on (off by default: they keep bringing the wild back)
 ##
 ## Responsible for: numbers for tuning data/ (unit stats, guards, lairs, income, world rules). Changes no files.
 
@@ -20,6 +21,7 @@ func _initialize() -> void:
 		var lines: PackedStringArray = PackedStringArray()
 		for game_seed: int in range(1, seeds + 1):
 			var setup: GameSetup = GameSetup.create(game_seed, content.world_order[0]).add_seat("Bot", faction_id, true)
+			setup.random_events = options.has("events")
 			var core: GameCore = GameCore.new_game(content, setup)
 			var start_wild: int = ConquestRules.wild_left_everywhere(content, core.state)
 			var tamed_at: PackedStringArray = PackedStringArray()
