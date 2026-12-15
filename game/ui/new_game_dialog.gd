@@ -1,6 +1,10 @@
 class_name NewGameDialog
 extends PanelContainer
 ## Starts a new game against the AI: pick the faction to play; the rival plays another. The map is random.
+## Random events can be switched off.
+
+var _events: CheckBox
+
 
 func _ready() -> void:
 	visible = false
@@ -11,6 +15,12 @@ func _ready() -> void:
 	var title: Label = Label.new()
 	title.text = "New game: choose your faction"
 	column.add_child(title)
+	_events = CheckBox.new()
+	_events.text = "Random events"
+	_events.button_pressed = true
+	_events.focus_mode = Control.FOCUS_NONE
+	_events.tooltip_text = "Harvests, plagues, revolts, relics... more often as Chaos rises."
+	column.add_child(_events)
 	for faction_id: String in Game.content.faction_order:
 		var faction: FactionDef = Game.content.get_faction(faction_id)
 		var button: Button = Button.new()
@@ -19,7 +29,9 @@ func _ready() -> void:
 		button.add_theme_color_override("font_color", faction.color)
 		button.pressed.connect(func() -> void:
 			visible = false
-			Game.start_new_game(Game.default_setup(randi(), faction_id)))
+			var setup: GameSetup = Game.default_setup(randi(), faction_id)
+			setup.random_events = _events.button_pressed
+			Game.start_new_game(setup))
 		column.add_child(button)
 	var cancel: Button = Button.new()
 	cancel.focus_mode = Control.FOCUS_NONE
