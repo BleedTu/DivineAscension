@@ -1,6 +1,6 @@
 class_name ArmyList
 extends VBoxContainer
-## The commanders on the selected army's tile, top left: each with its portrait card, name, movement left (one
+## The commanders on the selected army's tile (armies waiting to attack count as on the tile they attack), top left: each with its portrait card, name, movement left (one
 ## diamond per point) and crossed swords when it waits to attack. Click one to select it; Shift+click to add
 ## it to (or take it out of) the armies that move together. The selected ones are lit.
 
@@ -25,8 +25,10 @@ func refresh() -> void:
 	if lead == null:
 		return
 	var chosen: Array[int] = map_view.selected_armies()
-	for army: ArmyState in state.armies_at(lead.pos):
-		if army.owner == lead.owner:
+	var at: WorldPos = MapView.shown_pos(lead)
+	for army_id: int in state.army_ids_sorted():
+		var army: ArmyState = state.armies[army_id]
+		if army.owner == lead.owner and MapView.shown_pos(army).equals(at):
 			add_child(_row(army, chosen.has(army.id)))
 
 

@@ -1,5 +1,8 @@
 extends Node
-## Main scene: builds the map view, camera, HUD and battle replay, and starts a game.
+## Main scene: builds the map view, camera, HUD and battle replay, and starts a game. It also runs the troop
+## view: right click on your army shows your armies on its tile lined up on the battlefield; clicking a unit of
+## another army there takes it into the chosen army, clicking one of the chosen army's troops hands it to the
+## next commander there, and clicking another commander chooses that army ([TransferUnitsCommand]).
 ##
 ## Command-line options (after "--"):
 ##   --seed=N             start with map seed N instead of a random one
@@ -12,6 +15,8 @@ extends Node
 var _map_view: MapView
 var _camera: MapCamera
 var _replay: BattleReplay
+## The army whose troops are shown (-1 = none).
+var _troop_army: int = -1
 
 
 func _ready() -> void:
@@ -31,6 +36,11 @@ func _ready() -> void:
 	Game.game_started.connect(_on_game_started)
 	_map_view.world_changed.connect(_on_world_changed)
 	_map_view.look_requested.connect(_camera.focus)
+	_map_view.troops_requested.connect(_show_troops)
+	_replay.troop_clicked.connect(_on_troop_clicked)
+	Game.events_happened.connect(func(_events: Array[GameEvent]) -> void:
+		if _replay.is_showing_troops():
+			_show_troops(_troop_army))
 
 	var options: Dictionary[String, String] = _user_options()
 	var game_seed: int = options["seed"].to_int() if options.has("seed") else randi()
@@ -57,6 +67,67 @@ func _on_world_changed(world: int) -> void:
 	var army: ArmyState = Game.core.state.get_army(_map_view.selected_army)
 	var on_this_world: bool = army != null and army.pos.world == world
 	_camera.focus(_map_view.cell_center(army.pos.cell) if on_this_world else _map_view.world_size() * 0.5)
+
+
+## Shows [param army_id]'s troops with your other armies on its tile, lined up on the tile's battlefield.
+func _show_troops(army_id: int, hint: String = "") -> void:
+	var state: GameState = Game.core.state
+	var lead: ArmyState = state.get_army(army_id)
+	if lead == null:
+		_troop_army = -1
+		return
+	_troop_army = army_id
+	var armies: Array[ArmyState] = _armies_with(lead)
+	# Its own random numbers, from the tile, so the same tile always looks the same and the game is untouched.
+	var rng: GameRng = GameRng.from_seed(hash([lead.pos.world, lead.pos.cell.x, lead.pos.cell.y]))
+	var muster: Dictionary = Battle.muster(Game.content, rng, armies, Battle.Setting.at(Game.content, state, lead.pos)).to_dict()
+	var leader: UnitState = lead.commander()
+	var def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
+	var title: String = "Troops of %s (%d)   |   %d armies here" % [def.name if def != null else "the army", lead.units.size(), armies.size()]
+	if hint.is_empty():
+		if lead.attack_target != null:
+			hint = "Waiting to attack: troops cannot change armies until the battle is over."
+		elif armies.size() > 1:
+			hint = "Lit: this army.  Click a dark unit to take it in, a lit one to hand it to the next commander, a commander to choose that army."
+		else:
+			hint = "No other army here to swap units with."
+	_map_view.select_army(army_id)
+	_replay.show_troops(muster, army_id, title, hint)
+
+
+## Your armies shown on the same tile as [param lead], in id order.
+func _armies_with(lead: ArmyState) -> Array[ArmyState]:
+	var found: Array[ArmyState] = []
+	var at: WorldPos = MapView.shown_pos(lead)
+	for army_id: int in Game.core.state.army_ids_sorted():
+		var army: ArmyState = Game.core.state.armies[army_id]
+		if army.owner == lead.owner and MapView.shown_pos(army).equals(at):
+			found.append(army)
+	return found
+
+
+func _on_troop_clicked(unit_id: int, army_id: int) -> void:
+	var state: GameState = Game.core.state
+	var lead: ArmyState = state.get_army(_troop_army)
+	var holder: ArmyState = state.get_army(army_id)
+	if lead == null or holder == null:
+		return
+	if holder.id != lead.id:
+		if unit_id == holder.leader_id:
+			_show_troops(holder.id)
+		elif not Game.submit(TransferUnitsCommand.create(state.current().id, holder.id, lead.id, [unit_id])):
+			_show_troops(lead.id, "That unit cannot join this army now.")
+		return
+	if unit_id == lead.leader_id:
+		return
+	var next: ArmyState = null
+	for army: ArmyState in _armies_with(lead):
+		if army.id != lead.id and next == null:
+			next = army
+	if next == null:
+		_show_troops(lead.id, "No other commander here to take that unit.")
+	elif not Game.submit(TransferUnitsCommand.create(state.current().id, lead.id, next.id, [unit_id])):
+		_show_troops(lead.id, "That unit cannot leave this army now.")
 
 
 ## For screenshots: let the bot play the human's turns until it fights a battle, then show that battle.

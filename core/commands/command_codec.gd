@@ -11,6 +11,8 @@ static func from_dict(data: Dictionary) -> Command:
 			return MoveCommand.from_fields(data)
 		GroupMoveCommand.TYPE:
 			return GroupMoveCommand.from_fields(data)
+		TransferUnitsCommand.TYPE:
+			return TransferUnitsCommand.from_fields(data)
 		EndTurnCommand.TYPE:
 			return EndTurnCommand.from_fields(data)
 		RecruitCommand.TYPE:

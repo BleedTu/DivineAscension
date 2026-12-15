@@ -11,6 +11,9 @@ const MONTH_STARTED: String = "month_started"
 ## [method Battle.Report.to_dict] plus pos, attacker (first attacking army), attackers (army ids), leaders (unit
 ## ids of the commanders on both sides) and spoils (item def ids the winner took from the beaten).
 const BATTLE: String = "battle"
+## Troops moved from one of a player's armies to another on the same tile: player, from, to (army ids), units
+## (unit ids).
+const UNITS_TRANSFERRED: String = "units_transferred"
 ## An army was ordered to attack a tile at the end of the month: army, owner, target, from.
 const ATTACK_ORDERED: String = "attack_ordered"
 const SITE_CAPTURED: String = "site_captured"

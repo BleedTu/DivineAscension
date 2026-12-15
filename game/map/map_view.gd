@@ -7,12 +7,15 @@ extends Node2D
 ## ([method PlaceholderArt.draw_in_card]). Several armies on one tile show one card (the selected one's, if it
 ## is there) with the edges of the others behind it. The selected armies' cards blink gently and their tile
 ## gets corner brackets, as does a selected site. Crossed swords mark every tile that will be attacked when
-## the month ends. Sites fill their tile; owned ones have a border in the owner's colour.
+## the month ends; an army waiting to attack is drawn on that tile, in the battle, not where it waits. When an
+## army moves, its card slides along its path. Sites fill their tile; owned ones have a border in the owner's
+## colour.
 ##
 ## Controls: left click selects your army (again on the same tile: the next army there) or moves the selection
 ## to a tile; Shift+left click adds your armies on a tile to the selection (they move together, see
-## [GroupMoveCommand]); right click moves the selection there, onto your own armies too, or deselects when it
-## cannot go there.
+## [GroupMoveCommand]); right click on the selected army's tile (or on your army when none is selected) opens
+## its troops on the battlefield ([signal troops_requested]); elsewhere it moves the selection there, onto your
+## own armies too, or deselects when it cannot go there.
 ##
 ## Responsible for: terrain, sites, gates, armies (players' and neutral), the selected army's reachable tiles
 ## and the path or attack preview; selecting armies and sites and sending [MoveCommand]s through the Game
@@ -30,6 +33,8 @@ signal hover_changed(cell: Vector2i)
 signal world_changed(world: int)
 ## The camera should look at [param point] (map pixels), e.g. after [method go_to].
 signal look_requested(point: Vector2)
+## The player asked to see the troops of [param army_id] and of your other armies with it.
+signal troops_requested(army_id: int)
 
 const TILE: int = 64
 
@@ -51,6 +56,9 @@ const BLINK_SPEED: float = 5.0
 const BLINK_STRENGTH: float = 0.22
 ## How long a tile flashes after [method go_to], in seconds.
 const FLASH_SECONDS: float = 3.0
+## How long a moving card takes per tile, and at most for a whole move, in seconds.
+const SLIDE_STEP_SECONDS: float = 0.14
+const SLIDE_MAX_SECONDS: float = 1.2
 
 ## Index of the world being shown.
 var world_index: int = 0
@@ -68,6 +76,8 @@ var _overlay: Node2D
 var _time: float = 0.0
 var _flash_pos: WorldPos = null
 var _flash_left: float = 0.0
+## Cards sliding along their path: army id -> {"world", "points" (tile centres), "time", "length"}.
+var _slides: Dictionary[int, Dictionary] = {}
 
 
 func _ready() -> void:
@@ -84,6 +94,68 @@ func _process(delta: float) -> void:
 	_flash_left = maxf(_flash_left - delta, 0.0)
 	if selected_army != -1 or _flash_left > 0.0:
 		_overlay.queue_redraw()
+	if not _slides.is_empty():
+		for army_id: int in _slides.keys():
+			var slide: Dictionary = _slides[army_id]
+			slide["time"] = DictRead.get_float(slide, "time") + delta
+			if DictRead.get_float(slide, "time") >= DictRead.get_float(slide, "length"):
+				_slides.erase(army_id)
+		queue_redraw()
+
+
+## Where [param army] is shown: on the tile it attacks while it waits for the battle, else where it stands.
+static func shown_pos(army: ArmyState) -> WorldPos:
+	return army.attack_target if army.attack_target != null else army.pos
+
+
+## Starts the cards of armies that moved sliding along their paths.
+func _start_slides(events: Array[GameEvent]) -> void:
+	for event: GameEvent in events:
+		var army_id: int = DictRead.get_int(event.data, "army", -1)
+		if Game.core.state.get_army(army_id) == null:
+			continue
+		var points: PackedVector2Array = PackedVector2Array()
+		var world: int = -1
+		if event.type == GameEvent.ARMY_MOVED:
+			var from: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "from"))
+			var to: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "to"))
+			world = to.world
+			if from.world == world:
+				points.append(cell_center(from.cell))
+			for step: Variant in DictRead.get_array(event.data, "path"):
+				var place: Array = step if step is Array else []
+				if place.size() >= 3 and roundi(DictRead.to_float(place[2])) == world:
+					points.append(cell_center(Vector2i(roundi(DictRead.to_float(place[0])), roundi(DictRead.to_float(place[1])))))
+			if points.is_empty() or points[points.size() - 1] != cell_center(to.cell):
+				points.append(cell_center(to.cell))
+		elif event.type == GameEvent.ATTACK_ORDERED:
+			var target: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "target"))
+			var stop: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "from"))
+			world = target.world
+			if stop.world == world:
+				points.append(cell_center(stop.cell))
+			points.append(cell_center(target.cell))
+		else:
+			continue
+		if _slides.has(army_id) and DictRead.get_int(_slides[army_id], "world") == world:
+			var earlier: PackedVector2Array = _slides[army_id]["points"]
+			for index: int in points.size():
+				if index > 0 or earlier.is_empty() or earlier[earlier.size() - 1] != points[0]:
+					earlier.append(points[index])
+			points = earlier
+		if points.size() < 2:
+			continue
+		_slides[army_id] = {"world": world, "points": points, "time": 0.0,
+			"length": minf(SLIDE_STEP_SECONDS * (points.size() - 1), SLIDE_MAX_SECONDS)}
+
+
+## Where a sliding card's centre is now.
+func _slide_point(slide: Dictionary) -> Vector2:
+	var points: PackedVector2Array = slide["points"]
+	var share: float = clampf(DictRead.get_float(slide, "time") / maxf(DictRead.get_float(slide, "length"), 0.001), 0.0, 1.0)
+	var along: float = share * (points.size() - 1)
+	var index: int = mini(floori(along), points.size() - 2)
+	return points[index].lerp(points[index + 1], along - index)
 
 
 ## Shows the world of [param pos], asks the camera to look at it and makes the tile flash for a moment.
@@ -237,7 +309,8 @@ func _on_game_started() -> void:
 	select_army(own[0].id if not own.is_empty() else -1)
 
 
-func _on_events(_events: Array[GameEvent]) -> void:
+func _on_events(events: Array[GameEvent]) -> void:
+	_start_slides(events)
 	var state: GameState = Game.core.state
 	var me: int = state.current().id
 	var army: ArmyState = state.get_army(selected_army)
@@ -287,11 +360,12 @@ func _send_to(here: WorldPos) -> void:
 		Game.submit(GroupMoveCommand.create(me, chosen, here))
 
 
-## Your armies on [param here], in id order.
+## Your armies shown on [param here] (see [method shown_pos]), in id order.
 func _own_armies_at(here: WorldPos) -> Array[ArmyState]:
 	var own: Array[ArmyState] = []
-	for army: ArmyState in Game.core.state.armies_at(here):
-		if army.owner == Game.core.state.current().id:
+	for army_id: int in Game.core.state.army_ids_sorted():
+		var army: ArmyState = Game.core.state.armies[army_id]
+		if army.owner == Game.core.state.current().id and shown_pos(army).equals(here):
 			own.append(army)
 	return own
 
@@ -357,9 +431,19 @@ func _shift_click(cell: Vector2i) -> void:
 			toggle_in_group(army.id)
 
 
-## Right click: the selected armies go there, onto your own armies too; anywhere they cannot go deselects.
+## Right click: on the selected army's tile (or on your army when none is selected) it shows the troops;
+## elsewhere the selected armies go there, onto your own armies too; anywhere they cannot go deselects.
 func _right_click(cell: Vector2i) -> void:
 	var here: WorldPos = WorldPos.at(world_index, cell)
+	var own: Array[ArmyState] = _own_armies_at(here)
+	var lead: ArmyState = Game.core.state.get_army(selected_army)
+	if lead != null and shown_pos(lead).equals(here):
+		troops_requested.emit(lead.id)
+		return
+	if lead == null and not own.is_empty():
+		select_army(own[0].id)
+		troops_requested.emit(own[0].id)
+		return
 	var already_there: bool = true
 	for army_id: int in selected_armies():
 		var army: ArmyState = Game.core.state.get_army(army_id)
@@ -388,28 +472,43 @@ func _draw() -> void:
 			_draw_site(site)
 	_draw_reach()
 	_draw_path()
-	# One card per tile: the selected army's when it is there, else the first. Back rows first.
+	# One card per tile: the selected army's when it is there, else one of yours, else the first. Back rows
+	# first. Sliding cards are drawn on top, where they are on their way.
 	var by_tile: Dictionary[Vector2i, Array] = {}
+	var sliding: Array[ArmyState] = []
 	for army_id: int in state.army_ids_sorted():
 		var army: ArmyState = state.armies[army_id]
-		if army.pos.world == world_index:
-			if not by_tile.has(army.pos.cell):
-				by_tile[army.pos.cell] = []
-			by_tile[army.pos.cell].append(army)
+		if _slides.has(army_id):
+			sliding.append(army)
+			continue
+		var at: WorldPos = shown_pos(army)
+		if at.world == world_index:
+			if not by_tile.has(at.cell):
+				by_tile[at.cell] = []
+			by_tile[at.cell].append(army)
 	var tiles: Array[Vector2i] = by_tile.keys()
 	tiles.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x))
 	var chosen: Array[int] = selected_armies()
+	var me: int = state.current().id
 	for cell: Vector2i in tiles:
 		var here: Array[ArmyState] = []
 		here.assign(by_tile[cell])
 		var shown: ArmyState = here[0]
 		for army: ArmyState in here:
+			if army.owner == me and shown.owner != me:
+				shown = army
+		for army: ArmyState in here:
 			if chosen.has(army.id) and not chosen.has(shown.id):
 				shown = army
 			if army.id == selected_army:
 				shown = army
-		_draw_army(shown, here.size() - 1)
+		_draw_army(shown, _inner(cell), here.size() - 1)
 	_draw_attacks()
+	for army: ArmyState in sliding:
+		var slide: Dictionary = _slides[army.id]
+		if DictRead.get_int(slide, "world") == world_index:
+			var size_px: Vector2 = Vector2(TILE, TILE) - Vector2(INSET, INSET) * 2.0
+			_draw_army(army, Rect2(_slide_point(slide) - size_px * 0.5, size_px))
 
 
 ## Crossed swords on every tile that will be attacked when the month ends.
@@ -430,9 +529,12 @@ func _draw_overlay() -> void:
 	var lit: Dictionary[Vector2i, bool] = {}
 	for army_id: int in selected_armies():
 		var army: ArmyState = Game.core.state.get_army(army_id)
-		if army != null and army.pos.world == world_index and not lit.has(army.pos.cell):
-			lit[army.pos.cell] = true
-			_overlay.draw_rect(_inner(army.pos.cell), Color(1, 1, 1, glow))
+		if army == null or _slides.has(army_id):
+			continue
+		var at: WorldPos = shown_pos(army)
+		if at.world == world_index and not lit.has(at.cell):
+			lit[at.cell] = true
+			_overlay.draw_rect(_inner(at.cell), Color(1, 1, 1, glow))
 	if _flash_left > 0.0 and _flash_pos != null and _flash_pos.world == world_index:
 		var pulse: float = 0.5 + 0.5 * sin(_time * 8.0)
 		var rect: Rect2 = Rect2(Vector2(_flash_pos.cell * TILE), Vector2(TILE, TILE)).grow(3.0 + pulse * 4.0)
@@ -529,7 +631,12 @@ func _army_on(pos: WorldPos) -> bool:
 
 ## Corner brackets around tile [param cell]: the selection.
 func _draw_brackets(cell: Vector2i) -> void:
-	var rect: Rect2 = Rect2(Vector2(cell * TILE), Vector2(TILE, TILE)).grow(1)
+	_draw_brackets_around(Rect2(Vector2(cell * TILE), Vector2(TILE, TILE)))
+
+
+## Corner brackets around the tile-sized [param tile] (which may sit between tiles while a card slides).
+func _draw_brackets_around(tile: Rect2) -> void:
+	var rect: Rect2 = tile.grow(1)
 	var arm: float = TILE * 0.28
 	var width: float = 4.0
 	for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
@@ -585,9 +692,8 @@ func _draw_path() -> void:
 	draw_string(ThemeDB.fallback_font, end + Vector2(-12, -16), str(_reach.cost_to(target)), HORIZONTAL_ALIGNMENT_CENTER, 24, 17, color)
 
 
-## [param army]'s card on its tile; [param behind] more armies on the tile show as card edges behind it.
-func _draw_army(army: ArmyState, behind: int = 0) -> void:
-	var card: Rect2 = _inner(army.pos.cell)
+## [param army]'s card in [param card]; [param behind] more armies on the tile show as card edges behind it.
+func _draw_army(army: ArmyState, card: Rect2, behind: int = 0) -> void:
 	var color: Color = owner_color(army.owner)
 	for layer: int in range(mini(behind, 2), 0, -1):
 		var back: Rect2 = Rect2(card.position + Vector2(layer * 5.0, -layer * 5.0), card.size)
@@ -597,7 +703,7 @@ func _draw_army(army: ArmyState, behind: int = 0) -> void:
 	if behind > 0:
 		draw_rect(card.grow(1.0), Color(0, 0, 0, 0.85), false, 1.5)
 	draw_rect(card, color.darkened(0.45))
-	var site: SiteState = Game.core.state.site_at(army.pos)
+	var site: SiteState = Game.core.state.site_at(shown_pos(army)) if not _slides.has(army.id) else null
 	if site != null:
 		_draw_site_face(site.def_id, card, 0.3)
 	draw_rect(card, Color(color, 0.35))
@@ -623,7 +729,7 @@ func _draw_army(army: ArmyState, behind: int = 0) -> void:
 	draw_line(Vector2(card.position.x, card.end.y), card.end, dark, 2.0)
 	draw_line(Vector2(card.end.x, card.position.y), card.end, dark, 2.0)
 	if selected_armies().has(army.id):
-		_draw_brackets(army.pos.cell)
+		_draw_brackets_around(card.grow(INSET))
 	# Unit count badge.
 	var badge: Vector2 = card.end - Vector2(9, 9)
 	draw_circle(badge, 9.5, Color(0.1, 0.1, 0.12, 0.9))

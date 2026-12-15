@@ -156,3 +156,37 @@ func test_attack_orders_and_group_moves_survive_saving() -> void:
 	var decoded: Command = CommandCodec.from_dict(command.to_dict())
 	assert_true(decoded is GroupMoveCommand)
 	assert_eq((decoded as GroupMoveCommand).army_ids, [3, 5])
+
+
+func test_troops_change_armies_on_the_same_tile() -> void:
+	var a: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), {"dawn_herald": 1, "dawn_spearman": 3})
+	var b: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), {"dawn_herald": 1})
+	var troop: int = a.units[1].id
+	assert_false(core.submit(TransferUnitsCommand.create(0, a.id, b.id, [a.leader_id])).ok, "the commander stays")
+	a.ap = 1
+	var result: CommandResult = core.submit(TransferUnitsCommand.create(0, a.id, b.id, [troop]))
+	assert_true(result.ok, result.reason)
+	assert_eq(a.units.size(), 3)
+	assert_true(b.has_unit(troop))
+	assert_eq(b.ap, 1, "the troops cannot walk further by changing commanders")
+	var far: ArmyState = TestFixtures.add_army(core, 0, Vector2i(3, 0), {"dawn_herald": 1})
+	assert_false(core.submit(TransferUnitsCommand.create(0, b.id, far.id, [troop])).ok, "only on the same tile")
+
+
+func test_armies_waiting_to_attack_cannot_swap_units() -> void:
+	var a: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), STRONG)
+	var b: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 0), {"dawn_herald": 1})
+	TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(2, 0), {"militia": 1})
+	assert_true(_move(a, Vector2i(2, 0)).ok)
+	assert_eq(a.pos.cell, Vector2i(1, 0))
+	assert_false(core.submit(TransferUnitsCommand.create(0, a.id, b.id, [a.units[1].id])).ok)
+
+
+func test_a_muster_shows_the_armies_without_fighting() -> void:
+	var a: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), {"dawn_herald": 1, "dawn_spearman": 3})
+	var b: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), {"dawn_herald": 1})
+	var before: String = core.state.checksum()
+	var report: Battle.Report = Battle.muster(core.content, GameRng.from_seed(1), [a, b], Battle.Setting.of("plains"))
+	assert_eq(report.units.size(), 5)
+	assert_true(report.actions.is_empty())
+	assert_eq(core.state.checksum(), before, "looking changes nothing")

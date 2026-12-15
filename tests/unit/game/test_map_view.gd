@@ -95,3 +95,25 @@ func test_right_click_stacks_armies_and_shift_click_selects_them_together() -> v
 	var chosen: Array[int] = view.selected_armies()
 	chosen.sort()
 	assert_eq(chosen, [army.id, other.id] if army.id < other.id else [other.id, army.id], "Shift+click selects both")
+
+
+func test_right_click_on_the_selected_army_asks_for_its_troops() -> void:
+	var army: ArmyState = Game.core.state.get_army(view.selected_army)
+	watch_signals(view)
+	view._right_click(army.pos.cell)
+	assert_signal_emitted_with_parameters(view, "troops_requested", [army.id])
+
+
+func test_a_moving_army_slides_and_an_attacker_is_shown_on_its_target() -> void:
+	var army: ArmyState = Game.core.state.get_army(view.selected_army)
+	var reach: Pathfinder.Reach = Game.core.reach_of(army.id)
+	var targets: Array[Vector2i] = []
+	for place: Vector3i in reach.costs:
+		if reach.can_reach(place) and place.z == view.world_index and Vector2i(place.x, place.y) != army.pos.cell:
+			targets.append(Vector2i(place.x, place.y))
+	targets.sort()
+	view._click(targets[0])
+	assert_true(view._slides.has(army.id), "the card slides to its new tile")
+	army.attack_target = WorldPos.at(0, Vector2i(1, 1))
+	assert_true(MapView.shown_pos(army).equals(army.attack_target), "an army waiting to attack is shown in the battle")
+	army.attack_target = null
