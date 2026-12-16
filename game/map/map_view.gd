@@ -45,6 +45,13 @@ const INSET: float = PlaceholderArt.MAP_INSET
 const MARK_SCALE: float = TILE / 32.0
 const BRACKET_COLOR: Color = Color(1, 0.82, 0.3)
 const GRID_COLOR: Color = Color(0, 0, 0, 0.14)
+## Landmarks' names: faint parchment letters with a soft dark edge, this far above the top of the landmark.
+const NAME_COLOR: Color = Color(1.0, 0.94, 0.78, 0.78)
+const NAME_SHADE: Color = Color(0.1, 0.07, 0.04, 0.45)
+const NAME_SIZE: int = 15
+const NAME_OUTLINE: int = 4
+const NAME_GAP: float = 4.0
+const NAME_WIDTH: float = 240.0
 const REACH_COLOR: Color = Color(1, 1, 1, 0.22)
 const PATH_COLOR: Color = Color(1, 0.95, 0.6, 0.95)
 const ATTACK_COLOR: Color = Color(1, 0.35, 0.3, 0.95)
@@ -79,6 +86,9 @@ var _overlay: Node2D
 var _ground: Node2D
 var _blend: BlendLayer
 var _grid: Node2D
+## Landmarks' names, over the trees and mountains, under sites and army cards.
+var _names: Node2D
+var _name_font: SystemFont
 var _decor: DecorLayer
 var _time: float = 0.0
 var _flash_pos: WorldPos = null
@@ -106,6 +116,10 @@ func _ready() -> void:
 	_decor.map_view = self
 	_decor.show_behind_parent = true
 	add_child(_decor)
+	_names = Node2D.new()
+	_names.show_behind_parent = true
+	add_child(_names)
+	_names.draw.connect(_draw_landmark_names)
 	_overlay = Node2D.new()
 	_overlay.z_index = 1
 	add_child(_overlay)
@@ -579,6 +593,7 @@ func _redraw() -> void:
 	_blend.queue_redraw()
 	_grid.queue_redraw()
 	_decor.redraw()
+	_names.queue_redraw()
 
 
 func _draw_ground() -> void:
@@ -602,6 +617,28 @@ func _draw_terrain(canvas: CanvasItem, map: WorldMap) -> void:
 			# No mark where trees stand on the tile instead.
 			if PlaceholderArt.decor(terrain_id).is_empty():
 				_draw_terrain_mark(canvas, terrain_id, rect)
+
+
+## The names of the landmarks ([MapLandmark]) shown, floating faintly just above each, free to reach over the
+## tiles and decorations around it.
+func _draw_landmark_names() -> void:
+	if Game.core == null or world_index >= Game.core.state.worlds.size():
+		return
+	if _name_font == null:
+		_name_font = SystemFont.new()
+		_name_font.font_names = PackedStringArray(["Georgia", "Palatino Linotype", "Book Antiqua", "Times New Roman", "serif"])
+		_name_font.font_italic = true
+	var map: WorldMap = Game.core.state.worlds[world_index]
+	for landmark: MapLandmark in MapLandmark.of_map(Game.content, map, world_index).values():
+		var terrain: TerrainDef = Game.content.get_terrain(map.terrain_at(landmark.cell))
+		var grown: float = terrain.decor_scale if terrain != null else 1.3
+		var stands: Vector2 = (Vector2(landmark.cell) + Vector2(0.5, 1.0)) * TILE
+		var top: Vector2 = DecorLayer.top_of(landmark.art, stands, grown)
+		var width: float = NAME_WIDTH
+		var spot: Vector2 = Vector2(top.x - width * 0.5, top.y - NAME_GAP)
+		_names.draw_string_outline(_name_font, spot, landmark.name, HORIZONTAL_ALIGNMENT_CENTER, width, NAME_SIZE, NAME_OUTLINE,
+			NAME_SHADE)
+		_names.draw_string(_name_font, spot, landmark.name, HORIZONTAL_ALIGNMENT_CENTER, width, NAME_SIZE, NAME_COLOR)
 
 
 ## The tile grid, over the ground and its soft edges, under the trees.

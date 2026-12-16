@@ -1,0 +1,100 @@
+class_name MapLandmark
+extends RefCounted
+## A landmark on the world map: a rare, named shape among a terrain's decorations (a crater among mountains,
+## data/terrain.json "landmarks"), drawn by [DecorLayer] in place of an ordinary piece, its name floating above
+## it ([MapView]). Like the decorations, what stands where is picked by the tile, not the game's dice: a map
+## always shows the same landmarks with the same names.
+
+var cell: Vector2i = Vector2i.ZERO
+var kind: TerrainDef.LandmarkKind
+var art: Texture2D
+var name: String = ""
+
+static var _tops: Dictionary[Texture2D, float] = {}
+
+
+## The landmarks of world [param world] (map [param map]), by tile. A tile of a terrain with landmarks shows
+## one at its landmark_percent, never next to another (diagonals included); only kinds with art are placed, and
+## no two landmarks on a map share a name while another is free.
+static func of_map(content: ContentDB, map: WorldMap, world: int) -> Dictionary[Vector2i, MapLandmark]:
+	var found: Dictionary[Vector2i, MapLandmark] = {}
+	var used: Dictionary[String, bool] = {}
+	for y: int in map.height:
+		for x: int in map.width:
+			var at: Vector2i = Vector2i(x, y)
+			var terrain_id: String = map.terrain_at(at)
+			var terrain: TerrainDef = content.get_terrain(terrain_id)
+			if terrain == null or terrain.landmark_percent <= 0 or terrain.landmarks.is_empty():
+				continue
+			if (hash([world, x, y, "landmark"]) & 0x7fffffff) % 100 >= terrain.landmark_percent:
+				continue
+			if _beside_one(found, at):
+				continue
+			var kinds: Array[TerrainDef.LandmarkKind] = []
+			for option: TerrainDef.LandmarkKind in terrain.landmarks:
+				if PlaceholderArt.texture("decor", "%s_%s" % [terrain_id, option.id]) != null:
+					kinds.append(option)
+			if kinds.is_empty():
+				continue
+			var landmark: MapLandmark = MapLandmark.new()
+			landmark.cell = at
+			landmark.kind = kinds[(hash([world, x, y, "kind"]) & 0x7fffffff) % kinds.size()]
+			landmark.art = PlaceholderArt.texture("decor", "%s_%s" % [terrain_id, landmark.kind.id])
+			landmark.name = _free_name(landmark.kind, hash([world, x, y, "name"]) & 0x7fffffff, used)
+			used[landmark.name] = true
+			found[at] = landmark
+	return found
+
+
+## Whether a landmark already stands on a tile next to [param spot] (those before it in reading order are
+## placed first: left, and the row above).
+static func _beside_one(found: Dictionary[Vector2i, MapLandmark], spot: Vector2i) -> bool:
+	for step: Vector2i in [Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1)]:
+		if found.has(spot + step):
+			return true
+	return false
+
+
+## How far below the top of [param picture] its picture starts, as a share of its height (cached).
+static func top_share(picture: Texture2D) -> float:
+	if _tops.has(picture):
+		return _tops[picture]
+	var image: Image = picture.get_image()
+	if image.is_compressed():
+		image.decompress()
+	var top: int = 0
+	var found: bool = false
+	for y: int in range(0, image.get_height(), 2):
+		for x: int in range(0, image.get_width(), 2):
+			if image.get_pixel(x, y).a > 0.5:
+				top = y
+				found = true
+				break
+		if found:
+			break
+	_tops[picture] = float(top) / image.get_height()
+	return _tops[picture]
+
+
+## A name for [param of_kind] picked by [param roll]: one entry from each of its lists, the first such name not
+## in [param used] (or the picked one if all are used).
+static func _free_name(of_kind: TerrainDef.LandmarkKind, roll: int, used: Dictionary[String, bool]) -> String:
+	var total: int = 1
+	for list: PackedStringArray in of_kind.names:
+		total *= maxi(list.size(), 1)
+	var first: String = ""
+	for offset: int in total:
+		var rest: int = (roll + offset) % total
+		var words: PackedStringArray = PackedStringArray()
+		for list: PackedStringArray in of_kind.names:
+			if list.is_empty():
+				continue
+			words.append(list[rest % list.size()])
+			@warning_ignore("integer_division")
+			rest = rest / list.size()
+		var named: String = " ".join(words)
+		if offset == 0:
+			first = named
+		if not used.has(named):
+			return named
+	return first

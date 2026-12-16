@@ -73,7 +73,7 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
   seamlessly (its right edge continues its left, its bottom its top) and the map has no seams, repeating only
   every 4 tiles. Battlefields tile the whole sheet.
 
-## Decorations (groves of trees, hills)
+## Decorations (groves of trees, hills, mountains)
 
 - Draw groves on a sheet of 256 × 256 cells (a cell is one map tile at 4 × size), the trees standing in the
   lower part of their cell, nothing crossing a cell's edge; a row of the sheet may be dense forest that repeats
@@ -93,9 +93,17 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
   shaded already, so they are cut with `--feet=236 --no-mirror --no-shadow` (moved down onto one foot line, not
   mirrored so the light stays on one side, no baked shadow). In data/terrain.json, `wind` (forest only) makes
   decorations sway and take on the warm light, and `decor_scale` sets how large they are drawn (forest 1.3,
-  hills 1.6, so neighbouring hills merge into ranges).
-- A terrain without art of its own shows its `ground` terrain's art (data/terrain.json: forests and hills stand
-  on the plains' grass). Once a terrain has decorations, its placeholder mark (the triangle on forests) is not drawn.
+  hills 1.6, mountains 2.2, so neighbouring hills and mountains merge into ranges).
+- Mountains come as single pictures, one per piece: `--files=a.png,b.png,...` instead of `--sheet`. The
+  ordinary peaks are numbered (`mountains_1.png` ... `_9.png`) and fill most mountain tiles.
+- Landmarks are rare, named shapes (a crater, a ring of peaks): cut with `--names=crater,ring,...` into
+  `decor/<terrain id>_<landmark id>.png`. data/terrain.json lists each terrain's `landmarks` (an id and lists of
+  name parts) and `landmark_percent` (mountains 10): that share of its tiles shows a landmark instead of an
+  ordinary piece, never two side by side, picked by the tile. Its name, one entry from each list ("The Ashen" +
+  "Maw"), floats faintly above it over the tiles and trees around, under sites and armies (`NAME_*` in
+  `game/map/map_view.gd`). The names are placeholders.
+- A terrain without art of its own shows its `ground` terrain's art (data/terrain.json: forests, hills and
+  mountains stand on the plains' grass). Once a terrain has decorations, its placeholder mark (the triangle on forests) is not drawn.
 
 ## Templates and checks
 
