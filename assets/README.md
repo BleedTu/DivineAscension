@@ -9,7 +9,7 @@ rules (CoE5 modding manual).
 | `units/` | `<unit id>.png` from `data/units.json` | `units/dawn_herald.png` | **64 × 64**; huge beings **128 × 128** |
 | `items/` | `<item id>.png` from `data/items.json` | `items/iron_helm.png` | **32 × 32** or **64 × 64** |
 | `terrain/` | `<terrain id>.png` from `data/terrain.json` | `terrain/forest.png` | **64 × 64** (or 32 × 32, 96 × 96); or a sheet of 4 × 4 tiles, **256 × 256** |
-| `decor/` | `<terrain id>_1.png`, `_2.png`, ... (up to 8) | `decor/forest_1.png` | any; a tree about **24–40 px** tall |
+| `decor/` | made by `tools/cut_decor.gd` from a sheet of **256 × 256** cells | `decor/forest_1.png` | one tile a cell; dense: a strip of cells |
 | `sites/` | `<site id>.png` from `data/sites.json` | `sites/citadel.png` | **56 × 56** (or 28 × 28, 84 × 84) |
 | `battle/` | `<object id>.png` from `data/battlefield.json` | `battle/tree.png` | **24 × 24** (or 48 × 48, 72 × 72) |
 
@@ -64,15 +64,24 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
   seamlessly (its right edge continues its left, its bottom its top) and the map has no seams, repeating only
   every 4 tiles. Battlefields tile the whole sheet.
 
-## Decorations (trees)
+## Decorations (groves of trees)
 
-- Trees and similar are separate pictures on a transparent background, standing on their bottom edge, about
-  24–40 px tall at map scale (a tile is 64). Name them `decor/<terrain id>_1.png`, `_2.png`, ... with no gaps.
-- The map scatters `decor` (in `data/terrain.json`: `[fewest, most]` per tile, forest `[3, 5]`) of them over
-  each tile of that terrain, mixed, some mirrored, always at the same spots, back to front. Tiles with a site
-  or an army card get none. They may reach over the tile's top edge. They sway in the wind: a slight lean of the
-  top over the feet, in gusts running across the forest, so draw the trunk's foot at the bottom centre.
-- Once a terrain has decorations, its placeholder mark (the triangle on forests) is no longer drawn.
+- Draw groves on a sheet of 256 × 256 cells (a cell is one map tile at 4 × size), the trees standing in the
+  lower part of their cell, nothing crossing a cell's edge; a row of the sheet may be dense forest that repeats
+  seamlessly left to right and top to bottom. `tools/cut_decor.gd` turns the sheet into the files:
+  `decor/<terrain id>_1.png`, `_2.png`, ... (each grove, then each mirrored) and `<terrain id>_dense.png`
+  (`--dense=<row>`). Then set mipmaps on in the new files' `.import` (`mipmaps/generate=true`) and import.
+- The tool sets each grove on the ground: a soft shadow where its trees meet the ground, falling to the lower
+  right (mirrored groves too), and the trees a little darker towards their feet. It gives each grove free space
+  around its cell, so the map can draw it 1.3 × its tile, standing in the tile's lower part, its crowns
+  reaching over the tile behind. Groves are drawn back to front, so nearer trees cover farther ones.
+- Dense forest is drawn on tiles with the same terrain on all four sides, piece x mod 4 of the strip. Where it
+  meets a tile that is not dense, the strip fades out and a grove stands across the edge, so forests end in
+  whole trees.
+- The wind sways the crowns, and the trees take on a little of the grass's warm light (`light` in
+  `game/map/decor_wind.gdshader`).
+- A terrain without art of its own shows its `ground` terrain's art (data/terrain.json: forests stand on the
+  plains' grass). Once a terrain has decorations, its placeholder mark (the triangle on forests) is not drawn.
 
 ## Templates and checks
 

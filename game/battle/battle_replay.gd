@@ -419,7 +419,7 @@ func _load_field(field: Dictionary, keep_view: bool = false) -> void:
 	var terrain_id: String = DictRead.get_string(field, "terrain")
 	var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
 	_ground = terrain.color.darkened(0.15) if terrain != null else Color(0.4, 0.5, 0.3)
-	_ground_art = PlaceholderArt.texture("terrain", terrain_id)
+	_ground_art = PlaceholderArt.ground_art(Game.content, terrain_id)
 	_patches = _make_patches(_ground, terrain_id.hash()) if _ground_art == null else null
 	_objects.clear()
 	for object_data: Dictionary in DictRead.get_dict_array(field, "objects"):

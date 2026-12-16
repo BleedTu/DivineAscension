@@ -1,46 +1,62 @@
 class_name DecorLayer
 extends Node2D
-## The world map's decorations: trees scattered over forest tiles (data/terrain.json "decor", art in
-## assets/decor/<terrain id>_<n>.png), swaying in the wind. A layer of its own, redrawn every frame for the
-## sway, so the rest of the map is not.
+## The world map's decorations, drawn over the ground and under sites and army cards: a grove on every forest
+## tile (assets/decor/<terrain id>_1.png, _2.png, ...: one tile's grove with free space around it and its
+## shadow, cut by tools/cut_decor.gd), and dense forest (<terrain id>_dense.png, a strip of tiles) on tiles
+## with the same terrain on all four sides. The wind sways them all (decor_wind.gdshader).
 ##
-## Each tile's trees are always the same (placed by the tile, not the game's dice), drawn back to front, standing
-## on their bottom edge at the art's own size. Tiles with a site or an army get none: its card covers the tile.
-## Only the tiles on screen are drawn.
+## Groves are drawn a little larger than their tile, standing in its lower part, so their crowns reach over the
+## tile behind; everything is drawn back to front by where it stands, so nearer trees cover farther ones. Where
+## dense forest meets a tile that is not dense, its strip fades out and a grove stands across that edge, so a
+## forest ends in whole trees, never a straight cut.
+##
+## What stands where is picked by the tile, not the game's dice: a forest always looks the same, and no tile
+## shows the same grove as the tile to its left or above it. The sway runs on the graphics card: the layer is
+## drawn again only when the map changes.
 
-## How far a tree leans at most in the wind (a shear of its top over its base), and how fast it sways.
-const SWAY: float = 0.06
-const SWAY_SPEED: float = 1.7
-## Gusts: the sway swells and fades this fast.
-const GUST_SPEED: float = 0.31
-## How much the wind's phase moves from one tile to the next, so a gust runs across the forest.
-const WAVE: float = 0.45
-## Trees stand inside the tile this far from its edges (left and right; from the top for their feet).
-const MARGIN_X: float = 8.0
-const FEET_FROM: float = 18.0
+const WIND: Shader = preload("res://game/map/decor_wind.gdshader")
+## Pixels of decoration art per map tile: a grove's cell and the dense strip's height.
+const ART_TILE: int = 256
+## How much larger than its tile a grove is drawn.
+const GROVE_SCALE: float = 1.3
+## Where a grove along a dense edge stands, in tiles from the dense tile's top-left corner (its cell's bottom
+## middle), and how far it may be moved along the edge.
+const EDGE_TOP: Vector2 = Vector2(0.5, 0.55)
+const EDGE_BOTTOM: Vector2 = Vector2(0.5, 1.4)
+const EDGE_LEFT: Vector2 = Vector2(0.0, 1.0)
+const EDGE_RIGHT: Vector2 = Vector2(1.0, 1.0)
+const EDGE_JITTER: float = 0.12
+## How far the dense strip fades out at an edge, in art pixels (it varies along the edge).
+const FADE: float = 52.0
+## The edges of a dense tile that border a tile which is not dense.
+enum Edge { TOP = 1, RIGHT = 2, BOTTOM = 4, LEFT = 8 }
 
-## One tree on a tile.
-class Plant:
-	## Which of the terrain's pictures.
-	var art: int = 0
-	## Where its feet stand, from the tile's top-left corner.
-	var feet: Vector2 = Vector2.ZERO
-	var mirrored: bool = false
-	## Its own offset in the wind's sway, so neighbours do not move in step.
-	var phase: float = 0.0
+
+## One picture to draw: where it stands (to sort by), the art and which part of it, and where on the map.
+class Item:
+	var stands: Vector2 = Vector2.ZERO
+	var art: Texture2D
+	var region: Rect2 = Rect2()
+	var rect: Rect2 = Rect2()
 
 
 var map_view: MapView
-var _time: float = 0.0
-## Each tile's trees by cell and world (z), back to front.
-var _placed: Dictionary[Vector3i, Array] = {}
-var _art: Dictionary[String, Array] = {}
+var _groves: Dictionary[String, Array] = {}
+var _dense: Dictionary[String, Texture2D] = {}
+## Dense pieces with faded edges, by terrain, piece and edges.
+var _faded: Dictionary[String, Texture2D] = {}
 
 
-func _process(delta: float) -> void:
-	_time += delta
-	if map_view != null and Game.core != null and _has_any_decor():
-		queue_redraw()
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var wind: ShaderMaterial = ShaderMaterial.new()
+	wind.shader = WIND
+	material = wind
+
+
+## Draws the layer again (the map shown changed).
+func redraw() -> void:
+	queue_redraw()
 
 
 func _draw() -> void:
@@ -50,77 +66,161 @@ func _draw() -> void:
 	var world: int = map_view.world_index
 	if world < 0 or world >= state.worlds.size():
 		return
-	var map: WorldMap = state.worlds[world]
-	var covered: Dictionary[Vector2i, bool] = _covered(state, world)
+	var items: Array[Item] = _items(world, state.worlds[world])
+	items.sort_custom(func(a: Item, b: Item) -> bool: return a.stands.y < b.stands.y or (a.stands.y == b.stands.y and a.stands.x < b.stands.x))
+	for item: Item in items:
+		draw_texture_rect_region(item.art, item.rect, item.region)
+
+
+func _items(world: int, map: WorldMap) -> Array[Item]:
+	var items: Array[Item] = []
 	var tile: float = MapView.TILE
-	var shown: Rect2 = get_canvas_transform().affine_inverse() * get_viewport_rect()
-	var from: Vector2i = Vector2i(maxi(floori(shown.position.x / tile) - 1, 0), maxi(floori(shown.position.y / tile) - 1, 0))
-	var to: Vector2i = Vector2i(mini(ceili(shown.end.x / tile) + 1, map.width), mini(ceili(shown.end.y / tile) + 1, map.height))
-	var gust: float = 0.65 + 0.35 * sin(_time * GUST_SPEED * TAU)
-	for y: int in range(from.y, to.y):
-		for x: int in range(from.x, to.x):
+	var above: Dictionary[int, int] = {}
+	for y: int in map.height:
+		var left: int = -1
+		var row: Dictionary[int, int] = {}
+		for x: int in map.width:
 			var cell: Vector2i = Vector2i(x, y)
-			if covered.has(cell):
-				continue
 			var terrain_id: String = map.terrain_at(cell)
-			var art: Array = _art_of(terrain_id)
-			if art.is_empty():
+			var groves: Array = _groves_of(terrain_id)
+			var corner: Vector2 = Vector2(cell) * tile
+			if _is_dense(map, cell):
+				var edges: int = 0
+				for edge: int in [Edge.TOP, Edge.RIGHT, Edge.BOTTOM, Edge.LEFT]:
+					if not _is_dense(map, cell + _step(edge)):
+						edges |= edge
+				var dense: Texture2D = _dense_of(terrain_id)
+				var pieces: int = maxi(roundi(float(dense.get_width()) / dense.get_height()), 1)
+				var piece: Item = Item.new()
+				piece.stands = corner + Vector2(0.0, 0.01)
+				piece.art = _faded_piece(terrain_id, posmod(x, pieces), edges)
+				piece.region = Rect2(Vector2.ZERO, piece.art.get_size())
+				piece.rect = Rect2(corner, Vector2(tile, tile))
+				items.append(piece)
+				for edge: int in [Edge.TOP, Edge.RIGHT, Edge.BOTTOM, Edge.LEFT]:
+					if edges & edge and not groves.is_empty():
+						var roll: int = hash([world, x, y, edge]) & 0x7fffffff
+						var along: float = (float(roll % 1000) / 999.0 * 2.0 - 1.0) * EDGE_JITTER
+						var spot: Vector2 = _edge_spot(edge) + (Vector2(along, 0.0) if edge == Edge.TOP or edge == Edge.BOTTOM else Vector2(0.0, along))
+						var edge_art: Texture2D = groves[roll % groves.size()]
+						items.append(_grove(edge_art, corner + spot * tile))
+				left = -1
 				continue
-			for tree: Plant in _trees(world, cell, terrain_id, art.size()):
-				var picture: Texture2D = art[tree.art]
-				var feet: Vector2 = Vector2(cell) * tile + tree.feet
-				var lean: float = SWAY * gust * sin(_time * SWAY_SPEED + (x + y * 0.5) * WAVE + tree.phase)
-				draw_set_transform_matrix(Transform2D(0.0, Vector2(-1.0 if tree.mirrored else 1.0, 1.0), lean, feet))
-				draw_texture(picture, Vector2(-picture.get_width() * 0.5, -picture.get_height()))
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+			if groves.is_empty():
+				left = -1
+				continue
+			# A grove by the tile; never the same as the tile to the left or above.
+			var choice: int = (hash([world, x, y, "grove"]) & 0x7fffffff) % groves.size()
+			for _try: int in 3:
+				if choice != left and choice != (above[x] if above.has(x) else -1):
+					break
+				choice = (choice + 3) % groves.size()
+			left = choice
+			row[x] = choice
+			var art: Texture2D = groves[choice]
+			items.append(_grove(art, corner + Vector2(0.5, 1.0) * tile))
+		above = row
+	return items
 
 
-## The trees of one tile, placed once: a fixed number between the terrain's fewest and most, at fixed spots.
-func _trees(world: int, cell: Vector2i, terrain_id: String, kinds: int) -> Array:
-	var key: Vector3i = Vector3i(cell.x, cell.y, world)
-	if _placed.has(key):
-		return _placed[key]
-	var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
-	var trees: Array = []
-	if terrain != null and terrain.decor.y > 0:
-		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-		rng.seed = hash([world, cell.x, cell.y, "decor"])
-		var tile: float = MapView.TILE
-		for _i: int in rng.randi_range(terrain.decor.x, terrain.decor.y):
-			var tree: Plant = Plant.new()
-			tree.art = rng.randi_range(0, kinds - 1)
-			tree.feet = Vector2(rng.randf_range(MARGIN_X, tile - MARGIN_X), rng.randf_range(FEET_FROM, tile - 2.0))
-			tree.mirrored = rng.randf() < 0.5
-			tree.phase = rng.randf_range(0.0, 1.2)
-			trees.append(tree)
-		trees.sort_custom(func(a: Plant, b: Plant) -> bool: return a.feet.y < b.feet.y)
-	_placed[key] = trees
-	return trees
+## A grove whose cell's bottom middle stands at [param stands]: drawn [constant GROVE_SCALE] times its tile,
+## with its free margin around it.
+static func _grove(art: Texture2D, stands: Vector2) -> Item:
+	var item: Item = Item.new()
+	var scale_to_map: float = MapView.TILE * GROVE_SCALE / ART_TILE
+	var margin: float = (art.get_width() - ART_TILE) * 0.5
+	item.stands = stands
+	item.art = art
+	item.region = Rect2(Vector2.ZERO, art.get_size())
+	item.rect = Rect2(stands - Vector2(art.get_width() * 0.5, margin + ART_TILE) * scale_to_map, art.get_size() * scale_to_map)
+	return item
 
 
-func _art_of(terrain_id: String) -> Array:
-	if not _art.has(terrain_id):
-		_art[terrain_id] = PlaceholderArt.decor(terrain_id)
-	return _art[terrain_id]
+func _is_dense(map: WorldMap, cell: Vector2i) -> bool:
+	if cell.x < 0 or cell.y < 0 or cell.x >= map.width or cell.y >= map.height:
+		return false
+	var terrain_id: String = map.terrain_at(cell)
+	return _dense_of(terrain_id) != null and _surrounded(map, cell, terrain_id)
 
 
-func _has_any_decor() -> bool:
-	for terrain_id: String in Game.content.terrain_order:
-		var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
-		if terrain != null and terrain.decor.y > 0 and not _art_of(terrain_id).is_empty():
-			return true
-	return false
+func _groves_of(terrain_id: String) -> Array:
+	if not _groves.has(terrain_id):
+		_groves[terrain_id] = PlaceholderArt.decor(terrain_id)
+	return _groves[terrain_id]
 
 
-## Tiles of [param world] with a site or an army card on them.
-static func _covered(state: GameState, world: int) -> Dictionary[Vector2i, bool]:
-	var found: Dictionary[Vector2i, bool] = {}
-	for site_id: int in state.sites:
-		var site: SiteState = state.sites[site_id]
-		if site.pos.world == world:
-			found[site.pos.cell] = true
-	for army_id: int in state.armies:
-		var at: WorldPos = MapView.shown_pos(state.armies[army_id])
-		if at.world == world:
-			found[at.cell] = true
-	return found
+func _dense_of(terrain_id: String) -> Texture2D:
+	if not _dense.has(terrain_id):
+		_dense[terrain_id] = PlaceholderArt.texture("decor", terrain_id + PlaceholderArt.DENSE)
+	return _dense[terrain_id]
+
+
+## Piece [param piece] of the terrain's dense strip, fading out towards [param edges] (made once, then kept).
+func _faded_piece(terrain_id: String, piece: int, edges: int) -> Texture2D:
+	var key: String = "%s/%d/%d" % [terrain_id, piece, edges]
+	if _faded.has(key):
+		return _faded[key]
+	var strip: Image = _dense_of(terrain_id).get_image()
+	if strip.is_compressed():
+		strip.decompress()
+	strip.clear_mipmaps()
+	strip.convert(Image.FORMAT_RGBA8)
+	var side: int = strip.get_height()
+	var image: Image = strip.get_region(Rect2i(piece * side, 0, side, side))
+	for y: int in side:
+		for x: int in side:
+			var keep: float = 1.0
+			if edges & Edge.TOP:
+				keep = minf(keep, _fade(y, x))
+			if edges & Edge.BOTTOM:
+				keep = minf(keep, _fade(side - 1 - y, x + 97))
+			if edges & Edge.LEFT:
+				keep = minf(keep, _fade(x, y + 31))
+			if edges & Edge.RIGHT:
+				keep = minf(keep, _fade(side - 1 - x, y + 211))
+			if keep < 1.0:
+				var colour: Color = image.get_pixel(x, y)
+				image.set_pixel(x, y, Color(colour.r, colour.g, colour.b, colour.a * keep))
+	image.generate_mipmaps()
+	var texture: ImageTexture = ImageTexture.create_from_image(image)
+	_faded[key] = texture
+	return texture
+
+
+## How much of the dense strip shows [param inside] pixels from a fading edge, at [param along] pixels along
+## it: nothing at the edge, all of it past a depth that wanders along the edge.
+static func _fade(inside: int, along: int) -> float:
+	var depth: float = FADE * (0.75 + 0.25 * sin(along * 0.083) * cos(along * 0.031))
+	return smoothstep(0.0, depth, float(inside))
+
+
+static func _edge_spot(edge: int) -> Vector2:
+	match edge:
+		Edge.TOP:
+			return EDGE_TOP
+		Edge.BOTTOM:
+			return EDGE_BOTTOM
+		Edge.LEFT:
+			return EDGE_LEFT
+	return EDGE_RIGHT
+
+
+static func _step(edge: int) -> Vector2i:
+	match edge:
+		Edge.TOP:
+			return Vector2i.UP
+		Edge.BOTTOM:
+			return Vector2i.DOWN
+		Edge.LEFT:
+			return Vector2i.LEFT
+	return Vector2i.RIGHT
+
+
+## Whether the tiles left, right, above and below [param cell] are all [param terrain_id] (the map's edge
+## counts as open ground).
+static func _surrounded(map: WorldMap, cell: Vector2i, terrain_id: String) -> bool:
+	for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var next: Vector2i = cell + step
+		if next.x < 0 or next.y < 0 or next.x >= map.width or next.y >= map.height or map.terrain_at(next) != terrain_id:
+			return false
+	return true

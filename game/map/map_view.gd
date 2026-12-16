@@ -74,8 +74,8 @@ var _reach: Pathfinder.Reach
 var _reaches: Array[Pathfinder.Reach] = []
 ## Drawn above everything and redrawn every frame: the blinking and the flash after [method go_to].
 var _overlay: Node2D
-## Drawn behind everything else: the terrain; then the trees on it ([DecorLayer], redrawn every frame for the
-## wind). Sites, paths and army cards are drawn over both.
+## Drawn behind everything else: the terrain; then the trees on it ([DecorLayer]). Sites, paths and army cards
+## are drawn over both.
 var _ground: Node2D
 var _decor: DecorLayer
 var _time: float = 0.0
@@ -566,6 +566,7 @@ func _draw_overlay() -> void:
 func _redraw() -> void:
 	queue_redraw()
 	_ground.queue_redraw()
+	_decor.redraw()
 
 
 func _draw_ground() -> void:
@@ -579,14 +580,14 @@ func _draw_terrain(canvas: CanvasItem, map: WorldMap) -> void:
 			var cell: Vector2i = Vector2i(x, y)
 			var rect: Rect2 = Rect2(Vector2(cell * TILE), Vector2(TILE, TILE))
 			var terrain_id: String = map.terrain_at(cell)
-			var art: Texture2D = PlaceholderArt.texture("terrain", terrain_id)
+			var art: Texture2D = PlaceholderArt.ground_art(Game.content, terrain_id)
 			if art != null:
 				canvas.draw_texture_rect_region(art, rect, PlaceholderArt.terrain_region(art, cell))
 			else:
 				var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
 				canvas.draw_rect(rect, terrain.color if terrain != null else Color.MAGENTA)
 				# No mark where trees stand on the tile instead.
-				if terrain == null or terrain.decor.y == 0 or PlaceholderArt.decor(terrain_id).is_empty():
+				if PlaceholderArt.decor(terrain_id).is_empty():
 					_draw_terrain_mark(canvas, terrain_id, rect)
 			canvas.draw_rect(rect, GRID_COLOR, false, 1.0)
 

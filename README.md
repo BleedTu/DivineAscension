@@ -188,13 +188,13 @@ Art is found by content id. Drop a PNG at the matching path and it replaces the 
 | Unit attack pose (optional) | `assets/units/<unit id>_attack.png` | the same size as the unit's sprite |
 | Item | `assets/items/<item id>.png` | 32 × 32 or 64 × 64, drawing within the middle 40 × 40 |
 | Terrain | `assets/terrain/<terrain id>.png` | 64 × 64, or a 256 × 256 sheet of 16 variants picked by position |
-| Map decoration (trees) | `assets/decor/<terrain id>_1.png`, `_2.png`, ... | about 24–40 px tall, transparent; scattered over that terrain's tiles, swaying in the wind |
+| Map decoration (groves) | a sheet of 256 × 256 cells, cut by `tools/cut_decor.gd` into `assets/decor/` | one grove a cell, transparent; one per tile of that terrain, reaching over the tile behind, dense forest inside big forests, with ground shadows and wind |
 | Site | `assets/sites/<site id>.png` | 56 × 56 |
 | Battlefield object | `assets/battle/<object id>.png` | 24 × 24 |
 
 The world map's tiles are 64 px. Each army is a card in its tile, filled with its owner's colour (grey for independents) and showing the site it stands on faintly behind its commander, so armies and their owners read at a glance; the selected army or site gets corner brackets. Battles fill the screen with a clear grid on the tile's ground (its terrain art tiled, or patches of its colour); every unit is a card on its square in its owner's colour with a red health bar down its left edge. Large beings, such as the placeholder dragon, set `size` 2 or 3 in `data/units.json`: their card covers 2 × 2 or 3 × 3 battlefield squares (use a 128 × 128 sprite), but on the world map they are card-sized like everyone else. A unit may also have an attack pose, shown in the battle replay while it strikes; it may reach into the next squares, so a swing or a spell is never cut at the card's edge. A figure too wide for its card (a dragon) is drawn smaller so its standing pose fits. Draw every unit facing right: in battle each side starts facing the other, and a unit turns toward where it moves and whom it strikes. Terrain, sites and battlefield objects are drawn pixel-sharp at the listed size (other allowed sizes are scaled). `tools/content_report.gd` flags art of the wrong size or with a misspelled name.
 
-First art in: grassland (plains) as a 256 × 256 sheet; the Dawn Covenant's herald, spearman, swordsman and archer, the Captain, Court Mage and Frost Wizard, the Silver Knight and the levy, and the Red and Gold Dragons, most with attack poses. `tools/fit_sprite.gd` checks new art against every card it is drawn in.
+First art in: grassland (plains) as a 256 × 256 sheet, forest groves and dense forest on it; the Dawn Covenant's herald, spearman, swordsman and archer, the Captain, Court Mage and Frost Wizard, the Silver Knight and the levy, and the Red and Gold Dragons, most with attack poses. `tools/fit_sprite.gd` checks new art against every card it is drawn in.
 
 Until then, terrain is a coloured tile with a small mark, sites are lettered plaques with an owner-coloured border, and armies without art show a lettered token in their card.
 

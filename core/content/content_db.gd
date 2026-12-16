@@ -421,6 +421,8 @@ func _check_references() -> void:
 			if not battle_objects.has(object_id):
 				errors.append("battle layout '%s' names unknown object '%s'" % [layout.id, object_id])
 	for terrain_def: TerrainDef in terrain.values():
+		if not terrain_def.ground.is_empty() and (not terrain.has(terrain_def.ground) or terrain_def.ground == terrain_def.id):
+			errors.append("terrain '%s' names unknown ground '%s'" % [terrain_def.id, terrain_def.ground])
 		for scatter: BattleLayoutDef.Scatter in terrain_def.battle:
 			if not battle_objects.has(scatter.object):
 				errors.append("terrain '%s' names unknown battle object '%s'" % [terrain_def.id, scatter.object])

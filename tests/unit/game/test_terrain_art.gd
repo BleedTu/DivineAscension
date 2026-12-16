@@ -1,6 +1,6 @@
 extends GutTest
 ## Terrain art and map decorations: a 256 x 256 terrain picture is a sheet of 16 variants picked by the tile's
-## position, a single tile is drawn whole, and the decor numbers in data/terrain.json are read and checked.
+## position, a single tile is drawn whole, forests stand on the plains' grass, and the forest's groves are there.
 
 
 func test_a_sheet_shows_each_tile_its_piece_and_repeats_every_four_tiles() -> void:
@@ -17,11 +17,25 @@ func test_a_single_tile_is_drawn_whole() -> void:
 	assert_eq(PlaceholderArt.terrain_region(tile, Vector2i(3, 9)), Rect2(0, 0, 64, 64))
 
 
-func test_forests_have_decor_and_wrong_numbers_are_flagged() -> void:
-	var forest: TerrainDef = TestFixtures.content().get_terrain("forest")
-	assert_eq(forest.decor, Vector2i(3, 5))
-	assert_eq(TestFixtures.content().get_terrain("sea").decor, Vector2i.ZERO)
-	var errors: PackedStringArray = PackedStringArray()
-	TerrainDef.from_dict({"id": "odd", "decor": [5, 2]}, errors)
-	TerrainDef.from_dict({"id": "odd2", "decor": [5]}, errors)
-	assert_eq(errors.size(), 2, str(errors))
+func test_forests_stand_on_the_plains_grass_and_have_groves() -> void:
+	var content: ContentDB = TestFixtures.content()
+	assert_eq(content.get_terrain("forest").ground, "plains")
+	assert_eq(PlaceholderArt.ground_art(content, "forest"), PlaceholderArt.texture("terrain", "plains"))
+	assert_null(PlaceholderArt.ground_art(content, "sea"), "no art, no ground: placeholder colour")
+	var groves: Array[Texture2D] = PlaceholderArt.decor("forest")
+	assert_eq(groves.size(), 16, "8 groves and their mirror images")
+	for grove: Texture2D in groves:
+		assert_eq(grove.get_size(), groves[0].get_size(), "every grove has the same margin")
+		assert_gt(grove.get_width(), DecorLayer.ART_TILE, "a grove has free space around its tile")
+	var dense: Texture2D = PlaceholderArt.texture("decor", "forest" + PlaceholderArt.DENSE)
+	assert_not_null(dense)
+	assert_eq(dense.get_width(), dense.get_height() * 4, "dense forest is a strip of 4 tiles")
+	assert_eq(PlaceholderArt.decor("sea").size(), 0)
+
+
+func test_a_ground_must_be_another_known_terrain() -> void:
+	var content: ContentDB = TestFixtures.content()
+	assert_true(content.terrain.has("plains"))
+	for terrain_id: String in content.terrain_order:
+		var ground: String = content.get_terrain(terrain_id).ground
+		assert_true(ground.is_empty() or (content.terrain.has(ground) and ground != terrain_id), terrain_id)

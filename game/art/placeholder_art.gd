@@ -69,8 +69,11 @@ const SIZES: Dictionary[String, Array] = {
 ## (x, y) shows piece (x mod 4, y mod 4), so neighbouring tiles show neighbouring parts of the picture and a
 ## seamless picture covers the map without seams, repeating only every 4 tiles ([method terrain_region]).
 const TERRAIN_SHEET: int = 4
-## Most decoration pictures one terrain may have (assets/decor/<terrain id>_1.png to _8.png).
-const MAX_DECOR: int = 8
+## Most decoration pictures one terrain may have (assets/decor/<terrain id>_1.png to _16.png).
+const MAX_DECOR: int = 16
+## The suffix of the decoration drawn on tiles with the same terrain on all four sides: <terrain id>_dense.png,
+## a strip of tiles (as wide as it is high times the number of tiles), tile (x, y) showing piece x mod count.
+const DENSE: String = "_dense"
 
 static var _cache: Dictionary[String, Texture2D] = {}
 static var _missing: Dictionary[String, bool] = {}
@@ -251,8 +254,8 @@ static func terrain_region(art: Texture2D, cell: Vector2i) -> Rect2:
 	return Rect2(Vector2(posmod(cell.x, per_side), posmod(cell.y, per_side)) * tile, Vector2(tile, tile))
 
 
-## The decorations (trees) of terrain [param terrain_id]: assets/decor/<id>_1.png, <id>_2.png, ... in order,
-## up to the first missing number; empty when there are none.
+## The decorations (groves of trees) of terrain [param terrain_id], each drawn over a whole tile:
+## assets/decor/<id>_1.png, <id>_2.png, ... in order, up to the first missing number; empty when there are none.
 static func decor(terrain_id: String) -> Array[Texture2D]:
 	var found: Array[Texture2D] = []
 	for number: int in range(1, MAX_DECOR + 1):
@@ -261,6 +264,16 @@ static func decor(terrain_id: String) -> Array[Texture2D]:
 			break
 		found.append(art)
 	return found
+
+
+## The art a tile of terrain [param terrain_id] shows as its ground: its own, else its ground terrain's
+## (data/terrain.json "ground"); null for neither.
+static func ground_art(content: ContentDB, terrain_id: String) -> Texture2D:
+	var art: Texture2D = texture("terrain", terrain_id)
+	var terrain: TerrainDef = content.get_terrain(terrain_id) if content != null else null
+	if art == null and terrain != null and not terrain.ground.is_empty():
+		art = texture("terrain", terrain.ground)
+	return art
 
 
 static func path_of(kind: String, id: String) -> String:
