@@ -1,8 +1,11 @@
 class_name UnitStats
 extends ModalPanel
 ## A unit's stats window (for any unit: commanders from their panel, every unit on a battlefield by right
-## click): its numbers (health, strength, morale, armour, ...), the items it wears, its weapons
-## and spells in combat, and its description. Spells are not in the game yet, so that table stays empty.
+## click): its numbers (health, strength, morale, armour, ...), the items it wears, its weapons and battle
+## spells, and its description. For a caster of yours, clicking a spell puts it into one of its spell slots or
+## takes it out ([SetSpellsCommand]): only slotted spells are cast in battle.
+
+const SLOTTED_INK: Color = Color(0.25, 0.4, 0.15)
 
 
 ## Shows unit [param unit_id] of army [param army_id] (its commander when [param unit_id] is 0).
@@ -22,12 +25,16 @@ func open(army_id: int, unit_id: int = 0) -> void:
 		var item_def: ItemDef = Game.content.get_item(item.def_id)
 		if item.bearer == unit.id and item_def != null:
 			worn.append(item_def.name)
-	show_unit(unit.def_id, unit.hp, worn)
+	_show(unit.def_id, unit.hp, worn, army, unit)
 
 
 ## Shows a unit of kind [param def_id] with [param hp] hit points left, wearing [param worn] (item names): for
 ## units that are not in the game's armies (a past battle, a site's garrison).
 func show_unit(def_id: String, hp: int, worn: PackedStringArray = PackedStringArray()) -> void:
+	_show(def_id, hp, worn, null, null)
+
+
+func _show(def_id: String, hp: int, worn: PackedStringArray, army: ArmyState, unit: UnitState) -> void:
 	clear_body()
 	var def: UnitDef = Game.content.get_unit(def_id)
 	if def == null:
@@ -44,7 +51,7 @@ func show_unit(def_id: String, hp: int, worn: PackedStringArray = PackedStringAr
 	if not resists.is_empty():
 		body.add_child(Parchment.label(resists, Color(0.9, 0.85, 0.7)))
 	body.add_child(Parchment.box(_table(["Weapon", "Range", "Damage", "Type", "Special"], _weapon_rows(def), "No weapons.")))
-	body.add_child(Parchment.box(_table(["Spells", "Level", "Range", "Special"], [], "No spells yet.")))
+	_add_spells(def, army, unit)
 	var text: Label = Parchment.label(def.description if not def.description.is_empty() else "No description yet.",
 		Color(0.88, 0.84, 0.74) if not def.description.is_empty() else Color(0.6, 0.57, 0.5))
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -54,6 +61,64 @@ func show_unit(def_id: String, hp: int, worn: PackedStringArray = PackedStringAr
 	exit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	body.add_child(exit)
 	visible = true
+
+
+## The spells table: every known spell, the slotted ones marked. Yours can be changed by clicking.
+func _add_spells(def: UnitDef, army: ArmyState, unit: UnitState) -> void:
+	if def.spells.is_empty():
+		body.add_child(Parchment.box(_table(["Spells", "Level", "Range", "Special"], [], "No spells.")))
+		return
+	var state: GameState = Game.core.state if Game.core != null else null
+	var editable: bool = army != null and unit != null and state != null and not state.is_over() \
+		and army.owner == state.current().id
+	var slotted: PackedStringArray = PackedStringArray()
+	if unit != null:
+		for spell: SpellDef in unit.slotted(def):
+			slotted.append(spell.id)
+	else:
+		for index: int in mini(def.spell_slots, def.spells.size()):
+			slotted.append(def.spells[index].id)
+	var hint: String = "Spell slots: %d of %d used" % [slotted.size(), def.spell_slots]
+	if editable:
+		hint += "  ·  click a spell to put it in a slot or take it out; only slotted spells are cast in battle"
+	body.add_child(Parchment.label(hint, Color(0.9, 0.85, 0.7)))
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 20)
+	var headings: PackedStringArray = PackedStringArray(["Slot", "Spell", "Level", "Range", "Damage", "Special"])
+	var widths: PackedFloat32Array = PackedFloat32Array([60, 170, 50, 60, 70, 380])
+	for index: int in headings.size():
+		var heading: Label = Parchment.label(headings[index], Color(0.3, 0.2, 0.1), 17)
+		heading.custom_minimum_size = Vector2(widths[index], 0)
+		grid.add_child(heading)
+	for spell: SpellDef in def.spells:
+		var used: bool = slotted.has(spell.id)
+		if editable:
+			grid.add_child(ModalPanel.button("[x]" if used else "[  ]", _toggle.bind(army.id, unit.id, spell.id, slotted)))
+		else:
+			grid.add_child(Parchment.label("slot" if used else "", SLOTTED_INK))
+		var ink: Color = SLOTTED_INK if used else Parchment.FADED_INK
+		grid.add_child(Parchment.label(spell.name, ink))
+		grid.add_child(Parchment.label(str(spell.level), ink))
+		grid.add_child(Parchment.label(str(spell.reach) if spell.target != SpellDef.SELF else "self", ink))
+		var damage: String = "%d-%d" % [spell.strike.damage_min, spell.strike.damage_max] if spell.deals_damage() else "-"
+		grid.add_child(Parchment.label(damage, ink))
+		var special: Label = Parchment.label(spell.describe(), ink, 14)
+		special.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		special.custom_minimum_size = Vector2(380, 0)
+		grid.add_child(special)
+	body.add_child(Parchment.box(grid))
+
+
+## Puts [param spell_id] into a slot of the caster, or takes it out, then shows the window again.
+func _toggle(army_id: int, unit_id: int, spell_id: String, slotted: PackedStringArray) -> void:
+	var chosen: PackedStringArray = slotted.duplicate()
+	if chosen.has(spell_id):
+		chosen.remove_at(chosen.find(spell_id))
+	else:
+		chosen.append(spell_id)
+	if Game.submit(SetSpellsCommand.create(Game.core.state.current().id, army_id, unit_id, chosen)):
+		open(army_id, unit_id)
 
 
 func _numbers(def: UnitDef, hp: int) -> GridContainer:

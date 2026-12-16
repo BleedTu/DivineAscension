@@ -29,6 +29,9 @@ var gate_cost: int = 2
 var units: Dictionary[String, UnitDef] = {}
 ## Weapons units name by id (data/weapons.json).
 var weapons: Dictionary[String, WeaponDef] = {}
+## Battle spells casters know (data/spells.json).
+var spells: Dictionary[String, SpellDef] = {}
+var spell_order: PackedStringArray = PackedStringArray()
 var factions: Dictionary[String, FactionDef] = {}
 var faction_order: PackedStringArray = PackedStringArray()
 var sites: Dictionary[String, SiteDef] = {}
@@ -156,8 +159,12 @@ static func load_from_dir(dir: String = DEFAULT_DIR) -> ContentDB:
 	for entry: Dictionary in db._read_list(dir, "weapons.json", "weapons"):
 		var weapon: WeaponDef = WeaponDef.from_dict(entry, "weapon list", db.errors)
 		db._add(db.weapons, weapon.id, weapon, "weapon")
+	for entry: Dictionary in db._read_list(dir, "spells.json", "spells"):
+		var spell: SpellDef = SpellDef.from_dict(entry, db.errors)
+		db._add(db.spells, spell.id, spell, "spell")
+		db.spell_order.append(spell.id)
 	for entry: Dictionary in db._read_list(dir, "units.json", "units"):
-		var def: UnitDef = UnitDef.from_dict(entry, db.errors, db.weapons)
+		var def: UnitDef = UnitDef.from_dict(entry, db.errors, db.weapons, db.spells)
 		db._add(db.units, def.id, def, "unit")
 	for entry: Dictionary in db._read_list(dir, "factions.json", "factions"):
 		var def: FactionDef = FactionDef.from_dict(entry, db.errors)

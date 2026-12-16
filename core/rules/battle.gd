@@ -25,6 +25,11 @@ extends RefCounted
 ## cause the weapon's effects. Sweep carries the damage left after a kill to another enemy; cleave strikes
 ## every enemy next to the wielder; area weapons strike everyone in their area, friend or foe, each rolled
 ## apart ([WeaponDef]).
+##
+## Spells ([SpellDef]): a unit with spells in its slots ([method UnitState.slotted]) casts the first one that
+## is ready and has a target instead of attacking, at most one a round. Each spell waits out its cooldown
+## between casts; once first cast it can be used for its fatigue rounds, then rests. Spell strikes never miss;
+## area spells strike friend and foe, so casters aim them where they hit more enemies than friends.
 ## The battle ends when one side has nobody left fighting, or after [member ContentDB.max_rounds] rounds (the
 ## defender holds).
 ## Changes only the hit points of the units that fought. Removing the dead, scattering beaten armies and
@@ -56,6 +61,14 @@ class Fighter:
 	## Moved this round (for charges), and has fought in melee before (a charge comes only once).
 	var moved: bool = false
 	var engaged: bool = false
+	## The spells it casts, in the order it tries them, and their timing this battle by spell id.
+	var slotted: Array[SpellDef] = []
+	var timers: Dictionary[String, SpellTimer] = {}
+
+	func timer(spell_id: String) -> SpellTimer:
+		if not timers.has(spell_id):
+			timers[spell_id] = SpellTimer.new()
+		return timers[spell_id]
 
 	## Its resistance to [param type_id] in percent.
 	func resist(type_id: String) -> int:
@@ -92,6 +105,15 @@ class Fighter:
 	func cells() -> Array[Vector2i]:
 		return cells_at(cell)
 
+## When one caster may next cast one spell, in rounds.
+class SpellTimer:
+	## The first round it may be cast again after its cooldown.
+	var ready: int = 1
+	## The last round of its fatigue window, or -1 while none is open.
+	var window_end: int = -1
+	## The first round it may be cast again after resting.
+	var rest_until: int = 0
+
 ## Where a battle is fought: the overworld tile's terrain and its site's battle layout.
 class Setting:
 	var terrain_id: String = "plains"
@@ -125,7 +147,9 @@ class Report:
 	var units: Array[Dictionary] = []
 	## In order, each with its round and kind:
 	## move {unit, x, y} · strike {actor, target, weapon, type, ranged, hit, damage, killed, crit (an exploding
-	## roll), area (struck by an area attack), sweep (carried over from a kill), drained (healed the actor)} ·
+	## roll), area (struck by an area attack), sweep (carried over from a kill), drained (healed the actor),
+	## spell (a spell's strike)} · cast {actor, spell, target, type, friendly} · heal {actor, unit, amount, spell} ·
+	## fatigue {unit, spell, rounds} (a spell rests) ·
 	## break {actor, object, damage, destroyed} · rout {unit} · flee {unit} (left the field) ·
 	## effect {unit, effect, actor, rounds} (took hold) · resist {unit, effect} · tick {unit, effect, actor,
 	## damage, killed} (burning or poison) · recover {unit, effect} (wore off).
@@ -209,7 +233,7 @@ static func _move_side(side: int, field: Battlefield, fighters: Array[Fighter], 
 			continue
 		if fighter.routed:
 			_flee(fighter, field, occupancy, round_number, report)
-		elif _holds_position(fighter, fighters, occupancy):
+		elif _holds_position(fighter, fighters, occupancy) or _could_cast(fighter, fighters, round_number):
 			continue
 		else:
 			for _step: int in BattleEffects.battle_move_of(fighter):
@@ -329,6 +353,8 @@ static func _attack_phase(content: ContentDB, field: Battlefield, fighters: Arra
 			continue
 		if _count(fighters, 1 - fighter.side) == 0:
 			return
+		if not fighter.slotted.is_empty() and _cast(strike, fighter):
+			continue
 		if _melee(strike, fighter):
 			fighter.engaged = true
 			continue
@@ -345,6 +371,136 @@ static func _attack_phase(content: ContentDB, field: Battlefield, fighters: Arra
 				_attack(strike, fighter, aim[rng.range_int(0, aim.size() - 1)], ranged)
 		elif fighter.blocked_by != null:
 			_break(field, fighter, rng, round_number, report)
+
+
+## Casts the first slotted spell that is ready and has a target. Returns whether a spell was cast.
+static func _cast(strike: Strike, fighter: Fighter) -> bool:
+	var now: int = strike.round_number
+	for spell: SpellDef in fighter.slotted:
+		var timer: SpellTimer = fighter.timer(spell.id)
+		if timer.window_end >= 0 and now > timer.window_end:
+			# Fatigue: the spell's window is over; it rests before it can be cast again.
+			timer.rest_until = timer.window_end + spell.rest + 1
+			timer.window_end = -1
+			if spell.rest > 0:
+				strike.report.actions.append({"round": now, "kind": "fatigue", "unit": fighter.unit.id, "spell": spell.name,
+					"rounds": spell.rest})
+		if now < timer.ready or now < timer.rest_until:
+			continue
+		var aim: Fighter = _spell_target(strike, fighter, spell)
+		if aim == null:
+			continue
+		if spell.fatigue > 0 and timer.window_end < 0:
+			timer.window_end = now + spell.fatigue - 1
+		timer.ready = now + spell.cooldown + 1
+		strike.report.actions.append({"round": now, "kind": "cast", "actor": fighter.unit.id, "spell": spell.name,
+			"target": aim.unit.id, "type": spell.strike.damage_type, "friendly": spell.target != SpellDef.ENEMY})
+		if spell.target == SpellDef.ENEMY:
+			_attack(strike, fighter, aim, spell.strike)
+		else:
+			for friend: Fighter in _spell_friends(strike, fighter, aim, spell):
+				_bless(strike, fighter, friend, spell)
+		return true
+	return false
+
+
+## Whether a ready spell of [param fighter]'s could reach an enemy now (so it holds its place to cast).
+static func _could_cast(fighter: Fighter, fighters: Array[Fighter], now: int) -> bool:
+	for spell: SpellDef in fighter.slotted:
+		if spell.target != SpellDef.ENEMY:
+			continue
+		var timer: SpellTimer = fighter.timer(spell.id)
+		var rest_until: int = timer.rest_until
+		if timer.window_end >= 0 and now > timer.window_end:
+			rest_until = timer.window_end + spell.rest + 1
+		if now >= timer.ready and now >= rest_until and not _nearest_in_reach(fighter, fighters, spell.reach).is_empty():
+			return true
+	return false
+
+
+## Who [param spell] is aimed at, or null when it is not worth casting. Enemy spells: the nearest enemy in
+## range, or for area spells the one whose area holds the most enemies against friends (each friend counting
+## double); spells that only cause effects look for enemies without them. Ally spells: another friend in range
+## where they help most (healing the wounded, effects on those without them, more for friends in melee).
+static func _spell_target(strike: Strike, fighter: Fighter, spell: SpellDef) -> Fighter:
+	var best: Fighter = null
+	var best_score: float = 0.0
+	if spell.target == SpellDef.ENEMY:
+		var first_effect: String = spell.strike.effects[0].effect if not spell.strike.effects.is_empty() else ""
+		for other: Fighter in strike.fighters:
+			if other.side == fighter.side or not other.active() or _gap(fighter, other) > spell.reach:
+				continue
+			var score: float = 0.0
+			var struck_all: Array[Fighter] = [other]
+			if spell.strike.area != WeaponDef.SINGLE:
+				struck_all = _in_area(strike, fighter, other, spell.strike)
+			for struck: Fighter in struck_all:
+				var worth: float = 1.0
+				if not spell.deals_damage() and struck.statuses.has(first_effect):
+					worth = 0.0
+				score += worth if struck.side != fighter.side else -2.0
+			# Nearer targets first among equals.
+			score -= _gap(fighter, other) * 0.01
+			if score > best_score:
+				best_score = score
+				best = other
+		return best if best_score >= 0.5 else null
+	for other: Fighter in strike.fighters:
+		if other.side != fighter.side or not other.active():
+			continue
+		# Self spells are for the caster alone; ally spells are aimed at another friend (a burst may still
+		# reach the caster).
+		if (spell.target == SpellDef.SELF) != (other == fighter):
+			continue
+		if _gap(fighter, other) > spell.reach and other != fighter:
+			continue
+		var score: float = 0.0
+		for friend: Fighter in _spell_friends(strike, fighter, other, spell):
+			score += _help(strike, friend, spell)
+		if score > best_score:
+			best_score = score
+			best = other
+	return best if best_score >= 1.0 else null
+
+
+## How much [param spell] would help [param friend]: hit points it would heal, and 2 for each effect it lacks
+## (3 when it is fighting in melee).
+static func _help(strike: Strike, friend: Fighter, spell: SpellDef) -> float:
+	var score: float = 0.0
+	if spell.heal_max > 0:
+		var missing: int = friend.def.hp - friend.hp
+		if missing >= spell.heal_min:
+			score += mini(missing, spell.heal_max)
+	var fighting: bool = not _adjacent_enemies(friend, strike.occupancy).is_empty()
+	for on_hit: WeaponDef.OnHit in spell.strike.effects:
+		if not friend.statuses.has(on_hit.effect):
+			score += 3.0 if fighting else 2.0
+	return score
+
+
+## The friends an ally or self spell aimed at [param center] touches: it alone, or everyone on its side
+## within the burst.
+static func _spell_friends(strike: Strike, fighter: Fighter, center: Fighter, spell: SpellDef) -> Array[Fighter]:
+	var friends: Array[Fighter] = [center]
+	if spell.strike.area != WeaponDef.BURST:
+		return friends
+	for other: Fighter in strike.fighters:
+		if other != center and other.side == fighter.side and other.active() and _gap(center, other) <= maxi(spell.strike.area_size, 1):
+			friends.append(other)
+	return friends
+
+
+## Heals [param friend] and puts the spell's effects on it.
+static func _bless(strike: Strike, fighter: Fighter, friend: Fighter, spell: SpellDef) -> void:
+	if spell.heal_max > 0 and friend.hp < friend.def.hp:
+		var amount: int = mini(strike.rng.range_int(spell.heal_min, spell.heal_max), friend.def.hp - friend.hp)
+		friend.hp += amount
+		friend.unit.hp = friend.hp
+		strike.report.actions.append({"round": strike.round_number, "kind": "heal", "actor": fighter.unit.id,
+			"unit": friend.unit.id, "amount": amount, "spell": spell.name})
+	for on_hit: WeaponDef.OnHit in spell.strike.effects:
+		if strike.rng.range_int(1, 100) <= on_hit.chance:
+			_affect(strike, friend, on_hit.effect, on_hit.power, on_hit.rounds, fighter.unit.id)
 
 
 ## Everything one attack needs to know about the battle.
@@ -391,11 +547,14 @@ static func _attack(strike: Strike, fighter: Fighter, target: Fighter, weapon: W
 static func _strike(strike: Strike, fighter: Fighter, target: Fighter, weapon: WeaponDef, penalty: int, area_hit: bool) -> void:
 	if not target.on_field():
 		return
-	var chance: float = hit_chance(BattleEffects.attack_of(fighter), BattleEffects.defense_of(target)) + BattleEffects.hit_bonus(target)
-	# Large beings are too big to hide behind cover.
-	if weapon.ranged and target.size == 1 and strike.field.has_cover(target.cell, fighter.cell):
-		chance -= strike.content.cover_penalty
-	var hit: bool = strike.rng.unit_float() < clampf(chance, 0.05, 0.98)
+	# Spells never miss.
+	var hit: bool = weapon.magic
+	if not hit:
+		var chance: float = hit_chance(BattleEffects.attack_of(fighter), BattleEffects.defense_of(target)) + BattleEffects.hit_bonus(target)
+		# Large beings are too big to hide behind cover.
+		if weapon.ranged and target.size == 1 and strike.field.has_cover(target.cell, fighter.cell):
+			chance -= strike.content.cover_penalty
+		hit = strike.rng.unit_float() < clampf(chance, 0.05, 0.98)
 	if not hit:
 		strike.report.actions.append({"round": strike.round_number, "kind": "strike", "actor": fighter.unit.id,
 			"target": target.unit.id, "weapon": weapon.name, "type": weapon.damage_type, "ranged": weapon.ranged, "hit": false,
@@ -403,13 +562,13 @@ static func _strike(strike: Strike, fighter: Fighter, target: Fighter, weapon: W
 		return
 	var rolled: Array[int] = roll_damage(weapon, strike.content.explode_chance, strike.rng)
 	var damage: int = rolled[0]
-	if weapon.ranged and _gap(fighter, target) * 2 > weapon.reach:
+	if weapon.ranged and not weapon.magic and _gap(fighter, target) * 2 > weapon.reach:
 		damage = floori(damage / 2.0)
 	if not weapon.ranged:
 		damage += BattleEffects.strength_of(fighter)
 		if fighter.moved and not fighter.engaged:
 			damage += weapon.charge
-	_deal(strike, fighter, target, weapon, damage - penalty, {"crit": rolled[1] == 1, "area": area_hit})
+	_deal(strike, fighter, target, weapon, damage - penalty, {"crit": rolled[1] == 1, "area": area_hit, "spell": weapon.magic})
 
 
 ## Deals [param raw] damage of [param weapon] to [param target]: its armour (by the weapon's armour mode), its
@@ -699,6 +858,7 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 				fighter.side = side
 				fighter.hp = unit.hp
 				fighter.size = clampi(fighter.def.size, 1, UnitDef.MAX_SIZE)
+				fighter.slotted = unit.slotted(fighter.def)
 				for index: int in fighter.def.weapons.size():
 					if fighter.def.weapons[index].ranged and fighter.def.weapons[index].ammo > 0:
 						fighter.shots[index] = fighter.def.weapons[index].ammo
