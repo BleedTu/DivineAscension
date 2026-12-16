@@ -58,6 +58,9 @@ var max_rounds: int = 60
 ## Battlefield height in squares, and its narrowest width (big armies widen it).
 var field_height: int = 20
 var min_field_width: int = 28
+## Battlefield height for big armies at most, and the open columns behind each army.
+var field_height_max: int = 40
+var field_margin: int = 8
 ## Empty columns between the armies when a battle starts.
 var middle_gap: int = 14
 ## How much less often ranged attacks hit a unit in cover.
@@ -310,6 +313,8 @@ func _read_rules(dir: String) -> void:
 	max_rounds = maxi(DictRead.get_int(combat, "max_rounds", 60), 1)
 	field_height = clampi(DictRead.get_int(combat, "field_height", 20), 4, 100)
 	min_field_width = clampi(DictRead.get_int(combat, "min_field_width", 28), 8, 400)
+	field_height_max = clampi(DictRead.get_int(combat, "field_height_max", 40), field_height, 200)
+	field_margin = clampi(DictRead.get_int(combat, "field_margin", 8), 0, 100)
 	middle_gap = clampi(DictRead.get_int(combat, "middle_gap", 14), 2, 100)
 	cover_penalty = clampf(DictRead.get_float(combat, "cover_penalty", 0.2), 0.0, 1.0)
 	rout_losses = clampf(DictRead.get_float(combat, "rout_losses", 0.5), 0.0, 1.0)

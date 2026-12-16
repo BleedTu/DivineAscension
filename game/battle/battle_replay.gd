@@ -12,6 +12,8 @@ extends Control
 ## (units/<id>_attack.png) if it has one. The dead are removed, fleeing units fade.
 ## Sprites are drawn facing right; each side starts facing the other (attackers right, defenders left) and a
 ## unit turns toward where it moves and whom it strikes.
+## The field is bigger than the screen: it opens at [constant START_CELL] px a square, centred on the armies;
+## drag with the middle mouse button (or WASD / arrow keys) to look around and turn the wheel to zoom.
 ## Space skips, Esc closes, holding Tab hides the units to show the ground. Queued battles play one after another.
 ##
 ## It also shows an army's troops ([method show_troops]): your armies on a tile lined up on its battlefield as
@@ -29,6 +31,11 @@ const FIGHT_SECONDS: float = 0.5
 const BAR_HEIGHT: float = 44.0
 ## Grid lines between squares.
 const GRID_LINE: Color = Color(0, 0, 0, 0.45)
+## Square size when a battle opens, and the zoom limits, in pixels.
+const START_CELL: float = 36.0
+const MIN_CELL: float = 10.0
+const MAX_CELL: float = 90.0
+const KEY_PAN_SPEED: float = 700.0
 const ATTACK_FLASH: Color = Color(1, 0.85, 0.3)
 const DEFEND_FLASH: Color = Color(0.5, 0.8, 1)
 
@@ -52,6 +59,7 @@ var _speed: float = 1.0
 var _field_size: Vector2i = Vector2i(28, 20)
 var _cell: float = 20.0
 var _origin: Vector2 = Vector2.ZERO
+var _dragging: bool = false
 var _ground: Color = Color(0.4, 0.5, 0.3)
 ## The ground's patches: one pixel per square, drawn smoothly over the field. Null when terrain art is tiled.
 var _patches: CanvasTexture
@@ -64,6 +72,8 @@ var _speed_button: Button
 ## Showing troops (no battle): the army whose units are lit.
 var _muster: bool = false
 var _lit_army: int = -1
+## Showing troops: your other armies, darkened (enemies are not).
+var _dim_armies: Array[int] = []
 
 
 func _ready() -> void:
@@ -93,8 +103,45 @@ func _layout() -> void:
 	_close_button.position = Vector2(area.x - 130, area.y - BAR_HEIGHT + 5)
 	_skip_button.position = Vector2(area.x - 260, area.y - BAR_HEIGHT + 5)
 	_speed_button.position = Vector2(area.x - 390, area.y - BAR_HEIGHT + 5)
-	_cell = minf(area.x / _field_size.x, area.y / _field_size.y)
-	_origin = (area - Vector2(_field_size) * _cell) * 0.5
+	_clamp_view()
+	queue_redraw()
+
+
+## Opens the view on a new field: [constant START_CELL] squares (smaller if the whole field would fit at less),
+## centred on the units.
+func _reset_view() -> void:
+	var area: Vector2 = get_viewport_rect().size
+	var fit: float = minf(area.x / _field_size.x, (area.y - BAR_HEIGHT * 2.0) / _field_size.y)
+	_cell = clampf(maxf(START_CELL, fit), MIN_CELL, MAX_CELL)
+	var lo: Vector2 = Vector2(INF, INF)
+	var hi: Vector2 = Vector2(-INF, -INF)
+	for unit_id: int in _units:
+		var at: Vector2 = _units[unit_id]["to"]
+		lo = lo.min(at)
+		hi = hi.max(at)
+	var focus: Vector2 = (lo + hi) * 0.5 + Vector2(0.5, 0.5) if not _units.is_empty() else Vector2(_field_size) * 0.5
+	_origin = area * 0.5 - focus * _cell
+	_clamp_view()
+
+
+## Keeps the field on screen: a field bigger than the screen always fills it; a smaller one is centred.
+func _clamp_view() -> void:
+	var area: Vector2 = get_viewport_rect().size
+	var field: Vector2 = Vector2(_field_size) * _cell
+	for axis: int in 2:
+		var room: float = area[axis] - field[axis]
+		if room >= 0.0:
+			_origin[axis] = room * 0.5
+		else:
+			_origin[axis] = clampf(_origin[axis], room, 0.0)
+
+
+## Zooms by [param factor] keeping the point under [param anchor] (screen) still.
+func _zoom_at(anchor: Vector2, factor: float) -> void:
+	var before: Vector2 = (anchor - _origin) / _cell
+	_cell = clampf(_cell * factor, MIN_CELL, MAX_CELL)
+	_origin = anchor - before * _cell
+	_clamp_view()
 	queue_redraw()
 
 
@@ -111,12 +158,16 @@ func is_playing() -> bool:
 
 ## Shows troops: [param muster] is a [method Battle.muster] report's data. The units of [param lit_army] are lit.
 ## A battle queued meanwhile plays after this is closed.
-func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String) -> void:
+func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String, dim_armies: Array[int] = []) -> void:
+	var refresh: bool = _muster and visible
 	_battle = muster
 	_muster = true
 	_lit_army = lit_army
-	_load_field(DictRead.get_dict(muster, "field"))
+	_dim_armies = dim_armies.duplicate()
+	_load_field(DictRead.get_dict(muster, "field"), refresh)
 	_load_units()
+	if not refresh:
+		_reset_view()
 	_rounds.clear()
 	_round = 0
 	_phase = "done"
@@ -135,8 +186,25 @@ func is_showing_troops() -> bool:
 
 
 func _gui_input(event: InputEvent) -> void:
+	var motion: InputEventMouseMotion = event as InputEventMouseMotion
+	if motion != null and _dragging:
+		_origin += motion.relative
+		_clamp_view()
+		queue_redraw()
+		accept_event()
+		return
 	var click: InputEventMouseButton = event as InputEventMouseButton
-	if not _muster or click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+	if click == null:
+		return
+	if click.button_index == MOUSE_BUTTON_MIDDLE:
+		_dragging = click.pressed
+		accept_event()
+		return
+	if click.pressed and click.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_zoom_at(click.position, 1.15 if click.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.15)
+		accept_event()
+		return
+	if not _muster or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
 		return
 	for unit_id: int in _units:
 		var unit: Dictionary = _units[unit_id]
@@ -159,6 +227,7 @@ func _start_next() -> void:
 	_speed_button.visible = true
 	_load_field(DictRead.get_dict(_battle, "field"))
 	_load_units()
+	_reset_view()
 	_rounds.clear()
 	for action: Dictionary in DictRead.get_dict_array(_battle, "actions"):
 		var round_number: int = DictRead.get_int(action, "round", 1)
@@ -193,9 +262,12 @@ func _load_units() -> void:
 			"dead": false, "routed": false, "fled": false, "army": DictRead.get_int(unit_data, "army")}
 
 
-func _load_field(field: Dictionary) -> void:
+func _load_field(field: Dictionary, keep_view: bool = false) -> void:
 	_field_size = Vector2i(maxi(DictRead.get_int(field, "width", 28), 1), maxi(DictRead.get_int(field, "height", 20), 1))
-	_layout()
+	if keep_view:
+		_clamp_view()
+	else:
+		_layout()
 	var terrain_id: String = DictRead.get_string(field, "terrain")
 	var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
 	_ground = terrain.color.darkened(0.15) if terrain != null else Color(0.4, 0.5, 0.3)
@@ -227,7 +299,16 @@ func _make_patches(ground: Color, pattern: int) -> CanvasTexture:
 
 
 func _process(delta: float) -> void:
-	if not visible or _phase == "done":
+	if not visible:
+		return
+	var pan: Vector2 = Vector2(
+		float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)) - float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)),
+		float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)) - float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)))
+	if pan != Vector2.ZERO:
+		_origin += pan * KEY_PAN_SPEED * delta
+		_clamp_view()
+		queue_redraw()
+	if _phase == "done":
 		return
 	_timer -= delta * _speed
 	if _timer <= 0.0:
@@ -508,11 +589,12 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
 	var filled: float = maxf(bar.size.y * share, 0.0)
 	draw_rect(Rect2(bar.position + Vector2(0, bar.size.y - filled), Vector2(bar.size.x, filled)), Color(0.85, 0.12, 0.1, alpha))
 	if _muster:
-		# The chosen army's units lit, the others darkened.
-		if DictRead.get_int(unit, "army") == _lit_army:
+		# The chosen army's units lit, your other armies' darkened; enemies as they are.
+		var army_id: int = DictRead.get_int(unit, "army")
+		if army_id == _lit_army:
 			draw_rect(card, Color(1, 1, 1, 0.1))
 			draw_rect(card, Color(1, 0.85, 0.4, 0.9), false, 2.0)
-		else:
+		elif _dim_armies.has(army_id):
 			draw_rect(card, Color(0, 0, 0, 0.5))
 
 

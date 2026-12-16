@@ -117,7 +117,9 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 			continue
 		var holder: ArmyState = _first_standing(state, defenders) if report.winner == Battle.DEFENDER else _first_standing(state, attackers)
 		if holder != null and holder != army:
-			events.append_array(_loot(content, army, holder, spoils if report.winner == Battle.DEFENDER else []))
+			# The defenders' spoils are this battle's loot; a fallen commander's own army just hands its gear on.
+			var kept: Array[String] = []
+			events.append_array(_loot(content, army, holder, spoils if report.winner == Battle.DEFENDER else kept))
 		events.append(_destroy(state, army, "leaderless"))
 	if report.winner == Battle.ATTACKER:
 		for army: ArmyState in attackers:
@@ -147,8 +149,9 @@ static func garrisoned_against(content: ContentDB, site: SiteState, attacker: in
 
 
 ## A stand-in army for [param site]'s garrison against [param attacker], for one battle; null when there is none.
-## It is not added to the state.
-static func garrison_army(content: ContentDB, state: GameState, site: SiteState, attacker: int) -> ArmyState:
+## It is not added to the state. With [param preview] its units get made-up negative ids and the state is not
+## touched at all (for showing it, not fighting).
+static func garrison_army(content: ContentDB, state: GameState, site: SiteState, attacker: int, preview: bool = false) -> ArmyState:
 	if not garrisoned_against(content, site, attacker):
 		return null
 	var army: ArmyState = ArmyState.new()
@@ -158,7 +161,7 @@ static func garrison_army(content: ContentDB, state: GameState, site: SiteState,
 	var def: SiteDef = content.get_site(site.def_id)
 	for unit_id: String in def.garrison:
 		for _i: int in def.garrison[unit_id]:
-			army.units.append(UnitState.create(state.new_id(), content.get_unit(unit_id)))
+			army.units.append(UnitState.create(-1000 - army.units.size() if preview else state.new_id(), content.get_unit(unit_id)))
 	return army
 
 

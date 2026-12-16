@@ -55,6 +55,10 @@ func _ready() -> void:
 		await _take_screenshot(options["screenshot"])
 
 
+func _process(_delta: float) -> void:
+	_camera.paused = _replay.visible
+
+
 func _on_game_started() -> void:
 	_on_world_changed(_map_view.world_index)
 
@@ -78,12 +82,47 @@ func _show_troops(army_id: int, hint: String = "") -> void:
 		return
 	_troop_army = army_id
 	var armies: Array[ArmyState] = _armies_with(lead)
+	# Where the battle would be: the tile attacked, or your own tile. Attacking, your armies stand on the left
+	# and whoever holds the tile on the right; at home your armies defend on the right, facing anyone who has
+	# ordered an attack on them.
+	var at: WorldPos = MapView.shown_pos(lead)
+	var attackers: Array[ArmyState] = []
+	var defenders: Array[ArmyState] = []
+	if lead.attack_target != null:
+		attackers = armies
+		defenders = ConquestRules.hostile_armies_at(state, at, lead.owner)
+		var garrison: ArmyState = ConquestRules.garrison_army(Game.content, state, state.site_at(at), lead.owner, true)
+		if garrison != null:
+			defenders.append(garrison)
+	else:
+		defenders = armies
+		# Only one player's attack can be shown at a time: the first to order it.
+		var first: ArmyState = null
+		for other_id: int in state.army_ids_sorted():
+			var enemy: ArmyState = state.armies[other_id]
+			if enemy.owner != lead.owner and enemy.attack_target != null and enemy.attack_target.equals(at):
+				if first == null or enemy.attack_order < first.attack_order:
+					first = enemy
+		for other_id: int in state.army_ids_sorted():
+			var enemy: ArmyState = state.armies[other_id]
+			if first != null and enemy.owner == first.owner and enemy.attack_target != null and enemy.attack_target.equals(at):
+				attackers.append(enemy)
 	# Its own random numbers, from the tile, so the same tile always looks the same and the game is untouched.
-	var rng: GameRng = GameRng.from_seed(hash([lead.pos.world, lead.pos.cell.x, lead.pos.cell.y]))
-	var muster: Dictionary = Battle.muster(Game.content, rng, armies, Battle.Setting.at(Game.content, state, lead.pos)).to_dict()
+	var rng: GameRng = GameRng.from_seed(hash([at.world, at.cell.x, at.cell.y]))
+	var muster: Dictionary = Battle.muster(Game.content, rng, attackers, defenders, Battle.Setting.at(Game.content, state, at)).to_dict()
+	var dim: Array[int] = []
+	for army: ArmyState in armies:
+		if army.id != lead.id:
+			dim.append(army.id)
 	var leader: UnitState = lead.commander()
 	var def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
-	var title: String = "Troops of %s (%d)   |   %d armies here" % [def.name if def != null else "the army", lead.units.size(), armies.size()]
+	var title: String = "Troops of %s (%d)   |   %d of your armies here" % [def.name if def != null else "the army", lead.units.size(), armies.size()]
+	var foes: Array[ArmyState] = defenders if lead.attack_target != null else attackers
+	if not foes.is_empty():
+		var count: int = 0
+		for foe: ArmyState in foes:
+			count += foe.units.size()
+		title += "   |   against %d %s" % [count, "defenders" if lead.attack_target != null else "attackers"]
 	if hint.is_empty():
 		if lead.attack_target != null:
 			hint = "Waiting to attack: troops cannot change armies until the battle is over."
@@ -92,7 +131,7 @@ func _show_troops(army_id: int, hint: String = "") -> void:
 		else:
 			hint = "No other army here to swap units with."
 	_map_view.select_army(army_id)
-	_replay.show_troops(muster, army_id, title, hint)
+	_replay.show_troops(muster, army_id, title, hint, dim)
 
 
 ## Your armies shown on the same tile as [param lead], in id order.
@@ -110,7 +149,7 @@ func _on_troop_clicked(unit_id: int, army_id: int) -> void:
 	var state: GameState = Game.core.state
 	var lead: ArmyState = state.get_army(_troop_army)
 	var holder: ArmyState = state.get_army(army_id)
-	if lead == null or holder == null:
+	if lead == null or holder == null or holder.owner != lead.owner:
 		return
 	if holder.id != lead.id:
 		if unit_id == holder.leader_id:
