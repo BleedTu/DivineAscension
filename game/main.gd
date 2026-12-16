@@ -15,6 +15,7 @@ extends Node
 ##   --map-zoom=2         zoom the map (0.2 to 2), for screenshots of map art
 ##   --map-focus=X,Y      centre the map on tile X,Y (from the top left, counted from 0)
 ##   --faction=ID         play faction ID (from data/factions.json)
+##   --benchmark          measure how fast the map draws in several views, print it and quit ([FrameBenchmark])
 ##   --autoplay=N         the AI plays your side for N months (or until the game ends), for screenshots
 ##   --arena=A:B          show a made-up battle, frozen when the first unit of A strikes, for checking art and
 ##                        effects: A and B are "unit*count,unit*count" (attacker first), e.g.
@@ -88,6 +89,14 @@ func _ready() -> void:
 			_camera.focus(_map_view.cell_center(Vector2i(at[0].to_int(), at[1].to_int())))
 	if options.has("screenshot"):
 		await _take_screenshot(options["screenshot"])
+	if options.has("benchmark"):
+		var benchmark: FrameBenchmark = FrameBenchmark.new()
+		benchmark.map_view = _map_view
+		benchmark.camera = _camera
+		add_child(benchmark)
+		for _frame: int in 10:
+			await get_tree().process_frame
+		await benchmark.run()
 
 
 func _process(_delta: float) -> void:

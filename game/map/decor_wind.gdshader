@@ -25,15 +25,20 @@ varying float windy;
 // How bright the picture is drawn (data/terrain.json "decor_light": mountains a little darker): the draw
 // colour's green channel.
 varying float brightness;
+// A terrain's pictures are packed into one atlas (columns, rows: the draw colour's blue and alpha times 8), so
+// they batch into few draw calls; the sway is reckoned from where a pixel lies in its own picture.
+varying vec2 grid;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
 	windy = COLOR.r;
 	brightness = COLOR.g;
+	grid = max(round(COLOR.ba * 8.0), vec2(1.0));
 }
 
 void fragment() {
-	float height = pow(clamp(1.0 - UV.y, 0.0, 1.0), 1.5);
+	vec2 local = fract(UV * grid);
+	float height = pow(clamp(1.0 - local.y, 0.0, 1.0), 1.5);
 	float gust = 1.0 - calm * (0.5 + 0.5 * sin(TIME * gust_rate * 6.2832 - world.x * 0.004 - world.y * 0.002));
 	float along = UV.x / TEXTURE_PIXEL_SIZE.x;
 	float phase = TIME * speed - world.x * wave - world.y * wave * 0.5;

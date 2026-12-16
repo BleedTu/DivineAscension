@@ -105,6 +105,37 @@ func test_water_desert_and_stone_have_art_and_water_moves() -> void:
 	assert_between(shore, 0.1, 0.9, "water next to land: the shore fades out")
 
 
+func test_soft_edges_are_rectangles_grouped_by_picture() -> void:
+	var content: ContentDB = TestFixtures.content()
+	var map: WorldMap = TestFixtures.map_from_rows(PackedStringArray(["ps"]))
+	var grounds: Array[TerrainGround] = TerrainGround.of_map(content, map, 0)
+	var fades: Dictionary[Texture2D, Array] = {}
+	BlendLayer._fade_in(fades, grounds[0], Vector2i(1, 0), Vector2i(-1, 0))
+	BlendLayer._fade_in(fades, grounds[0], Vector2i(1, 0), Vector2i(-1, -1))
+	assert_eq(fades.keys(), [grounds[0].art], "one group per picture: they batch")
+	var side: BlendLayer.Fade = fades[grounds[0].art][0]
+	var tile: float = MapView.TILE
+	assert_eq(side.rect, Rect2(tile, 0.0, tile * BlendLayer.DEPTH, tile), "the left part of the swamp tile")
+	assert_eq(side.side, Color(0.0, 0.5, 1.0), "from the left, not from above or below")
+	var corner: BlendLayer.Fade = fades[grounds[0].art][1]
+	assert_eq(corner.rect.size, Vector2(tile, tile) * BlendLayer.DEPTH)
+	assert_eq(corner.side, Color(0.0, 0.0, 1.0), "from the upper left")
+
+
+func test_decorations_share_one_atlas_per_terrain() -> void:
+	var layer: DecorLayer = DecorLayer.new()
+	var groves: Array = layer._groves_of("forest")
+	assert_eq(groves.size(), 16)
+	assert_eq(layer._grids["forest"], Vector2i(4, 4))
+	var first: AtlasTexture = groves[0]
+	var last: AtlasTexture = groves[15]
+	assert_not_null(first, "a part of the atlas")
+	assert_eq(first.atlas, last.atlas, "one texture: they batch")
+	assert_eq(first.get_size(), PlaceholderArt.decor("forest")[0].get_size(), "each part as large as its picture")
+	assert_eq(layer._grids["mountains"] if layer._groves_of("mountains").size() > 0 else Vector2i.ZERO, Vector2i(4, 3), "nine peaks: 4 x 3")
+	layer.free()
+
+
 func test_landmark_names_combine_one_entry_of_each_list() -> void:
 	var kind: TerrainDef.LandmarkKind = TerrainDef.LandmarkKind.new()
 	kind.names = [PackedStringArray(["The Ashen", "The Black"]), PackedStringArray(["Maw"])]

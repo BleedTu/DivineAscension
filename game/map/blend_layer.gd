@@ -12,6 +12,14 @@ const DEPTH: float = 0.5
 const NEIGHBOURS: Array[Vector2i] = [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1),
 	Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]
 
+## One neighbour's ground faded into a tile: where on the map, which part of its art, and which side it comes
+## from (as a colour, read by the shader).
+class Fade:
+	var rect: Rect2 = Rect2()
+	var region: Rect2 = Rect2()
+	var side: Color = Color.WHITE
+
+
 var map_view: MapView
 static var _noise: ImageTexture
 
@@ -21,6 +29,8 @@ func _ready() -> void:
 	var blend: ShaderMaterial = ShaderMaterial.new()
 	blend.shader = SHADER
 	blend.set_shader_parameter("noise", noise_texture())
+	blend.set_shader_parameter("tile", float(MapView.TILE))
+	blend.set_shader_parameter("depth", DEPTH)
 	material = blend
 
 
@@ -32,6 +42,7 @@ func _draw() -> void:
 		return
 	var map: WorldMap = Game.core.state.worlds[world]
 	var grounds: Array[TerrainGround] = TerrainGround.of_map(Game.content, map, world)
+	var fades: Dictionary[Texture2D, Array] = {}
 	for y: int in map.height:
 		for x: int in map.width:
 			var here: TerrainGround = grounds[y * map.width + x]
@@ -48,14 +59,19 @@ func _draw() -> void:
 				# A corner only where neither tile beside it already brings that ground.
 				if step.x != 0 and step.y != 0 and (grounds[y * map.width + at.x].key == next.key or grounds[at.y * map.width + x].key == next.key):
 					continue
-				_fade_in(next, Vector2i(x, y), step)
+				_fade_in(fades, next, Vector2i(x, y), step)
+	for art: Texture2D in fades:
+		for fade: Fade in fades[art]:
+			draw_texture_rect_region(art, fade.rect, fade.region, fade.side)
 
 
-## Draws [param from]'s ground over tile [param cell], fading out away from its side (or corner) [param step].
-func _fade_in(from: TerrainGround, cell: Vector2i, step: Vector2i) -> void:
+## [param from]'s ground over tile [param cell], fading out away from its side (or corner) [param step]: added
+## to [param fades] by texture, so the layer draws each texture's fades together (they batch into few draw calls).
+## The shader works out the fade from where each pixel lies in its tile and the side, given as the draw colour's
+## red and green (0, 0.5, 1 for a step of -1, 0, 1).
+static func _fade_in(fades: Dictionary[Texture2D, Array], from: TerrainGround, cell: Vector2i, step: Vector2i) -> void:
 	var tile: float = MapView.TILE
 	var depth: float = DEPTH * tile
-	# The faded area within the tile, and the alpha at each of its corners (1 where it touches the neighbour).
 	var area: Rect2 = Rect2(0.0, 0.0, tile, tile)
 	if step.x < 0:
 		area = Rect2(0.0, area.position.y, depth, area.size.y)
@@ -65,21 +81,14 @@ func _fade_in(from: TerrainGround, cell: Vector2i, step: Vector2i) -> void:
 		area = Rect2(area.position.x, 0.0, area.size.x, depth)
 	elif step.y > 0:
 		area = Rect2(area.position.x, tile - depth, area.size.x, depth)
-	var corners: PackedVector2Array = PackedVector2Array([area.position, Vector2(area.end.x, area.position.y), area.end,
-		Vector2(area.position.x, area.end.y)])
-	var colours: PackedColorArray = PackedColorArray()
-	var uvs: PackedVector2Array = PackedVector2Array()
 	var region: Rect2 = from.region_at(cell)
-	var size: Vector2 = from.art.get_size()
-	var points: PackedVector2Array = PackedVector2Array()
-	for corner: Vector2 in corners:
-		var near_x: float = 1.0 if (step.x < 0 and corner.x == 0.0) or (step.x > 0 and corner.x == tile) else 0.0
-		var near_y: float = 1.0 if (step.y < 0 and corner.y == 0.0) or (step.y > 0 and corner.y == tile) else 0.0
-		var alpha: float = minf(near_x, near_y) if step.x != 0 and step.y != 0 else maxf(near_x if step.x != 0 else 0.0, near_y if step.y != 0 else 0.0)
-		colours.append(Color(1.0, 1.0, 1.0, alpha))
-		uvs.append((region.position + corner / tile * region.size) / size)
-		points.append(Vector2(cell) * tile + corner)
-	draw_polygon(points, colours, uvs, from.art)
+	var fade: Fade = Fade.new()
+	fade.rect = Rect2(Vector2(cell) * tile + area.position, area.size)
+	fade.region = Rect2(region.position + area.position / tile * region.size, area.size / tile * region.size)
+	fade.side = Color((step.x + 1) * 0.5, (step.y + 1) * 0.5, 1.0)
+	if not fades.has(from.art):
+		fades[from.art] = []
+	fades[from.art].append(fade)
 
 
 ## A small seamless noise picture for ragged edges (here and in the water), made once.

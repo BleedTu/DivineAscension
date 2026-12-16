@@ -15,8 +15,11 @@ extends Node2D
 ## drawn again only when the map changes.
 
 const WIND: Shader = preload("res://game/map/decor_wind.gdshader")
+const STILL: Shader = preload("res://game/map/decor_still.gdshader")
 ## Pixels of decoration art per map tile: a grove's cell and the dense strip's height.
 const ART_TILE: int = 256
+## Pictures across a terrain's decoration atlas.
+const ATLAS_COLUMNS: int = 4
 ## Where a grove along a dense edge stands, in tiles from the dense tile's top-left corner (its cell's bottom
 ## middle), and how far it may be moved along the edge.
 const EDGE_TOP: Vector2 = Vector2(0.5, 0.55)
@@ -39,6 +42,8 @@ class Item:
 	var light: float = 1.0
 	## Drawn as if it stood this much nearer (in map pixels): the terrain's decor_front.
 	var ahead: float = 0.0
+	## The atlas its art lies in, in pictures across and down (1 x 1: a picture of its own).
+	var grid: Vector2i = Vector2i.ONE
 	var art: Texture2D
 	var region: Rect2 = Rect2()
 	var rect: Rect2 = Rect2()
@@ -46,6 +51,7 @@ class Item:
 
 var map_view: MapView
 var _groves: Dictionary[String, Array] = {}
+var _grids: Dictionary[String, Vector2i] = {}
 var _dense: Dictionary[String, Texture2D] = {}
 ## Dense pieces with faded edges, by terrain, piece and edges.
 var _faded: Dictionary[String, Texture2D] = {}
@@ -53,9 +59,14 @@ var _faded: Dictionary[String, Texture2D] = {}
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	var wind: ShaderMaterial = ShaderMaterial.new()
-	wind.shader = WIND
-	material = wind
+	set_wind(true)
+
+
+## Turns the wind on or off (off: the trees stand still, drawn by a simpler shader).
+func set_wind(on: bool) -> void:
+	var look: ShaderMaterial = ShaderMaterial.new()
+	look.shader = WIND if on else STILL
+	material = look
 
 
 ## Draws the layer again (the map shown changed).
@@ -76,9 +87,10 @@ func _draw() -> void:
 		var b_y: float = b.stands.y + b.ahead
 		return a_y < b_y or (a_y == b_y and a.stands.x < b.stands.x))
 	for item: Item in items:
-		# The shader reads the colour's red as "sway and warm light" and its green as brightness: the colour does
-		# not tint the picture.
-		draw_texture_rect_region(item.art, item.rect, item.region, Color(0.0 if item.still else 1.0, item.light, 1.0))
+		# The shader reads the colour's red as "sway and warm light", its green as brightness and its blue and
+		# alpha as the atlas grid: the colour does not tint the picture.
+		draw_texture_rect_region(item.art, item.rect, item.region,
+			Color(0.0 if item.still else 1.0, item.light, item.grid.x / 8.0, item.grid.y / 8.0))
 
 
 func _items(world: int, map: WorldMap) -> Array[Item]:
@@ -132,6 +144,7 @@ func _items(world: int, map: WorldMap) -> Array[Item]:
 						var edge_art: Texture2D = groves[roll % groves.size()]
 						var edge_grove: Item = _grove(edge_art, corner + spot * tile, grown)
 						edge_grove.still = still
+						edge_grove.grid = _grids[terrain_id]
 						edge_grove.light = light
 						edge_grove.ahead = ahead
 						items.append(edge_grove)
@@ -151,6 +164,7 @@ func _items(world: int, map: WorldMap) -> Array[Item]:
 			var art: Texture2D = groves[choice]
 			var grove: Item = _grove(art, corner + Vector2(0.5, 1.0) * tile, grown)
 			grove.still = still
+			grove.grid = _grids[terrain_id]
 			grove.light = light
 			grove.ahead = ahead
 			items.append(grove)
@@ -191,10 +205,42 @@ func _is_dense(map: WorldMap, cell: Vector2i) -> bool:
 	return _dense_of(terrain_id) != null and _surrounded(map, cell, terrain_id)
 
 
+## The ordinary decorations of terrain [param terrain_id] (groves, hills, peaks), packed into one atlas when
+## they are all one size, each a part of it, so the layer draws them in few draw calls ([member _grids]: the
+## atlas's pictures across and down).
 func _groves_of(terrain_id: String) -> Array:
-	if not _groves.has(terrain_id):
-		_groves[terrain_id] = PlaceholderArt.decor(terrain_id)
-	return _groves[terrain_id]
+	if _groves.has(terrain_id):
+		return _groves[terrain_id]
+	var pictures: Array[Texture2D] = PlaceholderArt.decor(terrain_id)
+	_groves[terrain_id] = pictures
+	_grids[terrain_id] = Vector2i.ONE
+	if pictures.size() < 2:
+		return pictures
+	var size: Vector2i = Vector2i(pictures[0].get_size())
+	for picture: Texture2D in pictures:
+		if Vector2i(picture.get_size()) != size:
+			return pictures
+	var columns: int = mini(pictures.size(), ATLAS_COLUMNS)
+	var rows: int = ceili(float(pictures.size()) / columns)
+	var sheet: Image = Image.create_empty(size.x * columns, size.y * rows, false, Image.FORMAT_RGBA8)
+	for index: int in pictures.size():
+		var image: Image = pictures[index].get_image()
+		if image.is_compressed():
+			image.decompress()
+		image.clear_mipmaps()
+		image.convert(Image.FORMAT_RGBA8)
+		sheet.blit_rect(image, Rect2i(Vector2i.ZERO, size), Vector2i(index % columns, floori(float(index) / columns)) * size)
+	sheet.generate_mipmaps()
+	var atlas: ImageTexture = ImageTexture.create_from_image(sheet)
+	var parts: Array[Texture2D] = []
+	for index: int in pictures.size():
+		var part: AtlasTexture = AtlasTexture.new()
+		part.atlas = atlas
+		part.region = Rect2(Vector2(Vector2i(index % columns, floori(float(index) / columns)) * size), Vector2(size))
+		parts.append(part)
+	_groves[terrain_id] = parts
+	_grids[terrain_id] = Vector2i(columns, rows)
+	return parts
 
 
 func _dense_of(terrain_id: String) -> Texture2D:

@@ -76,6 +76,8 @@ var selected_army: int = -1
 var group: Array[int] = []
 var selected_site: int = -1
 var _hover: Vector2i = Vector2i(-1, -1)
+## The site on each tile of the world shown, filled while the map draws (army cards show the site behind them).
+var _site_cells: Dictionary[Vector2i, SiteState] = {}
 ## The lead army's reach, and every selected army's.
 var _reach: Pathfinder.Reach
 var _reaches: Array[Pathfinder.Reach] = []
@@ -89,6 +91,11 @@ var _blend: BlendLayer
 var _grid: Node2D
 ## Landmarks' names, over the trees and mountains, under sites and army cards.
 var _names: Node2D
+## The sites (under the reach and paths MapView draws itself) and the army cards (over them).
+var _sites: Node2D
+var _armies: Node2D
+## Where the drawing functions of sites and army cards draw: the layer being drawn.
+var _canvas: CanvasItem
 var _name_font: SystemFont
 var _decor: DecorLayer
 var _time: float = 0.0
@@ -125,6 +132,13 @@ func _ready() -> void:
 	_names.show_behind_parent = true
 	add_child(_names)
 	_names.draw.connect(_draw_landmark_names)
+	_sites = Node2D.new()
+	_sites.show_behind_parent = true
+	add_child(_sites)
+	_sites.draw.connect(_draw_sites)
+	_armies = Node2D.new()
+	add_child(_armies)
+	_armies.draw.connect(_draw_armies)
 	_overlay = Node2D.new()
 	_overlay.z_index = 1
 	add_child(_overlay)
@@ -245,6 +259,25 @@ func world_size() -> Vector2:
 	return Vector2(map.width * TILE, map.height * TILE)
 
 
+## The size of the world shown, in tiles.
+func map_size_tiles() -> Vector2i:
+	if Game.core == null or world_index >= Game.core.state.worlds.size():
+		return Vector2i.ZERO
+	var map: WorldMap = Game.core.state.worlds[world_index]
+	return Vector2i(map.width, map.height)
+
+
+## Turns the trees' wind and the moving water on or off (for measuring what they cost: [FrameBenchmark]).
+func show_effects(wind: bool, water: bool) -> void:
+	_decor.set_wind(wind)
+	_water.visible = water
+
+
+## As if the mouse moved onto [param cell] ([FrameBenchmark]).
+func simulate_hover(cell: Vector2i) -> void:
+	_set_hover(cell)
+
+
 func cell_center(cell: Vector2i) -> Vector2:
 	return Vector2(cell * TILE) + Vector2(TILE, TILE) * 0.5
 
@@ -260,7 +293,7 @@ func show_world(index: int) -> void:
 	world_index = wrapped
 	_hover = Vector2i(-1, -1)
 	world_changed.emit(world_index)
-	_redraw()
+	_redraw_terrain()
 
 
 ## Shows the next ([param direction] 1) or previous (-1) world among those the current player can see.
@@ -346,7 +379,7 @@ func select_next_army() -> void:
 
 func _on_game_started() -> void:
 	world_index = 0
-	_redraw()
+	_redraw_terrain()
 	world_changed.emit(world_index)
 	var own: Array[ArmyState] = Game.core.state.armies_of(Game.core.state.current().id)
 	select_army(own[0].id if not own.is_empty() else -1)
@@ -414,15 +447,18 @@ func _own_armies_at(here: WorldPos) -> Array[ArmyState]:
 	return own
 
 
+func _set_hover(cell: Vector2i) -> void:
+	if cell != _hover:
+		_hover = cell
+		hover_changed.emit(cell)
+		queue_redraw()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if Game.core == null:
 		return
 	if event is InputEventMouseMotion:
-		var cell: Vector2i = _mouse_cell()
-		if cell != _hover:
-			_hover = cell
-			hover_changed.emit(cell)
-			_redraw()
+		_set_hover(_mouse_cell())
 	elif event is InputEventMouseButton:
 		var button: InputEventMouseButton = event
 		if not button.pressed:
@@ -504,16 +540,41 @@ func _mouse_cell() -> Vector2i:
 	return Vector2i(floori(local.x / TILE), floori(local.y / TILE))
 
 
+## The selected army's reach and the path to the tile under the mouse: the only part redrawn as the mouse moves.
 func _draw() -> void:
 	if Game.core == null:
 		return
+	_canvas = self
+	_draw_reach()
+	_draw_path()
+
+
+## Every site on the world shown, under the paths and army cards.
+func _draw_sites() -> void:
+	if Game.core == null:
+		return
+	_canvas = _sites
 	var state: GameState = Game.core.state
+	_site_cells.clear()
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
 		if site.pos.world == world_index:
 			_draw_site(site)
-	_draw_reach()
-	_draw_path()
+			if not _site_cells.has(site.pos.cell):
+				_site_cells[site.pos.cell] = site
+
+
+## The army cards, over the sites and paths.
+func _draw_armies() -> void:
+	if Game.core == null:
+		return
+	_canvas = _armies
+	var state: GameState = Game.core.state
+	if _site_cells.is_empty():
+		for site_id: int in state.site_ids_sorted():
+			var site: SiteState = state.sites[site_id]
+			if site.pos.world == world_index and not _site_cells.has(site.pos.cell):
+				_site_cells[site.pos.cell] = site
 	# One card per tile: the selected army's when it is there, else one of yours, else the first. Back rows
 	# first. Sliding cards are drawn on top, where they are on their way.
 	var by_tile: Dictionary[Vector2i, Array] = {}
@@ -568,7 +629,7 @@ func _draw_attacks() -> void:
 		var army: ArmyState = Game.core.state.armies[army_id]
 		if army.attack_target != null and army.attack_target.world == world_index and not marked.has(army.attack_target.cell):
 			marked[army.attack_target.cell] = true
-			MiniIcon.draw_icon(self, MiniIcon.Kind.SWORDS, _inner(army.attack_target.cell).grow(-2), SWORD_COLOR)
+			MiniIcon.draw_icon(_canvas, MiniIcon.Kind.SWORDS, _inner(army.attack_target.cell).grow(-2), SWORD_COLOR)
 
 
 ## The blinking of the selected armies' cards and the flash of the tile [method go_to] went to.
@@ -591,9 +652,18 @@ func _draw_overlay() -> void:
 		_overlay.draw_rect(rect, Color(1, 0.3, 0.25, minf(_flash_left, 1.0)), false, 4.0)
 
 
-## Redraws the map and its ground (the terrain changes only with the world shown or after events).
+## Redraws what changes as the game goes on: sites, armies, paths. Done on every selection, event and frame of an
+## army's move; moving the mouse redraws only the path ([method queue_redraw]).
 func _redraw() -> void:
 	queue_redraw()
+	_sites.queue_redraw()
+	_armies.queue_redraw()
+
+
+## Redraws the terrain and everything on it (ground, water, soft edges, grid, trees, landmark names): costly, and
+## needed only when another world is shown or a game starts (the terrain never changes during a game).
+func _redraw_terrain() -> void:
+	_redraw()
 	_ground.queue_redraw()
 	_water.queue_redraw()
 	_blend.queue_redraw()
@@ -609,13 +679,17 @@ func _draw_ground() -> void:
 
 func _draw_terrain(canvas: CanvasItem, map: WorldMap) -> void:
 	var grounds: Array[TerrainGround] = TerrainGround.of_map(Game.content, map, world_index)
+	# Tiles never overlap: each picture's tiles are drawn together, so they batch into few draw calls.
+	var by_art: Dictionary[Texture2D, Array] = {}
 	for y: int in map.height:
 		for x: int in map.width:
 			var cell: Vector2i = Vector2i(x, y)
 			var rect: Rect2 = Rect2(Vector2(cell * TILE), Vector2(TILE, TILE))
 			var ground: TerrainGround = grounds[y * map.width + x]
 			if ground.art != null:
-				canvas.draw_texture_rect_region(ground.art, rect, ground.region)
+				if not by_art.has(ground.art):
+					by_art[ground.art] = []
+				by_art[ground.art].append([rect, ground.region])
 				continue
 			var terrain_id: String = map.terrain_at(cell)
 			var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
@@ -623,6 +697,11 @@ func _draw_terrain(canvas: CanvasItem, map: WorldMap) -> void:
 			# No mark where trees stand on the tile instead.
 			if PlaceholderArt.decor(terrain_id).is_empty():
 				_draw_terrain_mark(canvas, terrain_id, rect)
+	for art: Texture2D in by_art:
+		for tile: Array in by_art[art]:
+			var rect: Rect2 = tile[0]
+			var region: Rect2 = tile[1]
+			canvas.draw_texture_rect_region(art, rect, region)
 
 
 ## The names of the landmarks ([MapLandmark]) shown, floating faintly just above each, free to reach over the
@@ -697,11 +776,11 @@ func _draw_site(site: SiteState) -> void:
 	var rect: Rect2 = _inner(site.pos.cell)
 	_draw_site_face(site.def_id, rect, 1.0)
 	var border: Color = owner_color(site.owner) if site.owner >= 0 else Color(0, 0, 0, 0.45)
-	draw_rect(rect, border, false, 4.0 if site.owner >= 0 else 1.5)
+	_canvas.draw_rect(rect, border, false, 4.0 if site.owner >= 0 else 1.5)
 	if site.link != null:
 		# A gate: a glowing ring, with the number of the world it leads to.
-		draw_arc(rect.get_center(), TILE * 0.47, 0, TAU, 40, GATE_COLOR, 4.0, true)
-		draw_string(ThemeDB.fallback_font, rect.position + Vector2(rect.size.x - 16, 18), str(site.link.world + 1),
+		_canvas.draw_arc(rect.get_center(), TILE * 0.47, 0, TAU, 40, GATE_COLOR, 4.0, true)
+		_canvas.draw_string(ThemeDB.fallback_font, rect.position + Vector2(rect.size.x - 16, 18), str(site.link.world + 1),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.15, 0.05, 0.25))
 	if site.id == selected_site and not _army_on(site.pos):
 		_draw_brackets(site.pos.cell)
@@ -712,12 +791,12 @@ func _draw_site_face(def_id: String, rect: Rect2, alpha: float) -> void:
 	var def: SiteDef = Game.content.get_site(def_id)
 	var art: Texture2D = PlaceholderArt.texture("sites", def_id)
 	if art != null:
-		draw_texture_rect(art, rect, false, Color(1, 1, 1, alpha))
+		_canvas.draw_texture_rect(art, rect, false, Color(1, 1, 1, alpha))
 		return
 	var plaque: Color = (def.color if def != null else Color.WHITE).darkened(0.1)
-	draw_rect(rect, Color(plaque, alpha))
+	_canvas.draw_rect(rect, Color(plaque, alpha))
 	var symbol: String = def.symbol if def != null else "?"
-	draw_string(ThemeDB.fallback_font, rect.position + Vector2(0, rect.size.y * 0.68), symbol, HORIZONTAL_ALIGNMENT_CENTER,
+	_canvas.draw_string(ThemeDB.fallback_font, rect.position + Vector2(0, rect.size.y * 0.68), symbol, HORIZONTAL_ALIGNMENT_CENTER,
 		rect.size.x, int(rect.size.y * 0.5), Color(0, 0, 0, 0.55 * alpha))
 
 
@@ -744,8 +823,8 @@ func _draw_brackets_around(tile: Rect2) -> void:
 		var at: Vector2 = rect.position + rect.size * corner
 		var out_x: float = -1.0 if corner.x == 0 else 1.0
 		var out_y: float = -1.0 if corner.y == 0 else 1.0
-		draw_line(at, at - Vector2(out_x * arm, 0), BRACKET_COLOR, width)
-		draw_line(at, at - Vector2(0, out_y * arm), BRACKET_COLOR, width)
+		_canvas.draw_line(at, at - Vector2(out_x * arm, 0), BRACKET_COLOR, width)
+		_canvas.draw_line(at, at - Vector2(0, out_y * arm), BRACKET_COLOR, width)
 
 
 ## Where the selected armies can go together (each tile must be in every one's reach).
@@ -816,26 +895,26 @@ func _draw_loose(loose: Array[ArmyState], card: Rect2, selected: bool) -> void:
 		if most.is_empty() or counts[def_id] > counts[most] or (counts[def_id] == counts[most] and def_id < most):
 			most = def_id
 	var feet: Vector2 = Vector2(card.get_center().x, card.end.y - 3.0)
-	draw_set_transform(feet, 0.0, Vector2(1.0, 0.3))
-	draw_circle(Vector2.ZERO, card.size.x * 0.22, Color(0, 0, 0, 0.35))
-	draw_set_transform(Vector2.ZERO)
+	_canvas.draw_set_transform(feet, 0.0, Vector2(1.0, 0.3))
+	_canvas.draw_circle(Vector2.ZERO, card.size.x * 0.22, Color(0, 0, 0, 0.35))
+	_canvas.draw_set_transform(Vector2.ZERO)
 	var def: UnitDef = Game.content.get_unit(most)
 	var art: CanvasTexture = PlaceholderArt.smooth_texture("units", most)
 	if art != null:
-		PlaceholderArt.draw_in_card(self, art, card, 1, def.draw_size / 100.0 if def != null else 1.0)
+		PlaceholderArt.draw_in_card(_canvas, art, card, 1, def.draw_size / 100.0 if def != null else 1.0)
 	elif def != null:
 		var color: Color = owner_color(loose[0].owner)
 		var radius: float = card.size.x * 0.2
 		var center: Vector2 = Vector2(feet.x, feet.y - radius - 2.0)
-		draw_circle(center, radius, color)
-		draw_string(ThemeDB.fallback_font, center + Vector2(-radius, radius * 0.45), def.symbol, HORIZONTAL_ALIGNMENT_CENTER,
+		_canvas.draw_circle(center, radius, color)
+		_canvas.draw_string(ThemeDB.fallback_font, center + Vector2(-radius, radius * 0.45), def.symbol, HORIZONTAL_ALIGNMENT_CENTER,
 			radius * 2.0, int(radius * 1.2), color.darkened(0.75))
 	if selected:
 		_draw_brackets_around(card.grow(INSET))
 	if total > 1:
 		var badge: Vector2 = card.end - Vector2(7, 7)
-		draw_circle(badge, 7.5, Color(0.1, 0.1, 0.12, 0.75))
-		draw_string(ThemeDB.fallback_font, badge + Vector2(-12, 4), str(mini(total, 99)), HORIZONTAL_ALIGNMENT_CENTER, 24, 11,
+		_canvas.draw_circle(badge, 7.5, Color(0.1, 0.1, 0.12, 0.75))
+		_canvas.draw_string(ThemeDB.fallback_font, badge + Vector2(-12, 4), str(mini(total, 99)), HORIZONTAL_ALIGNMENT_CENTER, 24, 11,
 			Color.WHITE)
 
 
@@ -844,42 +923,42 @@ func _draw_army(army: ArmyState, card: Rect2, behind: int = 0) -> void:
 	var color: Color = owner_color(army.owner)
 	for layer: int in range(mini(behind, 2), 0, -1):
 		var back: Rect2 = Rect2(card.position + Vector2(layer * 5.0, -layer * 5.0), card.size)
-		draw_rect(back, color.darkened(0.35))
-		draw_rect(back, Color(0, 0, 0, 0.85), false, 1.5)
+		_canvas.draw_rect(back, color.darkened(0.35))
+		_canvas.draw_rect(back, Color(0, 0, 0, 0.85), false, 1.5)
 	# The card: the owner's colour, with the place the army stands on faintly behind it.
 	if behind > 0:
-		draw_rect(card.grow(1.0), Color(0, 0, 0, 0.85), false, 1.5)
-	draw_rect(card, color.darkened(0.45))
-	var site: SiteState = Game.core.state.site_at(shown_pos(army)) if not _slides.has(army.id) else null
+		_canvas.draw_rect(card.grow(1.0), Color(0, 0, 0, 0.85), false, 1.5)
+	_canvas.draw_rect(card, color.darkened(0.45))
+	var site: SiteState = _site_cells[shown_pos(army).cell] if not _slides.has(army.id) and _site_cells.has(shown_pos(army).cell) else null
 	if site != null:
 		_draw_site_face(site.def_id, card, 0.3)
-	draw_rect(card, Color(color, 0.35))
+	_canvas.draw_rect(card, Color(color, 0.35))
 	var leader: UnitState = army.commander()
 	var def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
 	var art: CanvasTexture = PlaceholderArt.smooth_texture("units", leader.def_id) if leader != null else null
 	if art != null:
 		# Every sprite is card-sized on the map, large beings included; draw_size fine-tunes it per unit.
-		PlaceholderArt.draw_in_card(self, art, card, 1, def.draw_size / 100.0 if def != null else 1.0)
+		PlaceholderArt.draw_in_card(_canvas, art, card, 1, def.draw_size / 100.0 if def != null else 1.0)
 	else:
 		var radius: float = card.size.x * 0.34
 		var center: Vector2 = card.get_center()
-		draw_circle(center, radius, color)
-		draw_circle(center, radius, color.darkened(0.6), false, 2.0)
+		_canvas.draw_circle(center, radius, color)
+		_canvas.draw_circle(center, radius, color.darkened(0.6), false, 2.0)
 		var symbol: String = def.symbol if def != null else "?"
-		draw_string(ThemeDB.fallback_font, center + Vector2(-radius, radius * 0.45), symbol, HORIZONTAL_ALIGNMENT_CENTER,
+		_canvas.draw_string(ThemeDB.fallback_font, center + Vector2(-radius, radius * 0.45), symbol, HORIZONTAL_ALIGNMENT_CENTER,
 			radius * 2.0, int(radius * 1.2), color.darkened(0.75))
 	# A bevelled frame: light above and left, dark below and right, in the owner's colour.
 	var light: Color = color.lightened(0.35)
 	var dark: Color = color.darkened(0.6)
-	draw_line(card.position, Vector2(card.end.x, card.position.y), light, 2.0)
-	draw_line(card.position, Vector2(card.position.x, card.end.y), light, 2.0)
-	draw_line(Vector2(card.position.x, card.end.y), card.end, dark, 2.0)
-	draw_line(Vector2(card.end.x, card.position.y), card.end, dark, 2.0)
+	_canvas.draw_line(card.position, Vector2(card.end.x, card.position.y), light, 2.0)
+	_canvas.draw_line(card.position, Vector2(card.position.x, card.end.y), light, 2.0)
+	_canvas.draw_line(Vector2(card.position.x, card.end.y), card.end, dark, 2.0)
+	_canvas.draw_line(Vector2(card.end.x, card.position.y), card.end, dark, 2.0)
 	if selected_armies().has(army.id):
 		_draw_brackets_around(card.grow(INSET))
 	# Unit count badge.
 	var badge: Vector2 = card.end - Vector2(9, 9)
-	draw_circle(badge, 9.5, Color(0.1, 0.1, 0.12, 0.9))
+	_canvas.draw_circle(badge, 9.5, Color(0.1, 0.1, 0.12, 0.9))
 	var count: String = str(army.units.size()) if army.units.size() < 100 else "99+"
-	draw_string(ThemeDB.fallback_font, badge + Vector2(-12, 5), count, HORIZONTAL_ALIGNMENT_CENTER, 24, 13, Color.WHITE)
+	_canvas.draw_string(ThemeDB.fallback_font, badge + Vector2(-12, 5), count, HORIZONTAL_ALIGNMENT_CENTER, 24, 13, Color.WHITE)
 
