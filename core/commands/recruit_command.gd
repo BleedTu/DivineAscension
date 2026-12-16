@@ -33,13 +33,19 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused("This site has recruited all it can this month.")
 	var faction: FactionDef = content.get_faction(state.players[player].faction_id)
 	var unit: UnitDef = content.get_unit(unit_id)
-	if unit == null or faction == null or not faction.recruits.has(unit_id):
+	if unit == null or faction == null or not (faction.recruits.has(unit_id) or debug_recruit(content, state, player, unit)):
 		return CommandResult.refused("Your faction cannot recruit that.")
 	if not Economy.can_afford(state.players[player], unit.cost):
 		return CommandResult.refused("Not enough resources (%s)." % Economy.describe(unit.cost))
 	if not unit.commander and army_here(state, site, player) == null:
 		return CommandResult.refused("Troops need a commander on the site to lead them.")
 	return CommandResult.accepted()
+
+
+## Whether [param player_id] may recruit the testing unit [param unit] (the Debug Hero): only humans, only
+## while data/rules.json debug_units is on.
+static func debug_recruit(content: ContentDB, state: GameState, player_id: int, unit: UnitDef) -> bool:
+	return unit.debug and content.debug_units and not state.players[player_id].is_ai
 
 
 func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:

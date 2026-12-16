@@ -4,19 +4,24 @@ extends Command
 ## levies, any commander can cast, and some only on certain sites the player holds). The player pays its cost and
 ## the army spends its action points. Summons join the casting army. Some rituals are hidden until a secret is
 ## learned, need conditions met ([RequirementDef]) or can be cast only once. Opening the way places a passage
-## from the caster's tile (or the nearest free tile) to another world ([Passages]).
+## from the caster's tile (or the nearest free tile) to another world ([Passages]). Travel takes the army to
+## another world ([member target] when the ritual lets the caster choose): to the same spot, or the nearest
+## passable tile with no hostile army and no site that is not the player's.
 
 const TYPE: String = "cast_ritual"
 
 var army_id: int = 0
 var ritual_id: String = ""
+## Travel rituals open to any world: the world id chosen.
+var target: String = ""
 
 
-static func create(player_id: int, army: int, ritual: String) -> CastRitualCommand:
+static func create(player_id: int, army: int, ritual: String, target_world: String = "") -> CastRitualCommand:
 	var command: CastRitualCommand = CastRitualCommand.new()
 	command.player = player_id
 	command.army_id = army
 	command.ritual_id = ritual
+	command.target = target_world
 	return command
 
 
@@ -40,6 +45,8 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var leader_def: UnitDef = content.get_unit(leader.def_id) if leader != null else null
 	if leader_def == null or not (leader_def.caster or ritual.any_commander):
 		return CommandResult.refused("Only a caster can perform this ritual.")
+	if not ritual.commanders.is_empty() and not ritual.commanders.has(leader_def.id):
+		return CommandResult.refused("Your commander cannot perform this ritual.")
 	if not ritual.sites.is_empty():
 		var site: SiteState = state.site_at(army.pos)
 		if site == null or site.owner != player or not ritual.sites.has(site.def_id):
@@ -57,6 +64,14 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 			return CommandResult.refused("The way cannot be opened from here.")
 		if Passages.near_end(content, state, army.pos) == null:
 			return CommandResult.refused("There is no free ground here to open the way on.")
+	if ritual.kind == RitualDef.TRAVEL:
+		if army.attack_target != null:
+			return CommandResult.refused("An army waiting to attack cannot leave.")
+		var world_index: int = state.world_index_of(destination(ritual))
+		if world_index < 0 or world_index == army.pos.world:
+			return CommandResult.refused("Choose another world to go to.")
+		if landing(content, state, army, world_index) == Vector2i(-1, -1):
+			return CommandResult.refused("There is no open ground to arrive on there.")
 	return CommandResult.accepted()
 
 
@@ -94,6 +109,12 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			var item: ItemState = Items.give(content, state, army, ritual.item)
 			if item != null:
 				events.append(Items.found_event(army, item, "ritual"))
+		RitualDef.TRAVEL:
+			var world_index: int = state.world_index_of(destination(ritual))
+			var from: WorldPos = army.pos.duplicate_pos()
+			army.pos = WorldPos.at(world_index, landing(content, state, army, world_index))
+			data["from"] = from.to_dict()
+			data["to"] = army.pos.to_dict()
 		RitualDef.OPEN_WAY:
 			var ends: Array[SiteState] = Passages.open(content, state, ritual, army.pos)
 			if not ends.is_empty():
@@ -102,6 +123,38 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	WorldEvents.add_chaos(content, state, ritual.chaos)
 	events.push_front(GameEvent.make(GameEvent.RITUAL_CAST, data))
 	return events
+
+
+## The world a travel ritual goes to: its own, or the one chosen when it lets the caster choose.
+func destination(ritual: RitualDef) -> String:
+	return target if ritual.world == RitualDef.ANY_WORLD else ritual.world
+
+
+## Where [param army] arrives on [param world_index]: its own spot there when that is open ground, otherwise
+## the nearest (then the topmost, leftmost) passable tile with no hostile army and no site that is not its
+## player's; (-1, -1) when there is none.
+static func landing(content: ContentDB, state: GameState, army: ArmyState, world_index: int) -> Vector2i:
+	var map: WorldMap = state.worlds[world_index]
+	var aim: Vector2i = army.pos.cell.clamp(Vector2i.ZERO, Vector2i(map.width - 1, map.height - 1))
+	for ring: int in maxi(map.width, map.height):
+		for dy: int in range(-ring, ring + 1):
+			for dx: int in range(-ring, ring + 1):
+				if maxi(absi(dx), absi(dy)) != ring:
+					continue
+				var cell: Vector2i = aim + Vector2i(dx, dy)
+				if map.in_bounds(cell) and _open_ground(content, state, army.owner, WorldPos.at(world_index, cell)):
+					return cell
+	return Vector2i(-1, -1)
+
+
+static func _open_ground(content: ContentDB, state: GameState, owner: int, pos: WorldPos) -> bool:
+	var terrain: TerrainDef = content.get_terrain(state.worlds[pos.world].terrain_at(pos.cell))
+	if terrain == null or not terrain.passable:
+		return false
+	var site: SiteState = state.site_at(pos)
+	if site != null and site.owner != owner:
+		return false
+	return ConquestRules.hostile_armies_at(state, pos, owner).is_empty()
 
 
 ## "village, town or farm".
@@ -116,8 +169,12 @@ static func _site_names(content: ContentDB, site_ids: PackedStringArray) -> Stri
 
 
 func _fields() -> Dictionary:
-	return {"army": army_id, "ritual": ritual_id}
+	var fields: Dictionary = {"army": army_id, "ritual": ritual_id}
+	if not target.is_empty():
+		fields["target"] = target
+	return fields
 
 
 static func from_fields(data: Dictionary) -> CastRitualCommand:
-	return CastRitualCommand.create(DictRead.get_int(data, "player"), DictRead.get_int(data, "army"), DictRead.get_string(data, "ritual"))
+	return CastRitualCommand.create(DictRead.get_int(data, "player"), DictRead.get_int(data, "army"), DictRead.get_string(data, "ritual"),
+		DictRead.get_string(data, "target"))

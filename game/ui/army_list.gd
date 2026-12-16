@@ -81,6 +81,9 @@ func _row(army: ArmyState, lit: bool) -> PanelContainer:
 class ArmyCard:
 	extends Control
 
+	## More movement points than this show as a number instead of diamonds.
+	const MAX_DIAMONDS: int = 8
+
 	var army_id: int = -1
 
 	func _ready() -> void:
@@ -106,6 +109,9 @@ class ArmyCard:
 class ArmyStatus:
 	extends Control
 
+	## More movement points than this show as a number instead of diamonds.
+	const MAX_DIAMONDS: int = 8
+
 	var army_id: int = -1
 
 	func _ready() -> void:
@@ -117,6 +123,15 @@ class ArmyStatus:
 			return
 		var most: int = army.max_ap(Game.content)
 		var x: float = 6.0
+		if most > MAX_DIAMONDS:
+			# Too many to draw (the Debug Hero): one diamond and the numbers.
+			var mark: Vector2 = Vector2(x, size.y * 0.5)
+			draw_colored_polygon(PackedVector2Array([mark + Vector2(0, -6), mark + Vector2(6, 0), mark + Vector2(0, 6), mark + Vector2(-6, 0)]),
+				Color(0.95, 0.95, 0.95))
+			draw_string(ThemeDB.fallback_font, Vector2(x + 12, size.y * 0.5 + 5), "%d / %d" % [army.ap, most],
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.95, 0.95, 0.95))
+			x += 90.0
+			most = 0
 		for point: int in most:
 			var lit: bool = point < army.ap
 			var at: Vector2 = Vector2(x, size.y * 0.5)

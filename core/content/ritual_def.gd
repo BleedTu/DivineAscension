@@ -14,14 +14,19 @@ extends RefCounted
 ## - blessing: the player gains resources (effect: resources).
 ## - forging: the army gets an item (effect: item).
 ## - opening: a passage opens from the caster's tile to another world (effect: world, site).
+## - travel: the casting army goes to another world, to the same spot or the nearest open ground there
+##   (effect: world, or "any" to choose any world of the game when casting).
 
 const SUMMON: String = "summoning"
 const HEAL: String = "healing"
 const GAIN: String = "blessing"
 const ITEM: String = "forging"
 const OPEN_WAY: String = "opening"
+const TRAVEL: String = "travel"
+## travel effect world: the caster chooses the world.
+const ANY_WORLD: String = "any"
 ## In the order the ritual menu lists them.
-const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "opening"]
+const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "opening", "travel"]
 ## Older names of the types, still read.
 const OLD_NAMES: Dictionary[String, String] = {"summon": "summoning", "raise": "summoning", "heal": "healing",
 	"gain": "blessing", "item": "forging", "open_way": "opening"}
@@ -53,6 +58,8 @@ var site: String = ""
 ## Conditions.
 ## Every commander may cast it, not only casters.
 var any_commander: bool = false
+## Only commanders of these kinds may cast it (unit ids); empty for no such limit.
+var commanders: PackedStringArray = PackedStringArray()
 ## The casting army must stand on a site of one of these kinds that its player holds; empty for anywhere.
 var sites: PackedStringArray = PackedStringArray()
 ## Hidden, and not castable, until the player learns this secret (data/secrets.json); "" for always known.
@@ -86,6 +93,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	def.any_commander = DictRead.get_string(conditions, "commander", "caster") == "any" \
 		or DictRead.get_bool(conditions, "any_commander", false)
 	def.sites = DictRead.get_string_array(conditions, "sites")
+	def.commanders = DictRead.get_string_array(conditions, "commanders")
 	def.secret = DictRead.get_string(conditions, "secret")
 	def.requires = RequirementDef.list_from(conditions, "requires", "ritual '%s'" % def.id, errors)
 	def.once = DictRead.get_bool(conditions, "once", false)

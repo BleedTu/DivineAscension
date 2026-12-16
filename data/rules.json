@@ -1,6 +1,8 @@
 {
 	"_comment": "General rules. One turn is one month; month names are placeholders for the creative lead's calendar.",
 	"diagonal_movement": true,
+	"_debug_units": "Testing tools: units marked debug in data/units.json (the Debug Hero) can be recruited for free by human players at any citadel. Turn off for real games.",
+	"debug_units": true,
 	"_gate_cost": "Action points to step through a gate to its other end, on another world.",
 	"gate_cost": 2,
 	"chaos": {

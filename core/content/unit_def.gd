@@ -29,6 +29,11 @@ var name: String = ""
 var commander: bool = false
 ## This commander can cast rituals.
 var caster: bool = false
+## Never dies: battle damage, burning and world events leave it at 1 hit point at worst.
+var immortal: bool = false
+## A tool for testing the game (the Debug Hero): recruitable by human players at any citadel while
+## data/rules.json "debug_units" is on, never by the AI.
+var debug: bool = false
 ## Letter shown on the placeholder token until assets/units/<id>.png exists.
 var symbol: String = "?"
 ## Where the unit deploys on the battlefield: front, mid or back.
@@ -67,6 +72,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> UnitDef:
 	def.name = DictRead.get_string(data, "name", def.id)
 	def.commander = DictRead.get_bool(data, "commander", false)
 	def.caster = DictRead.get_bool(data, "caster", false)
+	def.immortal = DictRead.get_bool(data, "immortal", false)
+	def.debug = DictRead.get_bool(data, "debug", false)
 	def.symbol = DictRead.get_string(data, "symbol", "?")
 	def.rank = DictRead.get_string(data, "rank", FRONT)
 	def.hp = DictRead.get_int(data, "hp", 1)
@@ -127,6 +134,8 @@ func boosted(bonus: Dictionary[String, int]) -> UnitDef:
 	copy.name = name
 	copy.commander = commander
 	copy.caster = caster
+	copy.immortal = immortal
+	copy.debug = debug
 	copy.symbol = symbol
 	copy.rank = rank
 	copy.battle_move = battle_move

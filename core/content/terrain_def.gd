@@ -11,6 +11,8 @@ var passable: bool = true
 var color: Color = Color.MAGENTA
 ## Obstacles scattered over the middle of a battlefield fought on this terrain.
 var battle: Array[BattleLayoutDef.Scatter] = []
+## Units standing here at the end of a month lose this share of their maximum hit points (lava); 0 for none.
+var burn_percent: int = 0
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef:
@@ -21,6 +23,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef
 	def.passable = DictRead.get_bool(data, "passable", true)
 	def.color = Color.from_string(DictRead.get_string(data, "color"), Color.MAGENTA)
 	def.battle = BattleLayoutDef.Scatter.list_from(DictRead.get_dict_array(data, "battle"))
+	def.burn_percent = clampi(DictRead.get_int(data, "burn_percent"), 0, 100)
 	if def.id.is_empty():
 		errors.append("terrain entry without an id")
 	if def.move_cost < 1:

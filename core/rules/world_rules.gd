@@ -1,6 +1,7 @@
 class_name WorldRules
 extends RefCounted
-## The rules that differ from world to world (data/worlds.json "rules"): income, healing and lair growth.
+## The rules that differ from world to world (data/worlds.json "rules"): income, healing and lair growth; and
+## burning ground (terrain with burn_percent, such as lava).
 ## Every monthly step asks here for the world it is resolving, so each world keeps its own rules.
 
 
@@ -27,6 +28,43 @@ static func site_income(content: ContentDB, state: GameState, site: SiteState, f
 	for resource_id: String in amounts:
 		paid[resource_id] = world.scale_income(resource_id, amounts[resource_id]) if world != null else amounts[resource_id]
 	return paid
+
+
+## Units standing on burning ground (data/terrain.json burn_percent) lose that share of their maximum hit
+## points; those it kills are gone (an army whose commander burns is left leaderless, an empty one is gone).
+## Immortal units keep 1 hit point. Resolved once a month, after healing.
+static func burn(content: ContentDB, state: GameState) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	for army_id: int in state.army_ids_sorted():
+		var army: ArmyState = state.get_army(army_id)
+		if army == null or army.pos.world < 0 or army.pos.world >= state.worlds.size():
+			continue
+		var terrain: TerrainDef = content.get_terrain(state.worlds[army.pos.world].terrain_at(army.pos.cell))
+		if terrain == null or terrain.burn_percent <= 0:
+			continue
+		var led: bool = not army.leaderless() and army.commander() != null
+		var lost: int = 0
+		var survivors: Array[UnitState] = []
+		for unit: UnitState in army.units:
+			var def: UnitDef = content.get_unit(unit.def_id)
+			var max_hp: int = def.hp if def != null else maxi(unit.hp, 1)
+			unit.hp -= maxi(ceili(max_hp * terrain.burn_percent / 100.0), 1)
+			if def != null and def.immortal:
+				unit.hp = maxi(unit.hp, 1)
+			if unit.hp > 0:
+				survivors.append(unit)
+			else:
+				lost += 1
+		var fallen_leader: bool = led and not survivors.has(army.commander())
+		army.units = survivors
+		for item: ItemState in army.items:
+			if item.bearer != ItemState.BAGGAGE and not army.has_unit(item.bearer):
+				item.bearer = ItemState.BAGGAGE
+		events.append(GameEvent.make(GameEvent.ARMY_BURNED, {"army": army.id, "owner": army.owner, "pos": army.pos.to_dict(),
+			"terrain": terrain.id, "lost": lost, "hurt": survivors.size()}))
+		if army.units.is_empty() or fallen_leader:
+			events.append(ConquestRules.leave_behind(state, army))
+	return events
 
 
 ## Percent of maximum hit points units on [param world] regain each month.

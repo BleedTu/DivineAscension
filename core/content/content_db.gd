@@ -51,6 +51,8 @@ var victories: Array[VictoryDef] = []
 ## The Chaos level: where it starts, its monthly rise and its top, and the monthly event chance (percent, plus
 ## percent per point of Chaos).
 var chaos_start: int = 0
+## Units marked "debug" (the Debug Hero) can be recruited by human players at any citadel.
+var debug_units: bool = false
 var chaos_per_month: int = 1
 var chaos_max: int = 100
 var event_chance: float = 12.0
@@ -331,6 +333,7 @@ func _read_rules(dir: String) -> void:
 	var data: Dictionary = parsed
 	diagonal_movement = DictRead.get_bool(data, "diagonal_movement", true)
 	gate_cost = clampi(DictRead.get_int(data, "gate_cost", 2), 1, 100)
+	debug_units = DictRead.get_bool(data, "debug_units", false)
 	var combat: Dictionary = DictRead.get_dict(data, "combat")
 	max_rounds = maxi(DictRead.get_int(combat, "max_rounds", 60), 1)
 	field_height = clampi(DictRead.get_int(combat, "field_height", 20), 4, 100)
@@ -424,6 +427,11 @@ func _check_references() -> void:
 				errors.append("ritual '%s' needs unknown site '%s'" % [ritual.id, site_id])
 		if ritual.kind == RitualDef.SUMMON and not units.has(ritual.unit):
 			errors.append("ritual '%s' summons unknown unit '%s'" % [ritual.id, ritual.unit])
+		if ritual.kind == RitualDef.TRAVEL and ritual.world != RitualDef.ANY_WORLD and not worlds.has(ritual.world):
+			errors.append("ritual '%s' travels to unknown world '%s'" % [ritual.id, ritual.world])
+		for commander_id: String in ritual.commanders:
+			if not units.has(commander_id):
+				errors.append("ritual '%s' names unknown commander '%s'" % [ritual.id, commander_id])
 		if ritual.kind == RitualDef.OPEN_WAY:
 			if not worlds.has(ritual.world):
 				errors.append("ritual '%s' opens the way to unknown world '%s'" % [ritual.id, ritual.world])

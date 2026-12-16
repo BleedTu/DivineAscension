@@ -92,6 +92,13 @@ func _cast(command: CastRitualCommand) -> void:
 		return
 	_rituals.close()
 	for event: GameEvent in cast:
+		if event.type == GameEvent.RITUAL_CAST and event.data.has("to"):
+			# A travel ritual: follow the army to its new world.
+			var army: ArmyState = Game.core.state.get_army(command.army_id)
+			if army != null:
+				_map_view.show_world(army.pos.world)
+				_map_view.select_army(army.id)
+				_camera.focus(_map_view.cell_center(army.pos.cell))
 		if event.type != GameEvent.RITUAL_CAST or not event.data.has("units"):
 			continue
 		var fresh: Array[int] = []

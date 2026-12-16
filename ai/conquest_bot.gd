@@ -139,7 +139,7 @@ static func _ritual_choice(core: GameCore, army: ArmyState, rituals: Array[Ritua
 	var best_score: float = 0.0
 	for ritual: RitualDef in rituals:
 		# (Roadmap) the AI does not raise levies or cast other site-bound rituals yet.
-		if not ritual.sites.is_empty():
+		if not ritual.sites.is_empty() or ritual.kind == RitualDef.TRAVEL:
 			continue
 		if not CastRitualCommand.create(army.owner, army.id, ritual.id).validate(core.content, core.state).ok:
 			continue
