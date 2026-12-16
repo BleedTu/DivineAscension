@@ -1,0 +1,43 @@
+# Working on Divine Ascension
+
+Godot 4.7.2, typed GDScript. Game rules live in `core/` (no Godot nodes), screens in `game/`, content in `data/*.json`. The README explains the systems; this file is how to check a change quickly.
+
+Godot: `G=/c/Users/Anwender/Desktop/Godot_v4.7.2-stable_win64.exe` (the scripts use it by default). Run tools from Git Bash in the repo root.
+
+## Checks: which one when
+
+| Change | Run | Time |
+| --- | --- | --- |
+| Any change, while working | `tools/check.sh quick` (import if needed, lint, every test but whole AI games) | ~30 s |
+| One system | `tools/check.sh spells` (lint + test files whose name contains "spells") | ~10 s |
+| Before every commit | `tools/check.sh full` (also whole AI games, `tests/slow/`); run it in the background | ~2 min |
+| A unit's stats, weapons or spells | `tools/balance.gd --unit=<id>` | ~15 s |
+| AI, economy, battle rules, a new unit or faction, or balance.gd flags something | `tools/ai_games.sh` (20 games in parallel, compared with main) | ~2 min |
+| Unit art | `tools/fit_sprite.gd --unit=<id>` (`--fix` to move it into place) | ~2 s |
+| How something looks in battle | `"$G" --path . -- --arena=<unit>*6:militia*8 --zoom=90 --screenshot=<file>.png` | ~4 s |
+
+Every script prints a short summary and only the failures. Read a log file in full only when a summary says something failed.
+
+```bash
+"$G" --headless --path . -s res://tools/balance.gd -- --unit=dawn_swordsman      # arena: win % and efficiency vs every unit at equal price
+"$G" --headless --path . -s res://tools/fit_sprite.gd -- --unit=dawn_swordsman --sheet=sheet.png   # art verdict (+ contact sheet)
+tools/ai_games.sh 20          # whole AI games; tools/ai_games.sh --save on main after a merge that changes results
+```
+
+## Adding a unit (target: 5 minutes)
+
+1. Sprites to `assets/units/<id>.png` and `<id>_attack.png` (64 x 64, facing right). `tools/fit_sprite.gd --unit=<id> --fix` puts the feet on row 61 and centres both poses; then `"$G" --headless --path . --import`.
+2. Weapon in `data/weapons.json` if new; the unit in `data/units.json`; add it to its faction's `recruits` in `data/factions.json`.
+3. `tools/check.sh quick`, then `tools/balance.gd --unit=<id>`. Adjust stats until it is not flagged against units of its own role (or the flags are understood).
+4. `tools/ai_games.sh` once; compare with main. Then `tools/check.sh full`, commit.
+
+Look at a screenshot only when fit_sprite flags a cut or the arena view is needed for a new effect.
+
+## Rules
+
+- Lint treats every warning as an error (shadowing, untyped Variant into typed code, integer division, unsafe casts). Use `d[k] if d.has(k) else x`, not `dict.get` into typed variables.
+- A headless script (`-s`) that hits a runtime error before `quit()` hangs: always run tools with `timeout`, and write output to a file, not a pipe, when debugging (Windows buffers piped output).
+- Headless scripts cannot load `game/` screens that use the `Game` autoload; shared numbers (card sizes) live in `PlaceholderArt`.
+- Battles and games are deterministic by seed. A speed-up must leave results identical: compare `Battle.Report.to_dict()` before and after.
+- Never commit `Lore - Factions - Worlds.txt` or the changed `assets/templates/*.import` files.
+- Branches come from `origin/main` after `git fetch`; commit messages follow `.gitmessage`.

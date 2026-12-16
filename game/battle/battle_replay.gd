@@ -173,6 +173,52 @@ func is_playing() -> bool:
 	return visible
 
 
+## For screenshots (main.gd --arena): stops the battle being shown in [param round_number] with that round's
+## strikes on screen (attack poses, damage), at [param cell] px a square (0 = the opening zoom), centred on
+## unit [param focus_unit] (0 = keep the view). 0 for [param round_number] is the first round in which a unit
+## of [param striker_def] strikes or casts.
+func freeze_at(round_number: int, striker_def: String = "", cell: float = 0.0, focus_unit: int = 0) -> void:
+	var stop: int = round_number
+	if stop <= 0:
+		stop = 1
+		for index: int in _rounds.size():
+			if _round_has_strike(_rounds[index], striker_def):
+				stop = index + 1
+				break
+	stop = clampi(stop, 1, maxi(_rounds.size(), 1))
+	for earlier: int in range(1, stop):
+		_start_moves(earlier)
+		_settle_moves()
+		_fight(earlier)
+		_end_strikes()
+	_round = stop
+	if stop <= _rounds.size():
+		_start_moves(stop)
+		_settle_moves()
+		_fight(stop)
+	_phase = "fight"
+	_timer = INF
+	if cell > 0.0:
+		_cell = clampf(cell, MIN_CELL, MAX_CELL)
+	var focus: Dictionary = _unit(focus_unit) if focus_unit != 0 else {}
+	if not focus.is_empty():
+		var at: Vector2 = focus["to"]
+		_origin = get_viewport_rect().size * 0.5 - (at + Vector2(0.5, 0.5)) * _cell
+	_clamp_view()
+	queue_redraw()
+
+
+func _round_has_strike(actions: Array, striker_def: String) -> bool:
+	for action: Dictionary in actions:
+		var kind: String = DictRead.get_string(action, "kind")
+		if kind != "strike" and kind != "cast":
+			continue
+		var actor: Dictionary = _unit(DictRead.get_int(action, "actor"))
+		if not actor.is_empty() and (striker_def.is_empty() or DictRead.get_string(actor, "def") == striker_def):
+			return true
+	return false
+
+
 ## Shows troops: [param muster] is a [method Battle.muster] report's data. The units of [param lit_army] are lit.
 ## A battle queued meanwhile plays after this is closed.
 func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String, dim_armies: Array[int] = [],
@@ -719,8 +765,8 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
 	var to: Vector2 = unit["to"]
 	var pos: Vector2 = _screen(from.lerp(to, progress))
 	# A large being's card covers its size x size block; [param pos] is the centre of that block.
-	var span: float = _cell * DictRead.get_int(unit, "size", 1)
-	var card: Rect2 = Rect2(pos - Vector2(span, span) * 0.5, Vector2(span, span)).grow(-1.0)
+	var side: float = PlaceholderArt.battle_card(_cell, DictRead.get_int(unit, "size", 1))
+	var card: Rect2 = Rect2(pos - Vector2(side, side) * 0.5, Vector2(side, side))
 	var alpha: float = 0.45 if DictRead.get_bool(unit, "routed") else 1.0
 	# In the troop view the card shows whose a unit is: solid for the chosen army, faint for your other
 	# commanders' troops, fainter for troops without a commander. The unit itself stays as it is.
@@ -737,7 +783,7 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
 	var pose: CanvasTexture = PlaceholderArt.attack_texture(def.id) if def != null and DictRead.get_bool(unit, "striking") else null
 	if pose != null and art != null:
 		art = pose
-	var hp_bar: float = maxf(3.0, card.size.x * 0.08)
+	var hp_bar: float = PlaceholderArt.hp_bar_width(card.size.x)
 	if art != null:
 		# The sprite stands right of the health bar, mirrored when facing left.
 		var room: Rect2 = Rect2(card.position + Vector2(hp_bar, 0), card.size - Vector2(hp_bar, 0))

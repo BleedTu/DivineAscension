@@ -18,13 +18,20 @@ GODOT=/c/Users/Anwender/Desktop/Godot_v4.7.2-stable_win64.exe
 "$GODOT" --path . -- --seed=4242 --world=2       # start looking at the second world
 "$GODOT" --path . -- --faction=dusk_conclave     # play the second faction
 "$GODOT" --path . -- --seed=8 --autoplay=200     # the AI plays your side for 200 months (or to the end)
+"$GODOT" --path . -- --arena=dawn_swordsman*6:militia*8 --zoom=90   # a made-up battle, frozen at the first strike
 "$GODOT" --headless --path . -s res://tools/tame_sim.gd -- --seeds=5 --months=120   # balance: months for the bot to tame every world
 "$GODOT" --headless --path . -s res://tools/match_sim.gd -- --seeds=10 --months=200 # balance: AI against AI, win rate per faction
 "$GODOT" --headless --path . -s res://tools/content_report.gd -- --out=report.md     # check data/ and art; list every faction, item and event
 "$GODOT" --headless --path . -s res://tools/make_art_templates.gd                    # rebuild the art guide images in assets/templates/
 GODOT=$GODOT tools/run_tests.sh         # all tests, headless
 GODOT=$GODOT tools/lint.sh              # fail on any GDScript warning
+tools/check.sh quick                    # lint + every test but whole AI games (~30 s); "full" adds them (~2 min)
+tools/ai_games.sh 20                    # 20 AI games in parallel, compared with main's results (~2 min)
+"$GODOT" --headless --path . -s res://tools/balance.gd -- --unit=dawn_swordsman   # arena: a unit vs every unit at equal price
+"$GODOT" --headless --path . -s res://tools/fit_sprite.gd -- --unit=dawn_swordsman # does its art show whole in every card?
 ```
+
+`CLAUDE.md` says which check to run for which change.
 
 Controls: left click selects an army (click its tile again for the next army there), moves it to a highlighted tile, or orders an attack on a tile outlined in red (the path turns red and shows crossed swords); Shift+click adds your armies on a tile to the selection so they move together; right click on the selected army opens its troops on the battlefield (see below); Q / T / I open the selected commander's rituals, troops and stats, elsewhere it moves the selection onto any tile it can reach, your own armies' included, or deselects; the list at the top left shows your armies on the selected tile (click one to select it, Shift+click to add it); R opens the last month's report; clicking your own citadel opens its recruit panel; selecting an army led by a caster opens its ritual panel (bottom right); "New game" lets you pick your faction; the item panel above it puts items on, takes them off or hands them to another of your armies on the tile; L opens the chronicle of what happened to you; Tab picks the next army (and shows its world); PageUp / PageDown or the arrows in the world panel switch worlds; Enter ends the turn; in a battle replay or the troop view, middle-drag or WASD / arrow keys look around the battlefield, the wheel zooms, Space skips, Esc closes and holding Tab shows the ground; WASD, arrow keys or middle-drag pan; mouse wheel zooms; F5 saves; F9 loads.
 
@@ -73,7 +80,7 @@ Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds on
 - **Battles** are fought on their own battlefield (`core/rules/battlefield.gd`), a grid about 44 × 20 squares built from the overworld tile: the armies start 14 columns apart with 8 columns of open ground behind each (`field_margin` in `data/rules.json`; fleeing units leave the battle when they reach it). Big armies make the field wider; it can also grow taller past about three units per row (`field_height_max`, off by default: in bot games it made battles drag). The tile's terrain scatters obstacles (trees in forests, rocks in mountains, reeds in swamps). The site adds its layout: houses in villages, a palisade with a gate around towns, stone walls with an iron gate around citadels. Big armies widen the field.
 - **Deployment and fighting** (`core/rules/battle.gd`): the attacker deploys on the left, the defender on the right, each unit in its rank (back, mid, front). Each round units step toward the nearest enemy, the attacker first. They strike adjacent enemies, or shoot the nearest one in range (half damage past half range, harder to hit in cover). They break obstacles in their way. Defenders never break their own walls, so attackers must break in. Sides that lose half their units start to flee toward their own edge, except fearless units (morale 99). The defender holds after 60 rounds. A player army whose commander dies scatters.
 - **Battle replay** (`game/battle/battle_replay.gd`) only plays the log back, so it can never disagree with the result. It draws the field, then each round's moves and strikes; hold Tab to see the ground.
-- **Taming a world:** when no independent guards or lairs are left on a world, the player gets a `world_tamed` event for that world. `tests/unit/ai/test_tame_gate.gd` checks that the bot tames every world with every faction, crossing gates to do it; `tests/unit/core/test_worlds.gd` holds the Phase 2 gate (route through a gate and fight on the far side).
+- **Taming a world:** when no independent guards or lairs are left on a world, the player gets a `world_tamed` event for that world. `tests/slow/test_ai_games.gd` checks that the bot tames every world with every faction, crossing gates to do it; `tests/unit/core/test_worlds.gd` holds the Phase 2 gate (route through a gate and fight on the far side).
 
 ## Rivals and victory (Phase 3)
 
@@ -136,7 +143,7 @@ Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds on
   4. In the Heavenly Origin, the **last guardians** hold the Heavenly Throne. Celestial Stairs lead on to the **Ascended Realm**, birthplace of the angels, where angel hosts guard the 4 **Heavenly Gates**, placed at random.
 - **Faction ways to win:** every faction is to have at least one of its own. The system is in (`"faction"` on an entry in `data/victory.json`); the factions' own goals are the creative lead's to write.
 - **Requirements** for ways to win and for rituals (`requires`) are data: `hold` a number of sites of a kind, have a `resource` stockpiled, have a number of a `unit`, know a `secret`, or have an army on a `world`.
-- **The gate:** `tests/unit/ai/test_match_gate.gd` plays AI against AI until someone wins, then replays the whole game from its command log to the same checksum. `tools/match_sim.gd` reports the same over many seeds.
+- **The gate:** `tests/slow/test_ai_games.gd` plays AI against AI until someone wins, then replays the whole game from its command log to the same checksum. `tools/match_sim.gd` reports the same over many seeds.
 
 ## Items, events and Chaos (Phase 4)
 

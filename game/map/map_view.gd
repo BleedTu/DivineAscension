@@ -37,10 +37,10 @@ signal look_requested(point: Vector2)
 ## The player asked to see the troops of [param army_id] and of your other armies with it.
 signal troops_requested(army_id: int)
 
-const TILE: int = 64
+const TILE: int = PlaceholderArt.MAP_TILE
 
 ## Space between a tile's edge and its army card or site, in pixels: the card and the site are 56 px.
-const INSET: float = 4.0
+const INSET: float = PlaceholderArt.MAP_INSET
 ## Line drawings (terrain marks, path ends) were laid out for 32 px tiles; this scales them.
 const MARK_SCALE: float = TILE / 32.0
 const BRACKET_COLOR: Color = Color(1, 0.82, 0.3)
