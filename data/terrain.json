@@ -1,13 +1,13 @@
 {
-	"_comment": "Terrain types. move_cost = action points to enter. color = placeholder tile colour until assets/terrain/<id>.png exists. battle = obstacles scattered over the middle of a battlefield fought on this terrain: density is the share of squares that get one (data/battlefield.json). burn_percent = units standing on it at the end of a month lose this share of their maximum hit points (lava: it cannot be entered, but whoever ends up on it burns). ground = another terrain whose art this one's tiles show underneath while this one has no art of its own (forests stand on the plains' grass). Map decorations (trees) come from assets/decor/<id>_1.png, _2.png, ... (one picture over each tile) and <id>_dense.png (tiles with this terrain on all four sides); see assets/README.md.",
+	"_comment": "Terrain types. move_cost = action points to enter. color = placeholder tile colour until assets/terrain/<id>.png exists. battle = obstacles scattered over the middle of a battlefield fought on this terrain: density is the share of squares that get one (data/battlefield.json). burn_percent = units standing on it at the end of a month lose this share of their maximum hit points (lava: it cannot be entered, but whoever ends up on it burns). ground = another terrain whose art this one's tiles show underneath while this one has no art of its own (forests and hills stand on the plains' grass). decor_scale = how much larger than its tile each decoration is drawn (1.3 if not given). wind = its map decorations sway in the wind and take on the grass's warm light (trees); without, they stand still, drawn as they are. Map decorations (trees) come from assets/decor/<id>_1.png, _2.png, ... (one picture over each tile) and <id>_dense.png (tiles with this terrain on all four sides); see assets/README.md.",
 	"terrain": [
 		{ "id": "plains", "name": "Plains", "move_cost": 1, "passable": true, "color": "#9bb55f",
 		  "battle": [ { "object": "bush", "density": 0.02 } ] },
-		{ "id": "forest", "name": "Forest", "move_cost": 2, "passable": true, "color": "#3f7a3a", "ground": "plains",
+		{ "id": "forest", "name": "Forest", "move_cost": 2, "passable": true, "color": "#3f7a3a", "ground": "plains", "wind": true,
 		  "battle": [ { "object": "tree", "density": 0.12 }, { "object": "bush", "density": 0.05 } ] },
 		{ "id": "swamp", "name": "Swamp", "move_cost": 2, "passable": true, "color": "#5d6e4a",
 		  "battle": [ { "object": "reeds", "density": 0.12 }, { "object": "tree", "density": 0.02 } ] },
-		{ "id": "hills", "name": "Hills", "move_cost": 2, "passable": true, "color": "#a38b5a",
+		{ "id": "hills", "name": "Hills", "move_cost": 2, "passable": true, "color": "#a38b5a", "ground": "plains", "decor_scale": 1.6,
 		  "battle": [ { "object": "rock", "density": 0.05 }, { "object": "bush", "density": 0.04 } ] },
 		{ "id": "mountains", "name": "Mountains", "move_cost": 3, "passable": true, "color": "#7c7671",
 		  "battle": [ { "object": "rock", "density": 0.12 } ] },

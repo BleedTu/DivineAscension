@@ -5,7 +5,7 @@ extends Node2D
 ## shadow, cut by tools/cut_decor.gd), and dense forest (<terrain id>_dense.png, a strip of tiles) on tiles
 ## with the same terrain on all four sides. The wind sways them all (decor_wind.gdshader).
 ##
-## Groves are drawn a little larger than their tile, standing in its lower part, so their crowns reach over the
+## Groves are drawn a little larger than their tile (the terrain's decor_scale), standing in its lower part, so their crowns reach over the
 ## tile behind; everything is drawn back to front by where it stands, so nearer trees cover farther ones. Where
 ## dense forest meets a tile that is not dense, its strip fades out and a grove stands across that edge, so a
 ## forest ends in whole trees, never a straight cut.
@@ -17,8 +17,6 @@ extends Node2D
 const WIND: Shader = preload("res://game/map/decor_wind.gdshader")
 ## Pixels of decoration art per map tile: a grove's cell and the dense strip's height.
 const ART_TILE: int = 256
-## How much larger than its tile a grove is drawn.
-const GROVE_SCALE: float = 1.3
 ## Where a grove along a dense edge stands, in tiles from the dense tile's top-left corner (its cell's bottom
 ## middle), and how far it may be moved along the edge.
 const EDGE_TOP: Vector2 = Vector2(0.5, 0.55)
@@ -35,6 +33,8 @@ enum Edge { TOP = 1, RIGHT = 2, BOTTOM = 4, LEFT = 8 }
 ## One picture to draw: where it stands (to sort by), the art and which part of it, and where on the map.
 class Item:
 	var stands: Vector2 = Vector2.ZERO
+	## Drawn as it is, without wind or warm light (the terrain's "wind" is off).
+	var still: bool = false
 	var art: Texture2D
 	var region: Rect2 = Rect2()
 	var rect: Rect2 = Rect2()
@@ -69,7 +69,8 @@ func _draw() -> void:
 	var items: Array[Item] = _items(world, state.worlds[world])
 	items.sort_custom(func(a: Item, b: Item) -> bool: return a.stands.y < b.stands.y or (a.stands.y == b.stands.y and a.stands.x < b.stands.x))
 	for item: Item in items:
-		draw_texture_rect_region(item.art, item.rect, item.region)
+		# The shader reads the colour's red as "sway and warm light": the colour does not tint the picture.
+		draw_texture_rect_region(item.art, item.rect, item.region, Color(0.0, 1.0, 1.0) if item.still else Color.WHITE)
 
 
 func _items(world: int, map: WorldMap) -> Array[Item]:
@@ -83,6 +84,9 @@ func _items(world: int, map: WorldMap) -> Array[Item]:
 			var cell: Vector2i = Vector2i(x, y)
 			var terrain_id: String = map.terrain_at(cell)
 			var groves: Array = _groves_of(terrain_id)
+			var still: bool = not _windy(terrain_id)
+			var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
+			var grown: float = terrain.decor_scale if terrain != null else 1.3
 			var corner: Vector2 = Vector2(cell) * tile
 			if _is_dense(map, cell):
 				var edges: int = 0
@@ -96,6 +100,7 @@ func _items(world: int, map: WorldMap) -> Array[Item]:
 				piece.art = _faded_piece(terrain_id, posmod(x, pieces), edges)
 				piece.region = Rect2(Vector2.ZERO, piece.art.get_size())
 				piece.rect = Rect2(corner, Vector2(tile, tile))
+				piece.still = still
 				items.append(piece)
 				for edge: int in [Edge.TOP, Edge.RIGHT, Edge.BOTTOM, Edge.LEFT]:
 					if edges & edge and not groves.is_empty():
@@ -103,7 +108,9 @@ func _items(world: int, map: WorldMap) -> Array[Item]:
 						var along: float = (float(roll % 1000) / 999.0 * 2.0 - 1.0) * EDGE_JITTER
 						var spot: Vector2 = _edge_spot(edge) + (Vector2(along, 0.0) if edge == Edge.TOP or edge == Edge.BOTTOM else Vector2(0.0, along))
 						var edge_art: Texture2D = groves[roll % groves.size()]
-						items.append(_grove(edge_art, corner + spot * tile))
+						var edge_grove: Item = _grove(edge_art, corner + spot * tile, grown)
+						edge_grove.still = still
+						items.append(edge_grove)
 				left = -1
 				continue
 			if groves.is_empty():
@@ -118,16 +125,24 @@ func _items(world: int, map: WorldMap) -> Array[Item]:
 			left = choice
 			row[x] = choice
 			var art: Texture2D = groves[choice]
-			items.append(_grove(art, corner + Vector2(0.5, 1.0) * tile))
+			var grove: Item = _grove(art, corner + Vector2(0.5, 1.0) * tile, grown)
+			grove.still = still
+			items.append(grove)
 		above = row
 	return items
 
 
-## A grove whose cell's bottom middle stands at [param stands]: drawn [constant GROVE_SCALE] times its tile,
+## Whether terrain [param terrain_id]'s decorations sway (data/terrain.json "wind").
+func _windy(terrain_id: String) -> bool:
+	var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
+	return terrain != null and terrain.wind
+
+
+## A grove whose cell's bottom middle stands at [param stands]: drawn [param grown] times its tile,
 ## with its free margin around it.
-static func _grove(art: Texture2D, stands: Vector2) -> Item:
+static func _grove(art: Texture2D, stands: Vector2, grown: float) -> Item:
 	var item: Item = Item.new()
-	var scale_to_map: float = MapView.TILE * GROVE_SCALE / ART_TILE
+	var scale_to_map: float = MapView.TILE * grown / ART_TILE
 	var margin: float = (art.get_width() - ART_TILE) * 0.5
 	item.stands = stands
 	item.art = art
