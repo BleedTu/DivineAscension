@@ -191,6 +191,7 @@ static func _recruit(core: GameCore, player_id: int) -> Array[GameEvent]:
 		var site_def: SiteDef = core.content.get_site(site.def_id)
 		if site_def == null or not site_def.recruit:
 			continue
+		events.append_array(_hire_commander(core, player, site))
 		while site.slots_left(site_def.recruit_slots, state.turn) > 0:
 			var leaderless: bool = state.armies_of(player_id).is_empty()
 			var choice: String = _commander_choice(core, faction, player, leaderless)
@@ -203,6 +204,28 @@ static func _recruit(core: GameCore, player_id: int) -> Array[GameEvent]:
 				break
 			events.append_array(result.events)
 	return events
+
+
+## Hires a commander from this month's mercenary offers at [param site] when short of armies (always when it has
+## none) and it can afford it, as it would recruit one ([method _commander_choice]). At most one a month.
+static func _hire_commander(core: GameCore, player: PlayerState, site: SiteState) -> Array[GameEvent]:
+	var needed: bool = core.state.armies_of(player.id).is_empty()
+	if not needed and core.state.armies_of(player.id).size() >= wanted_armies(core.state, player.id):
+		return []
+	for offer_id: String in player.offers:
+		var offer: MercenaryDef = core.content.get_mercenary(offer_id)
+		var def: UnitDef = core.content.get_unit(offer.unit) if offer != null else null
+		if def == null or not def.commander:
+			continue
+		var reserve: Dictionary[String, int] = {}
+		for resource_id: String in offer.cost:
+			reserve[resource_id] = offer.cost[resource_id] * (1 if needed else 3)
+		if not Economy.can_afford(player, reserve):
+			continue
+		var result: CommandResult = core.submit(HireMercenaryCommand.create(player.id, offer_id, site.id))
+		if result.ok:
+			return result.events
+	return []
 
 
 ## A commander to recruit: always when [param needed] and affordable, otherwise only when rich and short of armies.

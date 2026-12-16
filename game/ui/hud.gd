@@ -557,7 +557,9 @@ func _list_mercenaries(player: PlayerState, site: SiteState) -> void:
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.text = "Hire %s" % Mercenaries.describe(Game.content, offer)
 		button.disabled = not check.ok
-		button.tooltip_text = "Joins the army on this site. Gone once hired, or when the month ends." if check.ok else check.reason
+		var hired: UnitDef = Game.content.get_unit(offer.unit)
+		var joins: String = "Leads a new army on this site." if hired != null and hired.commander else "Joins the army on this site."
+		button.tooltip_text = joins + " Gone once hired, or when the month ends." if check.ok else check.reason
 		button.pressed.connect(func() -> void: Game.submit(command))
 		_recruit_list.add_child(button)
 

@@ -23,6 +23,8 @@ const DEFAULT_BATTLES: int = 60
 const MAX_COUNT: int = 24
 ## Price both armies aim for, in gold.
 const TARGET_BUDGET: float = 130.0
+## How long to wait for a worker's results after it seems to have finished, in milliseconds.
+const WORKER_WAIT_MSEC: int = 30000
 ## Largest price difference between the armies that still counts as a fair match.
 const MAX_MISMATCH: float = 0.15
 
@@ -85,9 +87,12 @@ func _initialize() -> void:
 		for index: int in range(shard, jobs.size(), shards):
 			_run_job(index)
 			mine[str(index)] = results[index]
-		var file: FileAccess = FileAccess.open(options["out"], FileAccess.WRITE)
+		# Written under another name and renamed when complete, so the main process never reads half a file.
+		var partial: String = options["out"] + ".part"
+		var file: FileAccess = FileAccess.open(partial, FileAccess.WRITE)
 		file.store_string(JSON.stringify(mine))
 		file.close()
+		DirAccess.rename_absolute(partial, options["out"])
 		quit()
 		return
 	if options.has("single") or jobs.size() < 40:
@@ -181,6 +186,11 @@ func _run_in_processes() -> bool:
 		while pid > 0 and OS.is_process_running(pid):
 			OS.delay_msec(50)
 	for out: String in outs:
+		# A worker may not count as running yet right after it is started: wait for its file a while.
+		var waited: int = 0
+		while not FileAccess.file_exists(out) and waited < WORKER_WAIT_MSEC:
+			OS.delay_msec(50)
+			waited += 50
 		if not FileAccess.file_exists(out):
 			print("A worker process failed (no %s); run with --single to see its error." % out)
 			return false

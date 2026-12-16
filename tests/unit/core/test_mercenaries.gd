@@ -1,6 +1,6 @@
 extends GutTest
-## Raising levies on farmland sites, and mercenaries: offers rolled each month for human players, hired once at a
-## citadel into the army there.
+## Raising levies on farmland sites, and mercenaries: offers rolled each month for every player, hired once at a
+## citadel into the army there (a hired commander leads a new army).
 
 const ROWS: PackedStringArray = ["pppppp", "pppppp", "pppppp"]
 
@@ -56,7 +56,9 @@ func test_every_commander_may_raise_levies_but_levies_cannot_be_recruited() -> v
 	assert_true(ritual.any_commander)
 	for faction_id: String in core.content.faction_order:
 		assert_false(core.content.get_faction(faction_id).recruits.has("levy"))
-		assert_false(core.content.get_faction(faction_id).recruits.has("silver_knight"), "knights only as mercenaries")
+		for hired_only: String in ["silver_knight", "captain", "court_mage", "frost_wizard"]:
+			assert_false(core.content.get_faction(faction_id).recruits.has(hired_only), "%s only as a mercenary" % hired_only)
+	assert_false(core.content.get_faction("dawn_covenant").recruits.has("dawn_herald"), "the herald is the faction's hero")
 
 
 func test_silver_knights_come_in_three_offers() -> void:
@@ -67,20 +69,24 @@ func test_silver_knights_come_in_three_offers() -> void:
 	assert_eq(chances, {1: 20, 2: 10, 5: 4} as Dictionary[int, int])
 
 
-func test_offers_are_rolled_each_month_for_humans_only_and_leave_the_game_dice_alone() -> void:
+func test_offers_are_rolled_each_month_for_every_player_and_leave_the_game_dice_alone() -> void:
 	core.state.players[1].is_ai = true
 	var seen: Dictionary[String, int] = {}
+	var ai_offers: int = 0
 	for month: int in 60:
 		var position: Dictionary = core.state.rng.to_dict()
 		var events: Array[GameEvent] = Mercenaries.roll_offers(core.content, core.state)
 		assert_eq(core.state.rng.to_dict(), position, "the game's own dice do not move")
-		assert_true(core.state.players[1].offers.is_empty(), "no offers for the AI")
+		ai_offers += core.state.players[1].offers.size()
 		var offers: PackedStringArray = core.state.players[0].offers
 		for offer_id: String in offers:
 			assert_eq(offers.count(offer_id), 1, "each offer at most once a month")
 			seen[offer_id] = (seen[offer_id] if seen.has(offer_id) else 0) + 1
-		assert_eq(events.size(), 0 if offers.is_empty() else 1)
+		var with_offers: int = (0 if offers.is_empty() else 1) + (0 if core.state.players[1].offers.is_empty() else 1)
+		assert_eq(events.size(), with_offers, "an event for each player with offers")
 		core.state.turn += 1
+	assert_gt(ai_offers, 0, "the AI gets offers too")
+	assert_true(seen.has("captain"), "a captain turns up in 60 months")
 	assert_true(seen.has("silver_knight_1"), "the 20%% offer turns up in 60 months")
 	var single: int = seen["silver_knight_1"] if seen.has("silver_knight_1") else 0
 	var five: int = seen["silver_knight_5"] if seen.has("silver_knight_5") else 0
@@ -113,6 +119,36 @@ func test_mercenaries_are_hired_once_at_a_citadel_into_the_army_there() -> void:
 	TestFixtures.add_army(core, 0, Vector2i(3, 1), {"dawn_herald": 1})
 	player.resources["gold"] = 500
 	assert_false(core.submit(HireMercenaryCommand.create(0, "silver_knight_5", village.id)).ok, "only at a citadel")
+
+
+func test_a_hired_commander_leads_a_new_army_and_needs_nobody_on_the_site() -> void:
+	var citadel: SiteState = TestFixtures.add_site(core, "citadel", Vector2i(1, 1), 0)
+	var player: PlayerState = core.state.players[0]
+	player.offers = PackedStringArray(["captain"])
+	player.resources["gold"] = 500
+	var before: int = core.state.armies_of(0).size()
+	var result: CommandResult = core.submit(HireMercenaryCommand.create(0, "captain", citadel.id))
+	assert_true(result.ok, result.reason)
+	assert_eq(core.state.armies_of(0).size(), before + 1)
+	var army: ArmyState = core.state.get_army(DictRead.get_int(result.events[0].data, "army"))
+	assert_eq(army.units.size(), 1)
+	assert_eq(army.commander().def_id, "captain")
+	assert_eq(army.ap, 0, "a new army waits until next month")
+	assert_true(army.pos.equals(citadel.pos))
+
+
+func test_the_ai_hires_a_commander_when_it_has_no_army() -> void:
+	var citadel: SiteState = TestFixtures.add_site(core, "citadel", Vector2i(1, 1), 0)
+	var player: PlayerState = core.state.players[0]
+	player.is_ai = true
+	player.offers = PackedStringArray(["captain"])
+	player.resources["gold"] = 500
+	ConquestBot.play_turn(core, 0)
+	var leaders: PackedStringArray = PackedStringArray()
+	for army: ArmyState in core.state.armies_of(0):
+		leaders.append(army.commander().def_id)
+	assert_true(leaders.has("captain"), "hired the captain: %s" % leaders)
+	assert_true(citadel.owner == 0)
 
 
 func test_offers_are_saved_and_a_new_month_brings_new_ones() -> void:

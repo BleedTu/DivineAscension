@@ -36,6 +36,17 @@
 		{ "id": "levy", "name": "Levy", "symbol": "y", "rank": "front",
 		  "hp": 6, "attack": 7, "defense": 6, "strength": 1, "armor": 0, "morale": 5, "magic_resistance": 4, "move": 3,
 		  "weapons": ["pitchfork"], "tags": ["human", "levy"] },
+		{ "id": "captain", "name": "Captain", "commander": true, "symbol": "C", "rank": "front",
+		  "hp": 16, "attack": 12, "defense": 13, "strength": 3, "armor": 4, "morale": 13, "magic_resistance": 5, "move": 3,
+		  "weapons": ["arming_sword"], "tags": ["human", "mercenary"] },
+		{ "id": "court_mage", "name": "Court Mage", "commander": true, "caster": true, "symbol": "M", "rank": "back",
+		  "hp": 12, "attack": 10, "defense": 10, "strength": 1, "armor": 1, "morale": 11, "magic_resistance": 10, "move": 3,
+		  "spells": ["healing_touch", "sunlance", "healing_circle", "blessing"], "spell_slots": 2,
+		  "weapons": ["staff"], "tags": ["human", "mage", "mercenary"] },
+		{ "id": "frost_wizard", "name": "Frost Wizard", "commander": true, "symbol": "F", "rank": "back",
+		  "hp": 12, "attack": 10, "defense": 10, "strength": 1, "armor": 1, "morale": 11, "magic_resistance": 12, "move": 3,
+		  "spells": ["frost_bolt", "ice_storm", "frost_breath"], "spell_slots": 2,
+		  "weapons": ["frost_staff"], "resist": {"cold": 50}, "tags": ["human", "mage", "mercenary"] },
 
 		{ "id": "dusk_seer", "name": "Dusk Seer (placeholder)", "commander": true, "caster": true, "symbol": "S", "rank": "back",
 		  "hp": 14, "attack": 12, "defense": 11, "strength": 1, "armor": 2, "morale": 12, "magic_resistance": 10, "move": 3,
@@ -89,8 +100,11 @@
 		{ "id": "throne_warden", "name": "Throne Warden (placeholder)", "symbol": "W", "rank": "front", "size": 3,
 		  "hp": 150, "attack": 16, "defense": 14, "strength": 7, "armor": 7, "morale": 99, "magic_resistance": 16, "move": 2,
 		  "weapons": ["sword_of_the_first_light"], "resist": {"radiant": 100, "shadow": -50}, "tags": ["angel", "guardian", "independent"] },
-		{ "id": "dragon", "name": "Dragon (placeholder)", "symbol": "D", "rank": "front", "size": 3,
+		{ "id": "red_dragon", "name": "Red Dragon", "symbol": "D", "rank": "front", "size": 3,
 		  "hp": 110, "attack": 14, "defense": 11, "strength": 7, "armor": 6, "morale": 99, "magic_resistance": 10, "move": 3,
-		  "weapons": ["jaws", "dragon_fire"], "resist": {"fire": 100, "cold": -25}, "tags": ["dragon", "beast", "independent"] }
+		  "weapons": ["jaws", "dragon_claws", "dragon_fire"], "resist": {"fire": 100, "cold": -25}, "tags": ["dragon", "beast", "independent"] },
+		{ "id": "gold_dragon", "name": "Gold Dragon", "symbol": "G", "rank": "front", "size": 3,
+		  "hp": 110, "attack": 14, "defense": 12, "strength": 6, "armor": 7, "morale": 99, "magic_resistance": 14, "move": 3,
+		  "weapons": ["jaws", "dragon_claws", "radiant_breath"], "resist": {"radiant": 100, "shadow": -25}, "tags": ["dragon", "beast", "independent"] }
 	]
 }

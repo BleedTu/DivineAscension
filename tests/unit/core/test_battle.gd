@@ -59,6 +59,10 @@ func test_report_matches_the_units_hit_points() -> void:
 			if DictRead.get_bool(action, "killed"):
 				killed.append(burnt)
 			continue
+		if kind == "heal":
+			var healed: int = DictRead.get_int(action, "unit")
+			hp[healed] = hp[healed] + DictRead.get_int(action, "amount")
+			continue
 		if kind != "strike":
 			continue
 		if DictRead.get_bool(action, "hit"):

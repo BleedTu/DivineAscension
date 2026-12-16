@@ -207,13 +207,13 @@ func test_large_beings_cover_a_block_of_squares() -> void:
 func test_a_dragon_fights_as_one_huge_body() -> void:
 	for game_seed: int in [1, 2, 3]:
 		var result: Array = _fight(game_seed, {"dawn_herald": 1, "dawn_spearman": 15, "dawn_archer": 4, "sunguard": 3},
-			{"dragon": 1, "brute": 2}, Battle.Setting.of("hills"))
+			{"red_dragon": 1, "brute": 2}, Battle.Setting.of("hills"))
 		var report: Battle.Report = result[0]
 		_check_log(report)
 		var dragon_size: int = 0
 		var attackers_on_it: Dictionary[int, bool] = {}
 		for entry: Dictionary in report.units:
-			if DictRead.get_string(entry, "def") == "dragon":
+			if DictRead.get_string(entry, "def") == "red_dragon":
 				dragon_size = DictRead.get_int(entry, "size")
 				for action: Dictionary in report.actions:
 					if DictRead.get_string(action, "kind") == "strike" and not DictRead.get_bool(action, "ranged") \

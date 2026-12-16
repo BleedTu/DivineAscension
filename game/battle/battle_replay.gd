@@ -781,13 +781,15 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
 	var def: UnitDef = Game.content.get_unit(DictRead.get_string(unit, "def"))
 	var art: CanvasTexture = PlaceholderArt.smooth_texture("units", def.id) if def != null else null
 	var pose: CanvasTexture = PlaceholderArt.attack_texture(def.id) if def != null and DictRead.get_bool(unit, "striking") else null
+	var spill: float = 0.0
 	if pose != null and art != null:
 		art = pose
+		spill = PlaceholderArt.ATTACK_SPILL
 	var hp_bar: float = PlaceholderArt.hp_bar_width(card.size.x)
 	if art != null:
 		# The sprite stands right of the health bar, mirrored when facing left.
 		var room: Rect2 = Rect2(card.position + Vector2(hp_bar, 0), card.size - Vector2(hp_bar, 0))
-		PlaceholderArt.draw_in_card(self, art, room, DictRead.get_int(unit, "face", 1), 1.0, Color(1, 1, 1, alpha))
+		PlaceholderArt.draw_in_card(self, art, room, DictRead.get_int(unit, "face", 1), 1.0, Color(1, 1, 1, alpha), spill)
 	elif def != null and _cell >= 10.0:
 		draw_string(ThemeDB.fallback_font, card.position + Vector2(0, card.size.y * 0.72), def.symbol, HORIZONTAL_ALIGNMENT_CENTER,
 			card.size.x, int(card.size.y * 0.55), Color(0, 0, 0, 0.7 * alpha))

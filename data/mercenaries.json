@@ -1,13 +1,17 @@
 {
-	"_comment": "Mercenaries: offers that may turn up at the start of each month for a faction's player. chance = percent each month. Each offer turns up at most once a month and can be hired once, then it is gone until it turns up again. Hired troops join the hiring player's army on a site of theirs that can recruit (a citadel), without using a recruitment slot. Some units (the Silver Knight) can only be had this way. For now only human players get offers; the AI does not hire. Names and prices are placeholders for the creative lead.",
+	"_comment": "Mercenaries: offers that may turn up at the start of each month for a faction's player. chance = percent each month. Each offer turns up at most once a month and can be hired once, then it is gone until it turns up again. Hired troops join the hiring player's army on a site of theirs that can recruit (a citadel), without using a recruitment slot; a hired commander leads a new army of its own there (it needs no commander on the site). Some units (the Silver Knight, the Captain, the mages) can only be had this way. AI players get offers too; the AI hires commanders when it wants another army. Names and prices are placeholders for the creative lead.",
 	"offers": [
 		{ "id": "silver_knight_1", "faction": "dawn_covenant", "unit": "silver_knight", "count": 1, "cost": { "gold": 50 }, "chance": 20 },
 		{ "id": "silver_knight_2", "faction": "dawn_covenant", "unit": "silver_knight", "count": 2, "cost": { "gold": 90 }, "chance": 10 },
 		{ "id": "silver_knight_5", "faction": "dawn_covenant", "unit": "silver_knight", "count": 5, "cost": { "gold": 200 }, "chance": 4 },
 		{ "id": "spear_company", "faction": "dawn_covenant", "unit": "dawn_spearman", "count": 15, "cost": { "gold": 80, "iron": 8 }, "chance": 15 },
 		{ "id": "bow_company", "faction": "dawn_covenant", "unit": "dawn_archer", "count": 12, "cost": { "gold": 90 }, "chance": 12 },
+		{ "id": "captain", "faction": "dawn_covenant", "unit": "captain", "count": 1, "cost": { "gold": 60 }, "chance": 40 },
+		{ "id": "court_mage", "faction": "dawn_covenant", "unit": "court_mage", "count": 1, "cost": { "gold": 70 }, "chance": 15 },
+		{ "id": "frost_wizard_dawn", "faction": "dawn_covenant", "unit": "frost_wizard", "count": 1, "cost": { "gold": 80 }, "chance": 10 },
 
 		{ "id": "shade_host", "faction": "dusk_conclave", "unit": "dusk_shade", "count": 15, "cost": { "gold": 90 }, "chance": 15 },
-		{ "id": "sling_company", "faction": "dusk_conclave", "unit": "dusk_slinger", "count": 12, "cost": { "gold": 70 }, "chance": 12 }
+		{ "id": "sling_company", "faction": "dusk_conclave", "unit": "dusk_slinger", "count": 12, "cost": { "gold": 70 }, "chance": 12 },
+		{ "id": "frost_wizard_dusk", "faction": "dusk_conclave", "unit": "frost_wizard", "count": 1, "cost": { "gold": 80 }, "chance": 10 }
 	]
 }

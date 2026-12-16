@@ -150,13 +150,15 @@ func test_troops_need_a_commander_on_the_site() -> void:
 
 
 func test_recruiting_a_commander_starts_a_new_army_that_waits_a_month() -> void:
-	var citadel: SiteState = TestFixtures.add_site(core, "citadel", Vector2i(0, 0), 0)
-	var result: CommandResult = core.submit(RecruitCommand.create(0, citadel.id, "dawn_herald"))
+	# The Dusk Conclave recruits its seers (the Dawn Covenant hires its commanders as mercenaries).
+	var citadel: SiteState = TestFixtures.add_site(core, "citadel", Vector2i(0, 0), 1)
+	core.state.current_player = 1
+	var result: CommandResult = core.submit(RecruitCommand.create(1, citadel.id, "dusk_seer"))
 	assert_true(result.ok, result.reason)
-	var armies: Array[ArmyState] = core.state.armies_of(0)
+	var armies: Array[ArmyState] = core.state.armies_of(1)
 	assert_eq(armies.size(), 1)
 	assert_eq(armies[0].ap, 0)
-	assert_eq(armies[0].commander().def_id, "dawn_herald")
+	assert_eq(armies[0].commander().def_id, "dusk_seer")
 
 
 func test_recruitment_is_limited_by_slots_money_and_faction() -> void:

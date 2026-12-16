@@ -19,6 +19,8 @@
 		  "lair": { "grow_every": 3, "grow_unit": "wolf", "max_units": 12, "bounty": { "gold": 40 }, "cleared_into": "ruins" } },
 		{ "id": "dragon_roost", "name": "Dragon Roost", "symbol": "D", "color": "#b4462e",
 		  "income": { "gold": 5 }, "guard": "dragon", "loot": "ancient_treasure", "loot_chance": 100, "battle_layout": "ruins_rubble" },
+		{ "id": "golden_roost", "name": "Golden Roost", "symbol": "G", "color": "#d9a62e",
+		  "income": { "gold": 5 }, "guard": "gold_dragon", "loot": "ancient_treasure", "loot_chance": 100, "battle_layout": "ruins_rubble" },
 		{ "id": "sinners_pit", "name": "Pit of the First Sinner", "symbol": "P", "color": "#8a1f1f", "capturable": false,
 		  "guard": "first_sinner", "battle_layout": "ruins_rubble",
 		  "lair": { "grow_every": 12, "grow_unit": "first_sinner", "max_units": 1 } },

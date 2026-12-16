@@ -5,10 +5,11 @@ extends SceneTree
 ##   "$GODOT" --headless --path . -s res://tools/fit_sprite.gd -- --unit=dawn_swordsman
 ##   --unit=a,b       these units (default: every unit with art in assets/units)
 ##   --fix            first move both poses by the same offset: the feet onto the last row above the free space
-##                    (row 61 of 64), and sideways to where the fewest pixels are cut (ties: the standing figure
-##                    nearest the middle). Overwrites the PNGs (they are in git); run Godot's import afterwards.
+##                    (row 61 of 64), the standing figure to the middle, then up to 4 px aside if that cuts fewer
+##                    pixels of the attack pose. Overwrites the PNGs (they are in git); run Godot's import after.
 ##   --sheet=out.png  also draw a contact sheet: a row per card, columns idle right, idle left, attack right,
-##                    attack left; a green frame where all shows, red where something is cut
+##                    attack left; a green frame where all shows, red where something is cut. The attack pose
+##                    shows only in battle, where it may reach into the next squares (drawn darker).
 ##
 ## Prints "fits" or what is cut, where and by how many art pixels, so the picture only needs a look when flagged.
 ## Reads the PNG files directly: new art needs no import first.
@@ -21,6 +22,8 @@ const BATTLE_CELLS: Array[float] = [20.0, 36.0, 90.0]
 ## A cut smaller than this, in art pixels, is ignored (smooth scaling blurs the last pixel anyway).
 const TOLERANCE: float = 0.75
 const SHEET_ZOOM: int = 2
+## How far --fix may move the standing figure from the middle to save the attack pose from cuts, in art pixels.
+const MAX_ASIDE: int = 4
 
 var content: ContentDB
 
@@ -31,7 +34,8 @@ class Card:
 	## Width of the health bar left of the sprite (battle only).
 	var bar: float = 0.0
 	var fill: float = 1.0
-	var both_ways: bool = false
+	## Battle cards show the attack pose (reaching into the next squares) and face either way.
+	var battle: bool = false
 
 
 func _initialize() -> void:
@@ -100,7 +104,7 @@ func _cards(def: UnitDef) -> Array[Card]:
 		var side: float = PlaceholderArt.battle_card(cell, def.size)
 		battle.bar = PlaceholderArt.hp_bar_width(side)
 		battle.size = Vector2(side - battle.bar, side)
-		battle.both_ways = true
+		battle.battle = true
 		cards.append(battle)
 	return cards
 
@@ -114,16 +118,17 @@ func _verdict(idle: Image, attack: Image, cards: Array[Card]) -> PackedStringArr
 		lowest = maxi(lowest, attack.get_used_rect().end.y - 1)
 	if lowest != feet:
 		lines.append("feet on row %d, not %d: the figure %s (--fix moves it)" % [lowest, feet,
-			"floats above its card's bottom" if lowest < feet else "is cut at the bottom"])
+			"floats above its card's bottom" if lowest < feet else "stands in the free space under the feet"])
 	var top: int = _figure_top(idle, attack)
+	var reach: float = PlaceholderArt.reach_of(idle.get_used_rect(), idle.get_width())
 	for pose: String in ["standing", "attack pose"]:
 		var image: Image = idle if pose == "standing" else attack
 		if image == null:
 			continue
 		var used: Rect2i = image.get_used_rect()
 		for card: Card in cards:
-			var shown: Rect2 = PlaceholderArt.shown_in_card(Vector2(image.get_size()), top, card.size, card.fill)
-			for face: int in ([1, -1] if card.both_ways else [1]):
+			var shown: Rect2 = _shown(image, card, top, reach, pose != "standing")
+			for face: int in _faces(card, pose != "standing"):
 				var cut: PackedStringArray = _cuts(used, shown, image.get_width(), face)
 				if not cut.is_empty():
 					lines.append("%s, %s%s: %s" % [pose, card.name, ", facing left" if face < 0 else "",
@@ -148,17 +153,31 @@ func _cuts(used: Rect2i, shown: Rect2, width: int, face: int) -> PackedStringArr
 	return found
 
 
+## The facings [param card] shows a pose in: battle cards both ways; the map and the army list only the
+## standing pose, facing right.
+func _faces(card: Card, attack_pose: bool) -> Array[int]:
+	if card.battle:
+		return [1, -1]
+	return [] if attack_pose else [1]
+
+
+func _shown(image: Image, card: Card, top: int, reach: float, attack_pose: bool) -> Rect2:
+	return PlaceholderArt.shown_in_card(Vector2(image.get_size()), top, reach, card.size, card.fill,
+		PlaceholderArt.ATTACK_SPILL if attack_pose and card.battle else 0.0)
+
+
 ## How many art pixels are cut in all cards together (both poses, both ways); for choosing an offset.
 func _cut_total(idle: Image, attack: Image, cards: Array[Card]) -> float:
 	var total: float = 0.0
 	var top: int = _figure_top(idle, attack)
+	var reach: float = PlaceholderArt.reach_of(idle.get_used_rect(), idle.get_width())
 	for image: Image in [idle, attack]:
 		if image == null:
 			continue
 		var used: Rect2i = image.get_used_rect()
 		for card: Card in cards:
-			var shown: Rect2 = PlaceholderArt.shown_in_card(Vector2(image.get_size()), top, card.size, card.fill)
-			for face: int in ([1, -1] if card.both_ways else [1]):
+			var shown: Rect2 = _shown(image, card, top, reach, image == attack)
+			for face: int in _faces(card, image == attack):
 				var left: float = used.position.x if face > 0 else image.get_width() - used.end.x
 				var right: float = used.end.x if face > 0 else image.get_width() - used.position.x
 				total += maxf(shown.position.x - left, 0.0) + maxf(right - shown.end.x, 0.0)
@@ -177,11 +196,17 @@ func _best_offset(idle: Image, attack: Image, cards: Array[Card]) -> Vector2i:
 	var used: Rect2i = idle.get_used_rect()
 	if attack != null:
 		used = used.merge(attack.get_used_rect())
-	for dx: int in range(-used.position.x, idle.get_width() - used.end.x + 1):
+	# The standing figure in the middle, so it stands in the middle of its card; then a little aside at most.
+	var centred: int = roundi(idle.get_width() * 0.5 - idle.get_used_rect().get_center().x)
+	# Never so far that a pose would leave the canvas.
+	var lowest: int = -used.position.x
+	var highest: int = idle.get_width() - used.end.x
+	var from: int = clampi(centred - MAX_ASIDE, lowest, highest)
+	var to: int = clampi(centred + MAX_ASIDE, lowest, highest)
+	for dx: int in range(from, to + 1):
 		var offset: Vector2i = Vector2i(dx, dy)
 		var moved_attack: Image = _shifted(attack, offset) if attack != null else null
-		var centre: float = idle.get_used_rect().get_center().x + dx
-		var score: float = _cut_total(_shifted(idle, offset), moved_attack, cards) + 0.01 * absf(centre - idle.get_width() * 0.5)
+		var score: float = _cut_total(_shifted(idle, offset), moved_attack, cards) + 0.01 * absi(dx - centred)
 		if score < best_score:
 			best_score = score
 			best = offset
@@ -213,45 +238,52 @@ func _rect_text(rect: Rect2i) -> String:
 	return "x %d-%d y %d-%d" % [rect.position.x, rect.end.x - 1, rect.position.y, rect.end.y - 1]
 
 
-## Every card drawn as the game draws it (smoothly scaled, cut at the card), zoomed for looking at.
+## Every card drawn as the game draws it (smoothly scaled, cut at the card), zoomed for looking at. Battle
+## attack poses show the neighbouring squares they may reach into, darker.
 func _sheet(idle: Image, attack: Image, cards: Array[Card]) -> Image:
 	var poses: Array[Image] = [idle, idle, attack, attack]
-	var cell: int = 8
+	var cell: Vector2i = Vector2i(8, 8)
 	for card: Card in cards:
-		cell = maxi(cell, ceili(card.size.y + card.bar) + 8)
-	var sheet: Image = Image.create_empty(cell * poses.size(), cell * cards.size(), false, Image.FORMAT_RGBA8)
+		cell = cell.max(Vector2i(ceili(card.size.x * (1.0 + PlaceholderArt.ATTACK_SPILL * 2.0) + card.bar), ceili(card.size.y)) + Vector2i(8, 8))
+	var sheet: Image = Image.create_empty(cell.x * poses.size(), cell.y * cards.size(), false, Image.FORMAT_RGBA8)
 	sheet.fill(Color(0.12, 0.12, 0.14))
 	var top: int = _figure_top(idle, attack)
+	var reach: float = PlaceholderArt.reach_of(idle.get_used_rect(), idle.get_width())
 	for row: int in cards.size():
 		var card: Card = cards[row]
 		for column: int in poses.size():
 			var image: Image = poses[column]
 			var face: int = 1 if column % 2 == 0 else -1
-			if image == null or (face < 0 and not card.both_ways):
+			var attack_pose: bool = column >= 2
+			if image == null or not _faces(card, attack_pose).has(face):
 				continue
-			var shown: Rect2 = PlaceholderArt.shown_in_card(Vector2(image.get_size()), top, card.size, card.fill)
-			var cut: bool = not _cuts(image.get_used_rect(), shown, image.get_width(), face).is_empty()
-			var origin: Vector2i = Vector2i(column * cell + 4, row * cell + 4)
+			var spill: float = card.size.x * PlaceholderArt.ATTACK_SPILL if attack_pose else 0.0
+			var cut: bool = not _cuts(image.get_used_rect(), _shown(image, card, top, reach, attack_pose), image.get_width(), face).is_empty()
+			var origin: Vector2i = Vector2i(column * cell.x + 4 + ceili(spill), row * cell.y + 4)
 			var whole: Vector2i = Vector2i(ceili(card.size.x + card.bar), ceili(card.size.y))
+			if spill > 0.0:
+				sheet.fill_rect(Rect2i(origin + Vector2i(ceili(card.bar) - ceili(spill), 0), Vector2i(ceili(card.size.x + spill * 2.0), whole.y)),
+					Color(0.2, 0.2, 0.2))
 			sheet.fill_rect(Rect2i(origin - Vector2i.ONE, whole + Vector2i(2, 2)), Color(0.9, 0.2, 0.2) if cut else Color(0.3, 0.75, 0.35))
 			sheet.fill_rect(Rect2i(origin, whole), Color(0.32, 0.3, 0.28))
 			if card.bar > 0.0:
 				sheet.fill_rect(Rect2i(origin, Vector2i(ceili(card.bar), whole.y)), Color(0.45, 0.12, 0.12))
-			sheet.blend_rect(_card_image(image, card, top, face), Rect2i(Vector2i.ZERO, Vector2i(card.size)),
-				origin + Vector2i(ceili(card.bar), 0))
+			var drawn: Image = _card_image(image, card, top, reach, face, spill)
+			sheet.blend_rect(drawn, Rect2i(Vector2i.ZERO, drawn.get_size()), origin + Vector2i(ceili(card.bar) - ceili(spill), 0))
 	sheet.resize(sheet.get_width() * SHEET_ZOOM, sheet.get_height() * SHEET_ZOOM, Image.INTERPOLATE_NEAREST)
 	return sheet
 
 
-## [param image] drawn in [param card] as [method PlaceholderArt.draw_in_card] draws it.
-func _card_image(image: Image, card: Card, top: int, face: int) -> Image:
-	var out: Image = Image.create_empty(maxi(roundi(card.size.x), 1), maxi(roundi(card.size.y), 1), false, Image.FORMAT_RGBA8)
-	var scale: float = PlaceholderArt.card_scale(Vector2(image.get_size()), top, card.size, card.fill)
+## [param image] drawn in [param card] as [method PlaceholderArt.draw_in_card] draws it, with [param spill]
+## pixels of room on each side.
+func _card_image(image: Image, card: Card, top: int, reach: float, face: int, spill: float) -> Image:
+	var out: Image = Image.create_empty(maxi(roundi(card.size.x + spill * 2.0), 1), maxi(roundi(card.size.y), 1), false, Image.FORMAT_RGBA8)
+	var scale: float = PlaceholderArt.card_scale(Vector2(image.get_size()), top, reach, card.size, card.fill)
 	var scaled: Image = image.duplicate() as Image
 	scaled.resize(maxi(roundi(image.get_width() * scale), 1), maxi(roundi(image.get_height() * scale), 1), Image.INTERPOLATE_BILINEAR)
 	if face < 0:
 		scaled.flip_x()
-	var feet: Vector2 = Vector2(card.size.x * 0.5, card.size.y - PlaceholderArt.FOOT_SPACE)
+	var feet: Vector2 = Vector2(card.size.x * 0.5 + spill, card.size.y - PlaceholderArt.FOOT_SPACE)
 	var at: Vector2 = feet + Vector2(-image.get_width() * 0.5, -image.get_height() + PlaceholderArt.FOOT_SPACE) * scale
 	out.blend_rect(scaled, Rect2i(Vector2i.ZERO, scaled.get_size()), Vector2i(roundi(at.x), roundi(at.y)))
 	return out
