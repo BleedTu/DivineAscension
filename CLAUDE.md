@@ -15,6 +15,8 @@ Godot: `G=/c/Users/Anwender/Desktop/Godot_v4.7.2-stable_win64.exe` (the scripts 
 | AI, economy, battle rules, a new unit or faction, or balance.gd flags something | `tools/ai_games.sh` (20 games in parallel, compared with main) | ~2 min |
 | Unit art | `tools/fit_sprite.gd --unit=<id>` (`--fix` to move it into place) | ~2 s |
 | How something looks in battle | `"$G" --path . -- --arena=<unit>*6:militia*8 --zoom=90 --screenshot=<file>.png` | ~4 s |
+| How map art looks (terrain, trees) | `"$G" --path . -- --seed=7 --map-zoom=2 --screenshot=<file>.png` | ~4 s |
+| Map decoration art (a sheet of 256 px cells) | `"$G" --headless --path . -s res://tools/cut_decor.gd -- --sheet=<png> --terrain=<id> --dense=<row>` | ~2 s |
 
 Every script prints a short summary and only the failures. Read a log file in full only when a summary says something failed.
 

@@ -53,8 +53,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _zoom_by(factor: float) -> void:
-	var level: float = clampf(zoom.x * factor, MIN_ZOOM, MAX_ZOOM)
-	zoom = Vector2(level, level)
+	zoom_to(zoom.x * factor)
+
+
+## Zooms to [param level] (1 = a map pixel a screen pixel), within the allowed range.
+func zoom_to(level: float) -> void:
+	var clamped: float = clampf(level, MIN_ZOOM, MAX_ZOOM)
+	zoom = Vector2(clamped, clamped)
 
 
 func _clamp() -> void:

@@ -1,12 +1,12 @@
 shader_type canvas_item;
-// Wind in the world map's trees (DecorLayer). Each picture covers one tile; its pixels move sideways, more
-// towards the top of the tile than at its foot, so the crowns sway while the trunks stand. Gusts swell and
-// fade and run across the map; the sway's phase also changes along the picture, so trees in one grove do not
-// move in step. With shadow on, a soft dark copy is drawn instead (blurred by sampling a smaller mipmap).
+// Wind in the world map's trees (DecorLayer). Each picture's pixels move sideways, more towards its top than at
+// its foot, so the crowns sway while the trunks and shadows stand. Gusts swell and fade and run across the
+// map; the sway's phase also changes along the picture, so trees in one grove do not move in step. The trees
+// also take on a little of the grass's warm light (light), so they sit in the same sun as their ground.
 
-// How far the top of a tile moves at full gust, in the picture's own pixels (4 of them make a map pixel for
-// 256 px pictures on 64 px tiles).
-uniform float sway = 5.0;
+// How far the top of a picture moves at full gust, in the picture's own pixels (about 3 make a map pixel for
+// groves, 4 for dense forest).
+uniform float sway = 4.0;
 uniform float speed = 1.7;
 // Gusts: how often they come (per second) and how much the sway drops between them (0 to 1).
 uniform float gust_rate = 0.3;
@@ -14,9 +14,8 @@ uniform float calm = 0.45;
 // How fast the phase changes across the map (per map pixel) and along a picture (per picture pixel).
 uniform float wave = 0.02;
 uniform float ripple = 0.035;
-uniform bool shadow = false;
-uniform float shadow_strength = 0.65;
-uniform float shadow_blur = 1.6;
+// Multiplies the trees' colours: a little warmer and yellower, like the grass. vec3(1.0) leaves them as drawn.
+uniform vec3 light = vec3(1.05, 1.03, 0.9);
 
 varying vec2 world;
 
@@ -33,9 +32,6 @@ void fragment() {
 	// A mirrored picture runs right to left: move it the same way on screen.
 	float facing = dFdx(UV.x) < 0.0 ? -1.0 : 1.0;
 	vec2 uv = UV - vec2(facing * shift * TEXTURE_PIXEL_SIZE.x, 0.0);
-	if (shadow) {
-		COLOR = vec4(0.0, 0.0, 0.0, texture(TEXTURE, uv, shadow_blur).a * shadow_strength);
-	} else {
-		COLOR = texture(TEXTURE, uv);
-	}
+	vec4 colour = texture(TEXTURE, uv);
+	COLOR = vec4(colour.rgb * light, colour.a);
 }

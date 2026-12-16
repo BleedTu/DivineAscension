@@ -188,7 +188,7 @@ Art is found by content id. Drop a PNG at the matching path and it replaces the 
 | Unit attack pose (optional) | `assets/units/<unit id>_attack.png` | the same size as the unit's sprite |
 | Item | `assets/items/<item id>.png` | 32 × 32 or 64 × 64, drawing within the middle 40 × 40 |
 | Terrain | `assets/terrain/<terrain id>.png` | 64 × 64, or a 256 × 256 sheet of 16 variants picked by position |
-| Map decoration (groves) | `assets/decor/<terrain id>_1.png`, `_2.png`, ..., `_dense.png` | 256 × 256 a tile, transparent; one per tile of that terrain, dense forest inside big forests, with shadows and wind (`tools/cut_decor.gd` cuts a sheet) |
+| Map decoration (groves) | a sheet of 256 × 256 cells, cut by `tools/cut_decor.gd` into `assets/decor/` | one grove a cell, transparent; one per tile of that terrain, reaching over the tile behind, dense forest inside big forests, with ground shadows and wind |
 | Site | `assets/sites/<site id>.png` | 56 × 56 |
 | Battlefield object | `assets/battle/<object id>.png` | 24 × 24 |
 

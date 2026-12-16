@@ -12,6 +12,7 @@ extends Node
 ##   --screenshot=PATH    save a screenshot to PATH after the first frames, then quit (for checks)
 ##   --demo-battle        play until the first battle at start and show its replay (for screenshots)
 ##   --world=N            show world N (1 = the starting world) at start
+##   --map-zoom=2         zoom the map (0.2 to 2), for screenshots of map art
 ##   --faction=ID         play faction ID (from data/factions.json)
 ##   --autoplay=N         the AI plays your side for N months (or until the game ends), for screenshots
 ##   --arena=A:B          show a made-up battle, frozen when the first unit of A strikes, for checking art and
@@ -78,6 +79,8 @@ func _ready() -> void:
 		_arena(options)
 	if options.has("world"):
 		_map_view.show_world(options["world"].to_int() - 1)
+	if options.has("map-zoom"):
+		_camera.zoom_to(options["map-zoom"].to_float())
 	if options.has("screenshot"):
 		await _take_screenshot(options["screenshot"])
 

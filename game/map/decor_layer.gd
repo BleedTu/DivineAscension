@@ -1,53 +1,79 @@
 class_name DecorLayer
 extends Node2D
-## The world map's decorations: a grove over every forest tile (assets/decor/<terrain id>_1.png, _2.png, ...,
-## each a picture of one whole tile), and dense forest (<terrain id>_dense.png) on tiles with the same terrain
-## on all four sides. Each has a soft shadow below it, and the wind sways them (decor_wind.gdshader).
+## The world map's decorations, drawn over the ground and under sites and army cards: a grove on every forest
+## tile (assets/decor/<terrain id>_1.png, _2.png, ...: one tile's grove with free space around it and its
+## shadow, cut by tools/cut_decor.gd), and dense forest (<terrain id>_dense.png, a strip of tiles) on tiles
+## with the same terrain on all four sides. The wind sways them all (decor_wind.gdshader).
 ##
-## The groves are picked by the tile, not the game's dice, so a forest always looks the same; neighbouring tiles
-## never show the same grove the same way round. Sites and army cards are drawn over the trees. The sway runs on
-## the graphics card: the layer is drawn again only when the map changes.
+## Groves are drawn a little larger than their tile, standing in its lower part, so their crowns reach over the
+## tile behind; everything is drawn back to front by where it stands, so nearer trees cover farther ones. Where
+## dense forest meets a tile that is not dense, its strip fades out and a grove stands across that edge, so a
+## forest ends in whole trees, never a straight cut.
+##
+## What stands where is picked by the tile, not the game's dice: a forest always looks the same, and no tile
+## shows the same grove as the tile to its left or above it. The sway runs on the graphics card: the layer is
+## drawn again only when the map changes.
 
 const WIND: Shader = preload("res://game/map/decor_wind.gdshader")
-## Where the shadows fall, in map pixels from the trees.
-const SHADOW_OFFSET: Vector2 = Vector2(3.0, 2.5)
+## Pixels of decoration art per map tile: a grove's cell and the dense strip's height.
+const ART_TILE: int = 256
+## How much larger than its tile a grove is drawn.
+const GROVE_SCALE: float = 1.3
+## Where a grove along a dense edge stands, in tiles from the dense tile's top-left corner (its cell's bottom
+## middle), and how far it may be moved along the edge.
+const EDGE_TOP: Vector2 = Vector2(0.5, 0.55)
+const EDGE_BOTTOM: Vector2 = Vector2(0.5, 1.4)
+const EDGE_LEFT: Vector2 = Vector2(0.0, 1.0)
+const EDGE_RIGHT: Vector2 = Vector2(1.0, 1.0)
+const EDGE_JITTER: float = 0.12
+## How far the dense strip fades out at an edge, in art pixels (it varies along the edge).
+const FADE: float = 52.0
+## The edges of a dense tile that border a tile which is not dense.
+enum Edge { TOP = 1, RIGHT = 2, BOTTOM = 4, LEFT = 8 }
+
+
+## One picture to draw: where it stands (to sort by), the art and which part of it, and where on the map.
+class Item:
+	var stands: Vector2 = Vector2.ZERO
+	var art: Texture2D
+	var region: Rect2 = Rect2()
+	var rect: Rect2 = Rect2()
+
 
 var map_view: MapView
-var _shadows: Node2D
 var _groves: Dictionary[String, Array] = {}
 var _dense: Dictionary[String, Texture2D] = {}
+## Dense pieces with faded edges, by terrain, piece and edges.
+var _faded: Dictionary[String, Texture2D] = {}
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	material = _wind(false)
-	_shadows = Node2D.new()
-	_shadows.show_behind_parent = true
-	_shadows.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_shadows.material = _wind(true)
-	add_child(_shadows)
-	_shadows.draw.connect(_draw_on.bind(_shadows, SHADOW_OFFSET))
+	var wind: ShaderMaterial = ShaderMaterial.new()
+	wind.shader = WIND
+	material = wind
 
 
-## Draws the layer and its shadows again (the map shown changed).
+## Draws the layer again (the map shown changed).
 func redraw() -> void:
 	queue_redraw()
-	if _shadows != null:
-		_shadows.queue_redraw()
 
 
 func _draw() -> void:
-	_draw_on(self, Vector2.ZERO)
-
-
-func _draw_on(canvas: CanvasItem, offset: Vector2) -> void:
 	if map_view == null or Game.core == null:
 		return
 	var state: GameState = Game.core.state
 	var world: int = map_view.world_index
 	if world < 0 or world >= state.worlds.size():
 		return
-	var map: WorldMap = state.worlds[world]
+	var items: Array[Item] = _items(world, state.worlds[world])
+	items.sort_custom(func(a: Item, b: Item) -> bool: return a.stands.y < b.stands.y or (a.stands.y == b.stands.y and a.stands.x < b.stands.x))
+	for item: Item in items:
+		draw_texture_rect_region(item.art, item.rect, item.region)
+
+
+func _items(world: int, map: WorldMap) -> Array[Item]:
+	var items: Array[Item] = []
 	var tile: float = MapView.TILE
 	var above: Dictionary[int, int] = {}
 	for y: int in map.height:
@@ -57,37 +83,64 @@ func _draw_on(canvas: CanvasItem, offset: Vector2) -> void:
 			var cell: Vector2i = Vector2i(x, y)
 			var terrain_id: String = map.terrain_at(cell)
 			var groves: Array = _groves_of(terrain_id)
-			var dense: Texture2D = _dense_of(terrain_id)
-			var rect: Rect2 = Rect2(Vector2(cell) * tile + offset, Vector2(tile, tile))
-			if dense != null and _surrounded(map, cell, terrain_id):
-				# Dense forest fills its tile: no shadow, which would fall as a straight-edged band on the next tile.
-				if canvas == self:
-					var pieces: int = maxi(roundi(float(dense.get_width()) / dense.get_height()), 1)
-					var side: float = dense.get_height()
-					canvas.draw_texture_rect_region(dense, rect, Rect2(posmod(x, pieces) * side, 0.0, side, side))
+			var corner: Vector2 = Vector2(cell) * tile
+			if _is_dense(map, cell):
+				var edges: int = 0
+				for edge: int in [Edge.TOP, Edge.RIGHT, Edge.BOTTOM, Edge.LEFT]:
+					if not _is_dense(map, cell + _step(edge)):
+						edges |= edge
+				var dense: Texture2D = _dense_of(terrain_id)
+				var pieces: int = maxi(roundi(float(dense.get_width()) / dense.get_height()), 1)
+				var piece: Item = Item.new()
+				piece.stands = corner + Vector2(0.0, 0.01)
+				piece.art = _faded_piece(terrain_id, posmod(x, pieces), edges)
+				piece.region = Rect2(Vector2.ZERO, piece.art.get_size())
+				piece.rect = Rect2(corner, Vector2(tile, tile))
+				items.append(piece)
+				for edge: int in [Edge.TOP, Edge.RIGHT, Edge.BOTTOM, Edge.LEFT]:
+					if edges & edge and not groves.is_empty():
+						var roll: int = hash([world, x, y, edge]) & 0x7fffffff
+						var along: float = (float(roll % 1000) / 999.0 * 2.0 - 1.0) * EDGE_JITTER
+						var spot: Vector2 = _edge_spot(edge) + (Vector2(along, 0.0) if edge == Edge.TOP or edge == Edge.BOTTOM else Vector2(0.0, along))
+						var edge_art: Texture2D = groves[roll % groves.size()]
+						items.append(_grove(edge_art, corner + spot * tile))
 				left = -1
 				continue
 			if groves.is_empty():
 				left = -1
 				continue
-			# A grove and which way round, by the tile; never the same as the tile to the left or above.
-			var choices: int = groves.size() * 2
-			var choice: int = (hash([world, x, y, "grove"]) & 0x7fffffff) % choices
+			# A grove by the tile; never the same as the tile to the left or above.
+			var choice: int = (hash([world, x, y, "grove"]) & 0x7fffffff) % groves.size()
 			for _try: int in 3:
 				if choice != left and choice != (above[x] if above.has(x) else -1):
 					break
-				choice = (choice + 3) % choices
+				choice = (choice + 3) % groves.size()
 			left = choice
 			row[x] = choice
-			var picture: Texture2D = groves[choice % groves.size()]
-			if choice >= groves.size():
-				# Mirrored: drawn from the tile's right edge leftwards.
-				canvas.draw_set_transform(rect.position + Vector2(tile, 0.0), 0.0, Vector2(-1.0, 1.0))
-				canvas.draw_texture_rect(picture, Rect2(Vector2.ZERO, rect.size), false)
-				canvas.draw_set_transform(Vector2.ZERO)
-			else:
-				canvas.draw_texture_rect(picture, rect, false)
+			var art: Texture2D = groves[choice]
+			items.append(_grove(art, corner + Vector2(0.5, 1.0) * tile))
 		above = row
+	return items
+
+
+## A grove whose cell's bottom middle stands at [param stands]: drawn [constant GROVE_SCALE] times its tile,
+## with its free margin around it.
+static func _grove(art: Texture2D, stands: Vector2) -> Item:
+	var item: Item = Item.new()
+	var scale_to_map: float = MapView.TILE * GROVE_SCALE / ART_TILE
+	var margin: float = (art.get_width() - ART_TILE) * 0.5
+	item.stands = stands
+	item.art = art
+	item.region = Rect2(Vector2.ZERO, art.get_size())
+	item.rect = Rect2(stands - Vector2(art.get_width() * 0.5, margin + ART_TILE) * scale_to_map, art.get_size() * scale_to_map)
+	return item
+
+
+func _is_dense(map: WorldMap, cell: Vector2i) -> bool:
+	if cell.x < 0 or cell.y < 0 or cell.x >= map.width or cell.y >= map.height:
+		return false
+	var terrain_id: String = map.terrain_at(cell)
+	return _dense_of(terrain_id) != null and _surrounded(map, cell, terrain_id)
 
 
 func _groves_of(terrain_id: String) -> Array:
@@ -102,6 +155,67 @@ func _dense_of(terrain_id: String) -> Texture2D:
 	return _dense[terrain_id]
 
 
+## Piece [param piece] of the terrain's dense strip, fading out towards [param edges] (made once, then kept).
+func _faded_piece(terrain_id: String, piece: int, edges: int) -> Texture2D:
+	var key: String = "%s/%d/%d" % [terrain_id, piece, edges]
+	if _faded.has(key):
+		return _faded[key]
+	var strip: Image = _dense_of(terrain_id).get_image()
+	if strip.is_compressed():
+		strip.decompress()
+	strip.clear_mipmaps()
+	strip.convert(Image.FORMAT_RGBA8)
+	var side: int = strip.get_height()
+	var image: Image = strip.get_region(Rect2i(piece * side, 0, side, side))
+	for y: int in side:
+		for x: int in side:
+			var keep: float = 1.0
+			if edges & Edge.TOP:
+				keep = minf(keep, _fade(y, x))
+			if edges & Edge.BOTTOM:
+				keep = minf(keep, _fade(side - 1 - y, x + 97))
+			if edges & Edge.LEFT:
+				keep = minf(keep, _fade(x, y + 31))
+			if edges & Edge.RIGHT:
+				keep = minf(keep, _fade(side - 1 - x, y + 211))
+			if keep < 1.0:
+				var colour: Color = image.get_pixel(x, y)
+				image.set_pixel(x, y, Color(colour.r, colour.g, colour.b, colour.a * keep))
+	image.generate_mipmaps()
+	var texture: ImageTexture = ImageTexture.create_from_image(image)
+	_faded[key] = texture
+	return texture
+
+
+## How much of the dense strip shows [param inside] pixels from a fading edge, at [param along] pixels along
+## it: nothing at the edge, all of it past a depth that wanders along the edge.
+static func _fade(inside: int, along: int) -> float:
+	var depth: float = FADE * (0.75 + 0.25 * sin(along * 0.083) * cos(along * 0.031))
+	return smoothstep(0.0, depth, float(inside))
+
+
+static func _edge_spot(edge: int) -> Vector2:
+	match edge:
+		Edge.TOP:
+			return EDGE_TOP
+		Edge.BOTTOM:
+			return EDGE_BOTTOM
+		Edge.LEFT:
+			return EDGE_LEFT
+	return EDGE_RIGHT
+
+
+static func _step(edge: int) -> Vector2i:
+	match edge:
+		Edge.TOP:
+			return Vector2i.UP
+		Edge.BOTTOM:
+			return Vector2i.DOWN
+		Edge.LEFT:
+			return Vector2i.LEFT
+	return Vector2i.RIGHT
+
+
 ## Whether the tiles left, right, above and below [param cell] are all [param terrain_id] (the map's edge
 ## counts as open ground).
 static func _surrounded(map: WorldMap, cell: Vector2i, terrain_id: String) -> bool:
@@ -110,10 +224,3 @@ static func _surrounded(map: WorldMap, cell: Vector2i, terrain_id: String) -> bo
 		if next.x < 0 or next.y < 0 or next.x >= map.width or next.y >= map.height or map.terrain_at(next) != terrain_id:
 			return false
 	return true
-
-
-static func _wind(shadow: bool) -> ShaderMaterial:
-	var wind: ShaderMaterial = ShaderMaterial.new()
-	wind.shader = WIND
-	wind.set_shader_parameter("shadow", shadow)
-	return wind

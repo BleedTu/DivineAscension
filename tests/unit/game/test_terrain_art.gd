@@ -22,7 +22,11 @@ func test_forests_stand_on_the_plains_grass_and_have_groves() -> void:
 	assert_eq(content.get_terrain("forest").ground, "plains")
 	assert_eq(PlaceholderArt.ground_art(content, "forest"), PlaceholderArt.texture("terrain", "plains"))
 	assert_null(PlaceholderArt.ground_art(content, "sea"), "no art, no ground: placeholder colour")
-	assert_eq(PlaceholderArt.decor("forest").size(), 8)
+	var groves: Array[Texture2D] = PlaceholderArt.decor("forest")
+	assert_eq(groves.size(), 16, "8 groves and their mirror images")
+	for grove: Texture2D in groves:
+		assert_eq(grove.get_size(), groves[0].get_size(), "every grove has the same margin")
+		assert_gt(grove.get_width(), DecorLayer.ART_TILE, "a grove has free space around its tile")
 	var dense: Texture2D = PlaceholderArt.texture("decor", "forest" + PlaceholderArt.DENSE)
 	assert_not_null(dense)
 	assert_eq(dense.get_width(), dense.get_height() * 4, "dense forest is a strip of 4 tiles")
