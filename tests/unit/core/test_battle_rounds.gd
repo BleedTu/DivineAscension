@@ -202,7 +202,7 @@ func test_a_muster_shows_the_armies_without_fighting() -> void:
 	assert_eq(core.state.checksum(), with_site)
 
 
-func test_winners_who_lost_a_commander_hand_their_troops_on_and_move_in() -> void:
+func test_winners_who_lost_a_commander_stay_behind_leaderless_and_the_rest_move_in() -> void:
 	var a: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 0), STRONG)
 	var b: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 0), {"dawn_herald": 1, "dawn_spearman": 2})
 	b.units = b.units.filter(func(unit: UnitState) -> bool: return unit.id != b.leader_id)
@@ -210,5 +210,19 @@ func test_winners_who_lost_a_commander_hand_their_troops_on_and_move_in() -> voi
 	var target: WorldPos = WorldPos.at(0, Vector2i(2, 0))
 	var events: Array[GameEvent] = ConquestRules.attack(core.content, core.state, [a, b] as Array[ArmyState], target)
 	assert_eq(_battles(events).size(), 1)
-	assert_null(core.state.get_army(b.id), "an army without its commander breaks up")
+	assert_true(_types(events).has(GameEvent.ARMY_LEADERLESS))
+	var band: ArmyState = core.state.get_army(b.id)
+	assert_not_null(band, "the survivors stay")
+	assert_true(band.leaderless())
+	assert_true(band.pos.equals(WorldPos.at(0, Vector2i(1, 0))), "where they last stood")
 	assert_true(core.state.get_army(a.id).pos.equals(target), "the winners still move in")
+
+
+func test_defenders_who_lost_their_commander_but_held_stay_leaderless() -> void:
+	var home: ArmyState = TestFixtures.add_army(core, 0, Vector2i(2, 0), STRONG)
+	home.units = home.units.filter(func(unit: UnitState) -> bool: return unit.id != home.leader_id)
+	var raider: ArmyState = TestFixtures.add_army(core, 1, Vector2i(1, 0), {"dusk_seer": 1})
+	var events: Array[GameEvent] = ConquestRules.attack(core.content, core.state, [raider] as Array[ArmyState], WorldPos.at(0, Vector2i(2, 0)))
+	assert_eq(_battles(events).size(), 1)
+	assert_not_null(core.state.get_army(home.id), "they defend themselves and stay")
+	assert_true(core.state.get_army(home.id).leaderless())

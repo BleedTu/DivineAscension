@@ -1,14 +1,30 @@
 class_name RitualDef
 extends RefCounted
-## One ritual from data/rituals.json: who may cast it, what it costs, what else it needs and what it does.
+## One ritual from data/rituals.json.
+##
+## Every ritual has a type: what happens when it is cast. The type is fixed in code; its settings (which unit,
+## how many, what resources) come from the ritual's "effect". Separately, its "conditions" say who may cast it,
+## where and when: any commander or only casters, on which sites, after which secret, once only, and any other
+## requirement. So a new ritual is usually just data: pick a type, set its effect, set its conditions.
+##
+## Types:
+## - summoning: units join the casting army (effect: unit, count, and optional counts by the kind of site the
+##   army stands on, e.g. Raise Levies).
+## - healing: every unit of the army back to full health.
+## - blessing: the player gains resources (effect: resources).
+## - forging: the army gets an item (effect: item).
+## - opening: a passage opens from the caster's tile to another world (effect: world, site).
 
-const SUMMON: String = "summon"
-const HEAL: String = "heal"
-const GAIN: String = "gain"
-const ITEM: String = "item"
-const OPEN_WAY: String = "open_way"
-const RAISE: String = "raise"
-const KINDS: PackedStringArray = ["summon", "heal", "gain", "item", "open_way", "raise"]
+const SUMMON: String = "summoning"
+const HEAL: String = "healing"
+const GAIN: String = "blessing"
+const ITEM: String = "forging"
+const OPEN_WAY: String = "opening"
+## In the order the ritual menu lists them.
+const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "opening"]
+## Older names of the types, still read.
+const OLD_NAMES: Dictionary[String, String] = {"summon": "summoning", "raise": "summoning", "heal": "healing",
+	"gain": "blessing", "item": "forging", "open_way": "opening"}
 
 var id: String = ""
 var name: String = ""
@@ -17,26 +33,28 @@ var faction: String = ""
 var cost: Dictionary[String, int] = {}
 ## Action points the casting army spends.
 var ap: int = 1
-## One of [constant KINDS].
+## One of [constant TYPES].
 var kind: String = ""
-## summon: what and how many.
+## summoning: what and how many.
 var unit: String = ""
 var count: int = 1
-## raise: how many of [member unit] each kind of site gives (site id -> count).
+## summoning: how many by the kind of site the army stands on (site id -> count); [member count] elsewhere.
 var counts: Dictionary[String, int] = {}
-## The casting army must stand on a site of one of these kinds that its player holds; empty for anywhere.
-var sites: PackedStringArray = PackedStringArray()
-## Every commander may cast it, not only casters.
-var any_commander: bool = false
-## gain: resources added.
+## blessing: resources added.
 var gain: Dictionary[String, int] = {}
-## item: the item given to the casting army.
+## forging: the item given to the casting army.
 var item: String = ""
 ## Raise of the Chaos level each time it is cast.
 var chaos: int = 0
-## open_way: the world a passage is opened to, and the site placed at both of its ends.
+## opening: the world a passage is opened to, and the site placed at both of its ends.
 var world: String = ""
 var site: String = ""
+
+## Conditions.
+## Every commander may cast it, not only casters.
+var any_commander: bool = false
+## The casting army must stand on a site of one of these kinds that its player holds; empty for anywhere.
+var sites: PackedStringArray = PackedStringArray()
 ## Hidden, and not castable, until the player learns this secret (data/secrets.json); "" for always known.
 var secret: String = ""
 ## Conditions the player must meet to cast it, besides paying its cost (see [RequirementDef]).
@@ -54,24 +72,38 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	def.ap = maxi(DictRead.get_int(data, "ap", 1), 0)
 	def.chaos = DictRead.get_int(data, "chaos")
 	var effect: Dictionary = DictRead.get_dict(data, "effect")
-	def.kind = DictRead.get_string(effect, "kind")
+	def.kind = DictRead.get_string(data, "type", DictRead.get_string(effect, "kind"))
+	def.kind = OLD_NAMES.get(def.kind, def.kind)
 	def.unit = DictRead.get_string(effect, "unit")
 	def.item = DictRead.get_string(effect, "item")
 	def.count = maxi(DictRead.get_int(effect, "count", 1), 1)
-	def.gain = _int_dict(DictRead.get_dict(effect, "resources"))
 	def.counts = _int_dict(DictRead.get_dict(effect, "counts"))
-	def.sites = DictRead.get_string_array(data, "sites")
-	def.any_commander = DictRead.get_bool(data, "any_commander", false)
+	def.gain = _int_dict(DictRead.get_dict(effect, "resources"))
 	def.world = DictRead.get_string(effect, "world")
 	def.site = DictRead.get_string(effect, "site")
-	def.secret = DictRead.get_string(data, "secret")
-	def.requires = RequirementDef.list_from(data, "requires", "ritual '%s'" % def.id, errors)
-	def.once = DictRead.get_bool(data, "once", false)
+	# Conditions live in their own block (older files had them at the top level).
+	var conditions: Dictionary = DictRead.get_dict(data, "conditions") if data.has("conditions") else data
+	def.any_commander = DictRead.get_string(conditions, "commander", "caster") == "any" \
+		or DictRead.get_bool(conditions, "any_commander", false)
+	def.sites = DictRead.get_string_array(conditions, "sites")
+	def.secret = DictRead.get_string(conditions, "secret")
+	def.requires = RequirementDef.list_from(conditions, "requires", "ritual '%s'" % def.id, errors)
+	def.once = DictRead.get_bool(conditions, "once", false)
 	if def.id.is_empty():
 		errors.append("ritual entry without an id")
-	if not KINDS.has(def.kind):
-		errors.append("ritual '%s': unknown effect kind '%s'" % [def.id, def.kind])
+	if not TYPES.has(def.kind):
+		errors.append("ritual '%s': unknown type '%s'" % [def.id, def.kind])
 	return def
+
+
+## How many units a summoning gives on a site of kind [param site_id] ("" off sites).
+func count_at(site_id: String) -> int:
+	return counts[site_id] if counts.has(site_id) else count
+
+
+## "Summoning", "Healing" ... for menus.
+static func type_name(type_id: String) -> String:
+	return type_id.capitalize()
 
 
 ## Whether a player of [param faction_id] may cast it.

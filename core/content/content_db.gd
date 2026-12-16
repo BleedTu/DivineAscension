@@ -416,12 +416,9 @@ func _check_references() -> void:
 			errors.append("ritual '%s' names unknown faction '%s'" % [ritual.id, ritual.faction])
 		if ritual.kind == RitualDef.ITEM and not items.has(ritual.item):
 			errors.append("ritual '%s' gives unknown item '%s'" % [ritual.id, ritual.item])
-		if ritual.kind == RitualDef.RAISE:
-			if not units.has(ritual.unit):
-				errors.append("ritual '%s' raises unknown unit '%s'" % [ritual.id, ritual.unit])
-			for site_id: String in ritual.counts:
-				if not sites.has(site_id):
-					errors.append("ritual '%s' counts levies for unknown site '%s'" % [ritual.id, site_id])
+		for site_id: String in ritual.counts:
+			if not sites.has(site_id):
+				errors.append("ritual '%s' counts units for unknown site '%s'" % [ritual.id, site_id])
 		for site_id: String in ritual.sites:
 			if not sites.has(site_id):
 				errors.append("ritual '%s' needs unknown site '%s'" % [ritual.id, site_id])

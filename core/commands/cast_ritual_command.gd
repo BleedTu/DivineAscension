@@ -34,10 +34,12 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused("You do not know that ritual.")
 	if ritual.once and owner.rituals_done.has(ritual.id):
 		return CommandResult.refused("That ritual can be cast only once.")
+	if army.leaderless():
+		return CommandResult.refused("These troops have no commander.")
 	var leader: UnitState = army.commander()
 	var leader_def: UnitDef = content.get_unit(leader.def_id) if leader != null else null
 	if leader_def == null or not (leader_def.caster or ritual.any_commander):
-		return CommandResult.refused("This army's commander cannot cast rituals.")
+		return CommandResult.refused("Only a caster can perform this ritual.")
 	if not ritual.sites.is_empty():
 		var site: SiteState = state.site_at(army.pos)
 		if site == null or site.owner != player or not ritual.sites.has(site.def_id):
@@ -71,18 +73,16 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	match ritual.kind:
 		RitualDef.SUMMON:
 			var unit: UnitDef = content.get_unit(ritual.unit)
-			for _i: int in ritual.count:
-				army.units.append(UnitState.create(state.new_id(), unit))
-			data["unit"] = ritual.unit
-			data["count"] = ritual.count
-		RitualDef.RAISE:
-			var raised: UnitDef = content.get_unit(ritual.unit)
 			var site: SiteState = state.site_at(army.pos)
-			var count: int = ritual.counts.get(site.def_id, ritual.count) if site != null else ritual.count
+			var count: int = ritual.count_at(site.def_id if site != null else "")
+			var summoned: Array[int] = []
 			for _i: int in count:
-				army.units.append(UnitState.create(state.new_id(), raised))
+				var fresh: UnitState = UnitState.create(state.new_id(), unit)
+				army.units.append(fresh)
+				summoned.append(fresh.id)
 			data["unit"] = ritual.unit
 			data["count"] = count
+			data["units"] = summoned
 		RitualDef.HEAL:
 			for unit_state: UnitState in army.units:
 				var def: UnitDef = content.get_unit(unit_state.def_id)

@@ -38,6 +38,8 @@ func validate(_content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused("Units can only change armies on the same tile.")
 	if giver.attack_target != null or taker.attack_target != null:
 		return CommandResult.refused("An army waiting to attack cannot swap units.")
+	if taker.leaderless():
+		return CommandResult.refused("Those troops have no commander to lead more.")
 	if unit_ids.is_empty():
 		return CommandResult.refused("No units chosen.")
 	for unit_id: int in unit_ids:
@@ -68,7 +70,13 @@ func apply(_content: ContentDB, state: GameState) -> Array[GameEvent]:
 		else:
 			kept_items.append(item)
 	giver.items = kept_items
-	taker.ap = mini(taker.ap, giver.ap)
+	# Troops that moved this month slow down the army that takes them (leaderless troops have not moved).
+	if not giver.leaderless():
+		taker.ap = mini(taker.ap, giver.ap)
+	if giver.units.is_empty():
+		# The last of the leaderless troops: their baggage goes along and the band is gone.
+		taker.items.append_array(giver.items)
+		state.remove_army(giver.id)
 	return [GameEvent.make(GameEvent.UNITS_TRANSFERRED, {"player": player, "from": from_army, "to": to_army,
 		"units": unit_ids.duplicate()})]
 

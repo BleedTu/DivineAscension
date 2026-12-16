@@ -21,7 +21,8 @@ var _message: Label
 var _message_time: float = 0.0
 var _recruit_panel: PanelContainer
 var _recruit_list: VBoxContainer
-var _ritual_panel: RitualPanel
+## The selected army's commander: buttons for its rituals, troops and stats (top right).
+var commander_panel: CommanderPanel
 var _item_panel: ItemPanel
 var _chronicle: Chronicle
 var _goals: GoalsPanel
@@ -89,6 +90,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_report.reopen()
 		KEY_G:
 			_goals.toggle()
+		KEY_Q:
+			_ask_commander(commander_panel.rituals_requested, commander_panel.has_rituals_now())
+		KEY_T:
+			_ask_commander(commander_panel.troops_requested, true)
+		KEY_I:
+			_ask_commander(commander_panel.stats_requested, commander_panel.has_leader_now())
 		KEY_F5:
 			_save()
 		KEY_F9:
@@ -96,6 +103,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_:
 			return
 	get_viewport().set_input_as_handled()
+
+
+## Passes a key press on to the commander panel's button, when the panel is shown and the button usable.
+func _ask_commander(request: Signal, usable: bool) -> void:
+	if commander_panel.visible and usable:
+		request.emit(commander_panel.army_id)
 
 
 func _build() -> void:
@@ -146,6 +159,12 @@ func _build() -> void:
 	army_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	army_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
 
+	commander_panel = CommanderPanel.new()
+	root.add_child(commander_panel)
+	commander_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	commander_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
+	commander_panel.offset_top = 48
+
 	_recruit_panel = PanelContainer.new()
 	root.add_child(_recruit_panel)
 	_recruit_list = VBoxContainer.new()
@@ -162,8 +181,6 @@ func _build() -> void:
 	root.add_child(side)
 	_item_panel = ItemPanel.new()
 	side.add_child(_item_panel)
-	_ritual_panel = RitualPanel.new()
-	side.add_child(_ritual_panel)
 	side.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	side.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	side.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
@@ -199,7 +216,7 @@ func _build() -> void:
 	var help: Label = _outlined_label(14)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	help.text = "Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect\nTab: next army   R: report   G: goals   L: chronicle   PgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom"
+	help.text = "Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect\nTab: next army   Q / T / I: rituals, troops, stats   R: report   G: goals   L: chronicle   PgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom"
 	root.add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 
@@ -354,7 +371,7 @@ func _on_events(events: Array[GameEvent]) -> void:
 			GameEvent.RITUAL_CAST:
 				if player_id == human:
 					var ritual: RitualDef = Game.content.get_ritual(DictRead.get_string(event.data, "ritual"))
-					_say("%s: %s" % [ritual.name, RitualPanel.describe(ritual)] if ritual != null else "Ritual cast.")
+					_say("%s: %s" % [ritual.name, RitualMenu.describe(ritual)] if ritual != null else "Ritual cast.")
 			GameEvent.SECRET_LEARNED:
 				if player_id == human:
 					var secret: SecretDef = Game.content.get_secret(DictRead.get_string(event.data, "secret"))
@@ -390,6 +407,13 @@ func _on_events(events: Array[GameEvent]) -> void:
 			GameEvent.GATE_CROSSED:
 				if DictRead.get_int(event.data, "owner") == human:
 					_say("Your army passes through the gate into %s." % MapView.world_name(DictRead.get_int(event.data, "to")))
+			GameEvent.ARMY_LEADERLESS:
+				if DictRead.get_int(event.data, "owner") == human:
+					var where: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+					var told: String = "A commander fell: %d troops wait leaderless at (%d, %d) for another commander." % [
+						DictRead.get_int(event.data, "count"), where.cell.x, where.cell.y]
+					_say(told)
+					_chronicle.add(told)
 			GameEvent.ARMY_DESTROYED:
 				if DictRead.get_int(event.data, "owner") == human:
 					_say("An army was lost (%s)." % DictRead.get_string(event.data, "reason"))
@@ -400,7 +424,8 @@ func _on_events(events: Array[GameEvent]) -> void:
 
 func _on_selection_changed(army_id: int) -> void:
 	_army_list.refresh()
-	_ritual_panel.show_for(army_id)
+	commander_panel.show_for(army_id)
+	_place_recruit_panel()
 	_item_panel.show_for(army_id)
 	var army: ArmyState = Game.core.state.get_army(army_id) if Game.core != null else null
 	if army == null:
@@ -418,7 +443,11 @@ func _on_selection_changed(army_id: int) -> void:
 	var faction: FactionDef = Game.content.get_faction(Game.core.state.players[army.owner].faction_id) if army.owner >= 0 else null
 	if faction != null:
 		lines.append(faction.name)
-	lines.append("Commander: %s" % (leader.name if leader != null else "?"))
+	if army.leaderless():
+		lines.append("No commander: these troops cannot move.")
+		lines.append("Another commander on this tile can take them in (T).")
+	else:
+		lines.append("Commander: %s" % (leader.name if leader != null else "?"))
 	lines.append("Movement: %d / %d   Strength: %d" % [army.ap, army.max_ap(Game.content), roundi(ConquestBot.army_power(Game.content, army))])
 	if army.attack_target != null:
 		lines.append("Attacks (%d, %d) when the month ends" % [army.attack_target.cell.x, army.attack_target.cell.y])
@@ -464,6 +493,13 @@ func _on_hover(cell: Vector2i) -> void:
 	_tile_info.text = "   |   ".join(parts)
 	_tile_info.reset_size()
 	_tile_info.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 54)
+
+
+## The recruit panel sits under the commander panel when both are shown.
+func _place_recruit_panel() -> void:
+	_recruit_panel.offset_top = 48.0
+	if commander_panel.visible:
+		_recruit_panel.offset_top += commander_panel.get_combined_minimum_size().y + 8.0
 
 
 func _refresh_recruit() -> void:

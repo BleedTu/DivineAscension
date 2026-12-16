@@ -66,10 +66,10 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	return [GameEvent.make(GameEvent.RECRUITED, {"player": player, "site": site_id, "unit": unit_id, "count": unit.recruit_count, "army": army.id})]
 
 
-## The player's first army on the site, or null.
+## The player's first army on the site led by a commander, or null.
 static func army_here(state: GameState, site: SiteState, player_id: int) -> ArmyState:
 	for army: ArmyState in state.armies_at(site.pos):
-		if army.owner == player_id:
+		if army.owner == player_id and not army.leaderless():
 			return army
 	return null
 

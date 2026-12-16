@@ -39,10 +39,27 @@ const HEAL_SCORE: float = 1000.0
 ## Plays [param player_id]'s turn (items, rituals, recruiting and moving) and ends it. Returns everything that
 ## happened. [param attack_players]: whether rival players' sites and armies count as targets, and whether it
 ## plays for the ways to win (off when taming a world alone, so the game is not won before it is tamed).
+## Commanders take in the player's leaderless troops standing on their tile.
+static func _gather_leaderless(core: GameCore, player_id: int) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	for band: ArmyState in core.state.armies_of(player_id, true):
+		if not band.leaderless():
+			continue
+		for army: ArmyState in core.state.armies_at(band.pos):
+			if army.owner == player_id and not army.leaderless() and army.attack_target == null:
+				var units: Array[int] = []
+				for unit: UnitState in band.units:
+					units.append(unit.id)
+				events.append_array(core.submit(TransferUnitsCommand.create(player_id, band.id, army.id, units)).events)
+				break
+	return events
+
+
 static func play_turn(core: GameCore, player_id: int, attack_players: bool = false) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	if core.state.is_over():
 		return events
+	events.append_array(_gather_leaderless(core, player_id))
 	events.append_array(_equip_items(core, player_id))
 	events.append_array(_cast_rituals(core, player_id, attack_players))
 	events.append_array(_equip_items(core, player_id))
@@ -121,6 +138,9 @@ static func _ritual_choice(core: GameCore, army: ArmyState, rituals: Array[Ritua
 	var best: String = ""
 	var best_score: float = 0.0
 	for ritual: RitualDef in rituals:
+		# (Roadmap) the AI does not raise levies or cast other site-bound rituals yet.
+		if not ritual.sites.is_empty():
+			continue
 		if not CastRitualCommand.create(army.owner, army.id, ritual.id).validate(core.content, core.state).ok:
 			continue
 		var score: float = 0.0

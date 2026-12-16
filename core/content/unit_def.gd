@@ -57,6 +57,8 @@ var cost: Dictionary[String, int] = {}
 ## Units in one recruited group.
 var recruit_count: int = 1
 var tags: PackedStringArray = PackedStringArray()
+## Lore shown in the unit's stats window; "" until written.
+var description: String = ""
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> UnitDef:
@@ -81,6 +83,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> UnitDef:
 	def.secret = DictRead.get_string(data, "secret")
 	def.recruit_count = DictRead.get_int(data, "recruit_count", 1)
 	def.tags = DictRead.get_string_array(data, "tags")
+	def.description = DictRead.get_string(data, "description")
 	var costs: Dictionary = DictRead.get_dict(data, "cost")
 	for key: Variant in costs.keys():
 		var resource_id: String = str(key)
@@ -133,6 +136,7 @@ func boosted(bonus: Dictionary[String, int]) -> UnitDef:
 	copy.hp = hp
 	copy.move = move
 	copy.weapons = weapons
+	copy.description = description
 	copy.cost = cost
 	copy.recruit_count = recruit_count
 	copy.tags = tags

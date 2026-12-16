@@ -74,6 +74,10 @@ var _muster: bool = false
 var _lit_army: int = -1
 ## Showing troops: your other armies, darkened (enemies are not).
 var _dim_armies: Array[int] = []
+## Just summoned units, which fade in from dark over [constant FRESH_SECONDS], and how long they have been.
+var _fresh: Array[int] = []
+var _fresh_time: float = 0.0
+const FRESH_SECONDS: float = 1.2
 
 
 func _ready() -> void:
@@ -158,8 +162,11 @@ func is_playing() -> bool:
 
 ## Shows troops: [param muster] is a [method Battle.muster] report's data. The units of [param lit_army] are lit.
 ## A battle queued meanwhile plays after this is closed.
-func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String, dim_armies: Array[int] = []) -> void:
+func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String, dim_armies: Array[int] = [],
+		fresh: Array[int] = []) -> void:
 	var refresh: bool = _muster and visible
+	_fresh = fresh.duplicate()
+	_fresh_time = 0.0
 	_battle = muster
 	_muster = true
 	_lit_army = lit_army
@@ -259,7 +266,8 @@ func _load_units() -> void:
 			"side": DictRead.get_int(unit_data, "side"), "hp": DictRead.get_int(unit_data, "hp"),
 			"max_hp": DictRead.get_int(unit_data, "max_hp", 1), "from": start, "to": start,
 			"face": 1 if DictRead.get_int(unit_data, "side") == Battle.ATTACKER else -1, "striking": false,
-			"dead": false, "routed": false, "fled": false, "army": DictRead.get_int(unit_data, "army")}
+			"dead": false, "routed": false, "fled": false, "army": DictRead.get_int(unit_data, "army"),
+			"id": DictRead.get_int(unit_data, "uid")}
 
 
 func _load_field(field: Dictionary, keep_view: bool = false) -> void:
@@ -307,6 +315,9 @@ func _process(delta: float) -> void:
 	if pan != Vector2.ZERO:
 		_origin += pan * KEY_PAN_SPEED * delta
 		_clamp_view()
+		queue_redraw()
+	if not _fresh.is_empty() and _fresh_time < FRESH_SECONDS:
+		_fresh_time += delta
 		queue_redraw()
 	if _phase == "done":
 		return
@@ -596,6 +607,12 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
 			draw_rect(card, Color(1, 0.85, 0.4, 0.9), false, 2.0)
 		elif _dim_armies.has(army_id):
 			draw_rect(card, Color(0, 0, 0, 0.5))
+		var unit_id: int = DictRead.get_int(unit, "id")
+		if _fresh.has(unit_id) and _fresh_time < FRESH_SECONDS:
+			# A summoned unit appears: a dark shape that brightens, with a fading glow around it.
+			var shown: float = clampf(_fresh_time / FRESH_SECONDS, 0.0, 1.0)
+			draw_rect(card, Color(0, 0, 0, 0.9 * (1.0 - shown)))
+			draw_rect(card.grow(2.0 + 4.0 * shown), Color(1.0, 0.9, 0.55, 0.8 * (1.0 - shown)), false, 2.0)
 
 
 func _side_name(owners: Array, side: int) -> String:

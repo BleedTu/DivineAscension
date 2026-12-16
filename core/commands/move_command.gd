@@ -32,6 +32,8 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused("That army is not yours.")
 	if army.attack_target != null:
 		return CommandResult.refused("That army is waiting to attack at the end of the month.")
+	if army.leaderless():
+		return CommandResult.refused("These troops have no commander to lead them.")
 	if target.world < 0 or target.world >= state.worlds.size():
 		return CommandResult.refused("No such world.")
 	var map: WorldMap = state.worlds[target.world]
