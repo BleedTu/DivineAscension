@@ -34,6 +34,9 @@ var groups: Dictionary[String, GroupDef] = {}
 var battle_objects: Dictionary[String, BattleObjectDef] = {}
 var battle_layouts: Dictionary[String, BattleLayoutDef] = {}
 var rituals: Dictionary[String, RitualDef] = {}
+## Mercenary offers by id, and their ids in file order.
+var mercenaries: Dictionary[String, MercenaryDef] = {}
+var mercenary_order: PackedStringArray = PackedStringArray()
 ## Ritual ids in file order: the order they are listed and tried in.
 var ritual_order: PackedStringArray = PackedStringArray()
 var items: Dictionary[String, ItemDef] = {}
@@ -118,6 +121,10 @@ static func load_from_dir(dir: String = DEFAULT_DIR) -> ContentDB:
 		var ritual: RitualDef = RitualDef.from_dict(entry, db.errors)
 		db._add(db.rituals, ritual.id, ritual, "ritual")
 		db.ritual_order.append(ritual.id)
+	for entry: Dictionary in db._read_list(dir, "mercenaries.json", "offers"):
+		var offer: MercenaryDef = MercenaryDef.from_dict(entry, db.errors)
+		db._add(db.mercenaries, offer.id, offer, "mercenary offer")
+		db.mercenary_order.append(offer.id)
 	for entry: Dictionary in db._read_list(dir, "items.json", "items"):
 		var item: ItemDef = ItemDef.from_dict(entry, db.errors)
 		db._add(db.items, item.id, item, "item")
@@ -255,6 +262,21 @@ func get_ritual(id: String) -> RitualDef:
 	return rituals[id]
 
 
+func get_mercenary(id: String) -> MercenaryDef:
+	if not mercenaries.has(id):
+		return null
+	return mercenaries[id]
+
+
+## The mercenary offers a player of [param faction_id] may get, in file order.
+func mercenaries_for(faction_id: String) -> Array[MercenaryDef]:
+	var found: Array[MercenaryDef] = []
+	for offer_id: String in mercenary_order:
+		if mercenaries.has(offer_id) and mercenaries[offer_id].faction == faction_id:
+			found.append(mercenaries[offer_id])
+	return found
+
+
 ## The rituals a player of [param faction_id] may cast, in file order.
 func rituals_for(faction_id: String) -> Array[RitualDef]:
 	var found: Array[RitualDef] = []
@@ -384,11 +406,25 @@ func _check_references() -> void:
 		for scatter: BattleLayoutDef.Scatter in terrain_def.battle:
 			if not battle_objects.has(scatter.object):
 				errors.append("terrain '%s' names unknown battle object '%s'" % [terrain_def.id, scatter.object])
+	for offer: MercenaryDef in mercenaries.values():
+		if not factions.has(offer.faction):
+			errors.append("mercenary offer '%s' names unknown faction '%s'" % [offer.id, offer.faction])
+		if not units.has(offer.unit):
+			errors.append("mercenary offer '%s' names unknown unit '%s'" % [offer.id, offer.unit])
 	for ritual: RitualDef in rituals.values():
 		if not ritual.faction.is_empty() and not factions.has(ritual.faction):
 			errors.append("ritual '%s' names unknown faction '%s'" % [ritual.id, ritual.faction])
 		if ritual.kind == RitualDef.ITEM and not items.has(ritual.item):
 			errors.append("ritual '%s' gives unknown item '%s'" % [ritual.id, ritual.item])
+		if ritual.kind == RitualDef.RAISE:
+			if not units.has(ritual.unit):
+				errors.append("ritual '%s' raises unknown unit '%s'" % [ritual.id, ritual.unit])
+			for site_id: String in ritual.counts:
+				if not sites.has(site_id):
+					errors.append("ritual '%s' counts levies for unknown site '%s'" % [ritual.id, site_id])
+		for site_id: String in ritual.sites:
+			if not sites.has(site_id):
+				errors.append("ritual '%s' needs unknown site '%s'" % [ritual.id, site_id])
 		if ritual.kind == RitualDef.SUMMON and not units.has(ritual.unit):
 			errors.append("ritual '%s' summons unknown unit '%s'" % [ritual.id, ritual.unit])
 		if ritual.kind == RitualDef.OPEN_WAY:

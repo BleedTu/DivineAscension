@@ -22,10 +22,14 @@ const LAIR_GREW: String = "lair_grew"
 const ARMY_DESTROYED: String = "army_destroyed"
 const INCOME: String = "income"
 const RECRUITED: String = "recruited"
+## Mercenaries turned up for a player at the start of the month: player, offers (data/mercenaries.json ids).
+const MERCENARIES_OFFERED: String = "mercenaries_offered"
+## A player hired mercenaries: player, offer, site, unit, count, army.
+const MERCENARY_HIRED: String = "mercenary_hired"
 const WORLD_TAMED: String = "world_tamed"
 ## An army stepped through a gate: army, owner, from (world index), to (world index).
 const GATE_CROSSED: String = "gate_crossed"
-## A ritual was cast: player, army, ritual, and for summons unit and count.
+## A ritual was cast: player, army, ritual, and for summons and raised levies unit and count.
 const RITUAL_CAST: String = "ritual_cast"
 ## A player learned a secret (data/secrets.json) by beating the unit that held it: player, secret, unit.
 const SECRET_LEARNED: String = "secret_learned"

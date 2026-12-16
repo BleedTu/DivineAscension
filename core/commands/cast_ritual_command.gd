@@ -1,6 +1,7 @@
 class_name CastRitualCommand
 extends Command
-## Casts a ritual (data/rituals.json) with an army whose commander is a caster. The player pays its cost and
+## Casts a ritual (data/rituals.json) with an army whose commander is a caster (some rituals, like raising
+## levies, any commander can cast, and some only on certain sites the player holds). The player pays its cost and
 ## the army spends its action points. Summons join the casting army. Some rituals are hidden until a secret is
 ## learned, need conditions met ([RequirementDef]) or can be cast only once. Opening the way places a passage
 ## from the caster's tile (or the nearest free tile) to another world ([Passages]).
@@ -35,8 +36,12 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused("That ritual can be cast only once.")
 	var leader: UnitState = army.commander()
 	var leader_def: UnitDef = content.get_unit(leader.def_id) if leader != null else null
-	if leader_def == null or not leader_def.caster:
+	if leader_def == null or not (leader_def.caster or ritual.any_commander):
 		return CommandResult.refused("This army's commander cannot cast rituals.")
+	if not ritual.sites.is_empty():
+		var site: SiteState = state.site_at(army.pos)
+		if site == null or site.owner != player or not ritual.sites.has(site.def_id):
+			return CommandResult.refused("The army must stand on a %s of yours." % _site_names(content, ritual.sites))
 	if army.ap < ritual.ap:
 		return CommandResult.refused("The army needs %d movement points to cast that." % ritual.ap)
 	if not Economy.can_afford(owner, ritual.cost):
@@ -70,6 +75,14 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 				army.units.append(UnitState.create(state.new_id(), unit))
 			data["unit"] = ritual.unit
 			data["count"] = ritual.count
+		RitualDef.RAISE:
+			var raised: UnitDef = content.get_unit(ritual.unit)
+			var site: SiteState = state.site_at(army.pos)
+			var count: int = ritual.counts.get(site.def_id, ritual.count) if site != null else ritual.count
+			for _i: int in count:
+				army.units.append(UnitState.create(state.new_id(), raised))
+			data["unit"] = ritual.unit
+			data["count"] = count
 		RitualDef.HEAL:
 			for unit_state: UnitState in army.units:
 				var def: UnitDef = content.get_unit(unit_state.def_id)
@@ -89,6 +102,17 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	WorldEvents.add_chaos(content, state, ritual.chaos)
 	events.push_front(GameEvent.make(GameEvent.RITUAL_CAST, data))
 	return events
+
+
+## "village, town or farm".
+static func _site_names(content: ContentDB, site_ids: PackedStringArray) -> String:
+	var names: PackedStringArray = PackedStringArray()
+	for site_id: String in site_ids:
+		var def: SiteDef = content.get_site(site_id)
+		names.append((def.name if def != null else site_id).to_lower())
+	if names.size() == 1:
+		return names[0]
+	return "%s or %s" % [", ".join(names.slice(0, names.size() - 1)), names[names.size() - 1]]
 
 
 func _fields() -> Dictionary:

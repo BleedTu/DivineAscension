@@ -93,6 +93,12 @@ Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds on
 - **Turns stay in order:** players still move one after another, so a player who moves later in the month sees the earlier players' attack orders and can reinforce.
 - **Not yet (roadmap):** allies. Once there is diplomacy, an ally may join its friend's side in a battle instead of fighting the winner.
 
+## Levies and mercenaries (Phase 5)
+
+- **Raise Levies** is a ritual every commander can cast (not only casters): 15 gold and the army's whole month of movement (3), standing on a town, village, hamlet or farm you hold. It raises Levies (peasants with pitchforks) into the army: 10 at a town, 6 at a village, 4 at a hamlet or farm. Levies cannot be recruited any other way. Hamlets and farms are new small sites on the Mortal Realm, guarded by a few armed peasants.
+- **Mercenaries** (`data/mercenaries.json`): at the start of each month every human player's offers are rolled from their faction's list, each with its own chance. An offer turns up at most once a month and can be hired once; whatever is not hired is gone when the month ends. They are listed under the recruits when you select a citadel of yours, and the month's report names them. Hired troops join your army on that citadel; hiring uses no recruitment slot. The rolls have their own dice, so they never change the rest of the game.
+- **Offers for now:** the Dawn Covenant can get Silver Knights, which come only as mercenaries: 1 for 50 gold (20 %), 2 for 90 (10 %), 5 for 200 (4 %); and discounted companies: 15 spearmen for 80 gold and 8 iron (15 %), 12 archers for 90 gold (12 %). The Dusk Conclave can get 15 shades for 90 gold (15 %) or 12 slingers for 70 gold (12 %). The AI gets no offers yet and does not raise levies.
+
 ## How the game is won (Phase 5)
 
 - **Conquest:** be the last player left (above).
@@ -121,7 +127,8 @@ Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds on
 - **A site:** add it to `data/sites.json`, then list it in a world's `sites` in `data/worlds.json` with a count and allowed terrain.
 - **A world:** add it to `worlds` in `data/worlds.json` with its generator bands, sites and `rules`, then join it to an existing world with an entry in `gates` (site, the two worlds, count, guards).
 - **Battlefield obstacles and site layouts:** add objects and layouts to `data/battlefield.json`. A terrain lists its obstacles in its `battle` entry (`data/terrain.json`); a site names its layout with `battle_layout` (`data/sites.json`).
-- **A ritual:** add it to `data/rituals.json` with its faction (empty for everyone), cost, movement (`ap`), `chaos` it adds, and kind: `summon` (`unit`, `count`), `heal`, `gain` (`resources`), `item` (`item`) or `open_way` (`world`, `site`). Optional: `secret` (hidden until learned), `requires` (conditions), `once`.
+- **A ritual:** add it to `data/rituals.json` with its faction (empty for everyone), cost, movement (`ap`), `chaos` it adds, and kind: `summon` (`unit`, `count`), `heal`, `gain` (`resources`), `item` (`item`), `open_way` (`world`, `site`) or `raise` (`unit`, `counts` by site kind). Optional: `secret` (hidden until learned), `requires` (conditions), `once`, `sites` (must be cast on one of these sites the player holds), `any_commander` (not only casters).
+- **A mercenary offer:** add it to `data/mercenaries.json` with the faction it is for, the unit, how many, the price and its chance each month. A unit that no faction recruits can still be offered (the Silver Knight).
 - **A way to win:** add it to `data/victory.json` with `months` and `requires`; give it a `faction` to make it that faction's own.
 - **A secret:** add it to `data/secrets.json` (name, the text told on learning it) and give it to a unit with `"secret"` in `data/units.json`: the player whose army beats that unit learns it.
 - **An item:** add it to `items` in `data/items.json` (slot, `bonus` stats, `army_move`, `income`, `unique`), then put it in a loot table (`loot_tables`) or a ritual. A site gives loot with `loot` and `loot_chance` in `data/sites.json`.

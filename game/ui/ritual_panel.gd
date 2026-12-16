@@ -22,17 +22,22 @@ func show_for(army_id: int) -> void:
 	var army: ArmyState = state.get_army(army_id) if state != null else null
 	var leader: UnitState = army.commander() if army != null else null
 	var leader_def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
-	if army == null or army.owner != state.current().id or leader_def == null or not leader_def.caster or state.is_over():
+	if army == null or army.owner != state.current().id or leader_def == null or state.is_over():
+		visible = false
+		return
+	var player: PlayerState = state.players[army.owner]
+	var rituals: Array[RitualDef] = []
+	for ritual: RitualDef in Game.content.rituals_for(player.faction_id):
+		if ritual.known_by(player) and (leader_def.caster or ritual.any_commander):
+			rituals.append(ritual)
+	if rituals.is_empty():
 		visible = false
 		return
 	visible = true
 	var title: Label = Label.new()
 	title.text = "Rituals of the %s" % leader_def.name
 	_list.add_child(title)
-	var player: PlayerState = state.players[army.owner]
-	for ritual: RitualDef in Game.content.rituals_for(player.faction_id):
-		if not ritual.known_by(player):
-			continue
+	for ritual: RitualDef in rituals:
 		var command: CastRitualCommand = CastRitualCommand.create(player.id, army.id, ritual.id)
 		var check: CommandResult = command.validate(Game.content, state)
 		var button: Button = Button.new()
@@ -51,6 +56,13 @@ static func describe(ritual: RitualDef) -> String:
 		RitualDef.SUMMON:
 			var unit: UnitDef = Game.content.get_unit(ritual.unit)
 			return "Summons %d x %s into this army." % [ritual.count, unit.name if unit != null else ritual.unit]
+		RitualDef.RAISE:
+			var levy: UnitDef = Game.content.get_unit(ritual.unit)
+			var parts: PackedStringArray = PackedStringArray()
+			for site_id: String in ritual.counts:
+				var site: SiteDef = Game.content.get_site(site_id)
+				parts.append("%d at a %s" % [ritual.counts[site_id], (site.name if site != null else site_id).to_lower()])
+			return "Raises %s into this army: %s." % [levy.name if levy != null else ritual.unit, ", ".join(parts)]
 		RitualDef.HEAL:
 			return "Heals every unit in this army to full health."
 		RitualDef.GAIN:

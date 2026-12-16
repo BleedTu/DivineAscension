@@ -1,7 +1,7 @@
 {
 	"_comment": "Random events. Each month, every player still in the game rolls for one event (chance in data/rules.json, rising with the Chaos level); it is picked by weight among the events possible at the current Chaos level (min_chaos..max_chaos) that have a target. target: player (the player), army (one of their armies), site (one of their sites; site_types limits which; citadels never revolt), wild (an empty tile near one of their sites). Effects: resources (amount; losses never go below 0), damage (percent of every unit's max hp; nobody drops below 1 hp), heal, units (unit, count join the army), item (a roll on loot table table, given to the army), chaos (chaos: change of the Chaos level), revolt (the site falls to the independent group group, unless one of the owner's armies stands on it), spawn (the independent group group appears on the wild tile). text may name {player}, {site}, {army}, {item}, {resources}. Names and texts are placeholders for the creative lead's events.",
 	"events": [
-		{ "id": "bountiful_harvest", "name": "Bountiful harvest", "weight": 10, "max_chaos": 40, "target": "site", "site_types": ["village", "town"],
+		{ "id": "bountiful_harvest", "name": "Bountiful harvest", "weight": 10, "max_chaos": 40, "target": "site", "site_types": ["village", "town", "hamlet", "farm"],
 		  "text": "A bountiful harvest at your {site} brings {resources}.",
 		  "effects": [ { "kind": "resources", "amount": { "gold": 40 } } ] },
 		{ "id": "rich_vein", "name": "A rich vein", "weight": 8, "target": "site", "site_types": ["mine", "deep_hall"],

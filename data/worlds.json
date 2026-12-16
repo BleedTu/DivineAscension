@@ -27,6 +27,8 @@
 				"sites": [
 					{ "site": "village", "count": 12, "terrain": ["plains", "forest", "hills"] },
 					{ "site": "town", "count": 3, "terrain": ["plains"] },
+					{ "site": "hamlet", "count": 3, "terrain": ["plains", "forest", "hills"] },
+					{ "site": "farm", "count": 3, "terrain": ["plains"] },
 					{ "site": "mine", "count": 4, "terrain": ["hills", "mountains"] },
 					{ "site": "lair", "count": 4, "terrain": ["forest", "swamp", "hills", "mountains"] },
 					{ "site": "shrine", "count": 4, "terrain": ["plains", "hills", "forest"] },

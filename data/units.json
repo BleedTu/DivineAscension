@@ -20,6 +20,12 @@
 		  "hp": 30, "attack": 12, "defense": 10, "strength": 4, "armor": 3, "morale": 99, "magic_resistance": 10, "move": 3,
 		  "weapons": [ { "name": "Ray of Light", "damage": [4, 9], "ranged": true, "range": 8 }, { "name": "Halo Strike", "damage": [2, 6] } ],
 		  "tags": ["celestial", "summoned"] },
+		{ "id": "silver_knight", "name": "Silver Knight", "symbol": "K", "rank": "front",
+		  "hp": 18, "attack": 13, "defense": 13, "strength": 4, "armor": 5, "morale": 14, "magic_resistance": 6, "move": 3,
+		  "weapons": [ { "name": "Greatsword", "damage": [3, 8] } ], "tags": ["human", "mercenary"] },
+		{ "id": "levy", "name": "Levy", "symbol": "y", "rank": "front",
+		  "hp": 6, "attack": 7, "defense": 6, "strength": 1, "armor": 0, "morale": 5, "magic_resistance": 4, "move": 3,
+		  "weapons": [ { "name": "Pitchfork", "damage": [1, 3] } ], "tags": ["human", "levy"] },
 
 		{ "id": "dusk_seer", "name": "Dusk Seer (placeholder)", "commander": true, "caster": true, "symbol": "S", "rank": "back",
 		  "hp": 14, "attack": 12, "defense": 11, "strength": 1, "armor": 2, "morale": 12, "magic_resistance": 10, "move": 3,

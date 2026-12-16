@@ -337,6 +337,20 @@ func _on_events(events: Array[GameEvent]) -> void:
 					if DictRead.get_string(event.data, "source") != "event":
 						_say(found)
 					_chronicle.add(found)
+			GameEvent.MERCENARIES_OFFERED:
+				if player_id == human:
+					var offers: PackedStringArray = PackedStringArray()
+					for offer_id: String in DictRead.get_string_array(event.data, "offers"):
+						var offer: MercenaryDef = Game.content.get_mercenary(offer_id)
+						if offer != null:
+							offers.append(Mercenaries.describe(Game.content, offer))
+					_say("Mercenaries offer their swords (hire them at a citadel): %s." % "; ".join(offers))
+			GameEvent.MERCENARY_HIRED:
+				if player_id == human:
+					var hired: UnitDef = Game.content.get_unit(DictRead.get_string(event.data, "unit"))
+					var told: String = "Hired %d x %s." % [DictRead.get_int(event.data, "count"), hired.name if hired != null else "mercenaries"]
+					_say(told)
+					_chronicle.add(told)
 			GameEvent.RITUAL_CAST:
 				if player_id == human:
 					var ritual: RitualDef = Game.content.get_ritual(DictRead.get_string(event.data, "ritual"))
@@ -482,6 +496,29 @@ func _refresh_recruit() -> void:
 		var site_id: int = site.id
 		var player_id: int = player.id
 		button.pressed.connect(func() -> void: Game.submit(RecruitCommand.create(player_id, site_id, unit_id)))
+		_recruit_list.add_child(button)
+	_list_mercenaries(player, site)
+
+
+## This month's mercenary offers under the recruits: hired at this site, into the army here.
+func _list_mercenaries(player: PlayerState, site: SiteState) -> void:
+	var heading: Label = Label.new()
+	heading.text = "Mercenaries this month" if not player.offers.is_empty() else "No mercenaries this month"
+	heading.add_theme_color_override("font_color", Color(0.85, 0.8, 0.65))
+	_recruit_list.add_child(heading)
+	for offer_id: String in player.offers:
+		var offer: MercenaryDef = Game.content.get_mercenary(offer_id)
+		if offer == null:
+			continue
+		var command: HireMercenaryCommand = HireMercenaryCommand.create(player.id, offer_id, site.id)
+		var check: CommandResult = command.validate(Game.content, Game.core.state)
+		var button: Button = Button.new()
+		button.focus_mode = Control.FOCUS_NONE
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.text = "Hire %s" % Mercenaries.describe(Game.content, offer)
+		button.disabled = not check.ok
+		button.tooltip_text = "Joins the army on this site. Gone once hired, or when the month ends." if check.ok else check.reason
+		button.pressed.connect(func() -> void: Game.submit(command))
 		_recruit_list.add_child(button)
 
 

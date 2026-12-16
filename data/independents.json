@@ -3,6 +3,8 @@
 	"groups": [
 		{ "id": "village_militia", "name": "Village militia",
 		  "units": [ { "unit": "militia", "count": [3, 6] } ] },
+		{ "id": "hamlet_folk", "name": "Armed peasants",
+		  "units": [ { "unit": "militia", "count": [2, 4] } ] },
 		{ "id": "town_guard", "name": "Town guard",
 		  "units": [ { "unit": "militia", "count": [5, 8] }, { "unit": "guard_archer", "count": [2, 4] } ] },
 		{ "id": "mine_bandits", "name": "Bandits",

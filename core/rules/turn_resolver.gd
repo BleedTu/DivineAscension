@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## Responsible for: passing the turn on and running the end-of-month steps in a fixed order: the battles
 ## ordered this month ([method ConquestRules.resolve_attacks]), income, healing,
-## lair growth, Chaos and random events, months counted toward the ways to win, then fresh action points. Every step covers ALL worlds, including ones no player is looking at,
+## lair growth, Chaos and random events, months counted toward the ways to win, then fresh action points and the
+## new month's mercenary offers. Every step covers ALL worlds, including ones no player is looking at,
 ## and applies each world's own rules there ([WorldRules]).
 
 
@@ -34,5 +35,6 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	for army_id: int in state.army_ids_sorted():
 		var army: ArmyState = state.armies[army_id]
 		army.ap = army.max_ap(content)
+	events.append_array(Mercenaries.roll_offers(content, state))
 	events.append(GameEvent.make(GameEvent.MONTH_STARTED, {"turn": state.turn}))
 	return events

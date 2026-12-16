@@ -16,12 +16,14 @@ var secrets: PackedStringArray = PackedStringArray()
 var rituals_done: PackedStringArray = PackedStringArray()
 ## Months in a row each way to win (data/victory.json id) has been met at the month's end; missing = 0.
 var goal_months: Dictionary[String, int] = {}
+## Mercenary offers (data/mercenaries.json ids) open to them this month.
+var offers: PackedStringArray = PackedStringArray()
 
 
 func to_dict() -> Dictionary:
 	return {"id": id, "name": name, "faction": faction_id, "ai": is_ai, "resources": resources.duplicate(),
 		"eliminated": eliminated, "secrets": secrets.duplicate(), "rituals_done": rituals_done.duplicate(),
-		"goal_months": goal_months.duplicate()}
+		"goal_months": goal_months.duplicate(), "offers": offers.duplicate()}
 
 
 static func from_dict(data: Dictionary) -> PlayerState:
@@ -33,6 +35,7 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	player.eliminated = DictRead.get_bool(data, "eliminated", false)
 	player.secrets = DictRead.get_string_array(data, "secrets")
 	player.rituals_done = DictRead.get_string_array(data, "rituals_done")
+	player.offers = DictRead.get_string_array(data, "offers")
 	var goals: Dictionary = DictRead.get_dict(data, "goal_months")
 	for key: Variant in goals.keys():
 		player.goal_months[str(key)] = DictRead.get_int(goals, str(key))

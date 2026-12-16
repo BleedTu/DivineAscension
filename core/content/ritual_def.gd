@@ -7,7 +7,8 @@ const HEAL: String = "heal"
 const GAIN: String = "gain"
 const ITEM: String = "item"
 const OPEN_WAY: String = "open_way"
-const KINDS: PackedStringArray = ["summon", "heal", "gain", "item", "open_way"]
+const RAISE: String = "raise"
+const KINDS: PackedStringArray = ["summon", "heal", "gain", "item", "open_way", "raise"]
 
 var id: String = ""
 var name: String = ""
@@ -21,6 +22,12 @@ var kind: String = ""
 ## summon: what and how many.
 var unit: String = ""
 var count: int = 1
+## raise: how many of [member unit] each kind of site gives (site id -> count).
+var counts: Dictionary[String, int] = {}
+## The casting army must stand on a site of one of these kinds that its player holds; empty for anywhere.
+var sites: PackedStringArray = PackedStringArray()
+## Every commander may cast it, not only casters.
+var any_commander: bool = false
 ## gain: resources added.
 var gain: Dictionary[String, int] = {}
 ## item: the item given to the casting army.
@@ -52,6 +59,9 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	def.item = DictRead.get_string(effect, "item")
 	def.count = maxi(DictRead.get_int(effect, "count", 1), 1)
 	def.gain = _int_dict(DictRead.get_dict(effect, "resources"))
+	def.counts = _int_dict(DictRead.get_dict(effect, "counts"))
+	def.sites = DictRead.get_string_array(data, "sites")
+	def.any_commander = DictRead.get_bool(data, "any_commander", false)
 	def.world = DictRead.get_string(effect, "world")
 	def.site = DictRead.get_string(effect, "site")
 	def.secret = DictRead.get_string(data, "secret")
