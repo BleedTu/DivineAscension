@@ -157,7 +157,8 @@ func _art(content: ContentDB, lines: PackedStringArray) -> void:
 			found += 1
 			if size.x != size.y:
 				problems.append("%s.png is %dx%d, not square" % [id, size.x, size.y])
-			elif not allowed.has(int(size.x)):
+			elif not allowed.has(int(size.x)) and not (kind == "terrain" and int(size.x) % PlaceholderArt.TERRAIN_SHEET == 0
+					and allowed.has(floori(size.x / PlaceholderArt.TERRAIN_SHEET))):
 				problems.append("%s.png is %dx%d" % [id, size.x, size.y])
 		var poses: int = 0
 		var dir: DirAccess = DirAccess.open("res://assets/" + kind)
