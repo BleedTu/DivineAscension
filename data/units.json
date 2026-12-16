@@ -1,15 +1,15 @@
 {
-	"_comment": "Units and commanders. All entries are placeholders until the creative lead's beings replace them. move = action points per month. rank = front, mid or back: where the unit deploys on the battlefield. battle_move = squares moved per battle round (default 1). attack/defense = combat skill. weapons: ids from data/weapons.json, or {\"id\": ..., changes} for this unit only, or a whole weapon written in; in melee every melee weapon strikes. resist: damage taken by type, in percent less (100 = immune; negative = a weakness, -100 doubles it). cost and recruit_count = price of one recruited group (units without a cost are only summoned by rituals). caster = this commander can cast rituals (data/rituals.json). size = squares a side the unit covers on the battlefield: 1 (default), 2 for a large being (2x2) or 3 for a huge one (3x3); large beings are drawn at their art's full size in battle (a 128x128 sprite) and token-sized on the world map. draw_size = percent to grow or shrink the world map token (default 100). secret = a secret (data/secrets.json) learned by the player whose army beats this unit in battle. description = lore shown in the unit's stats window. symbol = letter on the placeholder token until assets/units/<id>.png exists.",
+	"_comment": "Units and commanders. All entries are placeholders until the creative lead's beings replace them. move = action points per month. rank = front, mid or back: where the unit deploys on the battlefield. battle_move = squares moved per battle round (default 1). attack/defense = combat skill. weapons: ids from data/weapons.json, or {\"id\": ..., changes} for this unit only, or a whole weapon written in; in melee every melee weapon strikes. resist: damage taken by type, in percent less (100 = immune; negative = a weakness, -100 doubles it). cost and recruit_count = price of one recruited group (units without a cost are only summoned by rituals). caster = this commander can cast rituals (data/rituals.json). spells = battle spells it knows (data/spells.json); spell_slots = how many of them it carries into battle (default: all); the player chooses which in its stats window, otherwise the first ones are used. size = squares a side the unit covers on the battlefield: 1 (default), 2 for a large being (2x2) or 3 for a huge one (3x3); large beings are drawn at their art's full size in battle (a 128x128 sprite) and token-sized on the world map. draw_size = percent to grow or shrink the world map token (default 100). secret = a secret (data/secrets.json) learned by the player whose army beats this unit in battle. description = lore shown in the unit's stats window. symbol = letter on the placeholder token until assets/units/<id>.png exists.",
 	"units": [
 		{ "id": "debug_hero", "name": "Debug Hero", "commander": true, "caster": true, "immortal": true, "debug": true,
 		  "symbol": "!", "rank": "front", "hp": 999, "attack": 99, "defense": 99, "strength": 0, "armor": 99, "morale": 99,
 		  "magic_resistance": 99, "move": 999, "battle_move": 6,
-		  "weapons": ["debug_blade"],
+		  "spells": ["sunlance", "mend", "blessing", "aegis", "searing_dawn", "shadow_grasp", "withering_curse", "night_terror", "dark_slumber", "shroud", "fireball", "lightning_bolt", "frost_breath", "haste"], "spell_slots": 6, "weapons": ["debug_blade"],
 		  "cost": {}, "recruit_count": 1,
 		  "description": "A testing tool, not part of the game: cannot die, deals 1000 damage, walks as far as it likes and can step into any world with Planar Step. Recruited for free at any citadel while data/rules.json debug_units is on." },
 		{ "id": "dawn_herald", "name": "Dawn Herald (placeholder)", "commander": true, "caster": true, "symbol": "H", "rank": "front",
 		  "hp": 16, "attack": 12, "defense": 12, "strength": 3, "armor": 3, "morale": 12, "magic_resistance": 6, "move": 3,
-		  "weapons": ["blessed_blade"],
+		  "spells": ["sunlance", "mend", "blessing", "aegis", "searing_dawn"], "spell_slots": 2, "weapons": ["blessed_blade"],
 		  "cost": { "gold": 60 }, "recruit_count": 1, "tags": ["human"] },
 		{ "id": "dawn_spearman", "name": "Dawn Spearman (placeholder)", "symbol": "s", "rank": "front",
 		  "hp": 9, "attack": 10, "defense": 10, "strength": 2, "armor": 2, "morale": 8, "magic_resistance": 4, "move": 3,
@@ -35,7 +35,7 @@
 
 		{ "id": "dusk_seer", "name": "Dusk Seer (placeholder)", "commander": true, "caster": true, "symbol": "S", "rank": "back",
 		  "hp": 14, "attack": 12, "defense": 11, "strength": 1, "armor": 2, "morale": 12, "magic_resistance": 10, "move": 3,
-		  "weapons": ["shadow_bolt", "staff"],
+		  "spells": ["shadow_grasp", "withering_curse", "night_terror", "dark_slumber", "shroud"], "spell_slots": 2, "weapons": ["shadow_bolt", "staff"],
 		  "cost": { "gold": 60 }, "recruit_count": 1, "tags": ["human", "mage"] },
 		{ "id": "dusk_shade", "name": "Dusk Shade (placeholder)", "symbol": "d", "rank": "front",
 		  "hp": 9, "attack": 11, "defense": 11, "strength": 2, "armor": 1, "morale": 99, "magic_resistance": 7, "move": 4, "battle_move": 2,

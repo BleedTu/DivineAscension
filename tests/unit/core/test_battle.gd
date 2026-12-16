@@ -34,7 +34,8 @@ func test_a_much_stronger_side_wins() -> void:
 func test_a_much_weaker_attacker_loses() -> void:
 	var losses: int = 0
 	for game_seed: int in 20:
-		if _fight(game_seed, {"dawn_herald": 1}, {"wolf": 8, "brute": 1}).winner == Battle.DEFENDER:
+		# A lone caster commander strikes from afar with its spells, so it faces a pack.
+		if _fight(game_seed, {"dawn_herald": 1}, {"wolf": 10, "brute": 1}).winner == Battle.DEFENDER:
 			losses += 1
 	assert_gte(losses, 19, "the weak attacker lost %d of 20" % losses)
 

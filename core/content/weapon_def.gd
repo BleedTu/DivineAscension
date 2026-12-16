@@ -62,6 +62,8 @@ var drain: bool = false
 var area: String = SINGLE
 var area_size: int = 0
 var effects: Array[OnHit] = []
+## A spell's strike ([SpellDef]): never misses, cover does not help, no less damage at long range.
+var magic: bool = false
 
 
 ## Reads a weapon. [param base] (another weapon) gives the values [param data] leaves out, for a unit that
@@ -135,6 +137,7 @@ func copy() -> WeaponDef:
 	twin.area = area
 	twin.area_size = area_size
 	twin.effects = effects.duplicate()
+	twin.magic = magic
 	return twin
 
 

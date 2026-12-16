@@ -49,6 +49,10 @@ var move: int = 3
 var weapons: Array[WeaponDef] = []
 ## Resistance to each damage type in percent (missing = 0; 100 = immune; -100 = takes double).
 var resist: Dictionary[String, int] = {}
+## Battle spells it knows (data/spells.json), in order.
+var spells: Array[SpellDef] = []
+## How many known spells it can carry into battle; the player chooses which ([member UnitState.spells]).
+var spell_slots: int = 0
 ## Price of one recruited group, by resource id.
 var cost: Dictionary[String, int] = {}
 ## Units in one recruited group.
@@ -59,7 +63,8 @@ var description: String = ""
 
 
 ## Reads a unit. Weapons named by id (or by {"id": ..., changes}) are taken from [param weapon_list].
-static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: Dictionary[String, WeaponDef] = {}) -> UnitDef:
+static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: Dictionary[String, WeaponDef] = {},
+		spell_list: Dictionary[String, SpellDef] = {}) -> UnitDef:
 	var def: UnitDef = UnitDef.new()
 	def.id = DictRead.get_string(data, "id")
 	def.name = DictRead.get_string(data, "name", def.id)
@@ -105,6 +110,12 @@ static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: 
 				errors.append("%s: unknown weapon '%s'" % [where, DictRead.get_string(fields, "id")])
 				continue
 			def.weapons.append(WeaponDef.from_dict(fields, where, errors, base))
+	for spell_id: String in DictRead.get_string_array(data, "spells"):
+		if spell_list.has(spell_id):
+			def.spells.append(spell_list[spell_id])
+		else:
+			errors.append("%s: unknown spell '%s'" % [where, spell_id])
+	def.spell_slots = clampi(DictRead.get_int(data, "spell_slots", def.spells.size()), 0, def.spells.size())
 	var resists: Dictionary = DictRead.get_dict(data, "resist")
 	for key: Variant in resists.keys():
 		var type_id: String = str(key)
@@ -151,6 +162,8 @@ func boosted(bonus: Dictionary[String, int]) -> UnitDef:
 	copy.move = move
 	copy.weapons = weapons
 	copy.resist = resist
+	copy.spells = spells
+	copy.spell_slots = spell_slots
 	copy.description = description
 	copy.cost = cost
 	copy.recruit_count = recruit_count
@@ -210,6 +223,14 @@ func melee_reach() -> int:
 	return reach
 
 
+## The known spell [param spell_id], or null.
+func known_spell(spell_id: String) -> SpellDef:
+	for spell: SpellDef in spells:
+		if spell.id == spell_id:
+			return spell
+	return null
+
+
 ## Its resistance to [param type_id] in percent.
 func resist_to(type_id: String) -> int:
 	return resist[type_id] if resist.has(type_id) else 0
@@ -227,6 +248,8 @@ func power() -> float:
 	for type_id: String in resist:
 		resisted += resist[type_id]
 	var toughness: float = 1.0 + armor * 0.15 + clampf(resisted / DamageTypes.ALL.size() / 100.0, -0.3, 0.5)
+	for index: int in mini(spell_slots, spells.size()):
+		damage += spells[index].power()
 	return maxf(hp * toughness * maxf(damage, 1.0) * skill, 1.0)
 
 

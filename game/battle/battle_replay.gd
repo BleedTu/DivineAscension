@@ -40,6 +40,7 @@ const MAX_CELL: float = 90.0
 const KEY_PAN_SPEED: float = 700.0
 const ATTACK_FLASH: Color = Color(1, 0.85, 0.3)
 const DEFEND_FLASH: Color = Color(0.5, 0.8, 1)
+const SPELL_FLASH: Color = Color(0.95, 0.6, 1.0)
 ## The mark each lasting effect shows on a unit's card: a letter on a coloured dot (placeholder icons).
 const EFFECT_MARKS: Dictionary[String, Array] = {
 	"burning": ["B", Color(1.0, 0.45, 0.1)], "poisoned": ["P", Color(0.45, 0.8, 0.25)],
@@ -510,8 +511,32 @@ func _fight(round_number: int) -> void:
 				var shown: String = ("-%d" % damage) if hit else "miss"
 				if DictRead.get_bool(action, "crit"):
 					shown += "!"
+				if DictRead.get_bool(action, "spell") and damage == 0:
+					shown = ""
 				_flashes.append({"from": actor["to"], "to": target["to"], "text": shown,
 					"color": ATTACK_FLASH if DictRead.get_int(actor, "side") == Battle.ATTACKER else DEFEND_FLASH})
+			"cast":
+				var caster: Dictionary = _unit(DictRead.get_int(action, "actor"))
+				var aim: Dictionary = _unit(DictRead.get_int(action, "target"))
+				if caster.is_empty() or aim.is_empty():
+					continue
+				caster["striking"] = true
+				_turn_toward(caster, aim["to"])
+				# The spell's name over the caster, and a line to where it lands.
+				_flashes.append({"from": aim["to"], "to": caster["to"], "text": DictRead.get_string(action, "spell"),
+					"color": SPELL_FLASH})
+			"heal":
+				var healed: Dictionary = _unit(DictRead.get_int(action, "unit"))
+				if healed.is_empty():
+					continue
+				healed["hp"] = DictRead.get_int(healed, "hp") + DictRead.get_int(action, "amount")
+				_flashes.append({"from": healed["to"], "to": healed["to"], "text": "+%d" % DictRead.get_int(action, "amount"),
+					"color": Color(0.5, 1.0, 0.5)})
+			"fatigue":
+				var tired: Dictionary = _unit(DictRead.get_int(action, "unit"))
+				if not tired.is_empty():
+					_flashes.append({"from": tired["to"], "to": tired["to"], "text": "%s rests" % DictRead.get_string(action, "spell"),
+						"color": Color(0.75, 0.7, 0.85)})
 			"tick":
 				var hurt: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				if hurt.is_empty():

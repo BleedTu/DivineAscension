@@ -1,0 +1,135 @@
+class_name SpellDef
+extends RefCounted
+## One battle spell from data/spells.json. Casters know spells (data/units.json "spells") and carry some of
+## them in their spell slots ("spell_slots"); the player picks which before a battle in the caster's stats
+## window. In battle a caster casts a slotted spell on its own whenever one is ready and has a target,
+## instead of attacking (see [Battle]).
+##
+## Timing, in battle rounds:
+## - cooldown: rounds to wait after a cast before casting it again (0 = every round).
+## - fatigue: once first cast, the spell can be used for this many rounds (each cast still waits out the
+##   cooldown). 0 = no limit.
+## - rest: when fatigue runs out the spell cannot be cast for this many rounds; then it can be used again, for
+##   another fatigue window.
+##
+## Targets:
+## - enemy: strikes an enemy within range, with damage and effects like a weapon that never misses. Area
+##   spells (burst, line, cone) strike everyone in the area, friend or foe; casters aim them where they hit
+##   more enemies than friends.
+## - ally: heals and/or puts effects (blessed, shielded, hasted, ...) on another friend within range (never
+##   aimed at the caster itself), and on the friends around it for a burst.
+## - self: effects on the caster.
+
+const ENEMY: String = "enemy"
+const ALLY: String = "ally"
+const SELF: String = "self"
+const TARGETS: PackedStringArray = ["enemy", "ally", "self"]
+
+var id: String = ""
+var name: String = ""
+## Placeholder until the schools of magic are written (step 3).
+var school: String = ""
+var level: int = 1
+var description: String = ""
+var target: String = ENEMY
+## Squares it reaches (0 for self spells; "range" in the data).
+var reach: int = 0
+var cooldown: int = 0
+var fatigue: int = 0
+var rest: int = 0
+## Hit points restored to each friend it touches (ally spells); 0 for none.
+var heal_min: int = 0
+var heal_max: int = 0
+## Damage, damage type, area and effects, as a weapon (always a ranged one that never misses). Ally and self
+## spells use only its area and effects.
+var strike: WeaponDef = WeaponDef.new()
+
+
+static func from_dict(data: Dictionary, errors: PackedStringArray) -> SpellDef:
+	var def: SpellDef = SpellDef.new()
+	def.id = DictRead.get_string(data, "id")
+	def.name = DictRead.get_string(data, "name", def.id)
+	def.school = DictRead.get_string(data, "school")
+	def.level = maxi(DictRead.get_int(data, "level", 1), 1)
+	def.description = DictRead.get_string(data, "description")
+	def.target = DictRead.get_string(data, "target", ENEMY)
+	def.reach = maxi(DictRead.get_int(data, "range", 0 if def.target == SELF else 6), 0)
+	def.cooldown = maxi(DictRead.get_int(data, "cooldown", 0), 0)
+	def.fatigue = maxi(DictRead.get_int(data, "fatigue", 0), 0)
+	def.rest = maxi(DictRead.get_int(data, "rest", 0), 0)
+	var heal: Array = DictRead.get_array(data, "heal")
+	if heal.size() > 0:
+		def.heal_min = maxi(roundi(DictRead.to_float(heal[0], 0.0)), 0)
+		def.heal_max = maxi(roundi(DictRead.to_float(heal[1], 0.0)), def.heal_min) if heal.size() > 1 else def.heal_min
+	var where: String = "spell '%s'" % def.id
+	if def.id.is_empty():
+		errors.append("a spell has no id")
+	if not TARGETS.has(def.target):
+		errors.append("%s: target must be enemy, ally or self" % where)
+	if def.target != SELF and def.reach < 1:
+		errors.append("%s: needs a range of at least 1" % where)
+	# The weapon part: a ranged strike that never misses. Its range is only for the weapon's checks.
+	var fields: Dictionary = data.duplicate()
+	fields["name"] = def.name
+	fields["ranged"] = true
+	fields["range"] = maxi(def.reach, 2)
+	fields.erase("id")
+	if not fields.has("damage"):
+		fields["damage"] = [0, 0]
+	if not fields.has("type"):
+		fields["type"] = DamageTypes.SHADOW if def.school == "shadow" else DamageTypes.RADIANT
+	def.strike = WeaponDef.from_dict(fields, where, errors)
+	def.strike.id = def.id
+	def.strike.magic = true
+	if def.target == ENEMY and def.strike.damage_max <= 0 and def.strike.effects.is_empty():
+		errors.append("%s: an enemy spell needs damage or effects" % where)
+	if def.target != ENEMY and def.heal_max <= 0 and def.strike.effects.is_empty():
+		errors.append("%s: a %s spell needs heal or effects" % [where, def.target])
+	if def.target != ENEMY and def.strike.area != WeaponDef.SINGLE and def.strike.area != WeaponDef.BURST:
+		errors.append("%s: ally and self spells can only be single or burst" % where)
+	return def
+
+
+func deals_damage() -> bool:
+	return target == ENEMY and strike.damage_max > 0
+
+
+## A few words for the stats window: "radiant, burst 1, 30% burning · every 2nd round, 6 rounds, rest 4".
+func describe() -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	if deals_damage():
+		parts.append(DamageTypes.name_of(strike.damage_type))
+	if heal_max > 0:
+		parts.append("heals %d-%d" % [heal_min, heal_max])
+	if target == ALLY:
+		parts.append("on a friend")
+	elif target == SELF:
+		parts.append("on itself")
+	if strike.area != WeaponDef.SINGLE:
+		parts.append("%s %d" % [strike.area, strike.area_size])
+	if strike.armor_mode == WeaponDef.PIERCING:
+		parts.append("armour piercing")
+	elif strike.armor_mode == WeaponDef.NEGATING:
+		parts.append("ignores armour")
+	for on_hit: WeaponDef.OnHit in strike.effects:
+		parts.append(("%d%% %s" % [on_hit.chance, on_hit.effect]) if on_hit.chance < 100 else on_hit.effect)
+	return ", ".join(parts) + "  ·  " + timing()
+
+
+## "cooldown 2, 6 rounds then rest 4".
+func timing() -> String:
+	var text: String = "every round" if cooldown == 0 else "cooldown %d" % cooldown
+	if fatigue > 0:
+		text += ", %d rounds then rest %d" % [fatigue, rest]
+	return text
+
+
+## A rough value for the AI's army strength (per battle round it can be cast).
+func power() -> float:
+	var value: float = strike.average_damage() + (heal_min + heal_max) * 0.5 + strike.effects.size() * 2.0
+	if strike.area != WeaponDef.SINGLE:
+		value *= 1.0 + 0.8 * maxi(strike.area_size, 1)
+	value /= cooldown + 1.0
+	if fatigue > 0:
+		value *= float(fatigue) / float(fatigue + rest)
+	return value

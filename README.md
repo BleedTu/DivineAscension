@@ -108,7 +108,16 @@ Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds on
 - **Exploding dice:** a damage roll at its maximum very rarely (`explode_chance` in `data/rules.json`, 4% of maximum rolls) rolls again and adds the new roll less 1, and may explode again. The replay marks such hits with "!".
 - **Lasting effects** (`BattleEffects`), caused by weapon `effects` (chance, power, rounds): burning and poisoned hurt every round; chilled and weakened lower strength (chilled units are also easier to hurt); stunned and asleep units do nothing and are easier to hit (sleepers wake when hurt); held units cannot move and break free with strength; afraid units roll morale or flee. Blessed, shielded and hasted are ready for spells. Stun and hold are resisted with strength, sleep and fear with magic resistance; fire-immune units do not burn, and the fearless are never afraid. Effects show as lettered dots at the bottom of the unit's card in the battle replay.
 - **Battle report actions** gained `effect`, `resist`, `tick` (burning or poison damage) and `recover`; strikes carry the damage `type`, `crit`, `area`, `sweep` and `drained`. Kills by burning and poison count for whoever caused them; friends killed by area attacks do not count as kills.
-- **Not yet:** battle spells (spell slots chosen before battle, cast automatically, with cooldown and fatigue) and learning spells come next.
+
+## Battle spells
+
+- **Known spells and spell slots.** Casters know spells (`spells` in `data/units.json`, from `data/spells.json`) and carry some of them into battle: as many as their `spell_slots`. Open a caster's stats window (Stats, or right click on it in the troop view) and click a spell to put it in a slot or take it out (`SetSpellsCommand`, free). Until you choose, the first known spells fill the slots. Unslotted spells are only known.
+- **Automatic casting.** In battle a caster casts the first slotted spell that is ready and has a target, instead of attacking, at most one spell a round. Spell strikes never miss and ignore cover and range.
+- **Cooldown, fatigue and rest.** `cooldown` is the rounds to wait between casts. Once first cast, a spell can be used for its `fatigue` rounds (each cast still waits out the cooldown); then it rests for `rest` rounds and cannot be cast, after which it can be used again for another window.
+- **Targets.** Enemy spells deal damage and effects like weapons. Area spells (burst, line, cone) strike friend and foe, so casters aim them where they hit more enemies than friends (friends count double) and do not cast them when no such target exists. Ally spells heal and bless a friend in range (and the friends around it for a burst) where they help most; self spells work on the caster.
+- **The replay** shows each spell's name over its caster with a line to its target, heals as green numbers, and "rests" when fatigue runs out. Report actions: `cast`, `heal`, `fatigue`; spell strikes carry `spell`.
+- **Placeholders:** the Dawn Herald and Dusk Seer know five spells each with two slots; the Debug Hero knows every spell with six slots. Spell names, schools and levels are placeholders.
+- **Not yet:** learning spells (schools, levels, research) is step 3.
 
 ## Levies and mercenaries (Phase 5)
 
@@ -154,6 +163,7 @@ Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds on
 - **A whole faction:** a commander and recruits in `data/units.json` (a caster commander can cast rituals), the faction in `data/factions.json` (commander, starting troops and resources, recruits, `gathers` for its own resource), and its rituals in `data/rituals.json`. Run `tools/content_report.gd` to check it, then `tools/match_sim.gd` to see how it does against the others.
 - **A power resource:** name it in a faction's `start_resources` and `gathers` (site id → amount a month). The top bar lists every resource a player has.
 - **An independent group:** add it to `data/independents.json` (units with count ranges) and name it as a site's `guard`.
+- **A battle spell:** add it to `data/spells.json` (target, range, damage, type, area, effects, heal, cooldown, fatigue, rest; the file's comment explains each), then list it in a caster's `spells` in `data/units.json` and set its `spell_slots`.
 - **A weapon:** add it to `data/weapons.json` (damage, type, and any of reach/range, ammo, attacks, armor, sweep, cleave, charge, siege, drain, area, effects; the file's comment explains each), then name it in a unit's `weapons`.
 - **Unit stats used in battle:** rank (front/mid/back), battle_move (squares a round), attack, defense, strength, armor, morale, magic_resistance, weapons (ids from `data/weapons.json`), resist (percent by damage type), cost and recruit_count.
 

@@ -6,6 +6,10 @@ var id: int = 0
 ## Which entry of data/units.json this unit is.
 var def_id: String = ""
 var hp: int = 1
+## The spells it carries into battle, once its player has chosen ([member chose_spells]); until then the
+## first of its known spells fill its slots ([method slotted]).
+var spells: PackedStringArray = PackedStringArray()
+var chose_spells: bool = false
 
 
 static func create(unit_id: int, def: UnitDef) -> UnitState:
@@ -16,8 +20,25 @@ static func create(unit_id: int, def: UnitDef) -> UnitState:
 	return unit
 
 
+## The spells it casts in battle: the chosen ones it still knows, or its first known ones, up to its slots.
+func slotted(def: UnitDef) -> Array[SpellDef]:
+	var found: Array[SpellDef] = []
+	if chose_spells:
+		for spell_id: String in spells:
+			var spell: SpellDef = def.known_spell(spell_id)
+			if spell != null and found.size() < def.spell_slots:
+				found.append(spell)
+		return found
+	for index: int in mini(def.spell_slots, def.spells.size()):
+		found.append(def.spells[index])
+	return found
+
+
 func to_dict() -> Dictionary:
-	return {"id": id, "def": def_id, "hp": hp}
+	var data: Dictionary = {"id": id, "def": def_id, "hp": hp}
+	if chose_spells:
+		data["spells"] = Array(spells)
+	return data
 
 
 static func from_dict(data: Dictionary) -> UnitState:
@@ -25,4 +46,7 @@ static func from_dict(data: Dictionary) -> UnitState:
 	unit.id = DictRead.get_int(data, "id")
 	unit.def_id = DictRead.get_string(data, "def")
 	unit.hp = DictRead.get_int(data, "hp", 1)
+	if data.has("spells"):
+		unit.chose_spells = true
+		unit.spells = PackedStringArray(DictRead.get_string_array(data, "spells"))
 	return unit

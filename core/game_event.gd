@@ -52,6 +52,8 @@ const GAME_WON: String = "game_won"
 const ITEM_FOUND: String = "item_found"
 ## An item was put on, taken off or handed to another army: {player, army, item, to_army?, bearer}.
 const ITEM_MOVED: String = "item_moved"
+## A caster's spell slots were chosen. {player, army, unit, spells}
+const SPELLS_CHOSEN: String = "spells_chosen"
 ## A random event happened: {event, player, text, army?, pos?}.
 const WORLD_EVENT: String = "world_event"
 
