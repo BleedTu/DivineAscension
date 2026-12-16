@@ -42,10 +42,8 @@ func leaderless() -> bool:
 
 
 ## Action points the army gets each month: the slowest unit sets the pace, and worn items can add to it.
-## Leaderless troops get none.
+## (Leaderless troops keep theirs too, though they cannot move: a commander who takes them in is held to it.)
 func max_ap(content: ContentDB) -> int:
-	if leaderless():
-		return 0
 	var slowest: int = 0
 	for unit: UnitState in units:
 		var def: UnitDef = content.get_unit(unit.def_id)

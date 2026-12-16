@@ -22,6 +22,8 @@ extends Control
 
 ## A unit was clicked while troops are shown.
 signal troop_clicked(unit_id: int, army_id: int)
+## A unit was right-clicked, to see its stats: its id, army, kind and hit points as shown.
+signal unit_inspected(unit_id: int, army_id: int, def_id: String, hp: int)
 ## The last queued battle was closed.
 signal finished
 
@@ -72,8 +74,10 @@ var _speed_button: Button
 ## Showing troops (no battle): the army whose units are lit.
 var _muster: bool = false
 var _lit_army: int = -1
-## Showing troops: your other armies, darkened (enemies are not).
+## Showing troops: your other commanders' armies, a little darkened, and your troops without a commander,
+## darker still (enemies are not).
 var _dim_armies: Array[int] = []
+var _loose_armies: Array[int] = []
 ## Just summoned units, which fade in from dark over [constant FRESH_SECONDS], and how long they have been.
 var _fresh: Array[int] = []
 var _fresh_time: float = 0.0
@@ -163,7 +167,8 @@ func is_playing() -> bool:
 ## Shows troops: [param muster] is a [method Battle.muster] report's data. The units of [param lit_army] are lit.
 ## A battle queued meanwhile plays after this is closed.
 func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String, dim_armies: Array[int] = [],
-		fresh: Array[int] = []) -> void:
+		fresh: Array[int] = [], loose_armies: Array[int] = []) -> void:
+	_loose_armies = loose_armies.duplicate()
 	var refresh: bool = _muster and visible
 	_fresh = fresh.duplicate()
 	_fresh_time = 0.0
@@ -211,17 +216,35 @@ func _gui_input(event: InputEvent) -> void:
 		_zoom_at(click.position, 1.15 if click.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.15)
 		accept_event()
 		return
-	if not _muster or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+	if not click.pressed:
 		return
+	if click.button_index == MOUSE_BUTTON_RIGHT:
+		var looked: int = _unit_at(click.position)
+		if looked != 0:
+			var seen: Dictionary = _units[looked]
+			unit_inspected.emit(looked, DictRead.get_int(seen, "army"), DictRead.get_string(seen, "def"), DictRead.get_int(seen, "hp"))
+			accept_event()
+		return
+	if not _muster or click.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var clicked: int = _unit_at(click.position)
+	if clicked != 0:
+		troop_clicked.emit(clicked, DictRead.get_int(_units[clicked], "army"))
+		accept_event()
+
+
+## The unit drawn at [param point] on screen (still on the field), or 0.
+func _unit_at(point: Vector2) -> int:
 	for unit_id: int in _units:
 		var unit: Dictionary = _units[unit_id]
+		if DictRead.get_bool(unit, "dead") or DictRead.get_bool(unit, "fled"):
+			continue
 		var span: float = _cell * DictRead.get_int(unit, "size", 1)
 		var cell: Vector2 = unit["to"]
 		var center: Vector2 = _screen(cell)
-		if Rect2(center - Vector2(span, span) * 0.5, Vector2(span, span)).has_point(click.position):
-			troop_clicked.emit(unit_id, DictRead.get_int(unit, "army"))
-			accept_event()
-			return
+		if Rect2(center - Vector2(span, span) * 0.5, Vector2(span, span)).has_point(point):
+			return unit_id
+	return 0
 
 
 func _start_next() -> void:
@@ -605,8 +628,10 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
 		if army_id == _lit_army:
 			draw_rect(card, Color(1, 1, 1, 0.1))
 			draw_rect(card, Color(1, 0.85, 0.4, 0.9), false, 2.0)
+		elif _loose_armies.has(army_id):
+			draw_rect(card, Color(0, 0, 0, 0.62))
 		elif _dim_armies.has(army_id):
-			draw_rect(card, Color(0, 0, 0, 0.5))
+			draw_rect(card, Color(0, 0, 0, 0.32))
 		var unit_id: int = DictRead.get_int(unit, "id")
 		if _fresh.has(unit_id) and _fresh_time < FRESH_SECONDS:
 			# A summoned unit appears: a dark shape that brightens, with a fading glow around it.

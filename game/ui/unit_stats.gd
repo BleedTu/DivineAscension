@@ -1,12 +1,12 @@
 class_name UnitStats
 extends ModalPanel
-## A unit's stats window: its numbers (health, strength, morale, armour, ...), the items it wears, its weapons
+## A unit's stats window (for any unit: commanders from their panel, every unit on a battlefield by right
+## click): its numbers (health, strength, morale, armour, ...), the items it wears, its weapons
 ## and spells in combat, and its description. Spells are not in the game yet, so that table stays empty.
 
 
 ## Shows unit [param unit_id] of army [param army_id] (its commander when [param unit_id] is 0).
 func open(army_id: int, unit_id: int = 0) -> void:
-	clear_body()
 	var army: ArmyState = Game.core.state.get_army(army_id) if Game.core != null else null
 	var unit: UnitState = null
 	if army != null:
@@ -15,20 +15,29 @@ func open(army_id: int, unit_id: int = 0) -> void:
 				unit = candidate
 		if unit == null and not army.units.is_empty():
 			unit = army.units[0]
-	var def: UnitDef = Game.content.get_unit(unit.def_id) if unit != null else null
-	if def == null:
+	if unit == null:
 		return
-	set_title(def.name)
-	var top: HBoxContainer = HBoxContainer.new()
-	top.add_theme_constant_override("separation", 24)
-	top.add_child(_numbers(def, unit))
-	top.add_child(Parchment.portrait(def.id, 96.0))
-	body.add_child(top)
 	var worn: PackedStringArray = PackedStringArray()
 	for item: ItemState in army.items:
 		var item_def: ItemDef = Game.content.get_item(item.def_id)
 		if item.bearer == unit.id and item_def != null:
 			worn.append(item_def.name)
+	show_unit(unit.def_id, unit.hp, worn)
+
+
+## Shows a unit of kind [param def_id] with [param hp] hit points left, wearing [param worn] (item names): for
+## units that are not in the game's armies (a past battle, a site's garrison).
+func show_unit(def_id: String, hp: int, worn: PackedStringArray = PackedStringArray()) -> void:
+	clear_body()
+	var def: UnitDef = Game.content.get_unit(def_id)
+	if def == null:
+		return
+	set_title(def.name)
+	var top: HBoxContainer = HBoxContainer.new()
+	top.add_theme_constant_override("separation", 24)
+	top.add_child(_numbers(def, hp))
+	top.add_child(Parchment.portrait(def.id, 96.0))
+	body.add_child(top)
 	if not worn.is_empty():
 		body.add_child(Parchment.label("Wears: %s" % ", ".join(worn), Color(0.9, 0.85, 0.7)))
 	body.add_child(Parchment.box(_table(["Weapon", "Range", "Damage", "Special"], _weapon_rows(def), "No weapons.")))
@@ -44,13 +53,13 @@ func open(army_id: int, unit_id: int = 0) -> void:
 	visible = true
 
 
-func _numbers(def: UnitDef, unit: UnitState) -> GridContainer:
+func _numbers(def: UnitDef, hp: int) -> GridContainer:
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 22)
 	var light: Color = Color(0.9, 0.86, 0.76)
 	var pairs: Array[Array] = [
-		["Hit Points", "%d/%d" % [unit.hp, def.hp]], ["Magic Resistance", str(def.magic_resistance)],
+		["Hit Points", "%d/%d" % [hp, def.hp]], ["Magic Resistance", str(def.magic_resistance)],
 		["Attack", str(def.attack)], ["Defense", str(def.defense)],
 		["Strength", str(def.strength)], ["Armor", str(def.armor)],
 		["Morale", "fearless" if def.morale >= UnitDef.FEARLESS else str(def.morale)], ["Rank", def.rank],

@@ -4,8 +4,12 @@ extends Command
 ## commander never moves (it is the army). Armies waiting to attack cannot swap units: their troops are
 ## already in the battle. The army that takes the troops has only as much movement left as the slower of the
 ## two, so troops cannot walk further in a month by changing commanders. Items worn by a moved unit go with it.
+## With [constant LEAVE] as the taking army the troops are left on the tile without a commander: they join the
+## player's leaderless troops there, or become new ones ([method ArmyState.leaderless]).
 
 const TYPE: String = "transfer_units"
+## [member to_army] for leaving the troops on the tile.
+const LEAVE: int = 0
 
 var from_army: int = 0
 var to_army: int = 0
@@ -27,18 +31,21 @@ func type_name() -> String:
 
 func validate(_content: ContentDB, state: GameState) -> CommandResult:
 	var giver: ArmyState = state.get_army(from_army)
-	var taker: ArmyState = state.get_army(to_army)
+	var taker: ArmyState = state.get_army(to_army) if to_army != LEAVE else giver
 	if giver == null or taker == null:
 		return CommandResult.refused("That army no longer exists.")
+	if to_army == LEAVE:
+		if giver.leaderless():
+			return CommandResult.refused("Those troops already have no commander.")
 	if giver.owner != player or taker.owner != player:
 		return CommandResult.refused("That army is not yours.")
-	if giver.id == taker.id:
+	if giver.id == taker.id and to_army != LEAVE:
 		return CommandResult.refused("The units are already in that army.")
 	if not giver.pos.equals(taker.pos):
 		return CommandResult.refused("Units can only change armies on the same tile.")
 	if giver.attack_target != null or taker.attack_target != null:
 		return CommandResult.refused("An army waiting to attack cannot swap units.")
-	if taker.leaderless():
+	if taker.leaderless() and to_army != LEAVE:
 		return CommandResult.refused("Those troops have no commander to lead more.")
 	if unit_ids.is_empty():
 		return CommandResult.refused("No units chosen.")
@@ -52,7 +59,7 @@ func validate(_content: ContentDB, state: GameState) -> CommandResult:
 
 func apply(_content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var giver: ArmyState = state.get_army(from_army)
-	var taker: ArmyState = state.get_army(to_army)
+	var taker: ArmyState = state.get_army(to_army) if to_army != LEAVE else left_behind(state, giver)
 	var moving: Dictionary[int, bool] = {}
 	for unit_id: int in unit_ids:
 		moving[unit_id] = true
@@ -70,15 +77,28 @@ func apply(_content: ContentDB, state: GameState) -> Array[GameEvent]:
 		else:
 			kept_items.append(item)
 	giver.items = kept_items
-	# Troops that moved this month slow down the army that takes them (leaderless troops have not moved).
-	if not giver.leaderless():
-		taker.ap = mini(taker.ap, giver.ap)
+	# Troops that moved this month slow down the army that takes them, also when they were left on the way.
+	taker.ap = mini(taker.ap, giver.ap)
 	if giver.units.is_empty():
 		# The last of the leaderless troops: their baggage goes along and the band is gone.
 		taker.items.append_array(giver.items)
 		state.remove_army(giver.id)
-	return [GameEvent.make(GameEvent.UNITS_TRANSFERRED, {"player": player, "from": from_army, "to": to_army,
+	return [GameEvent.make(GameEvent.UNITS_TRANSFERRED, {"player": player, "from": from_army, "to": taker.id,
 		"units": unit_ids.duplicate()})]
+
+
+## The player's leaderless troops on [param giver]'s tile, made when there are none.
+static func left_behind(state: GameState, giver: ArmyState) -> ArmyState:
+	for army: ArmyState in state.armies_at(giver.pos):
+		if army.owner == giver.owner and army.leaderless():
+			return army
+	var band: ArmyState = ArmyState.new()
+	band.id = state.new_id()
+	band.owner = giver.owner
+	band.pos = giver.pos.duplicate_pos()
+	band.ap = giver.ap
+	state.armies[band.id] = band
+	return band
 
 
 func _fields() -> Dictionary:
