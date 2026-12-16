@@ -99,6 +99,17 @@ Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds on
 - **Turns stay in order:** players still move one after another, so a player who moves later in the month sees the earlier players' attack orders and can reinforce.
 - **Not yet (roadmap):** allies. Once there is diplomacy, an ally may join its friend's side in a battle instead of fighting the winner.
 
+## Weapons, damage types and battle effects
+
+- **One weapon list.** Every weapon is in `data/weapons.json`; a unit names its weapons by id (`"weapons": ["spear"]`), can change a listed weapon for itself only (`{"id": "pitchfork", "damage": [1, 4]}`), or write a whole weapon in. In melee every melee weapon a unit carries strikes each round.
+- **Damage types:** slashing, piercing, blunt, fire, cold, shock, poison, radiant, shadow (`DamageTypes`). Units resist them in percent with `"resist"` in `data/units.json`: 100 is immune, a negative value a weakness (-100 doubles the damage). The stats window lists resistances and weaknesses, and each weapon's type and properties.
+- **Weapon properties** (`WeaponDef`): long weapons (`reach` 2) strike past the front rank; ranged weapons have `range` and limited `ammo` (then the unit closes in to fight in melee); `attacks` a round; `armor` piercing (armour counts half) or negating (ignored); `sweep` (damage left after a kill goes on to another enemy), `cleave` (strikes every enemy next to the wielder, 1 less damage for each after the first), `charge` (extra damage the round it comes into melee), `siege` (extra against walls), `drain` (heals the wielder).
+- **Area attacks:** `area` burst, line or cone, with a size. They strike everyone in the area, friend or foe, each rolled apart.
+- **Exploding dice:** a damage roll at its maximum very rarely (`explode_chance` in `data/rules.json`, 4% of maximum rolls) rolls again and adds the new roll less 1, and may explode again. The replay marks such hits with "!".
+- **Lasting effects** (`BattleEffects`), caused by weapon `effects` (chance, power, rounds): burning and poisoned hurt every round; chilled and weakened lower strength (chilled units are also easier to hurt); stunned and asleep units do nothing and are easier to hit (sleepers wake when hurt); held units cannot move and break free with strength; afraid units roll morale or flee. Blessed, shielded and hasted are ready for spells. Stun and hold are resisted with strength, sleep and fear with magic resistance; fire-immune units do not burn, and the fearless are never afraid. Effects show as lettered dots at the bottom of the unit's card in the battle replay.
+- **Battle report actions** gained `effect`, `resist`, `tick` (burning or poison damage) and `recover`; strikes carry the damage `type`, `crit`, `area`, `sweep` and `drained`. Kills by burning and poison count for whoever caused them; friends killed by area attacks do not count as kills.
+- **Not yet:** battle spells (spell slots chosen before battle, cast automatically, with cooldown and fatigue) and learning spells come next.
+
 ## Levies and mercenaries (Phase 5)
 
 - **Raise Levies** is a ritual every commander can cast (not only casters): 15 gold and the army's whole month of movement (3), standing on a town, village, hamlet or farm you hold. It raises Levies (peasants with pitchforks) into the army: 10 at a town, 6 at a village, 4 at a hamlet or farm. Levies cannot be recruited any other way. Hamlets and farms are new small sites on the Mortal Realm, guarded by a few armed peasants.
@@ -143,7 +154,8 @@ Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds on
 - **A whole faction:** a commander and recruits in `data/units.json` (a caster commander can cast rituals), the faction in `data/factions.json` (commander, starting troops and resources, recruits, `gathers` for its own resource), and its rituals in `data/rituals.json`. Run `tools/content_report.gd` to check it, then `tools/match_sim.gd` to see how it does against the others.
 - **A power resource:** name it in a faction's `start_resources` and `gathers` (site id → amount a month). The top bar lists every resource a player has.
 - **An independent group:** add it to `data/independents.json` (units with count ranges) and name it as a site's `guard`.
-- **Unit stats used in battle:** rank (front/mid/back), battle_move (squares a round), attack, defense, strength, armor, morale, weapons (damage range, ranged or not, range in squares), cost and recruit_count.
+- **A weapon:** add it to `data/weapons.json` (damage, type, and any of reach/range, ammo, attacks, armor, sweep, cleave, charge, siege, drain, area, effects; the file's comment explains each), then name it in a unit's `weapons`.
+- **Unit stats used in battle:** rank (front/mid/back), battle_move (squares a round), attack, defense, strength, armor, morale, magic_resistance, weapons (ids from `data/weapons.json`), resist (percent by damage type), cost and recruit_count.
 
 Broken references (a faction naming a unit that doesn't exist, for example) are reported at startup and fail `test_content_db.gd`.
 

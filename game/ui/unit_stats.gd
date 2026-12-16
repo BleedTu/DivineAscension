@@ -40,7 +40,10 @@ func show_unit(def_id: String, hp: int, worn: PackedStringArray = PackedStringAr
 	body.add_child(top)
 	if not worn.is_empty():
 		body.add_child(Parchment.label("Wears: %s" % ", ".join(worn), Color(0.9, 0.85, 0.7)))
-	body.add_child(Parchment.box(_table(["Weapon", "Range", "Damage", "Special"], _weapon_rows(def), "No weapons.")))
+	var resists: String = resist_text(def)
+	if not resists.is_empty():
+		body.add_child(Parchment.label(resists, Color(0.9, 0.85, 0.7)))
+	body.add_child(Parchment.box(_table(["Weapon", "Range", "Damage", "Type", "Special"], _weapon_rows(def), "No weapons.")))
 	body.add_child(Parchment.box(_table(["Spells", "Level", "Range", "Special"], [], "No spells yet.")))
 	var text: Label = Parchment.label(def.description if not def.description.is_empty() else "No description yet.",
 		Color(0.88, 0.84, 0.74) if not def.description.is_empty() else Color(0.6, 0.57, 0.5))
@@ -83,11 +86,31 @@ static func _role(def: UnitDef) -> String:
 
 static func _weapon_rows(def: UnitDef) -> Array[PackedStringArray]:
 	var rows: Array[PackedStringArray] = []
-	for weapon: UnitDef.Weapon in def.weapons:
-		var reach: String = str(weapon.reach) if weapon.ranged else "1"
-		var special: String = "ranged, half damage past %d" % floori(weapon.reach * 0.5) if weapon.ranged else "melee, + strength"
-		rows.append(PackedStringArray([weapon.name, reach, "%d-%d" % [weapon.damage_min, weapon.damage_max], special]))
+	for weapon: WeaponDef in def.weapons:
+		var damage: String = "%d-%d" % [weapon.damage_min, weapon.damage_max]
+		if weapon.attacks > 1:
+			damage += " x%d" % weapon.attacks
+		rows.append(PackedStringArray([weapon.name, str(weapon.reach), damage, DamageTypes.name_of(weapon.damage_type),
+			weapon.describe()]))
 	return rows
+
+
+## "Resists: Fire 100%, Cold 25% · Weak to: Radiant 50%", or "" for a unit with no resistances.
+static func resist_text(def: UnitDef) -> String:
+	var strong: PackedStringArray = PackedStringArray()
+	var weak: PackedStringArray = PackedStringArray()
+	for type_id: String in DamageTypes.ALL:
+		var value: int = def.resist_to(type_id)
+		if value > 0:
+			strong.append("%s %d%%" % [DamageTypes.name_of(type_id), value])
+		elif value < 0:
+			weak.append("%s %d%%" % [DamageTypes.name_of(type_id), -value])
+	var parts: PackedStringArray = PackedStringArray()
+	if not strong.is_empty():
+		parts.append("Resists: " + ", ".join(strong))
+	if not weak.is_empty():
+		parts.append("Weak to: " + ", ".join(weak))
+	return "   ·   ".join(parts)
 
 
 static func _table(headings: PackedStringArray, rows: Array[PackedStringArray], empty: String) -> GridContainer:
@@ -96,7 +119,7 @@ static func _table(headings: PackedStringArray, rows: Array[PackedStringArray], 
 	grid.add_theme_constant_override("h_separation", 26)
 	for index: int in headings.size():
 		var heading: Label = Parchment.label(headings[index], Color(0.3, 0.2, 0.1), 17)
-		heading.custom_minimum_size = Vector2(240 if index == 0 else 110, 0)
+		heading.custom_minimum_size = Vector2(220 if index == 0 else (90 if index < headings.size() - 1 else 260), 0)
 		grid.add_child(heading)
 	for row: PackedStringArray in rows:
 		for cell: String in row:

@@ -27,6 +27,8 @@ var gate_links: Array[GateLinkDef] = []
 ## Action points to step through a gate.
 var gate_cost: int = 2
 var units: Dictionary[String, UnitDef] = {}
+## Weapons units name by id (data/weapons.json).
+var weapons: Dictionary[String, WeaponDef] = {}
 var factions: Dictionary[String, FactionDef] = {}
 var faction_order: PackedStringArray = PackedStringArray()
 var sites: Dictionary[String, SiteDef] = {}
@@ -51,6 +53,8 @@ var victories: Array[VictoryDef] = []
 ## The Chaos level: where it starts, its monthly rise and its top, and the monthly event chance (percent, plus
 ## percent per point of Chaos).
 var chaos_start: int = 0
+## Percent chance that a damage roll at its maximum rolls again and adds (an "exploding" die); very rare.
+var explode_chance: float = 4.0
 ## Units marked "debug" (the Debug Hero) can be recruited by human players at any citadel.
 var debug_units: bool = false
 var chaos_per_month: int = 1
@@ -149,8 +153,11 @@ static func load_from_dir(dir: String = DEFAULT_DIR) -> ContentDB:
 		db.victories.append(victory)
 	for entry: Dictionary in db._read_list(dir, "worlds.json", "gates"):
 		db.gate_links.append(GateLinkDef.from_dict(entry, db.errors))
+	for entry: Dictionary in db._read_list(dir, "weapons.json", "weapons"):
+		var weapon: WeaponDef = WeaponDef.from_dict(entry, "weapon list", db.errors)
+		db._add(db.weapons, weapon.id, weapon, "weapon")
 	for entry: Dictionary in db._read_list(dir, "units.json", "units"):
-		var def: UnitDef = UnitDef.from_dict(entry, db.errors)
+		var def: UnitDef = UnitDef.from_dict(entry, db.errors, db.weapons)
 		db._add(db.units, def.id, def, "unit")
 	for entry: Dictionary in db._read_list(dir, "factions.json", "factions"):
 		var def: FactionDef = FactionDef.from_dict(entry, db.errors)
@@ -343,6 +350,7 @@ func _read_rules(dir: String) -> void:
 	middle_gap = clampi(DictRead.get_int(combat, "middle_gap", 14), 2, 100)
 	cover_penalty = clampf(DictRead.get_float(combat, "cover_penalty", 0.2), 0.0, 1.0)
 	rout_losses = clampf(DictRead.get_float(combat, "rout_losses", 0.5), 0.0, 1.0)
+	explode_chance = clampf(DictRead.get_float(combat, "explode_chance", 4.0), 0.0, 100.0)
 	heal_percent = clampi(DictRead.get_int(combat, "heal_percent", 10), 0, 100)
 	var chaos: Dictionary = DictRead.get_dict(data, "chaos")
 	chaos_max = maxi(DictRead.get_int(chaos, "max", 100), 1)

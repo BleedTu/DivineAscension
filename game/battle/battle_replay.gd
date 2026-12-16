@@ -40,6 +40,14 @@ const MAX_CELL: float = 90.0
 const KEY_PAN_SPEED: float = 700.0
 const ATTACK_FLASH: Color = Color(1, 0.85, 0.3)
 const DEFEND_FLASH: Color = Color(0.5, 0.8, 1)
+## The mark each lasting effect shows on a unit's card: a letter on a coloured dot (placeholder icons).
+const EFFECT_MARKS: Dictionary[String, Array] = {
+	"burning": ["B", Color(1.0, 0.45, 0.1)], "poisoned": ["P", Color(0.45, 0.8, 0.25)],
+	"chilled": ["C", Color(0.55, 0.85, 1.0)], "weakened": ["W", Color(0.6, 0.5, 0.7)],
+	"stunned": ["S", Color(1.0, 0.9, 0.3)], "asleep": ["Z", Color(0.6, 0.6, 1.0)],
+	"held": ["H", Color(0.75, 0.6, 0.45)], "afraid": ["F", Color(0.85, 0.85, 0.85)],
+	"blessed": ["+", Color(1.0, 0.95, 0.6)], "shielded": ["A", Color(0.7, 0.75, 0.8)],
+	"hasted": [">", Color(0.5, 1.0, 0.8)]}
 
 var _queue: Array[Dictionary] = []
 ## The battle being shown (a [method Battle.Report.to_dict] plus pos and attacker).
@@ -352,7 +360,7 @@ func _load_units() -> void:
 			"max_hp": DictRead.get_int(unit_data, "max_hp", 1), "from": start, "to": start,
 			"face": 1 if DictRead.get_int(unit_data, "side") == Battle.ATTACKER else -1, "striking": false,
 			"dead": false, "routed": false, "fled": false, "army": DictRead.get_int(unit_data, "army"),
-			"id": DictRead.get_int(unit_data, "uid")}
+			"id": DictRead.get_int(unit_data, "uid"), "effects": {}}
 
 
 func _load_field(field: Dictionary, keep_view: bool = false) -> void:
@@ -473,7 +481,13 @@ func _settle_moves() -> void:
 		unit["from"] = unit["to"]
 
 
-## Applies one round's strikes, breaks and flights, and shows them as flashes.
+static func _effect_color(effect: String) -> Color:
+	var color: Color = EFFECT_MARKS[effect][1] if EFFECT_MARKS.has(effect) else Color.WHITE
+	return color
+
+
+## Applies one round's strikes, effects, breaks and flights, and shows them as flashes. Kinds it does not know
+## are skipped.
 func _fight(round_number: int) -> void:
 	if round_number < 1 or round_number > _rounds.size():
 		return
@@ -490,10 +504,36 @@ func _fight(round_number: int) -> void:
 					target["hp"] = DictRead.get_int(target, "hp") - damage
 				if DictRead.get_bool(action, "killed"):
 					target["dead"] = true
+				actor["hp"] = DictRead.get_int(actor, "hp") + DictRead.get_int(action, "drained")
 				actor["striking"] = true
 				_turn_toward(actor, target["to"])
-				_flashes.append({"from": actor["to"], "to": target["to"], "text": ("-%d" % damage) if hit else "miss",
+				var shown: String = ("-%d" % damage) if hit else "miss"
+				if DictRead.get_bool(action, "crit"):
+					shown += "!"
+				_flashes.append({"from": actor["to"], "to": target["to"], "text": shown,
 					"color": ATTACK_FLASH if DictRead.get_int(actor, "side") == Battle.ATTACKER else DEFEND_FLASH})
+			"tick":
+				var hurt: Dictionary = _unit(DictRead.get_int(action, "unit"))
+				if hurt.is_empty():
+					continue
+				hurt["hp"] = DictRead.get_int(hurt, "hp") - DictRead.get_int(action, "damage")
+				if DictRead.get_bool(action, "killed"):
+					hurt["dead"] = true
+				_flashes.append({"from": hurt["to"], "to": hurt["to"], "text": "-%d" % DictRead.get_int(action, "damage"),
+					"color": _effect_color(DictRead.get_string(action, "effect"))})
+			"effect", "resist", "recover":
+				var marked: Dictionary = _unit(DictRead.get_int(action, "unit"))
+				if marked.is_empty():
+					continue
+				var effect: String = DictRead.get_string(action, "effect")
+				var effects: Dictionary = marked["effects"]
+				if DictRead.get_string(action, "kind") == "effect":
+					effects[effect] = true
+					_flashes.append({"from": marked["to"], "to": marked["to"], "text": effect, "color": _effect_color(effect)})
+				elif DictRead.get_string(action, "kind") == "recover":
+					effects.erase(effect)
+				else:
+					_flashes.append({"from": marked["to"], "to": marked["to"], "text": "resists", "color": Color(0.85, 0.85, 0.85)})
 			"break":
 				var breaker: Dictionary = _unit(DictRead.get_int(action, "actor"))
 				var object_id: int = DictRead.get_int(action, "object")
@@ -693,6 +733,7 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
 	draw_rect(bar, Color(0.05, 0.02, 0.02, 0.8 * alpha))
 	var filled: float = maxf(bar.size.y * share, 0.0)
 	draw_rect(Rect2(bar.position + Vector2(0, bar.size.y - filled), Vector2(bar.size.x, filled)), Color(0.85, 0.12, 0.1, alpha))
+	_draw_effect_marks(unit, card)
 	if _muster:
 		var unit_id: int = DictRead.get_int(unit, "id")
 		if _fresh.has(unit_id) and _fresh_time < FRESH_SECONDS:
@@ -700,6 +741,28 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
 			var shown: float = clampf(_fresh_time / FRESH_SECONDS, 0.0, 1.0)
 			draw_rect(card, Color(0, 0, 0, 0.9 * (1.0 - shown)))
 			draw_rect(card.grow(2.0 + 4.0 * shown), Color(1.0, 0.9, 0.55, 0.8 * (1.0 - shown)), false, 2.0)
+
+
+## Lasting effects as small lettered dots along the bottom of the card (strike numbers show at the top).
+func _draw_effect_marks(unit: Dictionary, card: Rect2) -> void:
+	var effects: Dictionary = DictRead.get_dict(unit, "effects")
+	if effects.is_empty() or _cell < 14.0:
+		return
+	var radius: float = clampf(_cell * 0.14, 3.5, 8.0)
+	var at: Vector2 = Vector2(card.end.x - radius - 1.0, card.end.y - radius - 1.0)
+	for effect: String in BattleEffects.KINDS:
+		if not effects.has(effect) or not EFFECT_MARKS.has(effect):
+			continue
+		var mark: Array = EFFECT_MARKS[effect]
+		var color: Color = mark[1]
+		draw_circle(at, radius + 1.0, Color(0, 0, 0, 0.8))
+		draw_circle(at, radius, color)
+		var font_size: int = maxi(roundi(radius * 1.5), 7)
+		draw_string(ThemeDB.fallback_font, at + Vector2(-radius, font_size * 0.35), str(mark[0]), HORIZONTAL_ALIGNMENT_CENTER,
+			radius * 2.0, font_size, Color(0, 0, 0, 0.9))
+		at.x -= radius * 2.0 + 2.0
+		if at.x < card.position.x + radius:
+			break
 
 
 func _side_name(owners: Array, side: int) -> String:
