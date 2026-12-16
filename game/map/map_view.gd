@@ -8,7 +8,8 @@ extends Node2D
 ## is there) with the edges of the others behind it. The selected armies' cards blink gently and their tile
 ## gets corner brackets, as does a selected site. Crossed swords mark every tile that will be attacked when
 ## the month ends; an army waiting to attack is drawn on that tile, in the battle, not where it waits. When an
-## army moves, its card slides along its path. Sites fill their tile; owned ones have a border in the owner's
+## army moves, its card slides along its path. Troops without a commander have no card: one of them stands on
+## the tile as it is, the most common kind among them ([method _draw_loose]), under any commander's card there. Sites fill their tile; owned ones have a border in the owner's
 ## colour.
 ##
 ## Controls: left click selects your army (again on the same tile: the next army there) or moves the selection
@@ -492,7 +493,15 @@ func _draw() -> void:
 	var me: int = state.current().id
 	for cell: Vector2i in tiles:
 		var here: Array[ArmyState] = []
-		here.assign(by_tile[cell])
+		var loose: Array[ArmyState] = []
+		for army: ArmyState in by_tile[cell]:
+			(loose if army.leaderless() else here).append(army)
+		# Troops without a commander stand on the tile; a commander's card covers them unless they are selected.
+		if not loose.is_empty() and (here.is_empty() or _selected_among(loose)):
+			_draw_loose(loose, _inner(cell), _selected_among(loose))
+			continue
+		if here.is_empty():
+			continue
 		var shown: ArmyState = here[0]
 		for army: ArmyState in here:
 			if army.owner == me and shown.owner != me:
@@ -690,6 +699,52 @@ func _draw_path() -> void:
 		draw_line(end + Vector2(14, -14), end + Vector2(-14, 14), color, 4.0)
 	draw_circle(end + Vector2(0, -22), 12.0, Color(0, 0, 0, 0.7))
 	draw_string(ThemeDB.fallback_font, end + Vector2(-12, -16), str(_reach.cost_to(target)), HORIZONTAL_ALIGNMENT_CENTER, 24, 17, color)
+
+
+func _selected_among(armies: Array[ArmyState]) -> bool:
+	var chosen: Array[int] = selected_armies()
+	for army: ArmyState in armies:
+		if chosen.has(army.id):
+			return true
+	return false
+
+
+## Troops without a commander in [param loose] on a tile ([param card] is its inner square): no card, just one
+## of them standing there, the most common kind, with a shadow at its feet and a small count when there are
+## several. [param selected] adds the corner brackets.
+func _draw_loose(loose: Array[ArmyState], card: Rect2, selected: bool) -> void:
+	var counts: Dictionary[String, int] = {}
+	var total: int = 0
+	for army: ArmyState in loose:
+		for unit: UnitState in army.units:
+			counts[unit.def_id] = counts.get(unit.def_id, 0) + 1
+			total += 1
+	var most: String = ""
+	for def_id: String in counts:
+		if most.is_empty() or counts[def_id] > counts[most] or (counts[def_id] == counts[most] and def_id < most):
+			most = def_id
+	var feet: Vector2 = Vector2(card.get_center().x, card.end.y - 3.0)
+	draw_set_transform(feet, 0.0, Vector2(1.0, 0.3))
+	draw_circle(Vector2.ZERO, card.size.x * 0.22, Color(0, 0, 0, 0.35))
+	draw_set_transform(Vector2.ZERO)
+	var def: UnitDef = Game.content.get_unit(most)
+	var art: CanvasTexture = PlaceholderArt.smooth_texture("units", most)
+	if art != null:
+		PlaceholderArt.draw_in_card(self, art, card, 1, def.draw_size / 100.0 if def != null else 1.0)
+	elif def != null:
+		var color: Color = owner_color(loose[0].owner)
+		var radius: float = card.size.x * 0.2
+		var center: Vector2 = Vector2(feet.x, feet.y - radius - 2.0)
+		draw_circle(center, radius, color)
+		draw_string(ThemeDB.fallback_font, center + Vector2(-radius, radius * 0.45), def.symbol, HORIZONTAL_ALIGNMENT_CENTER,
+			radius * 2.0, int(radius * 1.2), color.darkened(0.75))
+	if selected:
+		_draw_brackets_around(card.grow(INSET))
+	if total > 1:
+		var badge: Vector2 = card.end - Vector2(7, 7)
+		draw_circle(badge, 7.5, Color(0.1, 0.1, 0.12, 0.75))
+		draw_string(ThemeDB.fallback_font, badge + Vector2(-12, 4), str(mini(total, 99)), HORIZONTAL_ALIGNMENT_CENTER, 24, 11,
+			Color.WHITE)
 
 
 ## [param army]'s card in [param card]; [param behind] more armies on the tile show as card edges behind it.

@@ -176,7 +176,7 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = []) -> vo
 		elif lead.leaderless():
 			hint = "Leaderless: these troops cannot move. Choose a commander here and click them (Shift+click: all) to take them in."
 		else:
-			hint = "Click: dark unit = take in, lit unit = leave here (Shift: all), commander = choose.  Right click: stats."
+			hint = "Click: faint card = take in, solid card = leave here (Shift: all), commander = choose.  Right click: stats."
 	_map_view.select_army(army_id)
 	_replay.show_troops(muster, army_id, title, hint, dim, fresh, loose)
 

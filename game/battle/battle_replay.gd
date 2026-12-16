@@ -74,8 +74,8 @@ var _speed_button: Button
 ## Showing troops (no battle): the army whose units are lit.
 var _muster: bool = false
 var _lit_army: int = -1
-## Showing troops: your other commanders' armies, a little darkened, and your troops without a commander,
-## darker still (enemies are not).
+## Showing troops: your other commanders' armies (faint cards) and your troops without a commander (fainter);
+## the chosen army's cards are solid, as are enemies'.
 var _dim_armies: Array[int] = []
 var _loose_armies: Array[int] = []
 ## Just summoned units, which fade in from dark over [constant FRESH_SECONDS], and how long they have been.
@@ -176,8 +176,16 @@ func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String,
 	_muster = true
 	_lit_army = lit_army
 	_dim_armies = dim_armies.duplicate()
+	# Shown again on the same tile (after a swap): every unit keeps its square, only its card changes.
+	var kept: Dictionary[int, Vector2] = {}
+	if refresh and DictRead.get_dict(muster, "field").hash() == DictRead.get_dict(_battle, "field").hash():
+		for unit_id: int in _units:
+			var was: Vector2 = _units[unit_id]["to"]
+			kept[unit_id] = was
 	_load_field(DictRead.get_dict(muster, "field"), refresh)
 	_load_units()
+	if not kept.is_empty():
+		_keep_places(kept)
 	if not refresh:
 		_reset_view()
 	_rounds.clear()
@@ -191,6 +199,60 @@ func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String,
 	_close_button.text = "Close (Esc)"
 	visible = true
 	queue_redraw()
+
+
+## Puts units back where [param kept] (unit id -> centre) had them; units new to the view take their own
+## place, or the nearest free one when it is taken.
+func _keep_places(kept: Dictionary[int, Vector2]) -> void:
+	var taken: Dictionary[Vector2i, bool] = {}
+	var arrivals: Array[int] = []
+	for unit_id: int in _units:
+		if kept.has(unit_id):
+			_units[unit_id]["from"] = kept[unit_id]
+			_units[unit_id]["to"] = kept[unit_id]
+			_mark(taken, unit_id, true)
+		else:
+			arrivals.append(unit_id)
+	for unit_id: int in arrivals:
+		var unit: Dictionary = _units[unit_id]
+		var footprint: int = DictRead.get_int(unit, "size", 1)
+		var corner: Vector2 = unit["to"]
+		var start: Vector2i = Vector2i(roundi(corner.x - (footprint - 1) * 0.5), roundi(corner.y - (footprint - 1) * 0.5))
+		var spot: Vector2i = _free_block(taken, start, footprint)
+		var center: Vector2 = Vector2(spot) + Vector2.ONE * (footprint - 1) * 0.5
+		unit["from"] = center
+		unit["to"] = center
+		_mark(taken, unit_id, true)
+
+
+func _mark(taken: Dictionary[Vector2i, bool], unit_id: int, value: bool) -> void:
+	var unit: Dictionary = _units[unit_id]
+	var footprint: int = DictRead.get_int(unit, "size", 1)
+	var center: Vector2 = unit["to"]
+	var corner: Vector2i = Vector2i(roundi(center.x - (footprint - 1) * 0.5), roundi(center.y - (footprint - 1) * 0.5))
+	for dx: int in footprint:
+		for dy: int in footprint:
+			taken[corner + Vector2i(dx, dy)] = value
+
+
+## The free [param footprint]-square block nearest [param start] on the field (itself when free).
+func _free_block(taken: Dictionary[Vector2i, bool], start: Vector2i, footprint: int) -> Vector2i:
+	for ring: int in maxi(_field_size.x, _field_size.y):
+		for dy: int in range(-ring, ring + 1):
+			for dx: int in range(-ring, ring + 1):
+				if maxi(absi(dx), absi(dy)) != ring:
+					continue
+				var corner: Vector2i = start + Vector2i(dx, dy)
+				if corner.x < 0 or corner.y < 0 or corner.x + footprint > _field_size.x or corner.y + footprint > _field_size.y:
+					continue
+				var free: bool = true
+				for fx: int in footprint:
+					for fy: int in footprint:
+						if taken.has(corner + Vector2i(fx, fy)):
+							free = false
+				if free:
+					return corner
+	return start
 
 
 func is_showing_troops() -> bool:
@@ -595,7 +657,16 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
 	var span: float = _cell * DictRead.get_int(unit, "size", 1)
 	var card: Rect2 = Rect2(pos - Vector2(span, span) * 0.5, Vector2(span, span)).grow(-1.0)
 	var alpha: float = 0.45 if DictRead.get_bool(unit, "routed") else 1.0
-	draw_rect(card, Color(color.darkened(0.35), alpha))
+	# In the troop view the card shows whose a unit is: solid for the chosen army, faint for your other
+	# commanders' troops, fainter for troops without a commander. The unit itself stays as it is.
+	var card_alpha: float = alpha
+	if _muster:
+		var army_id: int = DictRead.get_int(unit, "army")
+		if _loose_armies.has(army_id):
+			card_alpha = 0.3
+		elif _dim_armies.has(army_id):
+			card_alpha = 0.5
+	draw_rect(card, Color(color.darkened(0.35), card_alpha))
 	var def: UnitDef = Game.content.get_unit(DictRead.get_string(unit, "def"))
 	var art: CanvasTexture = PlaceholderArt.smooth_texture("units", def.id) if def != null else null
 	var pose: CanvasTexture = PlaceholderArt.attack_texture(def.id) if def != null and DictRead.get_bool(unit, "striking") else null
@@ -610,8 +681,8 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
 		draw_string(ThemeDB.fallback_font, card.position + Vector2(0, card.size.y * 0.72), def.symbol, HORIZONTAL_ALIGNMENT_CENTER,
 			card.size.x, int(card.size.y * 0.55), Color(0, 0, 0, 0.7 * alpha))
 	# A bevelled frame in the owner's colour, brighter while the unit strikes.
-	var light: Color = Color(color.lightened(0.6 if DictRead.get_bool(unit, "striking") else 0.3), alpha)
-	var dark: Color = Color(color.darkened(0.7), alpha)
+	var light: Color = Color(color.lightened(0.6 if DictRead.get_bool(unit, "striking") else 0.3), card_alpha)
+	var dark: Color = Color(color.darkened(0.7), card_alpha)
 	draw_line(card.position, Vector2(card.end.x, card.position.y), light, 1.5)
 	draw_line(card.position, Vector2(card.position.x, card.end.y), light, 1.5)
 	draw_line(Vector2(card.position.x, card.end.y), card.end, dark, 1.5)
@@ -623,15 +694,6 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
 	var filled: float = maxf(bar.size.y * share, 0.0)
 	draw_rect(Rect2(bar.position + Vector2(0, bar.size.y - filled), Vector2(bar.size.x, filled)), Color(0.85, 0.12, 0.1, alpha))
 	if _muster:
-		# The chosen army's units lit, your other armies' darkened; enemies as they are.
-		var army_id: int = DictRead.get_int(unit, "army")
-		if army_id == _lit_army:
-			draw_rect(card, Color(1, 1, 1, 0.1))
-			draw_rect(card, Color(1, 0.85, 0.4, 0.9), false, 2.0)
-		elif _loose_armies.has(army_id):
-			draw_rect(card, Color(0, 0, 0, 0.62))
-		elif _dim_armies.has(army_id):
-			draw_rect(card, Color(0, 0, 0, 0.32))
 		var unit_id: int = DictRead.get_int(unit, "id")
 		if _fresh.has(unit_id) and _fresh_time < FRESH_SECONDS:
 			# A summoned unit appears: a dark shape that brightens, with a fading glow around it.

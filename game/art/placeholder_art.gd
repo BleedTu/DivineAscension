@@ -25,8 +25,11 @@ const FOOT_SPACE: float = 2.0
 const ATTACK_POSE: String = "_attack"
 ## Units on the map and the battlefield are drawn in cards: a unit's canvas is drawn this many times the
 ## card's width, feet on the card's bottom, so a human figure fills most of the card. Whatever reaches past
-## the card (a raised spear) is cut at its edge.
+## the card (a raised spear) is cut at its edge; a figure that would be cut at the top is drawn just small
+## enough to fit ([method figure_top]).
 const CARD_FILL: float = 1.4
+## Room kept above a figure's head in its card, in screen pixels.
+const HEAD_ROOM: float = 2.0
 
 ## The sizes (width = height, in pixels) art of each kind may have. Terrain, sites and battlefield objects
 ## may also be drawn at 2x or 3x for sharper zooming; a 128 px unit is a huge being.
@@ -41,6 +44,8 @@ const SIZES: Dictionary[String, Array] = {
 static var _cache: Dictionary[String, Texture2D] = {}
 static var _missing: Dictionary[String, bool] = {}
 static var _smooth: Dictionary[String, CanvasTexture] = {}
+## Highest drawn row of each unit's art by path (standing and attack poses together).
+static var _tops: Dictionary[String, int] = {}
 
 
 ## The texture for [param id] of [param kind], or null when no art exists yet.
@@ -95,9 +100,48 @@ static func draw_in_card(item: CanvasItem, art: Texture2D, card: Rect2, face: in
 		modulate: Color = Color.WHITE) -> void:
 	var feet: Vector2 = Vector2(card.get_center().x, card.end.y - FOOT_SPACE)
 	item.draw_set_transform(feet, 0.0, Vector2(face, 1.0))
-	var dest: Rect2 = token_rect(art.get_size(), Vector2.ZERO, card.size.x * CARD_FILL * fill)
+	var width: float = card.size.x * CARD_FILL * fill
+	# A tall figure (a raised sword, a crest) is drawn smaller so its top stays inside the card.
+	var tall: float = art.get_size().y - FOOT_SPACE - figure_top(art)
+	if tall > 0.0:
+		var fits: float = (card.size.y - FOOT_SPACE - HEAD_ROOM) / tall * maxf(art.get_size().x, 1.0)
+		width = minf(width, fits)
+	var dest: Rect2 = token_rect(art.get_size(), Vector2.ZERO, width)
 	draw_clipped(item, art, dest, Rect2(card.position - feet, card.size), modulate)
 	item.draw_set_transform(Vector2.ZERO)
+
+
+## The highest row with any visible pixel in a unit's art, counting its standing and attack poses together so
+## both are drawn the same size; 0 when it cannot be read.
+static func figure_top(art: Texture2D) -> int:
+	var source: Texture2D = art
+	var wrapped: CanvasTexture = art as CanvasTexture
+	if wrapped != null:
+		source = wrapped.diffuse_texture
+	if source == null:
+		return 0
+	var path: String = source.resource_path.replace(ATTACK_POSE + ".png", ".png")
+	if _tops.has(path):
+		return _tops[path]
+	var top: int = _top_row(source)
+	var pose: String = path.replace(".png", ATTACK_POSE + ".png")
+	if pose != path and ResourceLoader.exists(pose):
+		var other: Texture2D = load(pose) as Texture2D
+		if other != null:
+			top = mini(top, _top_row(other))
+	if not path.is_empty():
+		_tops[path] = top
+	return top
+
+
+static func _top_row(source: Texture2D) -> int:
+	var image: Image = source.get_image()
+	if image == null or image.is_empty():
+		return 0
+	if image.is_compressed():
+		image.decompress()
+	var used: Rect2i = image.get_used_rect()
+	return used.position.y if used.size.y > 0 else 0
 
 
 static func path_of(kind: String, id: String) -> String:
@@ -130,3 +174,4 @@ static func clear_cache() -> void:
 	_cache.clear()
 	_missing.clear()
 	_smooth.clear()
+	_tops.clear()
