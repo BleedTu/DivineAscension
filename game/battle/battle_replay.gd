@@ -75,6 +75,9 @@ var _ground: Color = Color(0.4, 0.5, 0.3)
 ## The ground's patches: one pixel per square, drawn smoothly over the field. Null when terrain art is tiled.
 var _patches: CanvasTexture
 var _ground_art: Texture2D
+## The terrain's whole-tile pictures, one on each block of 2 x 2 squares, picked by the block; and what picks them.
+var _ground_variants: Array[CanvasTexture] = []
+var _ground_key: int = 0
 var _title: Label
 var _status: Label
 var _skip_button: Button
@@ -420,7 +423,9 @@ func _load_field(field: Dictionary, keep_view: bool = false) -> void:
 	var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
 	_ground = terrain.color.darkened(0.15) if terrain != null else Color(0.4, 0.5, 0.3)
 	_ground_art = PlaceholderArt.ground_art(Game.content, terrain_id)
-	_patches = _make_patches(_ground, terrain_id.hash()) if _ground_art == null else null
+	_ground_variants = PlaceholderArt.terrain_variants(terrain_id)
+	_ground_key = hash([terrain_id, DictRead.get_array(field, "objects").size()])
+	_patches = _make_patches(_ground, terrain_id.hash()) if _ground_art == null and _ground_variants.is_empty() else null
 	_objects.clear()
 	for object_data: Dictionary in DictRead.get_dict_array(field, "objects"):
 		var hp: int = DictRead.get_int(object_data, "hp", 1)
@@ -695,7 +700,25 @@ func _draw() -> void:
 
 
 func _draw_ground(field_rect: Rect2) -> void:
-	if _ground_art != null:
+	if not _ground_variants.is_empty():
+		var block: float = 2.0 * _cell
+		var columns: int = ceili(field_rect.size.x / block)
+		var above: PackedInt32Array = PackedInt32Array()
+		above.resize(columns)
+		above.fill(-1)
+		for y: int in ceili(field_rect.size.y / block):
+			var left: int = -1
+			for x: int in columns:
+				var choice: int = PlaceholderArt.pick_variant(_ground_variants.size(), [_ground_key, x, y], left, above[x])
+				var spot: Rect2 = Rect2(field_rect.position + Vector2(x, y) * block, Vector2(block, block))
+				# A block at the field's edge shows only its part inside the field.
+				var shown: Rect2 = spot.intersection(field_rect)
+				var art: CanvasTexture = _ground_variants[choice]
+				var pixels: Vector2 = art.get_size() / block
+				draw_texture_rect_region(art, shown, Rect2((shown.position - spot.position) * pixels, shown.size * pixels))
+				left = choice
+				above[x] = choice
+	elif _ground_art != null:
 		# The terrain's art, tiled: each tile covers 2 x 2 squares (a sheet of variants repeats as a whole).
 		var tile_scale: float = 2.0 * _cell / maxf(PlaceholderArt.terrain_tile(_ground_art), 1.0)
 		draw_set_transform(field_rect.position, 0.0, Vector2(tile_scale, tile_scale))

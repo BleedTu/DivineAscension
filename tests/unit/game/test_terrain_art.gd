@@ -44,6 +44,21 @@ func test_hills_stand_still_on_the_grass_and_forests_sway() -> void:
 	assert_null(PlaceholderArt.texture("decor", "hills" + PlaceholderArt.DENSE), "no dense hills")
 
 
+func test_swamp_tiles_are_whole_tile_pictures_picked_by_the_tile() -> void:
+	var swamp: Array[CanvasTexture] = PlaceholderArt.terrain_variants("swamp")
+	assert_eq(swamp.size(), 5)
+	assert_null(PlaceholderArt.texture("terrain", "swamp"), "no sheet: the variants are the art")
+	assert_eq(PlaceholderArt.terrain_variants("plains").size(), 0, "the grass is a sheet, not variants")
+	# Fixed by the spot, never the same as left or above when there are three or more to choose from.
+	assert_eq(PlaceholderArt.pick_variant(5, [0, 3, 4], -1, -1), PlaceholderArt.pick_variant(5, [0, 3, 4], -1, -1))
+	for x: int in 40:
+		var left: int = x % 5
+		var above: int = (x + 2) % 5
+		var choice: int = PlaceholderArt.pick_variant(5, [1, x, 7], left, above)
+		assert_true(choice != left and choice != above, "spot %d" % x)
+	assert_eq(PlaceholderArt.pick_variant(1, [0, 0], 0, 0), 0, "a single picture is always shown")
+
+
 func test_a_ground_must_be_another_known_terrain() -> void:
 	var content: ContentDB = TestFixtures.content()
 	assert_true(content.terrain.has("plains"))

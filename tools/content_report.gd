@@ -153,6 +153,8 @@ func _art(content: ContentDB, lines: PackedStringArray) -> void:
 		for id: String in ids[kind]:
 			var size: Vector2 = PlaceholderArt.size_of(kind, id)
 			if size == Vector2.ZERO:
+				if kind == "terrain" and PlaceholderArt.texture(kind, id + "_1") != null:
+					found += 1
 				continue
 			found += 1
 			if size.x != size.y:
@@ -165,6 +167,11 @@ func _art(content: ContentDB, lines: PackedStringArray) -> void:
 		if dir != null:
 			for file_name: String in dir.get_files():
 				if file_name.get_extension() != "png" or ids[kind].has(file_name.get_basename()):
+					continue
+				# A whole-tile terrain picture: <terrain id>_<number>.png.
+				var numbered: String = file_name.get_basename()
+				if kind == "terrain" and numbered.get_slice("_", numbered.get_slice_count("_") - 1).is_valid_int() \
+						and ids[kind].has(numbered.substr(0, numbered.rfind("_"))):
 					continue
 				var unit_id: String = file_name.get_basename().trim_suffix(PlaceholderArt.ATTACK_POSE)
 				if kind != "units" or not file_name.get_basename().ends_with(PlaceholderArt.ATTACK_POSE) or not ids[kind].has(unit_id):
