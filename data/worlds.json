@@ -10,12 +10,15 @@
 				"noise_frequency": 0.09,
 				"edge_sea": true,
 				"elevation_bands": [
+					{ "max": 0.18, "terrain": "deep_sea" },
 					{ "max": 0.30, "terrain": "sea" },
 					{ "max": 0.62, "terrain": "@lowland" },
-					{ "max": 0.74, "terrain": "hills" },
+					{ "max": 0.72, "terrain": "hills" },
+					{ "max": 0.77, "terrain": "stone" },
 					{ "max": 9.0, "terrain": "mountains" }
 				],
 				"lowland_bands": [
+					{ "max": 0.27, "terrain": "desert" },
 					{ "max": 0.45, "terrain": "plains" },
 					{ "max": 0.68, "terrain": "forest" },
 					{ "max": 9.0, "terrain": "swamp" }
@@ -25,15 +28,15 @@
 				"min_land_share": 0.35,
 				"site_spacing": 2,
 				"sites": [
-					{ "site": "village", "count": 12, "terrain": ["plains", "forest", "hills"] },
+					{ "site": "dragon_roost", "count": 1, "terrain": ["mountains", "stone", "hills"] },
+					{ "site": "golden_roost", "count": 1, "terrain": ["mountains", "stone", "hills"] },
+					{ "site": "mine", "count": 4, "terrain": ["hills", "stone", "mountains"] },
+					{ "site": "village", "count": 12, "terrain": ["plains", "forest", "hills", "desert"] },
 					{ "site": "town", "count": 3, "terrain": ["plains"] },
-					{ "site": "hamlet", "count": 3, "terrain": ["plains", "forest", "hills"] },
+					{ "site": "hamlet", "count": 3, "terrain": ["plains", "forest", "hills", "desert"] },
 					{ "site": "farm", "count": 3, "terrain": ["plains"] },
-					{ "site": "mine", "count": 4, "terrain": ["hills", "mountains"] },
-					{ "site": "lair", "count": 4, "terrain": ["forest", "swamp", "hills", "mountains"] },
-					{ "site": "shrine", "count": 4, "terrain": ["plains", "hills", "forest"] },
-					{ "site": "dragon_roost", "count": 1, "terrain": ["mountains", "hills"] },
-					{ "site": "golden_roost", "count": 1, "terrain": ["mountains", "hills"] }
+					{ "site": "lair", "count": 4, "terrain": ["forest", "swamp", "hills", "stone", "mountains", "desert"] },
+					{ "site": "shrine", "count": 4, "terrain": ["plains", "hills", "forest", "desert"] }
 				]
 			}
 		},

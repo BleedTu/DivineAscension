@@ -35,6 +35,8 @@ var decor_light: float = 1.0
 ## Its decorations are drawn in front of others they overlap, also those standing a row nearer (mountains over
 ## hills, so their rock never shows hill texture over it).
 var decor_front: bool = false
+## "shallow" or "deep" for water, drawn moving on the map ([WaterLayer]); empty for land.
+var water: String = ""
 ## Where two terrains with art meet on the map, the one with the higher blend fades softly over the other's
 ## edge (grass over swamp, land over sea); 0 if not given.
 var blend: int = 0
@@ -59,6 +61,9 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef
 	def.blend = DictRead.get_int(data, "blend")
 	def.decor_light = clampf(DictRead.get_float(data, "decor_light", 1.0), 0.2, 2.0)
 	def.decor_front = DictRead.get_bool(data, "decor_front")
+	def.water = DictRead.get_string(data, "water")
+	if not def.water in ["", "shallow", "deep"]:
+		errors.append("terrain '%s': water must be shallow or deep" % def.id)
 	def.landmark_percent = clampi(DictRead.get_int(data, "landmark_percent"), 0, 100)
 	for entry: Dictionary in DictRead.get_dict_array(data, "landmarks"):
 		var kind: LandmarkKind = LandmarkKind.new()

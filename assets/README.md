@@ -65,9 +65,14 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
   with ponds, streams and mushrooms painted in the middle); don't mirror them. Battles show them on blocks of
   2 × 2 squares. Set mipmaps on in their `.import` (`mipmaps/generate=true`).
 - Where two terrains with art meet, the map softens the edge: the one with the higher `blend` in
-  data/terrain.json (plains 3, swamp 2; forests and hills count as their grass) continues half a tile into the
-  other and fades out along a ragged line. No edge art is needed; give a new terrain a `blend` to say which
-  side creeps over (land over sea: the sea lower than the land).
+  data/terrain.json (plains 4, desert and stone 3, swamp 2, sea 1, deep sea 0; forests and hills count as
+  their grass, mountains as their stone) continues half a tile into the other and fades out along a ragged
+  line. No edge art is needed; give a new terrain a `blend` to say which side creeps over (land over water).
+- Water (`"water": "shallow"` or `"deep"` in data/terrain.json: sea and deep sea) is a seamless 256 × 256 sheet
+  like the grass, drawn moving by `game/map/water.gdshader`: two copies drifting over each other so the ripples
+  change shape, a slow swell, the shallow and deep water mixing along a ragged line, lighter water and a faint
+  surf near land, and rare glints. Its uniforms set how strong each is (`drift`, `swell`, `surf`, `glints`,
+  `light`, ...). Set mipmaps on in the sheets' `.import`.
 - A terrain picture four tiles wide and high (256 × 256) named `<terrain id>.png` is a sheet of 16 variants: map tile (x, y) shows piece
   (x mod 4, y mod 4), so neighbouring tiles show neighbouring parts of the picture. Make the picture tile
   seamlessly (its right edge continues its left, its bottom its top) and the map has no seams, repeating only

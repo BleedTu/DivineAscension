@@ -1,7 +1,7 @@
 {
-	"_comment": "Terrain types. move_cost = action points to enter. color = placeholder tile colour until assets/terrain/<id>.png exists. battle = obstacles scattered over the middle of a battlefield fought on this terrain: density is the share of squares that get one (data/battlefield.json). burn_percent = units standing on it at the end of a month lose this share of their maximum hit points (lava: it cannot be entered, but whoever ends up on it burns). ground = another terrain whose art this one's tiles show underneath while this one has no art of its own (forests and hills stand on the plains' grass). landmark_percent / landmarks = rare, named shapes among the map decorations (assets/decor/<terrain>_<landmark id>.png): that share of the terrain's tiles shows one instead of an ordinary piece, never two side by side, with a name made of one entry from each list of names (placeholder names: rewrite freely). decor_light = how bright its decorations are drawn (1 as painted). decor_front = its decorations are drawn over others they overlap, even those a row nearer (mountains over hills). blend = where two terrains with art meet on the map, the one with the higher blend fades softly over the other's edge (grass over swamp, land over sea; forests and hills count as their ground). decor_scale = how much larger than its tile each decoration is drawn (1.3 if not given). wind = its map decorations sway in the wind and take on the grass's warm light (trees); without, they stand still, drawn as they are. Map decorations (trees) come from assets/decor/<id>_1.png, _2.png, ... (one picture over each tile) and <id>_dense.png (tiles with this terrain on all four sides); see assets/README.md.",
+	"_comment": "Terrain types. move_cost = action points to enter. color = placeholder tile colour until assets/terrain/<id>.png exists. battle = obstacles scattered over the middle of a battlefield fought on this terrain: density is the share of squares that get one (data/battlefield.json). burn_percent = units standing on it at the end of a month lose this share of their maximum hit points (lava: it cannot be entered, but whoever ends up on it burns). ground = another terrain whose art this one's tiles show underneath while this one has no art of its own (forests and hills stand on the plains' grass). landmark_percent / landmarks = rare, named shapes among the map decorations (assets/decor/<terrain>_<landmark id>.png): that share of the terrain's tiles shows one instead of an ordinary piece, never two side by side, with a name made of one entry from each list of names (placeholder names: rewrite freely). decor_light = how bright its decorations are drawn (1 as painted). decor_front = its decorations are drawn over others they overlap, even those a row nearer (mountains over hills). water = shallow or deep: drawn as moving water on the map (game/map/water.gdshader), the shallow fading softly into the deep. blend = where two terrains with art meet on the map, the one with the higher blend fades softly over the other's edge (grass over swamp, land over sea; forests and hills count as their ground). decor_scale = how much larger than its tile each decoration is drawn (1.3 if not given). wind = its map decorations sway in the wind and take on the grass's warm light (trees); without, they stand still, drawn as they are. Map decorations (trees) come from assets/decor/<id>_1.png, _2.png, ... (one picture over each tile) and <id>_dense.png (tiles with this terrain on all four sides); see assets/README.md.",
 	"terrain": [
-		{ "id": "plains", "name": "Plains", "move_cost": 1, "passable": true, "color": "#9bb55f", "blend": 3,
+		{ "id": "plains", "name": "Plains", "move_cost": 1, "passable": true, "color": "#9bb55f", "blend": 4,
 		  "battle": [ { "object": "bush", "density": 0.02 } ] },
 		{ "id": "forest", "name": "Forest", "move_cost": 2, "passable": true, "color": "#3f7a3a", "ground": "plains", "wind": true,
 		  "battle": [ { "object": "tree", "density": 0.12 }, { "object": "bush", "density": 0.05 } ] },
@@ -9,7 +9,7 @@
 		  "battle": [ { "object": "reeds", "density": 0.12 }, { "object": "tree", "density": 0.02 } ] },
 		{ "id": "hills", "name": "Hills", "move_cost": 2, "passable": true, "color": "#a38b5a", "ground": "plains", "decor_scale": 1.6,
 		  "battle": [ { "object": "rock", "density": 0.05 }, { "object": "bush", "density": 0.04 } ] },
-		{ "id": "mountains", "name": "Mountains", "move_cost": 3, "passable": true, "color": "#7c7671", "ground": "plains", "decor_scale": 1.9, "decor_light": 0.82, "decor_front": true,
+		{ "id": "mountains", "name": "Mountains", "move_cost": 3, "passable": true, "color": "#7c7671", "ground": "stone", "decor_scale": 1.9, "decor_light": 0.82, "decor_front": true,
 		  "battle": [ { "object": "rock", "density": 0.12 } ],
 		  "landmark_percent": 10,
 		  "landmarks": [
@@ -21,7 +21,12 @@
 			{ "id": "gate", "names": [ ["The Twin", "The Split", "The Sundered", "The Windy"], ["Gate", "Pass", "Horns", "Brothers"] ] },
 			{ "id": "stair", "names": [ ["The Stepped", "The Giant's", "The Terraced", "The Hollow"], ["Stair", "Throne", "Steps", "Ledge"] ] }
 		  ] },
-		{ "id": "sea", "name": "Sea", "move_cost": 1, "passable": false, "color": "#2f5d8a" },
+		{ "id": "desert", "name": "Desert", "move_cost": 1, "passable": true, "color": "#c9a25a", "blend": 3,
+		  "battle": [ { "object": "rock", "density": 0.02 } ] },
+		{ "id": "stone", "name": "Stony Ground", "move_cost": 2, "passable": true, "color": "#857462", "blend": 3,
+		  "battle": [ { "object": "rock", "density": 0.08 } ] },
+		{ "id": "sea", "name": "Sea", "move_cost": 1, "passable": false, "color": "#2f5d8a", "water": "shallow", "blend": 1 },
+		{ "id": "deep_sea", "name": "Deep Sea", "move_cost": 1, "passable": false, "color": "#1d3a63", "water": "deep" },
 		{ "id": "cavern", "name": "Cavern", "move_cost": 1, "passable": true, "color": "#6b6259",
 		  "battle": [ { "object": "rock", "density": 0.03 } ] },
 		{ "id": "fungal_grove", "name": "Fungal Grove", "move_cost": 2, "passable": true, "color": "#5e4a7a",
