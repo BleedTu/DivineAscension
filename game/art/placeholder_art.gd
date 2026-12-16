@@ -65,6 +65,13 @@ const SIZES: Dictionary[String, Array] = {
 	"items": [32, 64],
 }
 
+## A terrain picture this many tiles wide and high (256 x 256 for 64 px tiles) is a sheet of variants: map tile
+## (x, y) shows piece (x mod 4, y mod 4), so neighbouring tiles show neighbouring parts of the picture and a
+## seamless picture covers the map without seams, repeating only every 4 tiles ([method terrain_region]).
+const TERRAIN_SHEET: int = 4
+## Most decoration pictures one terrain may have (assets/decor/<terrain id>_1.png to _8.png).
+const MAX_DECOR: int = 8
+
 static var _cache: Dictionary[String, Texture2D] = {}
 static var _missing: Dictionary[String, bool] = {}
 static var _smooth: Dictionary[String, CanvasTexture] = {}
@@ -225,6 +232,35 @@ static func _top_row(source: Texture2D) -> int:
 		image.decompress()
 	var used: Rect2i = image.get_used_rect()
 	return used.position.y if used.size.y > 0 else 0
+
+
+## The side of one tile in terrain art [param art], in its pixels: a quarter of a sheet's width
+## ([constant TERRAIN_SHEET]), otherwise the whole picture.
+static func terrain_tile(art: Texture2D) -> float:
+	var width: int = art.get_width()
+	if width % TERRAIN_SHEET == 0 and SIZES["terrain"].has(floori(float(width) / TERRAIN_SHEET)):
+		return float(width) / TERRAIN_SHEET
+	return float(width)
+
+
+## The part of terrain art [param art] to draw on map tile [param cell]: the whole picture, or its piece of a
+## sheet of variants.
+static func terrain_region(art: Texture2D, cell: Vector2i) -> Rect2:
+	var tile: float = terrain_tile(art)
+	var per_side: int = maxi(roundi(art.get_width() / tile), 1)
+	return Rect2(Vector2(posmod(cell.x, per_side), posmod(cell.y, per_side)) * tile, Vector2(tile, tile))
+
+
+## The decorations (trees) of terrain [param terrain_id]: assets/decor/<id>_1.png, <id>_2.png, ... in order,
+## up to the first missing number; empty when there are none.
+static func decor(terrain_id: String) -> Array[Texture2D]:
+	var found: Array[Texture2D] = []
+	for number: int in range(1, MAX_DECOR + 1):
+		var art: Texture2D = texture("decor", "%s_%d" % [terrain_id, number])
+		if art == null:
+			break
+		found.append(art)
+	return found
 
 
 static func path_of(kind: String, id: String) -> String:

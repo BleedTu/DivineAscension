@@ -8,7 +8,8 @@ rules (CoE5 modding manual).
 | --- | --- | --- | --- |
 | `units/` | `<unit id>.png` from `data/units.json` | `units/dawn_herald.png` | **64 × 64**; huge beings **128 × 128** |
 | `items/` | `<item id>.png` from `data/items.json` | `items/iron_helm.png` | **32 × 32** or **64 × 64** |
-| `terrain/` | `<terrain id>.png` from `data/terrain.json` | `terrain/forest.png` | **64 × 64** (or 32 × 32, 96 × 96) |
+| `terrain/` | `<terrain id>.png` from `data/terrain.json` | `terrain/forest.png` | **64 × 64** (or 32 × 32, 96 × 96); or a sheet of 4 × 4 tiles, **256 × 256** |
+| `decor/` | `<terrain id>_1.png`, `_2.png`, ... (up to 8) | `decor/forest_1.png` | any; a tree about **24–40 px** tall |
 | `sites/` | `<site id>.png` from `data/sites.json` | `sites/citadel.png` | **56 × 56** (or 28 × 28, 84 × 84) |
 | `battle/` | `<object id>.png` from `data/battlefield.json` | `battle/tree.png` | **24 × 24** (or 48 × 48, 72 × 72) |
 
@@ -58,6 +59,20 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
 - These fill their square and are drawn pixel-sharp. Draw them at the size listed: terrain fills its 64 px
   tile and a site the 56 px inside it, so at those sizes every pixel shows at normal zoom (the map zooms up to
   2×). The templates in `templates/` are half size (terrain 32, site 28): draw at twice their size.
+- A terrain picture four tiles wide and high (256 × 256) is a sheet of 16 variants: map tile (x, y) shows piece
+  (x mod 4, y mod 4), so neighbouring tiles show neighbouring parts of the picture. Make the picture tile
+  seamlessly (its right edge continues its left, its bottom its top) and the map has no seams, repeating only
+  every 4 tiles. Battlefields tile the whole sheet.
+
+## Decorations (trees)
+
+- Trees and similar are separate pictures on a transparent background, standing on their bottom edge, about
+  24–40 px tall at map scale (a tile is 64). Name them `decor/<terrain id>_1.png`, `_2.png`, ... with no gaps.
+- The map scatters `decor` (in `data/terrain.json`: `[fewest, most]` per tile, forest `[3, 5]`) of them over
+  each tile of that terrain, mixed, some mirrored, always at the same spots, back to front. Tiles with a site
+  or an army card get none. They may reach over the tile's top edge. They sway in the wind: a slight lean of the
+  top over the feet, in gusts running across the forest, so draw the trunk's foot at the bottom centre.
+- Once a terrain has decorations, its placeholder mark (the triangle on forests) is no longer drawn.
 
 ## Templates and checks
 

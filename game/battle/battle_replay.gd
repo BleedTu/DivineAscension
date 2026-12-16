@@ -696,8 +696,8 @@ func _draw() -> void:
 
 func _draw_ground(field_rect: Rect2) -> void:
 	if _ground_art != null:
-		# The terrain's art, tiled: each tile covers 2 x 2 squares.
-		var tile_scale: float = 2.0 * _cell / maxf(_ground_art.get_width(), 1.0)
+		# The terrain's art, tiled: each tile covers 2 x 2 squares (a sheet of variants repeats as a whole).
+		var tile_scale: float = 2.0 * _cell / maxf(PlaceholderArt.terrain_tile(_ground_art), 1.0)
 		draw_set_transform(field_rect.position, 0.0, Vector2(tile_scale, tile_scale))
 		draw_texture_rect(_ground_art, Rect2(Vector2.ZERO, field_rect.size / tile_scale), true)
 		draw_set_transform(Vector2.ZERO)

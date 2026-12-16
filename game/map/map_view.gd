@@ -74,6 +74,10 @@ var _reach: Pathfinder.Reach
 var _reaches: Array[Pathfinder.Reach] = []
 ## Drawn above everything and redrawn every frame: the blinking and the flash after [method go_to].
 var _overlay: Node2D
+## Drawn behind everything else: the terrain; then the trees on it ([DecorLayer], redrawn every frame for the
+## wind). Sites, paths and army cards are drawn over both.
+var _ground: Node2D
+var _decor: DecorLayer
 var _time: float = 0.0
 var _flash_pos: WorldPos = null
 var _flash_left: float = 0.0
@@ -84,6 +88,14 @@ var _slides: Dictionary[int, Dictionary] = {}
 func _ready() -> void:
 	Game.game_started.connect(_on_game_started)
 	Game.events_happened.connect(_on_events)
+	_ground = Node2D.new()
+	_ground.show_behind_parent = true
+	add_child(_ground)
+	_ground.draw.connect(_draw_ground)
+	_decor = DecorLayer.new()
+	_decor.map_view = self
+	_decor.show_behind_parent = true
+	add_child(_decor)
 	_overlay = Node2D.new()
 	_overlay.z_index = 1
 	add_child(_overlay)
@@ -101,7 +113,7 @@ func _process(delta: float) -> void:
 			slide["time"] = DictRead.get_float(slide, "time") + delta
 			if DictRead.get_float(slide, "time") >= DictRead.get_float(slide, "length"):
 				_slides.erase(army_id)
-		queue_redraw()
+		_redraw()
 
 
 ## Where [param army] is shown: on the tile it attacks while it waits for the battle, else where it stands.
@@ -219,7 +231,7 @@ func show_world(index: int) -> void:
 	world_index = wrapped
 	_hover = Vector2i(-1, -1)
 	world_changed.emit(world_index)
-	queue_redraw()
+	_redraw()
 
 
 ## Shows the next ([param direction] 1) or previous (-1) world among those the current player can see.
@@ -281,14 +293,14 @@ func _selection_updated() -> void:
 	selection_changed.emit(selected_army)
 	var site: SiteState = Game.core.state.site_at(army.pos) if army != null else null
 	select_site(site.id if site != null and site.owner == army.owner else -1)
-	queue_redraw()
+	_redraw()
 
 
 func select_site(site_id: int) -> void:
 	if site_id != selected_site:
 		selected_site = site_id
 		site_selected.emit(selected_site)
-	queue_redraw()
+	_redraw()
 
 
 ## Selects the current player's next army (in id order), wrapping around.
@@ -305,6 +317,7 @@ func select_next_army() -> void:
 
 func _on_game_started() -> void:
 	world_index = 0
+	_redraw()
 	world_changed.emit(world_index)
 	var own: Array[ArmyState] = Game.core.state.armies_of(Game.core.state.current().id)
 	select_army(own[0].id if not own.is_empty() else -1)
@@ -312,6 +325,7 @@ func _on_game_started() -> void:
 
 func _on_events(events: Array[GameEvent]) -> void:
 	_start_slides(events)
+	_redraw()
 	var state: GameState = Game.core.state
 	var me: int = state.current().id
 	var army: ArmyState = state.get_army(selected_army)
@@ -379,7 +393,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if cell != _hover:
 			_hover = cell
 			hover_changed.emit(cell)
-			queue_redraw()
+			_redraw()
 	elif event is InputEventMouseButton:
 		var button: InputEventMouseButton = event
 		if not button.pressed:
@@ -465,8 +479,6 @@ func _draw() -> void:
 	if Game.core == null:
 		return
 	var state: GameState = Game.core.state
-	var map: WorldMap = state.worlds[world_index]
-	_draw_terrain(map)
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
 		if site.pos.world == world_index:
@@ -550,7 +562,18 @@ func _draw_overlay() -> void:
 		_overlay.draw_rect(rect, Color(1, 0.3, 0.25, minf(_flash_left, 1.0)), false, 4.0)
 
 
-func _draw_terrain(map: WorldMap) -> void:
+## Redraws the map and its ground (the terrain changes only with the world shown or after events).
+func _redraw() -> void:
+	queue_redraw()
+	_ground.queue_redraw()
+
+
+func _draw_ground() -> void:
+	if Game.core != null and world_index < Game.core.state.worlds.size():
+		_draw_terrain(_ground, Game.core.state.worlds[world_index])
+
+
+func _draw_terrain(canvas: CanvasItem, map: WorldMap) -> void:
 	for y: int in map.height:
 		for x: int in map.width:
 			var cell: Vector2i = Vector2i(x, y)
@@ -558,45 +581,47 @@ func _draw_terrain(map: WorldMap) -> void:
 			var terrain_id: String = map.terrain_at(cell)
 			var art: Texture2D = PlaceholderArt.texture("terrain", terrain_id)
 			if art != null:
-				draw_texture_rect(art, rect, false)
+				canvas.draw_texture_rect_region(art, rect, PlaceholderArt.terrain_region(art, cell))
 			else:
 				var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
-				draw_rect(rect, terrain.color if terrain != null else Color.MAGENTA)
-				_draw_terrain_mark(terrain_id, rect)
-			draw_rect(rect, GRID_COLOR, false, 1.0)
+				canvas.draw_rect(rect, terrain.color if terrain != null else Color.MAGENTA)
+				# No mark where trees stand on the tile instead.
+				if terrain == null or terrain.decor.y == 0 or PlaceholderArt.decor(terrain_id).is_empty():
+					_draw_terrain_mark(canvas, terrain_id, rect)
+			canvas.draw_rect(rect, GRID_COLOR, false, 1.0)
 
 
 ## Small marks so terrain reads at a glance even in placeholder colours.
-func _draw_terrain_mark(terrain_id: String, rect: Rect2) -> void:
-	draw_set_transform(rect.get_center(), 0.0, Vector2(MARK_SCALE, MARK_SCALE))
+func _draw_terrain_mark(canvas: CanvasItem, terrain_id: String, rect: Rect2) -> void:
+	canvas.draw_set_transform(rect.get_center(), 0.0, Vector2(MARK_SCALE, MARK_SCALE))
 	var center: Vector2 = Vector2.ZERO
 	var shade: Color = Color(0, 0, 0, 0.22)
 	match terrain_id:
 		"forest":
-			draw_colored_polygon(PackedVector2Array([center + Vector2(0, -9), center + Vector2(7, 6), center + Vector2(-7, 6)]), shade)
+			canvas.draw_colored_polygon(PackedVector2Array([center + Vector2(0, -9), center + Vector2(7, 6), center + Vector2(-7, 6)]), shade)
 		"hills":
-			draw_arc(center + Vector2(0, 6), 9, PI, TAU, 10, shade, 2.0)
+			canvas.draw_arc(center + Vector2(0, 6), 9, PI, TAU, 10, shade, 2.0)
 		"mountains":
-			draw_colored_polygon(PackedVector2Array([center + Vector2(0, -11), center + Vector2(11, 9), center + Vector2(-11, 9)]), shade)
+			canvas.draw_colored_polygon(PackedVector2Array([center + Vector2(0, -11), center + Vector2(11, 9), center + Vector2(-11, 9)]), shade)
 		"swamp":
-			draw_line(center + Vector2(-8, 2), center + Vector2(8, 2), shade, 2.0)
-			draw_line(center + Vector2(-5, 7), center + Vector2(5, 7), shade, 2.0)
+			canvas.draw_line(center + Vector2(-8, 2), center + Vector2(8, 2), shade, 2.0)
+			canvas.draw_line(center + Vector2(-5, 7), center + Vector2(5, 7), shade, 2.0)
 		"sea":
-			draw_arc(center + Vector2(-4, 0), 4, PI, TAU, 6, Color(1, 1, 1, 0.15), 1.5)
-			draw_arc(center + Vector2(4, 0), 4, PI, TAU, 6, Color(1, 1, 1, 0.15), 1.5)
+			canvas.draw_arc(center + Vector2(-4, 0), 4, PI, TAU, 6, Color(1, 1, 1, 0.15), 1.5)
+			canvas.draw_arc(center + Vector2(4, 0), 4, PI, TAU, 6, Color(1, 1, 1, 0.15), 1.5)
 		"cavern":
-			draw_circle(center + Vector2(-6, 4), 1.5, shade)
-			draw_circle(center + Vector2(5, -3), 1.5, shade)
+			canvas.draw_circle(center + Vector2(-6, 4), 1.5, shade)
+			canvas.draw_circle(center + Vector2(5, -3), 1.5, shade)
 		"fungal_grove":
-			draw_line(center + Vector2(0, 0), center + Vector2(0, 8), shade, 2.0)
-			draw_arc(center + Vector2(0, 1), 7, PI, TAU, 10, shade, 3.0)
+			canvas.draw_line(center + Vector2(0, 0), center + Vector2(0, 8), shade, 2.0)
+			canvas.draw_arc(center + Vector2(0, 1), 7, PI, TAU, 10, shade, 3.0)
 		"crags":
-			draw_colored_polygon(PackedVector2Array([center + Vector2(-5, -8), center + Vector2(2, 8), center + Vector2(-11, 8)]), shade)
-			draw_colored_polygon(PackedVector2Array([center + Vector2(6, -4), center + Vector2(12, 8), center + Vector2(0, 8)]), shade)
+			canvas.draw_colored_polygon(PackedVector2Array([center + Vector2(-5, -8), center + Vector2(2, 8), center + Vector2(-11, 8)]), shade)
+			canvas.draw_colored_polygon(PackedVector2Array([center + Vector2(6, -4), center + Vector2(12, 8), center + Vector2(0, 8)]), shade)
 		"deep_rock":
-			draw_line(center + Vector2(-9, -9), center + Vector2(9, 9), Color(1, 1, 1, 0.05), 1.0)
-			draw_line(center + Vector2(-9, 0), center + Vector2(0, 9), Color(1, 1, 1, 0.05), 1.0)
-	draw_set_transform(Vector2.ZERO)
+			canvas.draw_line(center + Vector2(-9, -9), center + Vector2(9, 9), Color(1, 1, 1, 0.05), 1.0)
+			canvas.draw_line(center + Vector2(-9, 0), center + Vector2(0, 9), Color(1, 1, 1, 0.05), 1.0)
+	canvas.draw_set_transform(Vector2.ZERO)
 
 
 ## A site fills its tile (inset by [constant INSET]) with its art, or a plaque in its colour with its letter;
