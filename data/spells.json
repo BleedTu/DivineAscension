@@ -14,6 +14,10 @@
 		{"id": "fireball", "name": "Fireball", "school": "elements", "level": 3, "target": "enemy", "range": 8, "damage": [3, 8], "type": "fire", "area": {"shape": "burst", "size": 1}, "effects": [{"effect": "burning", "chance": 30, "power": 2}], "cooldown": 3, "fatigue": 6, "rest": 6},
 		{"id": "lightning_bolt", "name": "Lightning Bolt", "school": "elements", "level": 3, "target": "enemy", "range": 9, "damage": [3, 9], "type": "shock", "area": {"shape": "line", "size": 6}, "effects": [{"effect": "stunned", "chance": 25, "power": 1}], "cooldown": 3, "fatigue": 6, "rest": 6},
 		{"id": "frost_breath", "name": "Frost Breath", "school": "elements", "level": 2, "target": "enemy", "range": 4, "damage": [2, 6], "type": "cold", "area": {"shape": "cone", "size": 3}, "effects": [{"effect": "chilled", "chance": 60, "power": 1}], "cooldown": 3, "fatigue": 6, "rest": 6},
+		{"id": "frost_bolt", "name": "Frost Bolt", "school": "frost", "level": 1, "target": "enemy", "range": 8, "damage": [3, 7], "type": "cold", "effects": [{"effect": "chilled", "chance": 50, "power": 1}], "cooldown": 1, "fatigue": 6, "rest": 4},
+		{"id": "ice_storm", "name": "Ice Storm", "school": "frost", "level": 2, "target": "enemy", "range": 7, "damage": [2, 5], "type": "cold", "area": {"shape": "burst", "size": 1}, "effects": [{"effect": "chilled", "chance": 40, "power": 1}], "cooldown": 3, "fatigue": 6, "rest": 6},
+		{"id": "healing_touch", "name": "Healing Touch", "school": "healing", "level": 1, "target": "ally", "range": 5, "heal": [4, 8], "cooldown": 1, "fatigue": 8, "rest": 6},
+		{"id": "healing_circle", "name": "Circle of Healing", "school": "healing", "level": 2, "target": "ally", "range": 5, "area": {"shape": "burst", "size": 1}, "heal": [2, 5], "cooldown": 3, "fatigue": 9, "rest": 8},
 		{"id": "haste", "name": "Haste", "school": "elements", "level": 2, "target": "ally", "range": 5, "area": {"shape": "burst", "size": 1}, "effects": [{"effect": "hasted", "power": 1, "rounds": 5}], "cooldown": 5, "fatigue": 10, "rest": 8}
 	]
 }

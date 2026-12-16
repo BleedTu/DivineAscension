@@ -56,5 +56,5 @@ func test_unit_size_must_be_one_two_or_three() -> void:
 		"weapons": [{"name": "Fist", "damage": [1, 2]}]}, errors)
 	assert_eq(giant.size, UnitDef.MAX_SIZE)
 	assert_true(" ".join(errors).contains("size must be"), "an oversized unit is reported")
-	assert_eq(TestFixtures.content().get_unit("dragon").size, 3)
+	assert_eq(TestFixtures.content().get_unit("red_dragon").size, 3)
 	assert_eq(TestFixtures.content().get_unit("militia").size, 1, "units are one square unless they say otherwise")

@@ -37,8 +37,10 @@
 		  "units": [ { "unit": "angel", "count": [4, 6] }, { "unit": "seraph", "count": [1, 1] } ] },
 		{ "id": "throne_guardians", "name": "The last guardians",
 		  "units": [ { "unit": "throne_warden", "count": [1, 1] }, { "unit": "seraph", "count": [2, 2] }, { "unit": "angel", "count": [4, 6] } ] },
-		{ "id": "dragon", "name": "Dragon",
-		  "units": [ { "unit": "dragon", "count": [1, 1] } ] },
+		{ "id": "dragon", "name": "Red Dragon",
+		  "units": [ { "unit": "red_dragon", "count": [1, 1] } ] },
+		{ "id": "gold_dragon", "name": "Gold Dragon",
+		  "units": [ { "unit": "gold_dragon", "count": [1, 1] } ] },
 		{ "id": "rift_wardens", "name": "Rift wardens",
 		  "units": [ { "unit": "cave_crawler", "count": [3, 5] }, { "unit": "brute", "count": [0, 1] } ] }
 	]

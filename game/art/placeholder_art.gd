@@ -25,11 +25,17 @@ const FOOT_SPACE: float = 2.0
 const ATTACK_POSE: String = "_attack"
 ## Units on the map and the battlefield are drawn in cards: a unit's canvas is drawn this many times the
 ## card's width, feet on the card's bottom, so a human figure fills most of the card. Whatever reaches past
-## the card (a raised spear) is cut at its edge; a figure that would be cut at the top is drawn just small
-## enough to fit ([method figure_top]).
+## the card (a raised spear) is cut at its edge; a figure that would be cut at the top, or whose standing pose
+## would be cut at the sides (a dragon), is drawn just small enough to fit ([method figure_top],
+## [method figure_reach]).
 const CARD_FILL: float = 1.4
 ## Room kept above a figure's head in its card, in screen pixels.
 const HEAD_ROOM: float = 2.0
+## Room kept beside a figure too wide for its card (a dragon), in screen pixels.
+const SIDE_ROOM: float = 1.0
+## In battle an attack pose (a sword swing, a spell leaving the hand) may reach this many card widths past each
+## side of its card, into the next squares, instead of being cut at the card's edge.
+const ATTACK_SPILL: float = 1.0
 
 ## The cards units are drawn in, kept here so tools/fit_sprite.gd checks art against the sizes the game uses.
 ## A world map tile, and the room between it and an army's card.
@@ -64,6 +70,8 @@ static var _missing: Dictionary[String, bool] = {}
 static var _smooth: Dictionary[String, CanvasTexture] = {}
 ## Highest drawn row of each unit's art by path (standing and attack poses together).
 static var _tops: Dictionary[String, int] = {}
+## How far each unit's standing figure reaches from the middle of its canvas, by path.
+static var _reaches: Dictionary[String, float] = {}
 
 
 ## The texture for [param id] of [param kind], or null when no art exists yet.
@@ -114,35 +122,43 @@ static func draw_clipped(item: CanvasItem, art: Texture2D, dest: Rect2, clip: Re
 
 ## Draws a unit's sprite in [param card] on [param item]: card-sized whatever the sprite's size, feet on the
 ## card's bottom, cut at the card's edges, mirrored when [param face] is -1. [param fill] scales it.
+## [param spill]: card widths it may reach past each side ([constant ATTACK_SPILL] for an attack pose).
 static func draw_in_card(item: CanvasItem, art: Texture2D, card: Rect2, face: int = 1, fill: float = 1.0,
-		modulate: Color = Color.WHITE) -> void:
+		modulate: Color = Color.WHITE, spill: float = 0.0) -> void:
 	var feet: Vector2 = Vector2(card.get_center().x, card.end.y - FOOT_SPACE)
 	item.draw_set_transform(feet, 0.0, Vector2(face, 1.0))
-	var width: float = card_scale(art.get_size(), figure_top(art), card.size, fill) * art.get_size().x
+	var width: float = card_scale(art.get_size(), figure_top(art), figure_reach(art), card.size, fill) * art.get_size().x
 	var dest: Rect2 = token_rect(art.get_size(), Vector2.ZERO, width)
-	draw_clipped(item, art, dest, Rect2(card.position - feet, card.size), modulate)
+	var side: float = card.size.x * spill
+	draw_clipped(item, art, dest, Rect2(card.position - feet - Vector2(side, 0.0), card.size + Vector2(side * 2.0, 0.0)), modulate)
 	item.draw_set_transform(Vector2.ZERO)
 
 
 ## Screen pixels per art pixel when [method draw_in_card] draws art of [param art_size] whose highest drawn row
-## is [param top] in a card of [param card_size]. A tall figure (a raised sword, a crest) is drawn smaller so
-## its top stays inside the card.
-static func card_scale(art_size: Vector2, top: int, card_size: Vector2, fill: float = 1.0) -> float:
+## is [param top] and whose standing figure reaches [param reach] art pixels from the canvas's middle (0 =
+## unknown) in a card of [param card_size]. A tall figure (a raised sword, a crest) is drawn smaller so its top
+## stays inside the card, and a wide one (a dragon) so its standing figure does (an attack pose may still
+## reach past the card's sides).
+static func card_scale(art_size: Vector2, top: int, reach: float, card_size: Vector2, fill: float = 1.0) -> float:
 	var width: float = card_size.x * CARD_FILL * fill
 	var tall: float = art_size.y - FOOT_SPACE - top
 	if tall > 0.0:
 		width = minf(width, (card_size.y - FOOT_SPACE - HEAD_ROOM) / tall * maxf(art_size.x, 1.0))
+	if reach > 0.0:
+		width = minf(width, (card_size.x * 0.5 - SIDE_ROOM) / reach * maxf(art_size.x, 1.0))
 	return width / maxf(art_size.x, 1.0)
 
 
 ## The part of the art, in art pixels, that [method draw_in_card] shows in a card of [param card_size] (facing
 ## right; mirror it for a unit facing left). Anything drawn outside it is cut off. Used by tools/fit_sprite.gd.
-static func shown_in_card(art_size: Vector2, top: int, card_size: Vector2, fill: float = 1.0) -> Rect2:
-	var scale: float = card_scale(art_size, top, card_size, fill)
-	var left: float = art_size.x * 0.5 - card_size.x * 0.5 / scale
+static func shown_in_card(art_size: Vector2, top: int, reach: float, card_size: Vector2, fill: float = 1.0,
+		spill: float = 0.0) -> Rect2:
+	var scale: float = card_scale(art_size, top, reach, card_size, fill)
+	var shown_width: float = card_size.x * (1.0 + spill * 2.0)
+	var left: float = art_size.x * 0.5 - shown_width * 0.5 / scale
 	var up: float = art_size.y - FOOT_SPACE - (card_size.y - FOOT_SPACE) / scale
 	var down: float = art_size.y - FOOT_SPACE + FOOT_SPACE / scale
-	return Rect2(left, up, card_size.x / scale, down - up)
+	return Rect2(left, up, shown_width / scale, down - up)
 
 
 ## The highest row with any visible pixel in a unit's art, counting its standing and attack poses together so
@@ -166,6 +182,39 @@ static func figure_top(art: Texture2D) -> int:
 	if not path.is_empty():
 		_tops[path] = top
 	return top
+
+
+## How far the standing figure of a unit's art reaches left or right from the middle of its canvas, in art
+## pixels (the attack pose does not count); 0 when it cannot be read.
+static func figure_reach(art: Texture2D) -> float:
+	var source: Texture2D = art
+	var wrapped: CanvasTexture = art as CanvasTexture
+	if wrapped != null:
+		source = wrapped.diffuse_texture
+	if source == null:
+		return 0.0
+	var path: String = source.resource_path.replace(ATTACK_POSE + ".png", ".png")
+	if _reaches.has(path):
+		return _reaches[path]
+	var standing: Texture2D = source
+	if path != source.resource_path and ResourceLoader.exists(path):
+		standing = load(path) as Texture2D
+	var reach: float = 0.0
+	var image: Image = standing.get_image() if standing != null else null
+	if image != null and not image.is_empty():
+		if image.is_compressed():
+			image.decompress()
+		reach = reach_of(image.get_used_rect(), image.get_width())
+	if not path.is_empty():
+		_reaches[path] = reach
+	return reach
+
+
+## How far [param used] (the drawn part of a canvas [param width] wide) reaches from the canvas's middle.
+static func reach_of(used: Rect2i, width: int) -> float:
+	if used.size.x <= 0:
+		return 0.0
+	return maxf(width * 0.5 - used.position.x, used.end.x - width * 0.5)
 
 
 static func _top_row(source: Texture2D) -> int:
@@ -209,3 +258,4 @@ static func clear_cache() -> void:
 	_missing.clear()
 	_smooth.clear()
 	_tops.clear()
+	_reaches.clear()
