@@ -48,7 +48,7 @@ func _row(army: ArmyState, lit: bool) -> PanelContainer:
 	row.add_child(line)
 	var portrait: ArmyCard = ArmyCard.new()
 	portrait.army_id = army.id
-	portrait.custom_minimum_size = Vector2(42, 42)
+	portrait.custom_minimum_size = Vector2(PlaceholderArt.PORTRAIT_CARD, PlaceholderArt.PORTRAIT_CARD)
 	line.add_child(portrait)
 	var column: VBoxContainer = VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE

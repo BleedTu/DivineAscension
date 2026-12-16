@@ -3,6 +3,9 @@ extends RefCounted
 ## Shared setup for tests: the real content, standard setups and a scripted "random player".
 
 static var _content: ContentDB
+## An arena's starting state by game seed, without its maps: making a new game generates every world, which
+## is most of a test's setup time, and an arena throws the worlds away anyway.
+static var _arena_states: Dictionary[int, Dictionary] = {}
 
 
 ## The game's real content from res://data (loaded once).
@@ -63,13 +66,25 @@ static func arena(rows: PackedStringArray, game_seed: int = 1) -> GameCore:
 
 ## Like [method arena] with one hand-made map per world (world 0 first). Join them with [method add_gate].
 static func arena_worlds(rows_by_world: Array[PackedStringArray], game_seed: int = 1) -> GameCore:
-	var core: GameCore = new_core(game_seed)
+	var core: GameCore
+	if _arena_states.has(game_seed):
+		# The same state a new game would give (random numbers and ids where world generation left them).
+		core = GameCore.new()
+		core.content = content()
+		core.setup = two_humans(game_seed)
+		core.state = GameState.from_dict(_arena_states[game_seed])
+	else:
+		core = new_core(game_seed)
+		core.state.armies.clear()
+		core.state.sites.clear()
+		core.state.random_events = false
+		# A saved state needs a world: keep a one-square stand-in, replaced below.
+		core.state.worlds.clear()
+		core.state.worlds.append(map_from_rows(PackedStringArray(["p"])))
+		_arena_states[game_seed] = core.state.to_dict()
 	core.state.worlds.clear()
 	for rows: PackedStringArray in rows_by_world:
 		core.state.worlds.append(map_from_rows(rows))
-	core.state.armies.clear()
-	core.state.sites.clear()
-	core.state.random_events = false
 	return core
 
 

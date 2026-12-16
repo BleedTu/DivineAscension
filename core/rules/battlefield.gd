@@ -19,6 +19,9 @@ const CROWD_COST: int = 2
 const HP_PER_STEP: float = 5.0
 const NEIGHBOURS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 	Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
+## [constant NEIGHBOURS] as separate x and y steps, for the fast distance map.
+const STEP_X: PackedInt32Array = [1, -1, 0, 0, 1, 1, -1, -1]
+const STEP_Y: PackedInt32Array = [0, 0, 1, -1, 1, -1, 1, -1]
 
 ## One object standing on a square.
 class Obstacle:
@@ -131,6 +134,9 @@ func has_cover(cell: Vector2i, shooter: Vector2i) -> bool:
 ## a square with a unit on it ([param occupied]) costs more, and one with an obstacle costs its hit points'
 ## worth, since the unit must break it first. Walls are impassable for the defender.
 func distances(targets: Array[Vector2i], side: int, occupied: Dictionary[Vector2i, bool]) -> PackedInt32Array:
+	# Plain integer arrays instead of Vector2i lookups: this runs twice every battle round and was most of a
+	# battle's cost.
+	var costs: PackedInt32Array = _step_costs(side, occupied)
 	var dist: PackedInt32Array = PackedInt32Array()
 	dist.resize(width * height)
 	dist.fill(BLOCKED)
@@ -149,15 +155,18 @@ func distances(targets: Array[Vector2i], side: int, occupied: Dictionary[Vector2
 			i += 1
 			if dist[index] != current:
 				continue
-			var cell: Vector2i = Vector2i(index % width, floori(float(index) / width))
-			for step: Vector2i in NEIGHBOURS:
-				var next: Vector2i = cell + step
-				if not in_bounds(next):
+			var x: int = index % width
+			@warning_ignore("integer_division")
+			var y: int = (index - x) / width
+			for step: int in 8:
+				var next_x: int = x + STEP_X[step]
+				var next_y: int = y + STEP_Y[step]
+				if next_x < 0 or next_y < 0 or next_x >= width or next_y >= height:
 					continue
-				var cost: int = _entry_cost(next, side, occupied)
+				var next_index: int = next_y * width + next_x
+				var cost: int = costs[next_index]
 				if cost >= BLOCKED:
 					continue
-				var next_index: int = next.y * width + next.x
 				var total: int = current + cost
 				if total < dist[next_index]:
 					dist[next_index] = total
@@ -167,6 +176,20 @@ func distances(targets: Array[Vector2i], side: int, occupied: Dictionary[Vector2
 		buckets[current] = PackedInt32Array()
 		current += 1
 	return dist
+
+
+## What entering each square costs a unit of [param side] ([method _entry_cost] for the whole field at once).
+func _step_costs(side: int, occupied: Dictionary[Vector2i, bool]) -> PackedInt32Array:
+	var costs: PackedInt32Array = PackedInt32Array()
+	costs.resize(width * height)
+	costs.fill(1)
+	for cell: Vector2i in occupied:
+		if in_bounds(cell):
+			costs[cell.y * width + cell.x] = 1 + CROWD_COST
+	for cell: Vector2i in obstacles:
+		if in_bounds(cell):
+			costs[cell.y * width + cell.x] = _entry_cost(cell, side, occupied)
+	return costs
 
 
 func to_dict() -> Dictionary:

@@ -1,0 +1,77 @@
+extends GutTest
+## The slow tests: whole games played by the AI, from start to victory or until every world is tamed. They
+## run in the full check (tools/check.sh full) before every commit, not in the quick one. They also guard
+## balance: content that makes a world untameable or a game endless fails here.
+
+## Two full games between AI players, each to a victory (from test_match_gate).
+const MATCH_SEEDS: Array[int] = [3, 8]
+const MATCH_MONTHS: int = 200
+## One faction alone tames every world it can reach (from test_tame_gate). How long it takes depends mostly on
+## where the dice send it (about 95 to 190 months over seeds 1 to 7), so this limit only catches a world that
+## cannot be tamed at all. Random events are off: revolts, beasts and rifts would keep bringing the wild back.
+const TAME_SEEDS: Array[int] = [1, 3]
+const TAME_MONTHS: int = 150
+
+
+func _ai_game(game_seed: int) -> GameCore:
+	var db: ContentDB = TestFixtures.content()
+	var setup: GameSetup = GameSetup.create(game_seed, db.world_order[0])
+	for faction_id: String in db.faction_order:
+		setup.add_seat(faction_id, faction_id, true)
+	return GameCore.new_game(db, setup)
+
+
+func test_ai_games_are_played_to_a_victory() -> void:
+	for game_seed: int in MATCH_SEEDS:
+		var core: GameCore = _ai_game(game_seed)
+		var won: Array[GameEvent] = []
+		while core.state.turn < MATCH_MONTHS and not core.state.is_over():
+			for event: GameEvent in ConquestBot.run_ai_turns(core):
+				if event.type == GameEvent.GAME_WON:
+					won.append(event)
+		assert_true(core.state.is_over(), "seed %d: no winner in %d months" % [game_seed, MATCH_MONTHS])
+		assert_eq(won.size(), 1, "seed %d: one GAME_WON event" % game_seed)
+		assert_has(["conquest", "heavenly_throne"], core.state.victory)
+		var replayed: GameCore = GameCore.replay(core.content, core.setup, core.command_log)
+		assert_not_null(replayed, "seed %d: every command is accepted again" % game_seed)
+		assert_eq(replayed.state.checksum(), core.state.checksum(), "seed %d: the game replays exactly" % game_seed)
+
+
+func test_conquest_bot_tames_every_world_with_every_faction() -> void:
+	var db: ContentDB = TestFixtures.content()
+	for faction_id: String in db.faction_order:
+		for game_seed: int in TAME_SEEDS:
+			var setup: GameSetup = GameSetup.create(game_seed, db.world_order[0]).add_seat("Bot", faction_id, true)
+			setup.random_events = false
+			var core: GameCore = GameCore.new_game(db, setup)
+			var worlds: Array[int] = []
+			for world_id: String in db.worlds_linked_from(setup.world_id, false):
+				worlds.append(core.state.world_index_of(world_id))
+			var tamed: Dictionary[int, int] = {}
+			while core.state.turn < TAME_MONTHS and not core.state.is_over() and _wild(db, core, worlds) > 0:
+				for event: GameEvent in ConquestBot.play_turn(core, 0):
+					if event.type == GameEvent.WORLD_TAMED:
+						var world: int = DictRead.get_int(event.data, "world")
+						tamed[world] = (tamed[world] if tamed.has(world) else 0) + 1
+			for world: int in worlds:
+				assert_eq(ConquestRules.wild_left(db, core.state, world), 0,
+					"%s seed %d: world %d not tamed in %d months" % [faction_id, game_seed, world, TAME_MONTHS])
+				assert_eq(tamed[world] if tamed.has(world) else 0, 1, "%s seed %d: one WORLD_TAMED event for world %d" % [faction_id, game_seed, world])
+
+
+func _wild(db: ContentDB, core: GameCore, worlds: Array[int]) -> int:
+	var total: int = 0
+	for world: int in worlds:
+		total += ConquestRules.wild_left(db, core.state, world)
+	return total
+
+
+func test_the_bot_crosses_into_the_underworld_and_fights_there() -> void:
+	var db: ContentDB = TestFixtures.content()
+	var core: GameCore = GameCore.new_game(db, GameSetup.create(2, db.world_order[0]).add_seat("Bot", db.faction_order[0], true))
+	var won_below: bool = false
+	while core.state.turn < 90 and not won_below:
+		for event: GameEvent in ConquestBot.play_turn(core, 0):
+			if event.type == GameEvent.BATTLE and DictRead.get_int(DictRead.get_dict(event.data, "pos"), "w") == 1:
+				won_below = won_below or DictRead.get_int(event.data, "winner") == Battle.ATTACKER
+	assert_true(won_below, "the bot won a battle on the second world within 90 months")

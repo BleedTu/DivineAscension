@@ -31,6 +31,24 @@ const CARD_FILL: float = 1.4
 ## Room kept above a figure's head in its card, in screen pixels.
 const HEAD_ROOM: float = 2.0
 
+## The cards units are drawn in, kept here so tools/fit_sprite.gd checks art against the sizes the game uses.
+## A world map tile, and the room between it and an army's card.
+const MAP_TILE: int = 64
+const MAP_INSET: float = 4.0
+## A commander's portrait in the army list.
+const PORTRAIT_CARD: float = 42.0
+
+
+## Side of a battle card for a unit covering [param squares] squares a side at [param cell] px a square (one
+## pixel in from its block).
+static func battle_card(cell: float, squares: int = 1) -> float:
+	return cell * squares - 2.0
+
+
+## Width of the health bar on the left of a battle card [param card_width] wide; the sprite stands right of it.
+static func hp_bar_width(card_width: float) -> float:
+	return maxf(3.0, card_width * 0.08)
+
 ## The sizes (width = height, in pixels) art of each kind may have. Terrain, sites and battlefield objects
 ## may also be drawn at 2x or 3x for sharper zooming; a 128 px unit is a huge being.
 const SIZES: Dictionary[String, Array] = {
@@ -100,15 +118,31 @@ static func draw_in_card(item: CanvasItem, art: Texture2D, card: Rect2, face: in
 		modulate: Color = Color.WHITE) -> void:
 	var feet: Vector2 = Vector2(card.get_center().x, card.end.y - FOOT_SPACE)
 	item.draw_set_transform(feet, 0.0, Vector2(face, 1.0))
-	var width: float = card.size.x * CARD_FILL * fill
-	# A tall figure (a raised sword, a crest) is drawn smaller so its top stays inside the card.
-	var tall: float = art.get_size().y - FOOT_SPACE - figure_top(art)
-	if tall > 0.0:
-		var fits: float = (card.size.y - FOOT_SPACE - HEAD_ROOM) / tall * maxf(art.get_size().x, 1.0)
-		width = minf(width, fits)
+	var width: float = card_scale(art.get_size(), figure_top(art), card.size, fill) * art.get_size().x
 	var dest: Rect2 = token_rect(art.get_size(), Vector2.ZERO, width)
 	draw_clipped(item, art, dest, Rect2(card.position - feet, card.size), modulate)
 	item.draw_set_transform(Vector2.ZERO)
+
+
+## Screen pixels per art pixel when [method draw_in_card] draws art of [param art_size] whose highest drawn row
+## is [param top] in a card of [param card_size]. A tall figure (a raised sword, a crest) is drawn smaller so
+## its top stays inside the card.
+static func card_scale(art_size: Vector2, top: int, card_size: Vector2, fill: float = 1.0) -> float:
+	var width: float = card_size.x * CARD_FILL * fill
+	var tall: float = art_size.y - FOOT_SPACE - top
+	if tall > 0.0:
+		width = minf(width, (card_size.y - FOOT_SPACE - HEAD_ROOM) / tall * maxf(art_size.x, 1.0))
+	return width / maxf(art_size.x, 1.0)
+
+
+## The part of the art, in art pixels, that [method draw_in_card] shows in a card of [param card_size] (facing
+## right; mirror it for a unit facing left). Anything drawn outside it is cut off. Used by tools/fit_sprite.gd.
+static func shown_in_card(art_size: Vector2, top: int, card_size: Vector2, fill: float = 1.0) -> Rect2:
+	var scale: float = card_scale(art_size, top, card_size, fill)
+	var left: float = art_size.x * 0.5 - card_size.x * 0.5 / scale
+	var up: float = art_size.y - FOOT_SPACE - (card_size.y - FOOT_SPACE) / scale
+	var down: float = art_size.y - FOOT_SPACE + FOOT_SPACE / scale
+	return Rect2(left, up, card_size.x / scale, down - up)
 
 
 ## The highest row with any visible pixel in a unit's art, counting its standing and attack poses together so

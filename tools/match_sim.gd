@@ -4,6 +4,7 @@ extends SceneTree
 ## rate and how games were won, so changes to data/ can be checked against numbers. Run:
 ##   "$GODOT" --headless --path . -s res://tools/match_sim.gd -- --seeds=10 --months=200
 ##   --factions=a,b    only these factions      --quiet    only the summary
+##   --first=1         first seed (seeds first to first + seeds - 1); tools/ai_games.sh runs one seed a process
 ##
 ## Responsible for: numbers for tuning data/ (factions, units, rituals, items, events, Chaos). Changes no files.
 
@@ -14,6 +15,7 @@ func _initialize() -> void:
 		options[parts[0]] = parts[1] if parts.size() > 1 else ""
 	var seeds: int = (options["seeds"] if options.has("seeds") else "10").to_int()
 	var max_months: int = (options["months"] if options.has("months") else "200").to_int()
+	var first_seed: int = (options["first"] if options.has("first") else "1").to_int()
 	var quiet: bool = options.has("quiet")
 	var content: ContentDB = ContentDB.load_from_dir()
 	if not content.errors.is_empty():
@@ -28,7 +30,7 @@ func _initialize() -> void:
 		"secrets": 0, "rifts": 0, "goal_months": 0}
 	for first: int in factions.size():
 		for second: int in range(first + 1, factions.size()):
-			for game_seed: int in range(1, seeds + 1):
+			for game_seed: int in range(first_seed, first_seed + seeds):
 				var seats: PackedStringArray = [factions[first], factions[second]]
 				if game_seed % 2 == 0:
 					seats.reverse()

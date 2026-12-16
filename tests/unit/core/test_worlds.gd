@@ -190,14 +190,3 @@ func test_gates_survive_saving() -> void:
 	for link_def: GateLinkDef in core.content.gate_links:
 		expected += link_def.count * 2
 	assert_eq(links, expected)
-
-
-func test_the_bot_crosses_into_the_underworld_and_fights_there() -> void:
-	var db: ContentDB = TestFixtures.content()
-	var core: GameCore = GameCore.new_game(db, GameSetup.create(2, db.world_order[0]).add_seat("Bot", db.faction_order[0], true))
-	var won_below: bool = false
-	while core.state.turn < 90 and not won_below:
-		for event: GameEvent in ConquestBot.play_turn(core, 0):
-			if event.type == GameEvent.BATTLE and DictRead.get_int(DictRead.get_dict(event.data, "pos"), "w") == 1:
-				won_below = won_below or DictRead.get_int(event.data, "winner") == Battle.ATTACKER
-	assert_true(won_below, "the bot won a battle on the second world within 90 months")

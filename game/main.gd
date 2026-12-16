@@ -14,6 +14,11 @@ extends Node
 ##   --world=N            show world N (1 = the starting world) at start
 ##   --faction=ID         play faction ID (from data/factions.json)
 ##   --autoplay=N         the AI plays your side for N months (or until the game ends), for screenshots
+##   --arena=A:B          show a made-up battle, frozen when the first unit of A strikes, for checking art and
+##                        effects: A and B are "unit*count,unit*count" (attacker first), e.g.
+##                        --arena=dawn_swordsman*6:militia*8. Also --round=N (freeze there instead),
+##                        --zoom=90 (px a square; 10 to 90), --terrain=forest, --layout=town_palisade,
+##                        --battle-seed=N. Nothing happens to the game. With --screenshot it saves the picture.
 
 var _map_view: MapView
 var _camera: MapCamera
@@ -69,6 +74,8 @@ func _ready() -> void:
 		_autoplay(options["autoplay"].to_int())
 	if options.has("demo-battle"):
 		_demo_battle()
+	if options.has("arena"):
+		_arena(options)
 	if options.has("world"):
 		_map_view.show_world(options["world"].to_int() - 1)
 	if options.has("screenshot"):
@@ -255,6 +262,47 @@ func _demo_battle() -> void:
 			if event.type == GameEvent.BATTLE:
 				_replay.show_battle(event.data)
 				return
+
+
+## For screenshots: a battle between made-up armies (see --arena above), shown frozen. The game is not touched:
+## the armies are not added to it and the battle uses its own random numbers.
+func _arena(options: Dictionary[String, String]) -> void:
+	var sides: PackedStringArray = options["arena"].split(":")
+	var ids: Array[int] = [1000000]
+	var armies: Array[ArmyState] = []
+	for index: int in 2:
+		var army: ArmyState = ArmyState.new()
+		army.id = ids[0]
+		army.owner = index if index < Game.core.state.players.size() else GameState.NEUTRAL
+		ids[0] += 1
+		for part: String in (sides[index] if index < sides.size() else "militia*6").split(",", false):
+			var bits: PackedStringArray = part.split("*")
+			var def: UnitDef = Game.content.get_unit(bits[0])
+			if def == null:
+				push_error("--arena: no unit %s" % bits[0])
+				continue
+			for _i: int in (bits[1].to_int() if bits.size() > 1 else 1):
+				var unit: UnitState = UnitState.create(ids[0], def)
+				ids[0] += 1
+				army.units.append(unit)
+				if def.commander and army.leader_id == 0:
+					army.leader_id = unit.id
+		armies.append(army)
+	var setting: Battle.Setting = Battle.Setting.of(options["terrain"] if options.has("terrain") else "plains",
+		options["layout"] if options.has("layout") else "")
+	var rng: GameRng = GameRng.from_seed(options["battle-seed"].to_int() if options.has("battle-seed") else 1)
+	var report: Battle.Report = Battle.fight(Game.content, rng, [armies[0]], [armies[1]], setting)
+	var data: Dictionary = report.to_dict()
+	data["pos"] = WorldPos.at(0, Vector2i.ZERO).to_dict()
+	data["attacker"] = armies[0].id
+	data["attackers"] = [armies[0].id]
+	data["leaders"] = [armies[0].leader_id, armies[1].leader_id]
+	data["spoils"] = []
+	_replay.show_battle(data)
+	var striker: String = armies[0].units[0].def_id if not armies[0].units.is_empty() else ""
+	var focus: int = armies[0].units[0].id if not armies[0].units.is_empty() else 0
+	_replay.freeze_at(options["round"].to_int() if options.has("round") else 0, striker,
+		options["zoom"].to_float() if options.has("zoom") else 0.0, focus)
 
 
 ## For screenshots: the AI plays every side for [param months] months or until someone wins.
