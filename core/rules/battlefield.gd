@@ -38,6 +38,8 @@ var layout_id: String = ""
 var obstacles: Dictionary[Vector2i, Obstacle] = {}
 ## Column of the wall line, or -1 when there is none.
 var wall_x: int = -1
+## Open columns behind each army: fleeing units leave the battle when they reach them.
+var margin: int = 0
 ## Starting square of each unit (its top-left square), by unit id.
 var deployment: Dictionary[int, Vector2i] = {}
 ## Footprint of each unit wider than one square, by unit id (missing = 1).
@@ -54,11 +56,14 @@ static func build(content: ContentDB, rng: GameRng, on_terrain: String, with_lay
 	field.sizes = unit_sizes
 	field.terrain_id = on_terrain
 	field.layout_id = with_layout
-	field.height = content.field_height
+	# Taller for big armies: about three units per row of the bigger side.
+	var biggest: int = maxi(_count(attacker_ranks), _count(defender_ranks))
+	field.height = clampi(ceili(biggest / 3.0), content.field_height, content.field_height_max)
+	field.margin = content.field_margin
 	var depth: int = field._depth(attacker_ranks) + field._depth(defender_ranks)
-	field.width = maxi(content.min_field_width, depth + content.middle_gap + 2)
-	var attacker_front: int = field._deploy(attacker_ranks, 1, 1)
-	var defender_front: int = field._deploy(defender_ranks, field.width - 2, -1)
+	field.width = maxi(content.min_field_width, depth + content.middle_gap + 2) + field.margin * 2
+	var attacker_front: int = field._deploy(attacker_ranks, 1 + field.margin, 1)
+	var defender_front: int = field._deploy(defender_ranks, field.width - 2 - field.margin, -1)
 	var layout: BattleLayoutDef = content.get_battle_layout(with_layout)
 	var right_edge: int = defender_front - 2
 	if layout != null and not layout.wall.is_empty():
@@ -73,10 +78,25 @@ static func build(content: ContentDB, rng: GameRng, on_terrain: String, with_lay
 	if terrain != null:
 		for scatter: BattleLayoutDef.Scatter in terrain.battle:
 			field._scatter(content, rng, scatter, left_edge, right_edge)
+			# The open ground behind the armies looks like the rest of the tile.
+			field._scatter(content, rng, scatter, 0, field.margin - 1)
+			field._scatter(content, rng, scatter, field.width - field.margin, field.width - 1)
 	if layout != null:
 		for scatter: BattleLayoutDef.Scatter in layout.scatter:
 			field._scatter(content, rng, scatter, maxi(left_edge, floori(field.width / 2.0)), right_edge)
 	return field
+
+
+static func _count(ranks: Dictionary[String, PackedInt32Array]) -> int:
+	var total: int = 0
+	for rank: String in ranks:
+		total += ranks[rank].size()
+	return total
+
+
+## Whether a unit at column [param x] has fled off [param side]'s end of the battle.
+func escaped(x: int, side: int) -> bool:
+	return x < margin if side == Battle.ATTACKER else x >= width - margin
 
 
 func in_bounds(cell: Vector2i) -> bool:
@@ -156,7 +176,8 @@ func to_dict() -> Dictionary:
 	cells.sort()
 	for cell: Vector2i in cells:
 		objects.append(obstacles[cell].to_dict())
-	return {"width": width, "height": height, "terrain": terrain_id, "layout": layout_id, "wall_x": wall_x, "objects": objects}
+	return {"width": width, "height": height, "terrain": terrain_id, "layout": layout_id, "wall_x": wall_x, "margin": margin,
+		"objects": objects}
 
 
 func _entry_cost(cell: Vector2i, side: int, occupied: Dictionary[Vector2i, bool]) -> int:

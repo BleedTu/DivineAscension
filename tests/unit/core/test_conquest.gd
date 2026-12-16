@@ -87,15 +87,22 @@ func test_a_beaten_attacker_stays_where_it_attacked_from() -> void:
 	assert_true(survivor == null or survivor.pos.cell != Vector2i(2, 0), "a beaten attacker never takes the tile")
 
 
-func test_a_leaderless_army_scatters() -> void:
+func test_an_army_whose_commander_falls_stays_leaderless() -> void:
 	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), {"dawn_herald": 1, "dawn_spearman": 10})
 	TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(1, 0), {"militia": 1})
-	army.units[0].hp = 0
-	army.leader_id = -5
-	var result: CommandResult = _attack(army, Vector2i(1, 0))
-	assert_true(result.ok, result.reason)
-	assert_null(core.state.get_army(army.id))
-	assert_has(_types(result), GameEvent.ARMY_DESTROYED)
+	var target: WorldPos = WorldPos.at(0, Vector2i(1, 0))
+	assert_true(core.submit(MoveCommand.create(0, army.id, target)).ok)
+	# The commander is struck down before the battle: the troops win without it.
+	army.units = army.units.filter(func(unit: UnitState) -> bool: return unit.id != army.leader_id)
+	var events: Array[GameEvent] = ConquestRules.resolve_attacks(core.content, core.state)
+	var types: PackedStringArray = PackedStringArray()
+	for event: GameEvent in events:
+		types.append(event.type)
+	assert_has(types, GameEvent.ARMY_LEADERLESS)
+	var band: ArmyState = core.state.get_army(army.id)
+	assert_not_null(band, "the survivors stay")
+	assert_true(band.leaderless())
+	assert_true(band.pos.equals(WorldPos.at(0, Vector2i(0, 0))), "where they stood, not on the tile they won")
 
 
 func test_clearing_a_lair_pays_its_bounty_and_tames_the_world() -> void:

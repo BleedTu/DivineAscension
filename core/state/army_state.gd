@@ -1,7 +1,9 @@
 class_name ArmyState
 extends RefCounted
 ## A commander and the troops travelling with it. Armies are the only things that move on the map.
-## Neutral armies (owner [constant GameState.NEUTRAL]) have no commander and stay where they are.
+## Neutral armies (owner [constant GameState.NEUTRAL]) have no commander and stay where they are. A player's
+## army whose commander fell in battle stays on its tile as leaderless troops ([method leaderless]): they cannot
+## move, but defend themselves, and another commander on the tile can take them in.
 
 var id: int = 0
 ## Player id of the owner.
@@ -9,7 +11,7 @@ var owner: int = 0
 var pos: WorldPos = WorldPos.new()
 ## The leading commander first, then the troops.
 var units: Array[UnitState] = []
-## Unit id of the commander leading the army; 0 for neutral armies. If it dies, the army scatters.
+## Unit id of the commander leading the army; 0 for neutral armies and leaderless troops.
 var leader_id: int = 0
 ## Action points left this month.
 var ap: int = 0
@@ -29,7 +31,18 @@ func commander() -> UnitState:
 	return null if units.is_empty() else units[0]
 
 
+## A player's troops without a commander: they cannot move or cast rituals until a commander takes them in.
+func leaderless() -> bool:
+	if owner < 0:
+		return false
+	for unit: UnitState in units:
+		if unit.id == leader_id:
+			return false
+	return true
+
+
 ## Action points the army gets each month: the slowest unit sets the pace, and worn items can add to it.
+## (Leaderless troops keep theirs too, though they cannot move: a commander who takes them in is held to it.)
 func max_ap(content: ContentDB) -> int:
 	var slowest: int = 0
 	for unit: UnitState in units:

@@ -1,0 +1,159 @@
+class_name RitualMenu
+extends ModalPanel
+## The ritual menu of a commander: the treasury (stock and monthly income), the Chaos level, and every ritual
+## the player knows, grouped by type ([RitualDef]), with its cost and movement. Rituals that cannot be cast
+## now are greyed out, with the reason as their tooltip; clicking one asks to cast it ([signal cast_requested]).
+
+signal cast_requested(command: CastRitualCommand)
+
+var army_id: int = -1
+
+
+func open(army: int) -> void:
+	army_id = army
+	refresh()
+	visible = true
+
+
+func refresh() -> void:
+	clear_body()
+	var state: GameState = Game.core.state if Game.core != null else null
+	var army: ArmyState = state.get_army(army_id) if state != null else null
+	var leader: UnitState = army.commander() if army != null and not army.leaderless() else null
+	var leader_def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
+	if leader_def == null:
+		set_title("Rituals")
+		body.add_child(Parchment.label("No commander here.", Color(0.9, 0.85, 0.7)))
+		body.add_child(ModalPanel.button("Exit", close))
+		return
+	set_title(leader_def.name)
+	var head: HBoxContainer = HBoxContainer.new()
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_child(Parchment.portrait(leader_def.id, 48.0))
+	body.add_child(head)
+	var player: PlayerState = state.players[army.owner]
+	body.add_child(ModalPanel.header("Treasury"))
+	body.add_child(Parchment.box(_treasury(state, player)))
+	body.add_child(ModalPanel.header("Chaos Level"))
+	body.add_child(Parchment.box(_chaos(state)))
+	body.add_child(ModalPanel.header("Rituals"))
+	var list: VBoxContainer = VBoxContainer.new()
+	list.add_theme_constant_override("separation", 1)
+	list.custom_minimum_size = Vector2(520, 0)
+	_list_rituals(list, state, army, player, leader_def)
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# The list scrolls when it would not fit the window (everything else takes about 440 px).
+	var room: float = maxf(get_viewport_rect().size.y - 440.0, 120.0)
+	scroll.custom_minimum_size = Vector2(540, minf(list.get_child_count() * 30.0 + 10.0, room))
+	scroll.add_child(list)
+	body.add_child(Parchment.box(scroll))
+	var exit: Button = ModalPanel.button("Exit (Esc)", close)
+	exit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	body.add_child(exit)
+
+
+func _treasury(state: GameState, player: PlayerState) -> GridContainer:
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 28)
+	var income: Dictionary[String, int] = Economy.income_of(Game.content, state, player.id)
+	var ids: Array[String] = []
+	ids.assign(player.resources.keys())
+	for resource_id: String in ids:
+		var gained: int = income[resource_id] if income.has(resource_id) else 0
+		grid.add_child(Parchment.label("%s %d (%+d)" % [resource_id.capitalize(), player.resources[resource_id], gained]))
+	return grid
+
+
+func _chaos(state: GameState) -> HBoxContainer:
+	var row: HBoxContainer = HBoxContainer.new()
+	var bar: ProgressBar = ProgressBar.new()
+	bar.max_value = Game.content.chaos_max
+	bar.value = state.chaos
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(440, 14)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var fill: StyleBoxFlat = StyleBoxFlat.new()
+	fill.bg_color = Color(0.75, 0.2, 0.25)
+	bar.add_theme_stylebox_override("fill", fill)
+	row.add_child(bar)
+	row.add_child(Parchment.label("%d / %d" % [state.chaos, Game.content.chaos_max]))
+	return row
+
+
+func _list_rituals(list: VBoxContainer, state: GameState, army: ArmyState, player: PlayerState, leader_def: UnitDef) -> void:
+	for type_id: String in RitualDef.TYPES:
+		var rows: Array[Control] = []
+		for ritual: RitualDef in Game.content.rituals_for(player.faction_id):
+			if ritual.kind == type_id and ritual.known_by(player) and (leader_def.caster or ritual.any_commander):
+				rows.append(_row(state, army, ritual))
+		if rows.is_empty():
+			continue
+		list.add_child(Parchment.band(RitualDef.type_name(type_id)))
+		for row: Control in rows:
+			list.add_child(row)
+	if list.get_child_count() == 0:
+		list.add_child(Parchment.label("This commander knows no rituals."))
+
+
+## One ritual: a flat button with its name, cost and movement in columns.
+func _row(state: GameState, army: ArmyState, ritual: RitualDef) -> Button:
+	var command: CastRitualCommand = CastRitualCommand.create(army.owner, army.id, ritual.id)
+	var check: CommandResult = command.validate(Game.content, state)
+	var row: Button = Button.new()
+	row.flat = true
+	row.focus_mode = Control.FOCUS_NONE
+	row.custom_minimum_size = Vector2(0, 28)
+	row.disabled = not check.ok
+	row.tooltip_text = describe(ritual) if check.ok else "%s\n%s" % [describe(ritual), check.reason]
+	var ink: Color = Parchment.INK if check.ok else Parchment.FADED_INK
+	var columns: HBoxContainer = HBoxContainer.new()
+	columns.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	columns.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var title: Label = Parchment.label(ritual.name, ink)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(title)
+	var price: Label = Parchment.label(Economy.describe(ritual.cost), ink)
+	price.custom_minimum_size = Vector2(180, 0)
+	columns.add_child(price)
+	var moves: Label = Parchment.label("%d move" % ritual.ap, ink)
+	moves.custom_minimum_size = Vector2(64, 0)
+	moves.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	columns.add_child(moves)
+	for label: Label in [title, price, moves]:
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(columns)
+	row.pressed.connect(func() -> void: cast_requested.emit(command))
+	return row
+
+
+## What a ritual does, in a sentence.
+static func describe(ritual: RitualDef) -> String:
+	match ritual.kind:
+		RitualDef.SUMMON:
+			var unit: UnitDef = Game.content.get_unit(ritual.unit)
+			var unit_name: String = unit.name if unit != null else ritual.unit
+			if ritual.counts.is_empty():
+				return "Summons %d x %s into this army." % [ritual.count, unit_name]
+			var parts: PackedStringArray = PackedStringArray()
+			for site_id: String in ritual.counts:
+				var site: SiteDef = Game.content.get_site(site_id)
+				parts.append("%d at a %s" % [ritual.counts[site_id], (site.name if site != null else site_id).to_lower()])
+			return "Summons %s into this army: %s." % [unit_name, ", ".join(parts)]
+		RitualDef.HEAL:
+			return "Heals every unit in this army to full health."
+		RitualDef.GAIN:
+			return "Gives %s." % Economy.describe(ritual.gain)
+		RitualDef.ITEM:
+			var item: ItemDef = Game.content.get_item(ritual.item)
+			return "Forges %s for this army." % (item.name if item != null else ritual.item)
+		RitualDef.OPEN_WAY:
+			var parts: PackedStringArray = PackedStringArray()
+			for requirement: RequirementDef in ritual.requires:
+				parts.append(requirement.describe(Game.content))
+			var needs: String = " Needs you to %s." % ", ".join(parts) if not parts.is_empty() else ""
+			var once: String = " Can be cast only once." if ritual.once else ""
+			var world: WorldDef = Game.content.get_world(ritual.world)
+			return "Opens a rift here to %s.%s%s" % [world.name if world != null else ritual.world, needs, once]
+	return ""

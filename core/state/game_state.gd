@@ -126,11 +126,13 @@ func armies_at(pos: WorldPos) -> Array[ArmyState]:
 	return found
 
 
-func armies_of(player_id: int) -> Array[ArmyState]:
+## [param player_id]'s armies led by a commander, in id order; with [param with_leaderless] also their
+## leaderless troops ([method ArmyState.leaderless]), which do not count as armies for anything else.
+func armies_of(player_id: int, with_leaderless: bool = false) -> Array[ArmyState]:
 	var found: Array[ArmyState] = []
 	for army_id: int in army_ids_sorted():
 		var army: ArmyState = armies[army_id]
-		if army.owner == player_id:
+		if army.owner == player_id and (with_leaderless or not army.leaderless()):
 			found.append(army)
 	return found
 

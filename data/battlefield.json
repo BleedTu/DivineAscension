@@ -15,6 +15,8 @@
 	],
 	"layouts": [
 		{ "id": "village_houses", "scatter": [ { "object": "house", "count": 5 } ] },
+		{ "id": "hamlet_huts", "scatter": [ { "object": "house", "count": 3 } ] },
+		{ "id": "farm_barns", "scatter": [ { "object": "house", "count": 2 }, { "object": "bush", "count": 4 } ] },
 		{ "id": "town_palisade", "wall": "palisade", "gate": "wooden_gate", "gate_size": 2,
 		  "scatter": [ { "object": "house", "count": 3 } ] },
 		{ "id": "citadel_walls", "wall": "stone_wall", "gate": "iron_gate", "gate_size": 2 },

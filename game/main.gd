@@ -1,8 +1,11 @@
 extends Node
 ## Main scene: builds the map view, camera, HUD and battle replay, and starts a game. It also runs the troop
-## view: right click on your army shows your armies on its tile lined up on the battlefield; clicking a unit of
-## another army there takes it into the chosen army, clicking one of the chosen army's troops hands it to the
-## next commander there, and clicking another commander chooses that army ([TransferUnitsCommand]).
+## view: right click on your army shows your armies on its tile lined up on the battlefield. Clicking a unit of
+## another army there takes it into the chosen army (Shift+click: all of that army's troops), clicking one of the
+## chosen army's troops leaves it on the tile without a commander, and clicking another commander chooses that
+## army ([TransferUnitsCommand]). Right click on any unit on a battlefield shows its stats. It also opens the
+## commander windows (rituals, stats) from the commander panel, and after a summoning shows the army on its
+## battlefield with the new units fading in.
 ##
 ## Command-line options (after "--"):
 ##   --seed=N             start with map seed N instead of a random one
@@ -17,6 +20,10 @@ var _camera: MapCamera
 var _replay: BattleReplay
 ## The army whose troops are shown (-1 = none).
 var _troop_army: int = -1
+var _rituals: RitualMenu
+var _stats: UnitStats
+## Seconds the summoned units take to appear before the ritual menu comes back.
+const SUMMON_SECONDS: float = 1.4
 
 
 func _ready() -> void:
@@ -32,12 +39,25 @@ func _ready() -> void:
 	add_child(overlay)
 	_replay = BattleReplay.new()
 	overlay.add_child(_replay)
+	# The commander windows open over the map and over the troop view.
+	var windows: CanvasLayer = CanvasLayer.new()
+	windows.layer = 20
+	add_child(windows)
+	_rituals = RitualMenu.new()
+	windows.add_child(_rituals)
+	_stats = UnitStats.new()
+	windows.add_child(_stats)
+	hud.commander_panel.rituals_requested.connect(_rituals.open)
+	hud.commander_panel.troops_requested.connect(func(army_id: int) -> void: _show_troops(army_id))
+	hud.commander_panel.stats_requested.connect(func(army_id: int) -> void: _stats.open(army_id))
+	_rituals.cast_requested.connect(_cast)
 	hud.battle_view_requested.connect(_replay.show_battle)
 	Game.game_started.connect(_on_game_started)
 	_map_view.world_changed.connect(_on_world_changed)
 	_map_view.look_requested.connect(_camera.focus)
 	_map_view.troops_requested.connect(_show_troops)
 	_replay.troop_clicked.connect(_on_troop_clicked)
+	_replay.unit_inspected.connect(_inspect)
 	Game.events_happened.connect(func(_events: Array[GameEvent]) -> void:
 		if _replay.is_showing_troops():
 			_show_troops(_troop_army))
@@ -55,6 +75,35 @@ func _ready() -> void:
 		await _take_screenshot(options["screenshot"])
 
 
+func _process(_delta: float) -> void:
+	_camera.paused = _replay.visible or _rituals.visible or _stats.visible
+
+
+## Casts a ritual chosen in the ritual menu. A summoning shows the army on its battlefield with the new units
+## fading in, then brings the menu back; other rituals just close it.
+func _cast(command: CastRitualCommand) -> void:
+	var cast: Array[GameEvent] = []
+	var once: Callable = func(events: Array[GameEvent]) -> void: cast.append_array(events)
+	Game.events_happened.connect(once)
+	var done: bool = Game.submit(command)
+	Game.events_happened.disconnect(once)
+	if not done:
+		_rituals.refresh()
+		return
+	_rituals.close()
+	for event: GameEvent in cast:
+		if event.type != GameEvent.RITUAL_CAST or not event.data.has("units"):
+			continue
+		var fresh: Array[int] = []
+		for unit_id: Variant in DictRead.get_array(event.data, "units"):
+			fresh.append(roundi(DictRead.to_float(unit_id, 0.0)))
+		var unit: UnitDef = Game.content.get_unit(DictRead.get_string(event.data, "unit"))
+		_show_troops(command.army_id, "Summoned: %d x %s." % [fresh.size(), unit.name if unit != null else "units"], fresh)
+		await get_tree().create_timer(SUMMON_SECONDS).timeout
+		if _replay.is_showing_troops() and _troop_army == command.army_id:
+			_rituals.open(command.army_id)
+
+
 func _on_game_started() -> void:
 	_on_world_changed(_map_view.world_index)
 
@@ -70,7 +119,7 @@ func _on_world_changed(world: int) -> void:
 
 
 ## Shows [param army_id]'s troops with your other armies on its tile, lined up on the tile's battlefield.
-func _show_troops(army_id: int, hint: String = "") -> void:
+func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = []) -> void:
 	var state: GameState = Game.core.state
 	var lead: ArmyState = state.get_army(army_id)
 	if lead == null:
@@ -78,21 +127,58 @@ func _show_troops(army_id: int, hint: String = "") -> void:
 		return
 	_troop_army = army_id
 	var armies: Array[ArmyState] = _armies_with(lead)
+	# Where the battle would be: the tile attacked, or your own tile. Attacking, your armies stand on the left
+	# and whoever holds the tile on the right; at home your armies defend on the right, facing anyone who has
+	# ordered an attack on them.
+	var at: WorldPos = MapView.shown_pos(lead)
+	var attackers: Array[ArmyState] = []
+	var defenders: Array[ArmyState] = []
+	if lead.attack_target != null:
+		attackers = armies
+		defenders = ConquestRules.hostile_armies_at(state, at, lead.owner)
+		var garrison: ArmyState = ConquestRules.garrison_army(Game.content, state, state.site_at(at), lead.owner, true)
+		if garrison != null:
+			defenders.append(garrison)
+	else:
+		defenders = armies
+		# Only one player's attack can be shown at a time: the first to order it.
+		var first: ArmyState = null
+		for other_id: int in state.army_ids_sorted():
+			var enemy: ArmyState = state.armies[other_id]
+			if enemy.owner != lead.owner and enemy.attack_target != null and enemy.attack_target.equals(at):
+				if first == null or enemy.attack_order < first.attack_order:
+					first = enemy
+		for other_id: int in state.army_ids_sorted():
+			var enemy: ArmyState = state.armies[other_id]
+			if first != null and enemy.owner == first.owner and enemy.attack_target != null and enemy.attack_target.equals(at):
+				attackers.append(enemy)
 	# Its own random numbers, from the tile, so the same tile always looks the same and the game is untouched.
-	var rng: GameRng = GameRng.from_seed(hash([lead.pos.world, lead.pos.cell.x, lead.pos.cell.y]))
-	var muster: Dictionary = Battle.muster(Game.content, rng, armies, Battle.Setting.at(Game.content, state, lead.pos)).to_dict()
+	var rng: GameRng = GameRng.from_seed(hash([at.world, at.cell.x, at.cell.y]))
+	var muster: Dictionary = Battle.muster(Game.content, rng, attackers, defenders, Battle.Setting.at(Game.content, state, at)).to_dict()
+	var dim: Array[int] = []
+	var loose: Array[int] = []
+	for army: ArmyState in armies:
+		if army.id != lead.id:
+			(loose if army.leaderless() else dim).append(army.id)
 	var leader: UnitState = lead.commander()
 	var def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
-	var title: String = "Troops of %s (%d)   |   %d armies here" % [def.name if def != null else "the army", lead.units.size(), armies.size()]
+	var whose: String = "Leaderless troops" if lead.leaderless() else "Troops of %s" % (def.name if def != null else "the army")
+	var title: String = "%s (%d)   |   %d of your armies here" % [whose, lead.units.size(), armies.size()]
+	var foes: Array[ArmyState] = defenders if lead.attack_target != null else attackers
+	if not foes.is_empty():
+		var count: int = 0
+		for foe: ArmyState in foes:
+			count += foe.units.size()
+		title += "   |   against %d %s" % [count, "defenders" if lead.attack_target != null else "attackers"]
 	if hint.is_empty():
 		if lead.attack_target != null:
 			hint = "Waiting to attack: troops cannot change armies until the battle is over."
-		elif armies.size() > 1:
-			hint = "Lit: this army.  Click a dark unit to take it in, a lit one to hand it to the next commander, a commander to choose that army."
+		elif lead.leaderless():
+			hint = "Leaderless: these troops cannot move. Choose a commander here and click them (Shift+click: all) to take them in."
 		else:
-			hint = "No other army here to swap units with."
+			hint = "Click: faint card = take in, solid card = leave here (Shift: all), commander = choose.  Right click: stats."
 	_map_view.select_army(army_id)
-	_replay.show_troops(muster, army_id, title, hint)
+	_replay.show_troops(muster, army_id, title, hint, dim, fresh, loose)
 
 
 ## Your armies shown on the same tile as [param lead], in id order.
@@ -110,24 +196,46 @@ func _on_troop_clicked(unit_id: int, army_id: int) -> void:
 	var state: GameState = Game.core.state
 	var lead: ArmyState = state.get_army(_troop_army)
 	var holder: ArmyState = state.get_army(army_id)
-	if lead == null or holder == null:
+	if lead == null or holder == null or holder.owner != lead.owner:
 		return
 	if holder.id != lead.id:
 		if unit_id == holder.leader_id:
 			_show_troops(holder.id)
-		elif not Game.submit(TransferUnitsCommand.create(state.current().id, holder.id, lead.id, [unit_id])):
-			_show_troops(lead.id, "That unit cannot join this army now.")
+			return
+		var taken: Array[int] = [unit_id]
+		if Input.is_key_pressed(KEY_SHIFT):
+			taken.clear()
+			for unit: UnitState in holder.units:
+				if unit.id != holder.leader_id:
+					taken.append(unit.id)
+		var joining: TransferUnitsCommand = TransferUnitsCommand.create(state.current().id, holder.id, lead.id, taken)
+		var why: String = joining.validate(Game.content, state).reason
+		if not Game.submit(joining):
+			_show_troops(lead.id, why if not why.is_empty() else "That unit cannot join this army now.")
 		return
-	if unit_id == lead.leader_id:
+	if unit_id == lead.leader_id or lead.leaderless():
 		return
-	var next: ArmyState = null
-	for army: ArmyState in _armies_with(lead):
-		if army.id != lead.id and next == null:
-			next = army
-	if next == null:
-		_show_troops(lead.id, "No other commander here to take that unit.")
-	elif not Game.submit(TransferUnitsCommand.create(state.current().id, lead.id, next.id, [unit_id])):
-		_show_troops(lead.id, "That unit cannot leave this army now.")
+	# A troop of the chosen army is left on the tile without a commander (with Shift, all of them).
+	var leaving: Array[int] = [unit_id]
+	if Input.is_key_pressed(KEY_SHIFT):
+		leaving.clear()
+		for unit: UnitState in lead.units:
+			if unit.id != lead.leader_id:
+				leaving.append(unit.id)
+	var command: TransferUnitsCommand = TransferUnitsCommand.create(state.current().id, lead.id, TransferUnitsCommand.LEAVE, leaving)
+	var refusal: String = command.validate(Game.content, state).reason
+	if not Game.submit(command):
+		_show_troops(lead.id, refusal if not refusal.is_empty() else "That unit cannot leave this army now.")
+
+
+## Opens the stats of a unit right-clicked on a battlefield: as it is now when it is in one of the game's
+## armies, otherwise as it was shown (a past battle, a garrison).
+func _inspect(unit_id: int, army_id: int, def_id: String, hp: int) -> void:
+	var army: ArmyState = Game.core.state.get_army(army_id)
+	if army != null and army.has_unit(unit_id) and not (_replay.visible and not _replay.is_showing_troops()):
+		_stats.open(army_id, unit_id)
+	else:
+		_stats.show_unit(def_id, hp)
 
 
 ## For screenshots: let the bot play the human's turns until it fights a battle, then show that battle.

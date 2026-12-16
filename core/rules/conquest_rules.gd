@@ -111,17 +111,19 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 	else:
 		for defender: ArmyState in defenders:
 			if state.get_army(defender.id) != null and _lost_commander(defender):
-				events.append(_destroy(state, defender, "leaderless"))
+				events.append(_leave_behind(state, defender))
 	for army: ArmyState in attackers:
 		if not _lost_commander(army):
 			continue
-		var holder: ArmyState = _first_standing(state, defenders) if report.winner == Battle.DEFENDER else _first_standing(state, attackers)
-		if holder != null and holder != army:
-			events.append_array(_loot(content, army, holder, spoils if report.winner == Battle.DEFENDER else []))
-		events.append(_destroy(state, army, "leaderless"))
+		if army.units.is_empty() and report.winner == Battle.DEFENDER:
+			# Wiped out: the defenders take what the army carried.
+			var holder: ArmyState = _first_standing(state, defenders)
+			if holder != null:
+				events.append_array(_loot(content, army, holder, spoils))
+		events.append(_leave_behind(state, army))
 	if report.winner == Battle.ATTACKER:
 		for army: ArmyState in attackers:
-			if state.get_army(army.id) != null:
+			if state.get_army(army.id) != null and not army.leaderless():
 				events.append_array(_move_in(content, state, army, target))
 	return events
 
@@ -147,8 +149,9 @@ static func garrisoned_against(content: ContentDB, site: SiteState, attacker: in
 
 
 ## A stand-in army for [param site]'s garrison against [param attacker], for one battle; null when there is none.
-## It is not added to the state.
-static func garrison_army(content: ContentDB, state: GameState, site: SiteState, attacker: int) -> ArmyState:
+## It is not added to the state. With [param preview] its units get made-up negative ids and the state is not
+## touched at all (for showing it, not fighting).
+static func garrison_army(content: ContentDB, state: GameState, site: SiteState, attacker: int, preview: bool = false) -> ArmyState:
 	if not garrisoned_against(content, site, attacker):
 		return null
 	var army: ArmyState = ArmyState.new()
@@ -158,7 +161,7 @@ static func garrison_army(content: ContentDB, state: GameState, site: SiteState,
 	var def: SiteDef = content.get_site(site.def_id)
 	for unit_id: String in def.garrison:
 		for _i: int in def.garrison[unit_id]:
-			army.units.append(UnitState.create(state.new_id(), content.get_unit(unit_id)))
+			army.units.append(UnitState.create(-1000 - army.units.size() if preview else state.new_id(), content.get_unit(unit_id)))
 	return army
 
 
@@ -314,6 +317,19 @@ static func _lost_commander(army: ArmyState) -> bool:
 		if unit.id == army.leader_id:
 			return false
 	return true
+
+
+## An army whose commander fell: gone if nobody is left, otherwise its survivors stay on its tile as
+## leaderless troops (they keep what they carry).
+static func _leave_behind(state: GameState, army: ArmyState) -> GameEvent:
+	if army.units.is_empty() or army.owner < 0:
+		return _destroy(state, army, "leaderless")
+	army.leader_id = 0
+	army.ap = 0
+	army.attack_target = null
+	army.attack_order = 0
+	return GameEvent.make(GameEvent.ARMY_LEADERLESS, {"army": army.id, "owner": army.owner, "pos": army.pos.to_dict(),
+		"count": army.units.size()})
 
 
 static func _destroy(state: GameState, army: ArmyState, reason: String) -> GameEvent:

@@ -10,6 +10,8 @@ const MAX_ZOOM: float = 2.0
 ## Area the camera centre may move in (the world's size in pixels).
 var bounds: Rect2 = Rect2()
 var _dragging: bool = false
+## While another screen covers the map (a battle), the keys do not move the camera.
+var paused: bool = false
 
 
 func focus(point: Vector2) -> void:
@@ -18,6 +20,8 @@ func focus(point: Vector2) -> void:
 
 
 func _process(delta: float) -> void:
+	if paused:
+		return
 	var direction: Vector2 = Vector2.ZERO
 	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
 		direction.x -= 1

@@ -84,7 +84,7 @@ func test_every_faction_has_rituals_and_casters() -> void:
 		var kinds: PackedStringArray = PackedStringArray()
 		for ritual: RitualDef in db.rituals_for(faction_id):
 			kinds.append(ritual.kind)
-		for kind: String in RitualDef.KINDS:
+		for kind: String in RitualDef.TYPES:
 			assert_has(kinds, kind, "%s has a %s ritual" % [faction_id, kind])
 		assert_true(db.get_unit(faction.commander).caster, "%s's commander casts" % faction_id)
 

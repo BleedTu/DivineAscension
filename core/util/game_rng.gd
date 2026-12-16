@@ -15,6 +15,12 @@ static func from_seed(game_seed: int) -> GameRng:
 	return rng
 
 
+## A separate generator seeded from this game's seed and [param salt], for rolls that must not move the game's
+## own position (the same salt always gives the same numbers).
+func derived(salt: Array) -> GameRng:
+	return GameRng.from_seed(hash([_rng.seed] + salt))
+
+
 ## A whole number from [param from] to [param to], both included.
 func range_int(from: int, to: int) -> int:
 	return _rng.randi_range(from, to)

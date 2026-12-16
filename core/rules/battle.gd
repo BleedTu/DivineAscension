@@ -100,15 +100,16 @@ class Report:
 			"routed": routed.duplicate()}
 
 
-## How [param armies] stand on the battlefield of [param setting] before a fight, as attackers with nobody
-## against them: a [Report] with the field and the units only (no actions), for showing an army's troops.
+## How [param attackers] and [param defenders] (either may be empty) stand on the battlefield of [param setting]
+## before a fight: a [Report] with the field and the units only (no actions), for showing an army's troops.
 ## Use its own [param rng] (not the game's), so looking changes nothing.
-static func muster(content: ContentDB, rng: GameRng, armies: Array[ArmyState], setting: Setting = null) -> Report:
+static func muster(content: ContentDB, rng: GameRng, attackers: Array[ArmyState], defenders: Array[ArmyState],
+		setting: Setting = null) -> Report:
 	var report: Report = Report.new()
-	report.owners = [armies[0].owner if not armies.is_empty() else GameState.NOBODY, GameState.NOBODY]
+	report.owners = [attackers[0].owner if not attackers.is_empty() else GameState.NOBODY,
+		defenders[0].owner if not defenders.is_empty() else GameState.NOBODY]
 	report.winner = ATTACKER
-	var nobody: Array[ArmyState] = []
-	_line_up(content, rng, armies, nobody, setting if setting != null else Setting.new(), report)
+	_line_up(content, rng, attackers, defenders, setting if setting != null else Setting.new(), report)
 	return report
 
 
@@ -242,7 +243,7 @@ static func _flee(fighter: Fighter, field: Battlefield, occupancy: Dictionary[Ve
 	var direction: int = -1 if fighter.side == ATTACKER else 1
 	for _step: int in fighter.def.battle_move:
 		var edge: int = fighter.cell.x + (direction if direction < 0 else fighter.size - 1 + direction)
-		if edge < 0 or edge >= field.width:
+		if field.escaped(edge, fighter.side):
 			_vacate(fighter, occupancy)
 			fighter.fled = true
 			report.actions.append({"round": round_number, "kind": "flee", "unit": fighter.unit.id})
