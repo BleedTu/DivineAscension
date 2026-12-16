@@ -1,0 +1,59 @@
+class_name FrameBenchmark
+extends Node
+## Measures how long the world map takes to draw (main.gd --benchmark): several views (the whole map, normal
+## zoom, close up), each still, with the mouse moving over tiles (the map redrawn every frame) and with the
+## wind and the moving water turned off, to see what each costs. Vertical sync is off while it runs, so the
+## numbers are what the machine can do, not the screen's refresh rate. Prints one line per case, then quits.
+##
+##   "$G" --path . -- --seed=7 --benchmark
+
+## Frames left out at the start of a case (the view settles) and frames measured.
+const WARM_UP: int = 20
+const FRAMES: int = 150
+
+var map_view: MapView
+var camera: MapCamera
+
+
+func run() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var viewport: RID = get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(viewport, true)
+	var size: Vector2i = map_view.map_size_tiles()
+	var centre: Vector2 = map_view.cell_center(Vector2i(floori(size.x * 0.5), floori(size.y * 0.5)))
+	print("Frame benchmark, window %s, map %s tiles (fps; frame time ms: average / slowest; gpu ms; draw calls)" % [get_viewport().get_visible_rect().size, size])
+	for view: Array in [["whole map", 0.4], ["normal zoom", 1.0], ["close up", 2.0]]:
+		var zoom: float = view[1]
+		camera.zoom_to(zoom)
+		camera.focus(centre)
+		for case: String in ["still", "mouse moving", "no wind", "no moving water"]:
+			map_view.show_effects(case != "no wind", case != "no moving water")
+			await _measure("%s, %s" % [view[0], case], case == "mouse moving")
+	map_view.show_effects(true, true)
+	get_tree().quit()
+
+
+func _measure(label: String, hover: bool) -> void:
+	var viewport: RID = get_viewport().get_viewport_rid()
+	var times: PackedFloat64Array = PackedFloat64Array()
+	var gpu: float = 0.0
+	var calls: float = 0.0
+	var last: int = 0
+	for frame: int in WARM_UP + FRAMES:
+		if hover:
+			map_view.simulate_hover(Vector2i(frame % 7, frame % 5))
+		await RenderingServer.frame_post_draw
+		var now: int = Time.get_ticks_usec()
+		if frame >= WARM_UP:
+			times.append((now - last) / 1000.0)
+			gpu += RenderingServer.viewport_get_measured_render_time_gpu(viewport)
+			calls += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		last = now
+	var total: float = 0.0
+	var slowest: float = 0.0
+	for time: float in times:
+		total += time
+		slowest = maxf(slowest, time)
+	var average: float = total / times.size()
+	print("  %-34s %6.0f fps  %6.2f / %6.2f ms  gpu %5.2f ms  %5.0f calls" % [label, 1000.0 / average, average, slowest, gpu / times.size(), calls / times.size()])
