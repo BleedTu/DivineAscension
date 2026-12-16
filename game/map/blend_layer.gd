@@ -1,0 +1,91 @@
+class_name BlendLayer
+extends Node2D
+## Soft edges between terrains on the world map, over the ground and under the grid and trees. Where two
+## neighbouring tiles show different art, the one with the higher blend rank ([TerrainGround]) continues into
+## the other tile and fades out with a ragged edge (terrain_blend.gdshader): grass creeps into the swamp's edge
+## instead of meeting it in a straight line. Corners are blended where only the diagonal neighbour differs.
+## Tiles without art (placeholder colours) are left as they are. No new art is needed.
+
+const SHADER: Shader = preload("res://game/map/terrain_blend.gdshader")
+## How far a neighbour fades into a tile, in tiles.
+const DEPTH: float = 0.5
+const NEIGHBOURS: Array[Vector2i] = [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1),
+	Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]
+
+var map_view: MapView
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var blend: ShaderMaterial = ShaderMaterial.new()
+	blend.shader = SHADER
+	blend.set_shader_parameter("noise", _noise())
+	material = blend
+
+
+func _draw() -> void:
+	if map_view == null or Game.core == null:
+		return
+	var world: int = map_view.world_index
+	if world < 0 or world >= Game.core.state.worlds.size():
+		return
+	var map: WorldMap = Game.core.state.worlds[world]
+	var grounds: Array[TerrainGround] = TerrainGround.of_map(Game.content, map, world)
+	for y: int in map.height:
+		for x: int in map.width:
+			var here: TerrainGround = grounds[y * map.width + x]
+			if here.art == null:
+				continue
+			for step: Vector2i in NEIGHBOURS:
+				var at: Vector2i = Vector2i(x, y) + step
+				if at.x < 0 or at.y < 0 or at.x >= map.width or at.y >= map.height:
+					continue
+				var next: TerrainGround = grounds[at.y * map.width + at.x]
+				if next.art == null or next.key == here.key or next.rank <= here.rank:
+					continue
+				# A corner only where neither tile beside it already brings that ground.
+				if step.x != 0 and step.y != 0 and (grounds[y * map.width + at.x].key == next.key or grounds[at.y * map.width + x].key == next.key):
+					continue
+				_fade_in(next, Vector2i(x, y), step)
+
+
+## Draws [param from]'s ground over tile [param cell], fading out away from its side (or corner) [param step].
+func _fade_in(from: TerrainGround, cell: Vector2i, step: Vector2i) -> void:
+	var tile: float = MapView.TILE
+	var depth: float = DEPTH * tile
+	# The faded area within the tile, and the alpha at each of its corners (1 where it touches the neighbour).
+	var area: Rect2 = Rect2(0.0, 0.0, tile, tile)
+	if step.x < 0:
+		area = Rect2(0.0, area.position.y, depth, area.size.y)
+	elif step.x > 0:
+		area = Rect2(tile - depth, area.position.y, depth, area.size.y)
+	if step.y < 0:
+		area = Rect2(area.position.x, 0.0, area.size.x, depth)
+	elif step.y > 0:
+		area = Rect2(area.position.x, tile - depth, area.size.x, depth)
+	var corners: PackedVector2Array = PackedVector2Array([area.position, Vector2(area.end.x, area.position.y), area.end,
+		Vector2(area.position.x, area.end.y)])
+	var colours: PackedColorArray = PackedColorArray()
+	var uvs: PackedVector2Array = PackedVector2Array()
+	var region: Rect2 = from.region_at(cell)
+	var size: Vector2 = from.art.get_size()
+	var points: PackedVector2Array = PackedVector2Array()
+	for corner: Vector2 in corners:
+		var near_x: float = 1.0 if (step.x < 0 and corner.x == 0.0) or (step.x > 0 and corner.x == tile) else 0.0
+		var near_y: float = 1.0 if (step.y < 0 and corner.y == 0.0) or (step.y > 0 and corner.y == tile) else 0.0
+		var alpha: float = minf(near_x, near_y) if step.x != 0 and step.y != 0 else maxf(near_x if step.x != 0 else 0.0, near_y if step.y != 0 else 0.0)
+		colours.append(Color(1.0, 1.0, 1.0, alpha))
+		uvs.append((region.position + corner / tile * region.size) / size)
+		points.append(Vector2(cell) * tile + corner)
+	draw_polygon(points, colours, uvs, from.art)
+
+
+## A small seamless noise picture for the ragged edges.
+static func _noise() -> ImageTexture:
+	var noise: FastNoiseLite = FastNoiseLite.new()
+	noise.seed = 7
+	noise.frequency = 0.035
+	noise.fractal_octaves = 3
+	var image: Image = noise.get_seamless_image(128, 128)
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)

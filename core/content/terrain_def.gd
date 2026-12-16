@@ -22,6 +22,9 @@ var wind: bool = false
 ## How much larger than its tile each map decoration is drawn (it stands in the tile's lower part and reaches
 ## over the tiles around it).
 var decor_scale: float = 1.3
+## Where two terrains with art meet on the map, the one with the higher blend fades softly over the other's
+## edge (grass over swamp, land over sea); 0 if not given.
+var blend: int = 0
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef:
@@ -36,6 +39,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef
 	def.ground = DictRead.get_string(data, "ground")
 	def.wind = DictRead.get_bool(data, "wind")
 	def.decor_scale = clampf(DictRead.get_float(data, "decor_scale", 1.3), 0.5, 3.0)
+	def.blend = DictRead.get_int(data, "blend")
 	if def.id.is_empty():
 		errors.append("terrain entry without an id")
 	if def.move_cost < 1:

@@ -74,9 +74,11 @@ var _reach: Pathfinder.Reach
 var _reaches: Array[Pathfinder.Reach] = []
 ## Drawn above everything and redrawn every frame: the blinking and the flash after [method go_to].
 var _overlay: Node2D
-## Drawn behind everything else: the terrain; then the trees on it ([DecorLayer]). Sites, paths and army cards
-## are drawn over both.
+## Drawn behind everything else, in this order: the terrain; its soft edges ([BlendLayer]); the tile grid; the
+## trees and hills on it ([DecorLayer]). Sites, paths and army cards are drawn over them all.
 var _ground: Node2D
+var _blend: BlendLayer
+var _grid: Node2D
 var _decor: DecorLayer
 var _time: float = 0.0
 var _flash_pos: WorldPos = null
@@ -92,6 +94,14 @@ func _ready() -> void:
 	_ground.show_behind_parent = true
 	add_child(_ground)
 	_ground.draw.connect(_draw_ground)
+	_blend = BlendLayer.new()
+	_blend.map_view = self
+	_blend.show_behind_parent = true
+	add_child(_blend)
+	_grid = Node2D.new()
+	_grid.show_behind_parent = true
+	add_child(_grid)
+	_grid.draw.connect(_draw_grid)
 	_decor = DecorLayer.new()
 	_decor.map_view = self
 	_decor.show_behind_parent = true
@@ -566,6 +576,8 @@ func _draw_overlay() -> void:
 func _redraw() -> void:
 	queue_redraw()
 	_ground.queue_redraw()
+	_blend.queue_redraw()
+	_grid.queue_redraw()
 	_decor.redraw()
 
 
@@ -575,36 +587,32 @@ func _draw_ground() -> void:
 
 
 func _draw_terrain(canvas: CanvasItem, map: WorldMap) -> void:
-	# The whole-tile picture each tile of a terrain with several shows, by tile: none the same as left or above.
-	var above: PackedInt32Array = PackedInt32Array()
-	above.resize(map.width)
-	above.fill(-1)
+	var grounds: Array[TerrainGround] = TerrainGround.of_map(Game.content, map, world_index)
 	for y: int in map.height:
-		var left: int = -1
 		for x: int in map.width:
 			var cell: Vector2i = Vector2i(x, y)
 			var rect: Rect2 = Rect2(Vector2(cell * TILE), Vector2(TILE, TILE))
-			var terrain_id: String = map.terrain_at(cell)
-			var variants: Array[CanvasTexture] = PlaceholderArt.terrain_variants(terrain_id)
-			if not variants.is_empty():
-				var choice: int = PlaceholderArt.pick_variant(variants.size(), [world_index, x, y, terrain_id], left, above[x])
-				canvas.draw_texture_rect(variants[choice], rect, false)
-				canvas.draw_rect(rect, GRID_COLOR, false, 1.0)
-				left = choice
-				above[x] = choice
+			var ground: TerrainGround = grounds[y * map.width + x]
+			if ground.art != null:
+				canvas.draw_texture_rect_region(ground.art, rect, ground.region)
 				continue
-			left = -1
-			above[x] = -1
-			var art: Texture2D = PlaceholderArt.ground_art(Game.content, terrain_id)
-			if art != null:
-				canvas.draw_texture_rect_region(art, rect, PlaceholderArt.terrain_region(art, cell))
-			else:
-				var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
-				canvas.draw_rect(rect, terrain.color if terrain != null else Color.MAGENTA)
-				# No mark where trees stand on the tile instead.
-				if PlaceholderArt.decor(terrain_id).is_empty():
-					_draw_terrain_mark(canvas, terrain_id, rect)
-			canvas.draw_rect(rect, GRID_COLOR, false, 1.0)
+			var terrain_id: String = map.terrain_at(cell)
+			var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
+			canvas.draw_rect(rect, terrain.color if terrain != null else Color.MAGENTA)
+			# No mark where trees stand on the tile instead.
+			if PlaceholderArt.decor(terrain_id).is_empty():
+				_draw_terrain_mark(canvas, terrain_id, rect)
+
+
+## The tile grid, over the ground and its soft edges, under the trees.
+func _draw_grid() -> void:
+	if Game.core == null or world_index >= Game.core.state.worlds.size():
+		return
+	var map: WorldMap = Game.core.state.worlds[world_index]
+	for x: int in map.width + 1:
+		_grid.draw_line(Vector2(x * TILE, 0), Vector2(x * TILE, map.height * TILE), GRID_COLOR, 1.0)
+	for y: int in map.height + 1:
+		_grid.draw_line(Vector2(0, y * TILE), Vector2(map.width * TILE, y * TILE), GRID_COLOR, 1.0)
 
 
 ## Small marks so terrain reads at a glance even in placeholder colours.

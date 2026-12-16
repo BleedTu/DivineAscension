@@ -59,6 +59,24 @@ func test_swamp_tiles_are_whole_tile_pictures_picked_by_the_tile() -> void:
 	assert_eq(PlaceholderArt.pick_variant(1, [0, 0], 0, 0), 0, "a single picture is always shown")
 
 
+func test_each_tile_knows_its_ground_and_grass_fades_over_swamp() -> void:
+	var content: ContentDB = TestFixtures.content()
+	var map: WorldMap = TestFixtures.map_from_rows(PackedStringArray(["pfs", "hm~"]))
+	var grounds: Array[TerrainGround] = TerrainGround.of_map(content, map, 0)
+	assert_eq(grounds.size(), 6)
+	var plains: TerrainGround = grounds[0]
+	var forest: TerrainGround = grounds[1]
+	var swamp: TerrainGround = grounds[2]
+	assert_eq(forest.key, "plains", "forests stand on the grass: no edge between them")
+	assert_eq(grounds[3].key, "plains", "so do hills")
+	assert_true(plains.sheet, "the grass is a sheet")
+	assert_ne(plains.region_at(Vector2i(1, 0)), plains.region_at(Vector2i(0, 0)), "a sheet's piece follows the tile")
+	assert_false(swamp.sheet, "swamp tiles are whole pictures")
+	assert_eq(swamp.region_at(Vector2i(5, 5)), swamp.region)
+	assert_gt(plains.rank, swamp.rank, "grass fades over swamp")
+	assert_null(grounds[4].art, "mountains have no art yet: no blending")
+
+
 func test_a_ground_must_be_another_known_terrain() -> void:
 	var content: ContentDB = TestFixtures.content()
 	assert_true(content.terrain.has("plains"))
