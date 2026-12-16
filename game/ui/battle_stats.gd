@@ -52,10 +52,14 @@ static func tally(battle: Dictionary, side: int) -> Array[Row]:
 		if dead.has(uid):
 			by_key[key].fallen += 1
 		row_of_unit[uid] = by_key[key]
+	# Kills by blows and by lasting effects (burning, poison) count for whoever struck; friends killed by area
+	# attacks do not.
 	for action: Dictionary in DictRead.get_dict_array(battle, "actions"):
-		if DictRead.get_string(action, "kind") == "strike" and DictRead.get_bool(action, "killed"):
+		var kind: String = DictRead.get_string(action, "kind")
+		if (kind == "strike" or kind == "tick") and DictRead.get_bool(action, "killed"):
 			var actor: int = DictRead.get_int(action, "actor")
-			if row_of_unit.has(actor):
+			var victim: int = DictRead.get_int(action, "target" if kind == "strike" else "unit")
+			if row_of_unit.has(actor) and not row_of_unit.has(victim):
 				row_of_unit[actor].kills += 1
 	var commanders: Array[Row] = []
 	var others: Array[Row] = []

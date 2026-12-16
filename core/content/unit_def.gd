@@ -1,23 +1,13 @@
 class_name UnitDef
 extends RefCounted
-## One unit or commander type from data/units.json.
-
-## One weapon. Ranged weapons shoot up to [member range] squares; melee weapons strike an adjacent enemy and
-## add the user's strength.
-class Weapon:
-	var name: String = ""
-	var damage_min: int = 1
-	var damage_max: int = 1
-	var ranged: bool = false
-	## Squares a ranged weapon reaches ("range" in the data); 1 for melee.
-	var reach: int = 1
+## One unit or commander type from data/units.json. Its weapons come from data/weapons.json by id (or are
+## written into the unit), and it may resist damage types ("resist", in percent; negative for a weakness).
 
 const FRONT: String = "front"
 const MID: String = "mid"
 const BACK: String = "back"
 ## Deployment order on the battlefield, from the edge of the field toward the enemy.
 const RANKS: PackedStringArray = ["back", "mid", "front"]
-const DEFAULT_RANGE: int = 8
 ## Morale at or above this never breaks (mindless beings).
 const FEARLESS: int = 99
 ## Battlefield footprints: 1 = one square, 2 = a large being on 2x2 squares, 3 = a huge being on 3x3.
@@ -56,7 +46,9 @@ var morale: int = 0
 var magic_resistance: int = 0
 ## Action points per month.
 var move: int = 3
-var weapons: Array[Weapon] = []
+var weapons: Array[WeaponDef] = []
+## Resistance to each damage type in percent (missing = 0; 100 = immune; -100 = takes double).
+var resist: Dictionary[String, int] = {}
 ## Price of one recruited group, by resource id.
 var cost: Dictionary[String, int] = {}
 ## Units in one recruited group.
@@ -66,7 +58,8 @@ var tags: PackedStringArray = PackedStringArray()
 var description: String = ""
 
 
-static func from_dict(data: Dictionary, errors: PackedStringArray) -> UnitDef:
+## Reads a unit. Weapons named by id (or by {"id": ..., changes}) are taken from [param weapon_list].
+static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: Dictionary[String, WeaponDef] = {}) -> UnitDef:
 	var def: UnitDef = UnitDef.new()
 	def.id = DictRead.get_string(data, "id")
 	def.name = DictRead.get_string(data, "name", def.id)
@@ -95,17 +88,29 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> UnitDef:
 	for key: Variant in costs.keys():
 		var resource_id: String = str(key)
 		def.cost[resource_id] = DictRead.get_int(costs, resource_id)
-	for entry: Dictionary in DictRead.get_dict_array(data, "weapons"):
-		var weapon: Weapon = Weapon.new()
-		weapon.name = DictRead.get_string(entry, "name", "Weapon")
-		var damage: Array = DictRead.get_array(entry, "damage")
-		weapon.damage_min = roundi(DictRead.to_float(damage[0], 1.0)) if damage.size() > 0 else 1
-		weapon.damage_max = roundi(DictRead.to_float(damage[1], 1.0)) if damage.size() > 1 else weapon.damage_min
-		weapon.ranged = DictRead.get_bool(entry, "ranged", false)
-		weapon.reach = maxi(DictRead.get_int(entry, "range", DEFAULT_RANGE if weapon.ranged else 1), 1)
-		if weapon.damage_max < weapon.damage_min:
-			errors.append("unit '%s': weapon '%s' has damage max below min" % [def.id, weapon.name])
-		def.weapons.append(weapon)
+	var where: String = "unit '%s'" % def.id
+	for entry: Variant in DictRead.get_array(data, "weapons"):
+		if entry is String:
+			var weapon_id: String = entry
+			var listed: WeaponDef = weapon_list[weapon_id] if weapon_list.has(weapon_id) else null
+			if listed == null:
+				errors.append("%s: unknown weapon '%s'" % [where, entry])
+			else:
+				def.weapons.append(listed)
+		elif entry is Dictionary:
+			var fields: Dictionary = entry
+			var base_id: String = DictRead.get_string(fields, "id")
+			var base: WeaponDef = weapon_list[base_id] if weapon_list.has(base_id) else null
+			if fields.has("id") and base == null and not fields.has("damage"):
+				errors.append("%s: unknown weapon '%s'" % [where, DictRead.get_string(fields, "id")])
+				continue
+			def.weapons.append(WeaponDef.from_dict(fields, where, errors, base))
+	var resists: Dictionary = DictRead.get_dict(data, "resist")
+	for key: Variant in resists.keys():
+		var type_id: String = str(key)
+		if not DamageTypes.ALL.has(type_id):
+			errors.append("%s: resists unknown damage type '%s'" % [where, type_id])
+		def.resist[type_id] = clampi(DictRead.get_int(resists, type_id), DamageTypes.MIN_RESIST, DamageTypes.MAX_RESIST)
 	if def.id.is_empty():
 		errors.append("unit entry without an id")
 	if def.hp < 1:
@@ -145,6 +150,7 @@ func boosted(bonus: Dictionary[String, int]) -> UnitDef:
 	copy.hp = hp
 	copy.move = move
 	copy.weapons = weapons
+	copy.resist = resist
 	copy.description = description
 	copy.cost = cost
 	copy.recruit_count = recruit_count
@@ -159,26 +165,76 @@ func boosted(bonus: Dictionary[String, int]) -> UnitDef:
 
 
 ## The first ranged weapon, or null.
-func ranged_weapon() -> Weapon:
-	for weapon: Weapon in weapons:
+func ranged_weapon() -> WeaponDef:
+	for weapon: WeaponDef in weapons:
 		if weapon.ranged:
 			return weapon
 	return null
 
 
+## Every ranged weapon, in order.
+func ranged_weapons() -> Array[WeaponDef]:
+	var found: Array[WeaponDef] = []
+	for weapon: WeaponDef in weapons:
+		if weapon.ranged:
+			found.append(weapon)
+	return found
+
+
 ## The first melee weapon; a unit with only ranged weapons fights in melee with its first one.
-func melee_weapon() -> Weapon:
-	for weapon: Weapon in weapons:
+func melee_weapon() -> WeaponDef:
+	for weapon: WeaponDef in weapons:
 		if not weapon.ranged:
 			return weapon
 	return weapons[0] if not weapons.is_empty() else null
 
 
+## Every melee weapon, in order (all of them strike each round in melee); a unit with only ranged weapons
+## fights in melee with its first one.
+func melee_weapons() -> Array[WeaponDef]:
+	var found: Array[WeaponDef] = []
+	for weapon: WeaponDef in weapons:
+		if not weapon.ranged:
+			found.append(weapon)
+	if found.is_empty() and not weapons.is_empty():
+		found.append(weapons[0])
+	return found
+
+
+## How far its melee weapons reach (2 with a long weapon).
+func melee_reach() -> int:
+	var reach: int = 1
+	for weapon: WeaponDef in weapons:
+		if not weapon.ranged:
+			reach = maxi(reach, weapon.reach)
+	return reach
+
+
+## Its resistance to [param type_id] in percent.
+func resist_to(type_id: String) -> int:
+	return resist[type_id] if resist.has(type_id) else 0
+
+
 ## A rough fighting value for one unit at full health, used by the AI to compare armies.
 func power() -> float:
-	var best: Weapon = ranged_weapon() if ranged_weapon() != null else melee_weapon()
-	var damage: float = (best.damage_min + best.damage_max) * 0.5 if best != null else 1.0
-	if best != null and not best.ranged:
-		damage += strength
+	var damage: float = 0.0
+	for weapon: WeaponDef in melee_weapons():
+		damage += _weapon_value(weapon) + strength * weapon.attacks
+	for weapon: WeaponDef in ranged_weapons():
+		damage = maxf(damage, _weapon_value(weapon))
 	var skill: float = 1.0 + (attack + defense - 20) * 0.05
-	return maxf(hp * (1.0 + armor * 0.15) * damage * skill, 1.0)
+	var resisted: float = 0.0
+	for type_id: String in resist:
+		resisted += resist[type_id]
+	var toughness: float = 1.0 + armor * 0.15 + clampf(resisted / DamageTypes.ALL.size() / 100.0, -0.3, 0.5)
+	return maxf(hp * toughness * maxf(damage, 1.0) * skill, 1.0)
+
+
+static func _weapon_value(weapon: WeaponDef) -> float:
+	var value: float = weapon.average_damage() * weapon.attacks
+	if weapon.armor_mode != WeaponDef.NORMAL:
+		value *= 1.2
+	if weapon.area != WeaponDef.SINGLE or weapon.cleave:
+		value *= 1.0 + 0.4 * maxi(weapon.area_size, 1)
+	value *= 1.0 + 0.1 * weapon.effects.size()
+	return value

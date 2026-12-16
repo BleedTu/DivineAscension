@@ -14,7 +14,7 @@
 		"event_chance_per_chaos": 0.4
 	},
 	"combat": {
-		"_comment": "max_rounds: battle length; the defender holds if time runs out. rout_losses: share of a side lost before its units start to flee. heal_percent: hp regained each month. field_height / min_field_width: battlefield size in squares; the field grows wider for big armies, and taller (up to field_height_max) for armies of more than three units per row. field_margin: open ground behind each army (fleeing units leave the battle when they reach it). middle_gap: empty columns between the two armies at the start. cover_penalty: lower hit chance for ranged attacks on a unit in cover.",
+		"_comment": "max_rounds: battle length; the defender holds if time runs out. rout_losses: share of a side lost before its units start to flee. heal_percent: hp regained each month. field_height / min_field_width: battlefield size in squares; the field grows wider for big armies, and taller (up to field_height_max) for armies of more than three units per row. field_margin: open ground behind each army (fleeing units leave the battle when they reach it). middle_gap: empty columns between the two armies at the start. cover_penalty: lower hit chance for ranged attacks on a unit in cover. explode_chance: percent chance that a damage roll at its maximum rolls again and adds the new roll minus 1, again and again (exploding dice; kept very rare).",
 		"max_rounds": 60,
 		"field_height": 20,
 		"field_height_max": 20,
@@ -23,6 +23,7 @@
 		"middle_gap": 14,
 		"cover_penalty": 0.2,
 		"rout_losses": 0.5,
+		"explode_chance": 4,
 		"heal_percent": 10
 	},
 	"calendar": [

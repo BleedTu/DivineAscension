@@ -51,11 +51,20 @@ func test_report_matches_the_units_hit_points() -> void:
 		hp[DictRead.get_int(entry, "uid")] = DictRead.get_int(entry, "hp")
 	var killed: Array[int] = []
 	for action: Dictionary in report.actions:
-		if DictRead.get_string(action, "kind") != "strike":
+		var kind: String = DictRead.get_string(action, "kind")
+		if kind == "tick":
+			var burnt: int = DictRead.get_int(action, "unit")
+			hp[burnt] = hp[burnt] - DictRead.get_int(action, "damage")
+			if DictRead.get_bool(action, "killed"):
+				killed.append(burnt)
+			continue
+		if kind != "strike":
 			continue
 		if DictRead.get_bool(action, "hit"):
 			var target: int = DictRead.get_int(action, "target")
 			hp[target] = hp[target] - DictRead.get_int(action, "damage")
+		var actor: int = DictRead.get_int(action, "actor")
+		hp[actor] = hp[actor] + DictRead.get_int(action, "drained")
 		if DictRead.get_bool(action, "killed"):
 			killed.append(DictRead.get_int(action, "target"))
 	killed.sort()

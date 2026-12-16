@@ -128,8 +128,10 @@ func _check_log(report: Battle.Report) -> void:
 	var where: Dictionary[int, Vector2i] = {}
 	var sizes: Dictionary[int, int] = {}
 	var speed: Dictionary[int, int] = {}
+	var defs: Dictionary[int, String] = {}
 	for entry: Dictionary in report.units:
 		var unit_id: int = DictRead.get_int(entry, "uid")
+		defs[unit_id] = DictRead.get_string(entry, "def")
 		where[unit_id] = Vector2i(DictRead.get_int(entry, "x"), DictRead.get_int(entry, "y"))
 		sizes[unit_id] = DictRead.get_int(entry, "size", 1)
 		speed[unit_id] = TestFixtures.content().get_unit(DictRead.get_string(entry, "def")).battle_move
@@ -161,9 +163,14 @@ func _check_log(report: Battle.Report) -> void:
 				var actor: int = DictRead.get_int(action, "actor")
 				var target: int = DictRead.get_int(action, "target")
 				if not DictRead.get_bool(action, "ranged"):
-					assert_eq(_gap(where[actor], sizes[actor], where[target], sizes[target]), 1, "melee needs a touching enemy")
+					var def: UnitDef = TestFixtures.content().get_unit(defs[actor])
+					assert_between(_gap(where[actor], sizes[actor], where[target], sizes[target]), 1, def.melee_reach(),
+						"melee needs an enemy within the weapon's reach")
 				if DictRead.get_bool(action, "killed"):
 					gone[target] = true
+			"tick":
+				if DictRead.get_bool(action, "killed"):
+					gone[DictRead.get_int(action, "unit")] = true
 			"flee":
 				gone[DictRead.get_int(action, "unit")] = true
 			"break":

@@ -5,14 +5,26 @@ extends RefCounted
 ## Responsible for: the combat rules. Side 0 attacks from the left, side 1 defends on the right. The field is
 ## built from the overworld tile (its terrain and its site's layout, see [Battle.Setting]).
 ## Each round:
+## 0. Lasting effects ([BattleEffects]): burning and poison hurt.
 ## 1. Movement. The attacker's units move first, then the defender's. A unit with an enemy next to it, or a
 ##    ranged unit with an enemy within range, stays put; the others step toward the nearest enemy
 ##    ([member UnitDef.battle_move] squares). A unit whose best way forward is an obstacle stops to break it.
 ##    Fleeing units run for their own edge and leave the battle there.
-## 2. Attacks, in a shuffled order. A unit strikes an adjacent enemy in melee; otherwise a ranged unit shoots
-##    the nearest enemy in range (half damage beyond half range, harder to hit in cover); otherwise a blocked
-##    unit hits the obstacle in its way. Obstacles are always hit.
-## 3. Morale. A side that has lost [member ContentDB.rout_losses] of its units starts to flee.
+## 2. Attacks, in a shuffled order. A unit with an enemy within reach of its melee weapons strikes with every
+##    one of them (long weapons reach past the front rank); otherwise a ranged unit with shots left shoots the
+##    nearest enemy in range (half damage beyond half range, harder to hit in cover); otherwise a blocked unit
+##    hits the obstacle in its way. Obstacles are always hit. Stunned and sleeping units do nothing; held ones
+##    strike but do not move.
+## 3. Morale. A side that has lost [member ContentDB.rout_losses] of its units starts to flee. Then lasting
+##    effects count down.
+##
+## A strike: hit chance from attack against defence (better against helpless targets); damage rolled (a roll at
+## its maximum very rarely explodes: rolls again and adds), plus strength in melee and charge on the first
+## round of melee; minus a random part of the target's armour (halved by armour-piercing weapons, ignored by
+## armour-negating ones); then the target's resistance to the damage type. A hit that gets through may also
+## cause the weapon's effects. Sweep carries the damage left after a kill to another enemy; cleave strikes
+## every enemy next to the wielder; area weapons strike everyone in their area, friend or foe, each rolled
+## apart ([WeaponDef]).
 ## The battle ends when one side has nobody left fighting, or after [member ContentDB.max_rounds] rounds (the
 ## defender holds).
 ## Changes only the hit points of the units that fought. Removing the dead, scattering beaten armies and
@@ -37,6 +49,31 @@ class Fighter:
 	var fled: bool = false
 	## The obstacle this unit stopped at this round, to break in the attack phase.
 	var blocked_by: Battlefield.Obstacle = null
+	## Lasting effects on it, by kind ([BattleEffects]).
+	var statuses: Dictionary[String, BattleEffects.Status] = {}
+	## Shots left, by the index of a ranged weapon with limited ammo in [member UnitDef.weapons].
+	var shots: Dictionary[int, int] = {}
+	## Moved this round (for charges), and has fought in melee before (a charge comes only once).
+	var moved: bool = false
+	var engaged: bool = false
+
+	## Its resistance to [param type_id] in percent.
+	func resist(type_id: String) -> int:
+		return def.resist_to(type_id)
+
+	## Its first ranged weapon that still has shots, or null.
+	func usable_ranged() -> WeaponDef:
+		for index: int in def.weapons.size():
+			var weapon: WeaponDef = def.weapons[index]
+			if weapon.ranged and (not shots.has(index) or shots[index] > 0):
+				return weapon
+		return null
+
+	## Uses one shot of [param weapon] when its ammo is limited.
+	func spend_shot(weapon: WeaponDef) -> void:
+		var index: int = def.weapons.find(weapon)
+		if shots.has(index):
+			shots[index] = maxi(shots[index] - 1, 0)
 
 	func active() -> bool:
 		return not dead and not routed
@@ -87,8 +124,11 @@ class Report:
 	## Every unit at the start: uid, def, side, army, rank, hp, max_hp, x, y (top-left square), size.
 	var units: Array[Dictionary] = []
 	## In order, each with its round and kind:
-	## move {unit, x, y} · strike {actor, target, weapon, ranged, hit, damage, killed} ·
-	## break {actor, object, damage, destroyed} · rout {unit} · flee {unit} (left the field).
+	## move {unit, x, y} · strike {actor, target, weapon, type, ranged, hit, damage, killed, crit (an exploding
+	## roll), area (struck by an area attack), sweep (carried over from a kill), drained (healed the actor)} ·
+	## break {actor, object, damage, destroyed} · rout {unit} · flee {unit} (left the field) ·
+	## effect {unit, effect, actor, rounds} (took hold) · resist {unit, effect} · tick {unit, effect, actor,
+	## damage, killed} (burning or poison) · recover {unit, effect} (wore off).
 	var actions: Array[Dictionary] = []
 	var dead: Array[int] = []
 	## Survivors who fled (on or off the field).
@@ -127,10 +167,14 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		if _count(fighters, ATTACKER) == 0 or _count(fighters, DEFENDER) == 0:
 			break
 		report.rounds = round_number
+		_lasting_harm(fighters, occupancy, round_number, report)
+		if _count(fighters, ATTACKER) == 0 or _count(fighters, DEFENDER) == 0:
+			break
 		for side: int in 2:
 			_move_side(side, field, fighters, occupancy, rng, round_number, report)
 		_attack_phase(content, field, fighters, occupancy, rng, round_number, report)
 		_check_morale(content, fighters, start_counts, rng, round_number, report)
+		_wear_off(fighters, rng, round_number, report)
 	var attackers_left: int = _count(fighters, ATTACKER)
 	report.winner = ATTACKER if attackers_left > 0 and _count(fighters, DEFENDER) == 0 else DEFENDER
 	for fighter: Fighter in fighters:
@@ -159,24 +203,31 @@ static func _move_side(side: int, field: Battlefield, fighters: Array[Fighter], 
 	var dist: PackedInt32Array = field.distances(targets, side, occupied)
 	for fighter: Fighter in _shuffled(fighters, rng, side):
 		fighter.blocked_by = null
+		fighter.moved = false
 		var from: Vector2i = fighter.cell
+		if not BattleEffects.can_move(fighter):
+			continue
 		if fighter.routed:
 			_flee(fighter, field, occupancy, round_number, report)
 		elif _holds_position(fighter, fighters, occupancy):
 			continue
 		else:
-			for _step: int in fighter.def.battle_move:
+			for _step: int in BattleEffects.battle_move_of(fighter):
 				if not _step_toward_enemy(fighter, field, dist, occupancy) or _adjacent_enemies(fighter, occupancy).size() > 0:
 					break
+		fighter.moved = fighter.cell != from
 		if fighter.on_field() and fighter.cell != from:
 			report.actions.append({"round": round_number, "kind": "move", "unit": fighter.unit.id, "x": fighter.cell.x, "y": fighter.cell.y})
 
 
-## A unit stays where it is when it can already fight: an enemy next to it, or one within its ranged reach.
+## A unit stays where it is when it can already fight: an enemy next to it or within reach of a long weapon,
+## or one within reach of a ranged weapon with shots left.
 static func _holds_position(fighter: Fighter, fighters: Array[Fighter], occupancy: Dictionary[Vector2i, Fighter]) -> bool:
 	if not _adjacent_enemies(fighter, occupancy).is_empty():
 		return true
-	var ranged: UnitDef.Weapon = fighter.def.ranged_weapon()
+	if fighter.def.melee_reach() > 1 and not _nearest_in_reach(fighter, fighters, fighter.def.melee_reach()).is_empty():
+		return true
+	var ranged: WeaponDef = fighter.usable_ranged()
 	return ranged != null and not _nearest_in_reach(fighter, fighters, ranged.reach).is_empty()
 
 
@@ -265,62 +316,258 @@ static func _fits(fighter: Fighter, anchor: Vector2i, field: Battlefield, occupa
 
 static func _attack_phase(content: ContentDB, field: Battlefield, fighters: Array[Fighter],
 		occupancy: Dictionary[Vector2i, Fighter], rng: GameRng, round_number: int, report: Report) -> void:
+	var strike: Strike = Strike.new()
+	strike.content = content
+	strike.field = field
+	strike.fighters = fighters
+	strike.occupancy = occupancy
+	strike.rng = rng
+	strike.round_number = round_number
+	strike.report = report
 	for fighter: Fighter in _shuffled(fighters, rng, -1):
-		if not fighter.active():
+		if not fighter.active() or not BattleEffects.can_act(fighter):
 			continue
 		if _count(fighters, 1 - fighter.side) == 0:
 			return
-		var adjacent: Array[Fighter] = _adjacent_enemies(fighter, occupancy)
-		var ranged: UnitDef.Weapon = fighter.def.ranged_weapon()
-		if not adjacent.is_empty():
-			var target: Fighter = adjacent[rng.range_int(0, adjacent.size() - 1)]
-			_strike(content, field, fighter, target, fighter.def.melee_weapon(), occupancy, rng, round_number, report)
-		elif ranged != null:
-			var in_reach: Array[Fighter] = _nearest_in_reach(fighter, fighters, ranged.reach)
-			if not in_reach.is_empty():
-				var target: Fighter = in_reach[rng.range_int(0, in_reach.size() - 1)]
-				_strike(content, field, fighter, target, ranged, occupancy, rng, round_number, report)
-			elif fighter.blocked_by != null:
-				_break(field, fighter, rng, round_number, report)
+		if _melee(strike, fighter):
+			fighter.engaged = true
+			continue
+		var ranged: WeaponDef = fighter.usable_ranged()
+		var in_reach: Array[Fighter] = []
+		if ranged != null:
+			in_reach = _nearest_in_reach(fighter, fighters, ranged.reach)
+		if not in_reach.is_empty():
+			fighter.spend_shot(ranged)
+			for _shot: int in ranged.attacks:
+				var aim: Array[Fighter] = _nearest_in_reach(fighter, fighters, ranged.reach)
+				if aim.is_empty():
+					break
+				_attack(strike, fighter, aim[rng.range_int(0, aim.size() - 1)], ranged)
 		elif fighter.blocked_by != null:
 			_break(field, fighter, rng, round_number, report)
 
 
-static func _strike(content: ContentDB, field: Battlefield, fighter: Fighter, target: Fighter, weapon: UnitDef.Weapon,
-		occupancy: Dictionary[Vector2i, Fighter], rng: GameRng, round_number: int, report: Report) -> void:
-	if weapon == null:
+## Everything one attack needs to know about the battle.
+class Strike:
+	var content: ContentDB
+	var field: Battlefield
+	var fighters: Array[Fighter] = []
+	var occupancy: Dictionary[Vector2i, Fighter] = {}
+	var rng: GameRng
+	var round_number: int = 0
+	var report: Report
+
+
+## Strikes with every melee weapon that reaches an enemy. Returns whether the fighter fought in melee.
+static func _melee(strike: Strike, fighter: Fighter) -> bool:
+	var fought: bool = false
+	for weapon: WeaponDef in fighter.def.melee_weapons():
+		for _blow: int in weapon.attacks:
+			var targets: Array[Fighter] = _adjacent_enemies(fighter, strike.occupancy)
+			if targets.is_empty() and weapon.reach > 1:
+				targets = _nearest_in_reach(fighter, strike.fighters, weapon.reach)
+			if targets.is_empty():
+				break
+			fought = true
+			if weapon.cleave:
+				for index: int in targets.size():
+					_attack(strike, fighter, targets[index], weapon, index)
+			else:
+				_attack(strike, fighter, targets[strike.rng.range_int(0, targets.size() - 1)], weapon)
+	return fought
+
+
+## One attack with [param weapon] on [param target]: everyone in its area for area weapons, each rolled apart.
+## [param penalty] is taken off the damage (cleave).
+static func _attack(strike: Strike, fighter: Fighter, target: Fighter, weapon: WeaponDef, penalty: int = 0) -> void:
+	if weapon.area == WeaponDef.SINGLE:
+		_strike(strike, fighter, target, weapon, penalty, false)
 		return
-	var chance: float = hit_chance(fighter.def.attack, target.def.defense)
+	for struck: Fighter in _in_area(strike, fighter, target, weapon):
+		_strike(strike, fighter, struck, weapon, penalty, struck != target)
+
+
+## Rolls to hit [param target], then deals the damage.
+static func _strike(strike: Strike, fighter: Fighter, target: Fighter, weapon: WeaponDef, penalty: int, area_hit: bool) -> void:
+	if not target.on_field():
+		return
+	var chance: float = hit_chance(BattleEffects.attack_of(fighter), BattleEffects.defense_of(target)) + BattleEffects.hit_bonus(target)
 	# Large beings are too big to hide behind cover.
-	if weapon.ranged and target.size == 1 and field.has_cover(target.cell, fighter.cell):
-		chance = maxf(chance - content.cover_penalty, 0.05)
-	var hit: bool = rng.unit_float() < chance
-	var damage: int = 0
-	if hit:
-		damage = rng.range_int(weapon.damage_min, weapon.damage_max)
-		if weapon.ranged and _gap(fighter, target) * 2 > weapon.reach:
-			damage = floori(damage / 2.0)
-		if not weapon.ranged:
-			damage += fighter.def.strength
-		damage = maxi(damage - rng.range_int(0, target.def.armor), 0)
-		target.hp -= damage
-		if target.def.immortal:
-			target.hp = maxi(target.hp, 1)
-		target.unit.hp = maxi(target.hp, 0)
-		if target.hp <= 0:
-			target.dead = true
-			_vacate(target, occupancy)
-	report.actions.append({"round": round_number, "kind": "strike", "actor": fighter.unit.id, "target": target.unit.id,
-		"weapon": weapon.name, "ranged": weapon.ranged, "hit": hit, "damage": damage, "killed": target.dead})
+	if weapon.ranged and target.size == 1 and strike.field.has_cover(target.cell, fighter.cell):
+		chance -= strike.content.cover_penalty
+	var hit: bool = strike.rng.unit_float() < clampf(chance, 0.05, 0.98)
+	if not hit:
+		strike.report.actions.append({"round": strike.round_number, "kind": "strike", "actor": fighter.unit.id,
+			"target": target.unit.id, "weapon": weapon.name, "type": weapon.damage_type, "ranged": weapon.ranged, "hit": false,
+			"damage": 0, "killed": false, "area": area_hit})
+		return
+	var rolled: Array[int] = roll_damage(weapon, strike.content.explode_chance, strike.rng)
+	var damage: int = rolled[0]
+	if weapon.ranged and _gap(fighter, target) * 2 > weapon.reach:
+		damage = floori(damage / 2.0)
+	if not weapon.ranged:
+		damage += BattleEffects.strength_of(fighter)
+		if fighter.moved and not fighter.engaged:
+			damage += weapon.charge
+	_deal(strike, fighter, target, weapon, damage - penalty, {"crit": rolled[1] == 1, "area": area_hit})
 
 
-## Hits the obstacle in the unit's way. Obstacles never dodge; armour still softens the blow.
+## Deals [param raw] damage of [param weapon] to [param target]: its armour (by the weapon's armour mode), its
+## weakness and its resistance count; then drain, the weapon's effects and sweep. Logs a strike.
+static func _deal(strike: Strike, fighter: Fighter, target: Fighter, weapon: WeaponDef, raw: int, extra: Dictionary) -> void:
+	var armor: int = BattleEffects.armor_of(target)
+	if weapon.armor_mode == WeaponDef.PIERCING:
+		armor = floori(armor / 2.0)
+	elif weapon.armor_mode == WeaponDef.NEGATING:
+		armor = 0
+	var damage: int = maxi(raw - strike.rng.range_int(0, armor), 0)
+	if damage > 0:
+		damage += BattleEffects.damage_taken_bonus(target)
+	damage = DamageTypes.resisted(damage, target.resist(weapon.damage_type))
+	var before: int = target.hp
+	_hurt(strike, target, damage)
+	var action: Dictionary = {"round": strike.round_number, "kind": "strike", "actor": fighter.unit.id, "target": target.unit.id,
+		"weapon": weapon.name, "type": weapon.damage_type, "ranged": weapon.ranged, "hit": true, "damage": damage,
+		"killed": target.dead}
+	action.merge(extra)
+	if weapon.drain and damage > 0 and fighter.on_field():
+		var healed: int = mini(damage, fighter.def.hp - fighter.hp)
+		if healed > 0:
+			fighter.hp += healed
+			fighter.unit.hp = fighter.hp
+			action["drained"] = healed
+	strike.report.actions.append(action)
+	if damage > 0 and BattleEffects.hurt(target) and not target.dead:
+		strike.report.actions.append({"round": strike.round_number, "kind": "recover", "unit": target.unit.id,
+			"effect": BattleEffects.ASLEEP})
+	# Physical blows must get through to do more; other damage types work on any hit.
+	if not target.dead and (damage > 0 or not DamageTypes.PHYSICAL.has(weapon.damage_type)):
+		for on_hit: WeaponDef.OnHit in weapon.effects:
+			if strike.rng.range_int(1, 100) <= on_hit.chance:
+				_affect(strike, target, on_hit.effect, on_hit.power, on_hit.rounds, fighter.unit.id)
+	if weapon.sweep and target.dead and damage > before and not DictRead.get_bool(extra, "sweep"):
+		var next: Array[Fighter] = _adjacent_enemies(fighter, strike.occupancy)
+		if not next.is_empty():
+			_deal(strike, fighter, next[strike.rng.range_int(0, next.size() - 1)], weapon, damage - before, {"sweep": true})
+
+
+## Takes [param damage] off [param target]; the immortal keep 1 hit point. Takes the dead off the field.
+static func _hurt(strike: Strike, target: Fighter, damage: int) -> void:
+	target.hp -= damage
+	if target.def.immortal:
+		target.hp = maxi(target.hp, 1)
+	target.unit.hp = maxi(target.hp, 0)
+	if target.hp <= 0:
+		target.dead = true
+		_vacate(target, strike.occupancy)
+
+
+## Puts a lasting effect on [param target] and logs what happened.
+static func _affect(strike: Strike, target: Fighter, kind: String, power: int, rounds: int, source: int) -> void:
+	var outcome: String = BattleEffects.apply(target, kind, power, rounds, source, strike.rng)
+	var base: Dictionary = {"round": strike.round_number, "unit": target.unit.id, "effect": kind}
+	match outcome:
+		"applied":
+			var status: BattleEffects.Status = target.statuses[kind]
+			base.merge({"kind": "effect", "actor": source, "rounds": status.rounds})
+			strike.report.actions.append(base)
+		"resisted":
+			base["kind"] = "resist"
+			strike.report.actions.append(base)
+		"routed":
+			target.routed = true
+			strike.report.actions.append({"round": strike.round_number, "kind": "rout", "unit": target.unit.id})
+
+
+## Rolls [param weapon]'s damage: [damage, 1 when the roll exploded else 0]. A roll at the maximum explodes with
+## [param explode_chance] percent: another roll is added, less 1, and may explode again.
+static func roll_damage(weapon: WeaponDef, explode_chance: float, rng: GameRng) -> Array[int]:
+	var roll: int = rng.range_int(weapon.damage_min, weapon.damage_max)
+	var total: int = roll
+	var exploded: int = 0
+	while roll == weapon.damage_max and weapon.damage_max > weapon.damage_min and rng.unit_float() * 100.0 < explode_chance:
+		roll = rng.range_int(weapon.damage_min, weapon.damage_max)
+		total += maxi(roll - 1, 0)
+		exploded = 1
+	return [total, exploded]
+
+
+## Everyone [param weapon]'s area covers when aimed at [param target], friend or foe (never the wielder), the
+## target first.
+static func _in_area(strike: Strike, fighter: Fighter, target: Fighter, weapon: WeaponDef) -> Array[Fighter]:
+	var struck: Array[Fighter] = [target]
+	var cells: Array[Vector2i] = []
+	var size: int = maxi(weapon.area_size, 1)
+	var origin: Vector2 = Vector2(fighter.cell) + Vector2.ONE * (fighter.size - 1) * 0.5
+	var aim: Vector2 = Vector2(target.cell) + Vector2.ONE * (target.size - 1) * 0.5
+	var heading: Vector2 = (aim - origin).normalized()
+	match weapon.area:
+		WeaponDef.BURST:
+			for cell: Vector2i in target.cells():
+				for dy: int in range(-size, size + 1):
+					for dx: int in range(-size, size + 1):
+						cells.append(cell + Vector2i(dx, dy))
+		WeaponDef.LINE:
+			var reach: int = _gap(fighter, target) + size
+			for step: int in range(1, reach + 1):
+				var spot: Vector2 = origin + heading * step
+				cells.append(Vector2i(roundi(spot.x), roundi(spot.y)))
+		WeaponDef.CONE:
+			var low: Vector2i = fighter.cell - Vector2i(size, size)
+			for dy: int in range(0, fighter.size + size * 2):
+				for dx: int in range(0, fighter.size + size * 2):
+					var cell: Vector2i = low + Vector2i(dx, dy)
+					var toward: Vector2 = Vector2(cell) - origin
+					if toward.length() > 0.0 and toward.normalized().dot(heading) >= 0.7:
+						cells.append(cell)
+	for cell: Vector2i in cells:
+		if strike.occupancy.has(cell):
+			var other: Fighter = strike.occupancy[cell]
+			if other != fighter and not struck.has(other):
+				struck.append(other)
+	return struck
+
+
+## Burning and poison hurt, at the start of a round.
+static func _lasting_harm(fighters: Array[Fighter], occupancy: Dictionary[Vector2i, Fighter], round_number: int,
+		report: Report) -> void:
+	for fighter: Fighter in fighters:
+		if not fighter.on_field() or fighter.statuses.is_empty():
+			continue
+		for hurt: Array in BattleEffects.round_damage(fighter):
+			var kind: String = hurt[0]
+			var damage: int = hurt[1]
+			var status: BattleEffects.Status = fighter.statuses[kind]
+			fighter.hp -= damage
+			if fighter.def.immortal:
+				fighter.hp = maxi(fighter.hp, 1)
+			fighter.unit.hp = maxi(fighter.hp, 0)
+			if fighter.hp <= 0:
+				fighter.dead = true
+				_vacate(fighter, occupancy)
+			report.actions.append({"round": round_number, "kind": "tick", "unit": fighter.unit.id, "effect": kind,
+				"actor": status.source, "damage": damage, "killed": fighter.dead})
+			if fighter.dead:
+				break
+
+
+## Lasting effects count down at the end of a round.
+static func _wear_off(fighters: Array[Fighter], rng: GameRng, round_number: int, report: Report) -> void:
+	for fighter: Fighter in fighters:
+		if not fighter.on_field() or fighter.statuses.is_empty():
+			continue
+		for kind: String in BattleEffects.wear_off(fighter, rng):
+			report.actions.append({"round": round_number, "kind": "recover", "unit": fighter.unit.id, "effect": kind})
+
+
+## Hits the obstacle in the unit's way. Obstacles never dodge; armour still softens the blow. Siege weapons
+## hit harder.
 static func _break(field: Battlefield, fighter: Fighter, rng: GameRng, round_number: int, report: Report) -> void:
 	var obstacle: Battlefield.Obstacle = fighter.blocked_by
 	if field.obstacle_at(obstacle.cell) != obstacle:
 		return
-	var weapon: UnitDef.Weapon = fighter.def.melee_weapon()
-	var damage: int = rng.range_int(weapon.damage_min, weapon.damage_max) + fighter.def.strength
+	var weapon: WeaponDef = fighter.def.melee_weapon()
+	var damage: int = rng.range_int(weapon.damage_min, weapon.damage_max) + BattleEffects.strength_of(fighter) + weapon.siege
 	damage = maxi(damage - rng.range_int(0, obstacle.def.armor), 0)
 	obstacle.hp -= damage
 	var destroyed: bool = obstacle.hp <= 0
@@ -366,6 +613,8 @@ static func _nearest_in_reach(fighter: Fighter, fighters: Array[Fighter], reach:
 		if other.side == fighter.side or not other.active():
 			continue
 		var distance: int = _gap(fighter, other)
+		if distance > reach:
+			continue
 		if distance < best:
 			best = distance
 			found.clear()
@@ -450,6 +699,9 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 				fighter.side = side
 				fighter.hp = unit.hp
 				fighter.size = clampi(fighter.def.size, 1, UnitDef.MAX_SIZE)
+				for index: int in fighter.def.weapons.size():
+					if fighter.def.weapons[index].ranged and fighter.def.weapons[index].ammo > 0:
+						fighter.shots[index] = fighter.def.weapons[index].ammo
 				if fighter.size > 1:
 					sizes[unit.id] = fighter.size
 				fighters.append(fighter)
