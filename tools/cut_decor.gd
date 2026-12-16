@@ -13,7 +13,11 @@ extends SceneTree
 ##   "$G" --headless --path . -s res://tools/cut_decor.gd -- --sheet=trees.png --terrain=forest --dense=3
 ##
 ## Options: --cell=256, --pad=48 (free space around each grove, in sheet pixels), --dense=<row, from 1>,
-## --no-mirror, --no-shadow, --out=res://assets/decor.
+## --feet=<row> (move each piece up or down in its cell so its lowest solid pixel is on that row, for sheets
+## whose pieces float in the middle of their cells), --no-mirror (keep the light on one side), --no-shadow (no
+## ground shadow and no darker feet: for art that is shaded already), --out=res://assets/decor.
+##
+##   Hills: --sheet=hills.png --terrain=hills --feet=236 --no-mirror --no-shadow
 
 const ALPHA_MIN: float = 0.1
 ## A pixel is part of a tree from this opacity on (for finding where trees meet the ground).
@@ -41,6 +45,7 @@ func _init() -> void:
 	var cell: int = int(options["cell"]) if options.has("cell") else 256
 	var pad: int = int(options["pad"]) if options.has("pad") else 48
 	var dense_row: int = int(options["dense"]) - 1 if options.has("dense") else -1
+	var feet: int = int(options["feet"]) if options.has("feet") else -1
 	var out_dir: String = options["out"] if options.has("out") else "res://assets/decor"
 	var sheet: Image = Image.load_from_file(sheet_path) if not sheet_path.is_empty() else null
 	if sheet == null or terrain_id.is_empty() or cell < 8 or pad < 0:
@@ -64,7 +69,7 @@ func _init() -> void:
 		for column: int in columns:
 			var piece: Image = sheet.get_region(Rect2i(column * cell, row * cell, cell, cell))
 			if _has_pixels(piece):
-				groves.append(piece)
+				groves.append(_on_feet(piece, feet) if feet >= 0 else piece)
 	if not options.has("no-mirror"):
 		for index: int in groves.size():
 			var mirrored: Image = groves[index].duplicate()
@@ -80,6 +85,24 @@ func _init() -> void:
 		written.append(grove_name)
 	print("Cut %d picture(s) into %s: %s" % [written.size(), out_dir, ", ".join(written)])
 	quit()
+
+
+## [param piece] moved up or down so its lowest solid pixel is on row [param feet] (as far as it fits).
+static func _on_feet(piece: Image, feet: int) -> Image:
+	var lowest: int = -1
+	var top: int = piece.get_height()
+	for y: int in piece.get_height():
+		for x: int in piece.get_width():
+			if piece.get_pixel(x, y).a > SOLID:
+				lowest = y
+				top = mini(top, y)
+				break
+	if lowest < 0:
+		return piece
+	var shift: int = clampi(feet - lowest, -top, piece.get_height() - 1 - lowest)
+	var moved: Image = Image.create_empty(piece.get_width(), piece.get_height(), false, Image.FORMAT_RGBA8)
+	moved.blit_rect(piece, Rect2i(Vector2i.ZERO, piece.get_size()), Vector2i(0, shift))
+	return moved
 
 
 static func _has_pixels(piece: Image) -> bool:

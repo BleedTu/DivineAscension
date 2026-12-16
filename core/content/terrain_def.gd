@@ -16,6 +16,12 @@ var burn_percent: int = 0
 ## Another terrain whose art this one's tiles show as their ground when this one has none of its own (forests
 ## stand on the plains' grass); empty for none.
 var ground: String = ""
+## Whether this terrain's map decorations sway in the wind and take on the grass's warm light (trees); without,
+## they stand still and are drawn as they are (hills).
+var wind: bool = false
+## How much larger than its tile each map decoration is drawn (it stands in the tile's lower part and reaches
+## over the tiles around it).
+var decor_scale: float = 1.3
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef:
@@ -28,6 +34,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef
 	def.battle = BattleLayoutDef.Scatter.list_from(DictRead.get_dict_array(data, "battle"))
 	def.burn_percent = clampi(DictRead.get_int(data, "burn_percent"), 0, 100)
 	def.ground = DictRead.get_string(data, "ground")
+	def.wind = DictRead.get_bool(data, "wind")
+	def.decor_scale = clampf(DictRead.get_float(data, "decor_scale", 1.3), 0.5, 3.0)
 	if def.id.is_empty():
 		errors.append("terrain entry without an id")
 	if def.move_cost < 1:

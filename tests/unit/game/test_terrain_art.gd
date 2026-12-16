@@ -33,6 +33,17 @@ func test_forests_stand_on_the_plains_grass_and_have_groves() -> void:
 	assert_eq(PlaceholderArt.decor("sea").size(), 0)
 
 
+func test_hills_stand_still_on_the_grass_and_forests_sway() -> void:
+	var content: ContentDB = TestFixtures.content()
+	var hills: TerrainDef = content.get_terrain("hills")
+	assert_eq(hills.ground, "plains")
+	assert_false(hills.wind, "hills stand still")
+	assert_true(content.get_terrain("forest").wind, "trees sway")
+	assert_gt(hills.decor_scale, content.get_terrain("forest").decor_scale, "hills drawn larger, to merge into ranges")
+	assert_eq(PlaceholderArt.decor("hills").size(), 16)
+	assert_null(PlaceholderArt.texture("decor", "hills" + PlaceholderArt.DENSE), "no dense hills")
+
+
 func test_a_ground_must_be_another_known_terrain() -> void:
 	var content: ContentDB = TestFixtures.content()
 	assert_true(content.terrain.has("plains"))

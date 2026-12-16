@@ -1,6 +1,7 @@
 shader_type canvas_item;
-// Wind in the world map's trees (DecorLayer). Each picture's pixels move sideways, more towards its top than at
-// its foot, so the crowns sway while the trunks and shadows stand. Gusts swell and fade and run across the
+// Wind in the world map's trees (DecorLayer; hills and other still decorations are drawn as they are). Each
+// picture's pixels move sideways, more towards its top than at its foot, so the crowns sway while the trunks
+// and shadows stand. Gusts swell and fade and run across the
 // map; the sway's phase also changes along the picture, so trees in one grove do not move in step. The trees
 // also take on a little of the grass's warm light (light), so they sit in the same sun as their ground.
 
@@ -18,9 +19,13 @@ uniform float ripple = 0.035;
 uniform vec3 light = vec3(1.05, 1.03, 0.9);
 
 varying vec2 world;
+// 1 for decorations that sway and take on the warm light (trees), 0 for those drawn as they are (hills): the
+// draw colour's red channel (DecorLayer), which does not tint the picture.
+varying float windy;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+	windy = COLOR.r;
 }
 
 void fragment() {
@@ -28,10 +33,10 @@ void fragment() {
 	float gust = 1.0 - calm * (0.5 + 0.5 * sin(TIME * gust_rate * 6.2832 - world.x * 0.004 - world.y * 0.002));
 	float along = UV.x / TEXTURE_PIXEL_SIZE.x;
 	float phase = TIME * speed - world.x * wave - world.y * wave * 0.5;
-	float shift = sway * height * gust * (0.75 * sin(phase + along * ripple) + 0.25 * sin(phase * 2.3 + along * ripple * 2.0));
+	float shift = windy * sway * height * gust * (0.75 * sin(phase + along * ripple) + 0.25 * sin(phase * 2.3 + along * ripple * 2.0));
 	// A mirrored picture runs right to left: move it the same way on screen.
 	float facing = dFdx(UV.x) < 0.0 ? -1.0 : 1.0;
 	vec2 uv = UV - vec2(facing * shift * TEXTURE_PIXEL_SIZE.x, 0.0);
 	vec4 colour = texture(TEXTURE, uv);
-	COLOR = vec4(colour.rgb * light, colour.a);
+	COLOR = vec4(colour.rgb * mix(vec3(1.0), light, windy), colour.a);
 }

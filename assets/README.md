@@ -64,7 +64,7 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
   seamlessly (its right edge continues its left, its bottom its top) and the map has no seams, repeating only
   every 4 tiles. Battlefields tile the whole sheet.
 
-## Decorations (groves of trees)
+## Decorations (groves of trees, hills)
 
 - Draw groves on a sheet of 256 × 256 cells (a cell is one map tile at 4 × size), the trees standing in the
   lower part of their cell, nothing crossing a cell's edge; a row of the sheet may be dense forest that repeats
@@ -80,8 +80,13 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
   whole trees.
 - The wind sways the crowns, and the trees take on a little of the grass's warm light (`light` in
   `game/map/decor_wind.gdshader`).
-- A terrain without art of its own shows its `ground` terrain's art (data/terrain.json: forests stand on the
-  plains' grass). Once a terrain has decorations, its placeholder mark (the triangle on forests) is not drawn.
+- Hills come the same way, without the tree treatment: their pieces float in the middle of their cells and are
+  shaded already, so they are cut with `--feet=236 --no-mirror --no-shadow` (moved down onto one foot line, not
+  mirrored so the light stays on one side, no baked shadow). In data/terrain.json, `wind` (forest only) makes
+  decorations sway and take on the warm light, and `decor_scale` sets how large they are drawn (forest 1.3,
+  hills 1.6, so neighbouring hills merge into ranges).
+- A terrain without art of its own shows its `ground` terrain's art (data/terrain.json: forests and hills stand
+  on the plains' grass). Once a terrain has decorations, its placeholder mark (the triangle on forests) is not drawn.
 
 ## Templates and checks
 
