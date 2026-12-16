@@ -30,6 +30,11 @@ var wind: bool = false
 ## How much larger than its tile each map decoration is drawn (it stands in the tile's lower part and reaches
 ## over the tiles around it).
 var decor_scale: float = 1.3
+## How bright its map decorations are drawn (1 as painted; mountains a little darker, to sit on the grass).
+var decor_light: float = 1.0
+## Its decorations are drawn in front of others they overlap, also those standing a row nearer (mountains over
+## hills, so their rock never shows hill texture over it).
+var decor_front: bool = false
 ## Where two terrains with art meet on the map, the one with the higher blend fades softly over the other's
 ## edge (grass over swamp, land over sea); 0 if not given.
 var blend: int = 0
@@ -52,6 +57,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef
 	def.wind = DictRead.get_bool(data, "wind")
 	def.decor_scale = clampf(DictRead.get_float(data, "decor_scale", 1.3), 0.5, 3.0)
 	def.blend = DictRead.get_int(data, "blend")
+	def.decor_light = clampf(DictRead.get_float(data, "decor_light", 1.0), 0.2, 2.0)
+	def.decor_front = DictRead.get_bool(data, "decor_front")
 	def.landmark_percent = clampi(DictRead.get_int(data, "landmark_percent"), 0, 100)
 	for entry: Dictionary in DictRead.get_dict_array(data, "landmarks"):
 		var kind: LandmarkKind = LandmarkKind.new()

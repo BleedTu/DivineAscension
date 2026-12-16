@@ -93,7 +93,9 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
   shaded already, so they are cut with `--feet=236 --no-mirror --no-shadow` (moved down onto one foot line, not
   mirrored so the light stays on one side, no baked shadow). In data/terrain.json, `wind` (forest only) makes
   decorations sway and take on the warm light, and `decor_scale` sets how large they are drawn (forest 1.3,
-  hills 1.6, mountains 2.2, so neighbouring hills and mountains merge into ranges).
+  hills 1.6, mountains 1.9, so neighbouring hills and mountains merge into ranges). `decor_light` darkens or
+  brightens them (mountains 0.82), and `decor_front` draws them over the decorations they overlap, also those a
+  row nearer (mountains over hills, so hill texture never shows on their rock).
 - Mountains come as single pictures, one per piece: `--files=a.png,b.png,...` instead of `--sheet`. The
   ordinary peaks are numbered (`mountains_1.png` ... `_9.png`) and fill most mountain tiles.
 - Landmarks are rare, named shapes (a crater, a ring of peaks): cut with `--names=crater,ring,...` into

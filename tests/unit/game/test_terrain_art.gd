@@ -49,6 +49,10 @@ func test_mountains_are_common_peaks_and_rare_named_landmarks() -> void:
 	var mountains: TerrainDef = content.get_terrain("mountains")
 	assert_eq(mountains.ground, "plains")
 	assert_gt(mountains.decor_scale, content.get_terrain("hills").decor_scale, "mountains tower over hills")
+	assert_lt(mountains.decor_light, 1.0, "drawn a little darker")
+	assert_true(mountains.decor_front, "drawn over the hills they overlap")
+	assert_false(content.get_terrain("hills").decor_front)
+	assert_eq(content.get_terrain("hills").decor_light, 1.0, "hills as painted")
 	assert_eq(PlaceholderArt.decor("mountains").size(), 9, "the ordinary peaks")
 	assert_eq(mountains.landmarks.size(), 7)
 	for kind: TerrainDef.LandmarkKind in mountains.landmarks:
