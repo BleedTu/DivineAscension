@@ -69,6 +69,9 @@ const SIZES: Dictionary[String, Array] = {
 ## (x, y) shows piece (x mod 4, y mod 4), so neighbouring tiles show neighbouring parts of the picture and a
 ## seamless picture covers the map without seams, repeating only every 4 tiles ([method terrain_region]).
 const TERRAIN_SHEET: int = 4
+## Most whole-tile pictures one terrain may have (assets/terrain/<terrain id>_1.png to _16.png).
+const MAX_VARIANTS: int = 16
+
 ## Most decoration pictures one terrain may have (assets/decor/<terrain id>_1.png to _16.png).
 const MAX_DECOR: int = 16
 ## The suffix of the decoration drawn on tiles with the same terrain on all four sides: <terrain id>_dense.png,
@@ -76,6 +79,8 @@ const MAX_DECOR: int = 16
 const DENSE: String = "_dense"
 
 static var _cache: Dictionary[String, Texture2D] = {}
+## Whole-tile terrain pictures by terrain id ([method terrain_variants]).
+static var _variants: Dictionary[String, Array] = {}
 static var _missing: Dictionary[String, bool] = {}
 static var _smooth: Dictionary[String, CanvasTexture] = {}
 ## Highest drawn row of each unit's art by path (standing and attack poses together).
@@ -268,6 +273,37 @@ static func decor(terrain_id: String) -> Array[Texture2D]:
 
 ## The art a tile of terrain [param terrain_id] shows as its ground: its own, else its ground terrain's
 ## (data/terrain.json "ground"); null for neither.
+## The whole-tile pictures of terrain [param terrain_id]: assets/terrain/<id>_1.png, <id>_2.png, ... (up to the
+## first missing number), each one tile drawn at any size (256 x 256 for a 64 px tile), smoothly scaled; a tile
+## shows one of them ([method pick_variant]). They must all join seamlessly with each other. Empty for none:
+## then the tile shows <id>.png, its ground's art, or its colour.
+static func terrain_variants(terrain_id: String) -> Array[CanvasTexture]:
+	if _variants.has(terrain_id):
+		return _variants[terrain_id]
+	var found: Array[CanvasTexture] = []
+	for number: int in range(1, MAX_VARIANTS + 1):
+		var source: Texture2D = texture("terrain", "%s_%d" % [terrain_id, number])
+		if source == null:
+			break
+		var smooth: CanvasTexture = CanvasTexture.new()
+		smooth.diffuse_texture = source
+		smooth.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		found.append(smooth)
+	_variants[terrain_id] = found
+	return found
+
+
+## Which of [param count] pictures a spot shows: fixed by [param key] (the spot), and never [param left] or
+## [param above] (the pictures of the spots to its left and above it) when there are enough to choose from.
+static func pick_variant(count: int, key: Array, left: int, above: int) -> int:
+	var choice: int = (hash(key) & 0x7fffffff) % maxi(count, 1)
+	for _try: int in 3:
+		if count < 3 or (choice != left and choice != above):
+			break
+		choice = (choice + 1) % count
+	return choice
+
+
 static func ground_art(content: ContentDB, terrain_id: String) -> Texture2D:
 	var art: Texture2D = texture("terrain", terrain_id)
 	var terrain: TerrainDef = content.get_terrain(terrain_id) if content != null else null
@@ -308,3 +344,4 @@ static func clear_cache() -> void:
 	_smooth.clear()
 	_tops.clear()
 	_reaches.clear()
+	_variants.clear()

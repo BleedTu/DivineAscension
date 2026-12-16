@@ -59,7 +59,12 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
 - These fill their square and are drawn pixel-sharp. Draw them at the size listed: terrain fills its 64 px
   tile and a site the 56 px inside it, so at those sizes every pixel shows at normal zoom (the map zooms up to
   2×). The templates in `templates/` are half size (terrain 32, site 28): draw at twice their size.
-- A terrain picture four tiles wide and high (256 × 256) is a sheet of 16 variants: map tile (x, y) shows piece
+- Whole-tile pictures: `terrain/<terrain id>_1.png`, `_2.png`, ... (up to 16), each one tile drawn at 4 × size
+  (256 × 256), smoothly scaled. Every tile of that terrain shows one of them, picked by the tile, never the same
+  as the tile to its left or above. They must all join seamlessly with each other (the swamp's share one base,
+  with ponds, streams and mushrooms painted in the middle); don't mirror them. Battles show them on blocks of
+  2 × 2 squares. Set mipmaps on in their `.import` (`mipmaps/generate=true`).
+- A terrain picture four tiles wide and high (256 × 256) named `<terrain id>.png` is a sheet of 16 variants: map tile (x, y) shows piece
   (x mod 4, y mod 4), so neighbouring tiles show neighbouring parts of the picture. Make the picture tile
   seamlessly (its right edge continues its left, its bottom its top) and the map has no seams, repeating only
   every 4 tiles. Battlefields tile the whole sheet.

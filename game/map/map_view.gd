@@ -575,11 +575,26 @@ func _draw_ground() -> void:
 
 
 func _draw_terrain(canvas: CanvasItem, map: WorldMap) -> void:
+	# The whole-tile picture each tile of a terrain with several shows, by tile: none the same as left or above.
+	var above: PackedInt32Array = PackedInt32Array()
+	above.resize(map.width)
+	above.fill(-1)
 	for y: int in map.height:
+		var left: int = -1
 		for x: int in map.width:
 			var cell: Vector2i = Vector2i(x, y)
 			var rect: Rect2 = Rect2(Vector2(cell * TILE), Vector2(TILE, TILE))
 			var terrain_id: String = map.terrain_at(cell)
+			var variants: Array[CanvasTexture] = PlaceholderArt.terrain_variants(terrain_id)
+			if not variants.is_empty():
+				var choice: int = PlaceholderArt.pick_variant(variants.size(), [world_index, x, y, terrain_id], left, above[x])
+				canvas.draw_texture_rect(variants[choice], rect, false)
+				canvas.draw_rect(rect, GRID_COLOR, false, 1.0)
+				left = choice
+				above[x] = choice
+				continue
+			left = -1
+			above[x] = -1
 			var art: Texture2D = PlaceholderArt.ground_art(Game.content, terrain_id)
 			if art != null:
 				canvas.draw_texture_rect_region(art, rect, PlaceholderArt.terrain_region(art, cell))
