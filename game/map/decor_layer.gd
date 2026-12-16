@@ -35,6 +35,10 @@ class Item:
 	var stands: Vector2 = Vector2.ZERO
 	## Drawn as it is, without wind or warm light (the terrain's "wind" is off).
 	var still: bool = false
+	## How bright it is drawn (the terrain's decor_light).
+	var light: float = 1.0
+	## Drawn as if it stood this much nearer (in map pixels): the terrain's decor_front.
+	var ahead: float = 0.0
 	var art: Texture2D
 	var region: Rect2 = Rect2()
 	var rect: Rect2 = Rect2()
@@ -67,16 +71,21 @@ func _draw() -> void:
 	if world < 0 or world >= state.worlds.size():
 		return
 	var items: Array[Item] = _items(world, state.worlds[world])
-	items.sort_custom(func(a: Item, b: Item) -> bool: return a.stands.y < b.stands.y or (a.stands.y == b.stands.y and a.stands.x < b.stands.x))
+	items.sort_custom(func(a: Item, b: Item) -> bool:
+		var a_y: float = a.stands.y + a.ahead
+		var b_y: float = b.stands.y + b.ahead
+		return a_y < b_y or (a_y == b_y and a.stands.x < b.stands.x))
 	for item: Item in items:
-		# The shader reads the colour's red as "sway and warm light": the colour does not tint the picture.
-		draw_texture_rect_region(item.art, item.rect, item.region, Color(0.0, 1.0, 1.0) if item.still else Color.WHITE)
+		# The shader reads the colour's red as "sway and warm light" and its green as brightness: the colour does
+		# not tint the picture.
+		draw_texture_rect_region(item.art, item.rect, item.region, Color(0.0 if item.still else 1.0, item.light, 1.0))
 
 
 func _items(world: int, map: WorldMap) -> Array[Item]:
 	var items: Array[Item] = []
 	var tile: float = MapView.TILE
 	var above: Dictionary[int, int] = {}
+	var landmarks: Dictionary[Vector2i, MapLandmark] = MapLandmark.of_map(Game.content, map, world)
 	for y: int in map.height:
 		var left: int = -1
 		var row: Dictionary[int, int] = {}
@@ -87,7 +96,18 @@ func _items(world: int, map: WorldMap) -> Array[Item]:
 			var still: bool = not _windy(terrain_id)
 			var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
 			var grown: float = terrain.decor_scale if terrain != null else 1.3
+			var light: float = terrain.decor_light if terrain != null else 1.0
+			# A row and a little more: over the decorations of the row in front, not of its own terrain's.
+			var ahead: float = tile + 0.5 if terrain != null and terrain.decor_front else 0.0
 			var corner: Vector2 = Vector2(cell) * tile
+			if landmarks.has(cell):
+				var landmark: Item = _grove(landmarks[cell].art, corner + Vector2(0.5, 1.0) * tile, grown)
+				landmark.still = still
+				landmark.light = light
+				landmark.ahead = ahead
+				items.append(landmark)
+				left = -1
+				continue
 			if _is_dense(map, cell):
 				var edges: int = 0
 				for edge: int in [Edge.TOP, Edge.RIGHT, Edge.BOTTOM, Edge.LEFT]:
@@ -101,6 +121,8 @@ func _items(world: int, map: WorldMap) -> Array[Item]:
 				piece.region = Rect2(Vector2.ZERO, piece.art.get_size())
 				piece.rect = Rect2(corner, Vector2(tile, tile))
 				piece.still = still
+				piece.light = light
+				piece.ahead = ahead
 				items.append(piece)
 				for edge: int in [Edge.TOP, Edge.RIGHT, Edge.BOTTOM, Edge.LEFT]:
 					if edges & edge and not groves.is_empty():
@@ -110,6 +132,8 @@ func _items(world: int, map: WorldMap) -> Array[Item]:
 						var edge_art: Texture2D = groves[roll % groves.size()]
 						var edge_grove: Item = _grove(edge_art, corner + spot * tile, grown)
 						edge_grove.still = still
+						edge_grove.light = light
+						edge_grove.ahead = ahead
 						items.append(edge_grove)
 				left = -1
 				continue
@@ -127,6 +151,8 @@ func _items(world: int, map: WorldMap) -> Array[Item]:
 			var art: Texture2D = groves[choice]
 			var grove: Item = _grove(art, corner + Vector2(0.5, 1.0) * tile, grown)
 			grove.still = still
+			grove.light = light
+			grove.ahead = ahead
 			items.append(grove)
 		above = row
 	return items
@@ -136,6 +162,13 @@ func _items(world: int, map: WorldMap) -> Array[Item]:
 func _windy(terrain_id: String) -> bool:
 	var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
 	return terrain != null and terrain.wind
+
+
+## Where the top of [param art] is on the map when it stands at [param stands], drawn [param grown] times its
+## tile like a grove (for a landmark's name above it).
+static func top_of(art: Texture2D, stands: Vector2, grown: float) -> Vector2:
+	var item: Item = _grove(art, stands, grown)
+	return Vector2(stands.x, item.rect.position.y + item.rect.size.y * MapLandmark.top_share(art))
 
 
 ## A grove whose cell's bottom middle stands at [param stands]: drawn [param grown] times its tile,

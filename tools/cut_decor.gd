@@ -18,6 +18,13 @@ extends SceneTree
 ## ground shadow and no darker feet: for art that is shaded already), --out=res://assets/decor.
 ##
 ##   Hills: --sheet=hills.png --terrain=hills --feet=236 --no-mirror --no-shadow
+##
+## Instead of a sheet, --files=a.png,b.png,... takes one picture per piece (each one cell). --names=crater,ring,...
+## names the pieces <terrain>_crater.png, ... instead of numbering them (for landmarks, data/terrain.json; no
+## mirrored copies then).
+##
+##   Mountain peaks: --files=<9 pictures> --terrain=mountains --feet=236 --no-mirror --no-shadow
+##   Landmarks:      --files=<7 pictures> --names=mesa,ring,... --terrain=mountains --feet=236 --no-shadow
 
 const ALPHA_MIN: float = 0.1
 ## A pixel is part of a tree from this opacity on (for finding where trees meet the ground).
@@ -47,9 +54,12 @@ func _init() -> void:
 	var dense_row: int = int(options["dense"]) - 1 if options.has("dense") else -1
 	var feet: int = int(options["feet"]) if options.has("feet") else -1
 	var out_dir: String = options["out"] if options.has("out") else "res://assets/decor"
-	var sheet: Image = Image.load_from_file(sheet_path) if not sheet_path.is_empty() else null
+	var files: PackedStringArray = options["files"].split(",", false) if options.has("files") else PackedStringArray()
+	var names: PackedStringArray = options["names"].split(",", false) if options.has("names") else PackedStringArray()
+	var sheet: Image = _sheet_of(files, cell) if not files.is_empty() \
+		else (Image.load_from_file(sheet_path) if not sheet_path.is_empty() else null)
 	if sheet == null or terrain_id.is_empty() or cell < 8 or pad < 0:
-		print("Usage: --sheet=<png or webp> --terrain=<terrain id> [--cell=256] [--pad=48] [--dense=<row>] [--no-mirror] [--no-shadow] [--out=res://assets/decor]")
+		print("Usage: --sheet=<png or webp> | --files=<png>,<png>,... --terrain=<terrain id> [--names=<name>,...] [--cell=256] [--pad=48] [--dense=<row>] [--feet=<row>] [--no-mirror] [--no-shadow] [--out=res://assets/decor]")
 		quit(1)
 		return
 	sheet.convert(Image.FORMAT_RGBA8)
@@ -70,7 +80,11 @@ func _init() -> void:
 			var piece: Image = sheet.get_region(Rect2i(column * cell, row * cell, cell, cell))
 			if _has_pixels(piece):
 				groves.append(_on_feet(piece, feet) if feet >= 0 else piece)
-	if not options.has("no-mirror"):
+	if not names.is_empty() and names.size() != groves.size():
+		print("--names gives %d name(s) for %d piece(s)" % [names.size(), groves.size()])
+		quit(1)
+		return
+	if not options.has("no-mirror") and names.is_empty():
 		for index: int in groves.size():
 			var mirrored: Image = groves[index].duplicate()
 			mirrored.flip_x()
@@ -80,11 +94,26 @@ func _init() -> void:
 		grove.blit_rect(groves[index], Rect2i(Vector2i.ZERO, Vector2i(cell, cell)), Vector2i(pad, pad))
 		if not options.has("no-shadow"):
 			grove = _grounded(grove)
-		var grove_name: String = "%s_%d.png" % [terrain_id, index + 1]
+		var grove_name: String = "%s_%s.png" % [terrain_id, names[index] if not names.is_empty() else str(index + 1)]
 		grove.save_png(out_dir.path_join(grove_name))
 		written.append(grove_name)
 	print("Cut %d picture(s) into %s: %s" % [written.size(), out_dir, ", ".join(written)])
 	quit()
+
+
+## The pictures [param files] side by side, one cell each (scaled to the cell if they are another size).
+static func _sheet_of(files: PackedStringArray, cell: int) -> Image:
+	var sheet: Image = Image.create_empty(cell * files.size(), cell, false, Image.FORMAT_RGBA8)
+	for index: int in files.size():
+		var picture: Image = Image.load_from_file(files[index])
+		if picture == null:
+			print("Cannot read %s" % files[index])
+			return null
+		picture.convert(Image.FORMAT_RGBA8)
+		if picture.get_size() != Vector2i(cell, cell):
+			picture.resize(cell, cell, Image.INTERPOLATE_LANCZOS)
+		sheet.blit_rect(picture, Rect2i(Vector2i.ZERO, picture.get_size()), Vector2i(index * cell, 0))
+	return sheet
 
 
 ## [param piece] moved up or down so its lowest solid pixel is on row [param feet] (as far as it fits).

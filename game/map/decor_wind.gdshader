@@ -22,10 +22,14 @@ varying vec2 world;
 // 1 for decorations that sway and take on the warm light (trees), 0 for those drawn as they are (hills): the
 // draw colour's red channel (DecorLayer), which does not tint the picture.
 varying float windy;
+// How bright the picture is drawn (data/terrain.json "decor_light": mountains a little darker): the draw
+// colour's green channel.
+varying float brightness;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
 	windy = COLOR.r;
+	brightness = COLOR.g;
 }
 
 void fragment() {
@@ -38,5 +42,5 @@ void fragment() {
 	float facing = dFdx(UV.x) < 0.0 ? -1.0 : 1.0;
 	vec2 uv = UV - vec2(facing * shift * TEXTURE_PIXEL_SIZE.x, 0.0);
 	vec4 colour = texture(TEXTURE, uv);
-	COLOR = vec4(colour.rgb * mix(vec3(1.0), light, windy), colour.a);
+	COLOR = vec4(colour.rgb * mix(vec3(1.0), light, windy) * brightness, colour.a);
 }

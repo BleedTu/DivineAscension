@@ -44,6 +44,52 @@ func test_hills_stand_still_on_the_grass_and_forests_sway() -> void:
 	assert_null(PlaceholderArt.texture("decor", "hills" + PlaceholderArt.DENSE), "no dense hills")
 
 
+func test_mountains_are_common_peaks_and_rare_named_landmarks() -> void:
+	var content: ContentDB = TestFixtures.content()
+	var mountains: TerrainDef = content.get_terrain("mountains")
+	assert_eq(mountains.ground, "plains")
+	assert_gt(mountains.decor_scale, content.get_terrain("hills").decor_scale, "mountains tower over hills")
+	assert_lt(mountains.decor_light, 1.0, "drawn a little darker")
+	assert_true(mountains.decor_front, "drawn over the hills they overlap")
+	assert_false(content.get_terrain("hills").decor_front)
+	assert_eq(content.get_terrain("hills").decor_light, 1.0, "hills as painted")
+	assert_eq(PlaceholderArt.decor("mountains").size(), 9, "the ordinary peaks")
+	assert_eq(mountains.landmarks.size(), 7)
+	for kind: TerrainDef.LandmarkKind in mountains.landmarks:
+		assert_not_null(PlaceholderArt.texture("decor", "mountains_" + kind.id), "art for landmark " + kind.id)
+	var rows: PackedStringArray = PackedStringArray()
+	for _row: int in 20:
+		rows.append("m".repeat(30))
+	var map: WorldMap = TestFixtures.map_from_rows(rows)
+	var landmarks: Dictionary[Vector2i, MapLandmark] = MapLandmark.of_map(content, map, 0)
+	assert_between(landmarks.size(), 20, 70, "rare: about a tenth of 600 tiles, fewer as none stand side by side")
+	var names: Dictionary[String, bool] = {}
+	for cell: Vector2i in landmarks:
+		for dy: int in range(-1, 2):
+			for dx: int in range(-1, 2):
+				if dx != 0 or dy != 0:
+					assert_false(landmarks.has(cell + Vector2i(dx, dy)), "no two landmarks side by side at %s" % cell)
+		var landmark: MapLandmark = landmarks[cell]
+		assert_false(names.has(landmark.name), "no name twice on a map: " + landmark.name)
+		names[landmark.name] = true
+		assert_eq(landmark.name.split(" ").size() >= 2, true)
+	var again: Dictionary[Vector2i, MapLandmark] = MapLandmark.of_map(content, map, 0)
+	assert_eq(again.keys(), landmarks.keys(), "picked by the tile: always the same")
+	assert_true(MapLandmark.of_map(content, TestFixtures.map_from_rows(PackedStringArray(["ppp"])), 0).is_empty(), "plains have none")
+
+
+func test_landmark_names_combine_one_entry_of_each_list() -> void:
+	var kind: TerrainDef.LandmarkKind = TerrainDef.LandmarkKind.new()
+	kind.names = [PackedStringArray(["The Ashen", "The Black"]), PackedStringArray(["Maw"])]
+	var used: Dictionary[String, bool] = {}
+	var first: String = MapLandmark._free_name(kind, 0, used)
+	used[first] = true
+	var second: String = MapLandmark._free_name(kind, 0, used)
+	assert_eq([first, second], ["The Ashen Maw", "The Black Maw"], "the next free name when one is taken")
+	used[second] = true
+	assert_eq(MapLandmark._free_name(kind, 0, used), "The Ashen Maw", "all taken: the picked one again")
+
+
 func test_swamp_tiles_are_whole_tile_pictures_picked_by_the_tile() -> void:
 	var swamp: Array[CanvasTexture] = PlaceholderArt.terrain_variants("swamp")
 	assert_eq(swamp.size(), 5)
@@ -74,7 +120,8 @@ func test_each_tile_knows_its_ground_and_grass_fades_over_swamp() -> void:
 	assert_false(swamp.sheet, "swamp tiles are whole pictures")
 	assert_eq(swamp.region_at(Vector2i(5, 5)), swamp.region)
 	assert_gt(plains.rank, swamp.rank, "grass fades over swamp")
-	assert_null(grounds[4].art, "mountains have no art yet: no blending")
+	assert_eq(grounds[4].key, "plains", "mountains stand on the grass too")
+	assert_null(grounds[5].art, "the sea has no art yet: no blending")
 
 
 func test_a_ground_must_be_another_known_terrain() -> void:

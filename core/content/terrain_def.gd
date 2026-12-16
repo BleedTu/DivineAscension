@@ -2,6 +2,14 @@ class_name TerrainDef
 extends RefCounted
 ## One terrain type from data/terrain.json.
 
+
+## A rare, named shape among a terrain's map decorations (a crater among mountains): its art is
+## assets/decor/<terrain id>_<id>.png; its name on the map is one word or phrase from each list of [member names],
+## joined by spaces ("The Ashen" + "Maw").
+class LandmarkKind:
+	var id: String = ""
+	var names: Array[PackedStringArray] = []
+
 var id: String = ""
 var name: String = ""
 ## Action points an army spends to enter a tile of this terrain.
@@ -22,9 +30,18 @@ var wind: bool = false
 ## How much larger than its tile each map decoration is drawn (it stands in the tile's lower part and reaches
 ## over the tiles around it).
 var decor_scale: float = 1.3
+## How bright its map decorations are drawn (1 as painted; mountains a little darker, to sit on the grass).
+var decor_light: float = 1.0
+## Its decorations are drawn in front of others they overlap, also those standing a row nearer (mountains over
+## hills, so their rock never shows hill texture over it).
+var decor_front: bool = false
 ## Where two terrains with art meet on the map, the one with the higher blend fades softly over the other's
 ## edge (grass over swamp, land over sea); 0 if not given.
 var blend: int = 0
+## The share of this terrain's tiles (percent) that show a landmark instead of an ordinary decoration, never two
+## side by side, and the kinds of landmark.
+var landmark_percent: int = 0
+var landmarks: Array[LandmarkKind] = []
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef:
@@ -40,6 +57,23 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef
 	def.wind = DictRead.get_bool(data, "wind")
 	def.decor_scale = clampf(DictRead.get_float(data, "decor_scale", 1.3), 0.5, 3.0)
 	def.blend = DictRead.get_int(data, "blend")
+	def.decor_light = clampf(DictRead.get_float(data, "decor_light", 1.0), 0.2, 2.0)
+	def.decor_front = DictRead.get_bool(data, "decor_front")
+	def.landmark_percent = clampi(DictRead.get_int(data, "landmark_percent"), 0, 100)
+	for entry: Dictionary in DictRead.get_dict_array(data, "landmarks"):
+		var kind: LandmarkKind = LandmarkKind.new()
+		kind.id = DictRead.get_string(entry, "id")
+		for words: Variant in DictRead.get_array(entry, "names"):
+			var list: PackedStringArray = PackedStringArray()
+			if words is Array:
+				var raw: Array = words
+				list = PackedStringArray(raw)
+			kind.names.append(list)
+			if list.is_empty():
+				errors.append("terrain '%s': landmark '%s' has an empty list of names" % [def.id, kind.id])
+		if kind.id.is_empty() or kind.names.is_empty():
+			errors.append("terrain '%s': a landmark needs an id and names" % def.id)
+		def.landmarks.append(kind)
 	if def.id.is_empty():
 		errors.append("terrain entry without an id")
 	if def.move_cost < 1:
