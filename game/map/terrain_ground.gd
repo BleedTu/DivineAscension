@@ -14,6 +14,8 @@ var region: Rect2 = Rect2()
 var sheet: bool = false
 ## Which of two tiles fades over the other's edge: the higher (data/terrain.json "blend", then file order).
 var rank: int = 0
+## Water ([WaterLayer] draws it moving).
+var water: bool = false
 
 
 ## The ground of every tile of [param map] (world [param world]), row by row. Whole-tile pictures are picked so
@@ -50,6 +52,7 @@ static func of_map(content: ContentDB, map: WorldMap, world: int) -> Array[Terra
 					ground.region = PlaceholderArt.terrain_region(ground.art, cell)
 					ground.sheet = ground.region.size.x < ground.art.get_width()
 			var shown: TerrainDef = content.get_terrain(ground.key)
+			ground.water = shown != null and not shown.water.is_empty()
 			ground.rank = (shown.blend if shown != null else 0) * 1000 + content.terrain_order.find(ground.key)
 			grounds.append(ground)
 	return grounds

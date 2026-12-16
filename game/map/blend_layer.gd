@@ -13,13 +13,14 @@ const NEIGHBOURS: Array[Vector2i] = [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0
 	Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]
 
 var map_view: MapView
+static var _noise: ImageTexture
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var blend: ShaderMaterial = ShaderMaterial.new()
 	blend.shader = SHADER
-	blend.set_shader_parameter("noise", _noise())
+	blend.set_shader_parameter("noise", noise_texture())
 	material = blend
 
 
@@ -41,7 +42,8 @@ func _draw() -> void:
 				if at.x < 0 or at.y < 0 or at.x >= map.width or at.y >= map.height:
 					continue
 				var next: TerrainGround = grounds[at.y * map.width + at.x]
-				if next.art == null or next.key == here.key or next.rank <= here.rank:
+				# Water meets water in the water's own layer, moving ([WaterLayer]).
+				if next.art == null or next.key == here.key or next.rank <= here.rank or (next.water and here.water):
 					continue
 				# A corner only where neither tile beside it already brings that ground.
 				if step.x != 0 and step.y != 0 and (grounds[y * map.width + at.x].key == next.key or grounds[at.y * map.width + x].key == next.key):
@@ -80,12 +82,15 @@ func _fade_in(from: TerrainGround, cell: Vector2i, step: Vector2i) -> void:
 	draw_polygon(points, colours, uvs, from.art)
 
 
-## A small seamless noise picture for the ragged edges.
-static func _noise() -> ImageTexture:
+## A small seamless noise picture for ragged edges (here and in the water), made once.
+static func noise_texture() -> ImageTexture:
+	if _noise != null:
+		return _noise
 	var noise: FastNoiseLite = FastNoiseLite.new()
 	noise.seed = 7
 	noise.frequency = 0.035
 	noise.fractal_octaves = 3
 	var image: Image = noise.get_seamless_image(128, 128)
 	image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
+	_noise = ImageTexture.create_from_image(image)
+	return _noise

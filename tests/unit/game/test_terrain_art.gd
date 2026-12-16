@@ -21,7 +21,7 @@ func test_forests_stand_on_the_plains_grass_and_have_groves() -> void:
 	var content: ContentDB = TestFixtures.content()
 	assert_eq(content.get_terrain("forest").ground, "plains")
 	assert_eq(PlaceholderArt.ground_art(content, "forest"), PlaceholderArt.texture("terrain", "plains"))
-	assert_null(PlaceholderArt.ground_art(content, "sea"), "no art, no ground: placeholder colour")
+	assert_null(PlaceholderArt.ground_art(content, "cavern"), "no art, no ground: placeholder colour")
 	var groves: Array[Texture2D] = PlaceholderArt.decor("forest")
 	assert_eq(groves.size(), 16, "8 groves and their mirror images")
 	for grove: Texture2D in groves:
@@ -47,7 +47,7 @@ func test_hills_stand_still_on_the_grass_and_forests_sway() -> void:
 func test_mountains_are_common_peaks_and_rare_named_landmarks() -> void:
 	var content: ContentDB = TestFixtures.content()
 	var mountains: TerrainDef = content.get_terrain("mountains")
-	assert_eq(mountains.ground, "plains")
+	assert_eq(mountains.ground, "stone")
 	assert_gt(mountains.decor_scale, content.get_terrain("hills").decor_scale, "mountains tower over hills")
 	assert_lt(mountains.decor_light, 1.0, "drawn a little darker")
 	assert_true(mountains.decor_front, "drawn over the hills they overlap")
@@ -76,6 +76,33 @@ func test_mountains_are_common_peaks_and_rare_named_landmarks() -> void:
 	var again: Dictionary[Vector2i, MapLandmark] = MapLandmark.of_map(content, map, 0)
 	assert_eq(again.keys(), landmarks.keys(), "picked by the tile: always the same")
 	assert_true(MapLandmark.of_map(content, TestFixtures.map_from_rows(PackedStringArray(["ppp"])), 0).is_empty(), "plains have none")
+
+
+func test_water_desert_and_stone_have_art_and_water_moves() -> void:
+	var content: ContentDB = TestFixtures.content()
+	for terrain_id: String in ["sea", "deep_sea", "desert", "stone"]:
+		assert_not_null(PlaceholderArt.texture("terrain", terrain_id), terrain_id + " has a sheet")
+	assert_eq(content.get_terrain("sea").water, "shallow")
+	assert_eq(content.get_terrain("deep_sea").water, "deep")
+	assert_false(content.get_terrain("deep_sea").passable)
+	assert_eq(content.get_terrain("desert").water, "", "land")
+	assert_eq(content.get_terrain("mountains").ground, "stone")
+	assert_gt(content.get_terrain("plains").blend, content.get_terrain("desert").blend, "grass fades over sand")
+	assert_gt(content.get_terrain("sea").blend, content.get_terrain("deep_sea").blend)
+	# The shore and depth map: red is land, green deep water, smoothly scaled.
+	var map: WorldMap = TestFixtures.map_from_rows(PackedStringArray(["pp~~", "pp~~"]))
+	map.set_terrain(Vector2i(3, 0), "deep_sea")
+	map.set_terrain(Vector2i(3, 1), "deep_sea")
+	var mask: Image = WaterLayer.mask(content, map)
+	var scale: int = WaterLayer.MASK_SCALE
+	var half: int = 4
+	assert_eq(mask.get_size(), Vector2i(4, 2) * scale)
+	assert_gt(mask.get_pixel(half, half).r, 0.9, "land")
+	assert_lt(mask.get_pixel(scale * 3 + half, half).r, 0.1, "open water")
+	assert_gt(mask.get_pixel(scale * 3 + half, half).g, 0.9, "deep")
+	assert_lt(mask.get_pixel(scale * 2 + half, half).g, 0.5, "shallow")
+	var shore: float = mask.get_pixel(scale * 2 + 1, half).r
+	assert_between(shore, 0.1, 0.9, "water next to land: the shore fades out")
 
 
 func test_landmark_names_combine_one_entry_of_each_list() -> void:
@@ -120,8 +147,9 @@ func test_each_tile_knows_its_ground_and_grass_fades_over_swamp() -> void:
 	assert_false(swamp.sheet, "swamp tiles are whole pictures")
 	assert_eq(swamp.region_at(Vector2i(5, 5)), swamp.region)
 	assert_gt(plains.rank, swamp.rank, "grass fades over swamp")
-	assert_eq(grounds[4].key, "plains", "mountains stand on the grass too")
-	assert_null(grounds[5].art, "the sea has no art yet: no blending")
+	assert_eq(grounds[4].key, "stone", "mountains stand on stony ground")
+	assert_true(grounds[5].water, "the sea is water")
+	assert_false(plains.water)
 
 
 func test_a_ground_must_be_another_known_terrain() -> void:

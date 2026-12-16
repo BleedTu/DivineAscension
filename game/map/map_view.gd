@@ -81,9 +81,10 @@ var _reach: Pathfinder.Reach
 var _reaches: Array[Pathfinder.Reach] = []
 ## Drawn above everything and redrawn every frame: the blinking and the flash after [method go_to].
 var _overlay: Node2D
-## Drawn behind everything else, in this order: the terrain; its soft edges ([BlendLayer]); the tile grid; the
+## Drawn behind everything else, in this order: the terrain; moving water ([WaterLayer]); its soft edges ([BlendLayer]); the tile grid; the
 ## trees and hills on it ([DecorLayer]). Sites, paths and army cards are drawn over them all.
 var _ground: Node2D
+var _water: WaterLayer
 var _blend: BlendLayer
 var _grid: Node2D
 ## Landmarks' names, over the trees and mountains, under sites and army cards.
@@ -104,6 +105,10 @@ func _ready() -> void:
 	_ground.show_behind_parent = true
 	add_child(_ground)
 	_ground.draw.connect(_draw_ground)
+	_water = WaterLayer.new()
+	_water.map_view = self
+	_water.show_behind_parent = true
+	add_child(_water)
 	_blend = BlendLayer.new()
 	_blend.map_view = self
 	_blend.show_behind_parent = true
@@ -590,6 +595,7 @@ func _draw_overlay() -> void:
 func _redraw() -> void:
 	queue_redraw()
 	_ground.queue_redraw()
+	_water.queue_redraw()
 	_blend.queue_redraw()
 	_grid.queue_redraw()
 	_decor.redraw()
