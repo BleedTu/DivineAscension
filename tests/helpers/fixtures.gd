@@ -111,10 +111,10 @@ static func add_site(core: GameCore, def_id: String, cell: Vector2i, owner_id: i
 	return site
 
 
-## A tiny hand-made map from rows of letters: p plains, f forest, m mountains, ~ sea.
+## A tiny hand-made map from rows of letters: p plains, f forest, m mountains, ~ sea, l lava.
 static func map_from_rows(rows: PackedStringArray) -> WorldMap:
 	var letters: Dictionary[String, String] = {"p": "plains", "f": "forest", "m": "mountains", "~": "sea", "h": "hills",
-		"s": "swamp", "c": "cavern", "g": "fungal_grove", "#": "deep_rock"}
+		"s": "swamp", "c": "cavern", "g": "fungal_grove", "#": "deep_rock", "l": "lava"}
 	var map: WorldMap = WorldMap.create("test", rows[0].length(), rows.size(), "plains")
 	for y: int in rows.size():
 		for x: int in rows[y].length():

@@ -22,6 +22,9 @@ const LAIR_GREW: String = "lair_grew"
 const ARMY_DESTROYED: String = "army_destroyed"
 ## An army's commander fell in battle and its survivors stay on the tile, leaderless: army, owner, pos, count.
 const ARMY_LEADERLESS: String = "army_leaderless"
+## An army stood on burning ground (lava) at the end of the month: army, owner, pos, terrain, lost (units
+## that burned to death), hurt (units hurt).
+const ARMY_BURNED: String = "army_burned"
 const INCOME: String = "income"
 const RECRUITED: String = "recruited"
 ## Mercenaries turned up for a player at the start of the month: player, offers (data/mercenaries.json ids).

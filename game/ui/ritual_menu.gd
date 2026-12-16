@@ -86,7 +86,16 @@ func _list_rituals(list: VBoxContainer, state: GameState, army: ArmyState, playe
 	for type_id: String in RitualDef.TYPES:
 		var rows: Array[Control] = []
 		for ritual: RitualDef in Game.content.rituals_for(player.faction_id):
-			if ritual.kind == type_id and ritual.known_by(player) and (leader_def.caster or ritual.any_commander):
+			if ritual.kind != type_id or not ritual.known_by(player) or not (leader_def.caster or ritual.any_commander):
+				continue
+			if not ritual.commanders.is_empty() and not ritual.commanders.has(leader_def.id):
+				continue
+			if ritual.kind == RitualDef.TRAVEL and ritual.world == RitualDef.ANY_WORLD:
+				# One row for each other world of the game.
+				for index: int in state.worlds.size():
+					if index != army.pos.world:
+						rows.append(_row(state, army, ritual, state.worlds[index].def_id))
+			else:
 				rows.append(_row(state, army, ritual))
 		if rows.is_empty():
 			continue
@@ -97,9 +106,10 @@ func _list_rituals(list: VBoxContainer, state: GameState, army: ArmyState, playe
 		list.add_child(Parchment.label("This commander knows no rituals."))
 
 
-## One ritual: a flat button with its name, cost and movement in columns.
-func _row(state: GameState, army: ArmyState, ritual: RitualDef) -> Button:
-	var command: CastRitualCommand = CastRitualCommand.create(army.owner, army.id, ritual.id)
+## One ritual: a flat button with its name, cost and movement in columns. [param world_id]: the world a travel
+## ritual open to any world goes to.
+func _row(state: GameState, army: ArmyState, ritual: RitualDef, world_id: String = "") -> Button:
+	var command: CastRitualCommand = CastRitualCommand.create(army.owner, army.id, ritual.id, world_id)
 	var check: CommandResult = command.validate(Game.content, state)
 	var row: Button = Button.new()
 	row.flat = true
@@ -111,10 +121,12 @@ func _row(state: GameState, army: ArmyState, ritual: RitualDef) -> Button:
 	var columns: HBoxContainer = HBoxContainer.new()
 	columns.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	columns.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var title: Label = Parchment.label(ritual.name, ink)
+	var world_def: WorldDef = Game.content.get_world(world_id)
+	var title: Label = Parchment.label(ritual.name if world_id.is_empty() else "%s: %s" % [ritual.name,
+		world_def.name if world_def != null else world_id], ink)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	columns.add_child(title)
-	var price: Label = Parchment.label(Economy.describe(ritual.cost), ink)
+	var price: Label = Parchment.label(Economy.describe(ritual.cost) if not ritual.cost.is_empty() else "free", ink)
 	price.custom_minimum_size = Vector2(180, 0)
 	columns.add_child(price)
 	var moves: Label = Parchment.label("%d move" % ritual.ap, ink)
@@ -148,6 +160,8 @@ static func describe(ritual: RitualDef) -> String:
 		RitualDef.ITEM:
 			var item: ItemDef = Game.content.get_item(ritual.item)
 			return "Forges %s for this army." % (item.name if item != null else ritual.item)
+		RitualDef.TRAVEL:
+			return "The army steps into another world, at the same spot or the nearest open ground."
 		RitualDef.OPEN_WAY:
 			var parts: PackedStringArray = PackedStringArray()
 			for requirement: RequirementDef in ritual.requires:

@@ -519,13 +519,17 @@ func _refresh_recruit() -> void:
 	var player: PlayerState = state.current()
 	var faction: FactionDef = Game.content.get_faction(player.faction_id)
 	var has_army: bool = RecruitCommand.army_here(state, site, player.id) != null
-	for unit_id: String in faction.recruits:
+	var offered: PackedStringArray = faction.recruits.duplicate()
+	for candidate: UnitDef in Game.content.units.values():
+		if RecruitCommand.debug_recruit(Game.content, state, player.id, candidate):
+			offered.append(candidate.id)
+	for unit_id: String in offered:
 		var unit: UnitDef = Game.content.get_unit(unit_id)
 		var button: Button = Button.new()
 		button.focus_mode = Control.FOCUS_NONE
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var label: String = "%s x%d" % [unit.name, unit.recruit_count] if not unit.commander else "%s (new army)" % unit.name
-		button.text = "%s  -  %s" % [label, Economy.describe(unit.cost)]
+		button.text = "%s  -  %s" % [label, Economy.describe(unit.cost) if not unit.cost.is_empty() else "free"]
 		button.disabled = slots <= 0 or not Economy.can_afford(player, unit.cost) or (not unit.commander and not has_army)
 		if not unit.commander and not has_army:
 			button.tooltip_text = "Troops need a commander on this site."

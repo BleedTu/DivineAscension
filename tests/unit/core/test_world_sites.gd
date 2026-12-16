@@ -30,7 +30,7 @@ func test_sites_follow_each_worlds_rules() -> void:
 					continue
 				counts[site.def_id] = (counts[site.def_id] if counts.has(site.def_id) else 0) + 1
 				for rule: WorldDef.SiteRule in world.site_rules:
-					if rule.site == site.def_id:
+					if rule.site == site.def_id and not rule.terrain.is_empty():
 						assert_has(rule.terrain, map.terrain_at(site.pos.cell), "seed %d: %s on wrong terrain" % [game_seed, site.def_id])
 			for rule: WorldDef.SiteRule in world.site_rules:
 				assert_eq(counts[rule.site] if counts.has(rule.site) else 0, rule.count, "seed %d %s: %s" % [game_seed, world.id, rule.site])

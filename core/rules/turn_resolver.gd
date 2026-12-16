@@ -28,6 +28,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	events.append_array(ConquestRules.resolve_attacks(content, state))
 	events.append_array(Economy.collect_income(content, state))
 	Economy.heal_units(content, state)
+	events.append_array(WorldRules.burn(content, state))
 	events.append_array(Independents.grow_lairs(content, state))
 	events.append_array(WorldEvents.resolve_month(content, state))
 	events.append_array(VictoryRules.advance_goals(content, state))

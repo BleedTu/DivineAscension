@@ -111,7 +111,7 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 	else:
 		for defender: ArmyState in defenders:
 			if state.get_army(defender.id) != null and _lost_commander(defender):
-				events.append(_leave_behind(state, defender))
+				events.append(leave_behind(state, defender))
 	for army: ArmyState in attackers:
 		if not _lost_commander(army):
 			continue
@@ -120,7 +120,7 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 			var holder: ArmyState = _first_standing(state, defenders)
 			if holder != null:
 				events.append_array(_loot(content, army, holder, spoils))
-		events.append(_leave_behind(state, army))
+		events.append(leave_behind(state, army))
 	if report.winner == Battle.ATTACKER:
 		for army: ArmyState in attackers:
 			if state.get_army(army.id) != null and not army.leaderless():
@@ -321,7 +321,7 @@ static func _lost_commander(army: ArmyState) -> bool:
 
 ## An army whose commander fell: gone if nobody is left, otherwise its survivors stay on its tile as
 ## leaderless troops (they keep what they carry).
-static func _leave_behind(state: GameState, army: ArmyState) -> GameEvent:
+static func leave_behind(state: GameState, army: ArmyState) -> GameEvent:
 	if army.units.is_empty() or army.owner < 0:
 		return _destroy(state, army, "leaderless")
 	army.leader_id = 0

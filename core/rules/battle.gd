@@ -304,6 +304,8 @@ static func _strike(content: ContentDB, field: Battlefield, fighter: Fighter, ta
 			damage += fighter.def.strength
 		damage = maxi(damage - rng.range_int(0, target.def.armor), 0)
 		target.hp -= damage
+		if target.def.immortal:
+			target.hp = maxi(target.hp, 1)
 		target.unit.hp = maxi(target.hp, 0)
 		if target.hp <= 0:
 			target.dead = true

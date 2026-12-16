@@ -27,8 +27,6 @@
 		  "units": [ { "unit": "damned", "count": [6, 10] } ] },
 		{ "id": "fiend_band", "name": "Fiends",
 		  "units": [ { "unit": "fiend", "count": [3, 5] }, { "unit": "damned", "count": [2, 4] } ] },
-		{ "id": "hell_wardens", "name": "Wardens of Hell",
-		  "units": [ { "unit": "fiend", "count": [2, 4] } ] },
 		{ "id": "first_sinner", "name": "The First Sinner",
 		  "units": [ { "unit": "first_sinner", "count": [1, 1] }, { "unit": "damned", "count": [4, 6] } ] },
 		{ "id": "angel_host", "name": "Angel host",

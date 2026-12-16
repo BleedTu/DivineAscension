@@ -1,7 +1,10 @@
 class_name WorldDef
 extends RefCounted
 ## One world (map layer) from data/worlds.json, with the settings its generator uses and the rules that
-## differ on it.
+## differ on it. Every world has its own generator block, of one of two types:
+## - "noise" (the default): terrain from elevation and moisture noise read through bands; islands of land.
+## - "regions": a fixed composition of regions, passages and a border with random shapes ([RegionLayoutDef]),
+##   as in Hell.
 
 ## A band of the noise range (0..1) that becomes one terrain. Bands are checked in order; the first whose
 ## [member upper] is above the value wins.
@@ -15,14 +18,22 @@ class SiteRule:
 	var site: String = ""
 	var count: int = 0
 	var terrain: PackedStringArray = PackedStringArray()
+	## Regions generator only: the regions it may go in (empty for anywhere).
+	var regions: PackedStringArray = PackedStringArray()
 
 ## Marker terrain in elevation bands meaning "pick by moisture from the lowland bands".
 const LOWLAND: String = "@lowland"
+const NOISE: String = "noise"
+const REGIONS: String = "regions"
 
 var id: String = ""
 var name: String = ""
 var width: int = 40
 var height: int = 28
+## Which generator makes the map: [constant NOISE] or [constant REGIONS].
+var generator_type: String = NOISE
+## The composition for the regions generator; null for noise worlds.
+var layout: RegionLayoutDef = null
 var noise_frequency: float = 0.09
 ## Forces the map's border into the lowest elevation band, so worlds read as islands.
 var edge_sea: bool = true
@@ -58,6 +69,11 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 	def.width = DictRead.get_int(data, "width", 40)
 	def.height = DictRead.get_int(data, "height", 28)
 	var generator: Dictionary = DictRead.get_dict(data, "generator")
+	def.generator_type = DictRead.get_string(generator, "type", NOISE)
+	if def.generator_type == REGIONS:
+		def.layout = RegionLayoutDef.from_dict(generator, def.id, errors)
+	elif def.generator_type != NOISE:
+		errors.append("world '%s': unknown generator type '%s'" % [def.id, def.generator_type])
 	def.noise_frequency = DictRead.get_float(generator, "noise_frequency", 0.09)
 	def.edge_sea = DictRead.get_bool(generator, "edge_sea", true)
 	def.elevation_bands = _read_bands(generator, "elevation_bands")
@@ -73,6 +89,13 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 		rule.site = DictRead.get_string(entry, "site")
 		rule.count = DictRead.get_int(entry, "count")
 		rule.terrain = DictRead.get_string_array(entry, "terrain")
+		rule.regions = DictRead.get_string_array(entry, "regions")
+		if not rule.regions.is_empty() and def.layout == null:
+			errors.append("world '%s': site '%s' names regions, but the world has no regions generator" % [def.id, rule.site])
+		elif def.layout != null:
+			for region_id: String in rule.regions:
+				if not def.layout.region_ids().has(region_id):
+					errors.append("world '%s': site '%s' names unknown region '%s'" % [def.id, rule.site, region_id])
 		def.site_rules.append(rule)
 	var rules: Dictionary = DictRead.get_dict(data, "rules")
 	var income: Dictionary = DictRead.get_dict(rules, "income_percent")
@@ -84,7 +107,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 		errors.append("world entry without an id")
 	if def.width < 8 or def.height < 8:
 		errors.append("world '%s': map must be at least 8x8" % def.id)
-	if def.elevation_bands.is_empty():
+	if def.elevation_bands.is_empty() and def.layout == null:
 		errors.append("world '%s': no elevation_bands" % def.id)
 	return def
 
@@ -116,6 +139,8 @@ func referenced_terrain() -> PackedStringArray:
 		ids.append(start_terrain)
 	for rule: SiteRule in site_rules:
 		ids.append_array(rule.terrain)
+	if layout != null:
+		ids.append_array(layout.referenced_terrain())
 	return ids
 
 
