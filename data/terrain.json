@@ -1,9 +1,9 @@
 {
-	"_comment": "Terrain types. move_cost = action points to enter. color = placeholder tile colour until assets/terrain/<id>.png exists. battle = obstacles scattered over the middle of a battlefield fought on this terrain: density is the share of squares that get one (data/battlefield.json). burn_percent = units standing on it at the end of a month lose this share of their maximum hit points (lava: it cannot be entered, but whoever ends up on it burns). decor = [fewest, most] decorations (trees) the world map scatters over each tile of this terrain, from assets/decor/<id>_1.png, <id>_2.png, ... (none drawn until such art exists); they sway in the wind.",
+	"_comment": "Terrain types. move_cost = action points to enter. color = placeholder tile colour until assets/terrain/<id>.png exists. battle = obstacles scattered over the middle of a battlefield fought on this terrain: density is the share of squares that get one (data/battlefield.json). burn_percent = units standing on it at the end of a month lose this share of their maximum hit points (lava: it cannot be entered, but whoever ends up on it burns). ground = another terrain whose art this one's tiles show underneath while this one has no art of its own (forests stand on the plains' grass). Map decorations (trees) come from assets/decor/<id>_1.png, _2.png, ... (one picture over each tile) and <id>_dense.png (tiles with this terrain on all four sides); see assets/README.md.",
 	"terrain": [
 		{ "id": "plains", "name": "Plains", "move_cost": 1, "passable": true, "color": "#9bb55f",
 		  "battle": [ { "object": "bush", "density": 0.02 } ] },
-		{ "id": "forest", "name": "Forest", "move_cost": 2, "passable": true, "color": "#3f7a3a", "decor": [3, 5],
+		{ "id": "forest", "name": "Forest", "move_cost": 2, "passable": true, "color": "#3f7a3a", "ground": "plains",
 		  "battle": [ { "object": "tree", "density": 0.12 }, { "object": "bush", "density": 0.05 } ] },
 		{ "id": "swamp", "name": "Swamp", "move_cost": 2, "passable": true, "color": "#5d6e4a",
 		  "battle": [ { "object": "reeds", "density": 0.12 }, { "object": "tree", "density": 0.02 } ] },

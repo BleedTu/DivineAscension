@@ -1,49 +1,46 @@
 class_name DecorLayer
 extends Node2D
-## The world map's decorations: trees scattered over forest tiles (data/terrain.json "decor", art in
-## assets/decor/<terrain id>_<n>.png), swaying in the wind. A layer of its own, redrawn every frame for the
-## sway, so the rest of the map is not.
+## The world map's decorations: a grove over every forest tile (assets/decor/<terrain id>_1.png, _2.png, ...,
+## each a picture of one whole tile), and dense forest (<terrain id>_dense.png) on tiles with the same terrain
+## on all four sides. Each has a soft shadow below it, and the wind sways them (decor_wind.gdshader).
 ##
-## Each tile's trees are always the same (placed by the tile, not the game's dice), drawn back to front, standing
-## on their bottom edge at the art's own size. Tiles with a site or an army get none: its card covers the tile.
-## Only the tiles on screen are drawn.
+## The groves are picked by the tile, not the game's dice, so a forest always looks the same; neighbouring tiles
+## never show the same grove the same way round. Sites and army cards are drawn over the trees. The sway runs on
+## the graphics card: the layer is drawn again only when the map changes.
 
-## How far a tree leans at most in the wind (a shear of its top over its base), and how fast it sways.
-const SWAY: float = 0.06
-const SWAY_SPEED: float = 1.7
-## Gusts: the sway swells and fades this fast.
-const GUST_SPEED: float = 0.31
-## How much the wind's phase moves from one tile to the next, so a gust runs across the forest.
-const WAVE: float = 0.45
-## Trees stand inside the tile this far from its edges (left and right; from the top for their feet).
-const MARGIN_X: float = 8.0
-const FEET_FROM: float = 18.0
-
-## One tree on a tile.
-class Plant:
-	## Which of the terrain's pictures.
-	var art: int = 0
-	## Where its feet stand, from the tile's top-left corner.
-	var feet: Vector2 = Vector2.ZERO
-	var mirrored: bool = false
-	## Its own offset in the wind's sway, so neighbours do not move in step.
-	var phase: float = 0.0
-
+const WIND: Shader = preload("res://game/map/decor_wind.gdshader")
+## Where the shadows fall, in map pixels from the trees.
+const SHADOW_OFFSET: Vector2 = Vector2(3.0, 2.5)
 
 var map_view: MapView
-var _time: float = 0.0
-## Each tile's trees by cell and world (z), back to front.
-var _placed: Dictionary[Vector3i, Array] = {}
-var _art: Dictionary[String, Array] = {}
+var _shadows: Node2D
+var _groves: Dictionary[String, Array] = {}
+var _dense: Dictionary[String, Texture2D] = {}
 
 
-func _process(delta: float) -> void:
-	_time += delta
-	if map_view != null and Game.core != null and _has_any_decor():
-		queue_redraw()
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	material = _wind(false)
+	_shadows = Node2D.new()
+	_shadows.show_behind_parent = true
+	_shadows.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_shadows.material = _wind(true)
+	add_child(_shadows)
+	_shadows.draw.connect(_draw_on.bind(_shadows, SHADOW_OFFSET))
+
+
+## Draws the layer and its shadows again (the map shown changed).
+func redraw() -> void:
+	queue_redraw()
+	if _shadows != null:
+		_shadows.queue_redraw()
 
 
 func _draw() -> void:
+	_draw_on(self, Vector2.ZERO)
+
+
+func _draw_on(canvas: CanvasItem, offset: Vector2) -> void:
 	if map_view == null or Game.core == null:
 		return
 	var state: GameState = Game.core.state
@@ -51,76 +48,72 @@ func _draw() -> void:
 	if world < 0 or world >= state.worlds.size():
 		return
 	var map: WorldMap = state.worlds[world]
-	var covered: Dictionary[Vector2i, bool] = _covered(state, world)
 	var tile: float = MapView.TILE
-	var shown: Rect2 = get_canvas_transform().affine_inverse() * get_viewport_rect()
-	var from: Vector2i = Vector2i(maxi(floori(shown.position.x / tile) - 1, 0), maxi(floori(shown.position.y / tile) - 1, 0))
-	var to: Vector2i = Vector2i(mini(ceili(shown.end.x / tile) + 1, map.width), mini(ceili(shown.end.y / tile) + 1, map.height))
-	var gust: float = 0.65 + 0.35 * sin(_time * GUST_SPEED * TAU)
-	for y: int in range(from.y, to.y):
-		for x: int in range(from.x, to.x):
+	var above: Dictionary[int, int] = {}
+	for y: int in map.height:
+		var left: int = -1
+		var row: Dictionary[int, int] = {}
+		for x: int in map.width:
 			var cell: Vector2i = Vector2i(x, y)
-			if covered.has(cell):
-				continue
 			var terrain_id: String = map.terrain_at(cell)
-			var art: Array = _art_of(terrain_id)
-			if art.is_empty():
+			var groves: Array = _groves_of(terrain_id)
+			var dense: Texture2D = _dense_of(terrain_id)
+			var rect: Rect2 = Rect2(Vector2(cell) * tile + offset, Vector2(tile, tile))
+			if dense != null and _surrounded(map, cell, terrain_id):
+				# Dense forest fills its tile: no shadow, which would fall as a straight-edged band on the next tile.
+				if canvas == self:
+					var pieces: int = maxi(roundi(float(dense.get_width()) / dense.get_height()), 1)
+					var side: float = dense.get_height()
+					canvas.draw_texture_rect_region(dense, rect, Rect2(posmod(x, pieces) * side, 0.0, side, side))
+				left = -1
 				continue
-			for tree: Plant in _trees(world, cell, terrain_id, art.size()):
-				var picture: Texture2D = art[tree.art]
-				var feet: Vector2 = Vector2(cell) * tile + tree.feet
-				var lean: float = SWAY * gust * sin(_time * SWAY_SPEED + (x + y * 0.5) * WAVE + tree.phase)
-				draw_set_transform_matrix(Transform2D(0.0, Vector2(-1.0 if tree.mirrored else 1.0, 1.0), lean, feet))
-				draw_texture(picture, Vector2(-picture.get_width() * 0.5, -picture.get_height()))
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+			if groves.is_empty():
+				left = -1
+				continue
+			# A grove and which way round, by the tile; never the same as the tile to the left or above.
+			var choices: int = groves.size() * 2
+			var choice: int = (hash([world, x, y, "grove"]) & 0x7fffffff) % choices
+			for _try: int in 3:
+				if choice != left and choice != (above[x] if above.has(x) else -1):
+					break
+				choice = (choice + 3) % choices
+			left = choice
+			row[x] = choice
+			var picture: Texture2D = groves[choice % groves.size()]
+			if choice >= groves.size():
+				# Mirrored: drawn from the tile's right edge leftwards.
+				canvas.draw_set_transform(rect.position + Vector2(tile, 0.0), 0.0, Vector2(-1.0, 1.0))
+				canvas.draw_texture_rect(picture, Rect2(Vector2.ZERO, rect.size), false)
+				canvas.draw_set_transform(Vector2.ZERO)
+			else:
+				canvas.draw_texture_rect(picture, rect, false)
+		above = row
 
 
-## The trees of one tile, placed once: a fixed number between the terrain's fewest and most, at fixed spots.
-func _trees(world: int, cell: Vector2i, terrain_id: String, kinds: int) -> Array:
-	var key: Vector3i = Vector3i(cell.x, cell.y, world)
-	if _placed.has(key):
-		return _placed[key]
-	var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
-	var trees: Array = []
-	if terrain != null and terrain.decor.y > 0:
-		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-		rng.seed = hash([world, cell.x, cell.y, "decor"])
-		var tile: float = MapView.TILE
-		for _i: int in rng.randi_range(terrain.decor.x, terrain.decor.y):
-			var tree: Plant = Plant.new()
-			tree.art = rng.randi_range(0, kinds - 1)
-			tree.feet = Vector2(rng.randf_range(MARGIN_X, tile - MARGIN_X), rng.randf_range(FEET_FROM, tile - 2.0))
-			tree.mirrored = rng.randf() < 0.5
-			tree.phase = rng.randf_range(0.0, 1.2)
-			trees.append(tree)
-		trees.sort_custom(func(a: Plant, b: Plant) -> bool: return a.feet.y < b.feet.y)
-	_placed[key] = trees
-	return trees
+func _groves_of(terrain_id: String) -> Array:
+	if not _groves.has(terrain_id):
+		_groves[terrain_id] = PlaceholderArt.decor(terrain_id)
+	return _groves[terrain_id]
 
 
-func _art_of(terrain_id: String) -> Array:
-	if not _art.has(terrain_id):
-		_art[terrain_id] = PlaceholderArt.decor(terrain_id)
-	return _art[terrain_id]
+func _dense_of(terrain_id: String) -> Texture2D:
+	if not _dense.has(terrain_id):
+		_dense[terrain_id] = PlaceholderArt.texture("decor", terrain_id + PlaceholderArt.DENSE)
+	return _dense[terrain_id]
 
 
-func _has_any_decor() -> bool:
-	for terrain_id: String in Game.content.terrain_order:
-		var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
-		if terrain != null and terrain.decor.y > 0 and not _art_of(terrain_id).is_empty():
-			return true
-	return false
+## Whether the tiles left, right, above and below [param cell] are all [param terrain_id] (the map's edge
+## counts as open ground).
+static func _surrounded(map: WorldMap, cell: Vector2i, terrain_id: String) -> bool:
+	for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var next: Vector2i = cell + step
+		if next.x < 0 or next.y < 0 or next.x >= map.width or next.y >= map.height or map.terrain_at(next) != terrain_id:
+			return false
+	return true
 
 
-## Tiles of [param world] with a site or an army card on them.
-static func _covered(state: GameState, world: int) -> Dictionary[Vector2i, bool]:
-	var found: Dictionary[Vector2i, bool] = {}
-	for site_id: int in state.sites:
-		var site: SiteState = state.sites[site_id]
-		if site.pos.world == world:
-			found[site.pos.cell] = true
-	for army_id: int in state.armies:
-		var at: WorldPos = MapView.shown_pos(state.armies[army_id])
-		if at.world == world:
-			found[at.cell] = true
-	return found
+static func _wind(shadow: bool) -> ShaderMaterial:
+	var wind: ShaderMaterial = ShaderMaterial.new()
+	wind.shader = WIND
+	wind.set_shader_parameter("shadow", shadow)
+	return wind
