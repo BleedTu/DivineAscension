@@ -19,6 +19,7 @@
 		{"id": "rending_claws", "name": "Rending Claws", "damage": [4, 9], "type": "slashing", "effects": [{"effect": "afraid", "chance": 30, "power": 1}]},
 		{"id": "crossbow", "name": "Crossbow", "damage": [2, 6], "type": "piercing", "ranged": true, "range": 9, "ammo": 10, "armor": "piercing"},
 		{"id": "axe", "name": "Axe", "damage": [2, 5], "type": "slashing"},
+		{"id": "arming_sword", "name": "Arming Sword", "damage": [2, 6], "type": "slashing"},
 		{"id": "bite", "name": "Bite", "damage": [2, 4], "type": "piercing"},
 		{"id": "mandibles", "name": "Mandibles", "damage": [2, 5], "type": "piercing", "effects": [{"effect": "poisoned", "chance": 30, "power": 1, "rounds": 4}]},
 		{"id": "great_club", "name": "Great Club", "damage": [3, 8], "type": "blunt", "sweep": true, "effects": [{"effect": "stunned", "chance": 20, "power": 1}]},

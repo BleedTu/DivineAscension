@@ -8,7 +8,7 @@
 			"commander": "dawn_herald",
 			"start_units": [ { "unit": "dawn_spearman", "count": 6 }, { "unit": "dawn_archer", "count": 2 } ],
 			"start_resources": { "gold": 100, "iron": 10, "radiance": 20, "divinity": 0 },
-			"recruits": ["dawn_spearman", "dawn_archer", "dawn_herald"],
+			"recruits": ["dawn_spearman", "dawn_swordsman", "dawn_archer", "dawn_herald"],
 			"gathers": {
 				"citadel": { "radiance": 4 }, "town": { "radiance": 3 }, "village": { "radiance": 1 }, "shrine": { "radiance": 2 }
 			}
