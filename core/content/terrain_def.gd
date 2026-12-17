@@ -47,6 +47,12 @@ var blend: int = 0
 ## side by side, and the kinds of landmark.
 var landmark_percent: int = 0
 var landmarks: Array[LandmarkKind] = []
+## The map draws no ground here: the world below shows through (open sky above the mortal world; see
+## [member WorldDef.below]).
+var see_through: bool = false
+## How thick the cloud drawn on this tile is, 0..1 (0: no cloud); clouds are drawn soft-edged over the world
+## below by the map's cloud layer.
+var cloud: float = 0.0
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef:
@@ -68,6 +74,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef
 	def.water = DictRead.get_string(data, "water")
 	if not def.water in ["", "shallow", "deep"]:
 		errors.append("terrain '%s': water must be shallow or deep" % def.id)
+	def.see_through = DictRead.get_bool(data, "see_through")
+	def.cloud = clampf(DictRead.get_float(data, "cloud"), 0.0, 1.0)
 	def.landmark_percent = clampi(DictRead.get_int(data, "landmark_percent"), 0, 100)
 	for entry: Dictionary in DictRead.get_dict_array(data, "landmarks"):
 		var kind: LandmarkKind = LandmarkKind.new()

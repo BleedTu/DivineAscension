@@ -87,8 +87,9 @@ func test_end_turn_passes_to_next_player_then_new_month() -> void:
 		# Random events and mercenary offers depend on the dice; the order of the rest does not.
 		if event.type not in [GameEvent.WORLD_EVENT, GameEvent.MERCENARIES_OFFERED]:
 			types.append(event.type)
-	assert_eq(types, PackedStringArray([GameEvent.TURN_ENDED, GameEvent.INCOME, GameEvent.INCOME, GameEvent.MONTH_STARTED, GameEvent.PLAYER_TURN_STARTED]),
-		"income for both players (they hold their citadels), then the new month")
+	assert_eq(types, PackedStringArray([GameEvent.TURN_ENDED, GameEvent.INCOME, GameEvent.INCOME, GameEvent.CLOUDS_DRIFTED,
+		GameEvent.MONTH_STARTED, GameEvent.PLAYER_TURN_STARTED]),
+		"income for both players (they hold their citadels), the clouds drift, then the new month")
 
 
 func test_ai_plays_and_ends_its_turn() -> void:

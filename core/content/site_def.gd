@@ -37,6 +37,10 @@ var max_units: int = 0
 var bounty: Dictionary[String, int] = {}
 ## Site this lair turns into once cleared; "" removes it.
 var cleared_into: String = ""
+## Drawn as a landmark instead of a plaque: this decoration picture (assets/decor/<landmark>.png, such as a
+## tall mountain), grown by [member landmark_scale], with the site's name above it; "" for a plaque.
+var landmark: String = ""
+var landmark_scale: float = 1.0
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
@@ -50,6 +54,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 	def.recruit = DictRead.get_bool(data, "recruit", false)
 	def.recruit_slots = maxi(DictRead.get_int(data, "recruit_slots", 1), 1)
 	def.guard = DictRead.get_string(data, "guard")
+	def.landmark = DictRead.get_string(data, "landmark")
+	def.landmark_scale = clampf(DictRead.get_float(data, "landmark_scale", 1.0), 0.3, 4.0)
 	def.battle_layout = DictRead.get_string(data, "battle_layout")
 	def.capturable = DictRead.get_bool(data, "capturable", true)
 	def.holy = DictRead.get_bool(data, "holy", false)

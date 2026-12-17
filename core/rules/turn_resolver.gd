@@ -30,6 +30,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	Economy.heal_units(content, state)
 	events.append_array(WorldRules.burn(content, state))
 	events.append_array(Independents.grow_lairs(content, state))
+	events.append_array(CloudDrift.drift(content, state))
 	events.append_array(WorldEvents.resolve_month(content, state))
 	events.append_array(VictoryRules.advance_goals(content, state))
 	state.turn += 1

@@ -58,6 +58,12 @@ const ATTACK_COLOR: Color = Color(1, 0.35, 0.3, 0.95)
 const SELECT_COLOR: Color = Color(1, 1, 1)
 const NEUTRAL_COLOR: Color = Color(0.55, 0.55, 0.55)
 const GATE_COLOR: Color = Color(0.78, 0.6, 1.0)
+## The mark in the top left corner of a tile with a way to another world: its size, fill, frame and star
+## (placeholder until assets/ui/portal.png exists).
+const PORTAL_MARK: float = 20.0
+const PORTAL_FILL: Color = Color(0.17, 0.09, 0.3, 0.94)
+const PORTAL_FRAME: Color = Color(0.93, 0.8, 0.5)
+const PORTAL_STAR: Color = Color(0.96, 0.94, 1.0)
 const SWORD_COLOR: Color = Color(0.93, 0.93, 0.96)
 ## How fast and how strongly the selected armies' cards blink.
 const BLINK_SPEED: float = 5.0
@@ -70,6 +76,9 @@ const SLIDE_MAX_SECONDS: float = 1.2
 
 ## Index of the world being shown.
 var world_index: int = 0
+## Set before the view enters the tree: it only draws the terrain of world [member world_index] (ground, water,
+## soft edges, trees), as the world seen far below another one; no sites, armies or input.
+var backdrop: bool = false
 ## Set by the debug panel: the next left click on the map picks that tile for it (called with a [WorldPos])
 ## instead of doing anything else; a right click cancels.
 var picking: Callable = Callable()
@@ -101,6 +110,9 @@ var _armies: Node2D
 var _canvas: CanvasItem
 var _name_font: SystemFont
 var _decor: DecorLayer
+## The world below the one shown, seen through its open sky ([member WorldDef.below]), and the clouds over it.
+var _below: MapView
+var _clouds: CloudLayer
 var _time: float = 0.0
 var _flash_pos: WorldPos = null
 var _flash_left: float = 0.0
@@ -109,8 +121,42 @@ var _slides: Dictionary[int, Dictionary] = {}
 
 
 func _ready() -> void:
+	if backdrop:
+		_make_terrain_layers()
+		set_process(false)
+		set_process_unhandled_input(false)
+		return
 	Game.game_started.connect(_on_game_started)
 	Game.events_happened.connect(_on_events)
+	_below = MapView.new()
+	_below.backdrop = true
+	_below.show_behind_parent = true
+	_below.visible = false
+	add_child(_below)
+	_clouds = CloudLayer.new()
+	_clouds.map_view = self
+	_clouds.show_behind_parent = true
+	add_child(_clouds)
+	_make_terrain_layers()
+	_names = Node2D.new()
+	_names.show_behind_parent = true
+	add_child(_names)
+	_names.draw.connect(_draw_landmark_names)
+	_sites = Node2D.new()
+	_sites.show_behind_parent = true
+	add_child(_sites)
+	_sites.draw.connect(_draw_sites)
+	_armies = Node2D.new()
+	add_child(_armies)
+	_armies.draw.connect(_draw_armies)
+	_overlay = Node2D.new()
+	_overlay.z_index = 1
+	add_child(_overlay)
+	_overlay.draw.connect(_draw_overlay)
+
+
+## The terrain's layers, drawn behind everything in this order: ground, moving water, soft edges, grid, trees.
+func _make_terrain_layers() -> void:
 	_ground = Node2D.new()
 	_ground.show_behind_parent = true
 	add_child(_ground)
@@ -131,21 +177,7 @@ func _ready() -> void:
 	_decor.map_view = self
 	_decor.show_behind_parent = true
 	add_child(_decor)
-	_names = Node2D.new()
-	_names.show_behind_parent = true
-	add_child(_names)
-	_names.draw.connect(_draw_landmark_names)
-	_sites = Node2D.new()
-	_sites.show_behind_parent = true
-	add_child(_sites)
-	_sites.draw.connect(_draw_sites)
-	_armies = Node2D.new()
-	add_child(_armies)
-	_armies.draw.connect(_draw_armies)
-	_overlay = Node2D.new()
-	_overlay.z_index = 1
-	add_child(_overlay)
-	_overlay.draw.connect(_draw_overlay)
+	_grid.visible = not backdrop
 
 
 func _process(delta: float) -> void:
@@ -274,6 +306,8 @@ func map_size_tiles() -> Vector2i:
 func show_effects(wind: bool, water: bool) -> void:
 	_decor.set_wind(wind)
 	_water.visible = water
+	if _below != null:
+		_below.show_effects(wind, water)
 
 
 ## Draws every layer again, for art read anew (debug panel).
@@ -400,6 +434,10 @@ func _on_game_started() -> void:
 
 func _on_events(events: Array[GameEvent]) -> void:
 	_start_slides(events)
+	for event: GameEvent in events:
+		if event.type == GameEvent.CLOUDS_DRIFTED and DictRead.get_int(event.data, "world", -1) == world_index:
+			_ground.queue_redraw()
+			_clouds.refresh(true)
 	_redraw()
 	var state: GameState = Game.core.state
 	var me: int = state.current().id
@@ -562,7 +600,7 @@ func _mouse_cell() -> Vector2i:
 
 ## The selected army's reach and the path to the tile under the mouse: the only part redrawn as the mouse moves.
 func _draw() -> void:
-	if Game.core == null:
+	if Game.core == null or backdrop:
 		return
 	_canvas = self
 	_draw_reach()
@@ -634,6 +672,11 @@ func _draw_armies() -> void:
 			if army.id == selected_army:
 				shown = army
 		_draw_army(shown, _inner(cell), here.size() - 1)
+	# Ways to other worlds are marked over the cards, so the mark shows even with an army on it.
+	for site_id: int in state.site_ids_sorted():
+		var site: SiteState = state.sites[site_id]
+		if site.link != null and site.pos.world == world_index:
+			_draw_portal_mark(site)
 	_draw_attacks()
 	for army: ArmyState in sliding:
 		var slide: Dictionary = _slides[army.id]
@@ -683,13 +726,28 @@ func _redraw() -> void:
 ## Redraws the terrain and everything on it (ground, water, soft edges, grid, trees, landmark names): costly, and
 ## needed only when another world is shown or a game starts (the terrain never changes during a game).
 func _redraw_terrain() -> void:
-	_redraw()
 	_ground.queue_redraw()
 	_water.queue_redraw()
 	_blend.queue_redraw()
 	_grid.queue_redraw()
 	_decor.redraw()
+	if backdrop:
+		return
+	_redraw()
 	_names.queue_redraw()
+	_show_below()
+	_clouds.refresh()
+
+
+## Shows the world below the one shown (if it has one) through its open sky.
+func _show_below() -> void:
+	var map: WorldMap = Game.core.state.worlds[world_index] if Game.core != null and world_index < Game.core.state.worlds.size() else null
+	var def: WorldDef = Game.content.get_world(map.def_id) if map != null else null
+	var below: int = Game.core.state.world_index_of(def.below) if def != null and not def.below.is_empty() else -1
+	_below.visible = below >= 0
+	if below >= 0:
+		_below.world_index = below
+		_below._redraw_terrain()
 
 
 func _draw_ground() -> void:
@@ -713,6 +771,8 @@ func _draw_terrain(canvas: CanvasItem, map: WorldMap) -> void:
 				continue
 			var terrain_id: String = map.terrain_at(cell)
 			var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
+			if terrain != null and terrain.see_through:
+				continue
 			canvas.draw_rect(rect, terrain.color if terrain != null else Color.MAGENTA)
 			# No mark where trees stand on the tile instead.
 			if PlaceholderArt.decor(terrain_id).is_empty():
@@ -729,21 +789,17 @@ func _draw_terrain(canvas: CanvasItem, map: WorldMap) -> void:
 func _draw_landmark_names() -> void:
 	if Game.core == null or world_index >= Game.core.state.worlds.size():
 		return
-	if _name_font == null:
-		_name_font = SystemFont.new()
-		_name_font.font_names = PackedStringArray(["Georgia", "Palatino Linotype", "Book Antiqua", "Times New Roman", "serif"])
-		_name_font.font_italic = true
 	var map: WorldMap = Game.core.state.worlds[world_index]
-	for landmark: MapLandmark in MapLandmark.of_map(Game.content, map, world_index).values():
+	for landmark: MapLandmark in MapLandmark.of_map(Game.content, map, world_index, MapLandmark.site_cells(Game.content, Game.core.state, world_index)).values():
 		var terrain: TerrainDef = Game.content.get_terrain(map.terrain_at(landmark.cell))
 		var grown: float = terrain.decor_scale if terrain != null else 1.3
 		var stands: Vector2 = (Vector2(landmark.cell) + Vector2(0.5, 1.0)) * TILE
 		var top: Vector2 = DecorLayer.top_of(landmark.art, stands, grown)
 		var width: float = NAME_WIDTH
 		var spot: Vector2 = Vector2(top.x - width * 0.5, top.y - NAME_GAP)
-		_names.draw_string_outline(_name_font, spot, landmark.name, HORIZONTAL_ALIGNMENT_CENTER, width, NAME_SIZE, NAME_OUTLINE,
+		_names.draw_string_outline(_landmark_font(), spot, landmark.name, HORIZONTAL_ALIGNMENT_CENTER, width, NAME_SIZE, NAME_OUTLINE,
 			NAME_SHADE)
-		_names.draw_string(_name_font, spot, landmark.name, HORIZONTAL_ALIGNMENT_CENTER, width, NAME_SIZE, NAME_COLOR)
+		_names.draw_string(_landmark_font(), spot, landmark.name, HORIZONTAL_ALIGNMENT_CENTER, width, NAME_SIZE, NAME_COLOR)
 
 
 ## The tile grid, over the ground and its soft edges, under the trees.
@@ -751,10 +807,35 @@ func _draw_grid() -> void:
 	if Game.core == null or world_index >= Game.core.state.worlds.size():
 		return
 	var map: WorldMap = Game.core.state.worlds[world_index]
+	if _has_open_sky(map):
+		# Over open sky the grid would seem to lie on the world below: only the edges of tiles one can stand on.
+		for y: int in map.height:
+			for x: int in map.width:
+				if _open_sky(map, Vector2i(x, y)):
+					continue
+				var corner: Vector2 = Vector2(x, y) * TILE
+				_grid.draw_line(corner, corner + Vector2(TILE, 0), GRID_COLOR, 1.0)
+				_grid.draw_line(corner, corner + Vector2(0, TILE), GRID_COLOR, 1.0)
+				if x == map.width - 1 or _open_sky(map, Vector2i(x + 1, y)):
+					_grid.draw_line(corner + Vector2(TILE, 0), corner + Vector2(TILE, TILE), GRID_COLOR, 1.0)
+				if y == map.height - 1 or _open_sky(map, Vector2i(x, y + 1)):
+					_grid.draw_line(corner + Vector2(0, TILE), corner + Vector2(TILE, TILE), GRID_COLOR, 1.0)
+		return
 	for x: int in map.width + 1:
 		_grid.draw_line(Vector2(x * TILE, 0), Vector2(x * TILE, map.height * TILE), GRID_COLOR, 1.0)
 	for y: int in map.height + 1:
 		_grid.draw_line(Vector2(0, y * TILE), Vector2(map.width * TILE, y * TILE), GRID_COLOR, 1.0)
+
+
+## Whether [param cell] is open sky: see-through and not walkable (the world below shows there).
+func _open_sky(map: WorldMap, cell: Vector2i) -> bool:
+	var terrain: TerrainDef = Game.content.get_terrain(map.terrain_at(cell))
+	return terrain != null and terrain.see_through and not terrain.passable
+
+
+func _has_open_sky(map: WorldMap) -> bool:
+	var def: WorldDef = Game.content.get_world(map.def_id)
+	return def != null and not def.below.is_empty()
 
 
 ## Small marks so terrain reads at a glance even in placeholder colours.
@@ -794,16 +875,62 @@ func _draw_terrain_mark(canvas: CanvasItem, terrain_id: String, rect: Rect2) -> 
 ## an owned site has a border in its owner's colour.
 func _draw_site(site: SiteState) -> void:
 	var rect: Rect2 = _inner(site.pos.cell)
-	_draw_site_face(site.def_id, rect, 1.0)
-	var border: Color = owner_color(site.owner) if site.owner >= 0 else Color(0, 0, 0, 0.45)
-	_canvas.draw_rect(rect, border, false, 4.0 if site.owner >= 0 else 1.5)
-	if site.link != null:
-		# A gate: a glowing ring, with the number of the world it leads to.
-		_canvas.draw_arc(rect.get_center(), TILE * 0.47, 0, TAU, 40, GATE_COLOR, 4.0, true)
-		_canvas.draw_string(ThemeDB.fallback_font, rect.position + Vector2(rect.size.x - 16, 18), str(site.link.world + 1),
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.15, 0.05, 0.25))
+	var def: SiteDef = Game.content.get_site(site.def_id)
+	var landmark: Texture2D = PlaceholderArt.texture("decor", def.landmark) if def != null and not def.landmark.is_empty() else null
+	if landmark != null:
+		_draw_landmark_site(site, def, landmark)
+	else:
+		_draw_site_face(site.def_id, rect, 1.0)
+		var border: Color = owner_color(site.owner) if site.owner >= 0 else Color(0, 0, 0, 0.45)
+		_canvas.draw_rect(rect, border, false, 4.0 if site.owner >= 0 else 1.5)
 	if site.id == selected_site and not _army_on(site.pos):
 		_draw_brackets(site.pos.cell)
+
+
+## A site drawn as a landmark ([member SiteDef.landmark]): its picture standing on the tile, grown, with its
+## name floating above it like a landmark's.
+func _draw_landmark_site(site: SiteState, def: SiteDef, art: Texture2D) -> void:
+	var stands: Vector2 = (Vector2(site.pos.cell) + Vector2(0.5, 0.95)) * TILE
+	_canvas.draw_texture_rect(art, DecorLayer.rect_of(art, stands, def.landmark_scale), false)
+	if site.owner >= 0:
+		_canvas.draw_rect(_inner(site.pos.cell), owner_color(site.owner), false, 3.0)
+	var top: Vector2 = DecorLayer.top_of(art, stands, def.landmark_scale)
+	var spot: Vector2 = Vector2(top.x - NAME_WIDTH * 0.5, top.y - NAME_GAP)
+	_canvas.draw_string_outline(_landmark_font(), spot, def.name, HORIZONTAL_ALIGNMENT_CENTER, NAME_WIDTH, NAME_SIZE + 2,
+		NAME_OUTLINE, NAME_SHADE)
+	_canvas.draw_string(_landmark_font(), spot, def.name, HORIZONTAL_ALIGNMENT_CENTER, NAME_WIDTH, NAME_SIZE + 2, NAME_COLOR)
+
+
+## The mark of a way to another world, in the tile's top left corner, with the number of the world it leads
+## to beside it: a framed square with a four-pointed star (or assets/ui/portal.png).
+func _draw_portal_mark(site: SiteState) -> void:
+	var box: Rect2 = Rect2(Vector2(site.pos.cell * TILE) + Vector2(3, 3), Vector2(PORTAL_MARK, PORTAL_MARK))
+	var art: Texture2D = PlaceholderArt.texture("ui", "portal")
+	if art != null:
+		_canvas.draw_texture_rect(art, box, false)
+	else:
+		_canvas.draw_rect(box, PORTAL_FILL)
+		_canvas.draw_rect(box, PORTAL_FRAME, false, 1.5)
+		var center: Vector2 = box.get_center()
+		_canvas.draw_circle(center, PORTAL_MARK * 0.32, Color(GATE_COLOR, 0.45))
+		var star: PackedVector2Array = PackedVector2Array()
+		for point: int in 8:
+			var reach: float = PORTAL_MARK * (0.42 if point % 2 == 0 else 0.11)
+			star.append(center + Vector2.from_angle(point * TAU / 8.0 - PI / 2.0) * reach)
+		_canvas.draw_colored_polygon(star, PORTAL_STAR)
+	var number: Vector2 = box.position + Vector2(PORTAL_MARK + 3, PORTAL_MARK - 4)
+	_canvas.draw_string_outline(ThemeDB.fallback_font, number, str(site.link.world + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4,
+		Color(0.1, 0.05, 0.2, 0.85))
+	_canvas.draw_string(ThemeDB.fallback_font, number, str(site.link.world + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, PORTAL_STAR)
+
+
+## The serif font of landmark names.
+func _landmark_font() -> SystemFont:
+	if _name_font == null:
+		_name_font = SystemFont.new()
+		_name_font.font_names = PackedStringArray(["Georgia", "Palatino Linotype", "Book Antiqua", "Times New Roman", "serif"])
+		_name_font.font_italic = true
+	return _name_font
 
 
 ## The site's art in [param rect], or its placeholder plaque, at [param alpha].

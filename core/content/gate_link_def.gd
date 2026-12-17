@@ -15,6 +15,11 @@ var spacing: int = 8
 var min_start_distance: int = 6
 ## Independent group guarding the gate end on a world, by world id.
 var guards: Dictionary[String, String] = {}
+## Both ends on the same tile of their worlds, one straight above the other (a mountain reaching into the
+## clouds); the second world's end gets ground under it when it has none ([method WorldGenerator.raise_ground]).
+var stacked: bool = false
+## Terrain the first world's end stands on (empty: any land).
+var terrain: PackedStringArray = PackedStringArray()
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> GateLinkDef:
@@ -24,6 +29,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> GateLinkDe
 	def.count = maxi(DictRead.get_int(data, "count", 1), 0)
 	def.spacing = maxi(DictRead.get_int(data, "spacing", 8), 0)
 	def.min_start_distance = maxi(DictRead.get_int(data, "min_start_distance", 6), 0)
+	def.stacked = DictRead.get_bool(data, "stacked")
+	def.terrain = DictRead.get_string_array(data, "terrain")
 	var guard_data: Dictionary = DictRead.get_dict(data, "guards")
 	for key: Variant in guard_data.keys():
 		def.guards[str(key)] = DictRead.get_string(guard_data, str(key))

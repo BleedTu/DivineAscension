@@ -14,6 +14,30 @@ var height: int = 0
 var palette: PackedStringArray = PackedStringArray()
 ## Palette index per tile, row by row.
 var tiles: PackedByteArray = PackedByteArray()
+## Clouds that drift across this world every month ([CloudDrift]); empty on most worlds.
+var drifts: Array[Drift] = []
+
+
+## A drifting cloud: the tiles it covers and where the wind takes it next month (one tile a month).
+class Drift:
+	var cells: Array[Vector2i] = []
+	var heading: Vector2i = Vector2i.RIGHT
+
+	func to_dict() -> Dictionary:
+		var flat: Array[int] = []
+		for cell: Vector2i in cells:
+			flat.append_array([cell.x, cell.y])
+		return {"cells": flat, "heading": [heading.x, heading.y]}
+
+	static func from_dict(data: Dictionary) -> Drift:
+		var drift: Drift = Drift.new()
+		var flat: Array = DictRead.get_array(data, "cells")
+		for i: int in range(0, flat.size() - 1, 2):
+			drift.cells.append(Vector2i(roundi(DictRead.to_float(flat[i])), roundi(DictRead.to_float(flat[i + 1]))))
+		var way: Array = DictRead.get_array(data, "heading")
+		if way.size() == 2:
+			drift.heading = Vector2i(roundi(DictRead.to_float(way[0])), roundi(DictRead.to_float(way[1])))
+		return drift
 
 
 static func create(world_def_id: String, map_width: int, map_height: int, fill_terrain: String) -> WorldMap:
@@ -44,13 +68,19 @@ func set_terrain(cell: Vector2i, terrain_id: String) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {
+	var data: Dictionary = {
 		"def": def_id,
 		"width": width,
 		"height": height,
 		"palette": Array(palette),
 		"tiles": Marshalls.raw_to_base64(tiles),
 	}
+	if not drifts.is_empty():
+		var drift_list: Array[Dictionary] = []
+		for drift: Drift in drifts:
+			drift_list.append(drift.to_dict())
+		data["drifts"] = drift_list
+	return data
 
 
 static func from_dict(data: Dictionary) -> WorldMap:
@@ -60,6 +90,8 @@ static func from_dict(data: Dictionary) -> WorldMap:
 	map.height = DictRead.get_int(data, "height")
 	map.palette = DictRead.get_string_array(data, "palette")
 	map.tiles = Marshalls.base64_to_raw(DictRead.get_string(data, "tiles"))
+	for entry: Dictionary in DictRead.get_dict_array(data, "drifts"):
+		map.drifts.append(Drift.from_dict(entry))
 	return map
 
 

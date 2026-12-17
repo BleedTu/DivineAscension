@@ -4,7 +4,9 @@ extends RefCounted
 ##
 ## Every world has its own generator settings in data/worlds.json. Two types: "noise" worlds get terrain from
 ## two noise layers (elevation and moisture) read through the def's bands; "regions" worlds get a fixed
-## composition with random shapes ([RegionGenerator], as in Hell), and their sites can be placed by region.
+## composition with random shapes ([RegionGenerator], as in Hell), and their sites can be placed by region;
+## "clouds" worlds are open sky with islands of lasting cloud and drifting clouds ([CloudGenerator]), and
+## everything is placed on the islands.
 ##
 ## Responsible for: the terrain,
 ## spread-out starting tiles on the largest connected land area, where each site goes, and free tiles for gate
@@ -36,6 +38,13 @@ static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_coun
 	for attempt: int in MAX_ATTEMPTS:
 		var map: WorldMap
 		var regions: Dictionary[Vector2i, String] = {}
+		if def.clouds != null:
+			map = CloudGenerator.make(def, rng)
+			result.map = map
+			result.land = CloudGenerator.solid_cells(map, def)
+			result.starts = _pick_starts(map, result.land, def.start_terrain, start_count, rng)
+			result.placements = _place_sites(map, result.land, def, result.starts, regions, rng)
+			break
 		if def.layout != null:
 			var made: RegionGenerator.Made = RegionGenerator.make(def, rng)
 			map = made.map
@@ -195,6 +204,57 @@ static func place_gate(result: Result, def: WorldDef, gate_spacing: int, start_d
 			return cell
 		spacing -= 2
 	return Vector2i(-1, -1)
+
+
+## Picks one tile for both ends of a stacked gate ([member GateLinkDef.stacked]): land of [param link]'s terrain
+## on [param lower]'s world, free of sites, gate ends and starts there as [method place_gate] keeps them, and away
+## from the sites and gate ends on [param upper]'s world too. When no tile of that terrain fits, any land does,
+## and it becomes the link's first terrain (a mountain rises there). Returns (-1, -1) when no tile fits at all.
+static func place_stacked_gate(lower: Result, lower_def: WorldDef, upper: Result, upper_def: WorldDef, link: GateLinkDef,
+		rng: GameRng) -> Vector2i:
+	var cell: Vector2i = _stacked_cell(lower, lower_def, upper, upper_def, link, link.terrain, rng)
+	if cell == Vector2i(-1, -1) and not link.terrain.is_empty():
+		cell = _stacked_cell(lower, lower_def, upper, upper_def, link, PackedStringArray(), rng)
+		if cell != Vector2i(-1, -1):
+			lower.map.set_terrain(cell, link.terrain[0])
+	if cell != Vector2i(-1, -1):
+		lower.gates.append(cell)
+		upper.gates.append(cell)
+	return cell
+
+
+static func _stacked_cell(lower: Result, lower_def: WorldDef, upper: Result, upper_def: WorldDef, link: GateLinkDef,
+		terrain: PackedStringArray, rng: GameRng) -> Vector2i:
+	var taken_low: Array[Vector2i] = lower.starts.duplicate()
+	for placement: Placement in lower.placements:
+		taken_low.append(placement.cell)
+	taken_low.append_array(lower.gates)
+	var taken_up: Array[Vector2i] = upper.starts.duplicate()
+	for placement: Placement in upper.placements:
+		taken_up.append(placement.cell)
+	var spacing: int = link.spacing
+	while spacing >= 0:
+		var candidates: Array[Vector2i] = []
+		for cell: Vector2i in lower.land:
+			if (terrain.is_empty() or terrain.has(lower.map.terrain_at(cell))) \
+					and _far_from(cell, taken_low, lower_def.site_spacing) and _far_from(cell, lower.gates, spacing) \
+					and _far_from(cell, lower.starts, link.min_start_distance) \
+					and _far_from(cell, taken_up, upper_def.site_spacing + 1) and _far_from(cell, upper.gates, spacing):
+				candidates.append(cell)
+		if not candidates.is_empty():
+			return candidates[rng.range_int(0, candidates.size() - 1)]
+		spacing -= 2
+	return Vector2i(-1, -1)
+
+
+## Makes sure [param cell] on [param result]'s world can be stood on, for the upper end of a stacked gate: on a
+## cloud world an island of lasting cloud rises around it.
+static func raise_ground(result: Result, def: WorldDef, cell: Vector2i, rng: GameRng) -> void:
+	if def.clouds == null:
+		return
+	for raised: Vector2i in CloudGenerator.raise_island(result.map, def, cell, rng):
+		if not result.land.has(raised):
+			result.land.append(raised)
 
 
 static func _far_from(cell: Vector2i, others: Array[Vector2i], spacing: int) -> bool:

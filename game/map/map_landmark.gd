@@ -15,8 +15,9 @@ static var _tops: Dictionary[Texture2D, float] = {}
 
 ## The landmarks of world [param world] (map [param map]), by tile. A tile of a terrain with landmarks shows
 ## one at its landmark_percent, never next to another (diagonals included); only kinds with art are placed, and
-## no two landmarks on a map share a name while another is free.
-static func of_map(content: ContentDB, map: WorldMap, world: int) -> Dictionary[Vector2i, MapLandmark]:
+## no two landmarks on a map share a name while another is free. None on the tiles in [param taken] (sites drawn as
+## landmarks of their own, [method site_cells]).
+static func of_map(content: ContentDB, map: WorldMap, world: int, taken: Dictionary[Vector2i, bool] = {}) -> Dictionary[Vector2i, MapLandmark]:
 	var found: Dictionary[Vector2i, MapLandmark] = {}
 	var used: Dictionary[String, bool] = {}
 	for y: int in map.height:
@@ -28,7 +29,7 @@ static func of_map(content: ContentDB, map: WorldMap, world: int) -> Dictionary[
 				continue
 			if (hash([world, x, y, "landmark"]) & 0x7fffffff) % 100 >= terrain.landmark_percent:
 				continue
-			if _beside_one(found, at):
+			if _beside_one(found, at) or taken.has(at):
 				continue
 			var kinds: Array[TerrainDef.LandmarkKind] = []
 			for option: TerrainDef.LandmarkKind in terrain.landmarks:
@@ -44,6 +45,16 @@ static func of_map(content: ContentDB, map: WorldMap, world: int) -> Dictionary[
 			used[landmark.name] = true
 			found[at] = landmark
 	return found
+
+
+## The tiles of world [param world] where a site stands that is drawn as a landmark ([member SiteDef.landmark]).
+static func site_cells(content: ContentDB, state: GameState, world: int) -> Dictionary[Vector2i, bool]:
+	var cells: Dictionary[Vector2i, bool] = {}
+	for site: SiteState in state.sites.values():
+		var def: SiteDef = content.get_site(site.def_id)
+		if site.pos.world == world and def != null and not def.landmark.is_empty():
+			cells[site.pos.cell] = true
+	return cells
 
 
 ## Whether a landmark already stands on a tile next to [param spot] (those before it in reading order are

@@ -12,6 +12,7 @@ rules (CoE5 modding manual).
 | `decor/` | made by `tools/cut_decor.gd` from a sheet of **256 × 256** cells | `decor/forest_1.png` | one tile a cell; dense: a strip of cells |
 | `sites/` | `<site id>.png` from `data/sites.json` | `sites/citadel.png` | **56 × 56** (or 28 × 28, 84 × 84) |
 | `battle/` | `<object id>.png` from `data/battlefield.json` | `battle/tree.png` | **24 × 24** (or 48 × 48, 72 × 72) |
+| `ui/` | `portal.png`: the mark in the top left corner of a tile with a way to another world | `ui/portal.png` | **20 × 20** (or 40 × 40) |
 
 ## Units
 

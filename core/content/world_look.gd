@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## sky: top and bottom = the sky's colours from the top of the screen to the bottom; clouds = the colour of the
 ## clouds drifting far below the map, cloud_amount = 0 (none) to 1 (overcast); sparks = 0 to 1, specks
-## rising through the sky (embers in Hell, dust underground), spark_color their colour.
+## rising through the sky (embers in Hell, dust underground), spark_color their colour; haze = 0 to 1, how much
+## of the sky's lower colour veils the world seen below this one (see [member WorldDef.below]).
 ## light: tint = colour the map's light is multiplied with (white = unchanged); brightness, saturation and
 ## contrast = 1 unchanged; shadows = 0 to 1, how dark the shadows of passing clouds fall on the map; glow =
 ## how strongly glowing terrain and lit sites shine (0 none, 1 strong, for dark worlds).
@@ -19,6 +20,7 @@ var clouds: Color = Color(1, 1, 1)
 var cloud_amount: float = 0.4
 var sparks: float = 0.0
 var spark_color: Color = Color(1.0, 0.6, 0.25)
+var haze: float = 0.0
 var light: Light = Light.new()
 var night: Light = null
 
@@ -69,6 +71,7 @@ static func from_dict(data: Dictionary) -> WorldLook:
 	look.cloud_amount = clampf(DictRead.get_float(sky, "cloud_amount", look.cloud_amount), 0.0, 1.0)
 	look.sparks = clampf(DictRead.get_float(sky, "sparks", look.sparks), 0.0, 1.0)
 	look.spark_color = Color.from_string(DictRead.get_string(sky, "spark_color"), look.spark_color)
+	look.haze = clampf(DictRead.get_float(sky, "haze", look.haze), 0.0, 1.0)
 	look.light = Light.from_dict(DictRead.get_dict(data, "light"), Light.new())
 	if data.has("night"):
 		look.night = Light.from_dict(DictRead.get_dict(data, "night"), moonlight())
