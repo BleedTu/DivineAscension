@@ -1,0 +1,149 @@
+class_name DebugCommand
+extends Command
+## A cheat from the debug panel (F12), for testing. Allowed only for human players while debug tools are on
+## (data/rules.json debug_tools). Like any command it is logged, so saves and replays stay true, and
+## [member GameState.cheats] counts it so a save shows it was cheated.
+##
+## Actions ([member action]) and the fields each uses:
+## - resources: [member amount] more of every resource the player has (and gold).
+## - add_units: [member count] units of [member def_id] join army [member army_id].
+## - heal: every unit of army [member army_id] back to full health.
+## - kill: army [member army_id] (anyone's) is removed with all it carries.
+## - refill: army [member army_id] gets all its movement back.
+## - teleport: army [member army_id] stands at [member pos] (any world), its attack order dropped.
+## - give_item: army [member army_id] gets a new item [member def_id].
+## - take_site: the site at [member pos] goes to player [member owner] (its neutral guards leave).
+## - spawn_group: an independent group [member def_id] (data/independents.json) appears at [member pos].
+## - refill_slots: every site of the player can recruit its full number again this month.
+
+const TYPE: String = "debug"
+const ACTIONS: PackedStringArray = ["resources", "add_units", "heal", "kill", "refill", "teleport", "give_item", "take_site",
+	"spawn_group", "refill_slots"]
+## Actions that act on an army.
+const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item"]
+## Actions that act on a place.
+const ON_PLACE: PackedStringArray = ["teleport", "take_site", "spawn_group"]
+
+var action: String = ""
+var army_id: int = 0
+var def_id: String = ""
+var count: int = 1
+var amount: int = 0
+var owner: int = 0
+var pos: WorldPos = null
+
+
+static func create(player_id: int, what: String) -> DebugCommand:
+	var command: DebugCommand = DebugCommand.new()
+	command.player = player_id
+	command.action = what
+	command.owner = player_id
+	return command
+
+
+func type_name() -> String:
+	return TYPE
+
+
+func validate(content: ContentDB, state: GameState) -> CommandResult:
+	if not content.debug_tools:
+		return CommandResult.refused("Debug tools are off (data/rules.json debug_tools).")
+	if state.players[player].is_ai:
+		return CommandResult.refused("Only human players can cheat.")
+	if not ACTIONS.has(action):
+		return CommandResult.refused("Unknown cheat '%s'." % action)
+	var army: ArmyState = state.get_army(army_id)
+	if ON_ARMY.has(action) and army == null:
+		return CommandResult.refused("Select an army first.")
+	if ON_PLACE.has(action) and (pos == null or pos.world < 0 or pos.world >= state.worlds.size()
+			or not state.worlds[pos.world].in_bounds(pos.cell)):
+		return CommandResult.refused("Pick a tile on the map first.")
+	match action:
+		"add_units":
+			if content.get_unit(def_id) == null:
+				return CommandResult.refused("No unit '%s'." % def_id)
+			if army.leaderless() and army.owner != GameState.NEUTRAL:
+				return CommandResult.refused("That army has no commander.")
+		"give_item":
+			if content.get_item(def_id) == null:
+				return CommandResult.refused("No item '%s'." % def_id)
+		"take_site":
+			if state.site_at(pos) == null:
+				return CommandResult.refused("There is no site on that tile.")
+			if owner < 0 or owner >= state.players.size():
+				return CommandResult.refused("No such player.")
+		"spawn_group":
+			if content.get_group(def_id) == null:
+				return CommandResult.refused("No group '%s'." % def_id)
+	return CommandResult.accepted()
+
+
+func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
+	state.cheats += 1
+	var army: ArmyState = state.get_army(army_id)
+	match action:
+		"resources":
+			var resources: Dictionary[String, int] = state.players[player].resources
+			if not resources.has("gold"):
+				resources["gold"] = 0
+			for resource_id: String in resources:
+				resources[resource_id] += amount
+		"add_units":
+			var def: UnitDef = content.get_unit(def_id)
+			for _i: int in maxi(count, 1):
+				army.units.append(UnitState.create(state.new_id(), def))
+		"heal":
+			for unit: UnitState in army.units:
+				var def: UnitDef = content.get_unit(unit.def_id)
+				if def != null:
+					unit.hp = maxi(unit.hp, def.hp)
+		"kill":
+			state.remove_army(army.id)
+		"refill":
+			army.ap = army.max_ap(content)
+		"teleport":
+			army.pos = pos.duplicate_pos()
+			army.attack_target = null
+		"give_item":
+			Items.give(content, state, army, def_id)
+		"take_site":
+			var site: SiteState = state.site_at(pos)
+			site.owner = owner
+			for guard: ArmyState in state.armies_at(pos):
+				if guard.owner == GameState.NEUTRAL:
+					state.remove_army(guard.id)
+		"spawn_group":
+			Independents.spawn_group(content, state, def_id, pos)
+		"refill_slots":
+			for site: SiteState in state.sites_of(player):
+				site.recruited_count = 0
+	return [GameEvent.make(GameEvent.CHEATED, {"player": player, "action": action})]
+
+
+func _fields() -> Dictionary:
+	var fields: Dictionary = {"action": action}
+	if army_id != 0:
+		fields["army"] = army_id
+	if not def_id.is_empty():
+		fields["def"] = def_id
+	if count != 1:
+		fields["count"] = count
+	if amount != 0:
+		fields["amount"] = amount
+	if owner != player:
+		fields["owner"] = owner
+	if pos != null:
+		fields["pos"] = pos.to_dict()
+	return fields
+
+
+static func from_fields(data: Dictionary) -> DebugCommand:
+	var command: DebugCommand = DebugCommand.create(DictRead.get_int(data, "player"), DictRead.get_string(data, "action"))
+	command.army_id = DictRead.get_int(data, "army")
+	command.def_id = DictRead.get_string(data, "def")
+	command.count = DictRead.get_int(data, "count", 1)
+	command.amount = DictRead.get_int(data, "amount")
+	command.owner = DictRead.get_int(data, "owner", command.player)
+	if data.has("pos"):
+		command.pos = WorldPos.from_dict(DictRead.get_dict(data, "pos"))
+	return command

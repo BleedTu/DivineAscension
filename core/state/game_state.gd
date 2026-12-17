@@ -36,6 +36,8 @@ var chaos: int = 0
 var random_events: bool = true
 ## Unique items (data/items.json) already found this game; they never appear again.
 var uniques_found: PackedStringArray = PackedStringArray()
+## Cheats used from the debug panel ([DebugCommand]); 0 in a fair game.
+var cheats: int = 0
 
 
 func is_over() -> bool:
@@ -160,6 +162,7 @@ func to_dict() -> Dictionary:
 		"chaos": chaos,
 		"random_events": random_events,
 		"uniques_found": Array(uniques_found),
+		"cheats": cheats,
 		"rng": rng.to_dict(),
 		"players": player_list,
 		"worlds": world_list,
@@ -181,6 +184,7 @@ static func from_dict(data: Dictionary) -> GameState:
 	state.chaos = DictRead.get_int(data, "chaos")
 	state.random_events = DictRead.get_bool(data, "random_events", true)
 	state.uniques_found = DictRead.get_string_array(data, "uniques_found")
+	state.cheats = DictRead.get_int(data, "cheats")
 	state.rng = GameRng.from_dict(DictRead.get_dict(data, "rng"))
 	for entry: Dictionary in DictRead.get_dict_array(data, "players"):
 		state.players.append(PlayerState.from_dict(entry))

@@ -26,6 +26,18 @@ func _ready() -> void:
 		push_error("Content: %s" % problem)
 
 
+## Reads data/*.json again (the debug panel) and hands it to the running game. Returns the problems found;
+## on problems the old content stays.
+func reload_content() -> PackedStringArray:
+	var fresh: ContentDB = ContentDB.load_from_dir()
+	if not fresh.errors.is_empty():
+		return fresh.errors
+	content = fresh
+	if core != null:
+		core.content = fresh
+	return PackedStringArray()
+
+
 ## A two-player setup: you against the AI, starting on the first world in data/worlds.json. You play
 ## [param faction_id] (the first faction when "") and the rival plays the next one.
 func default_setup(game_seed: int, faction_id: String = "") -> GameSetup:

@@ -176,6 +176,12 @@ func show_battle(battle: Dictionary) -> void:
 		_start_next()
 
 
+## Sets how fast replays play (1 = normal); the speed button then toggles between x1 and x3 again.
+func set_speed(speed: float) -> void:
+	_speed = maxf(speed, 0.1)
+	_speed_button.text = "Speed x%d" % int(_speed)
+
+
 func is_playing() -> bool:
 	return visible
 

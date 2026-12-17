@@ -117,6 +117,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+func fps_shown() -> bool:
+	return _fps.visible
+
+
+func show_fps(on: bool) -> void:
+	_fps.visible = on
+
+
 ## Counts one frame of [param delta] seconds and shows the frame rate every [constant FPS_EVERY] seconds.
 func _count_frame(delta: float) -> void:
 	_fps_time += delta
