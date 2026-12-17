@@ -13,6 +13,8 @@ const FRAMES: int = 150
 
 var map_view: MapView
 var camera: MapCamera
+## The sky and light, switched off for one case to see their cost.
+var world_light: WorldLight
 
 
 func run() -> void:
@@ -27,10 +29,14 @@ func run() -> void:
 		var zoom: float = view[1]
 		camera.zoom_to(zoom)
 		camera.focus(centre)
-		for case: String in ["still", "mouse moving", "no wind", "no moving water"]:
+		for case: String in ["still", "mouse moving", "no wind", "no moving water", "no sky and light"]:
 			map_view.show_effects(case != "no wind", case != "no moving water")
+			if world_light != null:
+				world_light.set_shown(case != "no sky and light")
 			await _measure("%s, %s" % [view[0], case], case == "mouse moving")
 	map_view.show_effects(true, true)
+	if world_light != null:
+		world_light.set_shown(true)
 	get_tree().quit()
 
 

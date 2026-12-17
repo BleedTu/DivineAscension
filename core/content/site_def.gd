@@ -7,6 +7,9 @@ var name: String = ""
 ## Letter on the placeholder marker until assets/sites/<id>.png exists.
 var symbol: String = "?"
 var color: Color = Color.WHITE
+## Light the site gives off on the map (lit windows, a gate's shimmer), as strong as its alpha; transparent for
+## none. How much it shows depends on the world's light (glow in data/worlds.json look).
+var glow: Color = Color(0, 0, 0, 0)
 ## Paid to the owner every month, by resource id.
 var income: Dictionary[String, int] = {}
 ## Units may be recruited here.
@@ -42,6 +45,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 	def.name = DictRead.get_string(data, "name", def.id)
 	def.symbol = DictRead.get_string(data, "symbol", "?")
 	def.color = Color.from_string(DictRead.get_string(data, "color"), Color.WHITE)
+	def.glow = Color.from_string(DictRead.get_string(data, "glow"), Color(0, 0, 0, 0))
 	def.income = _int_dict(DictRead.get_dict(data, "income"))
 	def.recruit = DictRead.get_bool(data, "recruit", false)
 	def.recruit_slots = maxi(DictRead.get_int(data, "recruit_slots", 1), 1)

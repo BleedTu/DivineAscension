@@ -15,6 +15,7 @@ extends Node
 ##   --map-zoom=2         zoom the map (0.2 to 2), for screenshots of map art
 ##   --map-focus=X,Y      centre the map on tile X,Y (from the top left, counted from 0)
 ##   --faction=ID         play faction ID (from data/factions.json)
+##   --night              night has fallen (as a ritual will bring it), for screenshots of the night light
 ##   --debug-panel=Tab    open the debug panel (F12) at start on that tab (Cheats, Map, Time, Battle,
 ##                        Display), for screenshots
 ##   --benchmark          measure how fast the map draws in several views, print it and quit ([FrameBenchmark])
@@ -35,6 +36,7 @@ var _troop_army: int = -1
 var _rituals: RitualMenu
 var _stats: UnitStats
 var _debug: DebugPanel
+var _light: WorldLight
 ## Seconds the summoned units take to appear before the ritual menu comes back.
 const SUMMON_SECONDS: float = 1.4
 
@@ -44,8 +46,13 @@ func _ready() -> void:
 	add_child(_map_view)
 	_camera = MapCamera.new()
 	add_child(_camera)
+	# The sky behind the map and the light over it, under the interface.
+	_light = WorldLight.new()
+	_light.map_view = _map_view
+	add_child(_light)
 	var hud: Hud = Hud.new()
 	hud.map_view = _map_view
+	hud.layer = WorldLight.LIGHT_LAYER + 2
 	add_child(hud)
 	var overlay: CanvasLayer = CanvasLayer.new()
 	overlay.layer = 10
@@ -67,6 +74,7 @@ func _ready() -> void:
 	_debug.hud = hud
 	_debug.arena = show_arena
 	_debug.autoplay = autoplay
+	_debug.world_light = _light
 	windows.add_child(_debug)
 	hud.commander_panel.rituals_requested.connect(_rituals.open)
 	hud.commander_panel.troops_requested.connect(func(army_id: int) -> void: _show_troops(army_id))
@@ -92,6 +100,8 @@ func _ready() -> void:
 		_demo_battle()
 	if options.has("arena"):
 		_arena(options)
+	if options.has("night"):
+		_light.set_night(true, true)
 	if options.has("debug-panel"):
 		_debug.open_tab(options["debug-panel"])
 	if options.has("world"):
@@ -108,6 +118,7 @@ func _ready() -> void:
 		var benchmark: FrameBenchmark = FrameBenchmark.new()
 		benchmark.map_view = _map_view
 		benchmark.camera = _camera
+		benchmark.world_light = _light
 		add_child(benchmark)
 		for _frame: int in 10:
 			await get_tree().process_frame

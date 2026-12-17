@@ -60,6 +60,8 @@ var income_percent: Dictionary[String, int] = {}
 var heal_percent: int = -1
 ## Months of growth lairs on this world gain each month.
 var lair_speed: int = 1
+## The sky behind the map and the light on it ([WorldLook]); drawing only.
+var look: WorldLook = WorldLook.new()
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
@@ -103,6 +105,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 		def.income_percent[str(key)] = maxi(DictRead.get_int(income, str(key), 100), 0)
 	def.heal_percent = clampi(DictRead.get_int(rules, "heal_percent", -1), -1, 100)
 	def.lair_speed = maxi(DictRead.get_int(rules, "lair_speed", 1), 0)
+	def.look = WorldLook.from_dict(DictRead.get_dict(data, "look"))
 	if def.id.is_empty():
 		errors.append("world entry without an id")
 	if def.width < 8 or def.height < 8:
