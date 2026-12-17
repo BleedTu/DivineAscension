@@ -131,9 +131,9 @@ func has_cover(cell: Vector2i, shooter: Vector2i) -> bool:
 
 ## For every square, the cost for a unit of [param side] to reach the nearest square in [param targets]
 ## (index y * width + x; [constant BLOCKED] when unreachable). Moving one square, diagonals included, costs 1;
-## a square with a unit on it ([param occupied]) costs more, and one with an obstacle costs its hit points'
-## worth, since the unit must break it first. Walls are impassable for the defender.
-func distances(targets: Array[Vector2i], side: int, occupied: Dictionary[Vector2i, bool]) -> PackedInt32Array:
+## a square with a unit on it (a key of [param occupied]) costs more, and one with an obstacle costs its hit
+## points' worth, since the unit must break it first. Walls are impassable for the defender.
+func distances(targets: Array[Vector2i], side: int, occupied: Dictionary) -> PackedInt32Array:
 	# Plain integer arrays instead of Vector2i lookups: this runs twice every battle round and was most of a
 	# battle's cost.
 	var costs: PackedInt32Array = _step_costs(side, occupied)
@@ -179,7 +179,7 @@ func distances(targets: Array[Vector2i], side: int, occupied: Dictionary[Vector2
 
 
 ## What entering each square costs a unit of [param side] ([method _entry_cost] for the whole field at once).
-func _step_costs(side: int, occupied: Dictionary[Vector2i, bool]) -> PackedInt32Array:
+func _step_costs(side: int, occupied: Dictionary) -> PackedInt32Array:
 	var costs: PackedInt32Array = PackedInt32Array()
 	costs.resize(width * height)
 	costs.fill(1)
@@ -203,7 +203,7 @@ func to_dict() -> Dictionary:
 		"objects": objects}
 
 
-func _entry_cost(cell: Vector2i, side: int, occupied: Dictionary[Vector2i, bool]) -> int:
+func _entry_cost(cell: Vector2i, side: int, occupied: Dictionary) -> int:
 	var obstacle: Obstacle = obstacle_at(cell)
 	if obstacle != null:
 		if not can_break(obstacle, side):

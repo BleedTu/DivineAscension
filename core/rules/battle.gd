@@ -48,6 +48,8 @@ class Fighter:
 	## Its top-left square; a large being covers [member size] x [member size] squares from here.
 	var cell: Vector2i = Vector2i.ZERO
 	var size: int = 1
+	## Its place in the line-up (ties between equally near enemies go to the earlier one); set by [BattleCrowd].
+	var order: int = 0
 	var dead: bool = false
 	var routed: bool = false
 	## Ran off the field while fleeing.
@@ -185,22 +187,21 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 	var lineup: Lineup = _line_up(content, rng, attackers, defenders, where, report)
 	var field: Battlefield = lineup.field
 	var fighters: Array[Fighter] = lineup.fighters
-	var occupancy: Dictionary[Vector2i, Fighter] = lineup.occupancy
-	var start_counts: Array[int] = [_count(fighters, ATTACKER), _count(fighters, DEFENDER)]
+	var crowd: BattleCrowd = BattleCrowd.of(field, fighters)
+	var start_counts: Array[int] = crowd.fighting.duplicate()
 	for round_number: int in range(1, content.max_rounds + 1):
-		if _count(fighters, ATTACKER) == 0 or _count(fighters, DEFENDER) == 0:
+		if crowd.fighting[ATTACKER] == 0 or crowd.fighting[DEFENDER] == 0:
 			break
 		report.rounds = round_number
-		_lasting_harm(fighters, occupancy, round_number, report)
-		if _count(fighters, ATTACKER) == 0 or _count(fighters, DEFENDER) == 0:
+		_lasting_harm(fighters, crowd, round_number, report)
+		if crowd.fighting[ATTACKER] == 0 or crowd.fighting[DEFENDER] == 0:
 			break
 		for side: int in 2:
-			_move_side(side, field, fighters, occupancy, rng, round_number, report)
-		_attack_phase(content, field, fighters, occupancy, rng, round_number, report)
-		_check_morale(content, fighters, start_counts, rng, round_number, report)
+			_move_side(side, field, fighters, crowd, rng, round_number, report)
+		_attack_phase(content, field, fighters, crowd, rng, round_number, report)
+		_check_morale(content, fighters, crowd, start_counts, rng, round_number, report)
 		_wear_off(fighters, rng, round_number, report)
-	var attackers_left: int = _count(fighters, ATTACKER)
-	report.winner = ATTACKER if attackers_left > 0 and _count(fighters, DEFENDER) == 0 else DEFENDER
+	report.winner = ATTACKER if crowd.fighting[ATTACKER] > 0 and crowd.fighting[DEFENDER] == 0 else DEFENDER
 	for fighter: Fighter in fighters:
 		if fighter.dead:
 			report.dead.append(fighter.unit.id)
@@ -214,17 +215,17 @@ static func hit_chance(attack: int, defense: int) -> float:
 	return clampf(0.5 + 0.05 * (attack - defense), 0.1, 0.95)
 
 
-static func _move_side(side: int, field: Battlefield, fighters: Array[Fighter], occupancy: Dictionary[Vector2i, Fighter],
+static func _move_side(side: int, field: Battlefield, fighters: Array[Fighter], crowd: BattleCrowd,
 		rng: GameRng, round_number: int, report: Report) -> void:
 	var targets: Array[Vector2i] = []
-	var occupied: Dictionary[Vector2i, bool] = {}
 	for fighter: Fighter in fighters:
-		if fighter.on_field():
-			for cell: Vector2i in fighter.cells():
-				occupied[cell] = true
-				if fighter.side != side and fighter.active():
-					targets.append(cell)
-	var dist: PackedInt32Array = field.distances(targets, side, occupied)
+		if fighter.side == side or not fighter.active():
+			continue
+		if fighter.size == 1:
+			targets.append(fighter.cell)
+		else:
+			targets.append_array(fighter.cells())
+	var dist: PackedInt32Array = field.distances(targets, side, crowd.at)
 	for fighter: Fighter in _shuffled(fighters, rng, side):
 		fighter.blocked_by = null
 		fighter.moved = false
@@ -232,12 +233,12 @@ static func _move_side(side: int, field: Battlefield, fighters: Array[Fighter], 
 		if not BattleEffects.can_move(fighter):
 			continue
 		if fighter.routed:
-			_flee(fighter, field, occupancy, round_number, report)
-		elif _holds_position(fighter, fighters, occupancy) or _could_cast(fighter, fighters, round_number):
+			_flee(fighter, field, crowd, round_number, report)
+		elif _holds_position(fighter, crowd) or _could_cast(fighter, crowd, round_number):
 			continue
 		else:
 			for _step: int in BattleEffects.battle_move_of(fighter):
-				if not _step_toward_enemy(fighter, field, dist, occupancy) or _adjacent_enemies(fighter, occupancy).size() > 0:
+				if not _step_toward_enemy(fighter, field, dist, crowd) or _adjacent_enemies(fighter, crowd).size() > 0:
 					break
 		fighter.moved = fighter.cell != from
 		if fighter.on_field() and fighter.cell != from:
@@ -246,49 +247,52 @@ static func _move_side(side: int, field: Battlefield, fighters: Array[Fighter], 
 
 ## A unit stays where it is when it can already fight: an enemy next to it or within reach of a long weapon,
 ## or one within reach of a ranged weapon with shots left.
-static func _holds_position(fighter: Fighter, fighters: Array[Fighter], occupancy: Dictionary[Vector2i, Fighter]) -> bool:
-	if not _adjacent_enemies(fighter, occupancy).is_empty():
+static func _holds_position(fighter: Fighter, crowd: BattleCrowd) -> bool:
+	if not _adjacent_enemies(fighter, crowd).is_empty():
 		return true
-	if fighter.def.melee_reach() > 1 and not _nearest_in_reach(fighter, fighters, fighter.def.melee_reach()).is_empty():
+	if fighter.def.melee_reach() > 1 and not crowd.nearest_enemies(fighter, fighter.def.melee_reach()).is_empty():
 		return true
 	var ranged: WeaponDef = fighter.usable_ranged()
-	return ranged != null and not _nearest_in_reach(fighter, fighters, ranged.reach).is_empty()
+	return ranged != null and not crowd.nearest_enemies(fighter, ranged.reach).is_empty()
 
 
 ## Steps to the neighbouring position closest to an enemy (for a large being, the one that brings its nearest
 ## square closest). Stops (and remembers the obstacle) when the best way forward is through an obstacle.
 ## Returns whether the unit moved.
 static func _step_toward_enemy(fighter: Fighter, field: Battlefield, dist: PackedInt32Array,
-		occupancy: Dictionary[Vector2i, Fighter]) -> bool:
+		crowd: BattleCrowd) -> bool:
 	var here: int = _footprint_distance(fighter, fighter.cell, field, dist)
-	var options: Array[Vector2i] = []
-	var scores: Dictionary[Vector2i, int] = {}
-	for step: Vector2i in Battlefield.NEIGHBOURS:
-		var next: Vector2i = fighter.cell + step
-		var score: int = _footprint_distance(fighter, next, field, dist)
+	# The neighbouring positions nearest the enemy first (equally near ones in the order of NEIGHBOURS), as
+	# score * 8 + the neighbour's number in one sorted list: this runs for every unit every step.
+	var options: PackedInt32Array = PackedInt32Array()
+	for index: int in Battlefield.NEIGHBOURS.size():
+		var score: int = _footprint_distance(fighter, fighter.cell + Battlefield.NEIGHBOURS[index], field, dist)
 		if score < Battlefield.BLOCKED:
-			options.append(next)
-			scores[next] = score
-	options.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return scores[a] < scores[b])
-	for next: Vector2i in options:
-		var blocked: bool = false
-		var breakable: Battlefield.Obstacle = null
-		for cell: Vector2i in fighter.cells_at(next):
-			var obstacle: Battlefield.Obstacle = field.obstacle_at(cell)
-			if obstacle == null:
+			options.append(score * 8 + index)
+	options.sort()
+	var open_ground: bool = field.obstacles.is_empty()
+	for option: int in options:
+		var next: Vector2i = fighter.cell + Battlefield.NEIGHBOURS[option % 8]
+		if not open_ground:
+			var blocked: bool = false
+			var breakable: Battlefield.Obstacle = null
+			for cell: Vector2i in fighter.cells_at(next):
+				var obstacle: Battlefield.Obstacle = field.obstacle_at(cell)
+				if obstacle == null:
+					continue
+				if Battlefield.can_break(obstacle, fighter.side):
+					breakable = obstacle if breakable == null else breakable
+				else:
+					blocked = true
+			if blocked:
 				continue
-			if Battlefield.can_break(obstacle, fighter.side):
-				breakable = obstacle if breakable == null else breakable
-			else:
-				blocked = true
-		if blocked:
+			if breakable != null:
+				fighter.blocked_by = breakable
+				return false
+		@warning_ignore("integer_division")
+		if option / 8 >= here or not _free_for(fighter, next, crowd):
 			continue
-		if breakable != null:
-			fighter.blocked_by = breakable
-			return false
-		if not _free_for(fighter, next, occupancy) or scores[next] >= here:
-			continue
-		_place(fighter, next, occupancy)
+		crowd.place(fighter, next)
 		return true
 	return false
 
@@ -296,6 +300,8 @@ static func _step_toward_enemy(fighter: Fighter, field: Battlefield, dist: Packe
 ## The distance to the nearest enemy from the closest square [param fighter] would cover with its top-left
 ## square on [param anchor]; [constant Battlefield.BLOCKED] when it would not fit on the field.
 static func _footprint_distance(fighter: Fighter, anchor: Vector2i, field: Battlefield, dist: PackedInt32Array) -> int:
+	if fighter.size == 1:
+		return dist[anchor.y * field.width + anchor.x] if field.in_bounds(anchor) else Battlefield.BLOCKED
 	var best: int = Battlefield.BLOCKED
 	for cell: Vector2i in fighter.cells_at(anchor):
 		if not field.in_bounds(cell):
@@ -305,53 +311,55 @@ static func _footprint_distance(fighter: Fighter, anchor: Vector2i, field: Battl
 
 
 ## Whether no other unit stands on any square [param fighter] would cover at [param anchor].
-static func _free_for(fighter: Fighter, anchor: Vector2i, occupancy: Dictionary[Vector2i, Fighter]) -> bool:
+static func _free_for(fighter: Fighter, anchor: Vector2i, crowd: BattleCrowd) -> bool:
+	if fighter.size == 1:
+		return not crowd.at.has(anchor) or crowd.at[anchor] == fighter
 	for cell: Vector2i in fighter.cells_at(anchor):
-		if occupancy.has(cell) and occupancy[cell] != fighter:
+		if crowd.at.has(cell) and crowd.at[cell] != fighter:
 			return false
 	return true
 
 
 ## A fleeing unit runs toward its own edge and leaves the field when it gets there.
-static func _flee(fighter: Fighter, field: Battlefield, occupancy: Dictionary[Vector2i, Fighter], round_number: int,
+static func _flee(fighter: Fighter, field: Battlefield, crowd: BattleCrowd, round_number: int,
 		report: Report) -> void:
 	var direction: int = -1 if fighter.side == ATTACKER else 1
 	for _step: int in fighter.def.battle_move:
 		var edge: int = fighter.cell.x + (direction if direction < 0 else fighter.size - 1 + direction)
 		if field.escaped(edge, fighter.side):
-			_vacate(fighter, occupancy)
+			crowd.vacate(fighter)
 			fighter.fled = true
 			report.actions.append({"round": round_number, "kind": "flee", "unit": fighter.unit.id})
 			return
 		for dy: int in [0, -1, 1]:
 			var next: Vector2i = fighter.cell + Vector2i(direction, dy)
-			if _fits(fighter, next, field, occupancy):
-				_place(fighter, next, occupancy)
+			if _fits(fighter, next, field, crowd):
+				crowd.place(fighter, next)
 				break
 
 
 ## Whether [param fighter] could stand at [param anchor]: on the field, clear of obstacles and other units.
-static func _fits(fighter: Fighter, anchor: Vector2i, field: Battlefield, occupancy: Dictionary[Vector2i, Fighter]) -> bool:
+static func _fits(fighter: Fighter, anchor: Vector2i, field: Battlefield, crowd: BattleCrowd) -> bool:
 	for cell: Vector2i in fighter.cells_at(anchor):
 		if not field.in_bounds(cell) or field.obstacle_at(cell) != null:
 			return false
-	return _free_for(fighter, anchor, occupancy)
+	return _free_for(fighter, anchor, crowd)
 
 
 static func _attack_phase(content: ContentDB, field: Battlefield, fighters: Array[Fighter],
-		occupancy: Dictionary[Vector2i, Fighter], rng: GameRng, round_number: int, report: Report) -> void:
+		crowd: BattleCrowd, rng: GameRng, round_number: int, report: Report) -> void:
 	var strike: Strike = Strike.new()
 	strike.content = content
 	strike.field = field
 	strike.fighters = fighters
-	strike.occupancy = occupancy
+	strike.crowd = crowd
 	strike.rng = rng
 	strike.round_number = round_number
 	strike.report = report
 	for fighter: Fighter in _shuffled(fighters, rng, -1):
 		if not fighter.active() or not BattleEffects.can_act(fighter):
 			continue
-		if _count(fighters, 1 - fighter.side) == 0:
+		if crowd.fighting[1 - fighter.side] == 0:
 			return
 		if not fighter.slotted.is_empty() and _cast(strike, fighter):
 			continue
@@ -361,11 +369,11 @@ static func _attack_phase(content: ContentDB, field: Battlefield, fighters: Arra
 		var ranged: WeaponDef = fighter.usable_ranged()
 		var in_reach: Array[Fighter] = []
 		if ranged != null:
-			in_reach = _nearest_in_reach(fighter, fighters, ranged.reach)
+			in_reach = crowd.nearest_enemies(fighter, ranged.reach)
 		if not in_reach.is_empty():
 			fighter.spend_shot(ranged)
 			for _shot: int in ranged.attacks:
-				var aim: Array[Fighter] = _nearest_in_reach(fighter, fighters, ranged.reach)
+				var aim: Array[Fighter] = crowd.nearest_enemies(fighter, ranged.reach)
 				if aim.is_empty():
 					break
 				_attack(strike, fighter, aim[rng.range_int(0, aim.size() - 1)], ranged)
@@ -405,7 +413,7 @@ static func _cast(strike: Strike, fighter: Fighter) -> bool:
 
 
 ## Whether a ready spell of [param fighter]'s could reach an enemy now (so it holds its place to cast).
-static func _could_cast(fighter: Fighter, fighters: Array[Fighter], now: int) -> bool:
+static func _could_cast(fighter: Fighter, crowd: BattleCrowd, now: int) -> bool:
 	for spell: SpellDef in fighter.slotted:
 		if spell.target != SpellDef.ENEMY:
 			continue
@@ -413,7 +421,7 @@ static func _could_cast(fighter: Fighter, fighters: Array[Fighter], now: int) ->
 		var rest_until: int = timer.rest_until
 		if timer.window_end >= 0 and now > timer.window_end:
 			rest_until = timer.window_end + spell.rest + 1
-		if now >= timer.ready and now >= rest_until and not _nearest_in_reach(fighter, fighters, spell.reach).is_empty():
+		if now >= timer.ready and now >= rest_until and not crowd.nearest_enemies(fighter, spell.reach).is_empty():
 			return true
 	return false
 
@@ -428,7 +436,7 @@ static func _spell_target(strike: Strike, fighter: Fighter, spell: SpellDef) -> 
 	if spell.target == SpellDef.ENEMY:
 		var first_effect: String = spell.strike.effects[0].effect if not spell.strike.effects.is_empty() else ""
 		for other: Fighter in strike.fighters:
-			if other.side == fighter.side or not other.active() or _gap(fighter, other) > spell.reach:
+			if other.side == fighter.side or not other.active() or gap(fighter, other) > spell.reach:
 				continue
 			var score: float = 0.0
 			var struck_all: Array[Fighter] = [other]
@@ -440,7 +448,7 @@ static func _spell_target(strike: Strike, fighter: Fighter, spell: SpellDef) -> 
 					worth = 0.0
 				score += worth if struck.side != fighter.side else -2.0
 			# Nearer targets first among equals.
-			score -= _gap(fighter, other) * 0.01
+			score -= gap(fighter, other) * 0.01
 			if score > best_score:
 				best_score = score
 				best = other
@@ -452,7 +460,7 @@ static func _spell_target(strike: Strike, fighter: Fighter, spell: SpellDef) -> 
 		# reach the caster).
 		if (spell.target == SpellDef.SELF) != (other == fighter):
 			continue
-		if _gap(fighter, other) > spell.reach and other != fighter:
+		if gap(fighter, other) > spell.reach and other != fighter:
 			continue
 		var score: float = 0.0
 		for friend: Fighter in _spell_friends(strike, fighter, other, spell):
@@ -471,7 +479,7 @@ static func _help(strike: Strike, friend: Fighter, spell: SpellDef) -> float:
 		var missing: int = friend.def.hp - friend.hp
 		if missing >= spell.heal_min:
 			score += mini(missing, spell.heal_max)
-	var fighting: bool = not _adjacent_enemies(friend, strike.occupancy).is_empty()
+	var fighting: bool = not _adjacent_enemies(friend, strike.crowd).is_empty()
 	for on_hit: WeaponDef.OnHit in spell.strike.effects:
 		if not friend.statuses.has(on_hit.effect):
 			score += 3.0 if fighting else 2.0
@@ -485,7 +493,7 @@ static func _spell_friends(strike: Strike, fighter: Fighter, center: Fighter, sp
 	if spell.strike.area != WeaponDef.BURST:
 		return friends
 	for other: Fighter in strike.fighters:
-		if other != center and other.side == fighter.side and other.active() and _gap(center, other) <= maxi(spell.strike.area_size, 1):
+		if other != center and other.side == fighter.side and other.active() and gap(center, other) <= maxi(spell.strike.area_size, 1):
 			friends.append(other)
 	return friends
 
@@ -508,7 +516,7 @@ class Strike:
 	var content: ContentDB
 	var field: Battlefield
 	var fighters: Array[Fighter] = []
-	var occupancy: Dictionary[Vector2i, Fighter] = {}
+	var crowd: BattleCrowd
 	var rng: GameRng
 	var round_number: int = 0
 	var report: Report
@@ -519,9 +527,9 @@ static func _melee(strike: Strike, fighter: Fighter) -> bool:
 	var fought: bool = false
 	for weapon: WeaponDef in fighter.def.melee_weapons():
 		for _blow: int in weapon.attacks:
-			var targets: Array[Fighter] = _adjacent_enemies(fighter, strike.occupancy)
+			var targets: Array[Fighter] = _adjacent_enemies(fighter, strike.crowd)
 			if targets.is_empty() and weapon.reach > 1:
-				targets = _nearest_in_reach(fighter, strike.fighters, weapon.reach)
+				targets = strike.crowd.nearest_enemies(fighter, weapon.reach)
 			if targets.is_empty():
 				break
 			fought = true
@@ -562,7 +570,7 @@ static func _strike(strike: Strike, fighter: Fighter, target: Fighter, weapon: W
 		return
 	var rolled: Array[int] = roll_damage(weapon, strike.content.explode_chance, strike.rng)
 	var damage: int = rolled[0]
-	if weapon.ranged and not weapon.magic and _gap(fighter, target) * 2 > weapon.reach:
+	if weapon.ranged and not weapon.magic and gap(fighter, target) * 2 > weapon.reach:
 		damage = floori(damage / 2.0)
 	if not weapon.ranged:
 		damage += BattleEffects.strength_of(fighter)
@@ -605,7 +613,7 @@ static func _deal(strike: Strike, fighter: Fighter, target: Fighter, weapon: Wea
 			if strike.rng.range_int(1, 100) <= on_hit.chance:
 				_affect(strike, target, on_hit.effect, on_hit.power, on_hit.rounds, fighter.unit.id)
 	if weapon.sweep and target.dead and damage > before and not DictRead.get_bool(extra, "sweep"):
-		var next: Array[Fighter] = _adjacent_enemies(fighter, strike.occupancy)
+		var next: Array[Fighter] = _adjacent_enemies(fighter, strike.crowd)
 		if not next.is_empty():
 			_deal(strike, fighter, next[strike.rng.range_int(0, next.size() - 1)], weapon, damage - before, {"sweep": true})
 
@@ -617,8 +625,7 @@ static func _hurt(strike: Strike, target: Fighter, damage: int) -> void:
 		target.hp = maxi(target.hp, 1)
 	target.unit.hp = maxi(target.hp, 0)
 	if target.hp <= 0:
-		target.dead = true
-		_vacate(target, strike.occupancy)
+		strike.crowd.fall(target)
 
 
 ## Puts a lasting effect on [param target] and logs what happened.
@@ -634,7 +641,7 @@ static func _affect(strike: Strike, target: Fighter, kind: String, power: int, r
 			base["kind"] = "resist"
 			strike.report.actions.append(base)
 		"routed":
-			target.routed = true
+			strike.crowd.rout(target)
 			strike.report.actions.append({"round": strike.round_number, "kind": "rout", "unit": target.unit.id})
 
 
@@ -667,7 +674,7 @@ static func _in_area(strike: Strike, fighter: Fighter, target: Fighter, weapon: 
 					for dx: int in range(-size, size + 1):
 						cells.append(cell + Vector2i(dx, dy))
 		WeaponDef.LINE:
-			var reach: int = _gap(fighter, target) + size
+			var reach: int = gap(fighter, target) + size
 			for step: int in range(1, reach + 1):
 				var spot: Vector2 = origin + heading * step
 				cells.append(Vector2i(roundi(spot.x), roundi(spot.y)))
@@ -680,15 +687,15 @@ static func _in_area(strike: Strike, fighter: Fighter, target: Fighter, weapon: 
 					if toward.length() > 0.0 and toward.normalized().dot(heading) >= 0.7:
 						cells.append(cell)
 	for cell: Vector2i in cells:
-		if strike.occupancy.has(cell):
-			var other: Fighter = strike.occupancy[cell]
+		if strike.crowd.at.has(cell):
+			var other: Fighter = strike.crowd.at[cell]
 			if other != fighter and not struck.has(other):
 				struck.append(other)
 	return struck
 
 
 ## Burning and poison hurt, at the start of a round.
-static func _lasting_harm(fighters: Array[Fighter], occupancy: Dictionary[Vector2i, Fighter], round_number: int,
+static func _lasting_harm(fighters: Array[Fighter], crowd: BattleCrowd, round_number: int,
 		report: Report) -> void:
 	for fighter: Fighter in fighters:
 		if not fighter.on_field() or fighter.statuses.is_empty():
@@ -702,8 +709,7 @@ static func _lasting_harm(fighters: Array[Fighter], occupancy: Dictionary[Vector
 				fighter.hp = maxi(fighter.hp, 1)
 			fighter.unit.hp = maxi(fighter.hp, 0)
 			if fighter.hp <= 0:
-				fighter.dead = true
-				_vacate(fighter, occupancy)
+				crowd.fall(fighter)
 			report.actions.append({"round": round_number, "kind": "tick", "unit": fighter.unit.id, "effect": kind,
 				"actor": status.source, "damage": damage, "killed": fighter.dead})
 			if fighter.dead:
@@ -736,80 +742,49 @@ static func _break(field: Battlefield, fighter: Fighter, rng: GameRng, round_num
 		"damage": damage, "destroyed": destroyed})
 
 
-static func _check_morale(content: ContentDB, fighters: Array[Fighter], start_counts: Array[int], rng: GameRng,
+static func _check_morale(content: ContentDB, fighters: Array[Fighter], crowd: BattleCrowd, start_counts: Array[int],
+		rng: GameRng,
 		round_number: int, report: Report) -> void:
 	for side: int in 2:
-		var lost: float = 1.0 - float(_count(fighters, side)) / float(maxi(start_counts[side], 1))
+		var lost: float = 1.0 - float(crowd.fighting[side]) / float(maxi(start_counts[side], 1))
 		if lost < content.rout_losses:
 			continue
 		for fighter: Fighter in fighters:
 			if fighter.side != side or not fighter.active() or fighter.def.morale >= UnitDef.FEARLESS:
 				continue
 			if rng.range_int(1, 20) > fighter.def.morale + 6:
-				fighter.routed = true
+				crowd.rout(fighter)
 				report.actions.append({"round": round_number, "kind": "rout", "unit": fighter.unit.id})
 
 
 ## Fighting enemies touching any square [param fighter] covers (each once, in the order found).
-static func _adjacent_enemies(fighter: Fighter, occupancy: Dictionary[Vector2i, Fighter]) -> Array[Fighter]:
+static func _adjacent_enemies(fighter: Fighter, crowd: BattleCrowd) -> Array[Fighter]:
 	var found: Array[Fighter] = []
+	if fighter.size == 1:
+		for step: Vector2i in Battlefield.NEIGHBOURS:
+			var square: Vector2i = fighter.cell + step
+			if not crowd.at.has(square):
+				continue
+			var near: Fighter = crowd.at[square]
+			if near.side != fighter.side and near.active() and not found.has(near):
+				found.append(near)
+		return found
 	for own: Vector2i in fighter.cells():
 		for step: Vector2i in Battlefield.NEIGHBOURS:
 			var cell: Vector2i = own + step
-			if not occupancy.has(cell):
+			if not crowd.at.has(cell):
 				continue
-			var other: Fighter = occupancy[cell]
+			var other: Fighter = crowd.at[cell]
 			if other != fighter and other.side != fighter.side and other.active() and not found.has(other):
 				found.append(other)
 	return found
 
 
-## The nearest fighting enemies within [param reach] squares (all those at the same nearest distance).
-static func _nearest_in_reach(fighter: Fighter, fighters: Array[Fighter], reach: int) -> Array[Fighter]:
-	var found: Array[Fighter] = []
-	var best: int = reach + 1
-	for other: Fighter in fighters:
-		if other.side == fighter.side or not other.active():
-			continue
-		var distance: int = _gap(fighter, other)
-		if distance > reach:
-			continue
-		if distance < best:
-			best = distance
-			found.clear()
-		if distance == best:
-			found.append(other)
-	return found
-
-
 ## Steps between the nearest squares of two units, diagonal steps counting as one (1 = touching).
-static func _gap(a: Fighter, b: Fighter) -> int:
+static func gap(a: Fighter, b: Fighter) -> int:
 	var gap_x: int = maxi(maxi(b.cell.x - (a.cell.x + a.size - 1), a.cell.x - (b.cell.x + b.size - 1)), 0)
 	var gap_y: int = maxi(maxi(b.cell.y - (a.cell.y + a.size - 1), a.cell.y - (b.cell.y + b.size - 1)), 0)
 	return maxi(gap_x, gap_y)
-
-
-static func _place(fighter: Fighter, anchor: Vector2i, occupancy: Dictionary[Vector2i, Fighter]) -> void:
-	_vacate(fighter, occupancy)
-	fighter.cell = anchor
-	for cell: Vector2i in fighter.cells():
-		occupancy[cell] = fighter
-
-
-## Takes [param fighter] off every square it covered.
-static func _vacate(fighter: Fighter, occupancy: Dictionary[Vector2i, Fighter]) -> void:
-	for cell: Vector2i in fighter.cells():
-		if occupancy.has(cell) and occupancy[cell] == fighter:
-			occupancy.erase(cell)
-
-
-## Fighters still fighting on [param side].
-static func _count(fighters: Array[Fighter], side: int) -> int:
-	var total: int = 0
-	for fighter: Fighter in fighters:
-		if fighter.side == side and fighter.active():
-			total += 1
-	return total
 
 
 ## Fighters on the field (of [param side], or both sides for -1) in a random order (Fisher-Yates with the
@@ -839,7 +814,6 @@ static func _typed_ranks(source: Dictionary) -> Dictionary[String, PackedInt32Ar
 class Lineup:
 	var field: Battlefield
 	var fighters: Array[Fighter] = []
-	var occupancy: Dictionary[Vector2i, Fighter] = {}
 
 
 ## Builds the field, deploys both sides and records the field and the units in [param report].
@@ -873,11 +847,8 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 				side_ranks[fighter.def.rank] = ids
 	var field: Battlefield = Battlefield.build(content, rng, where.terrain_id, where.layout_id,
 		_typed_ranks(ranks[ATTACKER]), _typed_ranks(ranks[DEFENDER]), sizes)
-	var occupancy: Dictionary[Vector2i, Fighter] = {}
 	for fighter: Fighter in fighters:
 		fighter.cell = field.deployment[fighter.unit.id]
-		for cell: Vector2i in fighter.cells():
-			occupancy[cell] = fighter
 		report.units.append({"uid": fighter.unit.id, "def": fighter.unit.def_id, "side": fighter.side,
 			"army": fighter.army_id, "rank": fighter.def.rank, "hp": fighter.hp, "max_hp": fighter.def.hp,
 			"x": fighter.cell.x, "y": fighter.cell.y, "size": fighter.size})
@@ -885,5 +856,4 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 	var lineup: Lineup = Lineup.new()
 	lineup.field = field
 	lineup.fighters = fighters
-	lineup.occupancy = occupancy
 	return lineup
