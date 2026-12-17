@@ -21,7 +21,9 @@ extends Node
 ##                        effects: A and B are "unit*count,unit*count" (attacker first), e.g.
 ##                        --arena=dawn_swordsman*6:militia*8. Also --round=N (freeze there instead),
 ##                        --zoom=90 (px a square; 10 to 90), --terrain=forest, --layout=town_palisade,
-##                        --battle-seed=N. Nothing happens to the game. With --screenshot it saves the picture.
+##                        --battle-seed=N, --anim-time=0.25 (show attack animations that many seconds into
+##                        the strike; the hit lands at 0.25). Nothing happens to the game. With --screenshot it
+##                        saves the picture.
 
 var _map_view: MapView
 var _camera: MapCamera
@@ -319,7 +321,8 @@ func _arena(options: Dictionary[String, String]) -> void:
 	var striker: String = armies[0].units[0].def_id if not armies[0].units.is_empty() else ""
 	var focus: int = armies[0].units[0].id if not armies[0].units.is_empty() else 0
 	_replay.freeze_at(options["round"].to_int() if options.has("round") else 0, striker,
-		options["zoom"].to_float() if options.has("zoom") else 0.0, focus)
+		options["zoom"].to_float() if options.has("zoom") else 0.0, focus,
+		options["anim-time"].to_float() if options.has("anim-time") else -1.0)
 
 
 ## For screenshots: the AI plays every side for [param months] months or until someone wins.

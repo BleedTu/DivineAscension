@@ -126,26 +126,33 @@ static func attack_texture(unit_id: String) -> CanvasTexture:
 	return smooth_texture("units", unit_id + ATTACK_POSE)
 
 
-## Draws [param art] into [param dest] on [param item], keeping only the part inside [param clip].
-static func draw_clipped(item: CanvasItem, art: Texture2D, dest: Rect2, clip: Rect2, modulate: Color = Color.WHITE) -> void:
+## Draws [param art] (or its part [param frame], when given) into [param dest] on [param item], keeping only the
+## part inside [param clip].
+static func draw_clipped(item: CanvasItem, art: Texture2D, dest: Rect2, clip: Rect2, modulate: Color = Color.WHITE,
+		frame: Rect2 = Rect2()) -> void:
 	var shown: Rect2 = dest.abs().intersection(clip.abs())
 	if shown.size.x <= 0.0 or shown.size.y <= 0.0:
 		return
-	var pixels: Vector2 = art.get_size() / dest.size
-	item.draw_texture_rect_region(art, shown, Rect2((shown.position - dest.position) * pixels, shown.size * pixels), modulate)
+	var source: Rect2 = frame if frame.has_area() else Rect2(Vector2.ZERO, art.get_size())
+	var pixels: Vector2 = source.size / dest.size
+	item.draw_texture_rect_region(art, shown, Rect2(source.position + (shown.position - dest.position) * pixels,
+		shown.size * pixels), modulate)
 
 
 ## Draws a unit's sprite in [param card] on [param item]: card-sized whatever the sprite's size, feet on the
 ## card's bottom, cut at the card's edges, mirrored when [param face] is -1. [param fill] scales it.
 ## [param spill]: card widths it may reach past each side ([constant ATTACK_SPILL] for an attack pose).
+## [param frame]: the part of [param art] to draw, for one frame of an animation strip ([AttackAnimation]).
 static func draw_in_card(item: CanvasItem, art: Texture2D, card: Rect2, face: int = 1, fill: float = 1.0,
-		modulate: Color = Color.WHITE, spill: float = 0.0) -> void:
+		modulate: Color = Color.WHITE, spill: float = 0.0, frame: Rect2 = Rect2()) -> void:
 	var feet: Vector2 = Vector2(card.get_center().x, card.end.y - FOOT_SPACE)
 	item.draw_set_transform(feet, 0.0, Vector2(face, 1.0))
-	var width: float = card_scale(art.get_size(), figure_top(art), figure_reach(art), card.size, fill) * art.get_size().x
-	var dest: Rect2 = token_rect(art.get_size(), Vector2.ZERO, width)
+	var art_size: Vector2 = frame.size if frame.has_area() else art.get_size()
+	var width: float = card_scale(art_size, figure_top(art), figure_reach(art), card.size, fill) * art_size.x
+	var dest: Rect2 = token_rect(art_size, Vector2.ZERO, width)
 	var side: float = card.size.x * spill
-	draw_clipped(item, art, dest, Rect2(card.position - feet - Vector2(side, 0.0), card.size + Vector2(side * 2.0, 0.0)), modulate)
+	draw_clipped(item, art, dest, Rect2(card.position - feet - Vector2(side, 0.0), card.size + Vector2(side * 2.0, 0.0)), modulate,
+		frame)
 	item.draw_set_transform(Vector2.ZERO)
 
 
@@ -176,8 +183,8 @@ static func shown_in_card(art_size: Vector2, top: int, reach: float, card_size: 
 	return Rect2(left, up, shown_width / scale, down - up)
 
 
-## The highest row with any visible pixel in a unit's art, counting its standing and attack poses together so
-## both are drawn the same size; 0 when it cannot be read.
+## The highest row with any visible pixel in a unit's art, counting its standing and attack poses and its attack
+## animation together so all are drawn the same size; 0 when it cannot be read.
 static func figure_top(art: Texture2D) -> int:
 	var source: Texture2D = art
 	var wrapped: CanvasTexture = art as CanvasTexture
@@ -185,15 +192,15 @@ static func figure_top(art: Texture2D) -> int:
 		source = wrapped.diffuse_texture
 	if source == null:
 		return 0
-	var path: String = source.resource_path.replace(ATTACK_POSE + ".png", ".png")
+	var path: String = standing_path(source.resource_path)
 	if _tops.has(path):
 		return _tops[path]
 	var top: int = _top_row(source)
-	var pose: String = path.replace(".png", ATTACK_POSE + ".png")
-	if pose != path and ResourceLoader.exists(pose):
-		var other: Texture2D = load(pose) as Texture2D
-		if other != null:
-			top = mini(top, _top_row(other))
+	for pose: String in [path.replace(".png", ATTACK_POSE + ".png"), path.replace(".png", AttackAnimation.SUFFIX + ".png")]:
+		if pose != path and pose != source.resource_path and ResourceLoader.exists(pose):
+			var other: Texture2D = load(pose) as Texture2D
+			if other != null:
+				top = mini(top, _top_row(other))
 	if not path.is_empty():
 		_tops[path] = top
 	return top
@@ -208,7 +215,7 @@ static func figure_reach(art: Texture2D) -> float:
 		source = wrapped.diffuse_texture
 	if source == null:
 		return 0.0
-	var path: String = source.resource_path.replace(ATTACK_POSE + ".png", ".png")
+	var path: String = standing_path(source.resource_path)
 	if _reaches.has(path):
 		return _reaches[path]
 	var standing: Texture2D = source
@@ -223,6 +230,11 @@ static func figure_reach(art: Texture2D) -> float:
 	if not path.is_empty():
 		_reaches[path] = reach
 	return reach
+
+
+## The standing sprite's path for the path of any of a unit's pictures (its attack pose or animation strip).
+static func standing_path(path: String) -> String:
+	return path.replace(AttackAnimation.SUFFIX + ".png", ".png").replace(ATTACK_POSE + ".png", ".png")
 
 
 ## How far [param used] (the drawn part of a canvas [param width] wide) reaches from the canvas's middle.
@@ -343,5 +355,6 @@ static func clear_cache() -> void:
 	_missing.clear()
 	_smooth.clear()
 	_tops.clear()
+	AttackAnimation.clear_cache()
 	_reaches.clear()
 	_variants.clear()

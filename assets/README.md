@@ -45,6 +45,14 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
 - **Attack pose (optional):** `units/<unit id>_attack.png`, the same size as the standing sprite, with the feet
   in the same place. The battle replay shows it while the unit strikes, then the standing sprite again. A
   unit without one keeps standing.
+- **Attack animation (optional), from a GIF:** an animated GIF of the attack or cast, as large as the standing
+  sprite, starting from the standing pose. `tools/cut_animation.gd --gif=<file> --unit=<id>` turns it into
+  `units/<id>_attack_anim.png` (the frames side by side) and `.json` (each frame's time and the release
+  frame), and saves the release frame as `<id>_attack.png`. The release frame is when the blow lands or the
+  spell leaves the hand: the frame held longest after the first, or `--release=N`. In battle every
+  animation lands its release when the hit shows, a quarter of a second into the strike: the standing
+  hold is skipped and a longer wind-up plays faster. Then `tools/fit_sprite.gd --unit=<id> --fix` moves
+  every frame with the sprite. Map cards stay still.
 - Keep the feet line: the lowest solid pixel 2 px above the bottom edge (row 61 of 64), in both poses. A
   sprite whose feet sit higher floats above its base.
 - Make the body fully opaque; keep partial transparency for soft edges only.

@@ -14,6 +14,7 @@ Godot: `G=/c/Users/Anwender/Desktop/Godot_v4.7.2-stable_win64.exe` (the scripts 
 | A unit's stats, weapons or spells | `tools/balance.gd --unit=<id>` | ~15 s |
 | AI, economy, battle rules, a new unit or faction, or balance.gd flags something | `tools/ai_games.sh` (20 games in parallel, compared with main) | ~2 min |
 | Unit art | `tools/fit_sprite.gd --unit=<id>` (`--fix` to move it into place) | ~2 s |
+| An attack GIF | `"$G" --headless --path . -s res://tools/cut_animation.gd -- --gif=<file> --unit=<id>`, then fit_sprite `--fix`; check frames with the arena and `--anim-time=0.1` / `0.25` / `0.5` | ~2 s |
 | How something looks in battle | `"$G" --path . -- --arena=<unit>*6:militia*8 --zoom=90 --screenshot=<file>.png` | ~4 s |
 | How map art looks (terrain, trees) | `"$G" --path . -- --seed=7 --map-zoom=2 --map-focus=30,20 --screenshot=<file>.png` (seed 7: hills, stony ground and mountains at 30,20) | ~4 s |
 | How fast the map draws (after changing map drawing, shaders or layers) | `"$G" --path . -- --seed=7 --benchmark` (fps, slowest frame, GPU time and draw calls in 3 views: still, mouse moving, no wind, no moving water) | ~15 s |

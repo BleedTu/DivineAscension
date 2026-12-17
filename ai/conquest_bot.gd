@@ -234,7 +234,7 @@ static func _commander_choice(core: GameCore, faction: FactionDef, player: Playe
 		return ""
 	for unit_id: String in faction.recruits:
 		var def: UnitDef = core.content.get_unit(unit_id)
-		if def == null or not def.commander:
+		if def == null or not def.commander or RecruitCommand.unique_taken(core.state, player.id, def):
 			continue
 		var reserve: Dictionary[String, int] = {}
 		for resource_id: String in def.cost:

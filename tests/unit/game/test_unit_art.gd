@@ -1,6 +1,6 @@
 extends GutTest
 ## The unit art in assets/units: every file belongs to a unit, has an allowed size, and an attack pose
-## matches its standing sprite.
+## matches its standing sprite. An attack animation lands its release frame when the hit shows.
 
 
 func _unit_files() -> PackedStringArray:
@@ -9,7 +9,7 @@ func _unit_files() -> PackedStringArray:
 	if dir == null:
 		return files
 	for file_name: String in dir.get_files():
-		if file_name.get_extension() == "png":
+		if file_name.get_extension() == "png" and not file_name.get_basename().ends_with(AttackAnimation.SUFFIX):
 			files.append(file_name.get_basename())
 	return files
 
@@ -35,3 +35,40 @@ func test_an_attack_pose_matches_its_standing_sprite() -> void:
 
 func test_a_unit_without_an_attack_pose_has_none() -> void:
 	assert_null(PlaceholderArt.attack_texture("no_such_unit"))
+
+
+func test_every_attack_animation_belongs_to_a_unit_and_matches_its_sprite() -> void:
+	var db: ContentDB = TestFixtures.content()
+	var found: int = 0
+	for unit_id: String in db.units:
+		var animation: AttackAnimation = AttackAnimation.of(unit_id)
+		if animation == null:
+			continue
+		found += 1
+		assert_eq(animation.frame_size, PlaceholderArt.size_of("units", unit_id), "%s: frames as large as the sprite" % unit_id)
+		assert_eq(animation.texture.get_width(), roundi(animation.frame_size.x) * animation.delays.size(), unit_id)
+		assert_not_null(PlaceholderArt.attack_texture(unit_id), "%s: the release frame is its still attack pose" % unit_id)
+	assert_gt(found, 0, "the Legionarius and the Chronomancer are animated")
+
+
+func test_an_animation_lands_its_release_frame_when_the_hit_shows() -> void:
+	# A long standing hold, a wind-up of 6 x 0.1 s (too long: it plays 2.4 times faster), the release, two more.
+	var timing: String = JSON.stringify({"delays": [0.4, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1], "release": 7})
+	var animation: AttackAnimation = AttackAnimation.from_timing(timing, Vector2(640, 64))
+	assert_not_null(animation)
+	assert_eq(animation.frame_at(0.0), 1, "the standing hold is skipped")
+	assert_eq(animation.frame_at(AttackAnimation.RELEASE_AT + 0.001), 7, "the release lands with the hit")
+	assert_eq(animation.frame_at(AttackAnimation.RELEASE_AT - 0.01), 6)
+	assert_eq(animation.frame_at(animation.length() + 0.01), -1, "then it ends")
+	assert_almost_eq(animation.length(), AttackAnimation.RELEASE_AT + 0.3 / 2.4, 0.001)
+	assert_eq(animation.region(2), Rect2(128, 0, 64, 64))
+
+
+func test_a_short_windup_waits_so_its_release_still_lands_with_the_hit() -> void:
+	var timing: String = JSON.stringify({"delays": [0.3, 0.05, 0.05, 0.2], "release": 2})
+	var animation: AttackAnimation = AttackAnimation.from_timing(timing, Vector2(256, 64))
+	assert_eq(animation.frame_at(0.0), 0, "standing until it starts")
+	assert_eq(animation.frame_at(AttackAnimation.RELEASE_AT - 0.03), 1)
+	assert_eq(animation.frame_at(AttackAnimation.RELEASE_AT + 0.001), 2)
+	assert_null(AttackAnimation.from_timing(timing, Vector2(200, 64)), "the strip must hold one frame per delay")
+	assert_null(AttackAnimation.from_timing("not json", Vector2(256, 64)))
