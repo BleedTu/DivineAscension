@@ -56,6 +56,8 @@ const ITEM_MOVED: String = "item_moved"
 const SPELLS_CHOSEN: String = "spells_chosen"
 ## A random event happened: {event, player, text, army?, pos?}.
 const WORLD_EVENT: String = "world_event"
+## A cheat from the debug panel was used: {player, action} ([DebugCommand]).
+const CHEATED: String = "cheated"
 
 var type: String = ""
 var data: Dictionary = {}

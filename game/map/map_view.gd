@@ -70,6 +70,9 @@ const SLIDE_MAX_SECONDS: float = 1.2
 
 ## Index of the world being shown.
 var world_index: int = 0
+## Set by the debug panel: the next left click on the map picks that tile for it (called with a [WorldPos])
+## instead of doing anything else; a right click cancels.
+var picking: Callable = Callable()
 ## The lead selected army (the one whose details are shown), or -1.
 var selected_army: int = -1
 ## Further selected armies, moving together with the lead one.
@@ -273,6 +276,16 @@ func show_effects(wind: bool, water: bool) -> void:
 	_water.visible = water
 
 
+## Draws every layer again, for art read anew (debug panel).
+func refresh_art() -> void:
+	_redraw_terrain()
+
+
+## Shows or hides the tile grid (debug panel).
+func show_grid(on: bool) -> void:
+	_grid.visible = on
+
+
 ## As if the mouse moved onto [param cell] ([FrameBenchmark]).
 func simulate_hover(cell: Vector2i) -> void:
 	_set_hover(cell)
@@ -462,6 +475,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		var button: InputEventMouseButton = event
 		if not button.pressed:
+			return
+		if picking.is_valid() and button.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			var picked: Callable = picking
+			picking = Callable()
+			if button.button_index == MOUSE_BUTTON_LEFT and Game.core.state.worlds[world_index].in_bounds(_mouse_cell()):
+				picked.call(WorldPos.at(world_index, _mouse_cell()))
+			get_viewport().set_input_as_handled()
 			return
 		if button.button_index == MOUSE_BUTTON_LEFT:
 			if button.shift_pressed:

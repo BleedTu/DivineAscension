@@ -3,6 +3,8 @@
 	"diagonal_movement": true,
 	"_debug_units": "Testing tools: units marked debug in data/units.json (the Debug Hero) can be recruited for free by human players at any citadel. Turn off for real games.",
 	"debug_units": true,
+	"_debug_tools": "Testing tools: F12 opens the debug panel (cheats, battles, display options) for human players. Every cheat is logged and counted in the save. Turn off for real games.",
+	"debug_tools": true,
 	"_gate_cost": "Action points to step through a gate to its other end, on another world.",
 	"gate_cost": 2,
 	"chaos": {

@@ -60,6 +60,8 @@ var chaos_start: int = 0
 var explode_chance: float = 4.0
 ## Units marked "debug" (the Debug Hero) can be recruited by human players at any citadel.
 var debug_units: bool = false
+## The debug panel (F12) and its cheats ([DebugCommand]) can be used by human players.
+var debug_tools: bool = false
 var chaos_per_month: int = 1
 var chaos_max: int = 100
 var event_chance: float = 12.0
@@ -348,6 +350,7 @@ func _read_rules(dir: String) -> void:
 	diagonal_movement = DictRead.get_bool(data, "diagonal_movement", true)
 	gate_cost = clampi(DictRead.get_int(data, "gate_cost", 2), 1, 100)
 	debug_units = DictRead.get_bool(data, "debug_units", false)
+	debug_tools = DictRead.get_bool(data, "debug_tools", false)
 	var combat: Dictionary = DictRead.get_dict(data, "combat")
 	max_rounds = maxi(DictRead.get_int(combat, "max_rounds", 60), 1)
 	field_height = clampi(DictRead.get_int(combat, "field_height", 20), 4, 100)

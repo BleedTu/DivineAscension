@@ -15,6 +15,8 @@ extends Node
 ##   --map-zoom=2         zoom the map (0.2 to 2), for screenshots of map art
 ##   --map-focus=X,Y      centre the map on tile X,Y (from the top left, counted from 0)
 ##   --faction=ID         play faction ID (from data/factions.json)
+##   --debug-panel=Tab    open the debug panel (F12) at start on that tab (Cheats, Map, Time, Battle,
+##                        Display), for screenshots
 ##   --benchmark          measure how fast the map draws in several views, print it and quit ([FrameBenchmark])
 ##   --autoplay=N         the AI plays your side for N months (or until the game ends), for screenshots
 ##   --arena=A:B          show a made-up battle, frozen when the first unit of A strikes, for checking art and
@@ -32,6 +34,7 @@ var _replay: BattleReplay
 var _troop_army: int = -1
 var _rituals: RitualMenu
 var _stats: UnitStats
+var _debug: DebugPanel
 ## Seconds the summoned units take to appear before the ritual menu comes back.
 const SUMMON_SECONDS: float = 1.4
 
@@ -57,6 +60,14 @@ func _ready() -> void:
 	windows.add_child(_rituals)
 	_stats = UnitStats.new()
 	windows.add_child(_stats)
+	# The debug panel (F12) stays usable over battle replays.
+	_debug = DebugPanel.new()
+	_debug.map_view = _map_view
+	_debug.replay = _replay
+	_debug.hud = hud
+	_debug.arena = show_arena
+	_debug.autoplay = autoplay
+	windows.add_child(_debug)
 	hud.commander_panel.rituals_requested.connect(_rituals.open)
 	hud.commander_panel.troops_requested.connect(func(army_id: int) -> void: _show_troops(army_id))
 	hud.commander_panel.stats_requested.connect(func(army_id: int) -> void: _stats.open(army_id))
@@ -76,11 +87,13 @@ func _ready() -> void:
 	var game_seed: int = options["seed"].to_int() if options.has("seed") else randi()
 	Game.start_new_game(Game.default_setup(game_seed, options["faction"] if options.has("faction") else ""))
 	if options.has("autoplay"):
-		_autoplay(options["autoplay"].to_int())
+		autoplay(options["autoplay"].to_int())
 	if options.has("demo-battle"):
 		_demo_battle()
 	if options.has("arena"):
 		_arena(options)
+	if options.has("debug-panel"):
+		_debug.open_tab(options["debug-panel"])
 	if options.has("world"):
 		_map_view.show_world(options["world"].to_int() - 1)
 	if options.has("map-zoom"):
@@ -283,10 +296,24 @@ func _demo_battle() -> void:
 				return
 
 
-## For screenshots: a battle between made-up armies (see --arena above), shown frozen. The game is not touched:
-## the armies are not added to it and the battle uses its own random numbers.
+## For screenshots: a battle between made-up armies (see --arena above), shown frozen.
 func _arena(options: Dictionary[String, String]) -> void:
 	var sides: PackedStringArray = options["arena"].split(":")
+	var armies: Array[ArmyState] = show_arena(sides[0], sides[1] if sides.size() > 1 else "militia*6",
+		options["terrain"] if options.has("terrain") else "plains", options["layout"] if options.has("layout") else "",
+		options["battle-seed"].to_int() if options.has("battle-seed") else 1)
+	var striker: String = armies[0].units[0].def_id if not armies[0].units.is_empty() else ""
+	var focus: int = armies[0].units[0].id if not armies[0].units.is_empty() else 0
+	_replay.freeze_at(options["round"].to_int() if options.has("round") else 0, striker,
+		options["zoom"].to_float() if options.has("zoom") else 0.0, focus,
+		options["anim-time"].to_float() if options.has("anim-time") else -1.0)
+
+
+## Shows a battle between made-up armies, [param attack] against [param defend] (each "unit*count,unit*count")
+## on [param terrain]. The game is not touched: the armies are not added to it and the battle uses its own
+## random numbers ([param battle_seed]). Returns the two armies. Unknown units are left out.
+func show_arena(attack: String, defend: String, terrain: String = "plains", layout: String = "", battle_seed: int = 1) -> Array[ArmyState]:
+	var sides: PackedStringArray = [attack, defend]
 	var ids: Array[int] = [1000000]
 	var armies: Array[ArmyState] = []
 	for index: int in 2:
@@ -294,7 +321,7 @@ func _arena(options: Dictionary[String, String]) -> void:
 		army.id = ids[0]
 		army.owner = index if index < Game.core.state.players.size() else GameState.NEUTRAL
 		ids[0] += 1
-		for part: String in (sides[index] if index < sides.size() else "militia*6").split(",", false):
+		for part: String in sides[index].split(",", false):
 			var bits: PackedStringArray = part.split("*")
 			var def: UnitDef = Game.content.get_unit(bits[0])
 			if def == null:
@@ -307,9 +334,8 @@ func _arena(options: Dictionary[String, String]) -> void:
 				if def.commander and army.leader_id == 0:
 					army.leader_id = unit.id
 		armies.append(army)
-	var setting: Battle.Setting = Battle.Setting.of(options["terrain"] if options.has("terrain") else "plains",
-		options["layout"] if options.has("layout") else "")
-	var rng: GameRng = GameRng.from_seed(options["battle-seed"].to_int() if options.has("battle-seed") else 1)
+	var setting: Battle.Setting = Battle.Setting.of(terrain, layout)
+	var rng: GameRng = GameRng.from_seed(battle_seed)
 	var report: Battle.Report = Battle.fight(Game.content, rng, [armies[0]], [armies[1]], setting)
 	var data: Dictionary = report.to_dict()
 	data["pos"] = WorldPos.at(0, Vector2i.ZERO).to_dict()
@@ -318,15 +344,11 @@ func _arena(options: Dictionary[String, String]) -> void:
 	data["leaders"] = [armies[0].leader_id, armies[1].leader_id]
 	data["spoils"] = []
 	_replay.show_battle(data)
-	var striker: String = armies[0].units[0].def_id if not armies[0].units.is_empty() else ""
-	var focus: int = armies[0].units[0].id if not armies[0].units.is_empty() else 0
-	_replay.freeze_at(options["round"].to_int() if options.has("round") else 0, striker,
-		options["zoom"].to_float() if options.has("zoom") else 0.0, focus,
-		options["anim-time"].to_float() if options.has("anim-time") else -1.0)
+	return armies
 
 
-## For screenshots: the AI plays every side for [param months] months or until someone wins.
-func _autoplay(months: int) -> void:
+## The AI plays every side for [param months] months or until someone wins (--autoplay, the debug panel).
+func autoplay(months: int) -> void:
 	var events: Array[GameEvent] = []
 	var until: int = Game.core.state.turn + months
 	while Game.core.state.turn < until and not Game.core.state.is_over():

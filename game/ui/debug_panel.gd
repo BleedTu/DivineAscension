@@ -1,0 +1,394 @@
+class_name DebugPanel
+extends PanelContainer
+## The debug panel (F12): cheats and test options, only while data/rules.json debug_tools is on.
+##
+## Responsible for: turning buttons into [DebugCommand]s (so every cheat is logged and saved), test battles,
+## letting the AI play, and display switches. Tiles are picked by clicking the map after pressing a button
+## ([member MapView.picking]); "the army" is the army selected on the map.
+## Must never: change the game state itself; everything that changes the game goes through [method Game.submit].
+
+const WIDTH: float = 360.0
+const SPEEDS: Array[float] = [1.0, 3.0, 10.0]
+
+var map_view: MapView
+var replay: BattleReplay
+var hud: Hud
+## Shows a made-up battle: (attack spec, defend spec, terrain, layout, seed) -> armies (main.gd show_arena).
+var arena: Callable
+## The AI plays every side for some months (main.gd autoplay).
+var autoplay: Callable
+
+var _tabs: TabContainer
+var _army_label: Label
+var _tile_label: Label
+var _cheat_label: Label
+var _unit_pick: OptionButton
+var _unit_count: SpinBox
+var _item_pick: OptionButton
+var _group_pick: OptionButton
+var _owner_pick: OptionButton
+var _worlds: VBoxContainer
+var _months: SpinBox
+var _attackers: LineEdit
+var _defenders: LineEdit
+var _arena_unit: OptionButton
+var _arena_count: SpinBox
+var _terrain_pick: OptionButton
+var _battle_seed: SpinBox
+var _last_battle: Dictionary = {}
+
+
+func _ready() -> void:
+	visible = false
+	set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	offset_left = -WIDTH - 8.0
+	offset_right = -8.0
+	offset_top = 44.0
+	grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.07, 0.09, 0.94)
+	style.border_color = Color(0.85, 0.35, 0.3)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(4)
+	style.set_content_margin_all(8)
+	add_theme_stylebox_override("panel", style)
+	var column: VBoxContainer = VBoxContainer.new()
+	add_child(column)
+	var title: Label = Label.new()
+	title.text = "Debug (F12)"
+	title.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(title)
+	_army_label = Label.new()
+	_army_label.clip_text = true
+	column.add_child(_army_label)
+	var tabs: TabContainer = TabContainer.new()
+	_tabs = tabs
+	tabs.custom_minimum_size = Vector2(WIDTH, 0)
+	_army_label.custom_minimum_size = Vector2(WIDTH, 0)
+	column.add_child(tabs)
+	tabs.add_child(_cheats_tab())
+	tabs.add_child(_map_tab())
+	tabs.add_child(_time_tab())
+	tabs.add_child(_battle_tab())
+	tabs.add_child(_display_tab())
+	_cheat_label = Label.new()
+	_cheat_label.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
+	column.add_child(_cheat_label)
+	Game.game_started.connect(_refresh)
+	Game.events_happened.connect(_on_events)
+	map_view.selection_changed.connect(func(_army_id: int) -> void: _refresh())
+	map_view.hover_changed.connect(func(cell: Vector2i) -> void:
+		_tile_label.text = "Tile under the mouse: %d, %d (world %d)" % [cell.x, cell.y, map_view.world_index + 1])
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if key == null or not key.pressed or key.echo or key.physical_keycode != KEY_F12:
+		return
+	if Game.content.debug_tools:
+		toggle()
+	else:
+		hud.show_message("Debug tools are off (data/rules.json debug_tools).")
+	get_viewport().set_input_as_handled()
+
+
+func toggle() -> void:
+	visible = not visible
+	if visible:
+		_refresh()
+
+
+## Opens the panel on the tab called [param title] (Cheats, Map, Time, Battle, Display).
+func open_tab(title: String) -> void:
+	visible = true
+	for index: int in _tabs.get_tab_count():
+		if _tabs.get_tab_title(index).to_lower() == title.to_lower():
+			_tabs.current_tab = index
+	_refresh()
+
+
+# --- Tabs -----------------------------------------------------------------------------------------------------
+
+
+func _cheats_tab() -> Control:
+	var tab: VBoxContainer = _tab("Cheats")
+	tab.add_child(ModalPanel.header("Resources"))
+	var row: HBoxContainer = HBoxContainer.new()
+	tab.add_child(row)
+	for amount: int in [100, 1000, 10000]:
+		row.add_child(_button("+%d" % amount, func() -> void:
+			var command: DebugCommand = _cheat("resources")
+			command.amount = amount
+			Game.submit(command)))
+	row.add_child(_button("Recruit again", func() -> void: Game.submit(_cheat("refill_slots")),
+		"Every site you hold can recruit its full number again this month"))
+	tab.add_child(ModalPanel.header("The selected army"))
+	var units: HBoxContainer = HBoxContainer.new()
+	tab.add_child(units)
+	_unit_pick = _picker(Game.content.units.keys(), func(id: String) -> String: return Game.content.get_unit(id).name)
+	units.add_child(_unit_pick)
+	_unit_count = _spin(1, 50, 1)
+	units.add_child(_unit_count)
+	units.add_child(_button("Add", func() -> void:
+		var command: DebugCommand = _army_cheat("add_units")
+		command.def_id = _picked(_unit_pick)
+		command.count = int(_unit_count.value)
+		Game.submit(command)))
+	var actions: HBoxContainer = HBoxContainer.new()
+	tab.add_child(actions)
+	actions.add_child(_button("Heal", func() -> void: Game.submit(_army_cheat("heal"))))
+	actions.add_child(_button("Full move", func() -> void: Game.submit(_army_cheat("refill"))))
+	actions.add_child(_button("Teleport", func() -> void:
+		var command: DebugCommand = _army_cheat("teleport")
+		_pick_tile("Click where the army goes", func(pos: WorldPos) -> void:
+			command.pos = pos
+			Game.submit(command))))
+	actions.add_child(_button("Kill", func() -> void: Game.submit(_army_cheat("kill"))))
+	var items: HBoxContainer = HBoxContainer.new()
+	tab.add_child(items)
+	_item_pick = _picker(Game.content.items.keys(), func(id: String) -> String: return Game.content.get_item(id).name)
+	items.add_child(_item_pick)
+	items.add_child(_button("Give item", func() -> void:
+		var command: DebugCommand = _army_cheat("give_item")
+		command.def_id = _picked(_item_pick)
+		Game.submit(command)))
+	return tab
+
+
+func _map_tab() -> Control:
+	var tab: VBoxContainer = _tab("Map")
+	tab.add_child(ModalPanel.header("Sites and monsters"))
+	var sites: HBoxContainer = HBoxContainer.new()
+	tab.add_child(sites)
+	_owner_pick = OptionButton.new()
+	_owner_pick.clip_text = true
+	_owner_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sites.add_child(_owner_pick)
+	sites.add_child(_button("Give a site", func() -> void:
+		_pick_tile("Click a site", func(pos: WorldPos) -> void:
+			var command: DebugCommand = _cheat("take_site")
+			command.pos = pos
+			command.owner = _owner_pick.get_selected_id()
+			Game.submit(command)), "Click a site on the map: it goes to the player chosen here"))
+	var groups: HBoxContainer = HBoxContainer.new()
+	tab.add_child(groups)
+	_group_pick = _picker(Game.content.groups.keys(), func(id: String) -> String: return id)
+	groups.add_child(_group_pick)
+	groups.add_child(_button("Spawn", func() -> void:
+		_pick_tile("Click where the group appears", func(pos: WorldPos) -> void:
+			var command: DebugCommand = _cheat("spawn_group")
+			command.pos = pos
+			command.def_id = _picked(_group_pick)
+			Game.submit(command))))
+	tab.add_child(_button("Kill every army on a tile", func() -> void:
+		_pick_tile("Click a tile to clear", func(pos: WorldPos) -> void:
+			for army: ArmyState in Game.core.state.armies_at(pos):
+				var command: DebugCommand = _cheat("kill")
+				command.army_id = army.id
+				if not Game.submit(command):
+					return)))
+	tab.add_child(ModalPanel.header("Worlds"))
+	_worlds = VBoxContainer.new()
+	tab.add_child(_worlds)
+	_tile_label = Label.new()
+	tab.add_child(_tile_label)
+	return tab
+
+
+func _time_tab() -> Control:
+	var tab: VBoxContainer = _tab("Time")
+	tab.add_child(_button("End the month now", func() -> void: Game.end_turn()))
+	var row: HBoxContainer = HBoxContainer.new()
+	tab.add_child(row)
+	_months = _spin(1, 200, 5)
+	row.add_child(_months)
+	row.add_child(_button("AI plays these months for you", func() -> void: autoplay.call(int(_months.value)),
+		"The AI plays every side, yours too, then hands the game back"))
+	return tab
+
+
+func _battle_tab() -> Control:
+	var tab: VBoxContainer = _tab("Battle")
+	tab.add_child(ModalPanel.header("Test battle (not part of the game)"))
+	tab.add_child(_caption("Attackers, then defenders: unit*count, unit*count"))
+	_attackers = LineEdit.new()
+	_attackers.text = "dawn_swordsman*6"
+	tab.add_child(_attackers)
+	_defenders = LineEdit.new()
+	_defenders.text = "militia*8"
+	tab.add_child(_defenders)
+	var adder: HBoxContainer = HBoxContainer.new()
+	tab.add_child(adder)
+	_arena_unit = _picker(Game.content.units.keys(), func(id: String) -> String: return Game.content.get_unit(id).name)
+	adder.add_child(_arena_unit)
+	_arena_count = _spin(1, 40, 6)
+	adder.add_child(_arena_count)
+	adder.add_child(_button("+A", func() -> void: _add_to(_attackers), "Add to the attackers"))
+	adder.add_child(_button("+D", func() -> void: _add_to(_defenders), "Add to the defenders"))
+	var setting: HBoxContainer = HBoxContainer.new()
+	tab.add_child(setting)
+	_terrain_pick = _picker(Game.content.terrain_order, func(id: String) -> String: return Game.content.get_terrain(id).name)
+	_terrain_pick.select(maxi(Array(_ids_of(_terrain_pick)).find("plains"), 0))
+	setting.add_child(_terrain_pick)
+	_battle_seed = _spin(1, 9999, 1)
+	_battle_seed.tooltip_text = "Battle seed: the same seed fights the same battle"
+	setting.add_child(_battle_seed)
+	setting.add_child(_button("Fight", func() -> void:
+		arena.call(_attackers.text, _defenders.text, _picked(_terrain_pick), "", int(_battle_seed.value))))
+	tab.add_child(ModalPanel.header("Replays"))
+	tab.add_child(_button("Show the last battle again", func() -> void:
+		if _last_battle.is_empty():
+			hud.show_message("No battle yet.")
+		else:
+			replay.show_battle(_last_battle)))
+	var speeds: HBoxContainer = HBoxContainer.new()
+	tab.add_child(speeds)
+	speeds.add_child(_caption("Replay speed"))
+	for speed: float in SPEEDS:
+		speeds.add_child(_button("x%d" % int(speed), func() -> void: replay.set_speed(speed)))
+	return tab
+
+
+func _display_tab() -> Control:
+	var tab: VBoxContainer = _tab("Display")
+	var wind: CheckBox = _check("Trees sway in the wind", true)
+	var water: CheckBox = _check("Moving water", true)
+	var effects: Callable = func(_on: bool) -> void: map_view.show_effects(wind.button_pressed, water.button_pressed)
+	wind.toggled.connect(effects)
+	water.toggled.connect(effects)
+	var grid: CheckBox = _check("Tile grid", true)
+	grid.toggled.connect(map_view.show_grid)
+	var fps: CheckBox = _check("Frame rate (F3)", hud.fps_shown())
+	fps.toggled.connect(hud.show_fps)
+	for box: CheckBox in [wind, water, grid, fps]:
+		tab.add_child(box)
+	tab.add_child(_button("Reload art", func() -> void:
+		PlaceholderArt.clear_cache()
+		map_view.refresh_art()
+		hud.show_message("Art reloaded (map decorations need a new game)."),
+		"Reads changed pictures again without restarting"))
+	tab.add_child(_button("Reload data", func() -> void:
+		var problems: PackedStringArray = Game.reload_content()
+		hud.show_message("Data reloaded." if problems.is_empty() else "Data problems: %s" % "; ".join(problems))
+		map_view.refresh_art(),
+		"Reads data/*.json again: changed stats and prices apply at once (new ids need a new game)"))
+	return tab
+
+
+# --- Helpers --------------------------------------------------------------------------------------------------
+
+
+func _refresh() -> void:
+	if Game.core == null or not visible:
+		return
+	var state: GameState = Game.core.state
+	var army: ArmyState = state.get_army(map_view.selected_army)
+	var leader: UnitState = army.commander() if army != null else null
+	var leader_def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
+	_army_label.text = "Army: %s (%d units, %d moves)" % [leader_def.name if leader_def != null else "troops", army.units.size(), army.ap] \
+		if army != null else "Army: none selected"
+	_cheat_label.text = "Cheats used this game: %d" % state.cheats
+	_owner_pick.clear()
+	for player: PlayerState in state.players:
+		_owner_pick.add_item(player.name, player.id)
+	_owner_pick.select(state.current().id)
+	for child: Node in _worlds.get_children():
+		_worlds.remove_child(child)
+		child.queue_free()
+	for index: int in state.worlds.size():
+		var world: WorldDef = Game.content.get_world(state.worlds[index].def_id)
+		_worlds.add_child(_button("Go to %s" % (world.name if world != null else "world %d" % (index + 1)),
+			func() -> void: map_view.show_world(index)))
+
+
+func _on_events(events: Array[GameEvent]) -> void:
+	for event: GameEvent in events:
+		if event.type == GameEvent.BATTLE:
+			_last_battle = event.data
+	_refresh()
+
+
+func _cheat(action: String) -> DebugCommand:
+	return DebugCommand.create(Game.core.state.current().id, action)
+
+
+func _army_cheat(action: String) -> DebugCommand:
+	var command: DebugCommand = _cheat(action)
+	command.army_id = map_view.selected_army
+	return command
+
+
+func _pick_tile(hint: String, then: Callable) -> void:
+	hud.show_message(hint + " (right click cancels)")
+	map_view.picking = then
+
+
+func _add_to(line: LineEdit) -> void:
+	var part: String = "%s*%d" % [_picked(_arena_unit), int(_arena_count.value)]
+	line.text = part if line.text.strip_edges().is_empty() else line.text + "," + part
+
+
+func _tab(title: String) -> VBoxContainer:
+	var tab: VBoxContainer = VBoxContainer.new()
+	tab.name = title
+	tab.add_theme_constant_override("separation", 6)
+	return tab
+
+
+func _button(text: String, action: Callable, tooltip: String = "") -> Button:
+	var made: Button = ModalPanel.button(text, action)
+	made.tooltip_text = tooltip
+	return made
+
+
+func _caption(text: String) -> Label:
+	var label: Label = Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 13)
+	return label
+
+
+func _check(text: String, on: bool) -> CheckBox:
+	var box: CheckBox = CheckBox.new()
+	box.text = text
+	box.button_pressed = on
+	box.focus_mode = Control.FOCUS_NONE
+	return box
+
+
+func _spin(low: float, high: float, start: float) -> SpinBox:
+	var spin: SpinBox = SpinBox.new()
+	spin.min_value = low
+	spin.max_value = high
+	spin.value = start
+	return spin
+
+
+## A drop-down of [param ids], sorted by the names [param name_of] gives them; the id is kept as metadata.
+func _picker(ids: Array, name_of: Callable) -> OptionButton:
+	var entries: Array[PackedStringArray] = []
+	for value: Variant in ids:
+		var id: String = str(value)
+		entries.append(PackedStringArray([str(name_of.call(id)), id]))
+	entries.sort_custom(func(a: PackedStringArray, b: PackedStringArray) -> bool: return a[0].naturalnocasecmp_to(b[0]) < 0)
+	var pick: OptionButton = OptionButton.new()
+	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pick.fit_to_longest_item = false
+	pick.clip_text = true
+	pick.custom_minimum_size = Vector2(120, 0)
+	for entry: PackedStringArray in entries:
+		pick.add_item(entry[0])
+		pick.set_item_metadata(pick.item_count - 1, entry[1])
+	return pick
+
+
+func _picked(pick: OptionButton) -> String:
+	return str(pick.get_item_metadata(pick.selected)) if pick.selected >= 0 else ""
+
+
+func _ids_of(pick: OptionButton) -> PackedStringArray:
+	var ids: PackedStringArray = PackedStringArray()
+	for index: int in pick.item_count:
+		ids.append(str(pick.get_item_metadata(index)))
+	return ids
