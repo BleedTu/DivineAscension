@@ -10,8 +10,9 @@ const BACK: String = "back"
 const RANKS: PackedStringArray = ["back", "mid", "front"]
 ## Morale at or above this never breaks (mindless beings).
 const FEARLESS: int = 99
-## Battlefield footprints: 1 = one square, 2 = a large being on 2x2 squares, 3 = a huge being on 3x3.
-const MAX_SIZE: int = 3
+## Battlefield footprints: 1 = one square, 2 = a large being on 2x2 squares, 3 = a huge being on 3x3, 4 = an
+## enormous one on 4x4.
+const MAX_SIZE: int = 4
 
 var id: String = ""
 var name: String = ""
@@ -129,7 +130,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: 
 	if def.move < 1:
 		errors.append("unit '%s': move must be at least 1" % def.id)
 	if def.size < 1 or def.size > MAX_SIZE:
-		errors.append("unit '%s': size must be 1, 2 or 3" % def.id)
+		errors.append("unit '%s': size must be 1, 2, 3 or 4" % def.id)
 		def.size = clampi(def.size, 1, MAX_SIZE)
 	if not RANKS.has(def.rank):
 		errors.append("unit '%s': rank must be front, mid or back" % def.id)

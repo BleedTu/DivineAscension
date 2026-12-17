@@ -6,7 +6,7 @@ rules (CoE5 modding manual).
 
 | Folder | File name | Example | Size (width × height) |
 | --- | --- | --- | --- |
-| `units/` | `<unit id>.png` from `data/units.json` | `units/dawn_herald.png` | **64 × 64**; huge beings **128 × 128** |
+| `units/` | `<unit id>.png` from `data/units.json` | `units/dawn_herald.png` | **64 × 64**; large and huge beings **128 × 128**; size 3 and 4 also **256 × 256** |
 | `items/` | `<item id>.png` from `data/items.json` | `items/iron_helm.png` | **32 × 32** or **64 × 64** |
 | `terrain/` | `<terrain id>.png` from `data/terrain.json` | `terrain/forest.png` | **64 × 64** (or 32 × 32, 96 × 96); or a sheet of 4 × 4 tiles, **256 × 256** |
 | `decor/` | made by `tools/cut_decor.gd` from a sheet of **256 × 256** cells | `decor/forest_1.png` | one tile a cell; dense: a strip of cells |
@@ -19,15 +19,18 @@ rules (CoE5 modding manual).
 - A normal unit is drawn on a 64 × 64 canvas. A human is about **34 px tall**, with **2 px of free space**
   between the feet and the bottom edge. Centre the figure left to right.
 - A huge being (a dragon, a titan) uses a 128 × 128 canvas and is drawn twice as big, from the same feet.
+  The biggest (size 3 and 4) may use a **256 × 256** canvas for finer detail when the battle is zoomed in.
 
 ## Large beings
 
 As in Conquest of Elysium 5, a large being is big on the battlefield and normal-sized on the world map.
 
 - Give the unit a `size` in `data/units.json`: `1` (one square, the default), `2` (covers 2 × 2 battlefield
-  squares, like an ogre) or `3` (covers 3 × 3, like a dragon). Draw size 2 and 3 units on a 128 × 128 canvas.
+  squares, like an ogre), `3` (covers 3 × 3, like a dragon) or `4` (covers 4 × 4, an enormous being: a titan,
+  a leviathan). Draw size 2 units on a 128 × 128 canvas, size 3 and 4 on 128 × 128 or (sharper) 256 × 256;
+  `templates/unit_256.png` is the guide.
 - **Battlefield:** its card covers its whole block and its sprite fills the card, so a size 3 dragon is three
-  times as wide as a soldier. Several enemies can attack it at once from all sides, and ranged attackers hit
+  times as wide as a soldier and a size 4 titan four times. Several enemies can attack it at once from all sides, and ranged attackers hit
   it even behind cover.
 - **World map:** the map's tiles are 64 px. An army is a 56 px card in its tile, filled with its owner's
   colour (grey for independents), with the site it stands on shown faintly behind the commander.
@@ -123,7 +126,7 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
 
 ## Templates and checks
 
-- `templates/` holds guide images for each size: `unit_64.png` and `unit_128.png` (green feet line, red line
+- `templates/` holds guide images for each size: `unit_64.png`, `unit_128.png` and `unit_256.png` (green feet line, red line
   at a human's head height, blue centre line), `item_64.png` (the 40 × 40 area), `terrain_32.png`,
   `site_28.png` and `battle_24.png`. Draw on a copy, remove the guide lines, save it under the content id.
   Rebuild them with `tools/make_art_templates.gd`.

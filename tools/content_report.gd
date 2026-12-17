@@ -135,7 +135,7 @@ func _art(content: ContentDB, lines: PackedStringArray) -> void:
 	lines.append("")
 	lines.append("## Art")
 	lines.append("")
-	lines.append("Sizes follow assets/README.md (units 64x64, huge beings 128x128, items 32x32 or 64x64).")
+	lines.append("Sizes follow assets/README.md (units 64x64, large and huge beings 128x128 (or 256x256 for size 3 and 4), items 32x32 or 64x64).")
 	lines.append("")
 	lines.append("| Folder | Has art | Missing | Sizes allowed | Problems |")
 	lines.append("| --- | --- | --- | --- | --- |")
