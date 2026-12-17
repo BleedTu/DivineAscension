@@ -13,6 +13,8 @@ const SPEEDS: Array[float] = [1.0, 3.0, 10.0]
 var map_view: MapView
 var replay: BattleReplay
 var hud: Hud
+## The sky and light, for the night preview and switching them off.
+var world_light: WorldLight
 ## Shows a made-up battle: (attack spec, defend spec, terrain, layout, seed) -> armies (main.gd show_arena).
 var arena: Callable
 ## The AI plays every side for some months (main.gd autoplay).
@@ -261,7 +263,15 @@ func _display_tab() -> Control:
 	grid.toggled.connect(map_view.show_grid)
 	var fps: CheckBox = _check("Frame rate (F3)", hud.fps_shown())
 	fps.toggled.connect(hud.show_fps)
-	for box: CheckBox in [wind, water, grid, fps]:
+	var light: CheckBox = _check("Sky and light", true)
+	light.toggled.connect(func(on: bool) -> void:
+		if world_light != null:
+			world_light.set_shown(on))
+	var night: CheckBox = _check("Night (preview; rituals will bring it)", false)
+	night.toggled.connect(func(on: bool) -> void:
+		if world_light != null:
+			world_light.set_night(on))
+	for box: CheckBox in [wind, water, grid, fps, light, night]:
 		tab.add_child(box)
 	tab.add_child(_button("Reload art", func() -> void:
 		PlaceholderArt.clear_cache()

@@ -17,6 +17,9 @@ var move_cost: int = 1
 var passable: bool = true
 ## Placeholder colour until assets/terrain/<id>.png exists.
 var color: Color = Color.MAGENTA
+## Light this terrain gives off on the map (lava), as strong as its alpha; transparent for none. How much it
+## shows depends on the world's light (glow in data/worlds.json look).
+var glow: Color = Color(0, 0, 0, 0)
 ## Obstacles scattered over the middle of a battlefield fought on this terrain.
 var battle: Array[BattleLayoutDef.Scatter] = []
 ## Units standing here at the end of a month lose this share of their maximum hit points (lava); 0 for none.
@@ -53,6 +56,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef
 	def.move_cost = DictRead.get_int(data, "move_cost", 1)
 	def.passable = DictRead.get_bool(data, "passable", true)
 	def.color = Color.from_string(DictRead.get_string(data, "color"), Color.MAGENTA)
+	def.glow = Color.from_string(DictRead.get_string(data, "glow"), Color(0, 0, 0, 0))
 	def.battle = BattleLayoutDef.Scatter.list_from(DictRead.get_dict_array(data, "battle"))
 	def.burn_percent = clampi(DictRead.get_int(data, "burn_percent"), 0, 100)
 	def.ground = DictRead.get_string(data, "ground")
