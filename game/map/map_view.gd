@@ -478,6 +478,18 @@ func _can_go(place: Vector3i) -> bool:
 	return true
 
 
+## Sends [param army_id] (with the armies selected with it) through the way to another world on its tile: to
+## the other end, or into battle there when it is held ([CommanderPanel], E).
+func go_through(army_id: int) -> void:
+	var army: ArmyState = Game.core.state.get_army(army_id) if Game.core != null else null
+	var way: WorldPos = CommanderPanel.way_out(Game.core.state, army) if army != null else null
+	if way == null:
+		return
+	if not selected_armies().has(army_id):
+		select_army(army_id)
+	_send_to(way)
+
+
 ## Sends the selected armies to [param here]: one [MoveCommand], or a [GroupMoveCommand] for several.
 func _send_to(here: WorldPos) -> void:
 	var chosen: Array[int] = selected_armies()

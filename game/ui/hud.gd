@@ -106,6 +106,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_ask_commander(commander_panel.troops_requested, true)
 		KEY_I:
 			_ask_commander(commander_panel.stats_requested, commander_panel.has_leader_now())
+		KEY_E:
+			_ask_commander(commander_panel.portal_requested, commander_panel.has_portal_now())
 		KEY_F3:
 			_fps.visible = not _fps.visible
 		KEY_F5:
@@ -252,7 +254,7 @@ func _build() -> void:
 	var help: Label = _outlined_label(14)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	help.text = "Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect\nTab: next army   Q / T / I: rituals, troops, stats   R: report   G: goals   L: chronicle   PgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom   F3: fps"
+	help.text = "Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect\nTab: next army   Q / T / I / E: rituals, troops, stats, through a portal   R: report   G: goals   L: chronicle   PgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom   F3: fps"
 	root.add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 

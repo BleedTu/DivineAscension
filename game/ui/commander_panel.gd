@@ -2,16 +2,19 @@ class_name CommanderPanel
 extends PanelContainer
 ## The top-right panel for the selected army: its commander's name and what it can do: open the ritual menu
 ## (Q), see and swap its troops (T) and see the commander's stats (I). For leaderless troops only the troops.
+## On a tile with a way to another world (a gate, Skyreach Peak), also go through it (E).
 
 signal rituals_requested(army_id: int)
 signal troops_requested(army_id: int)
 signal stats_requested(army_id: int)
+signal portal_requested(army_id: int)
 
 var army_id: int = -1
 var _title: Label
 var _rituals: Button
 var _troops: Button
 var _stats: Button
+var _portal: Button
 
 
 func _ready() -> void:
@@ -29,6 +32,8 @@ func _ready() -> void:
 	column.add_child(_troops)
 	_stats = _button("Stats (I)", func() -> void: stats_requested.emit(army_id))
 	column.add_child(_stats)
+	_portal = _button("", func() -> void: portal_requested.emit(army_id))
+	column.add_child(_portal)
 	visible = false
 
 
@@ -49,6 +54,24 @@ func show_for(army: int) -> void:
 	_stats.visible = led
 	_rituals.disabled = not led or not has_rituals(state, shown)
 	_rituals.tooltip_text = "" if not _rituals.disabled else "This commander knows no rituals."
+	var way: WorldPos = way_out(state, shown)
+	_portal.visible = way != null
+	if way != null:
+		var world: WorldDef = Game.content.get_world(state.worlds[way.world].def_id)
+		_portal.text = "Enter %s (E)" % (world.name if world != null else "world %d" % (way.world + 1))
+		_portal.disabled = shown.ap <= 0
+		_portal.tooltip_text = "No movement left this month." if _portal.disabled else ""
+
+
+## Where the way on [param army]'s tile leads (its other end), or null when the tile has none.
+static func way_out(state: GameState, army: ArmyState) -> WorldPos:
+	var site: SiteState = state.site_at(army.pos)
+	return site.link if site != null and site.link != null else null
+
+
+## Whether the shown army stands on a way to another world and can still move (for the E key).
+func has_portal_now() -> bool:
+	return visible and _portal.visible and not _portal.disabled
 
 
 ## Whether the shown army's commander has rituals to open (for the Q key).
