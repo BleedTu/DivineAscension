@@ -143,12 +143,13 @@ func test_fearless_units_cannot_be_frightened() -> void:
 
 func test_area_shapes_hit_friend_and_foe() -> void:
 	var strike: Battle.Strike = Battle.Strike.new()
+	strike.crowd = BattleCrowd.new()
 	var wielder: Battle.Fighter = _fighter("levy", Vector2i(0, 5), 0, 1)
 	var target: Battle.Fighter = _fighter("levy", Vector2i(4, 5), 1, 2)
 	var friend: Battle.Fighter = _fighter("levy", Vector2i(5, 5), 0, 3)
 	var far: Battle.Fighter = _fighter("levy", Vector2i(9, 9), 1, 4)
 	for fighter: Battle.Fighter in [wielder, target, friend, far]:
-		strike.occupancy[fighter.cell] = fighter
+		strike.crowd.at[fighter.cell] = fighter
 	var burst: WeaponDef = WeaponDef.new()
 	burst.area = WeaponDef.BURST
 	burst.area_size = 1
@@ -161,7 +162,7 @@ func test_area_shapes_hit_friend_and_foe() -> void:
 	line.area = WeaponDef.LINE
 	line.area_size = 2
 	var behind: Battle.Fighter = _fighter("levy", Vector2i(6, 5), 1, 5)
-	strike.occupancy[behind.cell] = behind
+	strike.crowd.at[behind.cell] = behind
 	var lined: Array[Battle.Fighter] = Battle._in_area(strike, wielder, target, line)
 	assert_true(lined.has(friend) and lined.has(behind), "a line runs on past the target")
 	var cone: WeaponDef = WeaponDef.new()
@@ -169,8 +170,8 @@ func test_area_shapes_hit_friend_and_foe() -> void:
 	cone.area_size = 3
 	var near: Battle.Fighter = _fighter("levy", Vector2i(2, 5), 1, 6)
 	var back: Battle.Fighter = _fighter("levy", Vector2i(-2, 5), 0, 7)
-	strike.occupancy[near.cell] = near
-	strike.occupancy[back.cell] = back
+	strike.crowd.at[near.cell] = near
+	strike.crowd.at[back.cell] = back
 	var coned: Array[Battle.Fighter] = Battle._in_area(strike, wielder, near, cone)
 	assert_true(coned.has(near))
 	assert_false(coned.has(back), "a cone only reaches forward")

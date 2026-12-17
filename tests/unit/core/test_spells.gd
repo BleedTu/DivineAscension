@@ -35,9 +35,7 @@ func _strike_on(fighters: Array[Battle.Fighter]) -> Battle.Strike:
 	strike.round_number = 1
 	strike.report = Battle.Report.new()
 	strike.fighters = fighters
-	for fighter: Battle.Fighter in fighters:
-		for cell: Vector2i in fighter.cells():
-			strike.occupancy[cell] = fighter
+	strike.crowd = BattleCrowd.on_squares(40, 20, fighters)
 	return strike
 
 
