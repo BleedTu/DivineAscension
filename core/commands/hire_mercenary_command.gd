@@ -39,6 +39,9 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused("Nobody answers that offer.")
 	if not unit.commander and RecruitCommand.army_here(state, site, player) == null:
 		return CommandResult.refused("Mercenaries need a commander on the site to lead them.")
+	var points: int = Leadership.points_of(unit) * offer.count
+	if not unit.commander and Leadership.army_with_room(content, state, site.pos, player, points) == null:
+		return CommandResult.refused("Your commanders here cannot lead %d more command points." % points)
 	if not Economy.can_afford(owner, offer.cost):
 		return CommandResult.refused("Not enough resources (%s)." % Economy.describe(offer.cost))
 	return CommandResult.accepted()
@@ -51,7 +54,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	Economy.pay(owner, offer.cost)
 	owner.offers.remove_at(owner.offers.find(offer_id))
 	var unit: UnitDef = content.get_unit(offer.unit)
-	var army: ArmyState = RecruitCommand.army_here(state, site, player)
+	var army: ArmyState = Leadership.army_with_room(content, state, site.pos, player, Leadership.points_of(unit) * offer.count)
 	if unit.commander:
 		army = ArmyState.new()
 		army.id = state.new_id()

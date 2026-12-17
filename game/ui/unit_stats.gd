@@ -133,6 +133,7 @@ func _numbers(def: UnitDef, hp: int) -> GridContainer:
 		["Morale", "fearless" if def.morale >= UnitDef.FEARLESS else str(def.morale)], ["Rank", def.rank],
 		["Move", str(def.move)], ["Battle move", str(def.battle_move)],
 		["Size", "%dx%d" % [def.size, def.size]], ["Role", _role(def)],
+		["Leadership", str(def.leadership)] if def.commander else ["Command points", str(def.command_points)],
 	]
 	for pair: Array in pairs:
 		var key: Label = Parchment.label(str(pair[0]), Color(0.75, 0.72, 0.64))

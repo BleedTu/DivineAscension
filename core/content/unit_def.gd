@@ -13,11 +13,18 @@ const FEARLESS: int = 99
 ## Battlefield footprints: 1 = one square, 2 = a large being on 2x2 squares, 3 = a huge being on 3x3, 4 = an
 ## enormous one on 4x4.
 const MAX_SIZE: int = 4
+## Leadership of a commander whose data gives none.
+const DEFAULT_LEADERSHIP: int = 40
 
 var id: String = ""
 var name: String = ""
 ## Commanders lead armies; only they move on the map.
 var commander: bool = false
+## Leadership points a commander has (0 for troops): an army's troops may take up as many command points as its
+## commanders' leadership together ([Leadership]). Commanders without a value get [constant DEFAULT_LEADERSHIP].
+var leadership: int = 0
+## Command points one of these takes up in an army (commanders take none).
+var command_points: int = 1
 ## This commander can cast rituals.
 var caster: bool = false
 ## Never dies: battle damage, burning and world events leave it at 1 hit point at worst.
@@ -71,6 +78,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: 
 	def.name = DictRead.get_string(data, "name", def.id)
 	def.commander = DictRead.get_bool(data, "commander", false)
 	def.caster = DictRead.get_bool(data, "caster", false)
+	def.leadership = DictRead.get_int(data, "leadership", DEFAULT_LEADERSHIP if def.commander else 0)
+	def.command_points = DictRead.get_int(data, "command_points", 1)
 	def.immortal = DictRead.get_bool(data, "immortal", false)
 	def.debug = DictRead.get_bool(data, "debug", false)
 	def.symbol = DictRead.get_string(data, "symbol", "?")
@@ -129,6 +138,10 @@ static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: 
 		errors.append("unit '%s': hp must be at least 1" % def.id)
 	if def.move < 1:
 		errors.append("unit '%s': move must be at least 1" % def.id)
+	if def.leadership < 0 or def.command_points < 0:
+		errors.append("unit '%s': leadership and command_points cannot be negative" % def.id)
+		def.leadership = maxi(def.leadership, 0)
+		def.command_points = maxi(def.command_points, 0)
 	if def.size < 1 or def.size > MAX_SIZE:
 		errors.append("unit '%s': size must be 1, 2, 3 or 4" % def.id)
 		def.size = clampi(def.size, 1, MAX_SIZE)
@@ -150,6 +163,8 @@ func boosted(bonus: Dictionary[String, int]) -> UnitDef:
 	copy.id = id
 	copy.name = name
 	copy.commander = commander
+	copy.leadership = leadership
+	copy.command_points = command_points
 	copy.caster = caster
 	copy.immortal = immortal
 	copy.debug = debug

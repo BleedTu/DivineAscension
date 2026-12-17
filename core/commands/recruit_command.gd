@@ -1,8 +1,8 @@
 class_name RecruitCommand
 extends Command
 ## Recruits one group of a unit at a site the player holds. Each site has a few recruitment slots a month.
-## Troops join the player's army on the site at once; a recruited commander leads a new army there, which
-## cannot move until next month. A unit tagged "unique" (a deity) is recruited only while the player has none.
+## Troops join the player's first army on the site whose commanders can lead them ([Leadership]); a recruited
+## commander leads a new army there, which cannot move until next month. A unit tagged "unique" (a deity) is recruited only while the player has none.
 
 const TYPE: String = "recruit"
 const UNIQUE_TAG: String = "unique"
@@ -42,6 +42,9 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused("Not enough resources (%s)." % Economy.describe(unit.cost))
 	if not unit.commander and army_here(state, site, player) == null:
 		return CommandResult.refused("Troops need a commander on the site to lead them.")
+	var points: int = Leadership.points_of(unit) * unit.recruit_count
+	if not unit.commander and Leadership.army_with_room(content, state, site.pos, player, points) == null:
+		return CommandResult.refused("Your commanders here cannot lead %d more command points." % points)
 	return CommandResult.accepted()
 
 
@@ -80,7 +83,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		army.ap = 0
 		state.armies[army.id] = army
 	else:
-		army = army_here(state, site, player)
+		army = Leadership.army_with_room(content, state, site.pos, player, Leadership.points_of(unit) * unit.recruit_count)
 		for _i: int in unit.recruit_count:
 			army.units.append(UnitState.create(state.new_id(), unit))
 	return [GameEvent.make(GameEvent.RECRUITED, {"player": player, "site": site_id, "unit": unit_id, "count": unit.recruit_count, "army": army.id})]

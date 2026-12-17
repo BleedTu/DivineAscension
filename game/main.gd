@@ -1,9 +1,9 @@
 extends Node
 ## Main scene: builds the map view, camera, HUD and battle replay, and starts a game. It also runs the troop
 ## view: right click on your army shows your armies on its tile lined up on the battlefield. Clicking a unit of
-## another army there takes it into the chosen army (Shift+click: all of that army's troops), clicking one of the
-## chosen army's troops leaves it on the tile without a commander, and clicking another commander chooses that
-## army ([TransferUnitsCommand]). Right click on any unit on a battlefield shows its stats. It also opens the
+## another army there takes it into the chosen army (Shift+click: all of that army's troops its commanders can
+## still lead), clicking one of the chosen army's troops leaves it on the tile without a commander, and clicking
+## another commander chooses that army ([TransferUnitsCommand]). Right click on any unit on a battlefield shows its stats. It also opens the
 ## commander windows (rituals, stats) from the commander panel, and after a summoning shows the army on its
 ## battlefield with the new units fading in.
 ##
@@ -262,10 +262,16 @@ func _on_troop_clicked(unit_id: int, army_id: int) -> void:
 			return
 		var taken: Array[int] = [unit_id]
 		if Input.is_key_pressed(KEY_SHIFT):
+			# All of its troops, or as many as the chosen army's commanders can still lead.
 			taken.clear()
+			var room: int = Leadership.room(Game.content, lead)
 			for unit: UnitState in holder.units:
-				if unit.id != holder.leader_id:
+				var points: int = Leadership.points_of(Game.content.get_unit(unit.def_id))
+				if unit.id != holder.leader_id and points <= room:
+					room -= points
 					taken.append(unit.id)
+			if taken.is_empty():
+				taken.append(unit_id)
 		var joining: TransferUnitsCommand = TransferUnitsCommand.create(state.current().id, holder.id, lead.id, taken)
 		var why: String = joining.validate(Game.content, state).reason
 		if not Game.submit(joining):

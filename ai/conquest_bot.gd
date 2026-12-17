@@ -44,18 +44,25 @@ const HEAL_SCORE: float = 1000.0
 ## Plays [param player_id]'s turn (items, rituals, recruiting and moving) and ends it. Returns everything that
 ## happened. [param attack_players]: whether rival players' sites and armies count as targets, and whether it
 ## plays for the ways to win (off when taming a world alone, so the game is not won before it is tamed).
-## Commanders take in the player's leaderless troops standing on their tile.
+## Commanders take in the player's leaderless troops standing on their tile, as many as they can lead.
 static func _gather_leaderless(core: GameCore, player_id: int) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for band: ArmyState in core.state.armies_of(player_id, true):
 		if not band.leaderless():
 			continue
 		for army: ArmyState in core.state.armies_at(band.pos):
-			if army.owner == player_id and not army.leaderless() and army.attack_target == null:
-				var units: Array[int] = []
-				for unit: UnitState in band.units:
+			if army.owner != player_id or army.leaderless() or army.attack_target != null:
+				continue
+			var room: int = Leadership.room(core.content, army)
+			var units: Array[int] = []
+			for unit: UnitState in band.units:
+				var points: int = Leadership.points_of(core.content.get_unit(unit.def_id))
+				if points <= room:
+					room -= points
 					units.append(unit.id)
+			if not units.is_empty():
 				events.append_array(core.submit(TransferUnitsCommand.create(player_id, band.id, army.id, units)).events)
+			if core.state.get_army(band.id) == null:
 				break
 	return events
 
@@ -196,12 +203,14 @@ static func _recruit(core: GameCore, player_id: int) -> Array[GameEvent]:
 		var site_def: SiteDef = core.content.get_site(site.def_id)
 		if site_def == null or not site_def.recruit:
 			continue
-		events.append_array(_hire_commander(core, player, site))
+		events.append_array(_hire_commander(core, player, site, _full_here(core, faction, player, site)))
 		while site.slots_left(site_def.recruit_slots, state.turn) > 0:
 			var leaderless: bool = state.armies_of(player_id).is_empty()
 			var choice: String = _commander_choice(core, faction, player, leaderless)
 			if choice.is_empty() and RecruitCommand.army_here(state, site, player_id) != null:
-				choice = _best_troop(core, faction, player)
+				# Commanders here full: a new commander first, who then leads the next troops.
+				var full: bool = _full_here(core, faction, player, site)
+				choice = _commander_choice(core, faction, player, true) if full else _best_troop(core, faction, player)
 			if choice.is_empty():
 				break
 			var result: CommandResult = core.submit(RecruitCommand.create(player_id, site.id, choice))
@@ -211,10 +220,20 @@ static func _recruit(core: GameCore, player_id: int) -> Array[GameEvent]:
 	return events
 
 
+## Whether the player's commanders on [param site] have no room left for the troops it would recruit next.
+static func _full_here(core: GameCore, faction: FactionDef, player: PlayerState, site: SiteState) -> bool:
+	if RecruitCommand.army_here(core.state, site, player.id) == null:
+		return false
+	var troop: UnitDef = core.content.get_unit(_best_troop(core, faction, player))
+	var points: int = Leadership.points_of(troop) * troop.recruit_count if troop != null else 1
+	return Leadership.army_with_room(core.content, core.state, site.pos, player.id, maxi(points, 1)) == null
+
+
 ## Hires a commander from this month's mercenary offers at [param site] when short of armies (always when it has
-## none) and it can afford it, as it would recruit one ([method _commander_choice]). At most one a month.
-static func _hire_commander(core: GameCore, player: PlayerState, site: SiteState) -> Array[GameEvent]:
-	var needed: bool = core.state.armies_of(player.id).is_empty()
+## none, or when the commanders there are [param full]) and it can afford it, as it would recruit one
+## ([method _commander_choice]). At most one a month.
+static func _hire_commander(core: GameCore, player: PlayerState, site: SiteState, full: bool = false) -> Array[GameEvent]:
+	var needed: bool = core.state.armies_of(player.id).is_empty() or full
 	if not needed and core.state.armies_of(player.id).size() >= wanted_armies(core.state, player.id):
 		return []
 	for offer_id: String in player.offers:
@@ -264,6 +283,10 @@ static func _best_troop(core: GameCore, faction: FactionDef, player: PlayerState
 	return best
 
 
+## Moves [param army] toward the target it picks. Its stack (the player's other armies on its tile that can still
+## move) counts toward what it can beat: when the target is too strong for it alone, the strongest of the stack
+## march with it until together they are strong enough, in one group move, as a player would (each commander
+## leads only so many troops, see [Leadership]).
 static func _move_army(core: GameCore, player_id: int, army: ArmyState, attack_players: bool) -> Array[GameEvent]:
 	if army.ap <= 0:
 		return []
@@ -271,29 +294,85 @@ static func _move_army(core: GameCore, player_id: int, army: ArmyState, attack_p
 	var here: Vector3i = Pathfinder.node(army.pos)
 	var far: Pathfinder.Reach = Pathfinder.reachable(MovementRules.graph_of(core.content, state), here, WHOLE_MAP,
 		MovementRules.blocked_for(core.content, state, player_id))
-	var target: Vector3i = _pick_target(core, player_id, army, far, attack_players)
+	var stack: Array[ArmyState] = _stack(core, player_id, army)
+	var stack_power: float = 0.0
+	for member: ArmyState in stack:
+		stack_power += army_power(core.content, member)
+	var target: Vector3i = _pick_target(core, player_id, army, far, attack_players, stack_power)
 	if target == here:
 		return []
-	var near: Pathfinder.Reach = core.reach_of(army.id)
+	var marching: Array[ArmyState] = [army]
+	var needed: float = _needed_power(core, player_id, Pathfinder.pos_of(target))
+	var power: float = army_power(core.content, army)
+	for member: ArmyState in stack:
+		if power >= needed:
+			break
+		if member != army:
+			marching.append(member)
+			power += army_power(core.content, member)
+	var reaches: Array[Pathfinder.Reach] = []
+	for member: ArmyState in marching:
+		reaches.append(core.reach_of(member.id))
 	var goal: Vector3i = target
-	if not near.can_reach(target) and not near.can_attack(target):
-		# Walk as far along the long path as this month allows (through gates too).
+	if not _all_get_there(reaches, target):
+		# Walk as far along the long path as this month allows (through gates too), all of them together.
 		goal = here
 		for step: Vector3i in far.path_to(target):
-			if near.can_reach(step):
+			if _all_get_there(reaches, step, false):
 				goal = step
 			else:
 				break
 	if goal == here:
 		return []
-	return core.submit(MoveCommand.create(player_id, army.id, Pathfinder.pos_of(goal))).events
+	if marching.size() == 1:
+		return core.submit(MoveCommand.create(player_id, army.id, Pathfinder.pos_of(goal))).events
+	var ids: Array[int] = []
+	for member: ArmyState in marching:
+		ids.append(member.id)
+	return core.submit(GroupMoveCommand.create(player_id, ids, Pathfinder.pos_of(goal))).events
+
+
+## [param army] and the player's other armies on its tile that can still move this month and have no attack
+## ordered, strongest first ([param army] among them).
+static func _stack(core: GameCore, player_id: int, army: ArmyState) -> Array[ArmyState]:
+	var found: Array[ArmyState] = []
+	for other: ArmyState in core.state.armies_at(army.pos):
+		if other.owner == player_id and not other.leaderless() and other.ap > 0 and other.attack_target == null:
+			found.append(other)
+	found.sort_custom(func(a: ArmyState, b: ArmyState) -> bool:
+		var power_a: float = army_power(core.content, a)
+		var power_b: float = army_power(core.content, b)
+		return power_a > power_b or (power_a == power_b and a.id < b.id))
+	return found
+
+
+## The power an attack on [param pos] needs with the bot's margin, less what is already ordered to attack it
+## (0 when nobody hostile holds it).
+static func _needed_power(core: GameCore, player_id: int, pos: WorldPos) -> float:
+	var guard_power: float = 0.0
+	var site: SiteState = core.state.site_at(pos)
+	if site != null:
+		guard_power += ConquestRules.garrison_power(core.content, site, player_id)
+	for defender: ArmyState in ConquestRules.hostile_armies_at(core.state, pos, player_id):
+		guard_power += army_power(core.content, defender)
+	return maxf(guard_power * SAFETY - _joining_power(core, player_id, pos), 0.0)
+
+
+## Whether every one of [param reaches] gets to [param node] this month (or, with [param attack], can attack it).
+static func _all_get_there(reaches: Array[Pathfinder.Reach], node: Vector3i, attack: bool = true) -> bool:
+	for reach: Pathfinder.Reach in reaches:
+		if not reach.can_reach(node) and not (attack and reach.can_attack(node)):
+			return false
+	return true
 
 
 ## The best place to head for, on any world: the most valuable beatable target per action point of distance,
-## or home to regroup or to defend a threatened citadel.
-static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: Pathfinder.Reach, attack_players: bool) -> Vector3i:
+## or home to regroup or to defend a threatened citadel. [param stack_power]: what the army and the armies that
+## can march with it are worth together (default: the army alone).
+static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: Pathfinder.Reach, attack_players: bool,
+		stack_power: float = -1.0) -> Vector3i:
 	var state: GameState = core.state
-	var power: float = army_power(core.content, army)
+	var power: float = stack_power if stack_power >= 0.0 else army_power(core.content, army)
 	var here: Vector3i = Pathfinder.node(army.pos)
 	var home: Vector3i = _home(core, player_id, army, far)
 	var best: Vector3i = here

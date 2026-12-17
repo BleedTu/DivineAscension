@@ -82,9 +82,13 @@ static func happen(content: ContentDB, state: GameState, event_def: EventDef, pl
 					if def != null:
 						unit.hp = def.hp
 			EventDef.UNITS:
+				# Those the army's commanders cannot lead stay on the tile as leaderless troops.
 				var unit_def: UnitDef = content.get_unit(effect.unit)
 				for _i: int in effect.count:
-					army.units.append(UnitState.create(state.new_id(), unit_def))
+					var joins: ArmyState = army
+					if Leadership.limited(army) and Leadership.room(content, army) < Leadership.points_of(unit_def):
+						joins = TransferUnitsCommand.left_behind(state, army)
+					joins.units.append(UnitState.create(state.new_id(), unit_def))
 			EventDef.ITEM:
 				var found: GameEvent = Items.find(content, state, army, effect.table, "event")
 				if found != null:

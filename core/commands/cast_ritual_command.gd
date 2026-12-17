@@ -58,6 +58,11 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	for requirement: RequirementDef in ritual.requires:
 		if not VictoryRules.meets(content, state, player, requirement):
 			return CommandResult.refused("The ritual needs you to %s." % requirement.describe(content))
+	if ritual.kind == RitualDef.SUMMON:
+		var site_here: SiteState = state.site_at(army.pos)
+		var points: int = Leadership.points_of(content.get_unit(ritual.unit)) * ritual.count_at(site_here.def_id if site_here != null else "")
+		if points > Leadership.room(content, army):
+			return CommandResult.refused("Your commanders cannot lead %d more command points." % points)
 	if ritual.kind == RitualDef.OPEN_WAY:
 		var world_index: int = state.world_index_of(ritual.world)
 		if world_index < 0 or world_index == army.pos.world:

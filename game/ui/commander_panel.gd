@@ -1,6 +1,7 @@
 class_name CommanderPanel
 extends PanelContainer
-## The top-right panel for the selected army: its commander's name and what it can do: open the ritual menu
+## The top-right panel for the selected army: its commander's name, the command points its troops take up of its
+## commanders' leadership ([Leadership]), and what it can do: open the ritual menu
 ## (Q), see and swap its troops (T) and see the commander's stats (I). For leaderless troops only the troops.
 ## On a tile with a way to another world (a gate, Skyreach Peak), also go through it (E).
 
@@ -11,6 +12,7 @@ signal portal_requested(army_id: int)
 
 var army_id: int = -1
 var _title: Label
+var _leadership: Label
 var _rituals: Button
 var _troops: Button
 var _stats: Button
@@ -25,6 +27,12 @@ func _ready() -> void:
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_theme_color_override("font_color", Color(0.93, 0.86, 0.68))
 	column.add_child(_title)
+	_leadership = Label.new()
+	_leadership.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_leadership.add_theme_font_size_override("font_size", 13)
+	_leadership.mouse_filter = Control.MOUSE_FILTER_PASS
+	_leadership.tooltip_text = "Command points the troops take up, of what the commanders can lead."
+	column.add_child(_leadership)
 	column.add_child(HSeparator.new())
 	_rituals = _button("Rituals (Q)", func() -> void: rituals_requested.emit(army_id))
 	column.add_child(_rituals)
@@ -50,6 +58,11 @@ func show_for(army: int) -> void:
 	var def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
 	var led: bool = not shown.leaderless()
 	_title.text = def.name if led and def != null else "Leaderless troops (%d)" % shown.units.size()
+	_leadership.visible = led
+	var used: int = Leadership.used(Game.content, shown)
+	var lead: int = Leadership.of(Game.content, shown)
+	_leadership.text = "Leadership %d / %d" % [used, lead]
+	_leadership.add_theme_color_override("font_color", Color(0.95, 0.55, 0.45) if used > lead else Color(0.8, 0.8, 0.78))
 	_rituals.visible = led
 	_stats.visible = led
 	_rituals.disabled = not led or not has_rituals(state, shown)
