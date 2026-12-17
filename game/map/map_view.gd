@@ -64,6 +64,10 @@ const PORTAL_MARK: float = 20.0
 const PORTAL_FILL: Color = Color(0.17, 0.09, 0.3, 0.94)
 const PORTAL_FRAME: Color = Color(0.93, 0.8, 0.5)
 const PORTAL_STAR: Color = Color(0.96, 0.94, 1.0)
+## A landmark standing on a cloud shows this share of its picture (from its top), and the cloud wreath around
+## the cut has this many puffs.
+const SUMMIT_SHOWN: float = 0.5
+const WREATH_PUFFS: int = 9
 const SWORD_COLOR: Color = Color(0.93, 0.93, 0.96)
 ## How fast and how strongly the selected armies' cards blink.
 const BLINK_SPEED: float = 5.0
@@ -109,6 +113,8 @@ var _armies: Node2D
 ## Where the drawing functions of sites and army cards draw: the layer being drawn.
 var _canvas: CanvasItem
 var _name_font: SystemFont
+## The soft round puff of the cloud wreath around a summit (made once).
+var _puff: GradientTexture2D
 var _decor: DecorLayer
 ## The world below the one shown, seen through its open sky ([member WorldDef.below]), and the clouds over it.
 var _below: MapView
@@ -900,17 +906,59 @@ func _draw_site(site: SiteState) -> void:
 
 
 ## A site drawn as a landmark ([member SiteDef.landmark]): its picture standing on the tile, grown, with its
-## name floating above it like a landmark's.
+## name floating above it like a landmark's. On a cloud only its top shows, rising out of a wreath of cloud
+## (Skyreach Peak's summit in the Cloud Realm).
 func _draw_landmark_site(site: SiteState, def: SiteDef, art: Texture2D) -> void:
 	var stands: Vector2 = (Vector2(site.pos.cell) + Vector2(0.5, 0.95)) * TILE
-	_canvas.draw_texture_rect(art, DecorLayer.rect_of(art, stands, def.landmark_scale), false)
+	var rect: Rect2 = DecorLayer.rect_of(art, stands, def.landmark_scale)
+	var top: Vector2 = DecorLayer.top_of(art, stands, def.landmark_scale)
+	var terrain: TerrainDef = Game.content.get_terrain(Game.core.state.worlds[site.pos.world].terrain_at(site.pos.cell))
+	if terrain != null and terrain.cloud > 0.0:
+		# The top part of the picture, its cut sunk into the cloud just below the tile's middle.
+		var top_share: float = MapLandmark.top_share(art)
+		var cut_share: float = top_share + (1.0 - top_share) * SUMMIT_SHOWN
+		var cut_y: float = (float(site.pos.cell.y) + 0.62) * TILE
+		var shift: float = cut_y - (rect.position.y + rect.size.y * cut_share)
+		var shown: Rect2 = Rect2(rect.position + Vector2(0, shift), Vector2(rect.size.x, rect.size.y * cut_share))
+		_canvas.draw_texture_rect_region(art, shown, Rect2(Vector2.ZERO, Vector2(art.get_width(), art.get_height() * cut_share)))
+		_draw_cloud_wreath(site.pos.cell, Vector2(stands.x, cut_y), rect.size.x * 0.42)
+		top.y += shift
+	else:
+		_canvas.draw_texture_rect(art, rect, false)
 	if site.owner >= 0:
 		_canvas.draw_rect(_inner(site.pos.cell), owner_color(site.owner), false, 3.0)
-	var top: Vector2 = DecorLayer.top_of(art, stands, def.landmark_scale)
 	var spot: Vector2 = Vector2(top.x - NAME_WIDTH * 0.5, top.y - NAME_GAP)
 	_canvas.draw_string_outline(_landmark_font(), spot, def.name, HORIZONTAL_ALIGNMENT_CENTER, NAME_WIDTH, NAME_SIZE + 2,
 		NAME_OUTLINE, NAME_SHADE)
 	_canvas.draw_string(_landmark_font(), spot, def.name, HORIZONTAL_ALIGNMENT_CENTER, NAME_WIDTH, NAME_SIZE + 2, NAME_COLOR)
+
+
+## Soft puffs of cloud along a line [param width] wide at [param center], hiding where a summit's picture is
+## cut; placed by the tile, so they stay put.
+func _draw_cloud_wreath(cell: Vector2i, center: Vector2, width: float) -> void:
+	if _puff == null:
+		var fade: Gradient = Gradient.new()
+		fade.set_color(0, Color(1, 1, 1, 1))
+		fade.set_color(1, Color(1, 1, 1, 0))
+		fade.add_point(0.55, Color(1, 1, 1, 0.9))
+		_puff = GradientTexture2D.new()
+		_puff.gradient = fade
+		_puff.fill = GradientTexture2D.FILL_RADIAL
+		_puff.fill_from = Vector2(0.5, 0.5)
+		_puff.fill_to = Vector2(1.0, 0.5)
+		_puff.width = 64
+		_puff.height = 64
+	for i: int in WREATH_PUFFS:
+		var roll: int = hash([cell, i, "puff"]) & 0x7fffffff
+		var along: float = (float(i) / (WREATH_PUFFS - 1) - 0.5) * width * 2.0
+		var size: float = TILE * (0.55 + float(roll % 100) / 100.0 * 0.35) * (1.0 - absf(along) / (width * 2.6))
+		var lift: float = (float((roll >> 8) % 100) / 100.0 - 0.5) * TILE * 0.16 + absf(along) * 0.12
+		var spot: Vector2 = center + Vector2(along, lift)
+		# A faint blue-grey underside first, then the bright puff a little above it.
+		var puff: Vector2 = Vector2(size, size * 0.75)
+		_canvas.draw_texture_rect(_puff, Rect2(spot - puff * 0.5 + Vector2(0, size * 0.1), puff * 0.9), false,
+			Color(0.78, 0.83, 0.92, 0.35))
+		_canvas.draw_texture_rect(_puff, Rect2(spot - puff * 0.5, puff), false)
 
 
 ## The mark of a way to another world, in the tile's top left corner, with the number of the world it leads
