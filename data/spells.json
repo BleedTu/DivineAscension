@@ -18,6 +18,8 @@
 		{"id": "ice_storm", "name": "Ice Storm", "school": "frost", "level": 2, "target": "enemy", "range": 7, "damage": [2, 5], "type": "cold", "area": {"shape": "burst", "size": 1}, "effects": [{"effect": "chilled", "chance": 40, "power": 1}], "cooldown": 3, "fatigue": 6, "rest": 6},
 		{"id": "healing_touch", "name": "Healing Touch", "school": "healing", "level": 1, "target": "ally", "range": 5, "heal": [4, 8], "cooldown": 1, "fatigue": 8, "rest": 6},
 		{"id": "healing_circle", "name": "Circle of Healing", "school": "healing", "level": 2, "target": "ally", "range": 5, "area": {"shape": "burst", "size": 1}, "heal": [2, 5], "cooldown": 3, "fatigue": 9, "rest": 8},
+		{"id": "frozen_moment", "name": "Frozen Moment", "school": "time", "level": 3, "target": "enemy", "range": 7, "type": "shock", "area": {"shape": "burst", "size": 1}, "effects": [{"effect": "stunned", "chance": 60, "power": 1, "rounds": 2}], "cooldown": 4, "fatigue": 8, "rest": 8},
+		{"id": "toll_of_years", "name": "Toll of Years", "school": "time", "level": 2, "target": "enemy", "range": 8, "damage": [3, 7], "type": "blunt", "armor": "negating", "effects": [{"effect": "weakened", "chance": 50, "power": 1}], "cooldown": 1, "fatigue": 6, "rest": 4},
 		{"id": "haste", "name": "Haste", "school": "elements", "level": 2, "target": "ally", "range": 5, "area": {"shape": "burst", "size": 1}, "effects": [{"effect": "hasted", "power": 1, "rounds": 5}], "cooldown": 5, "fatigue": 10, "rest": 8}
 	]
 }

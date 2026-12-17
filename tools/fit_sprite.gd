@@ -4,7 +4,7 @@ extends SceneTree
 ## ([method PlaceholderArt.shown_in_card]), and can move them into place. Run:
 ##   "$GODOT" --headless --path . -s res://tools/fit_sprite.gd -- --unit=dawn_swordsman
 ##   --unit=a,b       these units (default: every unit with art in assets/units)
-##   --fix            first move both poses by the same offset: the feet onto the last row above the free space
+##   --fix            first move both poses (and every frame of an attack animation) by the same offset: the feet onto the last row above the free space
 ##                    (row 61 of 64), the standing figure to the middle, then up to 4 px aside if that cuts fewer
 ##                    pixels of the attack pose. Overwrites the PNGs (they are in git); run Godot's import after.
 ##   --sheet=out.png  also draw a contact sheet: a row per card, columns idle right, idle left, attack right,
@@ -26,6 +26,9 @@ const SHEET_ZOOM: int = 2
 const MAX_ASIDE: int = 4
 
 var content: ContentDB
+## The highest drawn row of the unit's attack animation, if it has one (-1 if not): the game draws every pose
+## small enough for it too ([method PlaceholderArt.figure_top]).
+var strip_top: int = -1
 
 
 class Card:
@@ -63,6 +66,9 @@ func _initialize() -> void:
 			problems += 1
 			continue
 		var cards: Array[Card] = _cards(def)
+		var strip_path: String = PlaceholderArt.path_of("units", unit_id + AttackAnimation.SUFFIX)
+		var strip: Image = _load(strip_path)
+		strip_top = strip.get_used_rect().position.y if strip != null and strip.get_used_rect().has_area() else -1
 		if options.has("fix"):
 			var offset: Vector2i = _best_offset(idle, attack, cards)
 			if offset != Vector2i.ZERO:
@@ -71,6 +77,10 @@ func _initialize() -> void:
 				if attack != null:
 					attack = _shifted(attack, offset)
 					attack.save_png(ProjectSettings.globalize_path(PlaceholderArt.path_of("units", unit_id + PlaceholderArt.ATTACK_POSE)))
+				if strip != null:
+					strip = _shifted_frames(strip, idle.get_height(), offset)
+					strip.save_png(ProjectSettings.globalize_path(strip_path))
+					strip_top = strip.get_used_rect().position.y
 			print("%s: moved both poses by %d, %d px" % [unit_id, offset.x, offset.y])
 		var lines: PackedStringArray = _verdict(idle, attack, cards)
 		if lines.is_empty():
@@ -219,11 +229,22 @@ func _shifted(image: Image, offset: Vector2i) -> Image:
 	return moved
 
 
-## The top row both poses are drawn to (as [method PlaceholderArt.figure_top]).
+## Every frame of an animation strip (frames [param side] px wide, side by side) moved by [param offset].
+func _shifted_frames(strip: Image, side: int, offset: Vector2i) -> Image:
+	var moved: Image = Image.create_empty(strip.get_width(), strip.get_height(), false, Image.FORMAT_RGBA8)
+	for left: int in range(0, strip.get_width(), side):
+		var frame: Image = strip.get_region(Rect2i(left, 0, side, strip.get_height()))
+		moved.blit_rect(_shifted(frame, offset), Rect2i(0, 0, side, strip.get_height()), Vector2i(left, 0))
+	return moved
+
+
+## The top row both poses are drawn to (as [method PlaceholderArt.figure_top], with the attack animation).
 func _figure_top(idle: Image, attack: Image) -> int:
 	var top: int = idle.get_used_rect().position.y
 	if attack != null:
 		top = mini(top, attack.get_used_rect().position.y)
+	if strip_top >= 0:
+		top = mini(top, strip_top)
 	return top
 
 

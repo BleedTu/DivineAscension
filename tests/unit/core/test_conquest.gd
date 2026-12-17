@@ -177,6 +177,19 @@ func test_recruitment_is_limited_by_slots_money_and_faction() -> void:
 	assert_false(core.submit(RecruitCommand.create(0, citadel.id, "dawn_archer")).ok, "too poor")
 
 
+func test_a_unique_unit_is_recruited_only_while_its_player_has_none() -> void:
+	var citadel: SiteState = TestFixtures.add_site(core, "citadel", Vector2i(0, 0), 0)
+	core.state.players[0].resources["gold"] = 10000
+	assert_true(core.content.get_unit("chronomancer").tags.has(RecruitCommand.UNIQUE_TAG))
+	assert_true(core.submit(RecruitCommand.create(0, citadel.id, "chronomancer")).ok)
+	var second: CommandResult = core.submit(RecruitCommand.create(0, citadel.id, "chronomancer"))
+	assert_false(second.ok, "only one")
+	assert_string_contains(second.reason, "only one")
+	for army: ArmyState in core.state.armies_of(0, true):
+		army.units = army.units.filter(func(member: UnitState) -> bool: return member.def_id != "chronomancer")
+	assert_true(core.submit(RecruitCommand.create(0, citadel.id, "chronomancer")).ok, "again once he is gone")
+
+
 func test_cannot_recruit_at_someone_elses_site() -> void:
 	var village: SiteState = TestFixtures.add_site(core, "citadel", Vector2i(0, 0), 1)
 	assert_false(core.submit(RecruitCommand.create(0, village.id, "dawn_herald")).ok)

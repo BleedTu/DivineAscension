@@ -64,6 +64,10 @@ var _round: int = 0
 ## "move", "fight" or "done".
 var _phase: String = "done"
 var _timer: float = 0.0
+## Replay time in seconds (follows the speed button): attack animations and late hit numbers are timed by it.
+var _clock: float = 0.0
+## Set by [method freeze_at]: the replay stands still, so striking units show their still attack pose.
+var _frozen: bool = false
 ## Strikes shown this beat: from, to (Vector2 squares), text, color.
 var _flashes: Array[Dictionary] = []
 var _speed: float = 1.0
@@ -180,7 +184,11 @@ func is_playing() -> bool:
 ## strikes on screen (attack poses, damage), at [param cell] px a square (0 = the opening zoom), centred on
 ## unit [param focus_unit] (0 = keep the view). 0 for [param round_number] is the first round in which a unit
 ## of [param striker_def] strikes or casts.
-func freeze_at(round_number: int, striker_def: String = "", cell: float = 0.0, focus_unit: int = 0) -> void:
+## [param animation_time] >= 0 shows attack animations that many seconds into the fight beat instead of the
+## still attack poses (for checking animations).
+func freeze_at(round_number: int, striker_def: String = "", cell: float = 0.0, focus_unit: int = 0,
+		animation_time: float = -1.0) -> void:
+	_frozen = animation_time < 0.0
 	var stop: int = round_number
 	if stop <= 0:
 		stop = 1
@@ -199,6 +207,7 @@ func freeze_at(round_number: int, striker_def: String = "", cell: float = 0.0, f
 		_start_moves(stop)
 		_settle_moves()
 		_fight(stop)
+	_clock += maxf(animation_time, 0.0)
 	_phase = "fight"
 	_timer = INF
 	if cell > 0.0:
@@ -387,6 +396,7 @@ func _start_next() -> void:
 	_round = 0
 	_phase = "fight"
 	_timer = 0.4
+	_frozen = false
 	_flashes.clear()
 	var owners: Array = DictRead.get_array(_battle, "owners")
 	_title.text = "Battle: %s (attacking) vs %s   |   %s" % [_side_name(owners, Battle.ATTACKER),
@@ -466,6 +476,8 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	if _phase == "done":
 		return
+	if not is_inf(_timer):
+		_clock += delta * _speed
 	_timer -= delta * _speed
 	if _timer <= 0.0:
 		_next_beat()
@@ -533,6 +545,21 @@ func _settle_moves() -> void:
 		unit["from"] = unit["to"]
 
 
+## [param unit] attacks this beat: it shows its attack pose, or plays its attack animation from now on.
+func _strike(unit: Dictionary) -> void:
+	if not DictRead.get_bool(unit, "striking"):
+		unit["struck_at"] = _clock
+	unit["striking"] = true
+
+
+## Replay time when the blow of [param unit] (striking this beat) lands: at once for a still pose, at the
+## release frame of an attack animation.
+func _lands_at(unit: Dictionary) -> float:
+	var def: UnitDef = Game.content.get_unit(DictRead.get_string(unit, "def"))
+	var animation: AttackAnimation = AttackAnimation.of(def.id) if def != null and not _frozen else null
+	return DictRead.get_float(unit, "struck_at", _clock) + (AttackAnimation.RELEASE_AT if animation != null else 0.0)
+
+
 static func _effect_color(effect: String) -> Color:
 	var color: Color = EFFECT_MARKS[effect][1] if EFFECT_MARKS.has(effect) else Color.WHITE
 	return color
@@ -550,32 +577,34 @@ func _fight(round_number: int) -> void:
 				var target: Dictionary = _unit(DictRead.get_int(action, "target"))
 				if actor.is_empty() or target.is_empty():
 					continue
+				_strike(actor)
 				var hit: bool = DictRead.get_bool(action, "hit")
 				var damage: int = DictRead.get_int(action, "damage")
 				if hit:
 					target["hp"] = DictRead.get_int(target, "hp") - damage
 				if DictRead.get_bool(action, "killed"):
 					target["dead"] = true
+					# It falls when the blow lands (an attack animation's release frame).
+					target["falls_at"] = _lands_at(actor)
 				actor["hp"] = DictRead.get_int(actor, "hp") + DictRead.get_int(action, "drained")
-				actor["striking"] = true
 				_turn_toward(actor, target["to"])
 				var shown: String = ("-%d" % damage) if hit else "miss"
 				if DictRead.get_bool(action, "crit"):
 					shown += "!"
 				if DictRead.get_bool(action, "spell") and damage == 0:
 					shown = ""
-				_flashes.append({"from": actor["to"], "to": target["to"], "text": shown,
+				_flashes.append({"from": actor["to"], "to": target["to"], "text": shown, "after": _lands_at(actor),
 					"color": ATTACK_FLASH if DictRead.get_int(actor, "side") == Battle.ATTACKER else DEFEND_FLASH})
 			"cast":
 				var caster: Dictionary = _unit(DictRead.get_int(action, "actor"))
 				var aim: Dictionary = _unit(DictRead.get_int(action, "target"))
 				if caster.is_empty() or aim.is_empty():
 					continue
-				caster["striking"] = true
+				_strike(caster)
 				_turn_toward(caster, aim["to"])
 				# The spell's name over the caster, and a line to where it lands.
 				_flashes.append({"from": aim["to"], "to": caster["to"], "text": DictRead.get_string(action, "spell"),
-					"color": SPELL_FLASH})
+					"color": SPELL_FLASH, "after": _lands_at(caster)})
 			"heal":
 				var healed: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				if healed.is_empty():
@@ -618,10 +647,10 @@ func _fight(round_number: int) -> void:
 				var object: Dictionary = _objects[object_id]
 				object["hp"] = DictRead.get_int(object, "hp") - DictRead.get_int(action, "damage")
 				object["destroyed"] = DictRead.get_bool(action, "destroyed")
-				breaker["striking"] = true
+				_strike(breaker)
 				_turn_toward(breaker, object["cell"])
 				_flashes.append({"from": breaker["to"], "to": object["cell"], "text": "-%d" % DictRead.get_int(action, "damage"),
-					"color": Color(0.85, 0.75, 0.6)})
+					"color": Color(0.85, 0.75, 0.6), "after": _lands_at(breaker)})
 			"rout":
 				var fleeing: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				if not fleeing.is_empty():
@@ -749,6 +778,8 @@ func _draw_units_and_strikes() -> void:
 		var owner_value: float = DictRead.to_float(owners[side], -1.0) if side < owners.size() else -1.0
 		_draw_unit(unit, MapView.owner_color(roundi(owner_value)), progress)
 	for flash: Dictionary in _flashes:
+		if DictRead.get_float(flash, "after") > _clock:
+			continue
 		var from_cell: Vector2 = flash["from"]
 		var to_cell: Vector2 = flash["to"]
 		var from: Vector2 = _screen(from_cell)
@@ -756,10 +787,12 @@ func _draw_units_and_strikes() -> void:
 		var color: Color = flash["color"]
 		draw_line(from, to, Color(color, 0.8), 2.0, true)
 		var font_size: int = clampi(int(_cell * 0.5), 11, 20)
-		var at: Vector2 = to + Vector2(-_cell, -_cell * 0.15)
-		draw_string_outline(ThemeDB.fallback_font, at, str(flash["text"]), HORIZONTAL_ALIGNMENT_CENTER, _cell * 2.0, font_size, 4,
-			Color(0, 0, 0, 0.85))
-		draw_string(ThemeDB.fallback_font, at, str(flash["text"]), HORIZONTAL_ALIGNMENT_CENTER, _cell * 2.0, font_size, color)
+		# Centred over the square, as wide as the text needs (a long spell name is not cut).
+		var text: String = str(flash["text"])
+		var width: float = maxf(_cell * 2.0, ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 8.0)
+		var at: Vector2 = to + Vector2(-width * 0.5, -_cell * 0.15)
+		draw_string_outline(ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, 4, Color(0, 0, 0, 0.85))
+		draw_string(ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, color)
 
 
 func _draw_object(object: Dictionary) -> void:
@@ -782,7 +815,7 @@ func _draw_object(object: Dictionary) -> void:
 
 
 func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
-	if DictRead.get_bool(unit, "fled") or DictRead.get_bool(unit, "dead"):
+	if DictRead.get_bool(unit, "fled") or (DictRead.get_bool(unit, "dead") and _clock >= DictRead.get_float(unit, "falls_at")):
 		return
 	var from: Vector2 = unit["from"]
 	var to: Vector2 = unit["to"]
@@ -805,14 +838,23 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
 	var art: CanvasTexture = PlaceholderArt.smooth_texture("units", def.id) if def != null else null
 	var pose: CanvasTexture = PlaceholderArt.attack_texture(def.id) if def != null and DictRead.get_bool(unit, "striking") else null
 	var spill: float = 0.0
-	if pose != null and art != null:
+	var frame: Rect2 = Rect2()
+	# An attack animation plays from the strike on, into the next beat; a still pose shows while striking.
+	var animation: AttackAnimation = AttackAnimation.of(def.id) if def != null and art != null and not _frozen else null
+	if animation != null and unit.has("struck_at"):
+		var shown: int = animation.frame_at(_clock - DictRead.get_float(unit, "struck_at"))
+		if shown >= 0:
+			art = animation.texture
+			frame = animation.region(shown)
+			spill = PlaceholderArt.ATTACK_SPILL
+	elif pose != null and art != null:
 		art = pose
 		spill = PlaceholderArt.ATTACK_SPILL
 	var hp_bar: float = PlaceholderArt.hp_bar_width(card.size.x)
 	if art != null:
 		# The sprite stands right of the health bar, mirrored when facing left.
 		var room: Rect2 = Rect2(card.position + Vector2(hp_bar, 0), card.size - Vector2(hp_bar, 0))
-		PlaceholderArt.draw_in_card(self, art, room, DictRead.get_int(unit, "face", 1), 1.0, Color(1, 1, 1, alpha), spill)
+		PlaceholderArt.draw_in_card(self, art, room, DictRead.get_int(unit, "face", 1), 1.0, Color(1, 1, 1, alpha), spill, frame)
 	elif def != null and _cell >= 10.0:
 		draw_string(ThemeDB.fallback_font, card.position + Vector2(0, card.size.y * 0.72), def.symbol, HORIZONTAL_ALIGNMENT_CENTER,
 			card.size.x, int(card.size.y * 0.55), Color(0, 0, 0, 0.7 * alpha))

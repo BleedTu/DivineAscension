@@ -2,9 +2,10 @@ class_name RecruitCommand
 extends Command
 ## Recruits one group of a unit at a site the player holds. Each site has a few recruitment slots a month.
 ## Troops join the player's army on the site at once; a recruited commander leads a new army there, which
-## cannot move until next month.
+## cannot move until next month. A unit tagged "unique" (a deity) is recruited only while the player has none.
 
 const TYPE: String = "recruit"
+const UNIQUE_TAG: String = "unique"
 
 var site_id: int = 0
 var unit_id: String = ""
@@ -35,11 +36,24 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var unit: UnitDef = content.get_unit(unit_id)
 	if unit == null or faction == null or not (faction.recruits.has(unit_id) or debug_recruit(content, state, player, unit)):
 		return CommandResult.refused("Your faction cannot recruit that.")
+	if unique_taken(state, player, unit):
+		return CommandResult.refused("There is only one %s, and it already serves you." % unit.name)
 	if not Economy.can_afford(state.players[player], unit.cost):
 		return CommandResult.refused("Not enough resources (%s)." % Economy.describe(unit.cost))
 	if not unit.commander and army_here(state, site, player) == null:
 		return CommandResult.refused("Troops need a commander on the site to lead them.")
 	return CommandResult.accepted()
+
+
+## Whether [param unit] is unique and [param player_id] already has it in one of their armies.
+static func unique_taken(state: GameState, player_id: int, unit: UnitDef) -> bool:
+	if not unit.tags.has(UNIQUE_TAG):
+		return false
+	for army: ArmyState in state.armies_of(player_id, true):
+		for member: UnitState in army.units:
+			if member.def_id == unit.id:
+				return true
+	return false
 
 
 ## Whether [param player_id] may recruit the testing unit [param unit] (the Debug Hero): only humans, only

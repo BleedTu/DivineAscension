@@ -13,6 +13,7 @@
 		{"id": "pitchfork", "name": "Pitchfork", "damage": [1, 3], "type": "piercing"},
 		{"id": "shadow_bolt", "name": "Shadow Bolt", "damage": [3, 8], "type": "shadow", "ranged": true, "range": 8, "effects": [{"effect": "weakened", "chance": 25, "power": 1}]},
 		{"id": "staff", "name": "Staff", "damage": [1, 4], "type": "blunt"},
+		{"id": "staff_of_hours", "name": "Staff of Hours", "damage": [3, 6], "type": "blunt"},
 		{"id": "chill_touch", "name": "Chill Touch", "damage": [2, 5], "type": "cold", "effects": [{"effect": "chilled", "chance": 50, "power": 1}]},
 		{"id": "sling", "name": "Sling", "damage": [2, 5], "type": "blunt", "ranged": true, "range": 7, "ammo": 15},
 		{"id": "club", "name": "Club", "damage": [1, 3], "type": "blunt"},
