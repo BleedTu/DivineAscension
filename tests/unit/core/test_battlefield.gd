@@ -223,6 +223,32 @@ func test_a_dragon_fights_as_one_huge_body() -> void:
 		assert_gt(attackers_on_it.size(), 1, "several units can surround a large being at once")
 
 
+func test_an_enormous_being_covers_four_by_four_squares_and_fights_as_one_body() -> void:
+	var field: Battlefield = Battlefield.build(TestFixtures.content(), GameRng.from_seed(1), "plains", "",
+		_ranks({"front": [1, 2, 3]}), _ranks({"front": [4, 5]}), {2: 4, 4: 4})
+	var covered: Dictionary[Vector2i, int] = {}
+	for unit_id: int in field.deployment:
+		for cell: Vector2i in _block(field.deployment[unit_id], field.size_of(unit_id)):
+			assert_true(field.in_bounds(cell), "unit %d deploys off the field" % unit_id)
+			assert_false(covered.has(cell), "two units deploy on one square")
+			covered[cell] = unit_id
+	assert_eq(covered.size(), 1 + 16 + 1 + 16 + 1, "a size 4 being covers 16 squares")
+	# A dragon made enormous, in a content of its own (the shared one stays as it is).
+	var content: ContentDB = ContentDB.load_from_dir()
+	content.get_unit("red_dragon").size = 4
+	var core: GameCore = TestFixtures.arena(PackedStringArray(["ppp"]), 2)
+	core.content = content
+	var attacker: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), {"dawn_herald": 1, "dawn_spearman": 15, "sunguard": 3})
+	var defender: ArmyState = TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(1, 0), {"red_dragon": 1, "brute": 1})
+	var report: Battle.Report = Battle.fight(content, core.state.rng, [attacker], [defender], Battle.Setting.of("hills"))
+	_check_log(report)
+	var sizes: Array[int] = []
+	for entry: Dictionary in report.units:
+		if DictRead.get_string(entry, "def") == "red_dragon":
+			sizes.append(DictRead.get_int(entry, "size"))
+	assert_eq(sizes, [4] as Array[int])
+
+
 func test_attackers_break_through_a_palisade_to_win() -> void:
 	var result: Array = _fight(2, {"dawn_herald": 1, "dawn_spearman": 15}, {"militia": 4}, Battle.Setting.of("plains", "town_palisade"))
 	var report: Battle.Report = result[0]

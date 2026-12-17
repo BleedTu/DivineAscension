@@ -5,6 +5,7 @@ extends SceneTree
 ##
 ## unit_64.png     normal unit: feet line 2 px above the bottom, head line for a human (34 px), centre line
 ## unit_128.png    huge being: the same feet line and centre line, a human's height for scale
+## unit_256.png    huge or enormous being (size 3 or 4) drawn in finer detail: the same lines
 ## item_64.png     item: the 40x40 area the drawing should stay inside, centred
 ## terrain_32.png  one map tile; site_28.png one site; battle_24.png one battlefield square
 
@@ -19,6 +20,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	_unit(64, "unit_64")
 	_unit(128, "unit_128")
+	_unit(256, "unit_256")
 	var item: Image = _canvas(64)
 	_box(item, Rect2i(12, 12, 40, 40), GUIDE)
 	_save(item, "item_64")
