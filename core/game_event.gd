@@ -58,6 +58,9 @@ const SPELLS_CHOSEN: String = "spells_chosen"
 const WORLD_EVENT: String = "world_event"
 ## A cheat from the debug panel was used: {player, action} ([DebugCommand]).
 const CHEATED: String = "cheated"
+## The clouds of a world drifted at the end of the month: {world, carried (army ids moved with them)}
+## ([CloudDrift]). Each carried army also has its own [constant ARMY_MOVED].
+const CLOUDS_DRIFTED: String = "clouds_drifted"
 
 var type: String = ""
 var data: Dictionary = {}

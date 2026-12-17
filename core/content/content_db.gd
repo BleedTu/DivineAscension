@@ -393,9 +393,23 @@ func _check_references() -> void:
 		for site_id: String in world.referenced_sites():
 			if not sites.has(site_id):
 				errors.append("world '%s' names unknown site '%s'" % [world.id, site_id])
+	for world: WorldDef in worlds.values():
+		if world.below.is_empty():
+			continue
+		if not worlds.has(world.below):
+			errors.append("world '%s' shows unknown world '%s' below it" % [world.id, world.below])
+		elif worlds[world.below].width != world.width or worlds[world.below].height != world.height:
+			errors.append("world '%s' must be as big as '%s', the world below it" % [world.id, world.below])
 	for link: GateLinkDef in gate_links:
 		if not sites.has(link.site):
 			errors.append("gate names unknown site '%s'" % link.site)
+		for terrain_id: String in link.terrain:
+			if not terrain.has(terrain_id):
+				errors.append("gate '%s' names unknown terrain '%s'" % [link.site, terrain_id])
+		if link.stacked and link.worlds.size() == 2 and worlds.has(link.worlds[0]) and worlds.has(link.worlds[1]) \
+				and (worlds[link.worlds[0]].width != worlds[link.worlds[1]].width
+				or worlds[link.worlds[0]].height != worlds[link.worlds[1]].height):
+			errors.append("gate '%s' is stacked, so its worlds must be the same size" % link.site)
 		for world_id: String in link.worlds:
 			if not worlds.has(world_id):
 				errors.append("gate '%s' names unknown world '%s'" % [link.site, world_id])

@@ -97,7 +97,8 @@ func _items(world: int, map: WorldMap) -> Array[Item]:
 	var items: Array[Item] = []
 	var tile: float = MapView.TILE
 	var above: Dictionary[int, int] = {}
-	var landmarks: Dictionary[Vector2i, MapLandmark] = MapLandmark.of_map(Game.content, map, world)
+	var landmarks: Dictionary[Vector2i, MapLandmark] = MapLandmark.of_map(Game.content, map, world,
+		MapLandmark.site_cells(Game.content, Game.core.state, world))
 	for y: int in map.height:
 		var left: int = -1
 		var row: Dictionary[int, int] = {}
@@ -176,6 +177,11 @@ func _items(world: int, map: WorldMap) -> Array[Item]:
 func _windy(terrain_id: String) -> bool:
 	var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
 	return terrain != null and terrain.wind
+
+
+## Where [param art] is drawn when it stands at [param stands], [param grown] times its tile like a grove.
+static func rect_of(art: Texture2D, stands: Vector2, grown: float) -> Rect2:
+	return _grove(art, stands, grown).rect
 
 
 ## Where the top of [param art] is on the map when it stands at [param stands], drawn [param grown] times its

@@ -31,6 +31,11 @@ const CITADEL_VALUE: float = 120.0
 const SECRET_VALUE: float = 250.0
 const GOAL_VALUE: float = 200.0
 const BREAK_GOAL_VALUE: float = 500.0
+## Riding drifting clouds: how many months ahead a cloud's course is followed, what each month of riding
+## counts against it (in tiles of distance), and no target meant.
+const RIDE_MONTHS: int = 12
+const RIDE_MONTH_COST: float = 0.7
+const NOWHERE: Vector3i = Vector3i(-1, -1, -1)
 ## Ritual scores: opening the way comes before anything else; healing a badly hurt army next.
 const OPEN_WAY_SCORE: float = 3000.0
 const HEAL_SCORE: float = 1000.0
@@ -326,7 +331,84 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 				best = prey
 		if best_score < 10.0 and _threatened_home(core, player_id, power) and far.cost_to(home) >= 0 and far.cost_to(home) <= 10:
 			return home
+	if best == here:
+		# Stranded where home cannot be reached on foot (on an island in the sky): ride toward a way back too.
+		var stranded: bool = home == here and not _home_site(core, player_id, army.pos)
+		var ride: Vector3i = _ride(core, player_id, far, power, stranded)
+		if ride != NOWHERE:
+			return ride
 	return home if best == here else best
+
+
+## With nothing to reach on foot: a drifting cloud to board (or keep riding) whose wind carries it toward a
+## beatable site out of reach on its cloud world (or, when [param stranded], toward a way to another world), as a
+## player would; [constant NOWHERE] when none helps.
+static func _ride(core: GameCore, player_id: int, far: Pathfinder.Reach, power: float, stranded: bool) -> Vector3i:
+	var state: GameState = core.state
+	var best: Vector3i = NOWHERE
+	var best_score: float = INF
+	for world: int in state.worlds.size():
+		var map: WorldMap = state.worlds[world]
+		if map.drifts.is_empty():
+			continue
+		var wanted: Array[Vector2i] = []
+		for site: SiteState in state.sites.values():
+			if site.pos.world != world or far.cost_to(Pathfinder.node(site.pos)) >= 0:
+				continue
+			if (site.owner != player_id and _beatable(core, player_id, site, power)) or (stranded and site.link != null):
+				wanted.append(site.pos.cell)
+		if wanted.is_empty():
+			continue
+		var def: WorldDef = core.content.get_world(map.def_id)
+		var speed: int = def.clouds.speed if def != null and def.clouds != null else 1
+		for cloud: WorldMap.Drift in map.drifts:
+			for cell: Vector2i in cloud.cells:
+				var cost: int = far.cost_to(Vector3i(cell.x, cell.y, world))
+				if cost < 0:
+					continue
+				var score: float = _ride_score(map, cell, cloud.heading, speed, wanted) + cost / 3.0
+				if score < best_score:
+					best_score = score
+					best = Vector3i(cell.x, cell.y, world)
+	return best
+
+
+## How well riding from [param cell] with a cloud heading [param heading] serves: following its course
+## (bouncing off the map's edges, as [CloudDrift] does) for [constant RIDE_MONTHS] months, the least of how near
+## it passes to one of [param wanted] plus the months it takes to get there. Lower is better.
+static func _ride_score(map: WorldMap, cell: Vector2i, heading: Vector2i, speed: int, wanted: Array[Vector2i]) -> float:
+	var at: Vector2i = cell
+	var way: Vector2i = heading
+	var best: float = INF
+	for month: int in range(1, RIDE_MONTHS + 1):
+		for _tile: int in speed:
+			var next: Vector2i = at + way
+			if next.x < 0 or next.x >= map.width:
+				way.x = -way.x
+			if next.y < 0 or next.y >= map.height:
+				way.y = -way.y
+			at += way
+		for spot: Vector2i in wanted:
+			best = minf(best, maxi(absi(at.x - spot.x), absi(at.y - spot.y)) + month * RIDE_MONTH_COST)
+	return best
+
+
+## Whether [param pos] is one of [param player_id]'s sites where troops are recruited (an army's home).
+static func _home_site(core: GameCore, player_id: int, pos: WorldPos) -> bool:
+	var site: SiteState = core.state.site_at(pos)
+	var def: SiteDef = core.content.get_site(site.def_id) if site != null else null
+	return site != null and site.owner == player_id and def != null and def.recruit
+
+
+## Whether [param power] is enough to take [param site] from its guards and garrison, with the bot's margin.
+static func _beatable(core: GameCore, player_id: int, site: SiteState, power: float) -> bool:
+	var guard_power: float = ConquestRules.garrison_power(core.content, site, player_id)
+	for defender: ArmyState in ConquestRules.hostile_armies_at(core.state, site.pos, player_id):
+		if defender.owner >= 0:
+			return false
+		guard_power += army_power(core.content, defender)
+	var def: SiteDef = core.content.get_site(site.def_id)
+	return guard_power > 0.0 or (def != null and def.capturable and site.owner < 0) if guard_power * SAFETY <= power else false
 
 
 ## Strength of [param player_id]'s armies already ordered to attack [param pos] this month: an army sent there

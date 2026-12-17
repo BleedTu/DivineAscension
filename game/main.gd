@@ -79,6 +79,7 @@ func _ready() -> void:
 	hud.commander_panel.rituals_requested.connect(_rituals.open)
 	hud.commander_panel.troops_requested.connect(func(army_id: int) -> void: _show_troops(army_id))
 	hud.commander_panel.stats_requested.connect(func(army_id: int) -> void: _stats.open(army_id))
+	hud.commander_panel.portal_requested.connect(_map_view.go_through)
 	_rituals.cast_requested.connect(_cast)
 	hud.battle_view_requested.connect(_replay.show_battle)
 	Game.game_started.connect(_on_game_started)

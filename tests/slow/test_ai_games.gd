@@ -7,10 +7,10 @@ extends GutTest
 const MATCH_SEEDS: Array[int] = [3, 8]
 const MATCH_MONTHS: int = 200
 ## One faction alone tames every world it can reach (from test_tame_gate). How long it takes depends mostly on
-## where the dice send it (about 95 to 190 months over seeds 1 to 7), so this limit only catches a world that
-## cannot be tamed at all. Random events are off: revolts, beasts and rifts would keep bringing the wild back.
+## where the dice send it and how the clouds drift (with the Cloud Realm about 140 to 210 months on seeds 1 and
+## 3), so this limit only catches a world that cannot be tamed at all. Random events are off: revolts, beasts and rifts would keep bringing the wild back.
 const TAME_SEEDS: Array[int] = [1, 3]
-const TAME_MONTHS: int = 150
+const TAME_MONTHS: int = 250
 
 
 func _ai_game(game_seed: int) -> GameCore:
@@ -69,9 +69,10 @@ func _wild(db: ContentDB, core: GameCore, worlds: Array[int]) -> int:
 func test_the_bot_crosses_into_the_underworld_and_fights_there() -> void:
 	var db: ContentDB = TestFixtures.content()
 	var core: GameCore = GameCore.new_game(db, GameSetup.create(2, db.world_order[0]).add_seat("Bot", db.faction_order[0], true))
+	var below: int = core.state.world_index_of("underworld")
 	var won_below: bool = false
 	while core.state.turn < 90 and not won_below:
 		for event: GameEvent in ConquestBot.play_turn(core, 0):
-			if event.type == GameEvent.BATTLE and DictRead.get_int(DictRead.get_dict(event.data, "pos"), "w") == 1:
+			if event.type == GameEvent.BATTLE and DictRead.get_int(DictRead.get_dict(event.data, "pos"), "w") == below:
 				won_below = won_below or DictRead.get_int(event.data, "winner") == Battle.ATTACKER
-	assert_true(won_below, "the bot won a battle on the second world within 90 months")
+	assert_true(won_below, "the bot won a battle in the Underworld within 90 months")

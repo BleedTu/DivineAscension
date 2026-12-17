@@ -5,6 +5,8 @@ extends RefCounted
 ## - "noise" (the default): terrain from elevation and moisture noise read through bands; islands of land.
 ## - "regions": a fixed composition of regions, passages and a border with random shapes ([RegionLayoutDef]),
 ##   as in Hell.
+## - "clouds": open sky with islands of lasting cloud and small clouds that drift every month ([CloudGenerator]),
+##   as in the Cloud Realm.
 
 ## A band of the noise range (0..1) that becomes one terrain. Bands are checked in order; the first whose
 ## [member upper] is above the value wins.
@@ -21,10 +23,49 @@ class SiteRule:
 	## Regions generator only: the regions it may go in (empty for anywhere).
 	var regions: PackedStringArray = PackedStringArray()
 
+## The clouds generator's settings: its three terrains, and how many islands and drifting clouds, how big.
+class Clouds:
+	## Open sky (not walkable), lasting cloud (islands, where sites stand) and drifting cloud.
+	var open: String = ""
+	var solid: String = ""
+	var drifting: String = ""
+	var islands: int = 6
+	## Tiles per island and per drifting cloud: [min, max].
+	var island_size: Vector2i = Vector2i(8, 16)
+	var drift_size: Vector2i = Vector2i(3, 6)
+	## Minimum tiles between two islands' first tiles.
+	var island_spacing: int = 6
+	var drifts: int = 8
+	## Tiles a drifting cloud moves each month.
+	var speed: int = 1
+
+	static func from_dict(data: Dictionary, world_id: String, errors: PackedStringArray) -> Clouds:
+		var clouds: Clouds = Clouds.new()
+		clouds.open = DictRead.get_string(data, "open")
+		clouds.solid = DictRead.get_string(data, "solid")
+		clouds.drifting = DictRead.get_string(data, "drifting")
+		clouds.islands = maxi(DictRead.get_int(data, "islands", 6), 0)
+		clouds.drifts = maxi(DictRead.get_int(data, "drifts", 8), 0)
+		clouds.speed = clampi(DictRead.get_int(data, "drift_speed", 1), 0, 4)
+		clouds.island_spacing = maxi(DictRead.get_int(data, "island_spacing", 6), 1)
+		clouds.island_size = _span(data, "island_size", Vector2i(8, 16))
+		clouds.drift_size = _span(data, "drift_size", Vector2i(3, 6))
+		if clouds.open.is_empty() or clouds.solid.is_empty() or clouds.drifting.is_empty():
+			errors.append("world '%s': the clouds generator needs open, solid and drifting terrain" % world_id)
+		return clouds
+
+	static func _span(data: Dictionary, key: String, fallback: Vector2i) -> Vector2i:
+		var raw: Array = DictRead.get_array(data, key)
+		if raw.size() != 2:
+			return fallback
+		var low: int = maxi(roundi(DictRead.to_float(raw[0])), 1)
+		return Vector2i(low, maxi(roundi(DictRead.to_float(raw[1])), low))
+
 ## Marker terrain in elevation bands meaning "pick by moisture from the lowland bands".
 const LOWLAND: String = "@lowland"
 const NOISE: String = "noise"
 const REGIONS: String = "regions"
+const CLOUDS: String = "clouds"
 
 var id: String = ""
 var name: String = ""
@@ -34,6 +75,11 @@ var height: int = 28
 var generator_type: String = NOISE
 ## The composition for the regions generator; null for noise worlds.
 var layout: RegionLayoutDef = null
+## The clouds generator's settings; null for other worlds.
+var clouds: Clouds = null
+## The world seen far below through this world's open sky and gaps between its clouds (same size, tile under
+## tile); "" for none. Drawing only.
+var below: String = ""
 var noise_frequency: float = 0.09
 ## Forces the map's border into the lowest elevation band, so worlds read as islands.
 var edge_sea: bool = true
@@ -74,6 +120,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 	def.generator_type = DictRead.get_string(generator, "type", NOISE)
 	if def.generator_type == REGIONS:
 		def.layout = RegionLayoutDef.from_dict(generator, def.id, errors)
+	elif def.generator_type == CLOUDS:
+		def.clouds = Clouds.from_dict(generator, def.id, errors)
 	elif def.generator_type != NOISE:
 		errors.append("world '%s': unknown generator type '%s'" % [def.id, def.generator_type])
 	def.noise_frequency = DictRead.get_float(generator, "noise_frequency", 0.09)
@@ -106,11 +154,12 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 	def.heal_percent = clampi(DictRead.get_int(rules, "heal_percent", -1), -1, 100)
 	def.lair_speed = maxi(DictRead.get_int(rules, "lair_speed", 1), 0)
 	def.look = WorldLook.from_dict(DictRead.get_dict(data, "look"))
+	def.below = DictRead.get_string(data, "below")
 	if def.id.is_empty():
 		errors.append("world entry without an id")
 	if def.width < 8 or def.height < 8:
 		errors.append("world '%s': map must be at least 8x8" % def.id)
-	if def.elevation_bands.is_empty() and def.layout == null:
+	if def.elevation_bands.is_empty() and def.layout == null and def.clouds == null:
 		errors.append("world '%s': no elevation_bands" % def.id)
 	return def
 
@@ -142,6 +191,8 @@ func referenced_terrain() -> PackedStringArray:
 		ids.append(start_terrain)
 	for rule: SiteRule in site_rules:
 		ids.append_array(rule.terrain)
+	if clouds != null:
+		ids.append_array([clouds.open, clouds.solid, clouds.drifting])
 	if layout != null:
 		ids.append_array(layout.referenced_terrain())
 	return ids

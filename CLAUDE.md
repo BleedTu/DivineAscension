@@ -18,7 +18,7 @@ Godot: `G=/c/Users/Anwender/Desktop/Godot_v4.7.2-stable_win64.exe` (the scripts 
 | How something looks in battle | `"$G" --path . -- --arena=<unit>*6:militia*8 --zoom=90 --screenshot=<file>.png` | ~4 s |
 | How map art looks (terrain, trees) | `"$G" --path . -- --seed=7 --map-zoom=2 --map-focus=30,20 --screenshot=<file>.png` (seed 7: hills, stony ground and mountains at 30,20) | ~4 s |
 | A change in play (any cheat: resources, units, teleport, sites, test battles) | F12 in the game (the debug panel); `--debug-panel=<tab>` with `--screenshot` | — |
-| How a world's sky and light look | `"$G" --path . -- --seed=7 --world=<n> --map-zoom=0.45 --screenshot=<file>.png` (add `--night` for the night light) | ~4 s |
+| How a world's sky and light look | `"$G" --path . -- --seed=7 --world=<n> --map-zoom=0.45 --screenshot=<file>.png` (add `--night` for the night light; `--world=2` is the Cloud Realm, with the Mortal Realm below) | ~4 s |
 | How fast the map draws (after changing map drawing, shaders or layers) | `"$G" --path . -- --seed=7 --benchmark` (fps, slowest frame, GPU time and draw calls in 3 views: still, mouse moving, no wind, no moving water) | ~15 s |
 | Map decoration art (a sheet of 256 px cells) | `"$G" --headless --path . -s res://tools/cut_decor.gd -- --sheet=<png> --terrain=<id> --dense=<row>` (single pictures: `--files=a.png,b.png`; landmarks: `--names=`) | ~2 s |
 
