@@ -27,21 +27,21 @@ func type_name() -> String:
 func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var army: ArmyState = state.get_army(army_id)
 	if army == null or army.owner != player:
-		return CommandResult.refused("That army is not yours.")
+		return CommandResult.refused(Lang.t("That army is not yours."))
 	var caster: UnitState = _caster(army)
 	if caster == null:
-		return CommandResult.refused("That unit is not in the army.")
+		return CommandResult.refused(Lang.t("That unit is not in the army."))
 	var def: UnitDef = content.get_unit(caster.def_id)
 	if def == null or def.spells.is_empty():
-		return CommandResult.refused("That unit knows no spells.")
+		return CommandResult.refused(Lang.t("That unit knows no spells."))
 	if spells.size() > def.spell_slots:
-		return CommandResult.refused("It has only %d spell slots." % def.spell_slots)
+		return CommandResult.refused(Lang.t("It has only %d spell slots.") % def.spell_slots)
 	var seen: Dictionary[String, bool] = {}
 	for spell_id: String in spells:
 		if def.known_spell(spell_id) == null:
-			return CommandResult.refused("It does not know that spell.")
+			return CommandResult.refused(Lang.t("It does not know that spell."))
 		if seen.has(spell_id):
-			return CommandResult.refused("A spell can fill only one slot.")
+			return CommandResult.refused(Lang.t("A spell can fill only one slot."))
 		seen[spell_id] = true
 	return CommandResult.accepted()
 

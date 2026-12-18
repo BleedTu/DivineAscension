@@ -35,13 +35,13 @@ func _ready() -> void:
 	buttons.add_theme_constant_override("separation", 12)
 	column.add_child(buttons)
 	var again: Button = Button.new()
-	again.text = "New game"
+	again.text = Lang.t("New game")
 	again.pressed.connect(func() -> void:
 		visible = false
 		new_game_requested.emit())
 	buttons.add_child(again)
 	var look: Button = Button.new()
-	look.text = "Look at the map"
+	look.text = Lang.t("Look at the map")
 	look.pressed.connect(func() -> void: visible = false)
 	buttons.add_child(look)
 
@@ -55,10 +55,10 @@ func show_result() -> void:
 	var faction: FactionDef = Game.content.get_faction(winner.faction_id)
 	var faction_name: String = faction.name if faction != null else winner.faction_id
 	var human_won: bool = not winner.is_ai
-	_title.text = "Victory!" if human_won else "Defeat"
+	_title.text = Lang.t("Victory!") if human_won else Lang.t("Defeat")
 	var victory: VictoryDef = Game.content.get_victory(state.victory)
-	var how: String = "claimed %s and won" % victory.name if victory != null else "conquered every rival"
-	_text.text = "%s (%s) %s in %s, Year %d." % [winner.name, faction_name, how,
+	var how: String = Lang.t("claimed %s and won") % victory.name if victory != null else Lang.t("conquered every rival")
+	_text.text = Lang.t("%s (%s) %s in %s, Year %d.") % [winner.name, faction_name, how,
 		Game.content.month_for_turn(state.turn).name, Game.content.year_for_turn(state.turn)]
 	visible = true
 	_center.call_deferred()

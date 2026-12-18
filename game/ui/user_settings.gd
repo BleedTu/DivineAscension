@@ -7,6 +7,8 @@ const PATH: String = "user://settings.cfg"
 
 ## Whether ordering an attack opens its preview (the troop view in Positions mode).
 static var preview_attacks: bool = true
+## The language text is shown in ([Lang]): "en", or a locale with a lang/<locale>.json file.
+static var language: String = Lang.ENGLISH
 
 
 static func load_settings() -> void:
@@ -15,10 +17,13 @@ static func load_settings() -> void:
 		return
 	var value: Variant = file.get_value("battle", "preview_attacks", true)
 	preview_attacks = value if value is bool else true
+	var locale: Variant = file.get_value("interface", "language", Lang.ENGLISH)
+	language = locale if locale is String else Lang.ENGLISH
 
 
 static func save_settings() -> void:
 	var file: ConfigFile = ConfigFile.new()
 	file.load(PATH)
 	file.set_value("battle", "preview_attacks", preview_attacks)
+	file.set_value("interface", "language", language)
 	file.save(PATH)

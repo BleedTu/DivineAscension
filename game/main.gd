@@ -188,7 +188,7 @@ func _cast(command: CastRitualCommand) -> void:
 		for unit_id: Variant in DictRead.get_array(event.data, "units"):
 			fresh.append(roundi(DictRead.to_float(unit_id, 0.0)))
 		var unit: UnitDef = Game.content.get_unit(DictRead.get_string(event.data, "unit"))
-		_show_troops(command.army_id, "Summoned: %d x %s." % [fresh.size(), unit.name if unit != null else "units"], fresh)
+		_show_troops(command.army_id, Lang.t("Summoned: %d x %s.") % [fresh.size(), unit.name if unit != null else "units"], fresh)
 		await get_tree().create_timer(SUMMON_SECONDS).timeout
 		if _replay.is_showing_troops() and _troop_army == command.army_id:
 			_rituals.open(command.army_id)
@@ -254,19 +254,19 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = [], keep_
 			(loose if army.leaderless() else dim).append(army.id)
 	var leader: UnitState = lead.commander()
 	var def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
-	var whose: String = "Leaderless troops" if lead.leaderless() else "Troops of %s" % (def.name if def != null else "the army")
-	var title: String = "%s (%d)   |   %d of your armies here" % [whose, lead.units.size(), armies.size()]
+	var whose: String = Lang.t("Leaderless troops") if lead.leaderless() else Lang.t("Troops of %s") % (def.name if def != null else Lang.t("the army"))
+	var title: String = Lang.t("%s (%d)   |   %d of your armies here") % [whose, lead.units.size(), armies.size()]
 	var foes: Array[ArmyState] = defenders if lead.attack_target != null else attackers
 	if not foes.is_empty():
 		var count: int = 0
 		for foe: ArmyState in foes:
 			count += foe.units.size()
-		title += "   |   against %d %s" % [count, "defenders" if lead.attack_target != null else "attackers"]
+		title += Lang.t("   |   against %d %s") % [count, "defenders" if lead.attack_target != null else "attackers"]
 	var mine: Array[ArmyState] = attackers if lead.attack_target != null else defenders
 	var locked: bool = lead.attack_target == null and SetFormationCommand.under_attack(state, lead)
 	if hint.is_empty() and _positions and not locked:
-		hint = "Click a unit, then a square.  Shift+click: add.  Double-click a commander: its army.  Drag: a box.  " \
-			+ "Right click: clear.  Ctrl+Z: undo."
+		hint = Lang.t("Click a unit, then a square.  Shift+click: add.  Double-click a commander: its army.  Drag: a box.  ") \
+			+ Lang.t("Right click: clear.  Ctrl+Z: undo.")
 		var displaced: int = 0
 		var placed: Dictionary[int, bool] = {}
 		for army: ArmyState in mine:
@@ -275,14 +275,14 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = [], keep_
 		for unit_id: Variant in DictRead.get_array(DictRead.get_dict(muster, "field"), "displaced"):
 			displaced += 1 if placed.has(roundi(DictRead.to_float(unit_id))) else 0
 		if displaced > 0:
-			hint = "%d of your units had no room where you placed them: they stand on the nearest free squares." % displaced
+			hint = Lang.t("%d of your units had no room where you placed them: they stand on the nearest free squares.") % displaced
 	if hint.is_empty():
 		if lead.attack_target != null:
-			hint = "Waiting to attack: troops cannot change armies until the battle is over; the battle line can still change."
+			hint = Lang.t("Waiting to attack: troops cannot change armies until the battle is over; the battle line can still change.")
 		elif lead.leaderless():
-			hint = "Leaderless: these troops cannot move. Choose a commander here and click them (Shift+click: all) to take them in."
+			hint = Lang.t("Leaderless: these troops cannot move. Choose a commander here and click them (Shift+click: all) to take them in.")
 		else:
-			hint = "Click: faint card = take in, solid card = leave here (Shift: all), commander = choose.  Right click: stats."
+			hint = Lang.t("Click: faint card = take in, solid card = leave here (Shift: all), commander = choose.  Right click: stats.")
 	_map_view.select_army(army_id)
 	_replay.show_troops(muster, army_id, title, hint, dim, fresh, loose, keep_places)
 	if _positions:
@@ -348,7 +348,7 @@ func _on_troop_clicked(unit_id: int, army_id: int) -> void:
 		var joining: TransferUnitsCommand = TransferUnitsCommand.create(state.current().id, holder.id, lead.id, taken)
 		var why: String = joining.validate(Game.content, state).reason
 		if not Game.submit(joining):
-			_show_troops(lead.id, why if not why.is_empty() else "That unit cannot join this army now.")
+			_show_troops(lead.id, why if not why.is_empty() else Lang.t("That unit cannot join this army now."))
 		return
 	if unit_id == lead.leader_id or lead.leaderless():
 		return
@@ -362,7 +362,7 @@ func _on_troop_clicked(unit_id: int, army_id: int) -> void:
 	var command: TransferUnitsCommand = TransferUnitsCommand.create(state.current().id, lead.id, TransferUnitsCommand.LEAVE, leaving)
 	var refusal: String = command.validate(Game.content, state).reason
 	if not Game.submit(command):
-		_show_troops(lead.id, refusal if not refusal.is_empty() else "That unit cannot leave this army now.")
+		_show_troops(lead.id, refusal if not refusal.is_empty() else Lang.t("That unit cannot leave this army now."))
 
 
 ## Opens the stats of a unit right-clicked on a battlefield: as it is now when it is in one of the game's

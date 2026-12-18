@@ -35,38 +35,38 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var giver: ArmyState = state.get_army(from_army)
 	var taker: ArmyState = state.get_army(to_army) if to_army != LEAVE else giver
 	if giver == null or taker == null:
-		return CommandResult.refused("That army no longer exists.")
+		return CommandResult.refused(Lang.t("That army no longer exists."))
 	if to_army == LEAVE:
 		if giver.leaderless():
-			return CommandResult.refused("Those troops already have no commander.")
+			return CommandResult.refused(Lang.t("Those troops already have no commander."))
 	if giver.owner != player or taker.owner != player:
-		return CommandResult.refused("That army is not yours.")
+		return CommandResult.refused(Lang.t("That army is not yours."))
 	if giver.id == taker.id and to_army != LEAVE:
-		return CommandResult.refused("The units are already in that army.")
+		return CommandResult.refused(Lang.t("The units are already in that army."))
 	if not giver.pos.equals(taker.pos):
-		return CommandResult.refused("Units can only change armies on the same tile.")
+		return CommandResult.refused(Lang.t("Units can only change armies on the same tile."))
 	if giver.attack_target != null or taker.attack_target != null:
-		return CommandResult.refused("An army waiting to attack cannot swap units.")
+		return CommandResult.refused(Lang.t("An army waiting to attack cannot swap units."))
 	if taker.leaderless() and to_army != LEAVE:
-		return CommandResult.refused("Those troops have no commander to lead more.")
+		return CommandResult.refused(Lang.t("Those troops have no commander to lead more."))
 	if unit_ids.is_empty():
-		return CommandResult.refused("No units chosen.")
+		return CommandResult.refused(Lang.t("No units chosen."))
 	var moving: Array[UnitState] = []
 	for unit_id: int in unit_ids:
 		if not giver.has_unit(unit_id):
-			return CommandResult.refused("That unit is not in the army.")
+			return CommandResult.refused(Lang.t("That unit is not in the army."))
 		if unit_id == giver.leader_id:
-			return CommandResult.refused("A commander cannot leave the army it leads.")
+			return CommandResult.refused(Lang.t("A commander cannot leave the army it leads."))
 		for unit: UnitState in giver.units:
 			if unit.id == unit_id:
 				moving.append(unit)
 	# Neither army may end further over its leadership than it was ([Leadership]).
 	var none: Array[UnitState] = []
 	if to_army != LEAVE and Leadership.overload_after(content, taker, moving, none) > Leadership.overload_after(content, taker, none, none):
-		return CommandResult.refused("The commanders there cannot lead that many more command points.")
+		return CommandResult.refused(Lang.t("The commanders there cannot lead that many more command points."))
 	if Leadership.limited(giver) and \
 			Leadership.overload_after(content, giver, none, moving) > Leadership.overload_after(content, giver, none, none):
-		return CommandResult.refused("The troops left behind would need more leadership than their commanders have.")
+		return CommandResult.refused(Lang.t("The troops left behind would need more leadership than their commanders have."))
 	return CommandResult.accepted()
 
 

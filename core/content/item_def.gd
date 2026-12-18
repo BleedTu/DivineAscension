@@ -67,12 +67,12 @@ func describe() -> String:
 	for stat: String in bonus:
 		parts.append("%s %+d" % [stat.replace("_", " "), bonus[stat]])
 	if army_move != 0:
-		parts.append("army %+d move" % army_move)
+		parts.append(Lang.t("army %+d move") % army_move)
 	if not income.is_empty():
 		parts.append("%s/month" % Economy.describe(income))
 	if unique:
 		parts.append("unique")
-	return ", ".join(parts) if not parts.is_empty() else "no effect"
+	return ", ".join(parts) if not parts.is_empty() else Lang.t("no effect")
 
 
 static func _int_dict(source: Dictionary) -> Dictionary[String, int]:

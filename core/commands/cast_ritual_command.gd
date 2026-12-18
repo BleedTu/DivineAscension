@@ -32,51 +32,51 @@ func type_name() -> String:
 func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var army: ArmyState = state.get_army(army_id)
 	if army == null or army.owner != player:
-		return CommandResult.refused("That army is not yours.")
+		return CommandResult.refused(Lang.t("That army is not yours."))
 	var ritual: RitualDef = content.get_ritual(ritual_id)
 	var owner: PlayerState = state.players[player]
 	if ritual == null or not ritual.known_by(owner):
-		return CommandResult.refused("You do not know that ritual.")
+		return CommandResult.refused(Lang.t("You do not know that ritual."))
 	if ritual.once and owner.rituals_done.has(ritual.id):
-		return CommandResult.refused("That ritual can be cast only once.")
+		return CommandResult.refused(Lang.t("That ritual can be cast only once."))
 	if army.leaderless():
-		return CommandResult.refused("These troops have no commander.")
+		return CommandResult.refused(Lang.t("These troops have no commander."))
 	var leader: UnitState = army.commander()
 	var leader_def: UnitDef = content.get_unit(leader.def_id) if leader != null else null
 	if leader_def == null or not (leader_def.caster or ritual.any_commander):
-		return CommandResult.refused("Only a caster can perform this ritual.")
+		return CommandResult.refused(Lang.t("Only a caster can perform this ritual."))
 	if not ritual.commanders.is_empty() and not ritual.commanders.has(leader_def.id):
-		return CommandResult.refused("Your commander cannot perform this ritual.")
+		return CommandResult.refused(Lang.t("Your commander cannot perform this ritual."))
 	if not ritual.sites.is_empty():
 		var site: SiteState = state.site_at(army.pos)
 		if site == null or site.owner != player or not ritual.sites.has(site.def_id):
-			return CommandResult.refused("The army must stand on a %s of yours." % _site_names(content, ritual.sites))
+			return CommandResult.refused(Lang.t("The army must stand on a %s of yours.") % _site_names(content, ritual.sites))
 	if army.ap < ritual.ap:
-		return CommandResult.refused("The army needs %d movement points to cast that." % ritual.ap)
+		return CommandResult.refused(Lang.t("The army needs %d movement points to cast that.") % ritual.ap)
 	if not Economy.can_afford(owner, ritual.cost):
-		return CommandResult.refused("Not enough resources (%s)." % Economy.describe(ritual.cost))
+		return CommandResult.refused(Lang.t("Not enough resources (%s).") % Economy.describe(ritual.cost))
 	for requirement: RequirementDef in ritual.requires:
 		if not VictoryRules.meets(content, state, player, requirement):
-			return CommandResult.refused("The ritual needs you to %s." % requirement.describe(content))
+			return CommandResult.refused(Lang.t("The ritual needs you to %s.") % requirement.describe(content))
 	if ritual.kind == RitualDef.SUMMON:
 		var site_here: SiteState = state.site_at(army.pos)
 		var points: int = Leadership.points_of(content.get_unit(ritual.unit)) * ritual.count_at(site_here.def_id if site_here != null else "")
 		if points > Leadership.room(content, army):
-			return CommandResult.refused("Your commanders cannot lead %d more command points." % points)
+			return CommandResult.refused(Lang.t("Your commanders cannot lead %d more command points.") % points)
 	if ritual.kind == RitualDef.OPEN_WAY:
 		var world_index: int = state.world_index_of(ritual.world)
 		if world_index < 0 or world_index == army.pos.world:
-			return CommandResult.refused("The way cannot be opened from here.")
+			return CommandResult.refused(Lang.t("The way cannot be opened from here."))
 		if Passages.near_end(content, state, army.pos) == null:
-			return CommandResult.refused("There is no free ground here to open the way on.")
+			return CommandResult.refused(Lang.t("There is no free ground here to open the way on."))
 	if ritual.kind == RitualDef.TRAVEL:
 		if army.attack_target != null:
-			return CommandResult.refused("An army waiting to attack cannot leave.")
+			return CommandResult.refused(Lang.t("An army waiting to attack cannot leave."))
 		var world_index: int = state.world_index_of(destination(ritual))
 		if world_index < 0 or world_index == army.pos.world:
-			return CommandResult.refused("Choose another world to go to.")
+			return CommandResult.refused(Lang.t("Choose another world to go to."))
 		if landing(content, state, army, world_index) == Vector2i(-1, -1):
-			return CommandResult.refused("There is no open ground to arrive on there.")
+			return CommandResult.refused(Lang.t("There is no open ground to arrive on there."))
 	return CommandResult.accepted()
 
 
@@ -170,7 +170,7 @@ static func _site_names(content: ContentDB, site_ids: PackedStringArray) -> Stri
 		names.append((def.name if def != null else site_id).to_lower())
 	if names.size() == 1:
 		return names[0]
-	return "%s or %s" % [", ".join(names.slice(0, names.size() - 1)), names[names.size() - 1]]
+	return Lang.t("%s or %s") % [", ".join(names.slice(0, names.size() - 1)), names[names.size() - 1]]
 
 
 func _fields() -> Dictionary:

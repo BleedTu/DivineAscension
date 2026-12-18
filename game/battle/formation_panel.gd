@@ -20,7 +20,6 @@ signal undo_requested
 
 const FONT: int = 14
 const BACKGROUND: Color = Color(0.05, 0.05, 0.06, 0.82)
-const LOCKED_TEXT: String = "An attack on these armies is ordered: they defend in the line set before."
 
 var _armies: Array[ArmyState] = []
 var _attacking: bool = false
@@ -64,47 +63,47 @@ func show_for(armies: Array[ArmyState], attacking: bool, locked: bool, placing: 
 		child.queue_free()
 	var modes: HBoxContainer = HBoxContainer.new()
 	modes.add_theme_constant_override("separation", 4)
-	var troops: Button = _mode_button("Troops", not placing)
-	troops.tooltip_text = "Click units to move them between your armies here."
+	var troops: Button = _mode_button(Lang.t("Troops"), not placing)
+	troops.tooltip_text = Lang.t("Click units to move them between your armies here.")
 	modes.add_child(troops)
-	var positions: Button = _mode_button("Positions", placing)
-	positions.tooltip_text = "Place units: click one, then a square. Shift+click adds, double-click a commander for its army, drag a box."
+	var positions: Button = _mode_button(Lang.t("Positions"), placing)
+	positions.tooltip_text = Lang.t("Place units: click one, then a square. Shift+click adds, double-click a commander for its army, drag a box.")
 	modes.add_child(positions)
 	if placing:
-		var undo: Button = _button("Undo", undo_requested.emit, locked or not can_undo)
-		undo.tooltip_text = "Undo the last placing (Ctrl+Z)."
+		var undo: Button = _button(Lang.t("Undo"), undo_requested.emit, locked or not can_undo)
+		undo.tooltip_text = Lang.t("Undo the last placing (Ctrl+Z).")
 		modes.add_child(undo)
 	_rows.add_child(modes)
 	var header: HBoxContainer = HBoxContainer.new()
-	header.add_child(_text("Battle line, top to bottom" + ("" if attacking else " (defending)"), Color(0.95, 0.88, 0.62)))
+	header.add_child(_text(Lang.t("Battle line, top to bottom") + ("" if attacking else Lang.t(" (defending)")), Color(0.95, 0.88, 0.62)))
 	var spacer: Control = Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
-	var auto: Button = _button("Auto", _auto, locked or not (_any_placed() or _by_hand()))
-	auto.tooltip_text = "Let the battle place everything: bands, the highest command rank in the middle."
+	var auto: Button = _button(Lang.t("Auto"), _auto, locked or not (_any_placed() or _by_hand()))
+	auto.tooltip_text = Lang.t("Let the battle place everything: bands, the highest command rank in the middle.")
 	header.add_child(auto)
 	_rows.add_child(header)
 	for index: int in _groups.size():
 		_rows.add_child(_row(index, locked))
 		_rows.add_child(_orders_row(index, locked))
 	if _by_hand() and not locked:
-		var hand: Label = _text("Placed by hand: the buttons above put the units back in their bands.", Color(0.8, 0.85, 1.0))
+		var hand: Label = _text(Lang.t("Placed by hand: the buttons above put the units back in their bands."), Color(0.8, 0.85, 1.0))
 		hand.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hand.custom_minimum_size = Vector2(380, 0)
 		_rows.add_child(hand)
 	if attacking:
 		var always: CheckBox = CheckBox.new()
-		always.text = "Show this when I order an attack"
+		always.text = Lang.t("Show this when I order an attack")
 		always.button_pressed = UserSettings.preview_attacks
 		always.focus_mode = Control.FOCUS_NONE
 		always.add_theme_font_size_override("font_size", FONT - 1)
-		always.tooltip_text = "Off: attacks are ordered without this view; right click the army to open it."
+		always.tooltip_text = Lang.t("Off: attacks are ordered without this view; right click the army to open it.")
 		always.toggled.connect(func(on: bool) -> void:
 			UserSettings.preview_attacks = on
 			UserSettings.save_settings())
 		_rows.add_child(always)
 	if locked:
-		var note: Label = _text(LOCKED_TEXT, Color(1.0, 0.72, 0.5))
+		var note: Label = _text(Lang.t("An attack on these armies is ordered: they defend in the line set before."), Color(1.0, 0.72, 0.5))
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		note.custom_minimum_size = Vector2(380, 0)
 		_rows.add_child(note)
@@ -126,15 +125,15 @@ func _row(index: int, locked: bool) -> HBoxContainer:
 	var group: PackedInt32Array = _groups[index]
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
-	row.add_child(_button("Up", _move.bind(index, -1), locked or index == 0))
-	row.add_child(_button("Down", _move.bind(index, 1), locked or index == _groups.size() - 1))
+	row.add_child(_button(Lang.t("Up"), _move.bind(index, -1), locked or index == 0))
+	row.add_child(_button(Lang.t("Down"), _move.bind(index, 1), locked or index == _groups.size() - 1))
 	var behind: bool = _line[group[0]] == 1
-	var line: Button = _button("Front" if behind else "Behind", _set_line.bind(index, 0 if behind else 1), locked)
-	line.tooltip_text = "Stand in the front line." if behind else "Stand in a second line behind the front."
+	var line: Button = _button(Lang.t("Front") if behind else Lang.t("Behind"), _set_line.bind(index, 0 if behind else 1), locked)
+	line.tooltip_text = Lang.t("Stand in the front line.") if behind else Lang.t("Stand in a second line behind the front.")
 	row.add_child(line)
 	var merged: bool = _merged[group[0]]
-	var merge: Button = _button("Split" if merged else "Merge", _set_merged.bind(index, not merged), locked)
-	merge.tooltip_text = "Give these armies a band each." if merged else "Stand in one band with the side's other merged armies."
+	var merge: Button = _button(Lang.t("Split") if merged else Lang.t("Merge"), _set_merged.bind(index, not merged), locked)
+	merge.tooltip_text = Lang.t("Give these armies a band each.") if merged else Lang.t("Stand in one band with the side's other merged armies.")
 	row.add_child(merge)
 	var names: PackedStringArray = PackedStringArray()
 	var troops: int = 0
@@ -144,7 +143,7 @@ func _row(index: int, locked: bool) -> HBoxContainer:
 		troops += army.units.size()
 	var what: String = "%s   %d" % [" + ".join(names), troops]
 	if behind:
-		what += "   (behind)"
+		what += Lang.t("   (behind)")
 	row.add_child(_text(what, Color(1, 1, 1, 0.9)))
 	return row
 
@@ -157,15 +156,15 @@ func _orders_row(index: int, locked: bool) -> HBoxContainer:
 	indent.custom_minimum_size = Vector2(24, 0)
 	row.add_child(indent)
 	var lead: ArmyState = _army(_groups[index][0])
-	var hold: String = "Hold" if not _attacking else "Hold (when defending)"
-	row.add_child(_list(ArmyState.ORDERS, ["Auto", "Advance", "Hit and run", hold] as Array[String], lead.battle_order, locked,
-		"Auto: advance; when defending a wall, hold behind it.\nAdvance: go for the enemy at once.\n"
-		+ "Hit and run: charging units fall back after %d rounds of melee and charge again; archers keep their distance.\n" % Game.content.run_melee_rounds
-		+ "Hold (defenders): keep your places until the attackers are weak, or round %d. Once the wall is breached, melee units meet the enemy; archers keep their places." % Game.content.hold_rounds,
+	var hold: String = Lang.t("Hold") if not _attacking else Lang.t("Hold (when defending)")
+	row.add_child(_list(ArmyState.ORDERS, [Lang.t("Auto"), Lang.t("Advance"), Lang.t("Hit and run"), hold] as Array[String], lead.battle_order, locked,
+		Lang.t("Auto: advance; when defending a wall, hold behind it.\nAdvance: go for the enemy at once.\n")
+		+ Lang.t("Hit and run: charging units fall back after %d rounds of melee and charge again; archers keep their distance.\n") % Game.content.run_melee_rounds
+		+ Lang.t("Hold (defenders): keep your places until the attackers are weak, or round %d. Once the wall is breached, melee units meet the enemy; archers keep their places.") % Game.content.hold_rounds,
 		func(order: String) -> void: _send_orders(index, order, lead.battle_focus)))
-	row.add_child(_list(ArmyState.FOCUSES, ["Any foe", "Front foes", "Middle foes", "Back foes"] as Array[String], lead.battle_focus, locked,
-		"The kind of enemy this band prefers when it has a choice (after whoever struck at it), "
-		+ "and walks a little further to reach. Front: front-line troops; Back: archers, mages and the like.",
+	row.add_child(_list(ArmyState.FOCUSES, [Lang.t("Any foe"), Lang.t("Front foes"), Lang.t("Middle foes"), Lang.t("Back foes")] as Array[String], lead.battle_focus, locked,
+		Lang.t("The kind of enemy this band prefers when it has a choice (after whoever struck at it), ")
+		+ Lang.t("and walks a little further to reach. Front: front-line troops; Back: archers, mages and the like."),
 		func(focus: String) -> void: _send_orders(index, lead.battle_order, focus)))
 	return row
 
@@ -202,7 +201,7 @@ func _name_of(army: ArmyState) -> String:
 		var def: UnitDef = Game.content.get_unit(unit.def_id)
 		if def != null and def.commander and (best == null or def.command_rank > best.command_rank):
 			best = def
-	return "Leaderless troops" if best == null else "%s (%d)" % [best.name, best.command_rank]
+	return Lang.t("Leaderless troops") if best == null else "%s (%d)" % [best.name, best.command_rank]
 
 
 func _move(index: int, step: int) -> void:

@@ -209,18 +209,18 @@ func _ready() -> void:
 	FpsLabel.add_to(self, BAR_HEIGHT + 6.0)
 	_title = _label(18)
 	_status = _label(15)
-	_skip_button = _button("Skip (Space)", _skip)
-	_close_button = _button("Close (Esc)", _close)
-	_speed_button = _button("Speed x1", Callable())
+	_skip_button = _button(Lang.t("Skip (Space)"), _skip)
+	_close_button = _button(Lang.t("Close (Esc)"), _close)
+	_speed_button = _button(Lang.t("Speed x1"), Callable())
 	_speed_button.pressed.connect(func() -> void:
 		_speed = 3.0 if _speed == 1.0 else 1.0
-		_speed_button.text = "Speed x%d" % int(_speed))
+		_speed_button.text = Lang.t("Speed x%d") % int(_speed))
 	_banners_button = _button("", _toggle_banners)
 	_numbers_button = _button("", _cycle_numbers)
 	_overview_button = _button("", _toggle_overview)
 	_troop_bar_button = _button("", _toggle_troop_bar)
-	_pause_button = _button("Pause (P)", _toggle_pause)
-	_restart_button = _button("Restart (R)", _restart)
+	_pause_button = _button(Lang.t("Pause (P)"), _toggle_pause)
+	_restart_button = _button(Lang.t("Restart (R)"), _restart)
 	_name_switches()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -366,7 +366,7 @@ func _toggle_troop_bar() -> void:
 
 func _toggle_pause() -> void:
 	_paused = not _paused
-	_pause_button.text = "Play (P)" if _paused else "Pause (P)"
+	_pause_button.text = Lang.t("Play (P)") if _paused else Lang.t("Pause (P)")
 
 
 ## Plays the battle shown again from its first round, keeping the view.
@@ -382,10 +382,10 @@ func _toggle_overview() -> void:
 
 
 func _name_switches() -> void:
-	_banners_button.text = "Banners: %s (B)" % ("on" if _show_banners else "off")
-	_numbers_button.text = "Numbers: %s (N)" % NUMBERS_NAMES[_numbers]
-	_overview_button.text = "Map: %s (M)" % ("on" if _show_overview else "off")
-	_troop_bar_button.text = "Troop bar: %s (T)" % ("on" if _show_troop_bar else "off")
+	_banners_button.text = Lang.t("Banners: %s (B)") % _on_off(_show_banners)
+	_numbers_button.text = Lang.t("Numbers: %s (N)") % [Lang.t("all"), Lang.t("big"), Lang.t("off")][_numbers]
+	_overview_button.text = Lang.t("Map: %s (M)") % _on_off(_show_overview)
+	_troop_bar_button.text = Lang.t("Troop bar: %s (T)") % _on_off(_show_troop_bar)
 	queue_redraw()
 
 
@@ -399,7 +399,7 @@ func show_battle(battle: Dictionary) -> void:
 ## Sets how fast replays play (1 = normal); the speed button then toggles between x1 and x3 again.
 func set_speed(speed: float) -> void:
 	_speed = maxf(speed, 0.1)
-	_speed_button.text = "Speed x%d" % int(_speed)
+	_speed_button.text = Lang.t("Speed x%d") % int(_speed)
 
 
 func is_playing() -> bool:
@@ -494,7 +494,7 @@ func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String,
 	_restart_button.visible = false
 	_troop_bar_button.visible = false
 	_picked_army = -1
-	_close_button.text = "Close (Esc)"
+	_close_button.text = Lang.t("Close (Esc)")
 	visible = true
 	_fit_title()
 	queue_redraw()
@@ -696,7 +696,7 @@ func _begin(keep_view: bool) -> void:
 	_muster = false
 	_clear = Vector2.ZERO
 	_paused = false
-	_pause_button.text = "Pause (P)"
+	_pause_button.text = Lang.t("Pause (P)")
 	_speed_button.visible = true
 	_pause_button.visible = true
 	_restart_button.visible = true
@@ -718,11 +718,11 @@ func _begin(keep_view: bool) -> void:
 	_frozen = false
 	_flashes.clear()
 	var owners: Array = DictRead.get_array(_battle, "owners")
-	_title.text = "Battle: %s (attacking) vs %s   |   %s" % [_side_name(owners, Battle.ATTACKER),
+	_title.text = Lang.t("Battle: %s (attacking) vs %s   |   %s") % [_side_name(owners, Battle.ATTACKER),
 		_side_name(owners, Battle.DEFENDER), _place_name(DictRead.get_dict(_battle, "field"))]
 	_status.text = ""
 	_skip_button.visible = true
-	_close_button.text = "Close (Esc)"
+	_close_button.text = Lang.t("Close (Esc)")
 	visible = true
 	_fit_title()
 	queue_redraw()
@@ -980,7 +980,7 @@ func _fight(round_number: int) -> void:
 					target["falls_at"] = _lands_at(actor)
 				actor["hp"] = DictRead.get_int(actor, "hp") + DictRead.get_int(action, "drained")
 				_turn_toward(actor, target["to"])
-				var shown: String = ("-%d" % damage) if hit else "miss"
+				var shown: String = ("-%d" % damage) if hit else Lang.t("miss")
 				if DictRead.get_bool(action, "crit"):
 					shown += "!"
 				if DictRead.get_bool(action, "spell") and damage == 0:
@@ -1009,7 +1009,7 @@ func _fight(round_number: int) -> void:
 			"fatigue":
 				var tired: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				if not tired.is_empty():
-					_flashes.append({"from": tired["to"], "to": tired["to"], "text": "%s rests" % DictRead.get_string(action, "spell"),
+					_flashes.append({"from": tired["to"], "to": tired["to"], "text": Lang.t("%s rests") % DictRead.get_string(action, "spell"),
 						"color": Color(0.75, 0.7, 0.85)})
 			"tick":
 				var hurt: Dictionary = _unit(DictRead.get_int(action, "unit"))
@@ -1087,11 +1087,11 @@ func _show_result() -> void:
 		var unit: Dictionary = _units[unit_id]
 		if DictRead.get_bool(unit, "dead"):
 			losses[DictRead.get_int(unit, "side")] += 1
-	_status.text = "%s wins after %d rounds.   Losses: attacker %d, defender %d." % [
+	_status.text = Lang.t("%s wins after %d rounds.   Losses: attacker %d, defender %d.") % [
 		_side_name(owners, winner), DictRead.get_int(_battle, "rounds"), losses[0], losses[1]]
 	_skip_button.visible = false
 	_pause_button.visible = false
-	_close_button.text = "Next (Esc)" if not _queue.is_empty() else "Close (Esc)"
+	_close_button.text = Lang.t("Next (Esc)") if not _queue.is_empty() else Lang.t("Close (Esc)")
 
 
 func _unit(unit_id: int) -> Dictionary:
@@ -1119,7 +1119,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, size.x, BAR_HEIGHT), Color(0, 0, 0, 0.6))
 	draw_rect(Rect2(0, size.y - BAR_HEIGHT, size.x, BAR_HEIGHT), Color(0, 0, 0, 0.6))
 	if _round > 0:
-		draw_string(ThemeDB.fallback_font, Vector2(size.x - 156, 30), "Round %d" % _round, HORIZONTAL_ALIGNMENT_RIGHT, 140, 17,
+		draw_string(ThemeDB.fallback_font, Vector2(size.x - 156, 30), Lang.t("Round %d") % _round, HORIZONTAL_ALIGNMENT_RIGHT, 140, 17,
 			Color(1, 1, 1, 0.8))
 
 
@@ -1469,7 +1469,7 @@ func _draw_banners() -> void:
 			var to: Vector2 = leader["to"]
 			foot = _screen(from.lerp(to, progress)) - Vector2(0.0, _cell * 0.5 * DictRead.get_int(leader, "size", 1))
 		var def: UnitDef = Game.content.get_unit(DictRead.get_string(leader, "def"))
-		var title: String = def.name.trim_suffix(" (placeholder)") if def != null else "Commander"
+		var title: String = def.name.trim_suffix(" (placeholder)") if def != null else Lang.t("Commander")
 		if fallen:
 			title = "\u2020 " + title
 		title += "   %s" % _grouped(_banner_counts[banner])
@@ -1760,16 +1760,20 @@ func _draw_effect_marks(unit: Dictionary, card: Rect2) -> void:
 			break
 
 
+static func _on_off(on: bool) -> String:
+	return Lang.t("on") if on else Lang.t("off")
+
+
 func _side_name(owners: Array, side: int) -> String:
 	var owner_id: int = roundi(DictRead.to_float(owners[side], -1.0)) if side < owners.size() else -1
 	if owner_id < 0 or Game.core == null or owner_id >= Game.core.state.players.size():
-		return "Independents"
+		return Lang.t("Independents")
 	return Game.core.state.players[owner_id].name
 
 
 func _place_name(field: Dictionary) -> String:
 	var terrain: TerrainDef = Game.content.get_terrain(DictRead.get_string(field, "terrain"))
-	var place: String = terrain.name if terrain != null else "Unknown ground"
+	var place: String = terrain.name if terrain != null else Lang.t("Unknown ground")
 	var layout: String = DictRead.get_string(field, "layout")
 	return place if layout.is_empty() else "%s, %s" % [place, layout.capitalize()]
 

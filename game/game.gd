@@ -21,15 +21,22 @@ var core: GameCore
 
 
 func _ready() -> void:
-	content = ContentDB.load_from_dir()
+	UserSettings.load_settings()
+	# Text is translated where it is made (Lang.t), never again by the nodes that show it.
+	get_tree().root.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	content = _load_content()
 	for problem: String in content.errors:
 		push_error("Content: %s" % problem)
+	for mod: ModList.Mod in content.mods:
+		print("Mod loaded: %s %s (%s)" % [mod.name, mod.version, mod.id])
+	for overlap: String in content.mod_overlaps:
+		push_warning("Mods change the same entry: %s" % overlap)
 
 
 ## Reads data/*.json again (the debug panel) and hands it to the running game. Returns the problems found;
 ## on problems the old content stays.
 func reload_content() -> PackedStringArray:
-	var fresh: ContentDB = ContentDB.load_from_dir()
+	var fresh: ContentDB = _load_content()
 	if not fresh.errors.is_empty():
 		return fresh.errors
 	content = fresh
@@ -43,8 +50,8 @@ func reload_content() -> PackedStringArray:
 func default_setup(game_seed: int, faction_id: String = "") -> GameSetup:
 	var mine: int = maxi(content.faction_order.find(faction_id), 0)
 	var setup: GameSetup = GameSetup.create(game_seed, content.world_order[0])
-	setup.add_seat("You", content.faction_order[mine], false)
-	setup.add_seat("Rival", content.faction_order[(mine + 1) % content.faction_order.size()], true)
+	setup.add_seat(Lang.t("You"), content.faction_order[mine], false)
+	setup.add_seat(Lang.t("Rival"), content.faction_order[(mine + 1) % content.faction_order.size()], true)
 	return setup
 
 
@@ -78,11 +85,11 @@ func end_turn() -> bool:
 ## Writes the game to a save slot. Returns an error message, or "" on success.
 func save_game(slot: String = QUICK_SLOT) -> String:
 	if core == null:
-		return "No game to save."
+		return Lang.t("No game to save.")
 	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
 	var file: FileAccess = FileAccess.open(_slot_path(slot), FileAccess.WRITE)
 	if file == null:
-		return "Could not write the save (%s)." % error_string(FileAccess.get_open_error())
+		return Lang.t("Could not write the save (%s).") % error_string(FileAccess.get_open_error())
 	file.store_string(JSON.stringify(core.to_save_dict(), "\t"))
 	file.close()
 	return ""
@@ -92,20 +99,35 @@ func save_game(slot: String = QUICK_SLOT) -> String:
 func load_game(slot: String = QUICK_SLOT) -> String:
 	var path: String = _slot_path(slot)
 	if not FileAccess.file_exists(path):
-		return "No save in slot '%s'." % slot
+		return Lang.t("No save in slot '%s'.") % slot
 	var parsed: Variant = DictRead.parse_json(FileAccess.get_file_as_string(path))
 	if not parsed is Dictionary:
-		return "The save is damaged."
+		return Lang.t("The save is damaged.")
 	var data: Dictionary = parsed
-	var problem: String = GameCore.save_problem(data)
+	var problem: String = GameCore.save_problem(data, content)
 	if not problem.is_empty():
 		return problem
 	var loaded: GameCore = GameCore.from_save_dict(content, data)
 	if loaded == null:
-		return "The save is damaged."
+		return Lang.t("The save is damaged.")
 	core = loaded
 	game_started.emit()
 	return ""
+
+
+## The game's content with the installed mods ([ModList]), in the player's language (the setting, or
+## --lang=<locale> on the command line; "pseudo" marks all translated text). Mods' pictures are found by
+## [PlaceholderArt].
+func _load_content() -> ContentDB:
+	var installed: Array[ModList.Mod] = ModList.find()
+	var locale: String = UserSettings.language
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--lang="):
+			locale = argument.trim_prefix("--lang=")
+	for problem: String in Lang.use(locale, installed):
+		push_warning("Language: %s" % problem)
+	PlaceholderArt.use_mods(installed)
+	return ContentDB.load_from_dir(ContentDB.DEFAULT_DIR, installed)
 
 
 func _slot_path(slot: String) -> String:

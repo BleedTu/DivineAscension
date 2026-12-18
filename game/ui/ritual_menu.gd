@@ -22,9 +22,9 @@ func refresh() -> void:
 	var leader: UnitState = army.commander() if army != null and not army.leaderless() else null
 	var leader_def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
 	if leader_def == null:
-		set_title("Rituals")
-		body.add_child(Parchment.label("No commander here.", Color(0.9, 0.85, 0.7)))
-		body.add_child(ModalPanel.button("Exit", close))
+		set_title(Lang.t("Rituals"))
+		body.add_child(Parchment.label(Lang.t("No commander here."), Color(0.9, 0.85, 0.7)))
+		body.add_child(ModalPanel.button(Lang.t("Exit"), close))
 		return
 	set_title(leader_def.name)
 	var head: HBoxContainer = HBoxContainer.new()
@@ -32,11 +32,11 @@ func refresh() -> void:
 	head.add_child(Parchment.portrait(leader_def.id, 48.0))
 	body.add_child(head)
 	var player: PlayerState = state.players[army.owner]
-	body.add_child(ModalPanel.header("Treasury"))
+	body.add_child(ModalPanel.header(Lang.t("Treasury")))
 	body.add_child(Parchment.box(_treasury(state, player)))
-	body.add_child(ModalPanel.header("Chaos Level"))
+	body.add_child(ModalPanel.header(Lang.t("Chaos Level")))
 	body.add_child(Parchment.box(_chaos(state)))
-	body.add_child(ModalPanel.header("Rituals"))
+	body.add_child(ModalPanel.header(Lang.t("Rituals")))
 	var list: VBoxContainer = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 1)
 	list.custom_minimum_size = Vector2(520, 0)
@@ -48,7 +48,7 @@ func refresh() -> void:
 	scroll.custom_minimum_size = Vector2(540, minf(list.get_child_count() * 30.0 + 10.0, room))
 	scroll.add_child(list)
 	body.add_child(Parchment.box(scroll))
-	var exit: Button = ModalPanel.button("Exit (Esc)", close)
+	var exit: Button = ModalPanel.button(Lang.t("Exit (Esc)"), close)
 	exit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	body.add_child(exit)
 
@@ -103,7 +103,7 @@ func _list_rituals(list: VBoxContainer, state: GameState, army: ArmyState, playe
 		for row: Control in rows:
 			list.add_child(row)
 	if list.get_child_count() == 0:
-		list.add_child(Parchment.label("This commander knows no rituals."))
+		list.add_child(Parchment.label(Lang.t("This commander knows no rituals.")))
 
 
 ## One ritual: a flat button with its name, cost and movement in columns. [param world_id]: the world a travel
@@ -126,10 +126,10 @@ func _row(state: GameState, army: ArmyState, ritual: RitualDef, world_id: String
 		world_def.name if world_def != null else world_id], ink)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	columns.add_child(title)
-	var price: Label = Parchment.label(Economy.describe(ritual.cost) if not ritual.cost.is_empty() else "free", ink)
+	var price: Label = Parchment.label(Economy.describe(ritual.cost), ink)
 	price.custom_minimum_size = Vector2(180, 0)
 	columns.add_child(price)
-	var moves: Label = Parchment.label("%d move" % ritual.ap, ink)
+	var moves: Label = Parchment.label(Lang.t("%d move") % ritual.ap, ink)
 	moves.custom_minimum_size = Vector2(64, 0)
 	moves.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	columns.add_child(moves)
@@ -147,27 +147,27 @@ static func describe(ritual: RitualDef) -> String:
 			var unit: UnitDef = Game.content.get_unit(ritual.unit)
 			var unit_name: String = unit.name if unit != null else ritual.unit
 			if ritual.counts.is_empty():
-				return "Summons %d x %s into this army." % [ritual.count, unit_name]
+				return Lang.t("Summons %d x %s into this army.") % [ritual.count, unit_name]
 			var parts: PackedStringArray = PackedStringArray()
 			for site_id: String in ritual.counts:
 				var site: SiteDef = Game.content.get_site(site_id)
-				parts.append("%d at a %s" % [ritual.counts[site_id], (site.name if site != null else site_id).to_lower()])
-			return "Summons %s into this army: %s." % [unit_name, ", ".join(parts)]
+				parts.append(Lang.t("%d at a %s") % [ritual.counts[site_id], (site.name if site != null else site_id).to_lower()])
+			return Lang.t("Summons %s into this army: %s.") % [unit_name, ", ".join(parts)]
 		RitualDef.HEAL:
-			return "Heals every unit in this army to full health."
+			return Lang.t("Heals every unit in this army to full health.")
 		RitualDef.GAIN:
-			return "Gives %s." % Economy.describe(ritual.gain)
+			return Lang.t("Gives %s.") % Economy.describe(ritual.gain)
 		RitualDef.ITEM:
 			var item: ItemDef = Game.content.get_item(ritual.item)
-			return "Forges %s for this army." % (item.name if item != null else ritual.item)
+			return Lang.t("Forges %s for this army.") % (item.name if item != null else ritual.item)
 		RitualDef.TRAVEL:
-			return "The army steps into another world, at the same spot or the nearest open ground."
+			return Lang.t("The army steps into another world, at the same spot or the nearest open ground.")
 		RitualDef.OPEN_WAY:
 			var parts: PackedStringArray = PackedStringArray()
 			for requirement: RequirementDef in ritual.requires:
 				parts.append(requirement.describe(Game.content))
-			var needs: String = " Needs you to %s." % ", ".join(parts) if not parts.is_empty() else ""
-			var once: String = " Can be cast only once." if ritual.once else ""
+			var needs: String = Lang.t(" Needs you to %s.") % ", ".join(parts) if not parts.is_empty() else ""
+			var once: String = Lang.t(" Can be cast only once.") if ritual.once else ""
 			var world: WorldDef = Game.content.get_world(ritual.world)
-			return "Opens a rift here to %s.%s%s" % [world.name if world != null else ritual.world, needs, once]
+			return Lang.t("Opens a rift here to %s.%s%s") % [world.name if world != null else ritual.world, needs, once]
 	return ""

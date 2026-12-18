@@ -90,6 +90,22 @@ static var _tops: Dictionary[String, int] = {}
 static var _reaches: Dictionary[String, float] = {}
 
 
+## The assets folders of the loaded mods, last loaded first: a mod's picture replaces the game's own.
+static var _mod_assets: PackedStringArray = PackedStringArray()
+
+
+## Looks for pictures in the assets/ folders of [param mods] (in load order) before the game's own. Clears
+## every picture found so far.
+static func use_mods(mods: Array[ModList.Mod]) -> void:
+	_mod_assets.clear()
+	for mod: ModList.Mod in mods:
+		_mod_assets.insert(0, mod.path.path_join("assets"))
+	_cache.clear()
+	_missing.clear()
+	_smooth.clear()
+	AttackAnimation.clear_cache()
+
+
 ## The texture for [param id] of [param kind], or null when no art exists yet.
 static func texture(kind: String, id: String) -> Texture2D:
 	var path: String = path_of(kind, id)
@@ -97,13 +113,47 @@ static func texture(kind: String, id: String) -> Texture2D:
 		return _cache[path]
 	if _missing.has(path):
 		return null
-	if ResourceLoader.exists(path):
-		var loaded: Texture2D = load(path) as Texture2D
-		if loaded != null:
-			_cache[path] = loaded
-			return loaded
+	var loaded: Texture2D = _load_art(path)
+	if loaded != null:
+		_cache[path] = loaded
+		return loaded
 	_missing[path] = true
 	return null
+
+
+## The picture at [param path]: for a path under res://assets/, the last loaded mod's picture there when one
+## has it, else the game's. A mod's picture keeps its own path, so its attack pose is looked for beside it.
+static func _load_art(path: String) -> Texture2D:
+	var found: String = _art_path(path)
+	if found.begins_with("res://"):
+		return load(found) as Texture2D if ResourceLoader.exists(found) else null
+	var image: Image = Image.load_from_file(found) if FileAccess.file_exists(found) else null
+	if image == null or image.is_empty():
+		return null
+	var picture: ImageTexture = ImageTexture.create_from_image(image)
+	picture.resource_path = found
+	return picture
+
+
+## Whether a picture exists at [param path] (see [method _load_art]).
+static func _art_exists(path: String) -> bool:
+	var found: String = _art_path(path)
+	return ResourceLoader.exists(found) if found.begins_with("res://") else FileAccess.file_exists(found)
+
+
+## Where the picture for [param path] (under res://assets/) is read from: a mod's file, or [param path].
+static func art_file(path: String) -> String:
+	return _art_path(path)
+
+
+static func _art_path(path: String) -> String:
+	if not path.begins_with("res://assets/"):
+		return path
+	for dir: String in _mod_assets:
+		var mod_path: String = dir.path_join(path.trim_prefix("res://assets/"))
+		if FileAccess.file_exists(mod_path):
+			return mod_path
+	return path
 
 
 ## Like [method texture], but drawn with smooth (linear) scaling whatever the project's default filter, for
@@ -198,8 +248,8 @@ static func figure_top(art: Texture2D) -> int:
 		return _tops[path]
 	var top: int = _top_row(source)
 	for pose: String in [path.replace(".png", ATTACK_POSE + ".png"), path.replace(".png", AttackAnimation.SUFFIX + ".png")]:
-		if pose != path and pose != source.resource_path and ResourceLoader.exists(pose):
-			var other: Texture2D = load(pose) as Texture2D
+		if pose != path and pose != source.resource_path and _art_exists(pose):
+			var other: Texture2D = _load_art(pose)
 			if other != null:
 				top = mini(top, _top_row(other))
 	if not path.is_empty():
@@ -220,8 +270,8 @@ static func figure_reach(art: Texture2D) -> float:
 	if _reaches.has(path):
 		return _reaches[path]
 	var standing: Texture2D = source
-	if path != source.resource_path and ResourceLoader.exists(path):
-		standing = load(path) as Texture2D
+	if path != source.resource_path and _art_exists(path):
+		standing = _load_art(path)
 	var reach: float = 0.0
 	var image: Image = standing.get_image() if standing != null else null
 	if image != null and not image.is_empty():

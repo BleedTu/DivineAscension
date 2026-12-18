@@ -31,14 +31,14 @@ func _ready() -> void:
 	_leadership.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_leadership.add_theme_font_size_override("font_size", 13)
 	_leadership.mouse_filter = Control.MOUSE_FILTER_PASS
-	_leadership.tooltip_text = "Command points the troops take up, of what the commanders can lead."
+	_leadership.tooltip_text = Lang.t("Command points the troops take up, of what the commanders can lead.")
 	column.add_child(_leadership)
 	column.add_child(HSeparator.new())
-	_rituals = _button("Rituals (Q)", func() -> void: rituals_requested.emit(army_id))
+	_rituals = _button(Lang.t("Rituals (Q)"), func() -> void: rituals_requested.emit(army_id))
 	column.add_child(_rituals)
-	_troops = _button("Transfer units (T)", func() -> void: troops_requested.emit(army_id))
+	_troops = _button(Lang.t("Transfer units (T)"), func() -> void: troops_requested.emit(army_id))
 	column.add_child(_troops)
-	_stats = _button("Stats (I)", func() -> void: stats_requested.emit(army_id))
+	_stats = _button(Lang.t("Stats (I)"), func() -> void: stats_requested.emit(army_id))
 	column.add_child(_stats)
 	_portal = _button("", func() -> void: portal_requested.emit(army_id))
 	column.add_child(_portal)
@@ -57,23 +57,23 @@ func show_for(army: int) -> void:
 	var leader: UnitState = shown.commander()
 	var def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
 	var led: bool = not shown.leaderless()
-	_title.text = def.name if led and def != null else "Leaderless troops (%d)" % shown.units.size()
+	_title.text = def.name if led and def != null else Lang.t("Leaderless troops (%d)") % shown.units.size()
 	_leadership.visible = led
 	var used: int = Leadership.used(Game.content, shown)
 	var lead: int = Leadership.of(Game.content, shown)
-	_leadership.text = "Leadership %d / %d" % [used, lead]
+	_leadership.text = Lang.t("Leadership %d / %d") % [used, lead]
 	_leadership.add_theme_color_override("font_color", Color(0.95, 0.55, 0.45) if used > lead else Color(0.8, 0.8, 0.78))
 	_rituals.visible = led
 	_stats.visible = led
 	_rituals.disabled = not led or not has_rituals(state, shown)
-	_rituals.tooltip_text = "" if not _rituals.disabled else "This commander knows no rituals."
+	_rituals.tooltip_text = "" if not _rituals.disabled else Lang.t("This commander knows no rituals.")
 	var way: WorldPos = way_out(state, shown)
 	_portal.visible = way != null
 	if way != null:
 		var world: WorldDef = Game.content.get_world(state.worlds[way.world].def_id)
-		_portal.text = "Enter %s (E)" % (world.name if world != null else "world %d" % (way.world + 1))
+		_portal.text = Lang.t("Enter %s (E)") % (world.name if world != null else Lang.t("world %d") % (way.world + 1))
 		_portal.disabled = shown.ap <= 0
-		_portal.tooltip_text = "No movement left this month." if _portal.disabled else ""
+		_portal.tooltip_text = Lang.t("No movement left this month.") if _portal.disabled else ""
 
 
 ## Where the way on [param army]'s tile leads (its other end), or null when the tile has none.

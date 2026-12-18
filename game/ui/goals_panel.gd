@@ -12,7 +12,7 @@ func _ready() -> void:
 	var column: VBoxContainer = VBoxContainer.new()
 	add_child(column)
 	var title: Label = Label.new()
-	title.text = "Ways to win"
+	title.text = Lang.t("Ways to win")
 	column.add_child(title)
 	_text = RichTextLabel.new()
 	_text.bbcode_enabled = true
@@ -34,10 +34,11 @@ func refresh() -> void:
 	var player: PlayerState = state.current()
 	var lines: PackedStringArray = PackedStringArray()
 	var rivals: int = state.players_alive().size() - 1
-	lines.append("[b]Conquest[/b]: be the last god standing. %d %s left." % [rivals, "rival" if rivals == 1 else "rivals"])
+	lines.append(Lang.n("[b]Conquest[/b]: be the last god standing. %d rival left.",
+			"[b]Conquest[/b]: be the last god standing. %d rivals left.", rivals) % rivals)
 	for victory: VictoryDef in Game.content.victories_for(player.faction_id):
 		lines.append("")
-		var whose: String = "" if victory.faction.is_empty() else " (your faction's own)"
+		var whose: String = "" if victory.faction.is_empty() else Lang.t(" (your faction's own)")
 		lines.append("[b]%s[/b]%s: %s" % [victory.name, whose, describe(victory)])
 		for requirement: RequirementDef in victory.requires:
 			var met: bool = VictoryRules.meets(Game.content, state, player.id, requirement)
@@ -45,11 +46,11 @@ func refresh() -> void:
 				requirement.describe(Game.content)])
 		var held: int = player.goal_months.get(victory.id, 0)
 		if held > 0:
-			lines.append("   Held for %d of %d months." % [held, victory.months])
+			lines.append(Lang.t("   Held for %d of %d months.") % [held, victory.months])
 		for other: PlayerState in state.players:
 			var other_held: int = other.goal_months.get(victory.id, 0)
 			if other.id != player.id and not other.eliminated and other_held > 0:
-				lines.append("   [color=#ff9a7a]%s has held it for %d of %d months![/color]" % [other.name, other_held, victory.months])
+				lines.append(Lang.t("   [color=#ff9a7a]%s has held it for %d of %d months![/color]") % [other.name, other_held, victory.months])
 	_text.text = "\n".join(lines)
 
 
@@ -62,4 +63,4 @@ static func describe(victory: VictoryDef) -> String:
 		parts.append(requirement.describe(Game.content))
 	var text: String = ", ".join(parts)
 	text = text.left(1).to_upper() + text.substr(1)
-	return "%s, for %d months in a row." % [text, victory.months] if victory.months > 0 else text + "."
+	return Lang.t("%s, for %d months in a row.") % [text, victory.months] if victory.months > 0 else text + "."

@@ -100,17 +100,17 @@ func describe() -> String:
 	if deals_damage():
 		parts.append(DamageTypes.name_of(strike.damage_type))
 	if heal_max > 0:
-		parts.append("heals %d-%d" % [heal_min, heal_max])
+		parts.append(Lang.t("heals %d-%d") % [heal_min, heal_max])
 	if target == ALLY:
-		parts.append("on a friend")
+		parts.append(Lang.t("on a friend"))
 	elif target == SELF:
-		parts.append("on itself")
+		parts.append(Lang.t("on itself"))
 	if strike.area != WeaponDef.SINGLE:
 		parts.append("%s %d" % [strike.area, strike.area_size])
 	if strike.armor_mode == WeaponDef.PIERCING:
-		parts.append("armour piercing")
+		parts.append(Lang.t("armour piercing"))
 	elif strike.armor_mode == WeaponDef.NEGATING:
-		parts.append("ignores armour")
+		parts.append(Lang.t("ignores armour"))
 	for on_hit: WeaponDef.OnHit in strike.effects:
 		parts.append(("%d%% %s" % [on_hit.chance, on_hit.effect]) if on_hit.chance < 100 else on_hit.effect)
 	return ", ".join(parts) + "  ·  " + timing()
@@ -118,9 +118,9 @@ func describe() -> String:
 
 ## "cooldown 2, 6 rounds then rest 4".
 func timing() -> String:
-	var text: String = "every round" if cooldown == 0 else "cooldown %d" % cooldown
+	var text: String = Lang.t("every round") if cooldown == 0 else Lang.t("cooldown %d") % cooldown
 	if fatigue > 0:
-		text += ", %d rounds then rest %d" % [fatigue, rest]
+		text += Lang.t(", %d rounds then rest %d") % [fatigue, rest]
 	return text
 
 

@@ -206,7 +206,7 @@ static func _text(content: ContentDB, event_def: EventDef, player: PlayerState, 
 	text = text.replace("{player}", player.name)
 	text = text.replace("{site}", site_def.name if site_def != null else "land")
 	text = text.replace("{army}", leader_def.name if leader_def != null else "army")
-	text = text.replace("{item}", item_name if not item_name.is_empty() else "nothing of worth")
+	text = text.replace("{item}", item_name if not item_name.is_empty() else Lang.t("nothing of worth"))
 	text = text.replace("{resources}", Economy.describe(lost if _all_losses(gained) else gained))
 	return text
 

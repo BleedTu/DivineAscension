@@ -10,7 +10,7 @@ signal goto_requested(pos: WorldPos)
 
 const WIDTH: float = 640.0
 
-var _heading: String = "Messages"
+var _heading: String = Lang.t("Messages")
 var _battles: Array[Dictionary] = []
 var _lines: PackedStringArray = PackedStringArray()
 
@@ -35,12 +35,12 @@ func reopen() -> void:
 	column.add_theme_constant_override("separation", 6)
 	scroll.add_child(column)
 	if not _battles.is_empty():
-		column.add_child(ModalPanel.header("Battle Report"))
+		column.add_child(ModalPanel.header(Lang.t("Battle Report")))
 	var viewer: int = Game.core.state.current().id if Game.core != null else -1
 	for battle: Dictionary in _battles:
 		column.add_child(_battle_entry(battle, viewer))
 	if not _lines.is_empty():
-		column.add_child(ModalPanel.header("Events"))
+		column.add_child(ModalPanel.header(Lang.t("Events")))
 		for line: String in _lines:
 			var label: Label = Label.new()
 			label.text = line
@@ -49,9 +49,9 @@ func reopen() -> void:
 			column.add_child(label)
 	if _battles.is_empty() and _lines.is_empty():
 		var quiet: Label = Label.new()
-		quiet.text = "Nothing to report."
+		quiet.text = Lang.t("Nothing to report.")
 		column.add_child(quiet)
-	var ok: Button = ModalPanel.button("Ok", close)
+	var ok: Button = ModalPanel.button(Lang.t("Ok"), close)
 	ok.custom_minimum_size = Vector2(120, 0)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -74,16 +74,16 @@ func _battle_entry(battle: Dictionary, viewer: int) -> PanelContainer:
 	column.add_child(line)
 	line.add_child(MiniIcon.make(MiniIcon.Kind.SWORDS, 22.0))
 	var text: Label = Label.new()
-	text.text = "There has been a battle at %s. %s" % [BattleStats.place_name(battle), BattleStats.outcome(battle, viewer)]
+	text.text = Lang.t("There has been a battle at %s. %s") % [BattleStats.place_name(battle), BattleStats.outcome(battle, viewer)]
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(text)
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 24)
-	buttons.add_child(ModalPanel.button("View", func() -> void: view_requested.emit(battle)))
-	buttons.add_child(ModalPanel.button("Stats", func() -> void: stats_requested.emit(battle)))
-	buttons.add_child(ModalPanel.button("Go to", func() -> void:
+	buttons.add_child(ModalPanel.button(Lang.t("View"), func() -> void: view_requested.emit(battle)))
+	buttons.add_child(ModalPanel.button(Lang.t("Stats"), func() -> void: stats_requested.emit(battle)))
+	buttons.add_child(ModalPanel.button(Lang.t("Go to"), func() -> void:
 		close()
 		goto_requested.emit(WorldPos.from_dict(DictRead.get_dict(battle, "pos")))))
 	column.add_child(buttons)

@@ -41,7 +41,7 @@ func _row(army: ArmyState, lit: bool) -> PanelContainer:
 	style.set_border_width_all(2)
 	style.set_content_margin_all(3)
 	row.add_theme_stylebox_override("panel", style)
-	row.tooltip_text = "Click: select.  Shift+click: move together with the other lit armies."
+	row.tooltip_text = Lang.t("Click: select.  Shift+click: move together with the other lit armies.")
 	var line: HBoxContainer = HBoxContainer.new()
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_theme_constant_override("separation", 8)
@@ -57,7 +57,7 @@ func _row(army: ArmyState, lit: bool) -> PanelContainer:
 	var label: Label = Label.new()
 	var leader: UnitState = army.commander()
 	var def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
-	var named: String = "Leaderless" if army.leaderless() else (def.name if def != null else "Army").trim_suffix(" (placeholder)")
+	var named: String = Lang.t("Leaderless") if army.leaderless() else (def.name if def != null else Lang.t("Army")).trim_suffix(" (placeholder)")
 	label.text = "%s (%d)" % [named, army.units.size()]
 	label.add_theme_color_override("font_color", Color.WHITE if lit else Color(0.75, 0.73, 0.7))
 	column.add_child(label)

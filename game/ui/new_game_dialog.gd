@@ -13,13 +13,13 @@ func _ready() -> void:
 	column.custom_minimum_size = Vector2(340, 0)
 	add_child(column)
 	var title: Label = Label.new()
-	title.text = "New game: choose your faction"
+	title.text = Lang.t("New game: choose your faction")
 	column.add_child(title)
 	_events = CheckBox.new()
-	_events.text = "Random events"
+	_events.text = Lang.t("Random events")
 	_events.button_pressed = true
 	_events.focus_mode = Control.FOCUS_NONE
-	_events.tooltip_text = "Harvests, plagues, revolts, relics... more often as Chaos rises."
+	_events.tooltip_text = Lang.t("Harvests, plagues, revolts, relics... more often as Chaos rises.")
 	column.add_child(_events)
 	for faction_id: String in Game.content.faction_order:
 		var faction: FactionDef = Game.content.get_faction(faction_id)
@@ -35,7 +35,7 @@ func _ready() -> void:
 		column.add_child(button)
 	var cancel: Button = Button.new()
 	cancel.focus_mode = Control.FOCUS_NONE
-	cancel.text = "Cancel"
+	cancel.text = Lang.t("Cancel")
 	cancel.pressed.connect(func() -> void: visible = false)
 	column.add_child(cancel)
 

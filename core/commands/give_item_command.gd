@@ -27,13 +27,13 @@ func validate(_content: ContentDB, state: GameState) -> CommandResult:
 	var army: ArmyState = state.get_army(army_id)
 	var to: ArmyState = state.get_army(to_army_id)
 	if army == null or army.owner != player or to == null or to.owner != player:
-		return CommandResult.refused("Both armies must be yours.")
+		return CommandResult.refused(Lang.t("Both armies must be yours."))
 	if army.id == to.id:
-		return CommandResult.refused("The army already carries it.")
+		return CommandResult.refused(Lang.t("The army already carries it."))
 	if not army.pos.equals(to.pos):
-		return CommandResult.refused("The armies must stand on the same tile.")
+		return CommandResult.refused(Lang.t("The armies must stand on the same tile."))
 	if army.get_item(item_id) == null:
-		return CommandResult.refused("The army does not carry that item.")
+		return CommandResult.refused(Lang.t("The army does not carry that item."))
 	return CommandResult.accepted()
 
 

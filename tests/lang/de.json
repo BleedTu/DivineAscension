@@ -1,0 +1,14 @@
+{
+	"language": "Deutsch",
+	"texts": {
+		"End turn": "Zug beenden",
+		"Militia (placeholder)": "Miliz (Platzhalter)",
+		"It is not your turn.": "Du bist nicht am Zug.",
+		"%d %s": "%d %s",
+		"gold": "Gold",
+		"Not translated yet": ""
+	},
+	"plurals": {
+		"%d round": ["%d Runde", "%d Runden"]
+	}
+}

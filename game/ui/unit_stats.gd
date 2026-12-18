@@ -46,18 +46,18 @@ func _show(def_id: String, hp: int, worn: PackedStringArray, army: ArmyState, un
 	top.add_child(Parchment.portrait(def.id, 96.0))
 	body.add_child(top)
 	if not worn.is_empty():
-		body.add_child(Parchment.label("Wears: %s" % ", ".join(worn), Color(0.9, 0.85, 0.7)))
+		body.add_child(Parchment.label(Lang.t("Wears: %s") % ", ".join(worn), Color(0.9, 0.85, 0.7)))
 	var resists: String = resist_text(def)
 	if not resists.is_empty():
 		body.add_child(Parchment.label(resists, Color(0.9, 0.85, 0.7)))
-	body.add_child(Parchment.box(_table(["Weapon", "Range", "Damage", "Type", "Special"], _weapon_rows(def), "No weapons.")))
+	body.add_child(Parchment.box(_table([Lang.t("Weapon"), Lang.t("Range"), Lang.t("Damage"), Lang.t("Type"), Lang.t("Special")], _weapon_rows(def), Lang.t("No weapons."))))
 	_add_spells(def, army, unit)
-	var text: Label = Parchment.label(def.description if not def.description.is_empty() else "No description yet.",
+	var text: Label = Parchment.label(def.description if not def.description.is_empty() else Lang.t("No description yet."),
 		Color(0.88, 0.84, 0.74) if not def.description.is_empty() else Color(0.6, 0.57, 0.5))
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.custom_minimum_size = Vector2(640, 0)
 	body.add_child(text)
-	var exit: Button = ModalPanel.button("Exit (Esc)", close)
+	var exit: Button = ModalPanel.button(Lang.t("Exit (Esc)"), close)
 	exit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	body.add_child(exit)
 	visible = true
@@ -66,7 +66,7 @@ func _show(def_id: String, hp: int, worn: PackedStringArray, army: ArmyState, un
 ## The spells table: every known spell, the slotted ones marked. Yours can be changed by clicking.
 func _add_spells(def: UnitDef, army: ArmyState, unit: UnitState) -> void:
 	if def.spells.is_empty():
-		body.add_child(Parchment.box(_table(["Spells", "Level", "Range", "Special"], [], "No spells.")))
+		body.add_child(Parchment.box(_table([Lang.t("Spells"), Lang.t("Level"), Lang.t("Range"), Lang.t("Special")], [], Lang.t("No spells."))))
 		return
 	var state: GameState = Game.core.state if Game.core != null else null
 	var editable: bool = army != null and unit != null and state != null and not state.is_over() \
@@ -78,14 +78,14 @@ func _add_spells(def: UnitDef, army: ArmyState, unit: UnitState) -> void:
 	else:
 		for index: int in mini(def.spell_slots, def.spells.size()):
 			slotted.append(def.spells[index].id)
-	var hint: String = "Spell slots: %d of %d used" % [slotted.size(), def.spell_slots]
+	var hint: String = Lang.t("Spell slots: %d of %d used") % [slotted.size(), def.spell_slots]
 	if editable:
-		hint += "  ·  click a spell to put it in a slot or take it out; only slotted spells are cast in battle"
+		hint += Lang.t("  ·  click a spell to put it in a slot or take it out; only slotted spells are cast in battle")
 	body.add_child(Parchment.label(hint, Color(0.9, 0.85, 0.7)))
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = 6
 	grid.add_theme_constant_override("h_separation", 20)
-	var headings: PackedStringArray = PackedStringArray(["Slot", "Spell", "Level", "Range", "Damage", "Special"])
+	var headings: PackedStringArray = PackedStringArray([Lang.t("Slot"), Lang.t("Spell"), Lang.t("Level"), Lang.t("Range"), Lang.t("Damage"), Lang.t("Special")])
 	var widths: PackedFloat32Array = PackedFloat32Array([60, 170, 50, 60, 70, 380])
 	for index: int in headings.size():
 		var heading: Label = Parchment.label(headings[index], Color(0.3, 0.2, 0.1), 17)
@@ -96,11 +96,11 @@ func _add_spells(def: UnitDef, army: ArmyState, unit: UnitState) -> void:
 		if editable:
 			grid.add_child(ModalPanel.button("[x]" if used else "[  ]", _toggle.bind(army.id, unit.id, spell.id, slotted)))
 		else:
-			grid.add_child(Parchment.label("slot" if used else "", SLOTTED_INK))
+			grid.add_child(Parchment.label(Lang.t("slot") if used else "", SLOTTED_INK))
 		var ink: Color = SLOTTED_INK if used else Parchment.FADED_INK
 		grid.add_child(Parchment.label(spell.name, ink))
 		grid.add_child(Parchment.label(str(spell.level), ink))
-		grid.add_child(Parchment.label(str(spell.reach) if spell.target != SpellDef.SELF else "self", ink))
+		grid.add_child(Parchment.label(str(spell.reach) if spell.target != SpellDef.SELF else Lang.t("self"), ink))
 		var damage: String = "%d-%d" % [spell.strike.damage_min, spell.strike.damage_max] if spell.deals_damage() else "-"
 		grid.add_child(Parchment.label(damage, ink))
 		var special: Label = Parchment.label(spell.describe(), ink, 14)
@@ -127,16 +127,16 @@ func _numbers(def: UnitDef, hp: int) -> GridContainer:
 	grid.add_theme_constant_override("h_separation", 22)
 	var light: Color = Color(0.9, 0.86, 0.76)
 	var pairs: Array[Array] = [
-		["Hit Points", "%d/%d" % [hp, def.hp]], ["Magic Resistance", str(def.magic_resistance)],
-		["Attack", str(def.attack)], ["Defense", str(def.defense)],
-		["Strength", str(def.strength)], ["Armor", str(def.armor)],
-		["Morale", "fearless" if def.morale >= UnitDef.FEARLESS else str(def.morale)], ["Rank", def.rank],
-		["Move", str(def.move)], ["Battle move", str(def.battle_move)],
-		["Size", "%dx%d" % [def.size, def.size]], ["Role", _role(def)],
-		["Leadership", str(def.leadership)] if def.commander else ["Command points", str(def.command_points)],
+		[Lang.t("Hit Points"), "%d/%d" % [hp, def.hp]], [Lang.t("Magic Resistance"), str(def.magic_resistance)],
+		[Lang.t("Attack"), str(def.attack)], [Lang.t("Defense"), str(def.defense)],
+		[Lang.t("Strength"), str(def.strength)], [Lang.t("Armor"), str(def.armor)],
+		[Lang.t("Morale"), Lang.t("fearless") if def.morale >= UnitDef.FEARLESS else str(def.morale)], [Lang.t("Rank"), Lang.t(def.rank)],
+		[Lang.t("Move"), str(def.move)], [Lang.t("Battle move"), str(def.battle_move)],
+		[Lang.t("Size"), "%dx%d" % [def.size, def.size]], [Lang.t("Role"), _role(def)],
+		[Lang.t("Leadership"), str(def.leadership)] if def.commander else [Lang.t("Command points"), str(def.command_points)],
 	]
 	if def.commander:
-		pairs.append(["Command rank", str(def.command_rank)])
+		pairs.append([Lang.t("Command rank"), str(def.command_rank)])
 	for pair: Array in pairs:
 		var key: Label = Parchment.label(str(pair[0]), Color(0.75, 0.72, 0.64))
 		var value: Label = Parchment.label(str(pair[1]), light)
@@ -148,8 +148,8 @@ func _numbers(def: UnitDef, hp: int) -> GridContainer:
 
 static func _role(def: UnitDef) -> String:
 	if def.commander:
-		return "caster commander" if def.caster else "commander"
-	return "troops"
+		return Lang.t("caster commander") if def.caster else Lang.t("commander")
+	return Lang.t("troops")
 
 
 static func _weapon_rows(def: UnitDef) -> Array[PackedStringArray]:
@@ -175,9 +175,9 @@ static func resist_text(def: UnitDef) -> String:
 			weak.append("%s %d%%" % [DamageTypes.name_of(type_id), -value])
 	var parts: PackedStringArray = PackedStringArray()
 	if not strong.is_empty():
-		parts.append("Resists: " + ", ".join(strong))
+		parts.append(Lang.t("Resists: ") + ", ".join(strong))
 	if not weak.is_empty():
-		parts.append("Weak to: " + ", ".join(weak))
+		parts.append(Lang.t("Weak to: ") + ", ".join(weak))
 	return "   ·   ".join(parts)
 
 

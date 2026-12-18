@@ -27,27 +27,27 @@ func type_name() -> String:
 func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var army: ArmyState = state.get_army(army_id)
 	if army == null:
-		return CommandResult.refused("That army no longer exists.")
+		return CommandResult.refused(Lang.t("That army no longer exists."))
 	if army.owner != player:
-		return CommandResult.refused("That army is not yours.")
+		return CommandResult.refused(Lang.t("That army is not yours."))
 	if army.attack_target != null:
-		return CommandResult.refused("That army is waiting to attack at the end of the month.")
+		return CommandResult.refused(Lang.t("That army is waiting to attack at the end of the month."))
 	if army.leaderless():
-		return CommandResult.refused("These troops have no commander to lead them.")
+		return CommandResult.refused(Lang.t("These troops have no commander to lead them."))
 	if target.world < 0 or target.world >= state.worlds.size():
-		return CommandResult.refused("No such world.")
+		return CommandResult.refused(Lang.t("No such world."))
 	var map: WorldMap = state.worlds[target.world]
 	if not map.in_bounds(target.cell):
-		return CommandResult.refused("That tile is off the map.")
+		return CommandResult.refused(Lang.t("That tile is off the map."))
 	var reach: Pathfinder.Reach = MovementRules.reach_of(content, state, army)
 	var goal: Vector3i = Pathfinder.node(target)
 	if not reach.can_reach(goal) and not reach.can_attack(goal):
 		var terrain: TerrainDef = content.get_terrain(map.terrain_at(target.cell))
 		if terrain != null and not terrain.passable:
-			return CommandResult.refused("%s cannot be entered." % terrain.name)
+			return CommandResult.refused(Lang.t("%s cannot be entered.") % terrain.name)
 		if target.world != army.pos.world and not reach.costs.has(goal):
-			return CommandResult.refused("No gate leads there within this month's movement.")
-		return CommandResult.refused("Not enough movement points to get there this month.")
+			return CommandResult.refused(Lang.t("No gate leads there within this month's movement."))
+		return CommandResult.refused(Lang.t("Not enough movement points to get there this month."))
 	return CommandResult.accepted()
 
 
