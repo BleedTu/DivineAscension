@@ -25,21 +25,10 @@ static func worn_in(content: ContentDB, army: ArmyState, unit_id: int, slot: Str
 	return null
 
 
-## What [param unit] fights as: its def plus the bonuses of everything it wears.
+## What [param unit] fights as: its def plus the bonuses and traits of everything it wears, and its traits
+## ([method Traits.fighting_def]).
 static func fighting_def(content: ContentDB, army: ArmyState, unit: UnitState) -> UnitDef:
-	var base: UnitDef = content.get_unit(unit.def_id)
-	if army == null or army.items.is_empty() or base == null:
-		return base
-	var bonus: Dictionary[String, int] = {}
-	for item: ItemState in army.items:
-		if item.bearer != unit.id:
-			continue
-		var def: ItemDef = content.get_item(item.def_id)
-		if def == null:
-			continue
-		for stat: String in def.bonus:
-			bonus[stat] = (bonus[stat] if bonus.has(stat) else 0) + def.bonus[stat]
-	return base.boosted(bonus)
+	return Traits.fighting_def(content, army, unit)
 
 
 ## Monthly resources from worn items of [param player_id]'s armies.

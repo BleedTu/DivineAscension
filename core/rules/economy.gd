@@ -37,7 +37,7 @@ static func heal_units(content: ContentDB, state: GameState) -> void:
 		if percent <= 0:
 			continue
 		for unit: UnitState in army.units:
-			var def: UnitDef = content.get_unit(unit.def_id)
+			var def: UnitDef = Traits.fighting_def(content, army, unit)
 			if def != null and unit.hp < def.hp:
 				unit.hp = mini(def.hp, unit.hp + maxi(ceili(def.hp * percent / 100.0), 1))
 

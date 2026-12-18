@@ -50,6 +50,8 @@ var landmarks: Array[LandmarkKind] = []
 ## The map draws no ground here: the world below shows through (open sky above the mortal world; see
 ## [member WorldDef.below]).
 var see_through: bool = false
+## Trait rules that let units cross it although it is impassable ("flying", "swimming": [constant TraitDef.RULES]).
+var crossed_by: PackedStringArray = PackedStringArray()
 ## How thick the cloud drawn on this tile is, 0..1 (0: no cloud); clouds are drawn soft-edged over the world
 ## below by the map's cloud layer.
 var cloud: float = 0.0
@@ -75,6 +77,10 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef
 	if not def.water in ["", "shallow", "deep"]:
 		errors.append("terrain '%s': water must be shallow or deep" % def.id)
 	def.see_through = DictRead.get_bool(data, "see_through")
+	def.crossed_by = DictRead.get_string_array(data, "crossed_by")
+	for rule: String in def.crossed_by:
+		if not TraitDef.RULES.has(rule):
+			errors.append("terrain '%s': crossed_by names unknown rule '%s'" % [def.id, rule])
 	def.cloud = clampf(DictRead.get_float(data, "cloud"), 0.0, 1.0)
 	def.landmark_percent = clampi(DictRead.get_int(data, "landmark_percent"), 0, 100)
 	for entry: Dictionary in DictRead.get_dict_array(data, "landmarks"):

@@ -20,6 +20,8 @@ var income: Dictionary[String, int] = {}
 var unique: bool = false
 ## Letter shown until assets/items/<id>.png exists.
 var symbol: String = "?"
+## Traits (data/traits.json) its wearer has while wearing it.
+var traits: PackedStringArray = PackedStringArray()
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> ItemDef:
@@ -31,6 +33,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> ItemDef:
 	def.army_move = DictRead.get_int(data, "army_move")
 	def.income = _int_dict(DictRead.get_dict(data, "income"))
 	def.unique = DictRead.get_bool(data, "unique", false)
+	def.traits = DictRead.get_string_array(data, "traits")
 	def.symbol = DictRead.get_string(data, "symbol", def.name.left(1) if not def.name.is_empty() else "?")
 	if def.id.is_empty():
 		errors.append("item entry without an id")
@@ -65,13 +68,13 @@ func value() -> float:
 func describe() -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for stat: String in bonus:
-		parts.append("%s %+d" % [stat.replace("_", " "), bonus[stat]])
+		parts.append("%s %+d" % [Lang.t(stat.replace("_", " ")), bonus[stat]])
 	if army_move != 0:
 		parts.append(Lang.t("army %+d move") % army_move)
 	if not income.is_empty():
-		parts.append("%s/month" % Economy.describe(income))
+		parts.append(Lang.t("%s/month") % Economy.describe(income))
 	if unique:
-		parts.append("unique")
+		parts.append(Lang.t("unique"))
 	return ", ".join(parts) if not parts.is_empty() else Lang.t("no effect")
 
 

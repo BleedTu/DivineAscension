@@ -14,6 +14,8 @@ var chose_spells: bool = false
 ## edge of its side's zone that faces the enemy (0: the front-most column), y rows below the middle of the field
 ## (negative: above). Kept when it changes armies, so a split army stands as before ([Battlefield]).
 var spot: Vector2i = NO_SPOT
+## Traits it holds itself, beyond those of its kind (data/traits.json id -> months left, 0: for good; [Traits]).
+var traits: Dictionary[String, int] = {}
 
 ## No place set: the battle places it (by its rank, beside its army).
 const NO_SPOT: Vector2i = Vector2i(-1, 0)
@@ -47,6 +49,8 @@ func to_dict() -> Dictionary:
 		data["spells"] = Array(spells)
 	if has_spot():
 		data["spot"] = [spot.x, spot.y]
+	if not traits.is_empty():
+		data["traits"] = traits.duplicate()
 	return data
 
 
@@ -65,4 +69,13 @@ static func from_dict(data: Dictionary) -> UnitState:
 	var place: Array = DictRead.get_array(data, "spot")
 	if place.size() == 2:
 		unit.spot = Vector2i(roundi(DictRead.to_float(place[0], -1.0)), roundi(DictRead.to_float(place[1])))
+	unit.traits = traits_from(DictRead.get_dict(data, "traits"))
 	return unit
+
+
+## Trait id -> months left, read from a save.
+static func traits_from(data: Dictionary) -> Dictionary[String, int]:
+	var found: Dictionary[String, int] = {}
+	for key: Variant in data:
+		found[str(key)] = maxi(DictRead.get_int(data, str(key)), 0)
+	return found

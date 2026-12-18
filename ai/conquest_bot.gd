@@ -165,6 +165,8 @@ static func _ritual_choice(core: GameCore, army: ArmyState, rituals: Array[Ritua
 				score = HEAL_SCORE if _health_share(core.content, army) < 0.6 else 0.0
 			RitualDef.ITEM:
 				score = _item_gain(core, army, ritual.item) * 15.0
+			RitualDef.BESTOW:
+				score = _trait_gain(core.content, army, ritual.trait_id)
 			RitualDef.SUMMON:
 				var unit: UnitDef = core.content.get_unit(ritual.unit)
 				score = unit.power() * ritual.count if unit != null else 0.0
@@ -172,6 +174,17 @@ static func _ritual_choice(core: GameCore, army: ArmyState, rituals: Array[Ritua
 			best_score = score
 			best = ritual.id
 	return best
+
+
+## How much stronger [param army] gets with [param trait_id] (0 when it has it already or it does not help),
+## in the same terms as a summoning's power.
+static func _trait_gain(content: ContentDB, army: ArmyState, trait_id: String) -> float:
+	if army.traits.has(trait_id) or content.get_trait(trait_id) == null:
+		return 0.0
+	var before: float = army_power(content, army)
+	var trial: ArmyState = ArmyState.from_dict(army.to_dict())
+	trial.traits[trait_id] = Traits.FOREVER
+	return maxf(army_power(content, trial) - before, 0.0)
 
 
 ## How much better the leader of [param army] gets wearing a new [param item_id] (0 when it would not).
@@ -294,8 +307,9 @@ static func _move_army(core: GameCore, player_id: int, army: ArmyState, attack_p
 		return []
 	var state: GameState = core.state
 	var here: Vector3i = Pathfinder.node(army.pos)
-	var far: Pathfinder.Reach = Pathfinder.reachable(MovementRules.graph_of(core.content, state), here, WHOLE_MAP,
-		MovementRules.blocked_for(core.content, state, player_id))
+	var graph: Pathfinder.Graph = MovementRules.graph_of(core.content, state)
+	graph.costs = Traits.move_costs(core.content, army)
+	var far: Pathfinder.Reach = Pathfinder.reachable(graph, here, WHOLE_MAP, MovementRules.blocked_for(core.content, state, player_id))
 	var stack: Array[ArmyState] = _stack(core, player_id, army)
 	var stack_power: float = 0.0
 	for member: ArmyState in stack:

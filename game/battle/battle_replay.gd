@@ -37,10 +37,13 @@ extends Control
 ## A unit was clicked while troops are shown.
 signal troop_clicked(unit_id: int, army_id: int)
 ## A unit was right-clicked, to see its stats: its id, army, kind and hit points as shown.
-signal unit_inspected(unit_id: int, army_id: int, def_id: String, hp: int)
+signal unit_inspected(unit_id: int, army_id: int, def_id: String, hp: int, traits: PackedStringArray)
 ## The last queued battle was closed.
 signal finished
 
+## Trait looks ([method _trait_looks]).
+const LOOK_FLYING: int = 1
+const LOOK_ETHEREAL: int = 2
 const MOVE_SECONDS: float = 0.3
 const FIGHT_SECONDS: float = 0.5
 ## Height of the strips at the top (title) and bottom (result and buttons) laid over the field.
@@ -595,7 +598,8 @@ func _gui_input(event: InputEvent) -> void:
 		var looked: int = _unit_at(click.position)
 		if looked != 0:
 			var seen: Dictionary = _units[looked]
-			unit_inspected.emit(looked, DictRead.get_int(seen, "army"), DictRead.get_string(seen, "def"), DictRead.get_int(seen, "hp"))
+			unit_inspected.emit(looked, DictRead.get_int(seen, "army"), DictRead.get_string(seen, "def"), DictRead.get_int(seen, "hp"),
+				DictRead.get_string_array(seen, "traits"))
 			accept_event()
 		return
 	if click.button_index == MOUSE_BUTTON_LEFT and not _muster:
@@ -753,7 +757,7 @@ func _load_units() -> void:
 			"max_hp": DictRead.get_int(unit_data, "max_hp", 1), "from": start, "to": start,
 			"face": 1 if DictRead.get_int(unit_data, "side") == Battle.ATTACKER else -1, "striking": false,
 			"dead": false, "routed": false, "fled": false, "army": DictRead.get_int(unit_data, "army"),
-			"id": DictRead.get_int(unit_data, "uid"), "effects": {}}
+			"id": DictRead.get_int(unit_data, "uid"), "effects": {}, "traits": DictRead.get_string_array(unit_data, "traits")}
 	_color_armies()
 
 
@@ -981,6 +985,8 @@ func _fight(round_number: int) -> void:
 				actor["hp"] = DictRead.get_int(actor, "hp") + DictRead.get_int(action, "drained")
 				_turn_toward(actor, target["to"])
 				var shown: String = ("-%d" % damage) if hit else Lang.t("miss")
+				if DictRead.get_bool(action, "through"):
+					shown = Lang.t("through")
 				if DictRead.get_bool(action, "crit"):
 					shown += "!"
 				if DictRead.get_bool(action, "spell") and damage == 0:
@@ -1696,9 +1702,19 @@ func _draw_sprite(unit: Dictionary, card: Rect2, hp_bar: float, alpha: float) ->
 	elif pose != null and art != null:
 		art = pose
 		spill = PlaceholderArt.ATTACK_SPILL
+	# Ethereal units show faint; flying ones hover over a shadow.
+	var looks: int = _trait_looks(unit)
+	if looks & LOOK_ETHEREAL:
+		alpha *= 0.55
 	if art != null:
 		# The sprite stands right of the health bar, mirrored when facing left.
 		var room: Rect2 = Rect2(card.position + Vector2(hp_bar, 0), card.size - Vector2(hp_bar, 0))
+		if looks & LOOK_FLYING:
+			var ground: Vector2 = Vector2(room.get_center().x, room.end.y - PlaceholderArt.FOOT_SPACE)
+			_pen.draw_set_transform(ground, 0.0, Vector2(1.0, 0.3))
+			_pen.draw_circle(Vector2.ZERO, room.size.x * 0.3, Color(0, 0, 0, 0.35 * alpha))
+			_pen.draw_set_transform(Vector2.ZERO)
+			room.position.y -= room.size.y * 0.12
 		var face: int = DictRead.get_int(unit, "face", 1)
 		if spill > 0.0:
 			PlaceholderArt.draw_in_card(_pen, art, room, face, 1.0, Color(1, 1, 1, alpha), spill, frame)
@@ -1718,6 +1734,20 @@ func _draw_sprite(unit: Dictionary, card: Rect2, hp_bar: float, alpha: float) ->
 	elif def != null and _cell >= 10.0:
 		_pen.draw_string(ThemeDB.fallback_font, card.position + Vector2(0, card.size.y * 0.72), def.symbol, HORIZONTAL_ALIGNMENT_CENTER,
 			card.size.x, int(card.size.y * 0.55), Color(0, 0, 0, 0.7 * alpha))
+
+
+## How a unit's traits change its look ([constant LOOK_FLYING], [constant LOOK_ETHEREAL]), worked out once per unit.
+func _trait_looks(unit: Dictionary) -> int:
+	if unit.has("looks"):
+		return DictRead.get_int(unit, "looks")
+	var looks: int = 0
+	for trait_def: TraitDef in Game.content.traits_of(DictRead.get_string_array(unit, "traits")):
+		if trait_def.rules.has(TraitDef.FLYING):
+			looks |= LOOK_FLYING
+		if trait_def.rules.has(TraitDef.ETHEREAL):
+			looks |= LOOK_ETHEREAL
+	unit["looks"] = looks
+	return looks
 
 
 ## The part of a standing sprite shown in a card's room of [param room] (from the feet) and where that part is

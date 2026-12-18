@@ -14,6 +14,9 @@ class Graph:
 	## Each gate end and the node at its other end.
 	var gates: Dictionary[Vector3i, Vector3i] = {}
 	var gate_cost: int = 2
+	## Action points a step by terrain id (-1: cannot enter) for the army moving, when its traits change them
+	## ([method Traits.move_costs]); empty: every terrain costs its move_cost.
+	var costs: Dictionary[String, int] = {}
 
 	## A graph of one map (world 0) with no gates, for tools and tests.
 	static func single(db: ContentDB, map: WorldMap) -> Graph:
@@ -31,6 +34,14 @@ class Graph:
 		if not in_bounds(node):
 			return null
 		return content.get_terrain(worlds[node.z].terrain_at(Vector2i(node.x, node.y)))
+
+	## Action points to enter [param terrain]; -1 when it cannot be entered.
+	func step_cost(terrain: TerrainDef) -> int:
+		if terrain == null:
+			return -1
+		if costs.has(terrain.id):
+			return costs[terrain.id]
+		return terrain.move_cost if terrain.passable else -1
 
 ## The result of a search: every node reachable within the budget, with its cost and the step before it.
 class Reach:
@@ -111,10 +122,10 @@ static func reachable(graph: Graph, start: Vector3i, budget: int, blocked: Dicti
 				var next: Vector3i = here + Vector3i(direction.x, direction.y, 0)
 				if blocked.has(next):
 					continue
-				var terrain: TerrainDef = graph.terrain_at(next)
-				if terrain == null or not terrain.passable:
+				var step: int = graph.step_cost(graph.terrain_at(next))
+				if step < 0:
 					continue
-				_relax(reach, buckets, here, next, cost + terrain.move_cost, budget)
+				_relax(reach, buckets, here, next, cost + step, budget)
 			if graph.gates.has(here):
 				var far_end: Vector3i = graph.gates[here]
 				if not blocked.has(far_end) and graph.in_bounds(far_end):
@@ -149,11 +160,11 @@ static func _find_attacks(graph: Graph, reach: Reach, directions: Array[Vector2i
 	targets.assign(blocked.keys())
 	targets.sort()
 	for target: Vector3i in targets:
-		var terrain: TerrainDef = graph.terrain_at(target)
-		if terrain == null or not terrain.passable:
+		var step: int = graph.step_cost(graph.terrain_at(target))
+		if step < 0:
 			continue
 		for direction: Vector2i in directions:
-			_offer_attack(reach, target, target + Vector3i(direction.x, direction.y, 0), terrain.move_cost, budget)
+			_offer_attack(reach, target, target + Vector3i(direction.x, direction.y, 0), step, budget)
 		if graph.gates.has(target):
 			_offer_attack(reach, target, graph.gates[target], graph.gate_cost, budget)
 

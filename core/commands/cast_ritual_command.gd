@@ -105,11 +105,15 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			data["units"] = summoned
 		RitualDef.HEAL:
 			for unit_state: UnitState in army.units:
-				var def: UnitDef = content.get_unit(unit_state.def_id)
+				var def: UnitDef = Traits.fighting_def(content, army, unit_state)
 				if def != null:
 					unit_state.hp = def.hp
 		RitualDef.GAIN:
 			Economy.add(owner, ritual.gain)
+		RitualDef.BESTOW:
+			Traits.grant_army(content, army, ritual.trait_id, ritual.months)
+			data["trait"] = ritual.trait_id
+			data["months"] = ritual.months
 		RitualDef.ITEM:
 			var item: ItemState = Items.give(content, state, army, ritual.item)
 			if item != null:

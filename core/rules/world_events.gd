@@ -73,12 +73,12 @@ static func happen(content: ContentDB, state: GameState, event_def: EventDef, pl
 					gained[resource_id] = (gained[resource_id] if gained.has(resource_id) else 0) + change
 			EventDef.DAMAGE:
 				for unit: UnitState in army.units:
-					var def: UnitDef = content.get_unit(unit.def_id)
+					var def: UnitDef = Traits.fighting_def(content, army, unit)
 					if def != null:
 						unit.hp = maxi(unit.hp - ceili(def.hp * effect.percent / 100.0), 1)
 			EventDef.HEAL:
 				for unit: UnitState in army.units:
-					var def: UnitDef = content.get_unit(unit.def_id)
+					var def: UnitDef = Traits.fighting_def(content, army, unit)
 					if def != null:
 						unit.hp = def.hp
 			EventDef.UNITS:

@@ -46,7 +46,7 @@ static func burn(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		var lost: int = 0
 		var survivors: Array[UnitState] = []
 		for unit: UnitState in army.units:
-			var def: UnitDef = content.get_unit(unit.def_id)
+			var def: UnitDef = Traits.fighting_def(content, army, unit)
 			var max_hp: int = def.hp if def != null else maxi(unit.hp, 1)
 			unit.hp -= maxi(ceili(max_hp * terrain.burn_percent / 100.0), 1)
 			if def != null and def.immortal:
