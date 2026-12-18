@@ -1,0 +1,240 @@
+# Divine Ascension: roadmap
+
+Last updated 2026-12-18. This is the plan from here to the full game. The creative lead owns the lore, the factions, the beings and the art, and is designing the building, control, crafting, alchemy and magic systems. The engine side builds the systems. Each step below is one or a few branches, each playable and tested on its own.
+
+## What the game is to become
+
+- **A living sandbox you learn by playing.** Items, rituals, events and secrets change the rules of the game. Descriptions tell only part of the story. Players find things out by searching, combining and reading the lore.
+- **Lore places things by rules, not on fixed squares.** "The golden branch grows where an old tree stands beside a portal", not "at 30,20". Hints stay true in every game, while every game still has to be searched anew.
+- **Factions with their own rulebooks:** 20 to 23 in all, each with its own playstyle, rules, units, hero, rituals, ways to win and endings. Ways to win are hard to reach, and some are hidden until found.
+- **Single player against AI factions, NPC factions and gods with their own agendas.** Multiplayer may come later; commands and deterministic battles already allow it.
+- **Released on Steam:** Windows first, macOS and Linux too. Moddable. English first, translations later. Sound and music by the creative lead.
+- **Many worlds:** the Mortal Realm with the Underworld, the Cloud Realm and the Underwater world joined to it; Hell; the Heavenly Realm; the Primal World; the Aztec world; Mount Olympus; the Realm of the Dead; the Dreamrealm; the Void.
+
+## Rules for every system
+
+1. **Data first.** New content (a trait, an item, an event, a law, a recipe) is a JSON entry, not code. Code adds only new *kinds* of effect.
+2. **Everything the player can do, the AI and NPCs can do too.** A system is done when the AI uses it. Otherwise the world feels dead and players exploit it.
+3. **Rewarding, not tedious.** Every system gives the player a choice that matters. Bookkeeping is automated or summarised ("12 spearmen wounded"), never clicked through unit by unit.
+4. **Many ways to play.** Each system must stand as a strategy of its own (a trader, a builder, an alchemist, a conqueror), not as a chore every faction must do.
+5. **Fast and deterministic.** Benchmarks and AI games guard each step. Battles and games stay the same for the same seed.
+6. **Saves survive updates.** Every save carries a version, and old saves are upgraded when loaded. Content ids never change once released.
+7. **Moddable.** The game's own content loads the same way a mod does, so anything the game can do, a mod can do.
+8. **Every word on screen can be translated.** Text goes through translation keys, with English as the first language.
+
+## Done
+
+- **Phases 0–4:** saving, loading and replays; the core loop; many worlds; two rival factions with AI; items, random events, Chaos.
+- **Phase 5 so far:**
+  - **Winning:** conquest, and the Heavenly Throne found through secrets.
+  - **Recruits:** levies and mercenaries.
+  - **Battles:** battles at the end of the month; weapons, damage types and lasting effects; battle spells; commanders, leadership, command rank and morale per army.
+  - **Before a battle:** battle line and attack preview; fixed fields with zones; placing units by hand; battle orders (Auto, Advance, Hit and run, Hold) and focus.
+
+## Milestones
+
+The roadmap grows the game in playable stages, each tested by players before the next:
+
+1. **Slice:** the Mortal set of worlds (Mortal Realm, Underworld, Cloud Realm, Underwater), 4 factions, traits, wounds, the item world, population and markets. Fully playable and fun from start to end, with sound.
+2. **Early access on Steam:** about 8 factions and 2 more realms, mods, difficulty levels and a gentle first game.
+3. **Full release:** all factions and worlds, diplomacy and the Empire, the great storylines, translations.
+
+The exact contents of each milestone are the creative lead's call; the steps below say what each needs.
+
+## Next: foundations (can start now)
+
+These need no further design from the creative lead, and every later step is built on them. Order: 4c and 4e first (small, and cheaper the earlier they come), then 1 to 4 with 4b; the AI framework (4d) starts with traits and grows with every step after.
+
+### 1. Traits and effects
+One system for every lasting property, good or bad:
+- **What carries traits:** units, armies, sites, regions, factions and worlds.
+- **What a trait can do:**
+  - change stats (attack, hit points, movement);
+  - change rules: flying (crosses water and walls), ethereal (most weapons pass through), floating, mechanical, undead (no morale);
+  - resist or suffer something (poison, fire, curses);
+  - add a weapon, a spell, a ritual or a slot.
+- **Where traits come from:** units, items, wounds, pills, rituals, faction rulebooks and events grant or remove them, for a time or for good.
+- **Starting set:** about 15 classic traits, used in battle and on the map.
+- **Done when:** a trait from data changes battles and movement, the replay and the stats window show it, and the AI counts it when it weighs armies.
+
+### 2. Wounds and treatment
+- **Who:** every unit can suffer lasting wounds. Mostly from heavy and critical hits, so a normal battle doesn't maim everyone.
+- **Examples:** lost eye (worse aim), lost arm (no shield, or one weapon fewer), lost leg (slower), scars, sickness. Commanders and deities too.
+- **Wounds are bad traits**, so they can be treated: rest for small ones; items, rituals and pills for the rest (regrow a limb, a new limb, a prosthesis).
+- **Interface:** army summaries ("12 wounded, 3 missing an arm") and a way to dismiss crippled troops.
+- **Later:** aging, once population exists.
+
+### 3. The journal (what the player knows)
+- **What it records:** items identified, effects found, combinations tried, lore pieces read, secrets, characters met, ways to win discovered (with their progress shown once found).
+- **What knowledge changes:** what the interface shows. A new item shows "?" until it is used, studied or identified.
+- This is the backbone of the "learn the world" feel.
+
+### 4. Faction rulebooks
+- **A faction's own rules are traits and settings in data:** no population (undead), population as food (insects), sacrifices, no diplomacy, its own resource, its own ways to win.
+- **Test the system with a third faction.** One that plays very differently (for example an undead faction) shows the system works before the other 20 arrive.
+
+### 4b. Measuring a month, and a random stream per battle
+- **A month benchmark** (`--benchmark-month`, like the drawing benchmarks): fills the worlds with many factions, armies and NPCs and measures how long the end of a month takes. Today a month takes about 50 ms; this tool shows when a later step breaks the budget.
+- **Each battle gets its own random-number stream**, seeded from the game seed, the month and the tile, instead of one shared stream. Results stay the same, now and later, however battles are run. This is what allows battles in parallel (see "Performance and simulation").
+
+### 4c. Saves that survive updates
+- **A version in every save** and upgrade steps from each older version to the next, tested with saved games from earlier versions.
+- **Content ids are fixed** once released; renaming one needs an upgrade step.
+
+### 4d. AI framework
+- **Goal-based instead of one script:** the AI weighs its options and picks the best, for any faction.
+- **Personalities per faction:** aggressive, careful, a trader, a builder, a mystic.
+- **Every system offers its options and their worth to the AI** in one shared way, so each new system plugs in without rewriting the AI.
+- **The same framework drives NPC factions and gods** later (step 15).
+- **First uses:** battle orders and focus, items, and the third faction.
+
+### 4e. Mods and translation keys
+- **Mods:** the game's content becomes the first "mod". Other mods add or change factions, units, items, traits, events and worlds, in a load order, with a report of conflicts. Steam Workshop comes with the release step.
+- **Translation keys:** every word on screen goes through a key, with English in one text file. Translations later are new text files.
+- Both are cheap now and very costly once the game is big.
+
+## Then: the item world
+
+### 5. Items reworked
+- **Five tiers:** common, rare, special, legendary, unique. Rarity decides where an item can turn up.
+- **Inventory for every unit**, not only commanders, with the army's baggage beside it.
+- **Items exist in the world:** in an army, on a site, on the ground after a battle, at a market, in a pocket dimension. Enemies and NPCs carry items, and they drop.
+- **Items that change the rules:**
+  - one-use items that turn a unit into a caster (the golden branch) or a commander;
+  - items that turn a commander into a monster, or make a spirit pact;
+  - items that grant traits, spells or rituals.
+- **Unique items** are actors in the world: gods hold them, some are sealed away, and some trigger events.
+
+### 6. Spell books, ritual scrolls and learning
+- **Magic schools.** Casters are born with magic. A spell book is learned by a caster of its school, at a cost in time and resources, with a chance to succeed. Higher spells are harder.
+- **Better odds:** a master who teaches, or items.
+- **Learning a new school** is long and costly.
+- **Ritual scrolls** are found or bartered. Global rituals can be learned by anyone; unique rituals stay with their hero.
+
+### 7. Pills and consumables
+One-use items that grant traits for a time or for good. They come from finds and markets, and later from alchemy (step 13).
+
+## Then: the land (after the creative lead's design of building and control)
+
+### 8. Bigger worlds, climate and regions
+- **Map generation 2.0:** much larger maps, built like a climate map. Snow in the north, deserts and savanna in the south; mountain ranges as long chains; redwood and magic forests; civilized lands; northern barbarian lands; every biome at least once, grass and forest as the default.
+- **Regions:** named areas with borders, the unit that population, control and resources work on.
+- **Speed:** AI turn time and drawing speed are measured at each size.
+
+### 9. Seasons and winter
+Seasons change the land: in winter snow everywhere except dry lands, affecting movement, supply and some units.
+
+### 10. Resources, buildings and control
+- **New resources:** wood, stone, iron and more, by region and biome.
+- **Buildings** on the map and in the citadel produce them.
+- **Control:** an influence map from the capital (growing with population and buildings), forts and towers, and armies. Control decides what a region gives you and who may build there.
+
+## Then: people (after the population design is final)
+
+### 11. Population
+- **Per region:** a population with a race, size and growth.
+- **Classes:** leaders, elites, soldiers, commoners, slaves.
+- **Starting stats:** happiness, loyalty and rebellion. The rest (prosperity, power, authority) are added where they make a decision different.
+- **Choices:** taxes and terror.
+- **Rebels:** each class that rises up brings its own kind of rebel army.
+- **Rebel battles** can be negotiated in the battle preview (pay, a new law, a demanded resource), or fought.
+- **Faction rulebooks** change all of this: undead, insects, races that accept only their own kind.
+
+### 12. Laws and civics
+Lasting choices per class that change their stats, with costs and trade-offs.
+
+## Then: trade and making (after the crafting and alchemy design)
+
+### 13. Markets, caravans, crafting and alchemy
+- **Markets:** in your capital and free markets in the world. Supply and demand by region come from population needs and what the region makes.
+- **Caravans** carry goods between markets, and the AI runs them too.
+- **Crafting and alchemy:** recipes are discovered, not listed; workshops are buildings. Items and pills are made from resources and finds.
+
+## Then: a living world
+
+### 14. Events 2.0
+- **A framework:** conditions, effects, world flags, global and world events, and events that exclude each other. Anyone can trigger them: players, NPC factions and gods.
+- **Today's random events** become one kind among many.
+
+### 15. NPC factions and gods
+- **NPC factions:** cults, kingdoms, noble houses, the Empire.
+- **Gods and deities:** each in its own domain, with lore, items and events.
+- **All of them follow agendas:** goals they work toward, not scripts. Many agendas together lead to different events in every game.
+
+### 16. The first great storyline
+- **The End War:** Satan works through cults and the Antichrist faction to perform the defilement ritual and open the gates of Hell.
+- **What follows:** demon portals reach the Underworld, and angels break through the sky into the Cloud Realm and the Mortal Realm.
+- **It proves the whole chain:** agendas, conditions, a global event, portals and armies.
+
+## Then: diplomacy
+
+### 17. Relations and treaties
+- **Relations** between factions, with offers, demands, acceptance and refusal.
+- **Treaties:** trade deal, open borders, non-aggression (can be broken at a cost), alliance (allies join battles), attack pact, expansion pact (shared control), migration pact.
+- **Some factions cannot or will not** use diplomacy.
+
+### 18. NPC lords and the Empire
+- **With NPC lords:** become a subject, or swear allegiance.
+- **With the Empire:** become a tributary. The senate gives political power and rank, and in the end the chance to control the Empire's armies or replace the mad Kaiser.
+- **The Empire's decrees** bind every civilized faction it has met.
+
+## Performance and simulation
+
+How the game stays fast as worlds, factions and NPCs grow. The rules (`core/`) already keep every world as plain data, and only the world on screen is drawn. Unseen worlds cost no graphics power, and every faction and neutral group can already act on them. World data is small (one byte per tile), so all worlds stay in memory. Unloading them to disk would add risk for almost no gain.
+
+The cost that grows is the thinking at the end of each month. The answers, in the order they are needed:
+
+- **Never by what is on screen.** Whatever is simplified is simplified by rule (who takes part, how big it is), never by where the camera is, or looking would change history. Results stay deterministic.
+- **Simpler simulation where no player takes part** (with step 15):
+  - Battles between NPCs only use a fast deterministic resolver instead of the full battle.
+  - Population, markets and control are worked out per region in totals.
+  - NPC agendas make big plans every few months and only cheap checks each month.
+- **Paths over regions** (with step 8): routes are planned over the map of regions first, then tile by tile only nearby, and kept and reused until the land changes.
+- **Several cores** (after step 4b):
+  - Battles on different tiles are fought in parallel in background threads.
+  - The AI and NPCs think while the player reads the month report.
+  - The rules use no Godot nodes, so they can run off the main thread.
+- **Battle inputs instead of logs.** Reports of NPC battles keep what went in (armies, field, seed), not the whole log. Battles are deterministic, so any battle can be re-run exactly when someone wants to watch it. This keeps saves small.
+- **Drawing bigger maps** (with step 8):
+  - Only the visible parts of a world are drawn.
+  - The last one or two worlds stay ready for quick switching.
+  - A newly entered world's picture is built in the background.
+  - The drawing benchmarks guard each change.
+- **Saving:** compressed saves, written in the background, so autosaves never freeze the game.
+
+## All along
+
+- **Worlds:**
+  - The Underwater world first, joined to the Mortal Realm like the Underworld and the Cloud Realm.
+  - Then the realms one by one, each a small expansion entered through portals or events: Heavenly Realm, Primal World, Aztec world, Mount Olympus, Realm of the Dead, Dreamrealm, the Void (with The Original Sin).
+- **Factions:** added in small batches, each with its rulebook, units, hero, rituals, ways to win and endings, as the creative lead finishes them.
+- **Art:** the creative lead's sprites go in through `tools/fit_sprite.gd`, `cut_decor.gd` and `cut_animation.gd`.
+- **AI:** every step ends with the AI using what was added (for example the AI choosing battle orders and focus, still to do).
+- **Interface:** one consistent style for every panel. Clear summaries; nested tooltips (hover a word inside a tooltip for its own tooltip); a searchable encyclopedia tied to the journal; UI scaling. A deep game must stay readable.
+- **Content tools for the creative lead:** error messages that point to the line, templates per kind of entry (unit, item, trait, event), and maybe later a small in-game content editor. `tools/content_report.gd` is the start.
+- **Sound and music** (by the creative lead): sound settings and volume channels, and sounds tied to game events in data (a strike, a spell, a month ending, a world's own music). The hooks come with the slice; the creative lead's sounds and music go in as they are ready.
+- **Difficulty and the first game:** difficulty levels (AI strength, Chaos speed, how many hints the lore gives) and a gentle first game (a guided start or a tutorial scenario), for early access.
+- **Game length and the late game:** a target game length, and ways to keep the late game open: catch-up forces such as Chaos events, coalitions against the leader and the Empire stepping in. AI games measure both.
+
+## Release on Steam
+
+- **Builds for Windows, macOS and Linux** from every milestone. Windows first and most tested; the others checked on each milestone.
+- **Steam:** achievements, cloud saves, and the Workshop for mods.
+- **A settings menu:** graphics, sound, interface scale, keys.
+- **Crash logs** the player can send.
+
+## What the creative lead brings, step by step
+
+| Step | Needed from the creative lead |
+| --- | --- |
+| 1–2 Traits, wounds | the list of traits and wounds wanted, with their flavour (the engine side proposes a first set) |
+| 3 Journal | which lore pieces exist and where hints point |
+| 4 Rulebooks | the third faction's rules |
+| 5–7 Items, learning, pills | items by tier, magic schools, spell and ritual lists |
+| 8–10 Land | biome list, resources, buildings and control design |
+| 11–12 Population | final class stats, laws and civics |
+| 13 Trade and making | crafting and alchemy design, recipes |
+| 14–16 Living world | NPC factions, gods, agendas, the End War conditions |
+| 17–18 Diplomacy | relations, treaties, the Empire's senate and decrees |
+| Milestones | what goes into the slice and early access |
+| All along | sound and music, the target game length, translations later |
