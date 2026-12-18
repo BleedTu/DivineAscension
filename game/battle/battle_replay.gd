@@ -279,7 +279,10 @@ func _clamp_view() -> void:
 	var field: Vector2 = Vector2(_field_size) * _cell
 	for axis: int in 2:
 		var room: float = area[axis] - field[axis]
-		if room >= 0.0:
+		if axis == 0 and room >= _clear.x + _clear.y:
+			# Fits beside the panel kept clear of: centred in the space left.
+			_origin.x = _clear.x + (room - _clear.x - _clear.y) * 0.5
+		elif room >= 0.0:
 			_origin[axis] = room * 0.5
 		else:
 			_origin[axis] = clampf(_origin[axis], room, 0.0)
@@ -296,6 +299,10 @@ func _zoom_at(anchor: Vector2, factor: float) -> void:
 	queue_redraw()
 
 
+## Room at the left and right of the screen kept clear of the field when it fits ([method keep_clear]).
+var _clear: Vector2 = Vector2.ZERO
+
+
 ## Units in the battle shown (for the benchmark).
 func unit_count() -> int:
 	return _units.size()
@@ -304,7 +311,7 @@ func unit_count() -> int:
 ## Looks at the middle of the field at [param cell] px a square (0: the whole field).
 func look_at_middle(cell: float) -> void:
 	var area: Vector2 = get_viewport_rect().size
-	_cell = clampf(cell if cell > 0.0 else _fit_cell(), _min_cell(), MAX_CELL)
+	_cell = clampf(cell if cell > 0.0 else minf(_fit_cell(), _fit_beside()), _min_cell(), MAX_CELL)
 	_origin = area * 0.5 - Vector2(_field_size) * 0.5 * _cell
 	_clamp_view()
 	queue_redraw()
@@ -314,6 +321,18 @@ func look_at_middle(cell: float) -> void:
 func _fit_cell() -> float:
 	var area: Vector2 = get_viewport_rect().size
 	return minf(area.x / _field_size.x, (area.y - BAR_HEIGHT * 2.0) / _field_size.y)
+
+
+## The square size at which the whole field fits beside the panels kept clear of ([method keep_clear]).
+func _fit_beside() -> float:
+	var area: Vector2 = get_viewport_rect().size
+	return minf(maxf(area.x - _clear.x - _clear.y, 1.0) / _field_size.x, (area.y - BAR_HEIGHT * 2.0) / _field_size.y)
+
+
+## Keeps [param left] and [param right] px of the screen clear of the field when it fits (a panel over the
+## troop view stands there); a battle shown clears it.
+func keep_clear(left: float, right: float) -> void:
+	_clear = Vector2(maxf(left, 0.0), maxf(right, 0.0))
 
 
 ## How far one can zoom out: [constant MIN_CELL], or less when that is needed to see the whole field.
@@ -675,6 +694,7 @@ func _start_next() -> void:
 ## Starts showing [member _battle] from its first round; [param keep_view] keeps the camera where it is.
 func _begin(keep_view: bool) -> void:
 	_muster = false
+	_clear = Vector2.ZERO
 	_paused = false
 	_pause_button.text = "Pause (P)"
 	_speed_button.visible = true

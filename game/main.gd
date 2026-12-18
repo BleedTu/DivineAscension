@@ -289,7 +289,9 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = [], keep_
 		_placement.show_for(mine, Battle.ATTACKER if lead.attack_target != null else Battle.DEFENDER, locked, again)
 	else:
 		_placement.stop()
-	_formation.show_for(mine, lead.attack_target != null, locked, _positions, _placement.can_undo())
+	_formation.show_for(mine, lead.attack_target != null, locked, _positions, _placement.can_undo(), foes)
+	var room: float = _formation.get_combined_minimum_size().x + 24.0 if _formation.visible else 0.0
+	_replay.keep_clear(0.0 if lead.attack_target != null else room, room if lead.attack_target != null else 0.0)
 
 
 ## The preview of an attack you just ordered: the army ordered; -1 when none was, or the player turned the

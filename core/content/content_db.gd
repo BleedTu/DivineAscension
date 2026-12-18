@@ -93,6 +93,9 @@ var morale_rank_step: float = 0.02
 var morale_support_step: float = 0.01
 ## How much sooner an army breaks once every commander it had has fallen or fled.
 var morale_leader_lost: float = 0.15
+## An army ordered to hold advances once an enemy is this many steps from one of its units
+## ([member ArmyState.battle_order]).
+var hold_range: int = 5
 ## Hit points units regain each month, as a percentage of their maximum.
 var heal_percent: int = 10
 var calendar: Array[Month] = []
@@ -381,6 +384,7 @@ func _read_rules(dir: String) -> void:
 	morale_rank_step = clampf(DictRead.get_float(combat, "morale_rank_step", 0.02), 0.0, 0.2)
 	morale_support_step = clampf(DictRead.get_float(combat, "morale_support_step", 0.01), 0.0, 0.2)
 	morale_leader_lost = clampf(DictRead.get_float(combat, "morale_leader_lost", 0.15), 0.0, 1.0)
+	hold_range = clampi(DictRead.get_int(combat, "hold_range", 5), 1, 100)
 	explode_chance = clampf(DictRead.get_float(combat, "explode_chance", 4.0), 0.0, 100.0)
 	heal_percent = clampi(DictRead.get_int(combat, "heal_percent", 10), 0, 100)
 	var chaos: Dictionary = DictRead.get_dict(data, "chaos")
