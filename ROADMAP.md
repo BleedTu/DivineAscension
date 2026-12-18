@@ -8,6 +8,7 @@ Last updated 2026-12-18. This is the plan from here to the full game. The creati
 - **Lore places things by rules, not on fixed squares.** "The golden branch grows where an old tree stands beside a portal", not "at 30,20". Hints stay true in every game, while every game still has to be searched anew.
 - **Factions with their own rulebooks:** 20 to 23 in all, each with its own playstyle, rules, units, hero, rituals, ways to win and endings. Ways to win are hard to reach, and some are hidden until found.
 - **Single player against AI factions, NPC factions and gods with their own agendas.** Multiplayer may come later; commands and deterministic battles already allow it.
+- **Released on Steam:** Windows first, macOS and Linux too. Moddable. English first, translations later. Sound and music by the creative lead.
 - **Many worlds:** the Mortal Realm with the Underworld, the Cloud Realm and the Underwater world joined to it; Hell; the Heavenly Realm; the Primal World; the Aztec world; Mount Olympus; the Realm of the Dead; the Dreamrealm; the Void.
 
 ## Rules for every system
@@ -17,6 +18,9 @@ Last updated 2026-12-18. This is the plan from here to the full game. The creati
 3. **Rewarding, not tedious.** Every system gives the player a choice that matters. Bookkeeping is automated or summarised ("12 spearmen wounded"), never clicked through unit by unit.
 4. **Many ways to play.** Each system must stand as a strategy of its own (a trader, a builder, an alchemist, a conqueror), not as a chore every faction must do.
 5. **Fast and deterministic.** Benchmarks and AI games guard each step. Battles and games stay the same for the same seed.
+6. **Saves survive updates.** Every save carries a version, and old saves are upgraded when loaded. Content ids never change once released.
+7. **Moddable.** The game's own content loads the same way a mod does, so anything the game can do, a mod can do.
+8. **Every word on screen can be translated.** Text goes through translation keys, with English as the first language.
 
 ## Done
 
@@ -27,9 +31,19 @@ Last updated 2026-12-18. This is the plan from here to the full game. The creati
   - **Battles:** battles at the end of the month; weapons, damage types and lasting effects; battle spells; commanders, leadership, command rank and morale per army.
   - **Before a battle:** battle line and attack preview; fixed fields with zones; placing units by hand; battle orders (Auto, Advance, Hit and run, Hold) and focus.
 
+## Milestones
+
+The roadmap grows the game in playable stages, each tested by players before the next:
+
+1. **Slice:** the Mortal set of worlds (Mortal Realm, Underworld, Cloud Realm, Underwater), 4 factions, traits, wounds, the item world, population and markets. Fully playable and fun from start to end, with sound.
+2. **Early access on Steam:** about 8 factions and 2 more realms, mods, difficulty levels and a gentle first game.
+3. **Full release:** all factions and worlds, diplomacy and the Empire, the great storylines, translations.
+
+The exact contents of each milestone are the creative lead's call; the steps below say what each needs.
+
 ## Next: foundations (can start now)
 
-These need no further design from the creative lead, and every later step is built on them.
+These need no further design from the creative lead, and every later step is built on them. Order: 4c and 4e first (small, and cheaper the earlier they come), then 1 to 4 with 4b; the AI framework (4d) starts with traits and grows with every step after.
 
 ### 1. Traits and effects
 One system for every lasting property, good or bad:
@@ -62,6 +76,22 @@ One system for every lasting property, good or bad:
 ### 4b. Measuring a month, and a random stream per battle
 - **A month benchmark** (`--benchmark-month`, like the drawing benchmarks): fills the worlds with many factions, armies and NPCs and measures how long the end of a month takes. Today a month takes about 50 ms; this tool shows when a later step breaks the budget.
 - **Each battle gets its own random-number stream**, seeded from the game seed, the month and the tile, instead of one shared stream. Results stay the same, now and later, however battles are run. This is what allows battles in parallel (see "Performance and simulation").
+
+### 4c. Saves that survive updates
+- **A version in every save** and upgrade steps from each older version to the next, tested with saved games from earlier versions.
+- **Content ids are fixed** once released; renaming one needs an upgrade step.
+
+### 4d. AI framework
+- **Goal-based instead of one script:** the AI weighs its options and picks the best, for any faction.
+- **Personalities per faction:** aggressive, careful, a trader, a builder, a mystic.
+- **Every system offers its options and their worth to the AI** in one shared way, so each new system plugs in without rewriting the AI.
+- **The same framework drives NPC factions and gods** later (step 15).
+- **First uses:** battle orders and focus, items, and the third faction.
+
+### 4e. Mods and translation keys
+- **Mods:** the game's content becomes the first "mod". Other mods add or change factions, units, items, traits, events and worlds, in a load order, with a report of conflicts. Steam Workshop comes with the release step.
+- **Translation keys:** every word on screen goes through a key, with English in one text file. Translations later are new text files.
+- Both are cheap now and very costly once the game is big.
 
 ## Then: the item world
 
@@ -180,7 +210,18 @@ The cost that grows is the thinking at the end of each month. The answers, in th
 - **Factions:** added in small batches, each with its rulebook, units, hero, rituals, ways to win and endings, as the creative lead finishes them.
 - **Art:** the creative lead's sprites go in through `tools/fit_sprite.gd`, `cut_decor.gd` and `cut_animation.gd`.
 - **AI:** every step ends with the AI using what was added (for example the AI choosing battle orders and focus, still to do).
-- **Interface:** clear summaries, tooltips and the journal, so a deep game stays readable.
+- **Interface:** one consistent style for every panel. Clear summaries; nested tooltips (hover a word inside a tooltip for its own tooltip); a searchable encyclopedia tied to the journal; UI scaling. A deep game must stay readable.
+- **Content tools for the creative lead:** error messages that point to the line, templates per kind of entry (unit, item, trait, event), and maybe later a small in-game content editor. `tools/content_report.gd` is the start.
+- **Sound and music** (by the creative lead): sound settings and volume channels, and sounds tied to game events in data (a strike, a spell, a month ending, a world's own music). The hooks come with the slice; the creative lead's sounds and music go in as they are ready.
+- **Difficulty and the first game:** difficulty levels (AI strength, Chaos speed, how many hints the lore gives) and a gentle first game (a guided start or a tutorial scenario), for early access.
+- **Game length and the late game:** a target game length, and ways to keep the late game open: catch-up forces such as Chaos events, coalitions against the leader and the Empire stepping in. AI games measure both.
+
+## Release on Steam
+
+- **Builds for Windows, macOS and Linux** from every milestone. Windows first and most tested; the others checked on each milestone.
+- **Steam:** achievements, cloud saves, and the Workshop for mods.
+- **A settings menu:** graphics, sound, interface scale, keys.
+- **Crash logs** the player can send.
 
 ## What the creative lead brings, step by step
 
@@ -195,3 +236,5 @@ The cost that grows is the thinking at the end of each month. The answers, in th
 | 13 Trade and making | crafting and alchemy design, recipes |
 | 14–16 Living world | NPC factions, gods, agendas, the End War conditions |
 | 17–18 Diplomacy | relations, treaties, the Empire's senate and decrees |
+| Milestones | what goes into the slice and early access |
+| All along | sound and music, the target game length, translations later |
