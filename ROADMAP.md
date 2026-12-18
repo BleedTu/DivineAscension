@@ -1,6 +1,8 @@
 # Divine Ascension: roadmap
 
-Last updated 2026-12-18. This is the plan from here to the full game. The creative lead owns the lore, the factions, the beings and the art, and is designing the building, control, crafting, alchemy and magic systems. The engine side builds the systems. Each step below is one or a few branches, each playable and tested on its own.
+Last updated 2026-12-19. This is the plan from here to the full game. The creative lead owns the lore, the factions, the beings and the art, and is designing the building, control, crafting, alchemy and magic systems. The engine side builds the systems. Each step below is one or a few branches, each playable and tested on its own.
+
+**Status marks:** ✅ done · 🔶 started (what is left is said) · no mark: not started.
 
 ## What the game is to become
 
@@ -18,11 +20,11 @@ Last updated 2026-12-18. This is the plan from here to the full game. The creati
 3. **Rewarding, not tedious.** Every system gives the player a choice that matters. Bookkeeping is automated or summarised ("12 spearmen wounded"), never clicked through unit by unit.
 4. **Many ways to play.** Each system must stand as a strategy of its own (a trader, a builder, an alchemist, a conqueror), not as a chore every faction must do.
 5. **Fast and deterministic.** Benchmarks and AI games guard each step. Battles and games stay the same for the same seed.
-6. **Saves survive updates.** Every save carries a version, and old saves are upgraded when loaded. Content ids never change once released.
-7. **Moddable.** The game's own content loads the same way a mod does, so anything the game can do, a mod can do.
-8. **Every word on screen can be translated.** Text goes through translation keys, with English as the first language.
+6. ✅ **Saves survive updates.** Every save carries a version, and old saves are upgraded when loaded. Content ids never change once released.
+7. ✅ **Moddable.** The game's own content loads the same way a mod does, so anything the game can do, a mod can do.
+8. ✅ **Every word on screen can be translated.** Text goes through translation keys, with English as the first language.
 
-## Done
+## ✅ Done
 
 - **Phases 0–4:** saving, loading and replays; the core loop; many worlds; two rival factions with AI; items, random events, Chaos.
 - **Phase 5 so far:**
@@ -78,7 +80,7 @@ One system for every lasting property, good or bad:
 - **A month benchmark** (`--benchmark-month`, like the drawing benchmarks): fills the worlds with many factions, armies and NPCs and measures how long the end of a month takes. Today a month takes about 50 ms; this tool shows when a later step breaks the budget.
 - **Each battle gets its own random-number stream**, seeded from the game seed, the month and the tile, instead of one shared stream. Results stay the same, now and later, however battles are run. This is what allows battles in parallel (see "Performance and simulation").
 
-### 4c. Saves that survive updates (done)
+### 4c. ✅ Saves that survive updates
 - **A version in every save** and upgrade steps from each older version to the next, tested with saved games from earlier versions.
 - **Content ids are fixed** once released; renaming one needs an upgrade step.
 
@@ -89,7 +91,8 @@ One system for every lasting property, good or bad:
 - **The same framework drives NPC factions and gods** later (step 15).
 - **First uses:** battle orders and focus, items, and the third faction.
 
-### 4e. Mods and translation keys (done; Workshop and a language menu come with the release)
+### 4e. ✅ Mods and translation keys
+Workshop and a language menu come with the release (see "Release on Steam").
 - **Mods:** the game's content becomes the first "mod". Other mods add or change factions, units, items, traits, events and worlds, in a load order, with a report of conflicts. Steam Workshop comes with the release step.
 - **Translation keys:** every word on screen goes through a key, with English in one text file. Translations later are new text files.
 - Both are cheap now and very costly once the game is big.
@@ -191,6 +194,7 @@ The cost that grows is the thinking at the end of each month. The answers, in th
   - Population, markets and control are worked out per region in totals.
   - NPC agendas make big plans every few months and only cheap checks each month.
 - **Paths over regions** (with step 8): routes are planned over the map of regions first, then tile by tile only nearby, and kept and reused until the land changes.
+- ✅ **Only the world on screen is drawn**, and unseen worlds still take part in every month.
 - **Several cores** (after step 4b):
   - Battles on different tiles are fought in parallel in background threads.
   - The AI and NPCs think while the player reads the month report.
@@ -209,10 +213,10 @@ The cost that grows is the thinking at the end of each month. The answers, in th
   - The Underwater world first, joined to the Mortal Realm like the Underworld and the Cloud Realm.
   - Then the realms one by one, each a small expansion entered through portals or events: Heavenly Realm, Primal World, Aztec world, Mount Olympus, Realm of the Dead, Dreamrealm, the Void (with The Original Sin).
 - **Factions:** added in small batches, each with its rulebook, units, hero, rituals, ways to win and endings, as the creative lead finishes them.
-- **Art:** the creative lead's sprites go in through `tools/fit_sprite.gd`, `cut_decor.gd` and `cut_animation.gd`.
-- **AI:** every step ends with the AI using what was added (for example the AI choosing battle orders and focus, still to do).
-- **Interface:** one consistent style for every panel. Clear summaries; nested tooltips (hover a word inside a tooltip for its own tooltip); a searchable encyclopedia tied to the journal; UI scaling. A deep game must stay readable.
-- **Content tools for the creative lead:** error messages that point to the line, templates per kind of entry (unit, item, trait, event), and maybe later a small in-game content editor. `tools/content_report.gd` is the start.
+- ✅ **Art tools:** the creative lead's sprites go in through `tools/fit_sprite.gd`, `cut_decor.gd` and `cut_animation.gd`.
+- 🔶 **AI:** every step ends with the AI using what was added. Left from earlier steps: the AI choosing battle orders and focus.
+- 🔶 **Interface:** (summaries and tooltips exist; the rest is to do) one consistent style for every panel. Clear summaries; nested tooltips (hover a word inside a tooltip for its own tooltip); a searchable encyclopedia tied to the journal; UI scaling. A deep game must stay readable.
+- 🔶 **Content tools for the creative lead:** error messages that point to the line, templates per kind of entry (unit, item, trait, event), and maybe later a small in-game content editor. Done: `tools/content_report.gd`, `tools/text_report.gd` (texts to translate), the art tools.
 - **Sound and music** (by the creative lead): sound settings and volume channels, and sounds tied to game events in data (a strike, a spell, a month ending, a world's own music). The hooks come with the slice; the creative lead's sounds and music go in as they are ready.
 - **Difficulty and the first game:** difficulty levels (AI strength, Chaos speed, how many hints the lore gives) and a gentle first game (a guided start or a tutorial scenario), for early access.
 - **Game length and the late game:** a target game length, and ways to keep the late game open: catch-up forces such as Chaos events, coalitions against the leader and the Empire stepping in. AI games measure both.
@@ -220,8 +224,8 @@ The cost that grows is the thinking at the end of each month. The answers, in th
 ## Release on Steam
 
 - **Builds for Windows, macOS and Linux** from every milestone. Windows first and most tested; the others checked on each milestone.
-- **Steam:** achievements, cloud saves, and the Workshop for mods.
-- **A settings menu:** graphics, sound, interface scale, keys.
+- **Steam:** achievements, cloud saves, and the Workshop for mods (mods themselves are done, step 4e).
+- **A settings menu:** graphics, sound, interface scale, keys, language (the language setting itself exists, step 4e).
 - **Crash logs** the player can send.
 
 ## What the creative lead brings, step by step
