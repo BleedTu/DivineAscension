@@ -38,6 +38,9 @@ var _map_view: MapView
 var _camera: MapCamera
 var _replay: BattleReplay
 var _formation: FormationPanel
+var _placement: PlacementLayer
+## The troop view places units ([PlacementLayer]) instead of moving them between armies.
+var _positions: bool = false
 ## The army whose troops are shown (-1 = none).
 var _troop_army: int = -1
 var _rituals: RitualMenu
@@ -66,6 +69,10 @@ func _ready() -> void:
 	add_child(overlay)
 	_replay = BattleReplay.new()
 	overlay.add_child(_replay)
+	# Under the battle screen's buttons, over its units; the battle line panel over both.
+	_placement = PlacementLayer.new()
+	_replay.add_child(_placement)
+	_replay.move_child(_placement, 1)
 	_formation = FormationPanel.new()
 	_replay.add_child(_formation)
 	# The commander windows open over the map and over the troop view.
@@ -100,11 +107,17 @@ func _ready() -> void:
 	Game.events_happened.connect(func(events: Array[GameEvent]) -> void:
 		var attacking: int = _attack_to_preview(events)
 		if attacking >= 0:
-			_show_troops(attacking, "Your attack: set the battle line, then close (Esc). It holds until the battle.")
+			_positions = true
+			_show_troops(attacking)
 			_replay.look_at_middle(0.0)
-		elif _replay.is_showing_troops() and not _formation.busy:
+		elif _replay.is_showing_troops() and not _formation.busy and not _placement.busy:
 			_show_troops(_troop_army))
 	_formation.changed.connect(func() -> void: _show_troops(_troop_army, "", [], false))
+	_placement.changed.connect(func() -> void: _show_troops(_troop_army, "", [], false))
+	_formation.mode_toggled.connect(func() -> void:
+		_positions = not _positions
+		_show_troops(_troop_army))
+	_formation.undo_requested.connect(_placement.undo)
 
 	var options: Dictionary[String, String] = _user_options()
 	var game_seed: int = options["seed"].to_int() if options.has("seed") else randi()
@@ -198,6 +211,7 @@ func _on_world_changed(world: int) -> void:
 ## [param keep_places]: shown again, units keep their squares (off after the battle line changed).
 func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = [], keep_places: bool = true) -> void:
 	var state: GameState = Game.core.state
+	var again: bool = _replay.is_showing_troops() and _troop_army == army_id
 	var lead: ArmyState = state.get_army(army_id)
 	if lead == null:
 		_troop_army = -1
@@ -247,6 +261,20 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = [], keep_
 		for foe: ArmyState in foes:
 			count += foe.units.size()
 		title += "   |   against %d %s" % [count, "defenders" if lead.attack_target != null else "attackers"]
+	var mine: Array[ArmyState] = attackers if lead.attack_target != null else defenders
+	var locked: bool = lead.attack_target == null and SetFormationCommand.under_attack(state, lead)
+	if hint.is_empty() and _positions and not locked:
+		hint = "Click a unit, then a square.  Shift+click: add.  Double-click a commander: its army.  Drag: a box.  " \
+			+ "Right click: clear.  Ctrl+Z: undo."
+		var displaced: int = 0
+		var placed: Dictionary[int, bool] = {}
+		for army: ArmyState in mine:
+			for unit: UnitState in army.units:
+				placed[unit.id] = true
+		for unit_id: Variant in DictRead.get_array(DictRead.get_dict(muster, "field"), "displaced"):
+			displaced += 1 if placed.has(roundi(DictRead.to_float(unit_id))) else 0
+		if displaced > 0:
+			hint = "%d of your units had no room where you placed them: they stand on the nearest free squares." % displaced
 	if hint.is_empty():
 		if lead.attack_target != null:
 			hint = "Waiting to attack: troops cannot change armies until the battle is over; the battle line can still change."
@@ -256,13 +284,14 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = [], keep_
 			hint = "Click: faint card = take in, solid card = leave here (Shift: all), commander = choose.  Right click: stats."
 	_map_view.select_army(army_id)
 	_replay.show_troops(muster, army_id, title, hint, dim, fresh, loose, keep_places)
-	var mine: Array[ArmyState] = attackers if lead.attack_target != null else defenders
-	_formation.show_for(mine, lead.attack_target != null,
-		lead.attack_target == null and SetFormationCommand.under_attack(state, lead))
+	if _positions:
+		_placement.show_for(mine, Battle.ATTACKER if lead.attack_target != null else Battle.DEFENDER, locked, again)
+	else:
+		_placement.stop()
+	_formation.show_for(mine, lead.attack_target != null, locked, _positions, _placement.can_undo())
 
 
-## The preview of an attack you just ordered: the army ordered, when two or more of your armies (with troops)
-## now wait to attack that tile, so there is a line to set; -1 otherwise.
+## The preview of an attack you just ordered: the army ordered; -1 when none was.
 func _attack_to_preview(events: Array[GameEvent]) -> int:
 	var state: GameState = Game.core.state
 	for event: GameEvent in events:
@@ -273,11 +302,7 @@ func _attack_to_preview(events: Array[GameEvent]) -> int:
 		if army == null or army.attack_target == null or owner_id < 0 or owner_id >= state.players.size() \
 				or state.players[owner_id].is_ai:
 			continue
-		var together: int = 0
-		for other: ArmyState in state.armies_of(owner_id):
-			if other.attack_target != null and other.attack_target.equals(army.attack_target) and not other.units.is_empty():
-				together += 1
-		return army.id if together >= 2 else -1
+		return army.id
 	return -1
 
 
@@ -451,7 +476,8 @@ func _preview_arena(attack: String, defend: String) -> void:
 				army.owner = GameState.NEUTRAL
 				army.pos = target.duplicate_pos()
 			state.armies[army.id] = army
-	_show_troops(first, "Your attack: set the battle line, then close (Esc). It holds until the battle.")
+	_positions = true
+	_show_troops(first)
 	_replay.look_at_middle(0.0)
 
 
