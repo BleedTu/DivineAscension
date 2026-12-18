@@ -28,6 +28,16 @@ var attack_order: int = 0
 var band_order: int = -1
 var band_line: int = 0
 var merged: bool = false
+## What it does in battle ([SetBattleOrderCommand]): [constant ORDER_ADVANCE] goes for the enemy at once,
+## [constant ORDER_HOLD] keeps its place until an enemy comes near any of its units or one of them is hurt
+## ([member ContentDB.hold_range]), then advances.
+var battle_order: int = ORDER_ADVANCE
+## The enemy army it goes for in battle (-1: the nearest enemy, as when that army is not in the battle or has
+## nobody left fighting). Units still fight any enemy that stands next to them.
+var battle_target: int = -1
+
+const ORDER_ADVANCE: int = 0
+const ORDER_HOLD: int = 1
 
 
 ## The leading commander, or (for neutral armies) the first unit; null when empty.
@@ -95,6 +105,10 @@ func to_dict() -> Dictionary:
 		data["band_line"] = band_line
 	if merged:
 		data["merged"] = true
+	if battle_order != ORDER_ADVANCE:
+		data["battle_order"] = battle_order
+	if battle_target >= 0:
+		data["battle_target"] = battle_target
 	return data
 
 
@@ -115,4 +129,6 @@ static func from_dict(data: Dictionary) -> ArmyState:
 	army.band_order = DictRead.get_int(data, "band_order", -1)
 	army.band_line = clampi(DictRead.get_int(data, "band_line", 0), 0, 1)
 	army.merged = DictRead.get_bool(data, "merged", false)
+	army.battle_order = clampi(DictRead.get_int(data, "battle_order", ORDER_ADVANCE), ORDER_ADVANCE, ORDER_HOLD)
+	army.battle_target = DictRead.get_int(data, "battle_target", -1)
 	return army
