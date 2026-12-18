@@ -43,7 +43,7 @@ func _draw() -> void:
 		draw_rect(box.grow(-3.0), edge.darkened(0.6))
 		var font: Font = get_theme_default_font()
 		var letters: String = _initials(trait_def.name)
-		var font_size: int = 15 if letters.length() > 1 else 18
+		var font_size: int = 15
 		var width: float = font.get_string_size(letters, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		draw_string(font, Vector2((size.x - width) * 0.5, size.y * 0.5 + font_size * 0.36), letters,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, edge.lightened(0.45))
@@ -64,9 +64,11 @@ func _notification(what: int) -> void:
 		queue_redraw()
 
 
-## "FS" for Forest stride, "F" for Flying.
+## "FS" for Forest stride, "Fl" for Flying (two letters, so Flying and Fearless differ).
 static func _initials(words_of: String) -> String:
 	var words: PackedStringArray = words_of.split(" ", false)
+	if words.size() == 1:
+		return words[0].left(1).to_upper() + words[0].substr(1, 1).to_lower()
 	var letters: String = ""
 	for word: String in words.slice(0, 2):
 		letters += word.left(1).to_upper()

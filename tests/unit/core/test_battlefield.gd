@@ -145,19 +145,22 @@ func _gap(a: Vector2i, a_size: int, b: Vector2i, b_size: int) -> int:
 
 
 ## Follows a battle log square by square and checks every move: no further than the unit's speed, on the
-## field, never onto an obstacle or another unit (large beings by every square they cover), and every melee
+## field, never onto an obstacle (fliers excepted) or another unit (large beings by every square they cover), and every melee
 ## strike between touching units.
 func _check_log(report: Battle.Report) -> void:
 	var where: Dictionary[int, Vector2i] = {}
 	var sizes: Dictionary[int, int] = {}
 	var speed: Dictionary[int, int] = {}
 	var defs: Dictionary[int, String] = {}
+	var fliers: Dictionary[int, bool] = {}
 	for entry: Dictionary in report.units:
 		var unit_id: int = DictRead.get_int(entry, "uid")
 		defs[unit_id] = DictRead.get_string(entry, "def")
 		where[unit_id] = Vector2i(DictRead.get_int(entry, "x"), DictRead.get_int(entry, "y"))
 		sizes[unit_id] = DictRead.get_int(entry, "size", 1)
 		speed[unit_id] = TestFixtures.content().get_unit(DictRead.get_string(entry, "def")).battle_move
+		if DictRead.get_string_array(entry, "traits").has("flying"):
+			fliers[unit_id] = true
 	var width: int = DictRead.get_int(report.field, "width")
 	var height: int = DictRead.get_int(report.field, "height")
 	var objects: Dictionary[Vector2i, bool] = {}
@@ -176,7 +179,7 @@ func _check_log(report: Battle.Report) -> void:
 				assert_lte(maxi(step.x, step.y), speed[unit_id], "unit %d moved too far" % unit_id)
 				for cell: Vector2i in _block(to, sizes[unit_id]):
 					assert_true(cell.x >= 0 and cell.y >= 0 and cell.x < width and cell.y < height, "unit %d left the field" % unit_id)
-					assert_false(objects.has(cell), "unit %d walked into an obstacle" % unit_id)
+					assert_false(objects.has(cell) and not fliers.has(unit_id), "unit %d walked into an obstacle" % unit_id)
 				for other: int in where:
 					if other != unit_id and not gone.has(other):
 						assert_gt(_gap(where[other], sizes[other], to, sizes[unit_id]), 0,

@@ -50,11 +50,10 @@ func _show(def: UnitDef, hp: int, worn: PackedStringArray, army: ArmyState, unit
 	body.add_child(top)
 	if not worn.is_empty():
 		body.add_child(Parchment.label(Lang.t("Wears: %s") % ", ".join(worn), Color(0.9, 0.85, 0.7)))
-	if not def.traits.is_empty():
-		var timed: Dictionary[String, int] = {}
-		if unit != null:
-			timed = Traits.held(army, unit)
-		body.add_child(_traits_row(def, timed))
+	var timed: Dictionary[String, int] = {}
+	if unit != null:
+		timed = Traits.held(army, unit)
+	body.add_child(_traits_row(def, timed))
 	var resists: String = resist_text(def)
 	if not resists.is_empty():
 		body.add_child(Parchment.label(resists, Color(0.9, 0.85, 0.7)))
@@ -180,6 +179,9 @@ static func _traits_row(def: UnitDef, timed: Dictionary[String, int]) -> VBoxCon
 	details.add_theme_stylebox_override("panel", look)
 	details.visible = false
 	column.add_child(details)
+	row.add_child(Parchment.label(Lang.t("Traits"), Color(0.75, 0.72, 0.64)))
+	if def.traits.is_empty():
+		row.add_child(Parchment.label(Lang.t("none"), Color(0.6, 0.57, 0.5)))
 	var icons: Array[TraitIcon] = []
 	for trait_id: String in def.traits:
 		var trait_def: TraitDef = Game.content.get_trait(trait_id)
