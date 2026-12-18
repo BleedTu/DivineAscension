@@ -52,6 +52,7 @@ const SUMMON_SECONDS: float = 1.4
 
 
 func _ready() -> void:
+	UserSettings.load_settings()
 	_map_view = MapView.new()
 	add_child(_map_view)
 	_camera = MapCamera.new()
@@ -291,8 +292,11 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = [], keep_
 	_formation.show_for(mine, lead.attack_target != null, locked, _positions, _placement.can_undo())
 
 
-## The preview of an attack you just ordered: the army ordered; -1 when none was.
+## The preview of an attack you just ordered: the army ordered; -1 when none was, or the player turned the
+## preview off ([member UserSettings.preview_attacks]).
 func _attack_to_preview(events: Array[GameEvent]) -> int:
+	if not UserSettings.preview_attacks:
+		return -1
 	var state: GameState = Game.core.state
 	for event: GameEvent in events:
 		if event.type != GameEvent.ATTACK_ORDERED:

@@ -88,6 +88,17 @@ func show_for(armies: Array[ArmyState], attacking: bool, locked: bool, placing: 
 		hand.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hand.custom_minimum_size = Vector2(380, 0)
 		_rows.add_child(hand)
+	if attacking:
+		var always: CheckBox = CheckBox.new()
+		always.text = "Show this when I order an attack"
+		always.button_pressed = UserSettings.preview_attacks
+		always.focus_mode = Control.FOCUS_NONE
+		always.add_theme_font_size_override("font_size", FONT - 1)
+		always.tooltip_text = "Off: attacks are ordered without this view; right click the army to open it."
+		always.toggled.connect(func(on: bool) -> void:
+			UserSettings.preview_attacks = on
+			UserSettings.save_settings())
+		_rows.add_child(always)
 	if locked:
 		var note: Label = _text(LOCKED_TEXT, Color(1.0, 0.72, 0.5))
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

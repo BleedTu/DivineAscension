@@ -11,6 +11,8 @@ extends CanvasLayer
 signal battle_view_requested(battle: Dictionary)
 
 const MESSAGE_SECONDS: float = 3.0
+## Room the help text along the bottom takes (two lines).
+const HELP_HEIGHT: float = 44.0
 
 var map_view: MapView
 var _status: Label
@@ -172,6 +174,9 @@ func _build() -> void:
 	army_panel.add_child(_army_info)
 	army_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	army_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
+	# Above the two lines of help along the bottom, which reach almost across the screen.
+	army_panel.offset_top -= HELP_HEIGHT
+	army_panel.offset_bottom -= HELP_HEIGHT
 
 	commander_panel = CommanderPanel.new()
 	root.add_child(commander_panel)
