@@ -26,7 +26,8 @@ extends Node
 ##                        --arena=dawn_swordsman*6:militia*8; "/" splits a side into armies
 ##                        (captain,militia*40/captain,archer*20). Also --round=N (freeze there instead),
 ##                        --zoom=90 (px a square; 10 to 90), --terrain=forest, --layout=town_palisade,
-##                        --banners=off, --numbers=big|off, --overview=off (the battle screen's switches),
+##                        --banners=off, --numbers=big|off, --overview=off, --troop-bar=off (the battle
+##                        screen's switches), --pick=<army number> (lights up that army, counting from 1),
 ##                        --battle-seed=N, --anim-time=0.25 (show attack animations that many seconds into
 ##                        the strike; the hit lands at 0.25). Nothing happens to the game. With --screenshot it
 ##                        saves the picture.
@@ -328,7 +329,12 @@ func _arena(options: Dictionary[String, String]) -> void:
 		options["terrain"] if options.has("terrain") else "plains", options["layout"] if options.has("layout") else "",
 		options["battle-seed"].to_int() if options.has("battle-seed") else 1)
 	_replay.set_switches(not options.has("banners") or options["banners"] != "off",
-		options["numbers"] if options.has("numbers") else "all", not options.has("overview") or options["overview"] != "off")
+		options["numbers"] if options.has("numbers") else "all", not options.has("overview") or options["overview"] != "off",
+		not options.has("troop-bar") or options["troop-bar"] != "off")
+	if options.has("pick"):
+		var picked: int = options["pick"].to_int() - 1
+		if picked >= 0 and picked < armies.size():
+			_replay.pick_army(armies[picked].id)
 	if options.has("benchmark"):
 		return
 	var striker: String = armies[0].units[0].def_id if not armies[0].units.is_empty() else ""
