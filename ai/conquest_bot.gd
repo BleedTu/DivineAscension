@@ -389,18 +389,28 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 			guarded_by_player = guarded_by_player or defender.owner >= 0
 		if (guarded_by_player or site.owner >= 0) and not attack_players:
 			continue
-		if guard_power * SAFETY > power + _joining_power(core, player_id, site.pos):
+		var joining: float = _joining_power(core, player_id, site.pos)
+		if guard_power * SAFETY > power + joining:
 			continue
+		var goal: Vector3i = Pathfinder.node(site.pos)
+		if guard_power > 0.0 and joining >= guard_power * SAFETY:
+			# Enough armies are already ordered against it. Against monsters and garrisons the others go elsewhere;
+			# a rival's army could still slip away before the attack lands, so they stand on its ways out.
+			if not guarded_by_player:
+				continue
+			goal = _way_out(core, far, goal)
+			if goal == NOWHERE:
+				continue
 		var value: float = _site_value(core.content, state, site, player_id, defenders, attack_players)
 		if value <= 0.0 and defenders.is_empty():
 			continue
-		var distance: int = far.cost_to(Pathfinder.node(site.pos))
+		var distance: int = far.cost_to(goal)
 		if distance < 0:
 			continue
 		var score: float = (value + 5.0) / (1.0 + distance) / (1.0 + guard_power / 200.0)
 		if score > best_score:
 			best_score = score
-			best = Pathfinder.node(site.pos)
+			best = goal
 	if attack_players:
 		var prey: Vector3i = _hunt(core, player_id, far, power)
 		if prey != here:
@@ -410,6 +420,8 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 				best = prey
 		if best_score < 10.0 and _threatened_home(core, player_id, power) and far.cost_to(home) >= 0 and far.cost_to(home) <= 10:
 			return home
+	if best == here and best_score > 0.0:
+		return here
 	if best == here:
 		# Stranded where home cannot be reached on foot (on an island in the sky): ride toward a way back too.
 		var stranded: bool = home == here and not _home_site(core, player_id, army.pos)
@@ -417,6 +429,26 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 		if ride != NOWHERE:
 			return ride
 	return home if best == here else best
+
+
+## The square next to [param target] the army should stand on to cut off its escape: where it stands when that
+## is next to it already, else the nearest free one it can reach; [constant NOWHERE] when none is left.
+static func _way_out(core: GameCore, far: Pathfinder.Reach, target: Vector3i) -> Vector3i:
+	var directions: Array[Vector2i] = Pathfinder.STRAIGHT.duplicate()
+	if core.content.diagonal_movement:
+		directions.append_array(Pathfinder.DIAGONAL)
+	var best: Vector3i = NOWHERE
+	var best_cost: int = WHOLE_MAP
+	for direction: Vector2i in directions:
+		var beside: Vector3i = target + Vector3i(direction.x, direction.y, 0)
+		if beside == far.start:
+			return beside
+		var cost: int = far.cost_to(beside)
+		if cost < 0 or cost >= best_cost or not core.state.armies_at(Pathfinder.pos_of(beside)).is_empty():
+			continue
+		best = beside
+		best_cost = cost
+	return best
 
 
 ## With nothing to reach on foot: a drifting cloud to board (or keep riding) whose wind carries it toward a

@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## Columns run from the attacker's edge (x = 0) to the defender's edge (x = width - 1). Each side deploys its
 ## ranks from its own edge inward: back, then mid, then front, with an empty column between ranks. A rank
-## with more units than the field is tall takes more columns, and the field grows wider to fit.
+## with more units than the field is tall takes more columns, and the field grows wider to fit; big armies also
+## make it taller ([member ContentDB.field_tallness]), so they meet on a broad front.
 ## Large beings ([member UnitDef.size] 2 or 3) take a block of size x size squares; in each rank the biggest
 ## stand nearest the enemy, in strips as wide as they are. A unit's deployment square is its top-left square.
 ## Terrain obstacles are scattered over the middle; a site's layout adds objects in the defender's half and
@@ -59,9 +60,10 @@ static func build(content: ContentDB, rng: GameRng, on_terrain: String, with_lay
 	field.sizes = unit_sizes
 	field.terrain_id = on_terrain
 	field.layout_id = with_layout
-	# Taller for big armies: about three units per row of the bigger side.
-	var biggest: int = maxi(_count(attacker_ranks), _count(defender_ranks))
-	field.height = clampi(ceili(biggest / 3.0), content.field_height, content.field_height_max)
+	# Taller for big armies, growing with the square root of the squares the bigger side covers, so a big army
+	# stands on a broad front instead of a long thin line.
+	var biggest: int = maxi(field._squares(attacker_ranks), field._squares(defender_ranks))
+	field.height = clampi(ceili(content.field_tallness * sqrt(float(biggest))), content.field_height, content.field_height_max)
 	field.margin = content.field_margin
 	var depth: int = field._depth(attacker_ranks) + field._depth(defender_ranks)
 	field.width = maxi(content.min_field_width, depth + content.middle_gap + 2) + field.margin * 2
@@ -90,10 +92,12 @@ static func build(content: ContentDB, rng: GameRng, on_terrain: String, with_lay
 	return field
 
 
-static func _count(ranks: Dictionary[String, PackedInt32Array]) -> int:
+## Squares a side's units cover (a 3x3 being counts 9).
+func _squares(ranks: Dictionary[String, PackedInt32Array]) -> int:
 	var total: int = 0
 	for rank: String in ranks:
-		total += ranks[rank].size()
+		for unit_id: int in ranks[rank]:
+			total += size_of(unit_id) * size_of(unit_id)
 	return total
 
 
