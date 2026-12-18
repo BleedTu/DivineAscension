@@ -1,0 +1,72 @@
+class_name SaveUpgrades
+extends RefCounted
+## Brings a save from an older version of the game up to date, one version at a time, before it is read
+## ([method GameCore.from_save_dict]). Each version's step changes only what that version changed, so a save of
+## any age goes through every step after its own.
+##
+## Version 1: every save made before saves were counted (they carry "format": 1 and no "version").
+##
+## When the save layout changes (a field renamed, a value written differently, a content id renamed):
+## 1. raise [constant CURRENT];
+## 2. write the step that turns a save of the version before into this one ([code]_to_<version>[/code]) and add
+##    it to [method _step];
+## 3. keep an old save in tests/saves/ and a test that it loads (tests/unit/core/test_save_upgrades.gd).
+## Reading code ([code]from_dict[/code]) then reads only the current layout.
+
+## The version saves are written in.
+const CURRENT: int = 2
+
+
+## The version of [param data] (a save); 0 when it is no save this game ever wrote.
+static func version_of(data: Dictionary) -> int:
+	if data.has("version"):
+		return DictRead.get_int(data, "version")
+	return 1 if DictRead.get_int(data, "format") == 1 else 0
+
+
+## Whether [param data] can be brought up to date: a save of this version or an older one.
+static func can_upgrade(data: Dictionary) -> bool:
+	var version: int = version_of(data)
+	return version >= 1 and version <= CURRENT
+
+
+## [param data] brought up to [constant CURRENT] (a copy; the original is left as it was). Check
+## [method can_upgrade] first.
+static func upgrade(data: Dictionary) -> Dictionary:
+	var save: Dictionary = data.duplicate(true)
+	var version: int = version_of(save)
+	if version == CURRENT:
+		return save
+	save.erase("format")
+	while version < CURRENT:
+		version += 1
+		_step(version, save)
+	save["version"] = CURRENT
+	return save
+
+
+## Turns [param save] from the version before [param version] into [param version].
+static func _step(version: int, save: Dictionary) -> void:
+	match version:
+		2:
+			_to_2(save)
+
+
+## 2: battle orders are named ("auto", "advance", "hit_and_run", "hold") instead of numbered (0 advance, 1 hold),
+## and an army's target army gave way to the kind of enemy it prefers (no focus).
+static func _to_2(save: Dictionary) -> void:
+	for army: Dictionary in DictRead.get_dict_array(DictRead.get_dict(save, "state"), "armies"):
+		if army.has("battle_order") and not army["battle_order"] is String:
+			army["battle_order"] = _named_order(army["battle_order"])
+		army.erase("battle_target")
+	for command: Dictionary in DictRead.get_dict_array(save, "commands"):
+		if DictRead.get_string(command, "type") != SetBattleOrderCommand.TYPE or command.has("focus"):
+			continue
+		command["order"] = _named_order(command["order"] if command.has("order") else 0)
+		command.erase("target")
+		command["focus"] = ""
+
+
+static func _named_order(number: Variant) -> String:
+	var value: int = roundi(DictRead.to_float(number))
+	return ArmyState.ORDER_HOLD if value == 1 else ArmyState.ORDER_ADVANCE

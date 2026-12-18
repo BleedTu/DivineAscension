@@ -1,0 +1,5316 @@
+{
+	"commands": [
+		{
+			"army": 2,
+			"player": 0,
+			"to": {
+				"w": 0,
+				"x": 9,
+				"y": 7
+			},
+			"type": "move"
+		},
+		{
+			"player": 0,
+			"type": "end_turn"
+		},
+		{
+			"army": 13,
+			"player": 1,
+			"to": {
+				"w": 0,
+				"x": 35,
+				"y": 23
+			},
+			"type": "move"
+		},
+		{
+			"player": 1,
+			"type": "end_turn"
+		},
+		{
+			"army": 2,
+			"player": 0,
+			"to": {
+				"w": 0,
+				"x": 6,
+				"y": 10
+			},
+			"type": "move"
+		},
+		{
+			"player": 0,
+			"type": "end_turn"
+		},
+		{
+			"army": 13,
+			"player": 1,
+			"to": {
+				"w": 0,
+				"x": 36,
+				"y": 21
+			},
+			"type": "move"
+		},
+		{
+			"player": 1,
+			"type": "end_turn"
+		},
+		{
+			"army": 2,
+			"player": 0,
+			"to": {
+				"w": 0,
+				"x": 9,
+				"y": 12
+			},
+			"type": "move"
+		},
+		{
+			"player": 0,
+			"type": "end_turn"
+		},
+		{
+			"army": 13,
+			"player": 1,
+			"to": {
+				"w": 0,
+				"x": 35,
+				"y": 21
+			},
+			"type": "move"
+		},
+		{
+			"player": 1,
+			"type": "end_turn"
+		},
+		{
+			"army": 2,
+			"order": 1,
+			"player": 0,
+			"target": 13,
+			"type": "set_battle_order"
+		}
+	],
+	"format": 1,
+	"setup": {
+		"random_events": true,
+		"seats": [
+			{
+				"ai": false,
+				"faction": "dawn_covenant",
+				"name": "A"
+			},
+			{
+				"ai": false,
+				"faction": "dusk_conclave",
+				"name": "B"
+			}
+		],
+		"seed": "41",
+		"world": "mortal_realm"
+	},
+	"state": {
+		"armies": [
+			{
+				"ap": 3,
+				"battle_order": 1,
+				"battle_target": 13,
+				"id": 2,
+				"items": [],
+				"leader": 3,
+				"owner": 0,
+				"pos": {
+					"w": 0,
+					"x": 9,
+					"y": 12
+				},
+				"units": [
+					{
+						"def": "dawn_herald",
+						"hp": 16,
+						"id": 3
+					},
+					{
+						"def": "dawn_spearman",
+						"hp": 9,
+						"id": 4
+					},
+					{
+						"def": "dawn_spearman",
+						"hp": 9,
+						"id": 5
+					},
+					{
+						"def": "dawn_spearman",
+						"hp": 9,
+						"id": 6
+					},
+					{
+						"def": "dawn_spearman",
+						"hp": 9,
+						"id": 7
+					},
+					{
+						"def": "dawn_spearman",
+						"hp": 9,
+						"id": 8
+					},
+					{
+						"def": "dawn_spearman",
+						"hp": 9,
+						"id": 9
+					},
+					{
+						"def": "dawn_archer",
+						"hp": 7,
+						"id": 10
+					},
+					{
+						"def": "dawn_archer",
+						"hp": 7,
+						"id": 11
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 620
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 621
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 622
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 13,
+				"items": [],
+				"leader": 14,
+				"owner": 1,
+				"pos": {
+					"w": 0,
+					"x": 35,
+					"y": 21
+				},
+				"units": [
+					{
+						"def": "dusk_seer",
+						"hp": 14,
+						"id": 14
+					},
+					{
+						"def": "dusk_shade",
+						"hp": 9,
+						"id": 15
+					},
+					{
+						"def": "dusk_shade",
+						"hp": 9,
+						"id": 16
+					},
+					{
+						"def": "dusk_shade",
+						"hp": 9,
+						"id": 17
+					},
+					{
+						"def": "dusk_shade",
+						"hp": 9,
+						"id": 18
+					},
+					{
+						"def": "dusk_shade",
+						"hp": 9,
+						"id": 19
+					},
+					{
+						"def": "dusk_shade",
+						"hp": 9,
+						"id": 20
+					},
+					{
+						"def": "dusk_slinger",
+						"hp": 7,
+						"id": 21
+					},
+					{
+						"def": "dusk_slinger",
+						"hp": 7,
+						"id": 22
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 24,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 17,
+					"y": 10
+				},
+				"units": [
+					{
+						"def": "red_dragon",
+						"hp": 110,
+						"id": 25
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 27,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 15,
+					"y": 7
+				},
+				"units": [
+					{
+						"def": "gold_dragon",
+						"hp": 110,
+						"id": 28
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 30,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 26,
+					"y": 15
+				},
+				"units": [
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 31
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 32
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 33
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 35,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 18,
+					"y": 7
+				},
+				"units": [
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 36
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 37
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 38
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 40,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 28,
+					"y": 11
+				},
+				"units": [
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 41
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 42
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 43
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 45,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 13,
+					"y": 11
+				},
+				"units": [
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 46
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 47
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 48
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 49
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 50
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 51
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 53,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 21,
+					"y": 20
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 54
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 55
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 56
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 58,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 22,
+					"y": 4
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 59
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 60
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 61
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 62
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 63
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 65,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 10,
+					"y": 24
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 66
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 67
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 68
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 70,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 32,
+					"y": 16
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 71
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 72
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 73
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 74
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 75
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 76
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 78,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 30,
+					"y": 7
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 79
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 80
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 81
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 82
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 84,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 14,
+					"y": 16
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 85
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 86
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 87
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 88
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 90,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 18,
+					"y": 2
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 91
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 92
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 93
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 95,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 8,
+					"y": 16
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 96
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 97
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 98
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 99
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 100
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 101
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 103,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 4,
+					"y": 4
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 104
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 105
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 106
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 108,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 22,
+					"y": 24
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 109
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 110
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 111
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 113,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 26,
+					"y": 23
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 114
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 115
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 116
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 117
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 118
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 119
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 121,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 13,
+					"y": 20
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 122
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 123
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 124
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 125
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 126
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 128,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 22,
+					"y": 8
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 129
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 130
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 131
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 132
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 133
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 134
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 135
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 136
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 137
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 138
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 139
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 141,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 4,
+					"y": 19
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 142
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 143
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 144
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 145
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 146
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 147
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 148
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 149
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 150
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 152,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 35,
+					"y": 25
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 153
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 154
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 155
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 156
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 157
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 158
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 159
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 160
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 162,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 18,
+					"y": 15
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 163
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 164
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 165
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 167,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 25,
+					"y": 7
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 168
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 169
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 170
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 171
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 173,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 34,
+					"y": 13
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 174
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 175
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 177,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 34,
+					"y": 19
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 178
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 179
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 181,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 24,
+					"y": 20
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 182
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 183
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 184
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 185
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 187,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 20,
+					"y": 11
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 188
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 189
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 190
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 191
+					}
+				]
+			},
+			{
+				"ap": 2,
+				"id": 193,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 6,
+					"y": 25
+				},
+				"units": [
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 194
+					},
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 195
+					},
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 196
+					},
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 197
+					},
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 198
+					},
+					{
+						"def": "brute",
+						"hp": 24,
+						"id": 199
+					},
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 623
+					}
+				]
+			},
+			{
+				"ap": 2,
+				"id": 201,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 29,
+					"y": 14
+				},
+				"units": [
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 202
+					},
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 203
+					},
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 204
+					},
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 205
+					},
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 206
+					},
+					{
+						"def": "brute",
+						"hp": 24,
+						"id": 207
+					},
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 624
+					}
+				]
+			},
+			{
+				"ap": 4,
+				"id": 209,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 34,
+					"y": 3
+				},
+				"units": [
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 210
+					},
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 211
+					},
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 212
+					},
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 213
+					},
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 625
+					}
+				]
+			},
+			{
+				"ap": 4,
+				"id": 215,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 5,
+					"y": 15
+				},
+				"units": [
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 216
+					},
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 217
+					},
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 218
+					},
+					{
+						"def": "wolf",
+						"hp": 6,
+						"id": 626
+					}
+				]
+			},
+			{
+				"ap": 2,
+				"id": 220,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 31,
+					"y": 2
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 221
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 222
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 223
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 224
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 225
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 226
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 227
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 228
+					},
+					{
+						"def": "brute",
+						"hp": 24,
+						"id": 229
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 231,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 27,
+					"y": 3
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 232
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 233
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 234
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 235
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 236
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 237
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 238
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 240,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 21,
+					"y": 14
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 241
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 242
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 243
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 244
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 245
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 246
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 247
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 249,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 0,
+					"x": 34,
+					"y": 22
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 250
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 251
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 252
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 253
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 254
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 255
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 256
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 258,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 1,
+					"x": 13,
+					"y": 7
+				},
+				"units": [
+					{
+						"def": "storm_caller",
+						"hp": 12,
+						"id": 259
+					},
+					{
+						"def": "storm_caller",
+						"hp": 12,
+						"id": 260
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 261
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 262
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 263
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 264
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 265
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 266
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 267
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 269,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 1,
+					"x": 32,
+					"y": 19
+				},
+				"units": [
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 270
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 271
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 272
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 273
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 274
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 275
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 276
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 277
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 278
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 279
+					},
+					{
+						"def": "storm_caller",
+						"hp": 12,
+						"id": 280
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 282,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 1,
+					"x": 23,
+					"y": 13
+				},
+				"units": [
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 283
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 284
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 285
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 286
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 287
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 288
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 289
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 290
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 291
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 292
+					},
+					{
+						"def": "storm_caller",
+						"hp": 12,
+						"id": 293
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 295,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 1,
+					"x": 26,
+					"y": 14
+				},
+				"units": [
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 296
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 297
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 298
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 299
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 300
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 302,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 1,
+					"x": 6,
+					"y": 4
+				},
+				"units": [
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 303
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 304
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 305
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 306
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 307
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 309,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 1,
+					"x": 36,
+					"y": 18
+				},
+				"units": [
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 310
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 311
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 312
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 313
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 314
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 315
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 317,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 1,
+					"x": 4,
+					"y": 12
+				},
+				"units": [
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 318
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 319
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 320
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 321
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 322
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 323
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 325,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 2,
+					"x": 15,
+					"y": 8
+				},
+				"units": [
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 326
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 327
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 328
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 329
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 331,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 2,
+					"x": 21,
+					"y": 15
+				},
+				"units": [
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 332
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 333
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 334
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 336,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 2,
+					"x": 10,
+					"y": 9
+				},
+				"units": [
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 337
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 338
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 339
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 340
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 342,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 2,
+					"x": 25,
+					"y": 15
+				},
+				"units": [
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 343
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 344
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 345
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 347,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 2,
+					"x": 26,
+					"y": 12
+				},
+				"units": [
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 348
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 349
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 350
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 351
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 352
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 353
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 355,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 2,
+					"x": 7,
+					"y": 9
+				},
+				"units": [
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 356
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 357
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 358
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 359
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 360
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 361
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 362
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 363
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 365,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 2,
+					"x": 14,
+					"y": 21
+				},
+				"units": [
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 366
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 367
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 368
+					},
+					{
+						"def": "bandit",
+						"hp": 8,
+						"id": 369
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 370
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 371
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 372
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 374,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 2,
+					"x": 17,
+					"y": 15
+				},
+				"units": [
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 375
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 376
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 377
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 617
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 627
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 379,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 2,
+					"x": 4,
+					"y": 9
+				},
+				"units": [
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 380
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 381
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 382
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 383
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 384
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 618
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 628
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 386,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 2,
+					"x": 10,
+					"y": 4
+				},
+				"units": [
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 387
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 388
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 389
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 390
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 391
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 619
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 629
+					}
+				]
+			},
+			{
+				"ap": 2,
+				"id": 393,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 2,
+					"x": 12,
+					"y": 15
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 394
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 395
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 396
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 397
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 398
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 399
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 400
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 401
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 402
+					},
+					{
+						"def": "brute",
+						"hp": 24,
+						"id": 403
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 405,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 2,
+					"x": 2,
+					"y": 13
+				},
+				"units": [
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 406
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 407
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 408
+					},
+					{
+						"def": "militia",
+						"hp": 7,
+						"id": 409
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 410
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 411
+					},
+					{
+						"def": "guard_archer",
+						"hp": 7,
+						"id": 412
+					}
+				]
+			},
+			{
+				"ap": 2,
+				"id": 414,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 3,
+					"x": 23,
+					"y": 16
+				},
+				"units": [
+					{
+						"def": "first_sinner",
+						"hp": 80,
+						"id": 415
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 416
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 417
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 418
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 419
+					}
+				]
+			},
+			{
+				"ap": 2,
+				"id": 421,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 3,
+					"x": 23,
+					"y": 26
+				},
+				"units": [
+					{
+						"def": "fiend",
+						"hp": 14,
+						"id": 422
+					},
+					{
+						"def": "fiend",
+						"hp": 14,
+						"id": 423
+					},
+					{
+						"def": "fiend",
+						"hp": 14,
+						"id": 424
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 425
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 426
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 427
+					}
+				]
+			},
+			{
+				"ap": 2,
+				"id": 429,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 3,
+					"x": 25,
+					"y": 30
+				},
+				"units": [
+					{
+						"def": "fiend",
+						"hp": 14,
+						"id": 430
+					},
+					{
+						"def": "fiend",
+						"hp": 14,
+						"id": 431
+					},
+					{
+						"def": "fiend",
+						"hp": 14,
+						"id": 432
+					},
+					{
+						"def": "fiend",
+						"hp": 14,
+						"id": 433
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 434
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 435
+					}
+				]
+			},
+			{
+				"ap": 2,
+				"id": 437,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 3,
+					"x": 17,
+					"y": 30
+				},
+				"units": [
+					{
+						"def": "fiend",
+						"hp": 14,
+						"id": 438
+					},
+					{
+						"def": "fiend",
+						"hp": 14,
+						"id": 439
+					},
+					{
+						"def": "fiend",
+						"hp": 14,
+						"id": 440
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 441
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 442
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 443
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 444
+					}
+				]
+			},
+			{
+				"ap": 2,
+				"id": 446,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 3,
+					"x": 12,
+					"y": 5
+				},
+				"units": [
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 447
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 448
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 449
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 450
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 451
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 452
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 453
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 454
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 455
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 456
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 630
+					}
+				]
+			},
+			{
+				"ap": 2,
+				"id": 458,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 3,
+					"x": 28,
+					"y": 12
+				},
+				"units": [
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 459
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 460
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 461
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 462
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 463
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 464
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 465
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 466
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 467
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 468
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 631
+					}
+				]
+			},
+			{
+				"ap": 2,
+				"id": 470,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 3,
+					"x": 10,
+					"y": 25
+				},
+				"units": [
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 471
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 472
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 473
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 474
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 475
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 476
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 477
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 632
+					}
+				]
+			},
+			{
+				"ap": 2,
+				"id": 479,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 3,
+					"x": 7,
+					"y": 28
+				},
+				"units": [
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 480
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 481
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 482
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 483
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 484
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 485
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 486
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 487
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 488
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 489
+					},
+					{
+						"def": "damned",
+						"hp": 8,
+						"id": 633
+					}
+				]
+			},
+			{
+				"ap": 2,
+				"id": 491,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 4,
+					"x": 8,
+					"y": 5
+				},
+				"units": [
+					{
+						"def": "throne_warden",
+						"hp": 150,
+						"id": 492
+					},
+					{
+						"def": "seraph",
+						"hp": 50,
+						"id": 493
+					},
+					{
+						"def": "seraph",
+						"hp": 50,
+						"id": 494
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 495
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 496
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 497
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 498
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 499
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 501,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 4,
+					"x": 10,
+					"y": 10
+				},
+				"units": [
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 502
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 503
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 504
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 505
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 507,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 4,
+					"x": 21,
+					"y": 15
+				},
+				"units": [
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 508
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 509
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 510
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 512,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 4,
+					"x": 8,
+					"y": 16
+				},
+				"units": [
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 513
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 514
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 515
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 517,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 5,
+					"x": 22,
+					"y": 6
+				},
+				"units": [
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 518
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 519
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 520
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 521
+					},
+					{
+						"def": "seraph",
+						"hp": 50,
+						"id": 522
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 524,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 5,
+					"x": 27,
+					"y": 6
+				},
+				"units": [
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 525
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 526
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 527
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 528
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 529
+					},
+					{
+						"def": "seraph",
+						"hp": 50,
+						"id": 530
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 532,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 5,
+					"x": 2,
+					"y": 10
+				},
+				"units": [
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 533
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 534
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 535
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 536
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 537
+					},
+					{
+						"def": "seraph",
+						"hp": 50,
+						"id": 538
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 540,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 5,
+					"x": 21,
+					"y": 12
+				},
+				"units": [
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 541
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 542
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 543
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 544
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 545
+					},
+					{
+						"def": "seraph",
+						"hp": 50,
+						"id": 546
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 548,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 5,
+					"x": 18,
+					"y": 9
+				},
+				"units": [
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 549
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 550
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 551
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 552
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 554,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 5,
+					"x": 12,
+					"y": 2
+				},
+				"units": [
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 555
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 556
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 557
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 558
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 560,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 5,
+					"x": 5,
+					"y": 4
+				},
+				"units": [
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 561
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 562
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 563
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 564
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 566,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 5,
+					"x": 10,
+					"y": 13
+				},
+				"units": [
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 567
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 568
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 569
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 572,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 1,
+					"x": 16,
+					"y": 25
+				},
+				"units": [
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 573
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 574
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 575
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 576
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 577
+					},
+					{
+						"def": "cloud_sentinel",
+						"hp": 9,
+						"id": 578
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 579
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 580
+					},
+					{
+						"def": "gale_slinger",
+						"hp": 7,
+						"id": 581
+					}
+				]
+			},
+			{
+				"ap": 2,
+				"id": 584,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 2,
+					"x": 22,
+					"y": 2
+				},
+				"units": [
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 585
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 586
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 587
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 588
+					},
+					{
+						"def": "brute",
+						"hp": 24,
+						"id": 589
+					}
+				]
+			},
+			{
+				"ap": 2,
+				"id": 592,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 2,
+					"x": 23,
+					"y": 11
+				},
+				"units": [
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 593
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 594
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 595
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 596
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 597
+					},
+					{
+						"def": "brute",
+						"hp": 24,
+						"id": 598
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 601,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 2,
+					"x": 8,
+					"y": 13
+				},
+				"units": [
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 602
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 603
+					},
+					{
+						"def": "cave_crawler",
+						"hp": 9,
+						"id": 604
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 607,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 5,
+					"x": 25,
+					"y": 3
+				},
+				"units": [
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 608
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 609
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 610
+					}
+				]
+			},
+			{
+				"ap": 3,
+				"id": 613,
+				"items": [],
+				"leader": 0,
+				"owner": -1,
+				"pos": {
+					"w": 5,
+					"x": 17,
+					"y": 12
+				},
+				"units": [
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 614
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 615
+					},
+					{
+						"def": "angel",
+						"hp": 18,
+						"id": 616
+					}
+				]
+			}
+		],
+		"chaos": 3,
+		"cheats": 0,
+		"current_player": 0,
+		"format": 2,
+		"next_id": 634,
+		"players": [
+			{
+				"ai": false,
+				"eliminated": false,
+				"faction": "dawn_covenant",
+				"goal_months": {},
+				"id": 0,
+				"name": "A",
+				"offers": [
+					"captain"
+				],
+				"resources": {
+					"divinity": 0,
+					"gold": 116,
+					"iron": 16,
+					"radiance": 32
+				},
+				"rituals_done": [],
+				"secrets": []
+			},
+			{
+				"ai": false,
+				"eliminated": false,
+				"faction": "dusk_conclave",
+				"goal_months": {},
+				"id": 1,
+				"name": "B",
+				"offers": [
+					"shade_host"
+				],
+				"resources": {
+					"divinity": 0,
+					"gold": 136,
+					"iron": 6,
+					"umbra": 32
+				},
+				"rituals_done": [],
+				"secrets": []
+			}
+		],
+		"random_events": true,
+		"rng": {
+			"seed": "41",
+			"state": "-4785925169330036193"
+		},
+		"sites": [
+			{
+				"def": "citadel",
+				"id": 1,
+				"lair_age": 0,
+				"owner": 0,
+				"pos": {
+					"w": 0,
+					"x": 7,
+					"y": 6
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "citadel",
+				"id": 12,
+				"lair_age": 0,
+				"owner": 1,
+				"pos": {
+					"w": 0,
+					"x": 37,
+					"y": 21
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "dragon_roost",
+				"id": 23,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 17,
+					"y": 10
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "golden_roost",
+				"id": 26,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 15,
+					"y": 7
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "mine",
+				"id": 29,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 26,
+					"y": 15
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "mine",
+				"id": 34,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 18,
+					"y": 7
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "mine",
+				"id": 39,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 28,
+					"y": 11
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "mine",
+				"id": 44,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 13,
+					"y": 11
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "village",
+				"id": 52,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 21,
+					"y": 20
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "village",
+				"id": 57,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 22,
+					"y": 4
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "village",
+				"id": 64,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 10,
+					"y": 24
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "village",
+				"id": 69,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 32,
+					"y": 16
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "village",
+				"id": 77,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 30,
+					"y": 7
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "village",
+				"id": 83,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 14,
+					"y": 16
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "village",
+				"id": 89,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 18,
+					"y": 2
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "village",
+				"id": 94,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 8,
+					"y": 16
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "village",
+				"id": 102,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 4,
+					"y": 4
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "village",
+				"id": 107,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 22,
+					"y": 24
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "village",
+				"id": 112,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 26,
+					"y": 23
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "village",
+				"id": 120,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 13,
+					"y": 20
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "town",
+				"id": 127,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 22,
+					"y": 8
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "town",
+				"id": 140,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 4,
+					"y": 19
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "town",
+				"id": 151,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 35,
+					"y": 25
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "hamlet",
+				"id": 161,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 18,
+					"y": 15
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "hamlet",
+				"id": 166,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 25,
+					"y": 7
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "hamlet",
+				"id": 172,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 34,
+					"y": 13
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "farm",
+				"id": 176,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 34,
+					"y": 19
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "farm",
+				"id": 180,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 24,
+					"y": 20
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "farm",
+				"id": 186,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 20,
+					"y": 11
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "lair",
+				"id": 192,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 6,
+					"y": 25
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "lair",
+				"id": 200,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 29,
+					"y": 14
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "lair",
+				"id": 208,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 34,
+					"y": 3
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "lair",
+				"id": 214,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 5,
+					"y": 15
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "shrine",
+				"id": 219,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 31,
+					"y": 2
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "shrine",
+				"id": 230,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 27,
+					"y": 3
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "shrine",
+				"id": 239,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 21,
+					"y": 14
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "shrine",
+				"id": 248,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 34,
+					"y": 22
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "temple_of_winds",
+				"id": 257,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 1,
+					"x": 13,
+					"y": 7
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "cloud_hall",
+				"id": 268,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 1,
+					"x": 32,
+					"y": 19
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "cloud_hall",
+				"id": 281,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 1,
+					"x": 23,
+					"y": 13
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "cloud_hamlet",
+				"id": 294,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 1,
+					"x": 26,
+					"y": 14
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "cloud_hamlet",
+				"id": 301,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 1,
+					"x": 6,
+					"y": 4
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "cloud_hamlet",
+				"id": 308,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 1,
+					"x": 36,
+					"y": 18
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "cloud_hamlet",
+				"id": 316,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 1,
+					"x": 4,
+					"y": 12
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "mine",
+				"id": 324,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 2,
+					"x": 15,
+					"y": 8
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "mine",
+				"id": 330,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 2,
+					"x": 21,
+					"y": 15
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "mine",
+				"id": 335,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 2,
+					"x": 10,
+					"y": 9
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "mine",
+				"id": 341,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 2,
+					"x": 25,
+					"y": 15
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "deep_hall",
+				"id": 346,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 2,
+					"x": 26,
+					"y": 12
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "deep_hall",
+				"id": 354,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 2,
+					"x": 7,
+					"y": 9
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "deep_hall",
+				"id": 364,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 2,
+					"x": 14,
+					"y": 21
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "crawler_nest",
+				"id": 373,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 2,
+					"x": 17,
+					"y": 15
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "crawler_nest",
+				"id": 378,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 2,
+					"x": 4,
+					"y": 9
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "crawler_nest",
+				"id": 385,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 2,
+					"x": 10,
+					"y": 4
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "shrine",
+				"id": 392,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 2,
+					"x": 12,
+					"y": 15
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "shrine",
+				"id": 404,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 2,
+					"x": 2,
+					"y": 13
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "sinners_pit",
+				"id": 413,
+				"lair_age": 3,
+				"owner": -2,
+				"pos": {
+					"w": 3,
+					"x": 23,
+					"y": 16
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "brimstone_mine",
+				"id": 420,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 3,
+					"x": 23,
+					"y": 26
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "brimstone_mine",
+				"id": 428,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 3,
+					"x": 25,
+					"y": 30
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "brimstone_mine",
+				"id": 436,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 3,
+					"x": 17,
+					"y": 30
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "soul_pit",
+				"id": 445,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 3,
+					"x": 12,
+					"y": 5
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "soul_pit",
+				"id": 457,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 3,
+					"x": 28,
+					"y": 12
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "soul_pit",
+				"id": 469,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 3,
+					"x": 10,
+					"y": 25
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "soul_pit",
+				"id": 478,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 3,
+					"x": 7,
+					"y": 28
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "heavenly_throne",
+				"id": 490,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 4,
+					"x": 8,
+					"y": 5
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "celestial_garden",
+				"id": 500,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 4,
+					"x": 10,
+					"y": 10
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "celestial_garden",
+				"id": 506,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 4,
+					"x": 21,
+					"y": 15
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "celestial_garden",
+				"id": 511,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 4,
+					"x": 8,
+					"y": 16
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "heavenly_gate",
+				"id": 516,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 5,
+					"x": 22,
+					"y": 6
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "heavenly_gate",
+				"id": 523,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 5,
+					"x": 27,
+					"y": 6
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "heavenly_gate",
+				"id": 531,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 5,
+					"x": 2,
+					"y": 10
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "heavenly_gate",
+				"id": 539,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 5,
+					"x": 21,
+					"y": 12
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "angel_choir",
+				"id": 547,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 5,
+					"x": 18,
+					"y": 9
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "angel_choir",
+				"id": 553,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 5,
+					"x": 12,
+					"y": 2
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "angel_choir",
+				"id": 559,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 5,
+					"x": 5,
+					"y": 4
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "angel_choir",
+				"id": 565,
+				"lair_age": 0,
+				"owner": -2,
+				"pos": {
+					"w": 5,
+					"x": 10,
+					"y": 13
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "skyreach_peak",
+				"id": 570,
+				"lair_age": 0,
+				"link": {
+					"w": 1,
+					"x": 16,
+					"y": 25
+				},
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 16,
+					"y": 25
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "skyreach_peak",
+				"id": 571,
+				"lair_age": 0,
+				"link": {
+					"w": 0,
+					"x": 16,
+					"y": 25
+				},
+				"owner": -2,
+				"pos": {
+					"w": 1,
+					"x": 16,
+					"y": 25
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "gate",
+				"id": 582,
+				"lair_age": 0,
+				"link": {
+					"w": 2,
+					"x": 22,
+					"y": 2
+				},
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 29,
+					"y": 17
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "gate",
+				"id": 583,
+				"lair_age": 0,
+				"link": {
+					"w": 0,
+					"x": 29,
+					"y": 17
+				},
+				"owner": -2,
+				"pos": {
+					"w": 2,
+					"x": 22,
+					"y": 2
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "gate",
+				"id": 590,
+				"lair_age": 0,
+				"link": {
+					"w": 2,
+					"x": 23,
+					"y": 11
+				},
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 11,
+					"y": 16
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "gate",
+				"id": 591,
+				"lair_age": 0,
+				"link": {
+					"w": 0,
+					"x": 11,
+					"y": 16
+				},
+				"owner": -2,
+				"pos": {
+					"w": 2,
+					"x": 23,
+					"y": 11
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "gate",
+				"id": 599,
+				"lair_age": 0,
+				"link": {
+					"w": 2,
+					"x": 8,
+					"y": 13
+				},
+				"owner": -2,
+				"pos": {
+					"w": 0,
+					"x": 33,
+					"y": 6
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "gate",
+				"id": 600,
+				"lair_age": 0,
+				"link": {
+					"w": 0,
+					"x": 33,
+					"y": 6
+				},
+				"owner": -2,
+				"pos": {
+					"w": 2,
+					"x": 8,
+					"y": 13
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "celestial_stair",
+				"id": 605,
+				"lair_age": 0,
+				"link": {
+					"w": 5,
+					"x": 25,
+					"y": 3
+				},
+				"owner": -2,
+				"pos": {
+					"w": 4,
+					"x": 15,
+					"y": 15
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "celestial_stair",
+				"id": 606,
+				"lair_age": 0,
+				"link": {
+					"w": 4,
+					"x": 15,
+					"y": 15
+				},
+				"owner": -2,
+				"pos": {
+					"w": 5,
+					"x": 25,
+					"y": 3
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "celestial_stair",
+				"id": 611,
+				"lair_age": 0,
+				"link": {
+					"w": 5,
+					"x": 17,
+					"y": 12
+				},
+				"owner": -2,
+				"pos": {
+					"w": 4,
+					"x": 11,
+					"y": 7
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			},
+			{
+				"def": "celestial_stair",
+				"id": 612,
+				"lair_age": 0,
+				"link": {
+					"w": 4,
+					"x": 11,
+					"y": 7
+				},
+				"owner": -2,
+				"pos": {
+					"w": 5,
+					"x": 17,
+					"y": 12
+				},
+				"recruited": -1,
+				"recruited_count": 0
+			}
+		],
+		"turn": 3,
+		"uniques_found": [],
+		"victory": "",
+		"winner": -1,
+		"worlds": [
+			{
+				"def": "mortal_realm",
+				"height": 28,
+				"palette": [
+					"deep_sea",
+					"sea",
+					"forest",
+					"swamp",
+					"plains",
+					"hills",
+					"desert",
+					"stone",
+					"mountains"
+				],
+				"tiles": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEBAQAAAAAAAAAAAAAAAQEBAQEBAQEBAAAAAAAAAAEBAQEBAQAAAAECAgIBAgMCAQAAAQEBAQICAgQCAgICAQIBAQEEAgMDAwMDAgAAAAAAAQICAgICAgIBAQECAgMCAgICBAIDAwMCAgQEAgIDAwMDAwEAAAAAAAECAgIEAgMCAgICAwIDAwIFBQIEAgMDAgQEBAIDAgIDAgEBAAAAAAEBAQICBAICAwMCAgICAgICBQUFBAIDAwIEBgUEAgICAgEAAAAAAAABAQEBBAQEAgMDAgIEAgICAgUCBAQEAgMCAgQFBAICAwMBAAAAAAAAAQEBAQQEBQUCAgIFBQUFAgUHBQIEBAICAgQEBAICAgIDAQAAAAAAAAABAQEEBAQCAgICBQUFBQUFBwUCBAQEBAICBAICAgICAgEAAAAAAAAAAAEBBAQEAgICBQUFBQUFBwUFAgQEBAQEAgICAgICAgIBAQEAAAAAAAABAgQEBAQCAgMFBAUCBQUFBQIEBAQCAgICAgICAQEBAQEBAAAAAAABAQICBAQEBAICBQUFBQUFBQQEAgIBAgICBQICAgEBAgQEAQAAAAABAQICAgUGBAICAgQFBQcHBwUFBQICAQIEBAQCAgICAQQEBAEAAAAAAQECAgUHBQQCAgIEBAUFBwcHBQUCAgICBAQEAgICAgIEBgYBAAAAAAEDAgICBQQEBAQEBAQCAwUHCAUCAgIDAgUFAgICAgIBBAYBAQAAAAABAgICAgQEBAIEBAQEAgICBQcFBAIDBQUFAgICAgIDAQQEAQEAAAAAAQEEAgICAgIEBAYGBAQCAgIFBQICAgIFAgICAgICAgIBAQEBAAAAAAEBBAQCAgIEBAQEBAICAgUFAwMCAgICAgICAgICAgIEAQEBAAAAAAABAQQCAgICAgEBAQECAwMDAwICAgICAgICAgICAgICAgEBAQAAAAAAAAEEAQECAgIBAQICAgMDAgICAgICAgICAgQEAgICAgIEBgEBAAAAAAABAQEBAQICAQMCAgMDAgIEBAICAgIEBAQEAQEBAQECAgQEAQAAAAAAAAAAAQIEBAICAgICAwICBAQCAgICAgIEBAEBAQEBAgICBAQAAAAAAQEBAQEEBAQEBAUCBQUCBAICAgQCAgICAgQGAQEAAQICAgQBAAAAAAEBAQECBAYEBAQFBAQEBAEBAQICAgIDAwIEBAEAAAICAgICAQEAAAABAQMBAgQEBAIEBgQGBAIBAQEBAgICAgICBAQBAQEBAgICAgEBAAAAAQEBAQMCBAQCAgICBAQIAQEBAQEBAgIEBAQBAQEBAQEBBAEBAAAAAAEBAQEBAQEBAQEBAQEBAQEAAAAAAAEBAQEBAAAAAAAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+				"width": 40
+			},
+			{
+				"def": "cloud_realm",
+				"drifts": [
+					{
+						"cells": [
+							35,
+							14,
+							35,
+							15,
+							34,
+							14,
+							33,
+							14,
+							34,
+							15
+						],
+						"heading": [
+							0,
+							1
+						]
+					},
+					{
+						"cells": [
+							37,
+							19,
+							38,
+							19,
+							38,
+							18,
+							38,
+							20,
+							37,
+							20
+						],
+						"heading": [
+							-1,
+							-1
+						]
+					},
+					{
+						"cells": [
+							36,
+							15,
+							35,
+							15,
+							37,
+							15,
+							34,
+							15,
+							35,
+							14
+						],
+						"heading": [
+							-1,
+							0
+						]
+					},
+					{
+						"cells": [
+							36,
+							24,
+							37,
+							24,
+							38,
+							24,
+							35,
+							24
+						],
+						"heading": [
+							-1,
+							1
+						]
+					},
+					{
+						"cells": [
+							8,
+							15,
+							9,
+							15,
+							9,
+							16,
+							10,
+							16,
+							11,
+							16,
+							11,
+							15,
+							10,
+							15
+						],
+						"heading": [
+							0,
+							1
+						]
+					},
+					{
+						"cells": [
+							26,
+							23,
+							25,
+							23,
+							25,
+							24,
+							25,
+							25,
+							25,
+							26,
+							25,
+							22,
+							24,
+							26
+						],
+						"heading": [
+							0,
+							1
+						]
+					},
+					{
+						"cells": [
+							23,
+							2,
+							22,
+							2,
+							24,
+							2,
+							25,
+							2
+						],
+						"heading": [
+							1,
+							0
+						]
+					},
+					{
+						"cells": [
+							37,
+							7,
+							36,
+							7,
+							35,
+							7,
+							37,
+							8
+						],
+						"heading": [
+							-1,
+							1
+						]
+					},
+					{
+						"cells": [
+							21,
+							23,
+							21,
+							24,
+							21,
+							25,
+							20,
+							25,
+							20,
+							23,
+							20,
+							26
+						],
+						"heading": [
+							-1,
+							1
+						]
+					},
+					{
+						"cells": [
+							10,
+							3,
+							10,
+							2,
+							11,
+							2,
+							9,
+							3,
+							11,
+							1,
+							9,
+							2,
+							11,
+							3,
+							10,
+							1
+						],
+						"heading": [
+							-1,
+							-1
+						]
+					},
+					{
+						"cells": [
+							33,
+							2,
+							32,
+							2,
+							34,
+							2,
+							33,
+							3,
+							31,
+							2,
+							33,
+							4,
+							33,
+							1,
+							35,
+							2
+						],
+						"heading": [
+							-1,
+							-1
+						]
+					},
+					{
+						"cells": [
+							4,
+							8,
+							4,
+							7,
+							5,
+							7,
+							4,
+							6,
+							3,
+							7,
+							5,
+							8,
+							6,
+							7,
+							5,
+							9
+						],
+						"heading": [
+							-1,
+							1
+						]
+					},
+					{
+						"cells": [
+							22,
+							22,
+							21,
+							22,
+							23,
+							22,
+							22,
+							21
+						],
+						"heading": [
+							1,
+							-1
+						]
+					},
+					{
+						"cells": [
+							33,
+							3,
+							32,
+							3,
+							33,
+							4,
+							32,
+							4,
+							32,
+							2,
+							33,
+							2,
+							31,
+							2,
+							34,
+							2
+						],
+						"heading": [
+							1,
+							1
+						]
+					},
+					{
+						"cells": [
+							2,
+							22,
+							3,
+							22,
+							4,
+							22,
+							1,
+							22
+						],
+						"heading": [
+							1,
+							1
+						]
+					},
+					{
+						"cells": [
+							34,
+							12,
+							33,
+							12,
+							32,
+							12,
+							34,
+							13,
+							32,
+							11,
+							34,
+							11,
+							33,
+							11
+						],
+						"heading": [
+							-1,
+							-1
+						]
+					},
+					{
+						"cells": [
+							15,
+							19,
+							16,
+							19,
+							17,
+							19,
+							17,
+							18,
+							16,
+							18,
+							15,
+							18,
+							17,
+							17
+						],
+						"heading": [
+							1,
+							1
+						]
+					},
+					{
+						"cells": [
+							24,
+							15,
+							24,
+							16,
+							24,
+							17,
+							25,
+							15,
+							24,
+							18,
+							23,
+							18
+						],
+						"heading": [
+							-1,
+							-1
+						]
+					},
+					{
+						"cells": [
+							13,
+							23,
+							13,
+							22,
+							14,
+							22,
+							14,
+							23
+						],
+						"heading": [
+							1,
+							-1
+						]
+					},
+					{
+						"cells": [
+							29,
+							10,
+							29,
+							11,
+							29,
+							9,
+							30,
+							10,
+							28,
+							10
+						],
+						"heading": [
+							0,
+							1
+						]
+					}
+				],
+				"height": 28,
+				"palette": [
+					"open_air",
+					"cloudbank",
+					"drifting_cloud"
+				],
+				"tiles": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAACAgIAAAAAAAAAAAAAAgICAgAAAAAAAgICAgIAAAAAAAAAAAAAAAAAAgICAAAAAAAAAAAAAAAAAAAAAAAAAAACAgAAAAAAAAAAAAAAAAEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgIAAAAAAAAAAAAAAQEBAQAAAQABAAEAAAAAAAABAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQEAAAEBAQEBAAAAAAAAAQEBAQEAAAAAAAAAAAAAAAAAAAAAAAICAgEBAAAAAAEBAQAAAAAAAQEAAAAAAAAAAAAAAAAAAgICAAAAAAAAAgIAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAACAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEAAAAAAAIAAAICAgAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAEBAQAAAAAAAAACAgIAAAAAAAAAAAABAQAAAAAAAAAAAAAAAAAAAAABAQEBAAAAAAAAAAACAAAAAAAAAAABAQEAAAAAAAAAAAAAAAAAAAAAAAABAQEAAAAAAAACAgIAAAAAAAAAAQEBAAACAgICAAAAAAAAAAAAAAAAAgIBAAAAAAAAAAICAgIAAAAAAAEBAAAAAAICAgAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAACAAAAAAAAAAABAQABAAAAAAAAAAAAAAAAAAAAAAAAAgICAAAAAAACAgAAAAAAAAAAAQEAAQACAAAAAAAAAAAAAAAAAAAAAAICAgAAAAAAAAAAAAAAAAAAAQEBAQECAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAACAgECAAAAAAAAAAACAgAAAAAAAAICAgACAAAAAAAAAAAAAAAAAAAAAQEBAQAAAAAAAAAAAgEBAQAAAAICAAAAAgIAAAAAAAAAAAAAAAAAAAEBAQEAAAAAAAAAAAABAQEBAAAAAgAAAAIAAAAAAAAAAAACAgICAAABAQEBAAAAAAAAAAAAAQEBAQEAAgIAAAACAAAAAAAAAAAAAAAAAAAAAQEAAAAAAAAAAAAAAAEBAQEBAAIAAAACAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+				"width": 40
+			},
+			{
+				"def": "underworld",
+				"height": 24,
+				"palette": [
+					"deep_rock",
+					"cavern",
+					"fungal_grove",
+					"crags"
+				],
+				"tiles": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgIBAQECAgIBAQEBAAAAAAICAgAAAAAAAAAAAAAAAAACAgIBAgICAgICAQEBAQECAgEAAAAAAAAAAAACAQEAAgICAgICAgICAQEBAQEBAgIBAQAAAAAAAAAAAQECAgICAAACAgICAwIDAQEBAQECAgIBAQAAAAAAAQEBAQIBAgIAAAECAQMCAgIBAQEBAQICAgIBAAAAAAEBAQEBAQEBAgICAQEDAwEBAQEBAQEBAgICAQEAAAAAAQECAQEBAQEBAQEBAQMBAQEBAQEBAQEBAQIBAQAAAAABAQIBAQEAAAEBAwMDAQEBAQEBAQEBAQICAgEBAAAAAAABAgIAAAAAAQIDAgICAgEBAQEBAQICAgICAQEAAAAAAQICAAAAAAABAwMDAgICAAAAAQEDAgICAQICAQAAAAACAgAAAAEBAQEDAwMCAgICAAEBAQICAQEBAAAAAAAAAAECAQAAAQEAAQEDAwICAgIBAQEBAgICAQEAAAAAAAAAAAIBAAEBAgEBAQMBAQEDAQEBAwECAgEBAQAAAAAAAAAAAgAAAAACAQEBAQEDAQICAgEBAQECAQEBAQAAAAAAAAICAgAAAAIBAQEDAwEBAQICAAEBAgICAQEBAgAAAAAAAgEBAQEBAgEBAgMDAQEBAAACAQECAgEBAQICAgAAAAABAQEBAQIBAQEBAgEBAAEAAAICAgIAAQEBAgIAAAAAAAEBAQECAgEBAQICAgEBAgAAAQICAAEBAQICAgAAAAAAAAABAQICAgIBAgAAAQICAgABAQAAAgICAgICAAAAAAAAAAAAAgAAAAIBAAABAQEBAQEBAQACAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+				"width": 32
+			},
+			{
+				"def": "hell",
+				"height": 40,
+				"palette": [
+					"lava",
+					"hell_core",
+					"radiant_ground",
+					"arcane_ground",
+					"hell_ice",
+					"hell_mountains",
+					"red_stone",
+					"obsidian"
+				],
+				"tiles": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwAHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwICAgIABgYGBgAAAAAAAAAAAAAAAAAAAAADAwMDAwMAAAcHBwcHAgICAgICBgYGBgYGBgAAAAAAAAAAAAAAAAADAwMDAwMDAwAABwcHBwICAgICAgYGBgYGBgYGBgYAAAAAAAAAAAAAAwMDAwMDAwMAAAcHBwICAgICAgICBgYGBgYGBgYGAAAAAAAAAAAAAAMDAwMDAwMDAAAHBwcCAgICAgICAgYGBgYGAAAGBgYGBgYGBgYGBgYGAwMDAwMDAwAABwcAAgICAgICAgYGBgYGBgYABgYGBgYGBgYGBgYGBgMDAwMDAwMAAAcHAAACAgICAgIGBgYGBgYGBgAAAAAAAAYGBgAAAAADAwMDAwMDAAAHBwAAAAAABgYGAAYGBgYGBgYGAAAAAAAAAAAAAAAABgMDAwMDBgAABwcAAAAAAAYGBgAABgYGBgYGBgEBAQAAAAAAAAAGBgYGAwMDBgYABwcHAAAAAAAGBgYGAAAGBgAAAQEBAQEBAQEBAAAGBgYGBgYGBgYGAAcHBwAAAAYGBgYGBgAAAAABAQEBAQEBAQEBAQEABgYGBgYGBgYGBgAHBwcHAAAGBgYGBgYAAAAAAQEBAQEBAQEBAQEBBgYGBgYGBgYGBgYABwcHBwAABgYGBgYGAAAAAAABAQEBAQEBAQEBAQEGBgYGBgYGBgYGAAcHBwcAAAYGBgYGBgAAAAAAAQEBAQEBAQEBAQEBAQAGBgYGBgYGBgAHBwcHBwAGBgYGBgYAAAAAAAEBAQEBAQEBAQEBAQEABgYGBgYGBgYABwcHBwcAAAAGBgYGAAAAAAABAQEBAQEBAQEBAQEABgYGBgYGBgYGAAcHBwcHAAAAAAYGBgYAAAAAAQEBAQEBAQEBAQEBBgYGBgYGBgYGBgAHBwcHBwAAAAAGBgYGAAAAAAEBAQEBAQEBAQEBAQYGBgYGBgYGBgYABwcHBwAAAAAABgYGBgAAAAABAQEBAQEBAQEBAQYGBgYGBgYGBgYGAAcHBwcAAAAAAAAGBgYAAAAAAQEBAQEBAQEBAQEGBgYAAAYGBgYGBgAHBwcHAAAAAAAABgYGAAAAAAAAAAEBAQEBAQEGBgYGBgYGBgYGBgAABwcHBwAAAAAABgYGBgAAAAAAAAAAAAAAAQYGBgYGBgYGBgYGBgYAAAcHBwcAAAAAAAYGBgYAAAAAAAAAAAAFAAAGBgYGAAYGBgYGBgYGAAAHBwcHAAAAAAAGBgYGAAAAAAAAAAAFBQUGBgYFBgYGBgYGAAAAAAAABwcHBwAAAAAABgYGAAAAAAAAAAAFBQUFBgYGBQYGAAYGBgAAAAAAAAcHBwcAAAAAAAYGBgAAAAAAAAAABQUFBQUGBgUGBQUGBgYAAAAAAAAHBwcHAAAAAAAGBgYAAAAAAAAFBQUFBQUFBgYFBgYGBgYGAAAAAAAABwcHBwAAAAAABgYGBgAAAAAABQYFBQUFBQYGBgYGBgUFBgAAAAAAAAcHBwcAAAAAAAYGBgYGAAAAAAYGBgUFBQUGBgYGBgUFBQUAAAAAAAAABwcHAAAAAAAGBgYGBgYGBgYGBQYGBgYGBgYFBQUFBQUFAAAAAAAAAAcHBwAAAAAEBAQEBAYGBAQEBgYGBgYGBgYGBQUFBQUFBQAAAAAAAAAHBwcHBAQEBAQEBAQEBAQEBAQEBgYGBgYFBQUFBQUFBQUFAAAAAAAABwcHBwQEBAQEBAQEBAQEBAQEBAYGBQUFBQUFBQUFBQUFAAAAAAAAAAcHBwcEBAQEBAQEBAQEBAQEBAQEBQUFBQUFBQUFBQUFBQAAAAAAAAAHBwcEBAQEBAQEBAQEBAQEBAQEBgAABQUFBQUFAAAFBQAAAAAAAAAABwcHAAAEAAAEBAQEBAQEBAYAAAAAAAAABQUFAAAAAAAAAAAAAAAABwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHAAAABwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw==",
+				"width": 40
+			},
+			{
+				"def": "heavenly_origin",
+				"height": 18,
+				"palette": [
+					"sky",
+					"cloudfield",
+					"golden_meadow"
+				],
+				"tiles": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQAAAAAAAAAAAAAAAQEBAAAAAAAAAAABAQEBAQEBAQEAAAEBAQEBAQAAAAAAAAABAQIBAQEBAQEBAQEBAQICAQEBAQAAAAEBAQEBAQEBAQICAQIBAQICAQEAAAAAAAEBAQEBAQEBAQECAgICAgEBAQEAAAAAAAABAQEBAQAAAQECAgICAgEBAQEAAAAAAAABAQEBAQEAAQECAgICAgEBAQAAAAAAAAABAQEBAQEBAQECAgICAgEBAQEAAAAAAAABAQEAAAEBAQECAgICAgEBAQEBAAAAAAABAQEBAAEBAQEBAgICAgEBAQEBAQAAAAAAAQEBAQEBAQEBAgICAQEBAQEBAQAAAAABAQEBAQEBAQECAgICAQEBAQEBAQAAAAEBAQEBAQEBAgICAgIBAQEBAQEBAQAAAAABAQEBAgICAgICAgIBAQEBAQEBAQAAAAABAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAAAAAAAAAABAQEBAQEAAAABAQEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+				"width": 24
+			},
+			{
+				"def": "ascended_realm",
+				"height": 22,
+				"palette": [
+					"sky",
+					"cloudfield",
+					"golden_meadow"
+				],
+				"tiles": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQEBAAAAAAAAAAAAAAAAAAAAAAAAAQEAAQEBAQEBAQEBAQEBAQEBAQEBAQEAAAAAAAAAAQEBAQEBAQEBAQEBAQEBAgIBAQEBAQEBAAAAAAAAAQEBAQAAAQEBAQEBAQEBAgEBAgEBAQEBAQAAAAABAQEBAQEAAQEBAAABAQEBAQEBAgIBAQEBAQAAAAABAQEBAQEBAQEBAQABAAABAQEBAQEBAQEBAQAAAAABAQEBAQEBAQEBAQEBAAABAQEBAQEBAQEAAAAAAAABAQEBAQEBAQEBAQEAAAEBAQECAQEBAQEAAAAAAAABAQEBAQEBAQEBAQEBAQEBAQECAQEBAAEBAQAAAAABAQEBAQEBAQEBAQEBAQEBAQECAgIBAQEBAQAAAAABAQEBAQEBAQEBAQEBAQEBAQEBAgICAQEBAQAAAAABAQEBAQEBAQEBAQEBAQEBAQEBAgICAQEBAQAAAAAAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAAAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAABAQEBAQICAQEBAQEBAQEBAQEAAAEBAQEBAAAAAAABAQEBAgIBAQEBAQEBAQEBAQEBAAEBAQEAAAAAAAAAAQEBAQEBAQEBAQABAQEBAQEBAAAAAQEAAAAAAAABAQEBAQEBAQEBAAAAAAEBAQAAAAAAAAAAAAAAAAABAQEBAQEBAQAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+				"width": 30
+			}
+		]
+	}
+}

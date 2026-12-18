@@ -6,7 +6,8 @@ extends RefCounted
 ## [method to_dict]; loading is [method from_dict]; [method checksum] tells whether two states are identical.
 ## Must never: contain rules (those live in core/rules and core/commands) or anything visual.
 
-## Bump when the saved layout changes in a way old saves cannot be read.
+## Marks a dict as a game state. Changes to the saved layout no longer change it: they are steps in
+## [SaveUpgrades], so older saves are brought up to date instead of refused.
 const FORMAT: int = 2
 ## Owner id of independent (neutral) armies.
 const NEUTRAL: int = -1

@@ -207,9 +207,6 @@ func test_set_battle_order_command() -> void:
 	assert_eq([army.battle_order, army.battle_focus], [ArmyState.ORDER_HIT_AND_RUN, UnitDef.BACK])
 	var saved: ArmyState = ArmyState.from_dict(army.to_dict())
 	assert_eq([saved.battle_order, saved.battle_focus], [ArmyState.ORDER_HIT_AND_RUN, UnitDef.BACK], "saved")
-	var old: Dictionary = army.to_dict()
-	old["battle_order"] = 1
-	assert_eq(ArmyState.from_dict(old).battle_order, ArmyState.ORDER_HOLD, "an older save's hold")
 	var copy: Command = CommandCodec.from_dict(SetBattleOrderCommand.create(0, army.id, ArmyState.ORDER_HOLD, "").to_dict())
 	assert_true(copy is SetBattleOrderCommand)
 	foe.attack_target = army.pos.duplicate_pos()

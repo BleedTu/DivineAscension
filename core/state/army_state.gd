@@ -135,10 +135,8 @@ static func from_dict(data: Dictionary) -> ArmyState:
 	army.band_order = DictRead.get_int(data, "band_order", -1)
 	army.band_line = clampi(DictRead.get_int(data, "band_line", 0), 0, 1)
 	army.merged = DictRead.get_bool(data, "merged", false)
-	# Saves from before the orders were named kept 1 for hold, which attackers no longer have.
-	var order: Variant = data["battle_order"] if data.has("battle_order") else ORDER_AUTO
-	var named: String = order if order is String else (ORDER_HOLD if order is float or order is int else ORDER_AUTO)
-	army.battle_order = named if ORDERS.has(named) else ORDER_AUTO
+	var order: String = DictRead.get_string(data, "battle_order", ORDER_AUTO)
+	army.battle_order = order if ORDERS.has(order) else ORDER_AUTO
 	var focus: String = DictRead.get_string(data, "battle_focus")
 	army.battle_focus = focus if FOCUSES.has(focus) else ""
 	return army
