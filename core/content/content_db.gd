@@ -13,6 +13,9 @@ class Month:
 	var name: String = ""
 	var season: String = ""
 
+## The command rank of every faction's hero ([member FactionDef.commander]).
+const HERO_COMMAND_RANK: int = 10
+
 const DEFAULT_DIR: String = "res://data"
 
 ## Problems found while loading; empty when the content is usable.
@@ -82,8 +85,14 @@ var field_margin: int = 8
 var middle_gap: int = 14
 ## How much less often ranged attacks hit a unit in cover.
 var cover_penalty: float = 0.2
-## Share of a side lost before its units start to flee.
+## Share of an army lost before its units start to flee, without commanders ([method Battle.break_point]).
 var rout_losses: float = 0.5
+## How much later an army breaks for each command rank of its highest-ranked commander still fighting, and for
+## each rank of the highest-ranked commander of its side's other armies (shares of the army).
+var morale_rank_step: float = 0.02
+var morale_support_step: float = 0.01
+## How much sooner an army breaks once every commander it had has fallen or fled.
+var morale_leader_lost: float = 0.15
 ## Hit points units regain each month, as a percentage of their maximum.
 var heal_percent: int = 10
 var calendar: Array[Month] = []
@@ -189,6 +198,11 @@ static func load_from_dir(dir: String = DEFAULT_DIR) -> ContentDB:
 		db._add(db.battle_layouts, def.id, def, "battle layout")
 	db._read_rules(dir)
 	db._check_references()
+	# A faction's hero (its starting commander) always counts most.
+	for faction_id: String in db.faction_order:
+		var hero: UnitDef = db.get_unit(db.get_faction(faction_id).commander)
+		if hero != null:
+			hero.command_rank = HERO_COMMAND_RANK
 	return db
 
 
@@ -364,6 +378,9 @@ func _read_rules(dir: String) -> void:
 	middle_gap = clampi(DictRead.get_int(combat, "middle_gap", 14), 2, 100)
 	cover_penalty = clampf(DictRead.get_float(combat, "cover_penalty", 0.2), 0.0, 1.0)
 	rout_losses = clampf(DictRead.get_float(combat, "rout_losses", 0.5), 0.0, 1.0)
+	morale_rank_step = clampf(DictRead.get_float(combat, "morale_rank_step", 0.02), 0.0, 0.2)
+	morale_support_step = clampf(DictRead.get_float(combat, "morale_support_step", 0.01), 0.0, 0.2)
+	morale_leader_lost = clampf(DictRead.get_float(combat, "morale_leader_lost", 0.15), 0.0, 1.0)
 	explode_chance = clampf(DictRead.get_float(combat, "explode_chance", 4.0), 0.0, 100.0)
 	heal_percent = clampi(DictRead.get_int(combat, "heal_percent", 10), 0, 100)
 	var chaos: Dictionary = DictRead.get_dict(data, "chaos")

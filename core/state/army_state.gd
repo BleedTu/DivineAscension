@@ -21,6 +21,13 @@ var items: Array[ItemState] = []
 var attack_target: WorldPos = null
 ## When the attack was ordered (a [method GameState.new_id] value): earlier orders are fought first.
 var attack_order: int = 0
+## Where it stands in battle, set before the battle (by its player, see [SetFormationCommand]): its place
+## among its side's bands from the top (-1: the battle picks, the highest-ranked commander in the middle), the
+## line it stands in (0 the front line, 1 behind it), and whether it stands merged with its side's other
+## merged armies in one band instead of its own.
+var band_order: int = -1
+var band_line: int = 0
+var merged: bool = false
 
 
 ## The leading commander, or (for neutral armies) the first unit; null when empty.
@@ -82,6 +89,12 @@ func to_dict() -> Dictionary:
 	if attack_target != null:
 		data["attack"] = attack_target.to_dict()
 		data["attack_order"] = attack_order
+	if band_order >= 0:
+		data["band_order"] = band_order
+	if band_line != 0:
+		data["band_line"] = band_line
+	if merged:
+		data["merged"] = true
 	return data
 
 
@@ -99,4 +112,7 @@ static func from_dict(data: Dictionary) -> ArmyState:
 	if data.has("attack"):
 		army.attack_target = WorldPos.from_dict(DictRead.get_dict(data, "attack"))
 		army.attack_order = DictRead.get_int(data, "attack_order")
+	army.band_order = DictRead.get_int(data, "band_order", -1)
+	army.band_line = clampi(DictRead.get_int(data, "band_line", 0), 0, 1)
+	army.merged = DictRead.get_bool(data, "merged", false)
 	return army

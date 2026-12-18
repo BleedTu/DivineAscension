@@ -135,6 +135,8 @@ func _numbers(def: UnitDef, hp: int) -> GridContainer:
 		["Size", "%dx%d" % [def.size, def.size]], ["Role", _role(def)],
 		["Leadership", str(def.leadership)] if def.commander else ["Command points", str(def.command_points)],
 	]
+	if def.commander:
+		pairs.append(["Command rank", str(def.command_rank)])
 	for pair: Array in pairs:
 		var key: Label = Parchment.label(str(pair[0]), Color(0.75, 0.72, 0.64))
 		var value: Label = Parchment.label(str(pair[1]), light)

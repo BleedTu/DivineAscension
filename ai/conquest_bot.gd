@@ -36,6 +36,8 @@ const BREAK_GOAL_VALUE: float = 500.0
 const RIDE_MONTHS: int = 12
 const RIDE_MONTH_COST: float = 0.7
 const NOWHERE: Vector3i = Vector3i(-1, -1, -1)
+## The most tiles of an island a ride aims for: the ones nearest the target.
+const RIDE_ISLAND_MAX: int = 40
 ## Ritual scores: opening the way comes before anything else; healing a badly hurt army next.
 const OPEN_WAY_SCORE: float = 3000.0
 const HEAL_SCORE: float = 1000.0
@@ -452,7 +454,8 @@ static func _way_out(core: GameCore, far: Pathfinder.Reach, target: Vector3i) ->
 
 
 ## With nothing to reach on foot: a drifting cloud to board (or keep riding) whose wind carries it toward a
-## beatable site out of reach on its cloud world (or, when [param stranded], toward a way to another world), as a
+## beatable site out of reach on its cloud world, aiming for any firm ground the site stands on (or, when
+## [param stranded] and no such site is left there, toward a way to another world), as a
 ## player would; [constant NOWHERE] when none helps.
 static func _ride(core: GameCore, player_id: int, far: Pathfinder.Reach, power: float, stranded: bool) -> Vector3i:
 	var state: GameState = core.state
@@ -462,12 +465,19 @@ static func _ride(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 		var map: WorldMap = state.worlds[world]
 		if map.drifts.is_empty():
 			continue
+		# Beatable sites first; a way to another world only when none is left. Any firm ground a site stands on
+		# will do: from there the rest is walked.
 		var wanted: Array[Vector2i] = []
+		var ways: Array[Vector2i] = []
 		for site: SiteState in state.sites.values():
 			if site.pos.world != world or far.cost_to(Pathfinder.node(site.pos)) >= 0:
 				continue
-			if (site.owner != player_id and _beatable(core, player_id, site, power)) or (stranded and site.link != null):
-				wanted.append(site.pos.cell)
+			if site.owner != player_id and _beatable(core, player_id, site, power):
+				wanted.append_array(_firm_ground(core.content, map, site.pos.cell))
+			elif stranded and site.link != null:
+				ways.append_array(_firm_ground(core.content, map, site.pos.cell))
+		if wanted.is_empty():
+			wanted = ways
 		if wanted.is_empty():
 			continue
 		var def: WorldDef = core.content.get_world(map.def_id)
@@ -482,6 +492,30 @@ static func _ride(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 					best_score = score
 					best = Vector3i(cell.x, cell.y, world)
 	return best
+
+
+## The tiles of firm ground (passable, not a drifting cloud) joined to [param start] by firm ground: the island
+## it stands on, [param start] first.
+static func _firm_ground(content: ContentDB, map: WorldMap, start: Vector2i) -> Array[Vector2i]:
+	var drifting: Dictionary[Vector2i, bool] = {}
+	for cloud: WorldMap.Drift in map.drifts:
+		for cell: Vector2i in cloud.cells:
+			drifting[cell] = true
+	var found: Array[Vector2i] = [start]
+	var seen: Dictionary[Vector2i, bool] = {start: true}
+	var index: int = 0
+	while index < found.size() and found.size() < RIDE_ISLAND_MAX:
+		var at: Vector2i = found[index]
+		index += 1
+		for direction: Vector2i in Pathfinder.STRAIGHT:
+			var next: Vector2i = at + direction
+			if seen.has(next) or not map.in_bounds(next) or drifting.has(next):
+				continue
+			seen[next] = true
+			var terrain: TerrainDef = content.get_terrain(map.terrain_at(next))
+			if terrain != null and terrain.passable:
+				found.append(next)
+	return found
 
 
 ## How well riding from [param cell] with a cloud heading [param heading] serves: following its course

@@ -25,6 +25,10 @@ var commander: bool = false
 var leadership: int = 0
 ## Command points one of these takes up in an army (commanders take none).
 var command_points: int = 1
+## How much a commander's word counts in battle (0 for troops; 1 for commanders without a value): an army's
+## morale rests on its highest-ranked commander still fighting, and the side's highest-ranked other commander
+## helps every army ([method Battle.break_point]). A faction's hero always has [constant ContentDB.HERO_COMMAND_RANK].
+var command_rank: int = 0
 ## This commander can cast rituals.
 var caster: bool = false
 ## Never dies: battle damage, burning and world events leave it at 1 hit point at worst.
@@ -80,6 +84,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: 
 	def.caster = DictRead.get_bool(data, "caster", false)
 	def.leadership = DictRead.get_int(data, "leadership", DEFAULT_LEADERSHIP if def.commander else 0)
 	def.command_points = DictRead.get_int(data, "command_points", 1)
+	def.command_rank = DictRead.get_int(data, "command_rank", 1 if def.commander else 0)
 	def.immortal = DictRead.get_bool(data, "immortal", false)
 	def.debug = DictRead.get_bool(data, "debug", false)
 	def.symbol = DictRead.get_string(data, "symbol", "?")
@@ -138,9 +143,10 @@ static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: 
 		errors.append("unit '%s': hp must be at least 1" % def.id)
 	if def.move < 1:
 		errors.append("unit '%s': move must be at least 1" % def.id)
-	if def.leadership < 0 or def.command_points < 0:
-		errors.append("unit '%s': leadership and command_points cannot be negative" % def.id)
+	if def.leadership < 0 or def.command_points < 0 or def.command_rank < 0:
+		errors.append("unit '%s': leadership, command_points and command_rank cannot be negative" % def.id)
 		def.leadership = maxi(def.leadership, 0)
+		def.command_rank = maxi(def.command_rank, 0)
 		def.command_points = maxi(def.command_points, 0)
 	if def.size < 1 or def.size > MAX_SIZE:
 		errors.append("unit '%s': size must be 1, 2, 3 or 4" % def.id)
@@ -165,6 +171,7 @@ func boosted(bonus: Dictionary[String, int]) -> UnitDef:
 	copy.commander = commander
 	copy.leadership = leadership
 	copy.command_points = command_points
+	copy.command_rank = command_rank
 	copy.caster = caster
 	copy.immortal = immortal
 	copy.debug = debug
