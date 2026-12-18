@@ -6,9 +6,6 @@ extends RefCounted
 ## The presentation (game/) and the AI (ai/) talk to the game only through this class.
 ## Must never: draw, play sounds, read input or touch the scene tree. Nothing in core/ may refer to game/.
 
-## Bump when the save layout changes in a way old saves cannot be read.
-const SAVE_FORMAT: int = 1
-
 var content: ContentDB
 var setup: GameSetup
 var state: GameState
@@ -147,13 +144,25 @@ func to_save_dict() -> Dictionary:
 	var log_list: Array[Dictionary] = []
 	for command: Command in command_log:
 		log_list.append(command.to_dict())
-	return {"format": SAVE_FORMAT, "setup": setup.to_dict(), "state": state.to_dict(), "commands": log_list}
+	return {"version": SaveUpgrades.CURRENT, "setup": setup.to_dict(), "state": state.to_dict(), "commands": log_list}
 
 
-## Continues a saved game. Returns null when the save is damaged or from an incompatible version.
-static func from_save_dict(game_content: ContentDB, data: Dictionary) -> GameCore:
-	if DictRead.get_int(data, "format") != SAVE_FORMAT:
+## Why [param data] cannot be continued before even reading it ("" when it may be): a save from a newer version
+## of the game, or no save at all.
+static func save_problem(data: Dictionary) -> String:
+	if SaveUpgrades.version_of(data) > SaveUpgrades.CURRENT:
+		return "This save was made by a newer version of the game."
+	if not SaveUpgrades.can_upgrade(data):
+		return "This is not a save of this game."
+	return ""
+
+
+## Continues a saved game, bringing a save from an older version up to date first ([SaveUpgrades]). Returns
+## null when the save is damaged, from a newer version ([method save_problem]) or no save at all.
+static func from_save_dict(game_content: ContentDB, saved: Dictionary) -> GameCore:
+	if not save_problem(saved).is_empty():
 		return null
+	var data: Dictionary = SaveUpgrades.upgrade(saved)
 	var game_state: GameState = GameState.from_dict(DictRead.get_dict(data, "state"))
 	if game_state == null:
 		return null

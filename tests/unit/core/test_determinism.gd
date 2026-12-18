@@ -63,8 +63,9 @@ func test_large_seeds_survive_saving() -> void:
 func test_damaged_or_foreign_saves_are_refused() -> void:
 	var core: GameCore = _played(1)
 	var data: Dictionary = core.to_save_dict()
-	data["format"] = GameCore.SAVE_FORMAT + 1
-	assert_null(GameCore.from_save_dict(core.content, data), "newer format")
+	data["version"] = SaveUpgrades.CURRENT + 1
+	assert_null(GameCore.from_save_dict(core.content, data), "newer version")
+	assert_string_contains(GameCore.save_problem(data), "newer version")
 	var damaged: Dictionary = core.to_save_dict()
 	var state: Dictionary = damaged["state"]
 	var worlds: Array = state["worlds"]

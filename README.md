@@ -62,6 +62,7 @@ The rules that hold it together (`tests/unit/test_architecture.gd` checks the fi
 2. `core/` uses only `GameRng` for randomness, never `randi()`/`randf()`.
 3. The game state only changes through **commands** (`core/commands/`). `GameCore.submit()` checks each one and logs it if accepted.
 4. Same setup and same commands always give the same game. That is how saves, replays and future multiplayer work.
+5. **Saves survive updates** (`core/save_upgrades.gd`). Every save carries a `version`; older saves are brought up to date one version at a time when they load, and a save from a newer version of the game is refused with its own message. Changing the saved layout (a field renamed, a value written differently, a content id renamed) means raising `SaveUpgrades.CURRENT`, writing the step from the version before, and keeping an old save in `tests/saves/` with a test that it loads (`tests/unit/core/test_save_upgrades.gd`). `from_dict` code then reads only the current layout. Version 2 named the battle orders.
 
 ### One click, end to end
 

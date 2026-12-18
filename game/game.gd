@@ -97,9 +97,12 @@ func load_game(slot: String = QUICK_SLOT) -> String:
 	if not parsed is Dictionary:
 		return "The save is damaged."
 	var data: Dictionary = parsed
+	var problem: String = GameCore.save_problem(data)
+	if not problem.is_empty():
+		return problem
 	var loaded: GameCore = GameCore.from_save_dict(content, data)
 	if loaded == null:
-		return "The save is damaged or from an incompatible version."
+		return "The save is damaged."
 	core = loaded
 	game_started.emit()
 	return ""
