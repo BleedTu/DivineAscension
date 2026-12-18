@@ -139,7 +139,8 @@ func _ready() -> void:
 		var named: PackedStringArray = options["stats"].split("+")
 		var unit_def: UnitDef = Game.content.get_unit(named[0])
 		if unit_def != null:
-			_stats.show_unit(named[0], unit_def.hp, PackedStringArray(), named.slice(1))
+			var full: UnitDef = unit_def.with_traits(Game.content.traits_of(named.slice(1)), Game.content.weapons, Game.content.spells)
+			_stats.show_unit(named[0], full.hp, PackedStringArray(), named.slice(1))
 			if options.has("stats-open"):
 				_stats.open_trait(options["stats-open"])
 	if options.has("world"):

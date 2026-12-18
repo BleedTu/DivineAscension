@@ -1,8 +1,10 @@
 {
-	"_comment": "Items. A commander wears at most one item in each slot (weapon, head, body, hands, feet, misc); items an army carries that nobody wears ride in its baggage. bonus = added to the wearer's battle stats (attack, defense, strength, armor, morale, magic_resistance). army_move = extra action points a month for the whole army while worn. income = resources paid to the owner each month while worn. unique = only one can exist in a game. Items come from loot tables: rolled when a site with loot is first taken from the wild (loot and loot_chance in data/sites.json), by events and by rituals. A defeated army's items go to the army that beat it. Names are placeholders for the creative lead's items; the Fragments of the Creator are the proposed unique relics.",
+	"_comment": "Items. A commander wears at most one item in each slot (weapon, head, body, hands, feet, misc); items an army carries that nobody wears ride in its baggage. bonus = added to the wearer's battle stats (attack, defense, strength, armor, morale, magic_resistance). army_move = extra action points a month for the whole army while worn. income = resources paid to the owner each month while worn. unique = only one can exist in a game. treats = wounds (data/traits.json) the wearer no longer suffers from while it wears the item (a wooden leg for a lost leg). Items come from loot tables: rolled when a site with loot is first taken from the wild (loot and loot_chance in data/sites.json), by events and by rituals. A defeated army's items go to the army that beat it. Names are placeholders for the creative lead's items; the Fragments of the Creator are the proposed unique relics.",
 	"items": [
 		{ "id": "sunsteel_blade", "name": "Sunsteel Blade (placeholder)", "slot": "weapon", "bonus": { "attack": 3, "strength": 2 } },
 		{ "id": "shadow_dagger", "name": "Shadow Dagger (placeholder)", "slot": "weapon", "bonus": { "attack": 4, "strength": 1 } },
+		{ "id": "wooden_leg", "name": "Wooden Leg (placeholder)", "slot": "feet", "treats": ["lost_leg"] },
+		{ "id": "iron_hand", "name": "Iron Hand (placeholder)", "slot": "hands", "treats": ["lost_arm"], "bonus": { "strength": 1 } },
 		{ "id": "iron_helm", "name": "Iron Helm (placeholder)", "slot": "head", "bonus": { "armor": 1, "defense": 1 } },
 		{ "id": "circlet_of_focus", "name": "Circlet of Focus (placeholder)", "slot": "head", "bonus": { "magic_resistance": 4, "morale": 2 } },
 		{ "id": "scale_mail", "name": "Scale Mail (placeholder)", "slot": "body", "bonus": { "armor": 3 } },
@@ -17,7 +19,7 @@
 	],
 	"loot_tables": [
 		{ "id": "lair_treasure", "items": [
-			{ "item": "iron_helm", "weight": 10 }, { "item": "scale_mail", "weight": 8 }, { "item": "troll_hide", "weight": 6 },
+			{ "item": "iron_helm", "weight": 10 }, { "item": "wooden_leg", "weight": 4 }, { "item": "iron_hand", "weight": 3 }, { "item": "scale_mail", "weight": 8 }, { "item": "troll_hide", "weight": 6 },
 			{ "item": "warding_gauntlets", "weight": 6 }, { "item": "boots_of_striding", "weight": 4 }, { "item": "war_banner", "weight": 6 },
 			{ "item": "gilded_idol", "weight": 5 }, { "item": "sunsteel_blade", "weight": 4 }, { "item": "shadow_dagger", "weight": 4 } ] },
 		{ "id": "ancient_treasure", "items": [

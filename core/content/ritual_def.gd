@@ -10,7 +10,8 @@ extends RefCounted
 ## Types:
 ## - summoning: units join the casting army (effect: unit, count, and optional counts by the kind of site the
 ##   army stands on, e.g. Raise Levies).
-## - healing: every unit of the army back to full health.
+## - healing: every unit of the army back to full health, and its wounds treated (effect: cures, "rest" by
+##   default: the wounds that heal with rest; "all": every wound, lost limbs too; "none").
 ## - blessing: the player gains resources (effect: resources).
 ## - forging: the army gets an item (effect: item).
 ## - bestowal: every unit of the army gets a trait (effect: trait from data/traits.json, months; 0 or no
@@ -57,6 +58,8 @@ var chaos: int = 0
 ## opening: the world a passage is opened to, and the site placed at both of its ends.
 var world: String = ""
 var site: String = ""
+## healing: which wounds it treats ("rest", "all", or "" for none; [method Wounds.treat]).
+var cures: String = "rest"
 ## bestowal: the trait every unit of the army gets, and for how many months (0: for good).
 var trait_id: String = ""
 var months: int = 0
@@ -96,6 +99,11 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	def.site = DictRead.get_string(effect, "site")
 	def.trait_id = DictRead.get_string(effect, "trait")
 	def.months = maxi(DictRead.get_int(effect, "months"), 0)
+	def.cures = DictRead.get_string(effect, "cures", "rest")
+	if def.cures == "none":
+		def.cures = ""
+	elif not ["rest", "all"].has(def.cures):
+		errors.append("ritual '%s': cures must be rest, all or none" % def.id)
 	# Conditions live in their own block (older files had them at the top level).
 	var conditions: Dictionary = DictRead.get_dict(data, "conditions") if data.has("conditions") else data
 	def.any_commander = DictRead.get_string(conditions, "commander", "caster") == "any" \

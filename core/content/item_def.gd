@@ -22,6 +22,8 @@ var unique: bool = false
 var symbol: String = "?"
 ## Traits (data/traits.json) its wearer has while wearing it.
 var traits: PackedStringArray = PackedStringArray()
+## Wounds the wearer no longer suffers from while it wears this (a wooden leg for a lost leg; [Wounds]).
+var treats: PackedStringArray = PackedStringArray()
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> ItemDef:
@@ -34,6 +36,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> ItemDef:
 	def.income = _int_dict(DictRead.get_dict(data, "income"))
 	def.unique = DictRead.get_bool(data, "unique", false)
 	def.traits = DictRead.get_string_array(data, "traits")
+	def.treats = DictRead.get_string_array(data, "treats")
 	def.symbol = DictRead.get_string(data, "symbol", def.name.left(1) if not def.name.is_empty() else "?")
 	if def.id.is_empty():
 		errors.append("item entry without an id")
@@ -75,6 +78,8 @@ func describe() -> String:
 		parts.append(Lang.t("%s/month") % Economy.describe(income))
 	if unique:
 		parts.append(Lang.t("unique"))
+	if not treats.is_empty():
+		parts.append(Lang.t("makes up for a wound"))
 	return ", ".join(parts) if not parts.is_empty() else Lang.t("no effect")
 
 

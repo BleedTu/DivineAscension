@@ -12,7 +12,8 @@ extends Command
 ## - refill: army [member army_id] gets all its movement back.
 ## - teleport: army [member army_id] stands at [member pos] (any world), its attack order dropped.
 ## - give_item: army [member army_id] gets a new item [member def_id].
-## - give_trait: every unit of army [member army_id] gets trait [member def_id] for good.
+## - give_trait: every unit of army [member army_id] gets trait [member def_id] for good (a wound: as its own
+##   wound, healing with rest as from battle).
 ## - take_site: the site at [member pos] goes to player [member owner] (its neutral guards leave).
 ## - spawn_group: an independent group [member def_id] (data/independents.json) appears at [member pos].
 ## - refill_slots: every site of the player can recruit its full number again this month.
@@ -111,7 +112,13 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		"give_item":
 			Items.give(content, state, army, def_id)
 		"give_trait":
-			Traits.grant_army(content, army, def_id, Traits.FOREVER)
+			var given: TraitDef = content.get_trait(def_id)
+			if given.wound:
+				# Wounds are the units' own, healing with rest like those from battle.
+				for unit: UnitState in army.units:
+					Traits.grant_unit(content, army, unit, def_id, given.rest if given.rest > 0 else Traits.FOREVER)
+			else:
+				Traits.grant_army(content, army, def_id, Traits.FOREVER)
 		"take_site":
 			var site: SiteState = state.site_at(pos)
 			site.owner = owner

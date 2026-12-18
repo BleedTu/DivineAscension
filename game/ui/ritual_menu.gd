@@ -154,6 +154,10 @@ static func describe(ritual: RitualDef) -> String:
 				parts.append(Lang.t("%d at a %s") % [ritual.counts[site_id], (site.name if site != null else site_id).to_lower()])
 			return Lang.t("Summons %s into this army: %s.") % [unit_name, ", ".join(parts)]
 		RitualDef.HEAL:
+			if ritual.cures == "all":
+				return Lang.t("Heals every unit in this army to full health and treats every wound, lost limbs too.")
+			if ritual.cures == "rest":
+				return Lang.t("Heals every unit in this army to full health and treats the wounds that would heal with rest.")
 			return Lang.t("Heals every unit in this army to full health.")
 		RitualDef.BESTOW:
 			var trait_def: TraitDef = Game.content.get_trait(ritual.trait_id)

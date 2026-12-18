@@ -64,10 +64,38 @@ func _show(def: UnitDef, hp: int, worn: PackedStringArray, army: ArmyState, unit
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.custom_minimum_size = Vector2(640, 0)
 	body.add_child(text)
+	if army != null and unit != null and Game.core != null and army.owner == Game.core.state.current().id:
+		_add_dismiss(army, unit)
 	var exit: Button = ModalPanel.button(Lang.t("Exit (Esc)"), close)
 	exit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	body.add_child(exit)
 	visible = true
+
+
+## Buttons to send this unit home, or every crippled unit of its army (lasting wounds), for good.
+func _add_dismiss(army: ArmyState, unit: UnitState) -> void:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	if unit.id != army.leader_id:
+		row.add_child(ModalPanel.button(Lang.t("Dismiss this unit"), _dismiss.bind(army.id, [unit.id] as Array[int])))
+	var crippled: Array[int] = []
+	for hurt: UnitState in Wounds.wounded_units(army, Game.content, true):
+		if hurt.id != army.leader_id:
+			crippled.append(hurt.id)
+	if not crippled.is_empty():
+		var all_button: Button = ModalPanel.button(Lang.n("Dismiss the crippled (%d unit)", "Dismiss the crippled (%d units)",
+			crippled.size()) % crippled.size(), _dismiss.bind(army.id, crippled))
+		all_button.tooltip_text = Lang.t("Sends home every unit of this army with a lasting wound (not its commander).")
+		row.add_child(all_button)
+	if row.get_child_count() > 0:
+		body.add_child(row)
+	else:
+		row.free()
+
+
+func _dismiss(army_id: int, unit_ids: Array[int]) -> void:
+	if Game.submit(DismissUnitsCommand.create(Game.core.state.current().id, army_id, unit_ids)):
+		close()
 
 
 ## The spells table: every known spell, the slotted ones marked. Yours can be changed by clicking.

@@ -70,6 +70,12 @@ var victories: Array[VictoryDef] = []
 var chaos_start: int = 0
 ## Percent chance that a damage roll at its maximum rolls again and adds (an "exploding" die); very rare.
 var explode_chance: float = 4.0
+## Wounds ([Wounds]): a blow taking at least this percent of a unit's most hit points, or an exploding roll, is a
+## heavy blow; each heavy blow wounds a surviving unit with this percent chance (one new wound a battle at most).
+var wound_threshold: int = 35
+var wound_chance: int = 30
+## The trait ids that are wounds, in data order.
+var wound_ids: PackedStringArray = PackedStringArray()
 ## Units marked "debug" (the Debug Hero) can be recruited by human players at any citadel.
 var debug_units: bool = false
 ## The debug panel (F12) and its cheats ([DebugCommand]) can be used by human players.
@@ -209,6 +215,8 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 		var trait_def: TraitDef = TraitDef.from_dict(entry, db.errors)
 		db._add(db.traits, trait_def.id, trait_def, "trait")
 		db.trait_order.append(trait_def.id)
+		if trait_def.wound:
+			db.wound_ids.append(trait_def.id)
 	for entry: Dictionary in db._read_list(dir, "units.json", "units"):
 		var def: UnitDef = UnitDef.from_dict(entry, db.errors, db.weapons, db.spells)
 		var own: PackedStringArray = def.traits
@@ -510,6 +518,8 @@ func _read_rules(dir: String) -> void:
 	skirmish_range = clampi(DictRead.get_int(combat, "skirmish_range", 2), 1, 100)
 	focus_detour = clampi(DictRead.get_int(combat, "focus_detour", 3), 0, 100)
 	explode_chance = clampf(DictRead.get_float(combat, "explode_chance", 4.0), 0.0, 100.0)
+	wound_threshold = clampi(DictRead.get_int(combat, "wound_threshold", 35), 1, 100)
+	wound_chance = clampi(DictRead.get_int(combat, "wound_chance", 30), 0, 100)
 	heal_percent = clampi(DictRead.get_int(combat, "heal_percent", 10), 0, 100)
 	var chaos: Dictionary = DictRead.get_dict(data, "chaos")
 	chaos_max = maxi(DictRead.get_int(chaos, "max", 100), 1)
@@ -569,6 +579,9 @@ func _check_references() -> void:
 		for trait_id: String in item.traits:
 			if not traits.has(trait_id):
 				errors.append("item '%s': unknown trait '%s'" % [item.id, trait_id])
+		for trait_id: String in item.treats:
+			if not traits.has(trait_id) or not traits[trait_id].wound:
+				errors.append("item '%s' treats '%s', which is not a wound in data/traits.json" % [item.id, trait_id])
 	for world: WorldDef in worlds.values():
 		for terrain_id: String in world.referenced_terrain():
 			if not terrain.has(terrain_id):

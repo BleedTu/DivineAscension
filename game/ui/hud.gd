@@ -334,6 +334,7 @@ func _on_events(events: Array[GameEvent]) -> void:
 	_news.clear()
 	var battles: Array[Dictionary] = []
 	var heading: String = Lang.t("Messages")
+	var healed: int = 0
 	for event: GameEvent in events:
 		var player_id: int = DictRead.get_int(event.data, "player", -99)
 		match event.type:
@@ -440,11 +441,15 @@ func _on_events(events: Array[GameEvent]) -> void:
 					_say(Lang.t("An army was lost (%s).") % DictRead.get_string(event.data, "reason"))
 			GameEvent.TRAIT_ENDED:
 				var ended: TraitDef = Game.content.get_trait(DictRead.get_string(event.data, "trait"))
-				if DictRead.get_int(event.data, "owner") == human and ended != null:
+				if DictRead.get_int(event.data, "owner") == human and ended != null and ended.wound:
+					healed += 1
+				elif DictRead.get_int(event.data, "owner") == human and ended != null:
 					var army_ended: ArmyState = Game.core.state.get_army(DictRead.get_int(event.data, "army"))
 					var leader_ended: UnitState = army_ended.commander() if army_ended != null else null
 					var lead_def: UnitDef = Game.content.get_unit(leader_ended.def_id) if leader_ended != null else null
 					_say(Lang.t("%s wore off for the army of %s.") % [ended.name, lead_def.name if lead_def != null else Lang.t("your troops")])
+	if healed > 0:
+		_say(Lang.n("%d wound healed with rest in your armies.", "%d wounds healed with rest in your armies.", healed) % healed)
 	_collecting = false
 	if not battles.is_empty() or not _news.is_empty():
 		_report.show_report(heading, battles, _news)
@@ -486,6 +491,13 @@ func _on_selection_changed(army_id: int) -> void:
 	for def_id: String in order:
 		var def: UnitDef = Game.content.get_unit(def_id)
 		lines.append("  %d x %s" % [counts[def_id], def.name if def != null else def_id])
+	var wounds: Dictionary[String, int] = Wounds.count(army, Game.content)
+	if not wounds.is_empty():
+		var hurt: int = Wounds.wounded_units(army, Game.content).size()
+		lines.append(Lang.n("Wounded: %d unit", "Wounded: %d units", hurt) % hurt)
+		for trait_id: String in wounds:
+			var wound_def: TraitDef = Game.content.get_trait(trait_id)
+			lines.append("  %d x %s" % [wounds[trait_id], wound_def.name if wound_def != null else trait_id])
 	if not army.items.is_empty():
 		lines.append(Lang.t("Items:"))
 		for item: ItemState in army.items:

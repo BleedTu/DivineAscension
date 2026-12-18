@@ -1,0 +1,65 @@
+class_name DismissUnitsCommand
+extends Command
+## Sends troops of a player's army home for good: crippled ones that only slow it down, or any others. The
+## army's leading commander cannot be dismissed (it is the army), nor can troops of an army waiting to attack.
+## Items a dismissed unit wore go to the army's baggage.
+
+const TYPE: String = "dismiss_units"
+
+var army_id: int = 0
+var unit_ids: Array[int] = []
+
+
+static func create(player_id: int, army: int, units: Array[int]) -> DismissUnitsCommand:
+	var command: DismissUnitsCommand = DismissUnitsCommand.new()
+	command.player = player_id
+	command.army_id = army
+	command.unit_ids = units.duplicate()
+	return command
+
+
+func type_name() -> String:
+	return TYPE
+
+
+func validate(_content: ContentDB, state: GameState) -> CommandResult:
+	var army: ArmyState = state.get_army(army_id)
+	if army == null or army.owner != player:
+		return CommandResult.refused(Lang.t("That army is not yours."))
+	if army.attack_target != null:
+		return CommandResult.refused(Lang.t("An army waiting to attack cannot dismiss troops."))
+	if unit_ids.is_empty():
+		return CommandResult.refused(Lang.t("No units chosen."))
+	for unit_id: int in unit_ids:
+		if not army.has_unit(unit_id):
+			return CommandResult.refused(Lang.t("That unit is not in the army."))
+		if unit_id == army.leader_id:
+			return CommandResult.refused(Lang.t("A commander cannot leave the army it leads."))
+	return CommandResult.accepted()
+
+
+func apply(_content: ContentDB, state: GameState) -> Array[GameEvent]:
+	var army: ArmyState = state.get_army(army_id)
+	var gone: Dictionary[int, bool] = {}
+	for unit_id: int in unit_ids:
+		gone[unit_id] = true
+	var kept: Array[UnitState] = []
+	for unit: UnitState in army.units:
+		if not gone.has(unit.id):
+			kept.append(unit)
+	army.units = kept
+	for item: ItemState in army.items:
+		if gone.has(item.bearer):
+			item.bearer = ItemState.BAGGAGE
+	return [GameEvent.make(GameEvent.UNITS_DISMISSED, {"player": player, "army": army_id, "units": unit_ids.duplicate()})]
+
+
+func _fields() -> Dictionary:
+	return {"army": army_id, "units": unit_ids.duplicate()}
+
+
+static func from_fields(data: Dictionary) -> DismissUnitsCommand:
+	var units: Array[int] = []
+	for value: Variant in DictRead.get_array(data, "units"):
+		units.append(roundi(DictRead.to_float(value, -1.0)))
+	return DismissUnitsCommand.create(DictRead.get_int(data, "player"), DictRead.get_int(data, "army"), units)

@@ -102,6 +102,7 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 	if report.winner == Battle.ATTACKER:
 		events.append_array(_learn_secrets(content, state, owner, defenders))
 	_remove_dead(state, report)
+	Wounds.apply(content, state, report.wounds)
 	if report.winner == Battle.ATTACKER:
 		var taker: ArmyState = _first_standing(state, attackers)
 		for defender: ArmyState in defenders:

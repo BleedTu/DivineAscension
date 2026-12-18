@@ -11,13 +11,14 @@ const FOREVER: int = 0
 
 
 ## What [param unit] fights as: its kind, plus the bonuses and traits of what it wears, its own traits and its
-## army's. The def itself when nothing is added.
+## army's, less the wounds what it wears treats ([member ItemDef.treats]). The def itself when nothing is added.
 static func fighting_def(content: ContentDB, army: ArmyState, unit: UnitState) -> UnitDef:
 	var base: UnitDef = content.get_unit(unit.def_id)
 	if base == null:
 		return null
 	var bonus: Dictionary[String, int] = {}
 	var added: Array[TraitDef] = []
+	var treated: PackedStringArray = PackedStringArray()
 	if army != null:
 		for item: ItemState in army.items:
 			if item.bearer != unit.id:
@@ -28,33 +29,37 @@ static func fighting_def(content: ContentDB, army: ArmyState, unit: UnitState) -
 			for stat: String in item_def.bonus:
 				bonus[stat] = (bonus[stat] if bonus.has(stat) else 0) + item_def.bonus[stat]
 			added.append_array(content.traits_of(item_def.traits))
+			treated.append_array(item_def.treats)
 		added.append_array(content.traits_of(PackedStringArray(army.traits.keys())))
-	added.append_array(content.traits_of(PackedStringArray(unit.traits.keys())))
+	for trait_id: String in unit.traits:
+		var own: TraitDef = content.get_trait(trait_id)
+		if own != null and not treated.has(trait_id):
+			added.append(own)
 	return base.boosted(bonus).with_traits(added, content.weapons, content.spells)
 
 
 ## Gives [param trait_id] to every unit of [param army] for [param months] months ([constant FOREVER]: for good).
 ## Having it already, the longer time counts. Units gaining hit points gain them at once.
 static func grant_army(content: ContentDB, army: ArmyState, trait_id: String, months: int) -> void:
-	var before: Dictionary[int, int] = _max_hp(content, army)
+	var before: Dictionary[int, int] = max_hp_of(content, army)
 	army.traits[trait_id] = _longer(army.traits, trait_id, months)
-	_fit_hp(content, army, before)
+	fit_hp(content, army, before)
 
 
 ## Gives [param trait_id] to [param unit] of [param army], as [method grant_army] does for a whole army.
 static func grant_unit(content: ContentDB, army: ArmyState, unit: UnitState, trait_id: String, months: int) -> void:
-	var before: Dictionary[int, int] = _max_hp(content, army)
+	var before: Dictionary[int, int] = max_hp_of(content, army)
 	unit.traits[trait_id] = _longer(unit.traits, trait_id, months)
-	_fit_hp(content, army, before)
+	fit_hp(content, army, before)
 
 
 ## Takes [param trait_id] from [param army] (and its units' own); their hit points shrink to fit.
 static func remove(content: ContentDB, army: ArmyState, trait_id: String) -> void:
-	var before: Dictionary[int, int] = _max_hp(content, army)
+	var before: Dictionary[int, int] = max_hp_of(content, army)
 	army.traits.erase(trait_id)
 	for unit: UnitState in army.units:
 		unit.traits.erase(trait_id)
-	_fit_hp(content, army, before)
+	fit_hp(content, army, before)
 
 
 ## The end of a month: traits held for a time count down, and those whose time is up are gone (one
@@ -64,7 +69,7 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 	var events: Array[GameEvent] = []
 	for army_id: int in state.army_ids_sorted():
 		var army: ArmyState = state.armies[army_id]
-		var before: Dictionary[int, int] = _max_hp(content, army)
+		var before: Dictionary[int, int] = max_hp_of(content, army)
 		var ended: bool = false
 		for trait_id: String in _count_down(army.traits):
 			events.append(GameEvent.make(GameEvent.TRAIT_ENDED, {"army": army.id, "owner": army.owner, "trait": trait_id, "unit": -1}))
@@ -75,7 +80,7 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 					"unit": unit.id}))
 				ended = true
 		if ended:
-			_fit_hp(content, army, before)
+			fit_hp(content, army, before)
 			_come_down(content, state, army, events)
 	return events
 
@@ -167,7 +172,7 @@ static func _count_down(held_now: Dictionary[String, int]) -> PackedStringArray:
 	return ended
 
 
-static func _max_hp(content: ContentDB, army: ArmyState) -> Dictionary[int, int]:
+static func max_hp_of(content: ContentDB, army: ArmyState) -> Dictionary[int, int]:
 	var found: Dictionary[int, int] = {}
 	for unit: UnitState in army.units:
 		var def: UnitDef = fighting_def(content, army, unit)
@@ -177,7 +182,7 @@ static func _max_hp(content: ContentDB, army: ArmyState) -> Dictionary[int, int]
 
 
 ## Units whose most hit points grew since [param before] gain the difference; none keeps more than its most.
-static func _fit_hp(content: ContentDB, army: ArmyState, before: Dictionary[int, int]) -> void:
+static func fit_hp(content: ContentDB, army: ArmyState, before: Dictionary[int, int]) -> void:
 	for unit: UnitState in army.units:
 		var def: UnitDef = fighting_def(content, army, unit)
 		if def == null or not before.has(unit.id):

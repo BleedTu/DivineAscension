@@ -56,6 +56,8 @@ const ITEM_FOUND: String = "item_found"
 const ITEM_MOVED: String = "item_moved"
 ## A caster's spell slots were chosen. {player, army, unit, spells}
 const SPELLS_CHOSEN: String = "spells_chosen"
+## Troops sent home for good ([DismissUnitsCommand]): player, army, units.
+const UNITS_DISMISSED: String = "units_dismissed"
 ## A player set where an army stands in battle: {player, army, order, line, merged} ([SetFormationCommand]).
 const FORMATION_SET: String = "formation_set"
 ## A player placed units for battle: {player, count} ([PlaceUnitsCommand]).
