@@ -142,3 +142,35 @@ func test_set_formation_is_kept_and_saved() -> void:
 	assert_eq([copy.band_order, copy.band_line, copy.merged], [2, 1, true])
 	var command: Command = CommandCodec.from_dict(SetFormationCommand.create(0, army.id, 2, 1, true).to_dict())
 	assert_true(command is SetFormationCommand)
+
+
+func test_formation_lists_bands_as_armies() -> void:
+	var core: GameCore = TestFixtures.arena(PackedStringArray(["ppp"]), 1)
+	var mage: ArmyState = _army(core, 0, {"court_mage": 1, "dawn_spearman": 10} as Dictionary[String, int])
+	var hero: ArmyState = _army(core, 0, {"dawn_herald": 1, "dawn_spearman": 10} as Dictionary[String, int])
+	var captain: ArmyState = _army(core, 0, {"captain": 1, "dawn_spearman": 10} as Dictionary[String, int])
+	var armies: Array[ArmyState] = [mage, hero, captain]
+	var line: Array[PackedInt32Array] = Battle.formation(core.content, armies)
+	assert_eq(line, [PackedInt32Array([captain.id]), PackedInt32Array([hero.id]), PackedInt32Array([mage.id])] as Array[PackedInt32Array],
+		"the hero in the middle, the captain above, the mage below")
+	mage.merged = true
+	captain.merged = true
+	captain.band_order = 0
+	mage.band_order = 0
+	hero.band_order = 1
+	line = Battle.formation(core.content, armies)
+	assert_eq(line, [PackedInt32Array([mage.id, captain.id]), PackedInt32Array([hero.id])] as Array[PackedInt32Array],
+		"the merged armies share the first band")
+
+
+func test_a_defender_cannot_change_its_line_once_attacked() -> void:
+	var core: GameCore = TestFixtures.arena(PackedStringArray(["ppp"]), 1)
+	var defender: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 0), {"captain": 1, "dawn_spearman": 4} as Dictionary[String, int])
+	assert_true(core.submit(SetFormationCommand.create(0, defender.id, 1, 0, false)).ok, "set beforehand")
+	var enemy: ArmyState = TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(0, 0), {"militia": 6} as Dictionary[String, int])
+	enemy.attack_target = defender.pos.duplicate_pos()
+	assert_true(SetFormationCommand.under_attack(core.state, defender))
+	assert_false(core.submit(SetFormationCommand.create(0, defender.id, 0, 1, true)).ok, "too late once attacked")
+	assert_eq(defender.band_order, 1, "the line set beforehand stands")
+	defender.attack_target = enemy.pos.duplicate_pos()
+	assert_false(SetFormationCommand.under_attack(core.state, defender), "an attacker may still change its line")

@@ -852,45 +852,61 @@ static func _typed_ranks(source: Dictionary) -> Dictionary[String, PackedInt32Ar
 	return typed
 
 
-## A side's bands, top first ([Battlefield.Band]): one for each army, and one for its merged armies together
-## (in the place of the first of them). Armies with a set place ([member ArmyState.band_order]) stand in that
-## order, the others after them; without set places, the army with the highest-ranked commander (then the
-## biggest) stands in the middle and the others above and below it in turn. [param ranks]: each army's units by
-## rank.
+## A side's bands, top first, as the armies in each ([param armies] in their [method formation]), each band
+## [Battlefield.Band] holding its armies' units by rank ([param ranks]: each army's units by rank).
 static func _bands_of(content: ContentDB, armies: Array[ArmyState], ranks: Dictionary[int, Dictionary]) -> Array[Battlefield.Band]:
+	var by_id: Dictionary[int, ArmyState] = {}
+	for army: ArmyState in armies:
+		by_id[army.id] = army
 	var bands: Array[Battlefield.Band] = []
+	for group: PackedInt32Array in formation(content, armies):
+		var band: Battlefield.Band = Battlefield.Band.of({} as Dictionary[String, PackedInt32Array], clampi(by_id[group[0]].band_line, 0, 1))
+		for army_id: int in group:
+			if not ranks.has(army_id):
+				continue
+			var army_ranks: Dictionary[String, PackedInt32Array] = _typed_ranks(ranks[army_id])
+			for rank: String in army_ranks:
+				var ids: PackedInt32Array = band.ranks[rank] if band.ranks.has(rank) else PackedInt32Array()
+				ids.append_array(army_ranks[rank])
+				band.ranks[rank] = ids
+		if not band.ranks.is_empty():
+			bands.append(band)
+	return bands
+
+
+## How a side's [param armies] stand in battle: its bands top first, each as the ids of the armies in it. Each
+## army has its own band, except merged armies ([member ArmyState.merged]), which share one in the place of the
+## first of them (and its line). Armies with a set place ([member ArmyState.band_order]) stand in that order, the
+## others after them; without set places, the army with the highest-ranked commander (then the biggest, then the
+## oldest) stands in the middle and the others above and below it in turn. Armies without units are left out.
+static func formation(content: ContentDB, armies: Array[ArmyState]) -> Array[PackedInt32Array]:
+	var groups: Array[PackedInt32Array] = []
+	# Per group: set place (none: after every set one), best command rank, units, first army id.
 	var keys: Array[PackedInt32Array] = []
-	var merged_band: Battlefield.Band = null
+	var merged_at: int = -1
 	var placed: bool = false
 	for army: ArmyState in armies:
-		if not ranks.has(army.id):
+		if army.units.is_empty():
 			continue
-		var army_ranks: Dictionary[String, PackedInt32Array] = _typed_ranks(ranks[army.id])
 		var best: int = 0
 		for unit: UnitState in army.units:
 			var def: UnitDef = content.get_unit(unit.def_id)
 			if def != null:
 				best = maxi(best, def.command_rank)
 		placed = placed or army.band_order >= 0
-		if army.merged and merged_band != null:
-			for rank: String in army_ranks:
-				var ids: PackedInt32Array = merged_band.ranks[rank] if merged_band.ranks.has(rank) else PackedInt32Array()
-				ids.append_array(army_ranks[rank])
-				merged_band.ranks[rank] = ids
-			var at: int = bands.find(merged_band)
-			var key: PackedInt32Array = keys[at]
+		if army.merged and merged_at >= 0:
+			groups[merged_at].append(army.id)
+			var key: PackedInt32Array = keys[merged_at]
 			key[1] = maxi(key[1], best)
 			key[2] += army.units.size()
-			keys[at] = key
+			keys[merged_at] = key
 			continue
-		var band: Battlefield.Band = Battlefield.Band.of(army_ranks, clampi(army.band_line, 0, 1))
 		if army.merged:
-			merged_band = band
-		bands.append(band)
-		# Set place (none: after every set one), command rank, size, army id.
+			merged_at = groups.size()
+		groups.append(PackedInt32Array([army.id]))
 		keys.append(PackedInt32Array([army.band_order if army.band_order >= 0 else 1 << 20, best, army.units.size(), army.id]))
 	var order: Array[int] = []
-	for index: int in bands.size():
+	for index: int in groups.size():
 		order.append(index)
 	order.sort_custom(func(a: int, b: int) -> bool:
 		var key_a: PackedInt32Array = keys[a]
@@ -902,15 +918,15 @@ static func _bands_of(content: ContentDB, armies: Array[ArmyState], ranks: Dicti
 		if key_a[2] != key_b[2]:
 			return key_a[2] > key_b[2]
 		return key_a[3] < key_b[3])
-	var arranged: Array[Battlefield.Band] = []
+	var arranged: Array[PackedInt32Array] = []
 	for place: int in order.size():
-		var band: Battlefield.Band = bands[order[place]]
+		var group: PackedInt32Array = groups[order[place]]
 		if placed:
-			arranged.append(band)
+			arranged.append(group)
 		elif place % 2 == 1:
-			arranged.push_front(band)
+			arranged.push_front(group)
 		else:
-			arranged.append(band)
+			arranged.append(group)
 	return arranged
 
 
