@@ -14,7 +14,8 @@ extends Control
 ## unit turns toward where it moves and whom it strikes.
 ## The field is bigger than the screen: it opens at [constant START_CELL] px a square, centred on the armies;
 ## drag with the middle mouse button (or WASD / arrow keys) to look around and turn the wheel to zoom.
-## Space skips, Esc closes, holding Tab hides the units to show the ground. Queued battles play one after another.
+## Space skips, Esc closes, holding Tab hides the units to show the ground, F3 shows the frame rate (as on the map).
+## Queued battles play one after another.
 ##
 ## Big battles: zoomed out below [constant FAR_CELL] px a square, each unit is a block in its army's colour
 ## (darker as it is hurt) with its sprite small on it, drawn in batches; closer, only the units on screen are
@@ -205,6 +206,7 @@ func _ready() -> void:
 	_ground_layer.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_ground_layer.draw.connect(_draw_ground_layer)
 	add_child(_ground_layer)
+	FpsLabel.add_to(self, BAR_HEIGHT + 6.0)
 	_title = _label(18)
 	_status = _label(15)
 	_skip_button = _button("Skip (Space)", _skip)
@@ -830,6 +832,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_toggle_pause()
 	elif key.pressed and not key.echo and key.physical_keycode == KEY_R:
 		_restart()
+	elif key.pressed and not key.echo and key.physical_keycode == KEY_F3:
+		FpsLabel.toggle()
 	get_viewport().set_input_as_handled()
 
 

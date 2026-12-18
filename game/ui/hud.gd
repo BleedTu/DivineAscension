@@ -11,9 +11,6 @@ extends CanvasLayer
 signal battle_view_requested(battle: Dictionary)
 
 const MESSAGE_SECONDS: float = 3.0
-const FPS_EVERY: float = 0.5
-const FPS_LOW: float = 50.0
-const FPS_BAD: float = 30.0
 
 var map_view: MapView
 var _status: Label
@@ -22,12 +19,8 @@ var _army_info: Label
 var _tile_info: Label
 var _message: Label
 var _message_time: float = 0.0
-## The frame rate, bottom right (F3 shows or hides it): frames per second over the last half second and the
-## slowest frame in it, amber below FPS_LOW and red below FPS_BAD, so a stutter shows even when the average is good.
-var _fps: Label
-var _fps_time: float = 0.0
-var _fps_frames: int = 0
-var _fps_slowest: float = 0.0
+## The frame rate, bottom right (F3 shows or hides it here and on the battle screen).
+var _fps: FpsLabel
 var _recruit_panel: PanelContainer
 var _recruit_list: VBoxContainer
 ## The selected army's commander: buttons for its rituals, troops and stats (top right).
@@ -74,7 +67,6 @@ func show_message(text: String) -> void:
 
 
 func _process(delta: float) -> void:
-	_count_frame(delta)
 	if _message_time > 0.0:
 		_message_time -= delta
 		if _message_time <= 0.0:
@@ -109,7 +101,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_E:
 			_ask_commander(commander_panel.portal_requested, commander_panel.has_portal_now())
 		KEY_F3:
-			_fps.visible = not _fps.visible
+			FpsLabel.toggle()
 		KEY_F5:
 			_save()
 		KEY_F9:
@@ -120,27 +112,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func fps_shown() -> bool:
-	return _fps.visible
+	return FpsLabel.shown
 
 
 func show_fps(on: bool) -> void:
-	_fps.visible = on
-
-
-## Counts one frame of [param delta] seconds and shows the frame rate every [constant FPS_EVERY] seconds.
-func _count_frame(delta: float) -> void:
-	_fps_time += delta
-	_fps_frames += 1
-	_fps_slowest = maxf(_fps_slowest, delta)
-	if _fps_time < FPS_EVERY:
-		return
-	var rate: float = _fps_frames / _fps_time
-	_fps.text = "%d fps   slowest frame %d ms" % [roundi(rate), roundi(_fps_slowest * 1000.0)]
-	var worst: float = minf(rate, 1.0 / maxf(_fps_slowest, 0.001))
-	_fps.add_theme_color_override("font_color", Color(1.0, 0.35, 0.3) if worst < FPS_BAD else (Color(1.0, 0.78, 0.35) if worst < FPS_LOW else Color(1, 1, 1, 0.6)))
-	_fps_time = 0.0
-	_fps_frames = 0
-	_fps_slowest = 0.0
+	FpsLabel.shown = on
 
 
 ## Passes a key press on to the commander panel's button, when the panel is shown and the button usable.
@@ -258,15 +234,7 @@ func _build() -> void:
 	root.add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 
-	_fps = _outlined_label(13)
-	_fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_fps.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
-	_fps.text = "-- fps"
-	root.add_child(_fps)
-	_fps.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 8)
-	_fps.offset_top = -78
-	_fps.offset_bottom = -58
-	_fps.offset_left = -320
+	_fps = FpsLabel.add_to(root, 58)
 
 	_message = _outlined_label(20)
 	_message.visible = false
