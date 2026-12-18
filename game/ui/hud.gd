@@ -566,7 +566,6 @@ func _refresh_recruit() -> void:
 	_recruit_list.add_child(title)
 	var player: PlayerState = state.current()
 	var faction: FactionDef = Game.content.get_faction(player.faction_id)
-	var has_army: bool = RecruitCommand.army_here(state, site, player.id) != null
 	var offered: PackedStringArray = faction.recruits.duplicate()
 	for candidate: UnitDef in Game.content.units.values():
 		if RecruitCommand.debug_recruit(Game.content, state, player.id, candidate):
@@ -578,9 +577,10 @@ func _refresh_recruit() -> void:
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var label: String = "%s x%d" % [unit.name, unit.recruit_count] if not unit.commander else "%s (new army)" % unit.name
 		button.text = "%s  -  %s" % [label, Economy.describe(unit.cost) if not unit.cost.is_empty() else "free"]
-		button.disabled = slots <= 0 or not Economy.can_afford(player, unit.cost) or (not unit.commander and not has_army)
-		if not unit.commander and not has_army:
-			button.tooltip_text = "Troops need a commander on this site."
+		# The command's own check: slots, money, a commander here with leadership to spare.
+		var check: CommandResult = RecruitCommand.create(player.id, site.id, unit_id).validate(Game.content, state)
+		button.disabled = not check.ok
+		button.tooltip_text = check.reason if not check.ok else ""
 		var site_id: int = site.id
 		var player_id: int = player.id
 		button.pressed.connect(func() -> void: Game.submit(RecruitCommand.create(player_id, site_id, unit_id)))

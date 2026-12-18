@@ -5,7 +5,9 @@ extends Command
 ## already in the battle. The army that takes the troops has only as much movement left as the slower of the
 ## two, so troops cannot walk further in a month by changing commanders. Items worn by a moved unit go with it.
 ## With [constant LEAVE] as the taking army the troops are left on the tile without a commander: they join the
-## player's leaderless troops there, or become new ones ([method ArmyState.leaderless]).
+## player's leaderless troops there, or become new ones ([method ArmyState.leaderless]). The taking army's
+## commanders must have the leadership for the troops ([Leadership]), and moving a commander out must not leave
+## its army's troops without enough.
 
 const TYPE: String = "transfer_units"
 ## [member to_army] for leaving the troops on the tile.
@@ -29,7 +31,7 @@ func type_name() -> String:
 	return TYPE
 
 
-func validate(_content: ContentDB, state: GameState) -> CommandResult:
+func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var giver: ArmyState = state.get_army(from_army)
 	var taker: ArmyState = state.get_army(to_army) if to_army != LEAVE else giver
 	if giver == null or taker == null:
@@ -49,11 +51,22 @@ func validate(_content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused("Those troops have no commander to lead more.")
 	if unit_ids.is_empty():
 		return CommandResult.refused("No units chosen.")
+	var moving: Array[UnitState] = []
 	for unit_id: int in unit_ids:
 		if not giver.has_unit(unit_id):
 			return CommandResult.refused("That unit is not in the army.")
 		if unit_id == giver.leader_id:
 			return CommandResult.refused("A commander cannot leave the army it leads.")
+		for unit: UnitState in giver.units:
+			if unit.id == unit_id:
+				moving.append(unit)
+	# Neither army may end further over its leadership than it was ([Leadership]).
+	var none: Array[UnitState] = []
+	if to_army != LEAVE and Leadership.overload_after(content, taker, moving, none) > Leadership.overload_after(content, taker, none, none):
+		return CommandResult.refused("The commanders there cannot lead that many more command points.")
+	if Leadership.limited(giver) and \
+			Leadership.overload_after(content, giver, none, moving) > Leadership.overload_after(content, giver, none, none):
+		return CommandResult.refused("The troops left behind would need more leadership than their commanders have.")
 	return CommandResult.accepted()
 
 
