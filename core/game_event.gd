@@ -54,6 +54,8 @@ const ITEM_FOUND: String = "item_found"
 const ITEM_MOVED: String = "item_moved"
 ## A caster's spell slots were chosen. {player, army, unit, spells}
 const SPELLS_CHOSEN: String = "spells_chosen"
+## A player set where an army stands in battle: {player, army, order, line, merged} ([SetFormationCommand]).
+const FORMATION_SET: String = "formation_set"
 ## A random event happened: {event, player, text, army?, pos?}.
 const WORLD_EVENT: String = "world_event"
 ## A cheat from the debug panel was used: {player, action} ([DebugCommand]).

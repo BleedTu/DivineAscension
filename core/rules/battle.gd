@@ -15,8 +15,15 @@ extends RefCounted
 ##    nearest enemy in range (half damage beyond half range, harder to hit in cover); otherwise a blocked unit
 ##    hits the obstacle in its way. Obstacles are always hit. Stunned and sleeping units do nothing; held ones
 ##    strike but do not move.
-## 3. Morale. A side that has lost [member ContentDB.rout_losses] of its units starts to flee. Then lasting
-##    effects count down.
+## 3. Morale, army by army: an army that has lost its share of its units ([method break_point]) starts to flee,
+##    unit by unit (fearless units never do). Its highest-ranked commander still fighting holds it together
+##    longer ([member UnitDef.command_rank]), the side's highest-ranked other commander helps every army a
+##    little, and an army that has lost every commander breaks sooner. Then lasting effects count down.
+##
+## Each army deploys in its own band of the side's line, or merged with the side's other merged armies; its
+## player sets where beforehand ([member ArmyState.band_order], [member ArmyState.band_line],
+## [member ArmyState.merged]). Without a set place, the armies stand with the one with the highest-ranked
+## commander in the middle and the others above and below it in turn ([method _bands_of]).
 ##
 ## A strike: hit chance from attack against defence (better against helpless targets); damage rolled (a roll at
 ## its maximum very rarely explodes: rolls again and adds), plus strength in melee and charge on the first
@@ -188,7 +195,13 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 	var field: Battlefield = lineup.field
 	var fighters: Array[Fighter] = lineup.fighters
 	var crowd: BattleCrowd = BattleCrowd.of(field, fighters)
-	var start_counts: Array[int] = crowd.fighting.duplicate()
+	# Each army's size and whether it had a commander, as the battle starts, for morale.
+	var start_counts: Dictionary[int, int] = {}
+	var led: Dictionary[int, bool] = {}
+	for fighter: Fighter in fighters:
+		start_counts[fighter.army_id] = (start_counts[fighter.army_id] if start_counts.has(fighter.army_id) else 0) + 1
+		if fighter.def.command_rank > 0:
+			led[fighter.army_id] = true
 	for round_number: int in range(1, content.max_rounds + 1):
 		if crowd.fighting[ATTACKER] == 0 or crowd.fighting[DEFENDER] == 0:
 			break
@@ -199,7 +212,7 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		for side: int in 2:
 			_move_side(side, field, fighters, crowd, rng, round_number, report)
 		_attack_phase(content, field, fighters, crowd, rng, round_number, report)
-		_check_morale(content, fighters, crowd, start_counts, rng, round_number, report)
+		_check_morale(content, fighters, crowd, start_counts, led, rng, round_number, report)
 		_wear_off(fighters, rng, round_number, report)
 	report.winner = ATTACKER if crowd.fighting[ATTACKER] > 0 and crowd.fighting[DEFENDER] == 0 else DEFENDER
 	for fighter: Fighter in fighters:
@@ -742,15 +755,44 @@ static func _break(field: Battlefield, fighter: Fighter, rng: GameRng, round_num
 		"damage": damage, "destroyed": destroyed})
 
 
-static func _check_morale(content: ContentDB, fighters: Array[Fighter], crowd: BattleCrowd, start_counts: Array[int],
-		rng: GameRng,
-		round_number: int, report: Report) -> void:
-	for side: int in 2:
-		var lost: float = 1.0 - float(crowd.fighting[side]) / float(maxi(start_counts[side], 1))
-		if lost < content.rout_losses:
+## The share of its units an army may lose before it starts to flee: [member ContentDB.rout_losses], later for
+## each rank of its highest-ranked commander still fighting ([param own_rank]) and of its side's highest-ranked
+## other commander ([param support_rank]), sooner once every commander it had is gone ([param leader_lost]).
+static func break_point(content: ContentDB, own_rank: int, support_rank: int, leader_lost: bool) -> float:
+	var share: float = content.rout_losses + content.morale_rank_step * own_rank + content.morale_support_step * support_rank
+	if leader_lost:
+		share -= content.morale_leader_lost
+	return clampf(share, 0.05, 0.95)
+
+
+## Morale, army by army (see the class notes): the units of each army past its break point roll to flee.
+static func _check_morale(content: ContentDB, fighters: Array[Fighter], crowd: BattleCrowd, start_counts: Dictionary[int, int],
+		led: Dictionary[int, bool], rng: GameRng, round_number: int, report: Report) -> void:
+	var fighting: Dictionary[int, int] = {}
+	var rank: Dictionary[int, int] = {}
+	var side_of: Dictionary[int, int] = {}
+	for fighter: Fighter in fighters:
+		side_of[fighter.army_id] = fighter.side
+		if not fighter.active():
 			continue
+		fighting[fighter.army_id] = (fighting[fighter.army_id] if fighting.has(fighter.army_id) else 0) + 1
+		rank[fighter.army_id] = maxi(rank[fighter.army_id] if rank.has(fighter.army_id) else 0, fighter.def.command_rank)
+	var breaking: Dictionary[int, bool] = {}
+	for army_id: int in start_counts:
+		var own: int = rank[army_id] if rank.has(army_id) else 0
+		var support: int = 0
+		for other_id: int in rank:
+			if other_id != army_id and side_of[other_id] == side_of[army_id]:
+				support = maxi(support, rank[other_id])
+		var lost: float = 1.0 - float(fighting[army_id] if fighting.has(army_id) else 0) / float(maxi(start_counts[army_id], 1))
+		if lost >= break_point(content, own, support, led.has(army_id) and own == 0):
+			breaking[army_id] = true
+	if breaking.is_empty():
+		return
+	for side: int in 2:
 		for fighter: Fighter in fighters:
-			if fighter.side != side or not fighter.active() or fighter.def.morale >= UnitDef.FEARLESS:
+			if fighter.side != side or not breaking.has(fighter.army_id) or not fighter.active() \
+					or fighter.def.morale >= UnitDef.FEARLESS:
 				continue
 			if rng.range_int(1, 20) > fighter.def.morale + 6:
 				crowd.rout(fighter)
@@ -810,6 +852,68 @@ static func _typed_ranks(source: Dictionary) -> Dictionary[String, PackedInt32Ar
 	return typed
 
 
+## A side's bands, top first ([Battlefield.Band]): one for each army, and one for its merged armies together
+## (in the place of the first of them). Armies with a set place ([member ArmyState.band_order]) stand in that
+## order, the others after them; without set places, the army with the highest-ranked commander (then the
+## biggest) stands in the middle and the others above and below it in turn. [param ranks]: each army's units by
+## rank.
+static func _bands_of(content: ContentDB, armies: Array[ArmyState], ranks: Dictionary[int, Dictionary]) -> Array[Battlefield.Band]:
+	var bands: Array[Battlefield.Band] = []
+	var keys: Array[PackedInt32Array] = []
+	var merged_band: Battlefield.Band = null
+	var placed: bool = false
+	for army: ArmyState in armies:
+		if not ranks.has(army.id):
+			continue
+		var army_ranks: Dictionary[String, PackedInt32Array] = _typed_ranks(ranks[army.id])
+		var best: int = 0
+		for unit: UnitState in army.units:
+			var def: UnitDef = content.get_unit(unit.def_id)
+			if def != null:
+				best = maxi(best, def.command_rank)
+		placed = placed or army.band_order >= 0
+		if army.merged and merged_band != null:
+			for rank: String in army_ranks:
+				var ids: PackedInt32Array = merged_band.ranks[rank] if merged_band.ranks.has(rank) else PackedInt32Array()
+				ids.append_array(army_ranks[rank])
+				merged_band.ranks[rank] = ids
+			var at: int = bands.find(merged_band)
+			var key: PackedInt32Array = keys[at]
+			key[1] = maxi(key[1], best)
+			key[2] += army.units.size()
+			keys[at] = key
+			continue
+		var band: Battlefield.Band = Battlefield.Band.of(army_ranks, clampi(army.band_line, 0, 1))
+		if army.merged:
+			merged_band = band
+		bands.append(band)
+		# Set place (none: after every set one), command rank, size, army id.
+		keys.append(PackedInt32Array([army.band_order if army.band_order >= 0 else 1 << 20, best, army.units.size(), army.id]))
+	var order: Array[int] = []
+	for index: int in bands.size():
+		order.append(index)
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var key_a: PackedInt32Array = keys[a]
+		var key_b: PackedInt32Array = keys[b]
+		if key_a[0] != key_b[0]:
+			return key_a[0] < key_b[0]
+		if key_a[1] != key_b[1]:
+			return key_a[1] > key_b[1]
+		if key_a[2] != key_b[2]:
+			return key_a[2] > key_b[2]
+		return key_a[3] < key_b[3])
+	var arranged: Array[Battlefield.Band] = []
+	for place: int in order.size():
+		var band: Battlefield.Band = bands[order[place]]
+		if placed:
+			arranged.append(band)
+		elif place % 2 == 1:
+			arranged.push_front(band)
+		else:
+			arranged.append(band)
+	return arranged
+
+
 ## The field and the fighters standing on it, before the first round.
 class Lineup:
 	var field: Battlefield
@@ -820,7 +924,8 @@ class Lineup:
 static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyState], defenders: Array[ArmyState],
 		where: Setting, report: Report) -> Lineup:
 	var fighters: Array[Fighter] = []
-	var ranks: Array[Dictionary] = [{}, {}]
+	# Each army's units by rank, in placing order.
+	var ranks: Dictionary[int, Dictionary] = {}
 	var sizes: Dictionary[int, int] = {}
 	for side: int in 2:
 		for army: ArmyState in (attackers if side == ATTACKER else defenders):
@@ -839,14 +944,16 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 				if fighter.size > 1:
 					sizes[unit.id] = fighter.size
 				fighters.append(fighter)
-				var side_ranks: Dictionary = ranks[side]
-				if not side_ranks.has(fighter.def.rank):
-					side_ranks[fighter.def.rank] = PackedInt32Array()
-				var ids: PackedInt32Array = side_ranks[fighter.def.rank]
+				if not ranks.has(army.id):
+					ranks[army.id] = {}
+				var army_ranks: Dictionary = ranks[army.id]
+				if not army_ranks.has(fighter.def.rank):
+					army_ranks[fighter.def.rank] = PackedInt32Array()
+				var ids: PackedInt32Array = army_ranks[fighter.def.rank]
 				ids.append(unit.id)
-				side_ranks[fighter.def.rank] = ids
-	var field: Battlefield = Battlefield.build(content, rng, where.terrain_id, where.layout_id,
-		_typed_ranks(ranks[ATTACKER]), _typed_ranks(ranks[DEFENDER]), sizes)
+				army_ranks[fighter.def.rank] = ids
+	var field: Battlefield = Battlefield.build_bands(content, rng, where.terrain_id, where.layout_id,
+		_bands_of(content, attackers, ranks), _bands_of(content, defenders, ranks), sizes)
 	for fighter: Fighter in fighters:
 		fighter.cell = field.deployment[fighter.unit.id]
 		report.units.append({"uid": fighter.unit.id, "def": fighter.unit.def_id, "side": fighter.side,

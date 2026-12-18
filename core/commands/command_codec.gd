@@ -27,6 +27,8 @@ static func from_dict(data: Dictionary) -> Command:
 			return GiveItemCommand.from_fields(data)
 		SetSpellsCommand.TYPE:
 			return SetSpellsCommand.from_fields(data)
+		SetFormationCommand.TYPE:
+			return SetFormationCommand.from_fields(data)
 		DebugCommand.TYPE:
 			return DebugCommand.from_fields(data)
 	return null

@@ -3,9 +3,13 @@ extends RefCounted
 ## The grid one battle is fought on, built from the overworld tile: its size, the obstacles standing on it and
 ## where every unit deploys. It also tells moving units how far the nearest enemy is (see [method distances]).
 ##
-## Columns run from the attacker's edge (x = 0) to the defender's edge (x = width - 1). Each side deploys its
+## Columns run from the attacker's edge (x = 0) to the defender's edge (x = width - 1). Each side stands in
+## bands ([Band]): one per army, or one for armies merged together. Bands in the front line stand above and
+## below each other, their fronts level; a band can also stand in a second line behind them. The rows of a line
+## are shared out between its bands as their troops need (a band at least as tall as its biggest being), with an
+## empty row between bands; the field grows taller if they need more. Inside its band, an army deploys its
 ## ranks from its own edge inward: back, then mid, then front, with an empty column between ranks. A rank
-## with more units than the field is tall takes more columns, and the field grows wider to fit; big armies also
+## with more units than its band is tall takes more columns, and the field grows wider to fit; big armies also
 ## make it taller ([member ContentDB.field_tallness]), so they meet on a broad front.
 ## Large beings ([member UnitDef.size] 2 or 3) take a block of size x size squares; in each rank the biggest
 ## stand nearest the enemy, in strips as wide as they are. A unit's deployment square is its top-left square.
@@ -50,25 +54,56 @@ var deployment: Dictionary[int, Vector2i] = {}
 var sizes: Dictionary[int, int] = {}
 
 
-## Builds the field for a battle on [param on_terrain] with the site layout [param with_layout] ("" for none).
-## [param attacker_ranks] and [param defender_ranks] map a rank to the unit ids standing in it, in placing order.
-## [param unit_sizes] gives the footprint of units bigger than one square, by unit id.
+## One part of a side's line: the units of one army (or of the side's merged armies) by rank, in placing order,
+## and the line it stands in (0 the front line, 1 behind it). [member top] and [member rows] are the rows it
+## was given when the field was built.
+class Band:
+	var ranks: Dictionary[String, PackedInt32Array] = {}
+	var line: int = 0
+	var top: int = 0
+	var rows: int = 0
+
+	static func of(unit_ranks: Dictionary[String, PackedInt32Array], in_line: int = 0) -> Band:
+		var band: Band = Band.new()
+		band.ranks = unit_ranks
+		band.line = in_line
+		return band
+
+
+## Empty rows between bands, and empty columns between a front line and the line behind it.
+const BAND_GAP: int = 1
+const LINE_GAP: int = 2
+
+
+## Builds the field for a battle on [param on_terrain] with the site layout [param with_layout] ("" for none),
+## each side standing in one band. [param attacker_ranks] and [param defender_ranks] map a rank to the unit ids
+## standing in it, in placing order. [param unit_sizes] gives the footprint of units bigger than one square.
 static func build(content: ContentDB, rng: GameRng, on_terrain: String, with_layout: String,
 		attacker_ranks: Dictionary[String, PackedInt32Array], defender_ranks: Dictionary[String, PackedInt32Array],
 		unit_sizes: Dictionary[int, int] = {}) -> Battlefield:
+	return build_bands(content, rng, on_terrain, with_layout, [Band.of(attacker_ranks)] as Array[Band],
+		[Band.of(defender_ranks)] as Array[Band], unit_sizes)
+
+
+## As [method build], each side standing in [param attacker_bands] / [param defender_bands], listed from the top.
+static func build_bands(content: ContentDB, rng: GameRng, on_terrain: String, with_layout: String,
+		attacker_bands: Array[Band], defender_bands: Array[Band], unit_sizes: Dictionary[int, int] = {}) -> Battlefield:
 	var field: Battlefield = Battlefield.new()
 	field.sizes = unit_sizes
 	field.terrain_id = on_terrain
 	field.layout_id = with_layout
 	# Taller for big armies, growing with the square root of the squares the bigger side covers, so a big army
 	# stands on a broad front instead of a long thin line.
-	var biggest: int = maxi(field._squares(attacker_ranks), field._squares(defender_ranks))
+	var biggest: int = maxi(field._side_squares(attacker_bands), field._side_squares(defender_bands))
 	field.height = clampi(ceili(content.field_tallness * sqrt(float(biggest))), content.field_height, content.field_height_max)
+	field.height = maxi(field.height, maxi(field._rows_needed(attacker_bands), field._rows_needed(defender_bands)))
+	field._share_rows(attacker_bands)
+	field._share_rows(defender_bands)
 	field.margin = content.field_margin
-	var depth: int = field._depth(attacker_ranks) + field._depth(defender_ranks)
+	var depth: int = field._side_depth(attacker_bands) + field._side_depth(defender_bands)
 	field.width = maxi(content.min_field_width, depth + content.middle_gap + 2) + field.margin * 2
-	var attacker_front: int = field._deploy(attacker_ranks, 1 + field.margin, 1)
-	var defender_front: int = field._deploy(defender_ranks, field.width - 2 - field.margin, -1)
+	var attacker_front: int = field._deploy_side(attacker_bands, 1 + field.margin, 1)
+	var defender_front: int = field._deploy_side(defender_bands, field.width - 2 - field.margin, -1)
 	var layout: BattleLayoutDef = content.get_battle_layout(with_layout)
 	var right_edge: int = defender_front - 2
 	if layout != null and not layout.wall.is_empty():
@@ -90,6 +125,114 @@ static func build(content: ContentDB, rng: GameRng, on_terrain: String, with_lay
 		for scatter: BattleLayoutDef.Scatter in layout.scatter:
 			field._scatter(content, rng, scatter, maxi(left_edge, floori(field.width / 2.0)), right_edge)
 	return field
+
+
+func _side_squares(bands: Array[Band]) -> int:
+	var total: int = 0
+	for band: Band in bands:
+		total += _squares(band.ranks)
+	return total
+
+
+## The footprint of the biggest being in [param ranks] (1 when empty).
+func _biggest(ranks: Dictionary[String, PackedInt32Array]) -> int:
+	var found: int = 1
+	for rank: String in ranks:
+		for unit_id: int in ranks[rank]:
+			found = maxi(found, size_of(unit_id))
+	return found
+
+
+## The bands of [param bands] in line [param line], top first.
+static func _in_line(bands: Array[Band], line: int) -> Array[Band]:
+	var found: Array[Band] = []
+	for band: Band in bands:
+		if band.line == line and not band.ranks.is_empty():
+			found.append(band)
+	return found
+
+
+## Rows a side's bands need at least: in each line, every band as tall as its biggest being, and the gaps.
+func _rows_needed(bands: Array[Band]) -> int:
+	var needed: int = 0
+	for line: int in 2:
+		var in_line: Array[Band] = _in_line(bands, line)
+		var rows: int = maxi(in_line.size() - 1, 0) * BAND_GAP
+		for band: Band in in_line:
+			rows += _biggest(band.ranks)
+		needed = maxi(needed, rows)
+	return needed
+
+
+## Shares the field's rows out between the bands of each line, as the squares their troops cover need, each
+## band at least as tall as its biggest being; sets each band's top row.
+func _share_rows(bands: Array[Band]) -> void:
+	for line: int in 2:
+		var in_line: Array[Band] = _in_line(bands, line)
+		if in_line.is_empty():
+			continue
+		var room: int = height - (in_line.size() - 1) * BAND_GAP
+		var total: int = 0
+		for band: Band in in_line:
+			total += _squares(band.ranks)
+		for band: Band in in_line:
+			band.rows = maxi(_biggest(band.ranks), floori(float(room) * _squares(band.ranks) / maxf(float(total), 1.0)))
+		var used: int = 0
+		for band: Band in in_line:
+			used += band.rows
+		while used > room:
+			var cut: Band = null
+			for band: Band in in_line:
+				if band.rows > _biggest(band.ranks) and (cut == null or band.rows - _biggest(band.ranks) > cut.rows - _biggest(cut.ranks)):
+					cut = band
+			if cut == null:
+				break
+			cut.rows -= 1
+			used -= 1
+		while used < room:
+			var grow: Band = in_line[0]
+			for band: Band in in_line:
+				if float(_squares(band.ranks)) / band.rows > float(_squares(grow.ranks)) / grow.rows:
+					grow = band
+			grow.rows += 1
+			used += 1
+		var top: int = 0
+		for band: Band in in_line:
+			band.top = top
+			top += band.rows + BAND_GAP
+
+
+## Columns a side needs: its lines, each as deep as its deepest band, with the gap between lines.
+func _side_depth(bands: Array[Band]) -> int:
+	var columns: int = 0
+	var lines: int = 0
+	for line: int in 2:
+		var deepest: int = 0
+		for band: Band in _in_line(bands, line):
+			deepest = maxi(deepest, _depth(band.ranks, band.rows))
+		if deepest > 0:
+			columns += deepest
+			lines += 1
+	return columns + maxi(lines - 1, 0) * LINE_GAP
+
+
+## Places a side's bands from column [param edge] toward the enemy ([param direction]): the line behind first,
+## then the front line, the fronts of a line's bands level. Returns the column of the side's front-most units.
+func _deploy_side(bands: Array[Band], edge: int, direction: int) -> int:
+	var x: int = edge
+	var front: int = edge
+	for line: int in [1, 0]:
+		var in_line: Array[Band] = _in_line(bands, line)
+		var deepest: int = 0
+		for band: Band in in_line:
+			deepest = maxi(deepest, _depth(band.ranks, band.rows))
+		if deepest == 0:
+			continue
+		for band: Band in in_line:
+			_deploy(band.ranks, x + (deepest - _depth(band.ranks, band.rows)) * direction, direction, band.top, band.rows)
+		front = x + (deepest - 1) * direction
+		x += (deepest + LINE_GAP) * direction
+	return front
 
 
 ## Squares a side's units cover (a 3x3 being counts 9).
@@ -220,26 +363,26 @@ func size_of(unit_id: int) -> int:
 	return sizes[unit_id] if sizes.has(unit_id) else 1
 
 
-## Columns a side needs: the strips of each rank in use, and an empty column between ranks.
-func _depth(ranks: Dictionary[String, PackedInt32Array]) -> int:
+## Columns a band [param rows] tall needs: the strips of each rank in use, and an empty column between ranks.
+func _depth(ranks: Dictionary[String, PackedInt32Array], rows: int) -> int:
 	var columns: int = 0
 	var used: int = 0
 	for rank: String in UnitDef.RANKS:
 		var ids: PackedInt32Array = ranks[rank] if ranks.has(rank) else PackedInt32Array()
 		if ids.is_empty():
 			continue
-		for strip: PackedInt32Array in _strips(ids):
+		for strip: PackedInt32Array in _strips(ids, rows):
 			columns += size_of(strip[0])
 		used += 1
 	return columns + maxi(used - 1, 0)
 
 
 ## A rank's units split into strips, the one nearest the enemy first: units of one size per strip (the biggest
-## first), as many as fit in the field's height.
-func _strips(ids: PackedInt32Array) -> Array[PackedInt32Array]:
+## first), as many as fit in [param rows].
+func _strips(ids: PackedInt32Array, rows: int) -> Array[PackedInt32Array]:
 	var strips: Array[PackedInt32Array] = []
 	for footprint: int in range(UnitDef.MAX_SIZE, 0, -1):
-		var per_strip: int = maxi(floori(float(height) / footprint), 1)
+		var per_strip: int = maxi(floori(float(rows) / footprint), 1)
 		var strip: PackedInt32Array = PackedInt32Array()
 		for unit_id: int in ids:
 			if size_of(unit_id) != footprint:
@@ -253,16 +396,16 @@ func _strips(ids: PackedInt32Array) -> Array[PackedInt32Array]:
 	return strips
 
 
-## Places a side's units, rank by rank, starting at column [param edge] and moving [param direction] toward the
-## enemy. Returns the column of the side's front-most units.
-func _deploy(ranks: Dictionary[String, PackedInt32Array], edge: int, direction: int) -> int:
+## Places a band's units in rows [param top] to [param top] + [param rows] - 1, rank by rank, starting at column
+## [param edge] and moving [param direction] toward the enemy. Returns the column of its front-most units.
+func _deploy(ranks: Dictionary[String, PackedInt32Array], edge: int, direction: int, top: int, rows: int) -> int:
 	var x: int = edge
 	var front: int = edge
 	for rank: String in UnitDef.RANKS:
 		var ids: PackedInt32Array = ranks[rank] if ranks.has(rank) else PackedInt32Array()
 		if ids.is_empty():
 			continue
-		var strips: Array[PackedInt32Array] = _strips(ids)
+		var strips: Array[PackedInt32Array] = _strips(ids, rows)
 		var width_used: int = 0
 		for strip: PackedInt32Array in strips:
 			width_used += size_of(strip[0])
@@ -272,9 +415,9 @@ func _deploy(ranks: Dictionary[String, PackedInt32Array], edge: int, direction: 
 			var footprint: int = size_of(strip[0])
 			offset -= footprint
 			var left: int = x + offset if direction > 0 else x - offset - footprint + 1
-			var top_row: int = floori((height - strip.size() * footprint) / 2.0)
+			var top_row: int = top + floori((rows - strip.size() * footprint) / 2.0)
 			for index: int in strip.size():
-				deployment[strip[index]] = Vector2i(left, maxi(top_row, 0) + index * footprint)
+				deployment[strip[index]] = Vector2i(left, maxi(top_row, top) + index * footprint)
 		front = x + (width_used - 1) * direction
 		x += (width_used + 1) * direction
 	return front
