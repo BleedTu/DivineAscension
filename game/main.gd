@@ -33,6 +33,8 @@ extends Node
 ##                        --battle-seed=N, --anim-time=0.25 (show attack animations that many seconds into
 ##                        the strike; the hit lands at 0.25). Nothing happens to the game. With --screenshot it
 ##                        saves the picture.
+##   --stats=UNIT         open the stats window of a made-up unit, for screenshots; traits as in --arena
+##                        (dusk_shade+flying+undead); --stats-open=TRAIT opens that trait's full effects
 
 var _map_view: MapView
 var _camera: MapCamera
@@ -133,6 +135,13 @@ func _ready() -> void:
 		_light.set_night(true, true)
 	if options.has("debug-panel"):
 		_debug.open_tab(options["debug-panel"])
+	if options.has("stats"):
+		var named: PackedStringArray = options["stats"].split("+")
+		var unit_def: UnitDef = Game.content.get_unit(named[0])
+		if unit_def != null:
+			_stats.show_unit(named[0], unit_def.hp, PackedStringArray(), named.slice(1))
+			if options.has("stats-open"):
+				_stats.open_trait(options["stats-open"])
 	if options.has("world"):
 		_map_view.show_world(options["world"].to_int() - 1)
 	if options.has("map-zoom"):

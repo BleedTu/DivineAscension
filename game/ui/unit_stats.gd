@@ -51,7 +51,10 @@ func _show(def: UnitDef, hp: int, worn: PackedStringArray, army: ArmyState, unit
 	if not worn.is_empty():
 		body.add_child(Parchment.label(Lang.t("Wears: %s") % ", ".join(worn), Color(0.9, 0.85, 0.7)))
 	if not def.traits.is_empty():
-		body.add_child(_traits_row(def, Traits.held(army, unit) if unit != null else {} as Dictionary[String, int]))
+		var timed: Dictionary[String, int] = {}
+		if unit != null:
+			timed = Traits.held(army, unit)
+		body.add_child(_traits_row(def, timed))
 	var resists: String = resist_text(def)
 	if not resists.is_empty():
 		body.add_child(Parchment.label(resists, Color(0.9, 0.85, 0.7)))
@@ -151,23 +154,76 @@ func _numbers(def: UnitDef, hp: int) -> GridContainer:
 	return grid
 
 
-## "Traits: Flying, Undead, Blessed (2 months)": boons green, flaws red; hovering one shows what it does.
-static func _traits_row(def: UnitDef, timed: Dictionary[String, int]) -> HFlowContainer:
+## Opens the full effects of trait [param trait_id] in the shown unit's trait row, as pressing its icon does.
+func open_trait(trait_id: String) -> void:
+	for icon: Node in find_children("*", "TraitIcon", true, false):
+		var trait_icon: TraitIcon = icon as TraitIcon
+		if trait_icon != null and trait_icon.trait_def.id == trait_id:
+			trait_icon.button_pressed = true
+			trait_icon.pressed.emit()
+
+
+## The traits as a row of icons ([TraitIcon]): hovering one shows its name and description, pressing it opens
+## its full effects below the row (pressing it again, or another, closes them).
+static func _traits_row(def: UnitDef, timed: Dictionary[String, int]) -> VBoxContainer:
+	var column: VBoxContainer = VBoxContainer.new()
 	var row: HFlowContainer = HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", 10)
-	row.add_child(Parchment.label(Lang.t("Traits:"), Color(0.75, 0.72, 0.64)))
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
+	column.add_child(row)
+	var details: PanelContainer = PanelContainer.new()
+	var look: StyleBoxFlat = StyleBoxFlat.new()
+	look.bg_color = Color(0.12, 0.1, 0.08, 0.92)
+	look.set_border_width_all(1)
+	look.border_color = Color(0.45, 0.38, 0.26)
+	look.set_content_margin_all(10)
+	details.add_theme_stylebox_override("panel", look)
+	details.visible = false
+	column.add_child(details)
+	var icons: Array[TraitIcon] = []
 	for trait_id: String in def.traits:
 		var trait_def: TraitDef = Game.content.get_trait(trait_id)
 		if trait_def == null:
 			continue
-		var shown: String = trait_def.name
-		if timed.has(trait_id) and timed[trait_id] > Traits.FOREVER:
-			shown += " " + Lang.n("(%d month)", "(%d months)", timed[trait_id]) % timed[trait_id]
-		var tag: Label = Parchment.label(shown, Color(0.55, 0.85, 0.5) if trait_def.good else Color(0.95, 0.5, 0.45))
-		tag.tooltip_text = trait_def.description
-		tag.mouse_filter = Control.MOUSE_FILTER_STOP
-		row.add_child(tag)
-	return row
+		var icon: TraitIcon = TraitIcon.create(trait_def, timed[trait_id] if timed.has(trait_id) else Traits.FOREVER)
+		icons.append(icon)
+		row.add_child(icon)
+	for icon: TraitIcon in icons:
+		icon.pressed.connect(func() -> void:
+			for other: TraitIcon in icons:
+				if other != icon:
+					other.set_pressed_no_signal(false)
+					other.queue_redraw()
+			details.visible = icon.button_pressed
+			if icon.button_pressed:
+				_fill_trait_details(details, icon.trait_def, icon.months))
+	return column
+
+
+## The full effects of [param trait_def] in [param details]: name, months left, description, what it changes.
+static func _fill_trait_details(details: PanelContainer, trait_def: TraitDef, months: int) -> void:
+	for old: Node in details.get_children():
+		old.queue_free()
+	var lines: VBoxContainer = VBoxContainer.new()
+	lines.add_theme_constant_override("separation", 3)
+	details.add_child(lines)
+	var heading: String = trait_def.name
+	if months > Traits.FOREVER:
+		heading += "  " + Lang.n("(%d month left)", "(%d months left)", months) % months
+	elif not trait_def.good:
+		heading += "  " + Lang.t("(a flaw)")
+	lines.add_child(Parchment.label(heading, TraitIcon.BOON if trait_def.good else TraitIcon.FLAW, 18))
+	var text_color: Color = Color(0.88, 0.84, 0.74)
+	if not trait_def.description.is_empty():
+		var about: Label = Parchment.label(trait_def.description, text_color)
+		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		about.custom_minimum_size = Vector2(600, 0)
+		lines.add_child(about)
+	for effect: String in trait_def.effect_lines(Game.content):
+		var line: Label = Parchment.label("•  " + effect, Color(0.8, 0.77, 0.66), 15)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size = Vector2(600, 0)
+		lines.add_child(line)
 
 
 static func _role(def: UnitDef) -> String:

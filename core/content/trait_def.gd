@@ -37,6 +37,8 @@ var terrain_cost: Dictionary[String, int] = {}
 ## Weapon and spell ids from data/weapons.json and data/spells.json.
 var weapons: PackedStringArray = PackedStringArray()
 var spells: PackedStringArray = PackedStringArray()
+## The picture's name in assets/traits/ (without .png); the id unless the data says otherwise.
+var icon: String = ""
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> TraitDef:
@@ -45,6 +47,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TraitDef:
 	def.name = DictRead.get_string(data, "name", def.id)
 	def.description = DictRead.get_string(data, "description")
 	def.good = DictRead.get_bool(data, "good", true)
+	def.icon = DictRead.get_string(data, "icon", def.id)
 	var where: String = "trait '%s'" % def.id
 	if def.id.is_empty():
 		errors.append("trait entry without an id")
@@ -73,6 +76,46 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TraitDef:
 	def.weapons = DictRead.get_string_array(data, "weapons")
 	def.spells = DictRead.get_string_array(data, "spells")
 	return def
+
+
+## What the trait does, one line each, for the stats window: "+4 hit points", "Resists poison 100%",
+## "Flying: ...", "Forest: 1 action point a step", "Gains the weapon Claws".
+func effect_lines(content: ContentDB) -> PackedStringArray:
+	var lines: PackedStringArray = PackedStringArray()
+	for stat: String in stats:
+		lines.append("%+d %s" % [stats[stat], Lang.t(stat.replace("_", " "))])
+	for type_id: String in resist:
+		var value: int = resist[type_id]
+		if value >= 0:
+			lines.append(Lang.t("Resists %s %d%%") % [DamageTypes.name_of(type_id), value])
+		else:
+			lines.append(Lang.t("Weak to %s: %d%% more damage") % [DamageTypes.name_of(type_id), -value])
+	for rule_id: String in rules:
+		match rule_id:
+			FLYING:
+				lines.append(Lang.t("Flying: crosses seas and open air on the map, one action point a step (when the whole army flies); in battle flies over walls, trees and rocks."))
+			SWIMMING:
+				lines.append(Lang.t("Swimming: crosses seas on the map (when the whole army swims)."))
+			ETHEREAL:
+				lines.append(Lang.t("Ethereal: physical blows pass through it three times in four."))
+			FEARLESS:
+				lines.append(Lang.t("Fearless: never routs."))
+			REGENERATE:
+				lines.append(Lang.n("Regenerates %d hit point every battle round.", "Regenerates %d hit points every battle round.",
+					rules[rule_id]) % rules[rule_id])
+			UNHEALABLE:
+				lines.append(Lang.t("Unhealable: healing spells and draining do not heal it."))
+	for terrain_id: String in terrain_cost:
+		var terrain: TerrainDef = content.get_terrain(terrain_id) if content != null else null
+		lines.append(Lang.n("%s: %d action point a step", "%s: %d action points a step", terrain_cost[terrain_id]) % [
+			terrain.name if terrain != null else terrain_id, terrain_cost[terrain_id]])
+	for weapon_id: String in weapons:
+		var weapon: WeaponDef = content.weapons[weapon_id] if content != null and content.weapons.has(weapon_id) else null
+		lines.append(Lang.t("Gains the weapon %s") % (weapon.name if weapon != null else weapon_id))
+	for spell_id: String in spells:
+		var spell: SpellDef = content.spells[spell_id] if content != null and content.spells.has(spell_id) else null
+		lines.append(Lang.t("Knows the spell %s") % (spell.name if spell != null else spell_id))
+	return lines
 
 
 static func _numbers(data: Dictionary) -> Dictionary[String, int]:
