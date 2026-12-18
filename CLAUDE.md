@@ -11,8 +11,8 @@ Godot: `G=/c/Users/Anwender/Desktop/Godot_v4.7.2-stable_win64.exe` (the scripts 
 | Any change, while working | `tools/check.sh quick` (import if needed, lint, every test but whole AI games) | ~30 s |
 | One system | `tools/check.sh spells` (lint + test files whose name contains "spells") | ~10 s |
 | Before every commit | `tools/check.sh full` (also whole AI games, `tests/slow/`); run it in the background | ~2 min |
-| A unit's stats, weapons or spells | `tools/balance.gd --unit=<id>` | ~15 s |
-| AI, economy, battle rules, a new unit or faction, or balance.gd flags something | `tools/ai_games.sh` (20 games in parallel, compared with main) | ~2 min |
+| A unit's stats, weapons or spells | `tools/balance.gd --unit=<id>` (a sanity check, not a target) | ~15 s |
+| AI, economy or battle rules | `tools/ai_games.sh` (20 games in parallel; shows what changed from main, for finding bugs, not for evening out factions) | ~2 min |
 | Unit art | `tools/fit_sprite.gd --unit=<id>` (`--fix` to move it into place) | ~2 s |
 | An attack GIF | `"$G" --headless --path . -s res://tools/cut_animation.gd -- --gif=<file> --unit=<id>`, then fit_sprite `--fix`; check frames with the arena and `--anim-time=0.1` / `0.25` / `0.5` | ~2 s |
 | How something looks in battle | `"$G" --path . -- --arena=<unit>*6:militia*8 --zoom=90 --screenshot=<file>.png` | ~4 s |
@@ -35,12 +35,14 @@ tools/ai_games.sh 20          # whole AI games; tools/ai_games.sh --save on main
 
 1. Sprites to `assets/units/<id>.png` and `<id>_attack.png` (64 x 64, facing right). `tools/fit_sprite.gd --unit=<id> --fix` puts the feet on row 61 and centres both poses; then `"$G" --headless --path . --import`.
 2. Weapon in `data/weapons.json` if new; the unit in `data/units.json`; add it to its faction's `recruits` in `data/factions.json`.
-3. `tools/check.sh quick`, then `tools/balance.gd --unit=<id>`. Adjust stats until it is not flagged against units of its own role (or the flags are understood).
-4. `tools/ai_games.sh` once; compare with main. Then `tools/check.sh full`, commit.
+3. `tools/check.sh quick`, then `tools/balance.gd --unit=<id>` as a loose check: change stats only if the unit is absurd for its price and role. Flags against other units are information, not something to fix.
+4. See that it works (a screenshot or the arena). Then `tools/check.sh full`, commit.
 
 Look at a screenshot only when fit_sprite flags a cut or the arena view is needed for a new effect.
 
 ## Rules
+
+- The game is unbalanced by design: hard, brutal and meant to make the player adapt. Factions, deities and NPC factions are never tuned against each other or toward equal win rates. Units get a loose check only. Run long balance comparisons only when asked; say so when a change swings results a lot, but leave it.
 
 - Lint treats every warning as an error (shadowing, untyped Variant into typed code, integer division, unsafe casts). Use `d[k] if d.has(k) else x`, not `dict.get` into typed variables.
 - A headless script (`-s`) that hits a runtime error before `quit()` hangs: always run tools with `timeout`, and write output to a file, not a pipe, when debugging (Windows buffers piped output).
