@@ -293,6 +293,10 @@ static func _move_side(strike: Strike, side: int, wall: Array[Vector2i]) -> void
 			flight = field.distances(targets, side, crowd.at, true)
 			break
 	var aims: Dictionary[String, PackedInt32Array] = _focus_aims(side, field, fighters, crowd)
+	# Fliers aim at their focus over obstacles too.
+	var flight_aims: Dictionary[String, PackedInt32Array] = {}
+	if not flight.is_empty():
+		flight_aims = _focus_aims(side, field, fighters, crowd, true)
 	var breached: bool = _breached(side, field, fighters, wall)
 	# Steps from the enemy over open ground (not around other units), for units falling back.
 	var away: PackedInt32Array = PackedInt32Array()
@@ -322,11 +326,14 @@ static func _move_side(strike: Strike, side: int, wall: Array[Vector2i]) -> void
 		elif _holds_position(fighter, crowd) or _could_cast(fighter, crowd, round_number):
 			continue
 		else:
-			var way: PackedInt32Array = flight if fighter.flies and not flight.is_empty() else dist
-			if aims.has(fighter.focus) and way == dist:
-				var aim: PackedInt32Array = aims[fighter.focus]
+			var flying: bool = fighter.flies and not flight.is_empty()
+			var nearest: PackedInt32Array = flight if flying else dist
+			var way: PackedInt32Array = nearest
+			var focus_aims: Dictionary[String, PackedInt32Array] = flight_aims if flying else aims
+			if focus_aims.has(fighter.focus):
+				var aim: PackedInt32Array = focus_aims[fighter.focus]
 				if _footprint_distance(fighter, fighter.cell, field, aim) \
-						<= _footprint_distance(fighter, fighter.cell, field, dist) + content.focus_detour:
+						<= _footprint_distance(fighter, fighter.cell, field, nearest) + content.focus_detour:
 					way = aim
 			for _step: int in BattleEffects.battle_move_of(fighter):
 				if not _step_toward_enemy(fighter, field, way, crowd) or _adjacent_enemies(fighter, crowd).size() > 0:
@@ -408,11 +415,13 @@ static func _sally(content: ContentDB, fighters: Array[Fighter], round_number: i
 
 ## Steps to the nearest enemy of each kind that units of [param side] prefer ([member Fighter.focus]), by kind;
 ## a kind with no enemy left fighting is missing.
-static func _focus_aims(side: int, field: Battlefield, fighters: Array[Fighter], crowd: BattleCrowd) -> Dictionary[String, PackedInt32Array]:
+static func _focus_aims(side: int, field: Battlefield, fighters: Array[Fighter], crowd: BattleCrowd,
+		over_obstacles: bool = false) -> Dictionary[String, PackedInt32Array]:
 	var aims: Dictionary[String, PackedInt32Array] = {}
 	var wanted: Dictionary[String, bool] = {}
 	for fighter: Fighter in fighters:
-		if fighter.side == side and not fighter.focus.is_empty() and fighter.active() and not fighter.holding:
+		if fighter.side == side and not fighter.focus.is_empty() and fighter.active() and not fighter.holding \
+				and (fighter.flies or not over_obstacles):
 			wanted[fighter.focus] = true
 	if wanted.is_empty():
 		return aims
@@ -425,7 +434,7 @@ static func _focus_aims(side: int, field: Battlefield, fighters: Array[Fighter],
 			found.append_array(fighter.cells())
 	for kind: String in cells:
 		var found: Array[Vector2i] = cells[kind]
-		aims[kind] = field.distances(found, side, crowd.at)
+		aims[kind] = field.distances(found, side, crowd.at, over_obstacles)
 	return aims
 
 
