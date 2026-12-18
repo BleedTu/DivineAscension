@@ -59,6 +59,10 @@ One system for every lasting property, good or bad:
 - **A faction's own rules are traits and settings in data:** no population (undead), population as food (insects), sacrifices, no diplomacy, its own resource, its own ways to win.
 - **Test the system with a third faction.** One that plays very differently (for example an undead faction) shows the system works before the other 20 arrive.
 
+### 4b. Measuring a month, and a random stream per battle
+- **A month benchmark** (`--benchmark-month`, like the drawing benchmarks): fills the worlds with many factions, armies and NPCs and measures how long the end of a month takes. Today a month takes about 50 ms; this tool shows when a later step breaks the budget.
+- **Each battle gets its own random-number stream**, seeded from the game seed, the month and the tile, instead of one shared stream. Results stay the same, now and later, however battles are run. This is what allows battles in parallel (see "Performance and simulation").
+
 ## Then: the item world
 
 ### 5. Items reworked
@@ -143,6 +147,30 @@ Lasting choices per class that change their stats, with costs and trade-offs.
 - **With NPC lords:** become a subject, or swear allegiance.
 - **With the Empire:** become a tributary. The senate gives political power and rank, and in the end the chance to control the Empire's armies or replace the mad Kaiser.
 - **The Empire's decrees** bind every civilized faction it has met.
+
+## Performance and simulation
+
+How the game stays fast as worlds, factions and NPCs grow. The rules (`core/`) already keep every world as plain data, and only the world on screen is drawn. Unseen worlds cost no graphics power, and every faction and neutral group can already act on them. World data is small (one byte per tile), so all worlds stay in memory. Unloading them to disk would add risk for almost no gain.
+
+The cost that grows is the thinking at the end of each month. The answers, in the order they are needed:
+
+- **Never by what is on screen.** Whatever is simplified is simplified by rule (who takes part, how big it is), never by where the camera is, or looking would change history. Results stay deterministic.
+- **Simpler simulation where no player takes part** (with step 15):
+  - Battles between NPCs only use a fast deterministic resolver instead of the full battle.
+  - Population, markets and control are worked out per region in totals.
+  - NPC agendas make big plans every few months and only cheap checks each month.
+- **Paths over regions** (with step 8): routes are planned over the map of regions first, then tile by tile only nearby, and kept and reused until the land changes.
+- **Several cores** (after step 4b):
+  - Battles on different tiles are fought in parallel in background threads.
+  - The AI and NPCs think while the player reads the month report.
+  - The rules use no Godot nodes, so they can run off the main thread.
+- **Battle inputs instead of logs.** Reports of NPC battles keep what went in (armies, field, seed), not the whole log. Battles are deterministic, so any battle can be re-run exactly when someone wants to watch it. This keeps saves small.
+- **Drawing bigger maps** (with step 8):
+  - Only the visible parts of a world are drawn.
+  - The last one or two worlds stay ready for quick switching.
+  - A newly entered world's picture is built in the background.
+  - The drawing benchmarks guard each change.
+- **Saving:** compressed saves, written in the background, so autosaves never freeze the game.
 
 ## All along
 
