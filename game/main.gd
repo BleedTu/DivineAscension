@@ -28,6 +28,8 @@ extends Node
 ##                        --zoom=90 (px a square; 10 to 90), --terrain=forest, --layout=town_palisade,
 ##                        --banners=off, --numbers=big|off, --overview=off, --troop-bar=off (the battle
 ##                        screen's switches), --pick=<army number> (lights up that army, counting from 1),
+##                        --preview (instead: A's armies join you and wait to attack B's, and the attack preview
+##                        opens, to set their battle line; this puts them into the game),
 ##                        --battle-seed=N, --anim-time=0.25 (show attack animations that many seconds into
 ##                        the strike; the hit lands at 0.25). Nothing happens to the game. With --screenshot it
 ##                        saves the picture.
@@ -35,6 +37,7 @@ extends Node
 var _map_view: MapView
 var _camera: MapCamera
 var _replay: BattleReplay
+var _formation: FormationPanel
 ## The army whose troops are shown (-1 = none).
 var _troop_army: int = -1
 var _rituals: RitualMenu
@@ -63,6 +66,8 @@ func _ready() -> void:
 	add_child(overlay)
 	_replay = BattleReplay.new()
 	overlay.add_child(_replay)
+	_formation = FormationPanel.new()
+	_replay.add_child(_formation)
 	# The commander windows open over the map and over the troop view.
 	var windows: CanvasLayer = CanvasLayer.new()
 	windows.layer = 20
@@ -92,9 +97,14 @@ func _ready() -> void:
 	_map_view.troops_requested.connect(_show_troops)
 	_replay.troop_clicked.connect(_on_troop_clicked)
 	_replay.unit_inspected.connect(_inspect)
-	Game.events_happened.connect(func(_events: Array[GameEvent]) -> void:
-		if _replay.is_showing_troops():
+	Game.events_happened.connect(func(events: Array[GameEvent]) -> void:
+		var attacking: int = _attack_to_preview(events)
+		if attacking >= 0:
+			_show_troops(attacking, "Your attack: set the battle line, then close (Esc). It holds until the battle.")
+			_replay.look_at_middle(0.0)
+		elif _replay.is_showing_troops() and not _formation.busy:
 			_show_troops(_troop_army))
+	_formation.changed.connect(func() -> void: _show_troops(_troop_army, "", [], false))
 
 	var options: Dictionary[String, String] = _user_options()
 	var game_seed: int = options["seed"].to_int() if options.has("seed") else randi()
@@ -185,7 +195,8 @@ func _on_world_changed(world: int) -> void:
 
 
 ## Shows [param army_id]'s troops with your other armies on its tile, lined up on the tile's battlefield.
-func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = []) -> void:
+## [param keep_places]: shown again, units keep their squares (off after the battle line changed).
+func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = [], keep_places: bool = true) -> void:
 	var state: GameState = Game.core.state
 	var lead: ArmyState = state.get_army(army_id)
 	if lead == null:
@@ -238,13 +249,36 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = []) -> vo
 		title += "   |   against %d %s" % [count, "defenders" if lead.attack_target != null else "attackers"]
 	if hint.is_empty():
 		if lead.attack_target != null:
-			hint = "Waiting to attack: troops cannot change armies until the battle is over."
+			hint = "Waiting to attack: troops cannot change armies until the battle is over; the battle line can still change."
 		elif lead.leaderless():
 			hint = "Leaderless: these troops cannot move. Choose a commander here and click them (Shift+click: all) to take them in."
 		else:
 			hint = "Click: faint card = take in, solid card = leave here (Shift: all), commander = choose.  Right click: stats."
 	_map_view.select_army(army_id)
-	_replay.show_troops(muster, army_id, title, hint, dim, fresh, loose)
+	_replay.show_troops(muster, army_id, title, hint, dim, fresh, loose, keep_places)
+	var mine: Array[ArmyState] = attackers if lead.attack_target != null else defenders
+	_formation.show_for(mine, lead.attack_target != null,
+		lead.attack_target == null and SetFormationCommand.under_attack(state, lead))
+
+
+## The preview of an attack you just ordered: the army ordered, when two or more of your armies (with troops)
+## now wait to attack that tile, so there is a line to set; -1 otherwise.
+func _attack_to_preview(events: Array[GameEvent]) -> int:
+	var state: GameState = Game.core.state
+	for event: GameEvent in events:
+		if event.type != GameEvent.ATTACK_ORDERED:
+			continue
+		var army: ArmyState = state.get_army(DictRead.get_int(event.data, "army"))
+		var owner_id: int = DictRead.get_int(event.data, "owner")
+		if army == null or army.attack_target == null or owner_id < 0 or owner_id >= state.players.size() \
+				or state.players[owner_id].is_ai:
+			continue
+		var together: int = 0
+		for other: ArmyState in state.armies_of(owner_id):
+			if other.attack_target != null and other.attack_target.equals(army.attack_target) and not other.units.is_empty():
+				together += 1
+		return army.id if together >= 2 else -1
+	return -1
 
 
 ## Your armies shown on the same tile as [param lead], in id order.
@@ -325,6 +359,9 @@ func _demo_battle() -> void:
 ## For screenshots: a battle between made-up armies (see --arena above), shown frozen.
 func _arena(options: Dictionary[String, String]) -> void:
 	var sides: PackedStringArray = options["arena"].split(":")
+	if options.has("preview"):
+		_preview_arena(sides[0], sides[1] if sides.size() > 1 else "militia*6")
+		return
 	var armies: Array[ArmyState] = show_arena(sides[0], sides[1] if sides.size() > 1 else "militia*6",
 		options["terrain"] if options.has("terrain") else "plains", options["layout"] if options.has("layout") else "",
 		options["battle-seed"].to_int() if options.has("battle-seed") else 1)
@@ -378,6 +415,44 @@ func show_arena(attack: String, defend: String, terrain: String = "plains", layo
 	data["spoils"] = []
 	_replay.show_battle(data)
 	return armies
+
+
+## --arena with --preview: the armies of [param attack] join you beside your first army and wait to attack those
+## of [param defend], neutral on the next tile; then the attack preview opens. Unlike the arena alone, this puts
+## the armies into the game (for checks only).
+func _preview_arena(attack: String, defend: String) -> void:
+	var state: GameState = Game.core.state
+	var own: Array[ArmyState] = state.armies_of(state.current().id)
+	if own.is_empty():
+		return
+	var at: WorldPos = own[0].pos
+	var map: WorldMap = state.worlds[at.world]
+	var target: WorldPos = null
+	for direction: Vector2i in Pathfinder.STRAIGHT:
+		var cell: Vector2i = at.cell + direction
+		var terrain: TerrainDef = Game.content.get_terrain(map.terrain_at(cell)) if map.in_bounds(cell) else null
+		if terrain != null and terrain.passable and state.site_at(WorldPos.at(at.world, cell)) == null:
+			target = WorldPos.at(at.world, cell)
+			break
+	if target == null:
+		return
+	var ids: Array[int] = [1000000]
+	var first: int = -1
+	for index: int in 2:
+		for army_text: String in (attack if index == 0 else defend).split("/", false):
+			var army: ArmyState = _arena_army(army_text, index, ids)
+			if index == 0:
+				army.owner = state.current().id
+				army.pos = at.duplicate_pos()
+				army.attack_target = target.duplicate_pos()
+				army.attack_order = state.new_id()
+				first = army.id if first < 0 else first
+			else:
+				army.owner = GameState.NEUTRAL
+				army.pos = target.duplicate_pos()
+			state.armies[army.id] = army
+	_show_troops(first, "Your attack: set the battle line, then close (Esc). It holds until the battle.")
+	_replay.look_at_middle(0.0)
 
 
 ## One army for the arena from "unit*count,unit*count", on [param side]; [param ids] holds the next free id.

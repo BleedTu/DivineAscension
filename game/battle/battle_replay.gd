@@ -242,8 +242,19 @@ func _layout() -> void:
 	_troop_bar_button.position = Vector2(area.x - 735, 5)
 	_pause_button.position = Vector2(area.x - 520, area.y - BAR_HEIGHT + 5)
 	_restart_button.position = Vector2(area.x - 650, area.y - BAR_HEIGHT + 5)
+	_fit_title()
 	_clamp_view()
 	queue_redraw()
+
+
+## Ends a long title with "..." before the first button on the top strip.
+func _fit_title() -> void:
+	var right: float = _banners_button.position.x
+	if _troop_bar_button.visible:
+		right = _troop_bar_button.position.x
+	_title.clip_text = true
+	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_title.size = Vector2(maxf(right - _title.position.x - 12.0, 40.0), 26.0)
 
 
 ## Opens the view on a new field: [constant START_CELL] squares (smaller if the whole field would fit at less),
@@ -428,9 +439,10 @@ func _round_has_strike(actions: Array, striker_def: String) -> bool:
 
 
 ## Shows troops: [param muster] is a [method Battle.muster] report's data. The units of [param lit_army] are lit.
-## A battle queued meanwhile plays after this is closed.
+## Shown again on the same field, units keep their squares (after a swap) unless [param keep_places] is off (after
+## the battle line changed). A battle queued meanwhile plays after this is closed.
 func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String, dim_armies: Array[int] = [],
-		fresh: Array[int] = [], loose_armies: Array[int] = []) -> void:
+		fresh: Array[int] = [], loose_armies: Array[int] = [], keep_places: bool = true) -> void:
 	_loose_armies = loose_armies.duplicate()
 	var refresh: bool = _muster and visible
 	_fresh = fresh.duplicate()
@@ -441,7 +453,7 @@ func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String,
 	_dim_armies = dim_armies.duplicate()
 	# Shown again on the same tile (after a swap): every unit keeps its square, only its card changes.
 	var kept: Dictionary[int, Vector2] = {}
-	if refresh and DictRead.get_dict(muster, "field").hash() == DictRead.get_dict(_battle, "field").hash():
+	if keep_places and refresh and DictRead.get_dict(muster, "field").hash() == DictRead.get_dict(_battle, "field").hash():
 		for unit_id: int in _units:
 			var was: Vector2 = _units[unit_id]["to"]
 			kept[unit_id] = was
@@ -465,6 +477,7 @@ func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String,
 	_picked_army = -1
 	_close_button.text = "Close (Esc)"
 	visible = true
+	_fit_title()
 	queue_redraw()
 
 
@@ -660,6 +673,7 @@ func _begin(keep_view: bool) -> void:
 	_skip_button.visible = true
 	_close_button.text = "Close (Esc)"
 	visible = true
+	_fit_title()
 	queue_redraw()
 
 

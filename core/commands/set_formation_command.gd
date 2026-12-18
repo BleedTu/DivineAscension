@@ -4,7 +4,8 @@ extends Command
 ## [member ArmyState.band_line], [member ArmyState.merged]): its place among its side's bands from the top (-1:
 ## the battle picks), the line it stands in (0 the front line, 1 behind it) and whether it stands merged with
 ## its side's other merged armies. Costs nothing. Battles are fought at the end of the month, so a choice made
-## during the month counts for them; an army attacked keeps the place set beforehand.
+## during the month counts for them. An attacker may change its place until the battle; a defender only
+## beforehand: once an enemy has ordered an attack on its tile, its line stands ([method under_attack]).
 
 const TYPE: String = "set_formation"
 ## The highest place among the bands that can be set.
@@ -38,7 +39,21 @@ func validate(_content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused("No such place in the line.")
 	if band_line < 0 or band_line > 1:
 		return CommandResult.refused("An army stands in the front line or behind it.")
+	if under_attack(state, army):
+		return CommandResult.refused("An attack on this army is ordered: too late to change its line.")
 	return CommandResult.accepted()
+
+
+## Whether an enemy has ordered an attack on [param army]'s tile while it waits there (not attacking itself):
+## then it defends in the line it was given beforehand.
+static func under_attack(state: GameState, army: ArmyState) -> bool:
+	if army.attack_target != null:
+		return false
+	for other_id: int in state.army_ids_sorted():
+		var other: ArmyState = state.armies[other_id]
+		if other.owner != army.owner and other.attack_target != null and other.attack_target.equals(army.pos):
+			return true
+	return false
 
 
 func apply(_content: ContentDB, state: GameState) -> Array[GameEvent]:
