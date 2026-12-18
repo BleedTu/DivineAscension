@@ -125,6 +125,25 @@ func nearest_enemies(fighter: Battle.Fighter, reach: int) -> Array[Battle.Fighte
 	return found
 
 
+## The fighting enemies of [param fighter] within [param reach] squares whose rank is [param rank] (the kind its
+## army prefers), in the order of [member Battle.Fighter.order].
+func enemies_within(fighter: Battle.Fighter, reach: int, rank: String) -> Array[Battle.Fighter]:
+	var found: Array[Battle.Fighter] = []
+	# A large being is listed in every block it covers.
+	var seen: Dictionary[int, bool] = {}
+	var enemy_base: int = (1 - fighter.side) * _blocks_x * _blocks_y
+	for by: int in range(maxi(_block_y(fighter.cell.y - reach), 0), mini(_block_y(fighter.cell.y + fighter.size - 1 + reach), _blocks_y - 1) + 1):
+		for bx: int in range(maxi(_block_x(fighter.cell.x - reach), 0), mini(_block_x(fighter.cell.x + fighter.size - 1 + reach), _blocks_x - 1) + 1):
+			var block: Array = _blocks[enemy_base + by * _blocks_x + bx]
+			for other: Battle.Fighter in block:
+				if other.active() and other.def.rank == rank and not seen.has(other.order) and Battle.gap(fighter, other) <= reach:
+					seen[other.order] = true
+					found.append(other)
+	if found.size() > 1:
+		found.sort_custom(func(a: Battle.Fighter, b: Battle.Fighter) -> bool: return a.order < b.order)
+	return found
+
+
 ## The blocks [param fighter] has a square in, on its side's list.
 func _blocks_of(fighter: Battle.Fighter) -> PackedInt32Array:
 	var blocks: PackedInt32Array = PackedInt32Array()

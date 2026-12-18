@@ -28,16 +28,22 @@ var attack_order: int = 0
 var band_order: int = -1
 var band_line: int = 0
 var merged: bool = false
-## What it does in battle ([SetBattleOrderCommand]): [constant ORDER_ADVANCE] goes for the enemy at once,
-## [constant ORDER_HOLD] keeps its place until an enemy comes near any of its units or one of them is hurt
-## ([member ContentDB.hold_range]), then advances.
-var battle_order: int = ORDER_ADVANCE
-## The enemy army it goes for in battle (-1: the nearest enemy, as when that army is not in the battle or has
-## nobody left fighting). Units still fight any enemy that stands next to them.
-var battle_target: int = -1
+## What it does in battle ([SetBattleOrderCommand], see [Battle]): [constant ORDER_AUTO] advances, but holds
+## when defending a wall; [constant ORDER_ADVANCE] always advances; [constant ORDER_HIT_AND_RUN] falls back
+## after a charge and charges again, and its archers keep their distance; [constant ORDER_HOLD] holds when
+## defending, until the attackers are weak enough or time runs short (behind a wall its melee units still meet
+## the enemy at a breach).
+var battle_order: String = ORDER_AUTO
+## The kind of enemy its units prefer when they have a choice: [constant UnitDef.FRONT], [constant UnitDef.MID],
+## [constant UnitDef.BACK] (by the enemy unit's rank), or "" for none.
+var battle_focus: String = ""
 
-const ORDER_ADVANCE: int = 0
-const ORDER_HOLD: int = 1
+const ORDER_AUTO: String = "auto"
+const ORDER_ADVANCE: String = "advance"
+const ORDER_HIT_AND_RUN: String = "hit_and_run"
+const ORDER_HOLD: String = "hold"
+const ORDERS: PackedStringArray = [ORDER_AUTO, ORDER_ADVANCE, ORDER_HIT_AND_RUN, ORDER_HOLD]
+const FOCUSES: PackedStringArray = ["", UnitDef.FRONT, UnitDef.MID, UnitDef.BACK]
 
 
 ## The leading commander, or (for neutral armies) the first unit; null when empty.
@@ -105,10 +111,10 @@ func to_dict() -> Dictionary:
 		data["band_line"] = band_line
 	if merged:
 		data["merged"] = true
-	if battle_order != ORDER_ADVANCE:
+	if battle_order != ORDER_AUTO:
 		data["battle_order"] = battle_order
-	if battle_target >= 0:
-		data["battle_target"] = battle_target
+	if not battle_focus.is_empty():
+		data["battle_focus"] = battle_focus
 	return data
 
 
@@ -129,6 +135,10 @@ static func from_dict(data: Dictionary) -> ArmyState:
 	army.band_order = DictRead.get_int(data, "band_order", -1)
 	army.band_line = clampi(DictRead.get_int(data, "band_line", 0), 0, 1)
 	army.merged = DictRead.get_bool(data, "merged", false)
-	army.battle_order = clampi(DictRead.get_int(data, "battle_order", ORDER_ADVANCE), ORDER_ADVANCE, ORDER_HOLD)
-	army.battle_target = DictRead.get_int(data, "battle_target", -1)
+	# Saves from before the orders were named kept 1 for hold, which attackers no longer have.
+	var order: Variant = data["battle_order"] if data.has("battle_order") else ORDER_AUTO
+	var named: String = order if order is String else (ORDER_HOLD if order is float or order is int else ORDER_AUTO)
+	army.battle_order = named if ORDERS.has(named) else ORDER_AUTO
+	var focus: String = DictRead.get_string(data, "battle_focus")
+	army.battle_focus = focus if FOCUSES.has(focus) else ""
 	return army

@@ -58,7 +58,7 @@ const SPELLS_CHOSEN: String = "spells_chosen"
 const FORMATION_SET: String = "formation_set"
 ## A player placed units for battle: {player, count} ([PlaceUnitsCommand]).
 const UNITS_PLACED: String = "units_placed"
-## An army's battle order was set: {player, army, order, target}.
+## An army's battle order was set: {player, army, order, focus}.
 const BATTLE_ORDER_SET: String = "battle_order_set"
 ## A random event happened: {event, player, text, army?, pos?}.
 const WORLD_EVENT: String = "world_event"

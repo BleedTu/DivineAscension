@@ -16,7 +16,7 @@
 		"event_chance_per_chaos": 0.4
 	},
 	"combat": {
-		"_comment": "max_rounds: battle length; the defender holds if time runs out. rout_losses: share of an army lost before its units start to flee, without commanders; morale_rank_step: how much later (share of the army) for each command rank of its highest-ranked commander still fighting; morale_support_step: the same for each rank of the highest-ranked commander of its side's other armies; morale_leader_lost: how much sooner once every commander it had has fallen or fled. heal_percent: hp regained each month. field_height / min_field_width: battlefield size in squares for small armies; the field grows wider for deep armies, and taller (up to field_height_max) for big ones: field_tallness times the square root of the squares the bigger side covers (2: 100 squares keep 20 rows, 400 make 40, 2,000 make 90). field_margin: open ground behind each army (fleeing units leave the battle when they reach it). middle_gap: empty columns between the two armies at the start. cover_penalty: lower hit chance for ranged attacks on a unit in cover. hold_range: an army ordered to hold keeps its place until an enemy is this many steps from one of its units (or one of them is hurt). explode_chance: percent chance that a damage roll at its maximum rolls again and adds the new roll minus 1, again and again (exploding dice; kept very rare).",
+		"_comment": "max_rounds: battle length; the defender holds if time runs out. rout_losses: share of an army lost before its units start to flee, without commanders; morale_rank_step: how much later (share of the army) for each command rank of its highest-ranked commander still fighting; morale_support_step: the same for each rank of the highest-ranked commander of its side's other armies; morale_leader_lost: how much sooner once every commander it had has fallen or fled. heal_percent: hp regained each month. field_height / min_field_width: battlefield size in squares for small armies; the field grows wider for deep armies, and taller (up to field_height_max) for big ones: field_tallness times the square root of the squares the bigger side covers (2: 100 squares keep 20 rows, 400 make 40, 2,000 make 90). field_margin: open ground behind each army (fleeing units leave the battle when they reach it). middle_gap: empty columns between the two armies at the start. cover_penalty: lower hit chance for ranged attacks on a unit in cover. Battle orders: a holding defender (ordered to, or on Auto behind a wall) keeps its place until the attackers' strength (worth times health of those still fighting) falls below sally_strength of its own, or round hold_rounds has passed; once its wall is breached, its melee units come out to meet the enemy. Hit and run: a charging unit falls back run_back_steps squares after run_melee_rounds rounds of melee and charges again (leaving melee gives each enemy next to it a free strike); a ranged unit with shots steps back when an enemy is within skirmish_range squares. focus_detour: how many more steps a unit walks to reach the kind of enemy its army prefers rather than the nearest. explode_chance: percent chance that a damage roll at its maximum rolls again and adds the new roll minus 1, again and again (exploding dice; kept very rare).",
 		"max_rounds": 60,
 		"field_height": 20,
 		"field_height_max": 120,
@@ -29,7 +29,12 @@
 		"morale_rank_step": 0.02,
 		"morale_support_step": 0.01,
 		"morale_leader_lost": 0.15,
-		"hold_range": 5,
+		"sally_strength": 0.7,
+		"hold_rounds": 40,
+		"run_melee_rounds": 2,
+		"run_back_steps": 3,
+		"skirmish_range": 2,
+		"focus_detour": 3,
 		"explode_chance": 4,
 		"heal_percent": 10
 	},

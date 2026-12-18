@@ -8,8 +8,8 @@ extends PanelContainer
 ## field redraws as it will be. Units placed by hand ([PlacementLayer]) stand where they were put; the band
 ## buttons and Auto put them back in their bands. Its first row switches the troop view between Troops (moving
 ## units between armies) and Positions (placing them), and undoes the last placing. Each band also has its
-## orders ([SetBattleOrderCommand]): Advance or Hold, and for an attack the enemy army it goes for. A defender's
-## line and orders are locked once an attack on it is ordered.
+## orders ([SetBattleOrderCommand]): Auto, Advance, Hit and run or Hold, and the kind of enemy it prefers. A
+## defender's line and orders are locked once an attack on it is ordered.
 
 ## The line was changed (after its commands): the troop view redraws with the units on their new squares.
 signal changed
@@ -23,8 +23,7 @@ const BACKGROUND: Color = Color(0.05, 0.05, 0.06, 0.82)
 const LOCKED_TEXT: String = "An attack on these armies is ordered: they defend in the line set before."
 
 var _armies: Array[ArmyState] = []
-## The enemy armies of the battle an attack is ordered on (empty for defenders: they cannot pick a target).
-var _foes: Array[ArmyState] = []
+var _attacking: bool = false
 var _groups: Array[PackedInt32Array] = []
 ## Each army's line and merging as the panel will send them (the game's own change only by command).
 var _line: Dictionary[int, int] = {}
@@ -50,11 +49,10 @@ func _ready() -> void:
 ## Shows the line of [param armies] (your armies in one battle), over the enemy's side of the screen (the right
 ## when [param attacking], else the left) so it never hides your own line. [param locked]: a defender attacked
 ## already, shown but not changed. [param placing]: the troop view is in Positions mode; [param can_undo]: a
-## placing can be undone. [param foes]: the enemy armies, for an attack's targets.
-func show_for(armies: Array[ArmyState], attacking: bool, locked: bool, placing: bool = false, can_undo: bool = false,
-		foes: Array[ArmyState] = []) -> void:
+## placing can be undone.
+func show_for(armies: Array[ArmyState], attacking: bool, locked: bool, placing: bool = false, can_undo: bool = false) -> void:
 	_armies = armies.duplicate()
-	_foes = foes.duplicate() if attacking else [] as Array[ArmyState]
+	_attacking = attacking
 	_groups = Battle.formation(Game.content, _armies)
 	_line.clear()
 	_merged.clear()
@@ -151,7 +149,7 @@ func _row(index: int, locked: bool) -> HBoxContainer:
 	return row
 
 
-## Under a band's row: its orders, Advance or Hold, and for an attack the enemy army it goes for.
+## Under a band's row: its orders and the kind of enemy it prefers.
 func _orders_row(index: int, locked: bool) -> HBoxContainer:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
@@ -159,71 +157,40 @@ func _orders_row(index: int, locked: bool) -> HBoxContainer:
 	indent.custom_minimum_size = Vector2(24, 0)
 	row.add_child(indent)
 	var lead: ArmyState = _army(_groups[index][0])
-	var holding: bool = lead.battle_order == ArmyState.ORDER_HOLD
-	var order: Button = _button("Hold" if holding else "Advance", _set_order.bind(index, ArmyState.ORDER_ADVANCE if holding else ArmyState.ORDER_HOLD), locked)
-	order.tooltip_text = ("Holds its place until an enemy comes within %d steps or it is hurt; then it advances. Click: advance at once." \
-		% Game.content.hold_range) if holding else "Advances at once. Click: hold its place until the enemy comes near."
-	order.custom_minimum_size = Vector2(72, 0)
-	row.add_child(order)
-	if not _foes.is_empty():
-		row.add_child(_target_list(index, lead.battle_target, locked))
+	var hold: String = "Hold" if not _attacking else "Hold (when defending)"
+	row.add_child(_list(ArmyState.ORDERS, ["Auto", "Advance", "Hit and run", hold] as Array[String], lead.battle_order, locked,
+		"Auto: advance; when defending a wall, hold behind it.\nAdvance: go for the enemy at once.\n"
+		+ "Hit and run: charging units fall back after %d rounds of melee and charge again; archers keep their distance.\n" % Game.content.run_melee_rounds
+		+ "Hold (defenders): keep your places until the attackers are weak, or round %d. Once the wall is breached, melee units meet the enemy; archers keep their places." % Game.content.hold_rounds,
+		func(order: String) -> void: _send_orders(index, order, lead.battle_focus)))
+	row.add_child(_list(ArmyState.FOCUSES, ["Any foe", "Front foes", "Middle foes", "Back foes"] as Array[String], lead.battle_focus, locked,
+		"The kind of enemy this band prefers when it has a choice (after whoever struck at it), "
+		+ "and walks a little further to reach. Front: front-line troops; Back: archers, mages and the like.",
+		func(focus: String) -> void: _send_orders(index, lead.battle_order, focus)))
 	return row
 
 
-## The enemy army band [param index] goes for: the nearest enemy, or one of [member _foes].
-func _target_list(index: int, target: int, locked: bool) -> OptionButton:
+## A list of [param texts] for [param values], showing [param current]; picking one calls [param action] with its
+## value.
+func _list(values: PackedStringArray, texts: Array[String], current: String, locked: bool, tip: String, action: Callable) -> OptionButton:
 	var list: OptionButton = OptionButton.new()
 	list.focus_mode = Control.FOCUS_NONE
 	list.add_theme_font_size_override("font_size", FONT - 1)
-	list.fit_to_longest_item = true
-	list.add_item("Nearest foe", -1)
-	for foe: ArmyState in _foes:
-		list.add_item("Attack: %s %d" % [_foe_name(foe), foe.units.size()], foe.id)
-		if foe.id == target:
-			list.select(list.item_count - 1)
-	# Hovering an enemy army in the list lights it up on the field.
-	var replay: BattleReplay = get_parent() as BattleReplay
-	if replay != null:
-		var popup: PopupMenu = list.get_popup()
-		popup.id_focused.connect(func(army_id: int) -> void: replay.pick_army(army_id))
-		popup.popup_hide.connect(func() -> void: replay.pick_army(-1))
+	for index: int in values.size():
+		list.add_item(texts[index], index)
+	list.select(maxi(values.find(current), 0))
 	list.disabled = locked
-	list.tooltip_text = "The enemy army this band goes for. It still fights any enemy that stands in its way."
-	list.item_selected.connect(func(item: int) -> void: _set_target(index, list.get_item_id(item)))
+	list.tooltip_text = tip
+	list.item_selected.connect(func(item: int) -> void: action.call(values[item]))
 	return list
 
 
-## An enemy army by its commander, or else by its two most common troops.
-func _foe_name(foe: ArmyState) -> String:
-	var named: String = _name_of(foe)
-	if not named.begins_with("Leaderless"):
-		return named.get_slice(" (", 0)
-	var counts: Dictionary[String, int] = {}
-	for unit: UnitState in foe.units:
-		counts[unit.def_id] = (counts[unit.def_id] if counts.has(unit.def_id) else 0) + 1
-	var kinds: Array[String] = counts.keys()
-	kinds.sort_custom(func(a: String, b: String) -> bool: return counts[a] > counts[b] or (counts[a] == counts[b] and a < b))
-	var names: PackedStringArray = PackedStringArray()
-	for def_id: String in kinds.slice(0, 2):
-		var def: UnitDef = Game.content.get_unit(def_id)
-		names.append(def.name if def != null else def_id)
-	return " + ".join(names)
-
-
-func _set_order(index: int, order: int) -> void:
-	_send_orders(index, order, _army(_groups[index][0]).battle_target)
-
-
-func _set_target(index: int, target: int) -> void:
-	_send_orders(index, _army(_groups[index][0]).battle_order, target)
-
-
 ## Gives every army of band [param index] the same orders.
-func _send_orders(index: int, order: int, target: int) -> void:
+func _send_orders(index: int, order: String, focus: String) -> void:
 	busy = true
 	var player: int = Game.core.state.current().id
 	for army_id: int in _groups[index]:
-		Game.submit(SetBattleOrderCommand.create(player, army_id, order, target))
+		Game.submit(SetBattleOrderCommand.create(player, army_id, order, focus))
 	busy = false
 	changed.emit()
 
