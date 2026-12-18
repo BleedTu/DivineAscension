@@ -18,12 +18,15 @@ extends Node
 ##   --night              night has fallen (as a ritual will bring it), for screenshots of the night light
 ##   --debug-panel=Tab    open the debug panel (F12) at start on that tab (Cheats, Map, Time, Battle,
 ##                        Display), for screenshots
-##   --benchmark          measure how fast the map draws in several views, print it and quit ([FrameBenchmark])
+##   --benchmark          measure how fast the map draws in several views, print it and quit ([FrameBenchmark]);
+##                        with --arena, how fast the battle screen draws that battle playing
 ##   --autoplay=N         the AI plays your side for N months (or until the game ends), for screenshots
 ##   --arena=A:B          show a made-up battle, frozen when the first unit of A strikes, for checking art and
 ##                        effects: A and B are "unit*count,unit*count" (attacker first), e.g.
-##                        --arena=dawn_swordsman*6:militia*8. Also --round=N (freeze there instead),
+##                        --arena=dawn_swordsman*6:militia*8; "/" splits a side into armies
+##                        (captain,militia*40/captain,archer*20). Also --round=N (freeze there instead),
 ##                        --zoom=90 (px a square; 10 to 90), --terrain=forest, --layout=town_palisade,
+##                        --banners=off, --numbers=big|off, --overview=off (the battle screen's switches),
 ##                        --battle-seed=N, --anim-time=0.25 (show attack animations that many seconds into
 ##                        the strike; the hit lands at 0.25). Nothing happens to the game. With --screenshot it
 ##                        saves the picture.
@@ -115,7 +118,11 @@ func _ready() -> void:
 			_camera.focus(_map_view.cell_center(Vector2i(at[0].to_int(), at[1].to_int())))
 	if options.has("screenshot"):
 		await _take_screenshot(options["screenshot"])
-	if options.has("benchmark"):
+	if options.has("benchmark") and options.has("arena"):
+		var battle_benchmark: FrameBenchmark = FrameBenchmark.new()
+		add_child(battle_benchmark)
+		await battle_benchmark.run_battle(_replay)
+	elif options.has("benchmark"):
 		var benchmark: FrameBenchmark = FrameBenchmark.new()
 		benchmark.map_view = _map_view
 		benchmark.camera = _camera
@@ -320,6 +327,10 @@ func _arena(options: Dictionary[String, String]) -> void:
 	var armies: Array[ArmyState] = show_arena(sides[0], sides[1] if sides.size() > 1 else "militia*6",
 		options["terrain"] if options.has("terrain") else "plains", options["layout"] if options.has("layout") else "",
 		options["battle-seed"].to_int() if options.has("battle-seed") else 1)
+	_replay.set_switches(not options.has("banners") or options["banners"] != "off",
+		options["numbers"] if options.has("numbers") else "all", not options.has("overview") or options["overview"] != "off")
+	if options.has("benchmark"):
+		return
 	var striker: String = armies[0].units[0].def_id if not armies[0].units.is_empty() else ""
 	var focus: int = armies[0].units[0].id if not armies[0].units.is_empty() else 0
 	_replay.freeze_at(options["round"].to_int() if options.has("round") else 0, striker,
@@ -334,35 +345,54 @@ func show_arena(attack: String, defend: String, terrain: String = "plains", layo
 	var sides: PackedStringArray = [attack, defend]
 	var ids: Array[int] = [1000000]
 	var armies: Array[ArmyState] = []
+	var by_side: Array[Array] = [[], []]
 	for index: int in 2:
-		var army: ArmyState = ArmyState.new()
-		army.id = ids[0]
-		army.owner = index if index < Game.core.state.players.size() else GameState.NEUTRAL
-		ids[0] += 1
-		for part: String in sides[index].split(",", false):
-			var bits: PackedStringArray = part.split("*")
-			var def: UnitDef = Game.content.get_unit(bits[0])
-			if def == null:
-				push_error("--arena: no unit %s" % bits[0])
-				continue
-			for _i: int in (bits[1].to_int() if bits.size() > 1 else 1):
-				var unit: UnitState = UnitState.create(ids[0], def)
-				ids[0] += 1
-				army.units.append(unit)
-				if def.commander and army.leader_id == 0:
-					army.leader_id = unit.id
-		armies.append(army)
+		for army_text: String in sides[index].split("/", false):
+			var army: ArmyState = _arena_army(army_text, index, ids)
+			armies.append(army)
+			by_side[index].append(army)
+	var attackers: Array[ArmyState] = []
+	attackers.assign(by_side[0])
+	var defenders: Array[ArmyState] = []
+	defenders.assign(by_side[1])
 	var setting: Battle.Setting = Battle.Setting.of(terrain, layout)
 	var rng: GameRng = GameRng.from_seed(battle_seed)
-	var report: Battle.Report = Battle.fight(Game.content, rng, [armies[0]], [armies[1]], setting)
+	var report: Battle.Report = Battle.fight(Game.content, rng, attackers, defenders, setting)
 	var data: Dictionary = report.to_dict()
 	data["pos"] = WorldPos.at(0, Vector2i.ZERO).to_dict()
-	data["attacker"] = armies[0].id
-	data["attackers"] = [armies[0].id]
-	data["leaders"] = [armies[0].leader_id, armies[1].leader_id]
+	data["attacker"] = attackers[0].id
+	var attacker_ids: Array[int] = []
+	var leaders: Array[int] = []
+	for army: ArmyState in armies:
+		if army.owner == 0:
+			attacker_ids.append(army.id)
+		leaders.append(army.leader_id)
+	data["attackers"] = attacker_ids
+	data["leaders"] = leaders
 	data["spoils"] = []
 	_replay.show_battle(data)
 	return armies
+
+
+## One army for the arena from "unit*count,unit*count", on [param side]; [param ids] holds the next free id.
+func _arena_army(text: String, side: int, ids: Array[int]) -> ArmyState:
+	var army: ArmyState = ArmyState.new()
+	army.id = ids[0]
+	army.owner = side if side < Game.core.state.players.size() else GameState.NEUTRAL
+	ids[0] += 1
+	for part: String in text.split(",", false):
+		var bits: PackedStringArray = part.split("*")
+		var def: UnitDef = Game.content.get_unit(bits[0])
+		if def == null:
+			push_error("--arena: no unit %s" % bits[0])
+			continue
+		for _i: int in (bits[1].to_int() if bits.size() > 1 else 1):
+			var unit: UnitState = UnitState.create(ids[0], def)
+			ids[0] += 1
+			army.units.append(unit)
+			if def.commander and army.leader_id == 0:
+				army.leader_id = unit.id
+	return army
 
 
 ## The AI plays every side for [param months] months or until someone wins (--autoplay, the debug panel).
