@@ -10,6 +10,13 @@ var hp: int = 1
 ## first of its known spells fill its slots ([method slotted]).
 var spells: PackedStringArray = PackedStringArray()
 var chose_spells: bool = false
+## Where its player placed it for battle ([PlaceUnitsCommand]), or [constant NO_SPOT]: x columns back from the
+## edge of its side's zone that faces the enemy (0: the front-most column), y rows below the middle of the field
+## (negative: above). Kept when it changes armies, so a split army stands as before ([Battlefield]).
+var spot: Vector2i = NO_SPOT
+
+## No place set: the battle places it (by its rank, beside its army).
+const NO_SPOT: Vector2i = Vector2i(-1, 0)
 
 
 static func create(unit_id: int, def: UnitDef) -> UnitState:
@@ -38,7 +45,13 @@ func to_dict() -> Dictionary:
 	var data: Dictionary = {"id": id, "def": def_id, "hp": hp}
 	if chose_spells:
 		data["spells"] = Array(spells)
+	if has_spot():
+		data["spot"] = [spot.x, spot.y]
 	return data
+
+
+func has_spot() -> bool:
+	return spot.x >= 0
 
 
 static func from_dict(data: Dictionary) -> UnitState:
@@ -49,4 +62,7 @@ static func from_dict(data: Dictionary) -> UnitState:
 	if data.has("spells"):
 		unit.chose_spells = true
 		unit.spells = PackedStringArray(DictRead.get_string_array(data, "spells"))
+	var place: Array = DictRead.get_array(data, "spot")
+	if place.size() == 2:
+		unit.spot = Vector2i(roundi(DictRead.to_float(place[0], -1.0)), roundi(DictRead.to_float(place[1])))
 	return unit

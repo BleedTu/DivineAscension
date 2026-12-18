@@ -930,6 +930,43 @@ static func formation(content: ContentDB, armies: Array[ArmyState]) -> Array[Pac
 	return arranged
 
 
+## Where the players placed their units ([member UnitState.spot]): the armies with the highest-ranked commander
+## placed first (keeping their spots when two armies want the same squares), then in their line's order.
+static func _placing(content: ContentDB, attackers: Array[ArmyState], defenders: Array[ArmyState]) -> Battlefield.Placing:
+	var placing: Battlefield.Placing = Battlefield.Placing.new()
+	var by_id: Dictionary[int, ArmyState] = {}
+	var keys: Dictionary[int, PackedInt32Array] = {}
+	var listed: Array[int] = []
+	for side: int in 2:
+		var armies: Array[ArmyState] = attackers if side == ATTACKER else defenders
+		var place: int = 0
+		for group: PackedInt32Array in formation(content, armies):
+			for army_id: int in group:
+				keys[army_id] = PackedInt32Array([0, place])
+				place += 1
+		for army: ArmyState in armies:
+			by_id[army.id] = army
+			var best: int = 0
+			for unit: UnitState in army.units:
+				placing.army_of[unit.id] = army.id
+				if unit.has_spot():
+					placing.spots[unit.id] = unit.spot
+				var def: UnitDef = content.get_unit(unit.def_id)
+				if def != null:
+					best = maxi(best, def.command_rank)
+			if keys.has(army.id):
+				keys[army.id][0] = best
+				listed.append(army.id)
+	listed.sort_custom(func(a: int, b: int) -> bool:
+		if keys[a][0] != keys[b][0]:
+			return keys[a][0] > keys[b][0]
+		if keys[a][1] != keys[b][1]:
+			return keys[a][1] < keys[b][1]
+		return a < b)
+	placing.order = PackedInt32Array(listed)
+	return placing
+
+
 ## The field and the fighters standing on it, before the first round.
 class Lineup:
 	var field: Battlefield
@@ -969,7 +1006,8 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 				ids.append(unit.id)
 				army_ranks[fighter.def.rank] = ids
 	var field: Battlefield = Battlefield.build_bands(content, rng, where.terrain_id, where.layout_id,
-		_bands_of(content, attackers, ranks), _bands_of(content, defenders, ranks), sizes)
+		_bands_of(content, attackers, ranks), _bands_of(content, defenders, ranks), sizes,
+		_placing(content, attackers, defenders))
 	for fighter: Fighter in fighters:
 		fighter.cell = field.deployment[fighter.unit.id]
 		report.units.append({"uid": fighter.unit.id, "def": fighter.unit.def_id, "side": fighter.side,
