@@ -23,7 +23,11 @@ extends Control
 ## critical hits, spells), none) and an overview map of the whole field in the bottom left corner (M, shown
 ## when the field is bigger than the screen; click or drag on it to look there). Zoomed out, blows in melee
 ## draw no line, only shots and spells do. The ground, grid and obstacles are drawn on their own layer, only
-## when the view changes.
+## when the view changes. A banner shows the commander's name and how many of the army's troops are still on
+## the field; clicking a commander or its banner lights up its army (click again, or elsewhere, to stop). The
+## troop bar under the top strip (T) shows your troops against the enemy's, each side in its colour, its share
+## of the bar as large as its share of the troops on the field.
+## Pause (P) stops the replay where it is; Restart (R) plays the battle again from the start.
 ##
 ## It also shows an army's troops ([method show_troops]): your armies on a tile lined up on its battlefield as
 ## they would deploy, nothing moving. The units of the chosen army are lit, the others darkened; clicking a unit
@@ -56,6 +60,8 @@ const NUMBERS_ALL: int = 0
 const NUMBERS_BIG: int = 1
 const NUMBERS_OFF: int = 2
 const NUMBERS_NAMES: PackedStringArray = ["all", "big", "off"]
+## How much lighter the army lit up by clicking its commander is drawn.
+const PICKED_LIGHT: float = 0.28
 const MAX_CELL: float = 90.0
 const KEY_PAN_SPEED: float = 700.0
 const ATTACK_FLASH: Color = Color(1, 0.85, 0.3)
@@ -122,6 +128,21 @@ const FRESH_SECONDS: float = 1.2
 static var _show_banners: bool = true
 static var _numbers: int = NUMBERS_ALL
 static var _show_overview: bool = true
+static var _show_troop_bar: bool = true
+var _troop_bar_button: Button
+var _pause_button: Button
+var _restart_button: Button
+var _paused: bool = false
+## The army lit up by clicking its commander or banner (-1: none).
+var _picked_army: int = -1
+## The banners drawn last frame and their armies, to click on.
+var _banner_rects: Array[Rect2] = []
+var _banner_rect_armies: PackedInt32Array = PackedInt32Array()
+## The side shown as yours in the troop bar: a human player's side, else the attacker.
+var _your_side: int = Battle.ATTACKER
+## Troops of each side still on the field this frame.
+var _side_counts: PackedInt32Array = PackedInt32Array([0, 0])
+var _snap_side: PackedInt32Array = PackedInt32Array()
 var _banners_button: Button
 var _numbers_button: Button
 var _overview_button: Button
@@ -195,6 +216,9 @@ func _ready() -> void:
 	_banners_button = _button("", _toggle_banners)
 	_numbers_button = _button("", _cycle_numbers)
 	_overview_button = _button("", _toggle_overview)
+	_troop_bar_button = _button("", _toggle_troop_bar)
+	_pause_button = _button("Pause (P)", _toggle_pause)
+	_restart_button = _button("Restart (R)", _restart)
 	_name_switches()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -213,6 +237,9 @@ func _layout() -> void:
 	_overview_button.position = Vector2(area.x - 300, 5)
 	_numbers_button.position = Vector2(area.x - 445, 5)
 	_banners_button.position = Vector2(area.x - 590, 5)
+	_troop_bar_button.position = Vector2(area.x - 735, 5)
+	_pause_button.position = Vector2(area.x - 520, area.y - BAR_HEIGHT + 5)
+	_restart_button.position = Vector2(area.x - 650, area.y - BAR_HEIGHT + 5)
 	_clamp_view()
 	queue_redraw()
 
@@ -281,11 +308,12 @@ func _min_cell() -> float:
 	return clampf(_fit_cell(), MIN_FIT_CELL, MIN_CELL)
 
 
-## Sets the switches in the top strip: banners, numbers ("all", "big" or "off") and the overview map.
-func set_switches(banners: bool, numbers: String, overview: bool) -> void:
+## Sets the switches in the top strip: banners, numbers ("all", "big" or "off"), the overview map and the troop bar.
+func set_switches(banners: bool, numbers: String, overview: bool, troop_bar: bool = true) -> void:
 	_show_banners = banners
 	_numbers = maxi(NUMBERS_NAMES.find(numbers), 0)
 	_show_overview = overview
+	_show_troop_bar = troop_bar
 	_name_switches()
 
 
@@ -299,6 +327,23 @@ func _cycle_numbers() -> void:
 	_name_switches()
 
 
+func _toggle_troop_bar() -> void:
+	_show_troop_bar = not _show_troop_bar
+	_name_switches()
+
+
+func _toggle_pause() -> void:
+	_paused = not _paused
+	_pause_button.text = "Play (P)" if _paused else "Pause (P)"
+
+
+## Plays the battle shown again from its first round, keeping the view.
+func _restart() -> void:
+	if _muster or _battle.is_empty():
+		return
+	_begin(true)
+
+
 func _toggle_overview() -> void:
 	_show_overview = not _show_overview
 	_name_switches()
@@ -308,6 +353,7 @@ func _name_switches() -> void:
 	_banners_button.text = "Banners: %s (B)" % ("on" if _show_banners else "off")
 	_numbers_button.text = "Numbers: %s (N)" % NUMBERS_NAMES[_numbers]
 	_overview_button.text = "Map: %s (M)" % ("on" if _show_overview else "off")
+	_troop_bar_button.text = "Troop bar: %s (T)" % ("on" if _show_troop_bar else "off")
 	queue_redraw()
 
 
@@ -411,6 +457,10 @@ func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String,
 	_status.text = hint
 	_skip_button.visible = false
 	_speed_button.visible = false
+	_pause_button.visible = false
+	_restart_button.visible = false
+	_troop_bar_button.visible = false
+	_picked_army = -1
 	_close_button.text = "Close (Esc)"
 	visible = true
 	queue_redraw()
@@ -514,12 +564,42 @@ func _gui_input(event: InputEvent) -> void:
 			unit_inspected.emit(looked, DictRead.get_int(seen, "army"), DictRead.get_string(seen, "def"), DictRead.get_int(seen, "hp"))
 			accept_event()
 		return
+	if click.button_index == MOUSE_BUTTON_LEFT and not _muster:
+		_pick_at(click.position)
+		accept_event()
+		return
 	if not _muster or click.button_index != MOUSE_BUTTON_LEFT:
 		return
 	var clicked: int = _unit_at(click.position)
 	if clicked != 0:
 		troop_clicked.emit(clicked, DictRead.get_int(_units[clicked], "army"))
 		accept_event()
+
+
+## Lights up army [param army_id] (-1: none), as clicking its commander does.
+func pick_army(army_id: int) -> void:
+	_picked_army = army_id
+	_snap_dirty = true
+	queue_redraw()
+
+
+## Lights up the army whose banner or commander is at [param point]; the same army again, or anything else,
+## puts the light out.
+func _pick_at(point: Vector2) -> void:
+	var army_id: int = -1
+	for index: int in range(_banner_rects.size() - 1, -1, -1):
+		if _banner_rects[index].grow(2.0).has_point(point):
+			army_id = _banner_rect_armies[index]
+			break
+	if army_id < 0:
+		var clicked: int = _unit_at(point)
+		if clicked != 0:
+			var def: UnitDef = Game.content.get_unit(DictRead.get_string(_units[clicked], "def"))
+			if def != null and def.commander:
+				army_id = DictRead.get_int(_units[clicked], "army")
+	_picked_army = -1 if army_id == _picked_army else army_id
+	_snap_dirty = true
+	queue_redraw()
 
 
 ## The unit drawn at [param point] on screen (still on the field), or 0.
@@ -542,11 +622,24 @@ func _start_next() -> void:
 		finished.emit()
 		return
 	_battle = _queue.pop_front()
+	_picked_army = -1
+	_begin(false)
+
+
+## Starts showing [member _battle] from its first round; [param keep_view] keeps the camera where it is.
+func _begin(keep_view: bool) -> void:
 	_muster = false
+	_paused = false
+	_pause_button.text = "Pause (P)"
 	_speed_button.visible = true
-	_load_field(DictRead.get_dict(_battle, "field"))
+	_pause_button.visible = true
+	_restart_button.visible = true
+	_troop_bar_button.visible = true
+	_load_field(DictRead.get_dict(_battle, "field"), keep_view)
 	_load_units()
-	_reset_view()
+	if not keep_view:
+		_reset_view()
+	_your_side = _human_side()
 	_rounds.clear()
 	for action: Dictionary in DictRead.get_dict_array(_battle, "actions"):
 		var round_number: int = DictRead.get_int(action, "round", 1)
@@ -566,6 +659,18 @@ func _start_next() -> void:
 	_close_button.text = "Close (Esc)"
 	visible = true
 	queue_redraw()
+
+
+## The side of a human player in the battle shown, else the attacker.
+func _human_side() -> int:
+	var owners: Array = DictRead.get_array(_battle, "owners")
+	if Game.core == null:
+		return Battle.ATTACKER
+	for side: int in mini(owners.size(), 2):
+		var owner_id: int = roundi(DictRead.to_float(owners[side], -1.0))
+		if owner_id >= 0 and owner_id < Game.core.state.players.size() and not Game.core.state.players[owner_id].is_ai:
+			return side
+	return Battle.ATTACKER
 
 
 func _load_units() -> void:
@@ -669,7 +774,7 @@ func _process(delta: float) -> void:
 	if not _fresh.is_empty() and _fresh_time < FRESH_SECONDS:
 		_fresh_time += delta
 		queue_redraw()
-	if _phase == "done":
+	if _phase == "done" or _paused:
 		return
 	if not is_inf(_timer):
 		_clock += delta * _speed
@@ -712,6 +817,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_cycle_numbers()
 	elif key.pressed and not key.echo and key.physical_keycode == KEY_M:
 		_toggle_overview()
+	elif key.pressed and not key.echo and key.physical_keycode == KEY_T and not _muster:
+		_toggle_troop_bar()
+	elif key.pressed and not key.echo and key.physical_keycode == KEY_P and not _muster and _phase != "done":
+		_toggle_pause()
+	elif key.pressed and not key.echo and key.physical_keycode == KEY_R:
+		_restart()
 	get_viewport().set_input_as_handled()
 
 
@@ -900,9 +1011,10 @@ func _show_result() -> void:
 		var unit: Dictionary = _units[unit_id]
 		if DictRead.get_bool(unit, "dead"):
 			losses[DictRead.get_int(unit, "side")] += 1
-	_status.text = "%s wins after %d rounds.   Losses: attacker %d, defender %d.   Hold Tab to see the ground." % [
+	_status.text = "%s wins after %d rounds.   Losses: attacker %d, defender %d." % [
 		_side_name(owners, winner), DictRead.get_int(_battle, "rounds"), losses[0], losses[1]]
 	_skip_button.visible = false
+	_pause_button.visible = false
 	_close_button.text = "Next (Esc)" if not _queue.is_empty() else "Close (Esc)"
 
 
@@ -925,6 +1037,8 @@ func _draw() -> void:
 			_draw_banners()
 	if _overview_shown():
 		_draw_overview()
+	if _show_troop_bar and not _muster and not _units.is_empty():
+		_draw_troop_bar()
 	# Strips for the title, the result and the buttons, over the field.
 	draw_rect(Rect2(0, 0, size.x, BAR_HEIGHT), Color(0, 0, 0, 0.6))
 	draw_rect(Rect2(0, size.y - BAR_HEIGHT, size.x, BAR_HEIGHT), Color(0, 0, 0, 0.6))
@@ -1046,6 +1160,7 @@ func _make_snapshot() -> void:
 	_snap_face.clear()
 	_snap_kind.clear()
 	_snap_banner.clear()
+	_snap_side.clear()
 	_snap_from.clear()
 	_snap_to.clear()
 	_snap_block.clear()
@@ -1086,7 +1201,11 @@ func _make_snapshot() -> void:
 		_snap_from.append(from)
 		_snap_to.append(to)
 		_snap_size.append(footprint)
-		_snap_block.append(Color(_army_color(unit).darkened(0.1 + 0.5 * (1.0 - share)), alpha))
+		var block: Color = _army_color(unit).darkened(0.1 + 0.5 * (1.0 - share))
+		if army_id == _picked_army:
+			block = block.lightened(PICKED_LIGHT)
+		_snap_block.append(Color(block, alpha))
+		_snap_side.append(DictRead.get_int(unit, "side"))
 		_snap_alpha.append(alpha)
 		_snap_face.append(DictRead.get_int(unit, "face", 1))
 		_snap_falls.append(falls)
@@ -1128,10 +1247,13 @@ func _place_units(progress: float, shown: Rect2) -> void:
 	_banner_sums.fill(Vector2.ZERO)
 	_banner_counts.resize(_banner_armies.size())
 	_banner_counts.fill(0)
+	_side_counts.fill(0)
 	var half: Vector2 = Vector2(0.5, 0.5)
 	for slot: int in _snap_units.size():
 		if _snap_falls[slot] <= _clock:
 			continue
+		if is_inf(_snap_falls[slot]):
+			_side_counts[clampi(_snap_side[slot], 0, 1)] += 1
 		var at: Vector2 = _snap_from[slot].lerp(_snap_to[slot], progress)
 		var banner: int = _snap_banner[slot]
 		if banner >= 0 and is_inf(_snap_falls[slot]):
@@ -1158,7 +1280,10 @@ func _draw_cards(progress: float) -> void:
 	for layer: int in 3:
 		for unit_id: int in order:
 			var unit: Dictionary = _units[unit_id]
-			_draw_unit(unit, _army_color(unit), progress, layer)
+			var color: Color = _army_color(unit)
+			if DictRead.get_int(unit, "army") == _picked_army:
+				color = color.lightened(PICKED_LIGHT)
+			_draw_unit(unit, color, progress, layer)
 
 
 ## Zoomed out: every unit on screen as a block in its army's colour, darker as it is hurt, then the sprites
@@ -1244,7 +1369,8 @@ func _draw_flashes(far: bool, view: Rect2) -> void:
 		_pen.draw_string(ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, color)
 
 
-## A banner over each army with a commander: a flag in the army's colour with the commander's name, on a pole
+## A banner over each army with a commander: a flag in the army's colour with the commander's name and how many
+## of the army's troops are still on the field (a light frame while the army is lit up), on a pole
 ## where the commander stands (at the middle of the army's units once the commander has fallen, the name then
 ## marked with a dagger). A banner stays below the title strip, and banners that would cover one another are
 ## stacked downward.
@@ -1253,6 +1379,8 @@ func _draw_banners() -> void:
 	var font_size: int = 14
 	var progress: float = _progress()
 	var placed: Array[Rect2] = []
+	_banner_rects.clear()
+	_banner_rect_armies.clear()
 	for banner: int in _banner_armies.size():
 		if _banner_counts[banner] == 0:
 			continue
@@ -1268,12 +1396,14 @@ func _draw_banners() -> void:
 		var title: String = def.name.trim_suffix(" (placeholder)") if def != null else "Commander"
 		if fallen:
 			title = "\u2020 " + title
+		title += "   %s" % _grouped(_banner_counts[banner])
 		var color: Color = _army_colors[army_id] if _army_colors.has(army_id) else MapView.NEUTRAL_COLOR
 		var text_width: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		var flag: Rect2 = Rect2(foot + Vector2(0, -40), Vector2(text_width + 16.0, 22.0))
 		if not Rect2(Vector2.ZERO, size).grow(60.0).has_point(foot):
 			continue
-		flag.position.y = maxf(flag.position.y, BAR_HEIGHT + 4.0)
+		# Below the top strip, and below the troop bar when it is shown.
+		flag.position.y = maxf(flag.position.y, BAR_HEIGHT + (40.0 if _show_troop_bar and not _muster else 4.0))
 		var moved: bool = true
 		while moved:
 			moved = false
@@ -1282,17 +1412,61 @@ func _draw_banners() -> void:
 					flag.position.y = other.end.y + 4.0
 					moved = true
 		placed.append(flag)
+		_banner_rects.append(flag)
+		_banner_rect_armies.append(army_id)
 		# The pole runs from the flag to the commander's feet.
 		var high: float = minf(flag.position.y, foot.y)
 		var low: float = maxf(flag.position.y, foot.y) + 3.0
 		_pen.draw_rect(Rect2(foot.x - 2.0, high, 4.0, low - high + 1.0), Color(0.1, 0.08, 0.05, 0.9))
 		_pen.draw_rect(Rect2(foot.x - 1.0, high, 2.0, low - high), Color(0.75, 0.65, 0.45))
-		_pen.draw_rect(flag.grow(1.5), Color(0, 0, 0, 0.8))
+		_pen.draw_rect(flag.grow(1.5), Color(1, 1, 1, 0.95) if army_id == _picked_army else Color(0, 0, 0, 0.8))
 		_pen.draw_rect(flag, color.darkened(0.25 if not fallen else 0.55))
 		_pen.draw_rect(Rect2(flag.position, Vector2(flag.size.x, 3.0)), color.lightened(0.35))
 		_pen.draw_string_outline(font, flag.position + Vector2(8, 16), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color(0, 0, 0, 0.8))
 		_pen.draw_string(font, flag.position + Vector2(8, 16), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size,
 			Color(1, 1, 1) if not fallen else Color(0.8, 0.8, 0.8))
+
+
+## Your troops against the enemy's under the top strip: one bar, your side's share in your colour on the left,
+## the enemy's in theirs on the right, each with its name and count.
+func _draw_troop_bar() -> void:
+	var owners: Array = DictRead.get_array(_battle, "owners")
+	var enemy_side: int = 1 - _your_side
+	var yours: int = _side_counts[_your_side]
+	var theirs: int = _side_counts[enemy_side]
+	var width: float = minf(520.0, size.x * 0.45)
+	var bar: Rect2 = Rect2(Vector2((size.x - width) * 0.5, BAR_HEIGHT + 6.0), Vector2(width, 24.0))
+	var share: float = float(yours) / maxf(float(yours + theirs), 1.0) if yours + theirs > 0 else 0.5
+	var your_color: Color = _side_color(owners, _your_side)
+	var their_color: Color = _side_color(owners, enemy_side)
+	draw_rect(bar.grow(2.0), Color(0, 0, 0, 0.75))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), your_color.darkened(0.15))
+	draw_rect(Rect2(bar.position + Vector2(bar.size.x * share, 0.0), Vector2(bar.size.x * (1.0 - share), bar.size.y)),
+		their_color.darkened(0.15))
+	draw_rect(Rect2(bar.position + Vector2(bar.size.x * share - 1.0, 0.0), Vector2(2.0, bar.size.y)), Color(0, 0, 0, 0.8))
+	var font: Font = ThemeDB.fallback_font
+	var left_text: String = "%s  %s" % [_side_name(owners, _your_side), _grouped(yours)]
+	var right_text: String = "%s  %s" % [_grouped(theirs), _side_name(owners, enemy_side)]
+	var text_at: Vector2 = bar.position + Vector2(8.0, 17.0)
+	draw_string_outline(font, text_at, left_text, HORIZONTAL_ALIGNMENT_LEFT, bar.size.x - 16.0, 14, 3, Color(0, 0, 0, 0.85))
+	draw_string(font, text_at, left_text, HORIZONTAL_ALIGNMENT_LEFT, bar.size.x - 16.0, 14, Color.WHITE)
+	draw_string_outline(font, text_at, right_text, HORIZONTAL_ALIGNMENT_RIGHT, bar.size.x - 16.0, 14, 3, Color(0, 0, 0, 0.85))
+	draw_string(font, text_at, right_text, HORIZONTAL_ALIGNMENT_RIGHT, bar.size.x - 16.0, 14, Color.WHITE)
+
+
+func _side_color(owners: Array, side: int) -> Color:
+	var owner_value: float = DictRead.to_float(owners[side], -1.0) if side < owners.size() else -1.0
+	return MapView.owner_color(roundi(owner_value))
+
+
+## [param count] with commas between thousands (12,345).
+static func _grouped(count: int) -> String:
+	var digits: String = str(absi(count))
+	var out: String = ""
+	while digits.length() > 3:
+		out = "," + digits.substr(digits.length() - 3) + out
+		digits = digits.substr(0, digits.length() - 3)
+	return ("-" if count < 0 else "") + digits + out
 
 
 ## The overview map is shown when switched on and the field does not fit the screen.
