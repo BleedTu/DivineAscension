@@ -170,6 +170,21 @@ static func build_bands(content: ContentDB, rng: GameRng, on_terrain: String, wi
 	return field
 
 
+## A field with only the size and zones of [param data] ([method to_dict]): enough to turn squares into spots
+## and back, and to find free squares, where the field is shown.
+static func frame_of(data: Dictionary) -> Battlefield:
+	var field: Battlefield = Battlefield.new()
+	field.width = DictRead.get_int(data, "width", field.width)
+	field.height = DictRead.get_int(data, "height", field.height)
+	field.margin = DictRead.get_int(data, "margin")
+	var pairs: Array = DictRead.get_array(data, "zones")
+	for side: int in mini(pairs.size(), 2):
+		var pair: Array = pairs[side] if pairs[side] is Array else []
+		if pair.size() == 2:
+			field.zones[side] = Vector2i(roundi(DictRead.to_float(pair[0])), roundi(DictRead.to_float(pair[1])))
+	return field
+
+
 ## The square a unit [param footprint] squares wide stands on (its top-left) for [param spot] on [param side]
 ## ([member UnitState.spot]: columns back from the front of its zone, rows from the middle).
 func square_of(spot: Vector2i, footprint: int, side: int) -> Vector2i:

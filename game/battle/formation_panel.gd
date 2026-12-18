@@ -5,10 +5,17 @@ extends PanelContainer
 ## move a band, Behind puts it in a second line behind the front (Front brings it back), Merge puts its armies
 ## in the one band of the side's merged armies (Split gives them their own again); Auto lets the battle order
 ## them (highest command rank in the middle). Every change is a [SetFormationCommand] for each army, so the
-## field redraws as it will be. A defender's line is locked once an attack on it is ordered.
+## field redraws as it will be. Units placed by hand ([PlacementLayer]) stand where they were put; the band
+## buttons and Auto put them back in their bands. Its first row switches the troop view between Troops (moving
+## units between armies) and Positions (placing them), and undoes the last placing. A defender's line is locked
+## once an attack on it is ordered.
 
 ## The line was changed (after its commands): the troop view redraws with the units on their new squares.
 signal changed
+## The player switched between Troops and Positions.
+signal mode_toggled
+## The player asked to undo the last placing.
+signal undo_requested
 
 const FONT: int = 14
 const BACKGROUND: Color = Color(0.05, 0.05, 0.06, 0.82)
@@ -38,8 +45,10 @@ func _ready() -> void:
 
 
 ## Shows the line of [param armies] (your armies in one battle), over the enemy's side of the screen (the right
-## when [param attacking], else the left) so it never hides your own line. [param locked]: a defender attacked already, shown but not changed.
-func show_for(armies: Array[ArmyState], attacking: bool, locked: bool) -> void:
+## when [param attacking], else the left) so it never hides your own line. [param locked]: a defender attacked
+## already, shown but not changed. [param placing]: the troop view is in Positions mode; [param can_undo]: a
+## placing can be undone.
+func show_for(armies: Array[ArmyState], attacking: bool, locked: bool, placing: bool = false, can_undo: bool = false) -> void:
 	_armies = armies.duplicate()
 	_groups = Battle.formation(Game.content, _armies)
 	_line.clear()
@@ -50,17 +59,35 @@ func show_for(armies: Array[ArmyState], attacking: bool, locked: bool) -> void:
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
+	var modes: HBoxContainer = HBoxContainer.new()
+	modes.add_theme_constant_override("separation", 4)
+	var troops: Button = _mode_button("Troops", not placing)
+	troops.tooltip_text = "Click units to move them between your armies here."
+	modes.add_child(troops)
+	var positions: Button = _mode_button("Positions", placing)
+	positions.tooltip_text = "Place units: click one, then a square. Shift+click adds, double-click a commander for its army, drag a box."
+	modes.add_child(positions)
+	if placing:
+		var undo: Button = _button("Undo", undo_requested.emit, locked or not can_undo)
+		undo.tooltip_text = "Undo the last placing (Ctrl+Z)."
+		modes.add_child(undo)
+	_rows.add_child(modes)
 	var header: HBoxContainer = HBoxContainer.new()
 	header.add_child(_text("Battle line, top to bottom" + ("" if attacking else " (defending)"), Color(0.95, 0.88, 0.62)))
 	var spacer: Control = Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
-	var auto: Button = _button("Auto", _auto, locked or not _any_placed())
-	auto.tooltip_text = "Let the battle order the bands: the highest command rank in the middle."
+	var auto: Button = _button("Auto", _auto, locked or not (_any_placed() or _by_hand()))
+	auto.tooltip_text = "Let the battle place everything: bands, the highest command rank in the middle."
 	header.add_child(auto)
 	_rows.add_child(header)
 	for index: int in _groups.size():
 		_rows.add_child(_row(index, locked))
+	if _by_hand() and not locked:
+		var hand: Label = _text("Placed by hand: the buttons above put the units back in their bands.", Color(0.8, 0.85, 1.0))
+		hand.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hand.custom_minimum_size = Vector2(380, 0)
+		_rows.add_child(hand)
 	if locked:
 		var note: Label = _text(LOCKED_TEXT, Color(1.0, 0.72, 0.5))
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -186,8 +213,29 @@ func _apply(commands: Array[SetFormationCommand]) -> void:
 	busy = true
 	for command: SetFormationCommand in commands:
 		Game.submit(command)
+	# Back in their bands: no unit keeps a place set by hand.
+	var ids: Array[int] = []
+	var spots: Array[Vector2i] = []
+	for army: ArmyState in _armies:
+		var held: ArmyState = Game.core.state.get_army(army.id)
+		for unit: UnitState in (held.units if held != null else army.units):
+			if unit.has_spot():
+				ids.append(unit.id)
+				spots.append(UnitState.NO_SPOT)
+	if not ids.is_empty():
+		Game.submit(PlaceUnitsCommand.create(Game.core.state.current().id, ids, spots))
 	busy = false
 	changed.emit()
+
+
+## Whether any of the armies' units were placed by hand.
+func _by_hand() -> bool:
+	for army: ArmyState in _armies:
+		var held: ArmyState = Game.core.state.get_army(army.id)
+		for unit: UnitState in (held.units if held != null else army.units):
+			if unit.has_spot():
+				return true
+	return false
 
 
 func _any_placed() -> bool:
@@ -215,6 +263,22 @@ func _text(text: String, color: Color) -> Label:
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
+
+
+## One of the two mode buttons, held down when [param active]; pressing the other one switches.
+func _mode_button(text: String, active: bool) -> Button:
+	var button: Button = Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_NONE
+	button.toggle_mode = true
+	button.button_pressed = active
+	button.add_theme_font_size_override("font_size", FONT - 1)
+	button.toggled.connect(func(_on: bool) -> void:
+		if active:
+			button.set_pressed_no_signal(true)
+		else:
+			mode_toggled.emit())
+	return button
 
 
 func _button(text: String, action: Callable, disabled: bool) -> Button:

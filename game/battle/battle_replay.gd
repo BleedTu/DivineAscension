@@ -591,6 +591,37 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+## The units shown, by id (for the placement layer): def, size, side, army, and "to", the middle of its block in
+## squares.
+func shown_units() -> Dictionary[int, Dictionary]:
+	return _units
+
+
+## The field shown ([method Battlefield.to_dict]).
+func shown_field() -> Dictionary:
+	return DictRead.get_dict(_battle, "field")
+
+
+## The unit drawn at [param point] on screen, or 0.
+func unit_at(point: Vector2) -> int:
+	return _unit_at(point)
+
+
+## The square under [param point] on screen.
+func square_at(point: Vector2) -> Vector2i:
+	return Vector2i(((point - _origin) / _cell).floor())
+
+
+## The screen rectangle of [param squares] squares from [param cell] (its top-left).
+func screen_rect(cell: Vector2i, squares: Vector2i) -> Rect2:
+	return Rect2(_origin + Vector2(cell) * _cell, Vector2(squares) * _cell)
+
+
+## The screen point of [param cell] (in squares, as a unit's "to"): the middle of that square.
+func screen_of(cell: Vector2) -> Vector2:
+	return _screen(cell)
+
+
 ## Lights up army [param army_id] (-1: none), as clicking its commander does.
 func pick_army(army_id: int) -> void:
 	_picked_army = army_id
@@ -844,7 +875,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_toggle_troop_bar()
 	elif key.pressed and not key.echo and key.physical_keycode == KEY_P and not _muster and _phase != "done":
 		_toggle_pause()
-	elif key.pressed and not key.echo and key.physical_keycode == KEY_R:
+	elif key.pressed and not key.echo and key.physical_keycode == KEY_R and not _muster:
 		_restart()
 	elif key.pressed and not key.echo and key.physical_keycode == KEY_F3:
 		FpsLabel.toggle()
