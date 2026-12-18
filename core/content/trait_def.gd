@@ -39,6 +39,13 @@ var weapons: PackedStringArray = PackedStringArray()
 var spells: PackedStringArray = PackedStringArray()
 ## The picture's name in assets/traits/ (without .png); the id unless the data says otherwise.
 var icon: String = ""
+## A wound: a flaw a unit may suffer from a heavy blow in battle ([Wounds]). How likely it is among the wounds
+## that fit ([member weight]), from which damage types only ([member from_types], empty: any), and how many months
+## of rest heal it ([member rest]; 0: it lasts until treated).
+var wound: bool = false
+var weight: int = 1
+var from_types: PackedStringArray = PackedStringArray()
+var rest: int = 0
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> TraitDef:
@@ -75,6 +82,15 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TraitDef:
 		def.terrain_cost[terrain_id] = maxi(def.terrain_cost[terrain_id], 1)
 	def.weapons = DictRead.get_string_array(data, "weapons")
 	def.spells = DictRead.get_string_array(data, "spells")
+	def.wound = DictRead.get_bool(data, "wound")
+	def.weight = maxi(DictRead.get_int(data, "weight", 1), 0)
+	def.from_types = DictRead.get_string_array(data, "from")
+	for type_id: String in def.from_types:
+		if not DamageTypes.ALL.has(type_id):
+			errors.append("%s: wound from unknown damage type '%s'" % [where, type_id])
+	def.rest = maxi(DictRead.get_int(data, "rest"), 0)
+	if def.wound:
+		def.good = false
 	return def
 
 
@@ -115,6 +131,12 @@ func effect_lines(content: ContentDB) -> PackedStringArray:
 	for spell_id: String in spells:
 		var spell: SpellDef = content.spells[spell_id] if content != null and content.spells.has(spell_id) else null
 		lines.append(Lang.t("Knows the spell %s") % (spell.name if spell != null else spell_id))
+	if wound:
+		if rest > 0:
+			lines.append(Lang.n("A wound: heals after %d month of rest, or with healing.", "A wound: heals after %d months of rest, or with healing.",
+				rest) % rest)
+		else:
+			lines.append(Lang.t("A lasting wound: only strong rituals or items treat it."))
 	return lines
 
 

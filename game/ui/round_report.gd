@@ -60,6 +60,31 @@ func reopen() -> void:
 	visible = true
 
 
+## "Your troops kept 3 wounds: 2 x Lost eye, 1 x Deep cut." for the wounds [param viewer]'s units kept from
+## [param battle] ("" for none).
+static func wounds_text(battle: Dictionary, viewer: int) -> String:
+	var owners: Array = DictRead.get_array(battle, "owners")
+	var mine: Dictionary[int, bool] = {}
+	for unit_data: Dictionary in DictRead.get_dict_array(battle, "units"):
+		var side: int = DictRead.get_int(unit_data, "side")
+		if side < owners.size() and roundi(DictRead.to_float(owners[side], -99.0)) == viewer:
+			mine[DictRead.get_int(unit_data, "uid")] = true
+	var counts: Dictionary[String, int] = {}
+	var total: int = 0
+	for wound: Dictionary in DictRead.get_dict_array(battle, "wounds"):
+		if mine.has(DictRead.get_int(wound, "unit")):
+			var trait_id: String = DictRead.get_string(wound, "trait")
+			counts[trait_id] = (counts[trait_id] if counts.has(trait_id) else 0) + 1
+			total += 1
+	if total == 0:
+		return ""
+	var parts: PackedStringArray = PackedStringArray()
+	for trait_id: String in counts:
+		var wound_def: TraitDef = Game.content.get_trait(trait_id)
+		parts.append("%d x %s" % [counts[trait_id], wound_def.name if wound_def != null else trait_id])
+	return Lang.n("Your troops kept %d wound: %s.", "Your troops kept %d wounds: %s.", total) % [total, ", ".join(parts)]
+
+
 func _battle_entry(battle: Dictionary, viewer: int) -> PanelContainer:
 	var entry: PanelContainer = PanelContainer.new()
 	var style: StyleBoxFlat = StyleBoxFlat.new()
@@ -78,6 +103,13 @@ func _battle_entry(battle: Dictionary, viewer: int) -> PanelContainer:
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(text)
+	var wounds: String = wounds_text(battle, viewer)
+	if not wounds.is_empty():
+		var hurt: Label = Label.new()
+		hurt.text = wounds
+		hurt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hurt.add_theme_color_override("font_color", TraitIcon.FLAW.lightened(0.2))
+		column.add_child(hurt)
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 24)

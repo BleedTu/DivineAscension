@@ -163,6 +163,9 @@ static func _ritual_choice(core: GameCore, army: ArmyState, rituals: Array[Ritua
 				score = OPEN_WAY_SCORE if ambitious else 0.0
 			RitualDef.HEAL:
 				score = HEAL_SCORE if _health_share(core.content, army) < 0.6 else 0.0
+				# Treating lasting wounds is worth it once several units are crippled.
+				if ritual.cures == "all" and Wounds.wounded_units(army, core.content, true).size() >= 3:
+					score = maxf(score, HEAL_SCORE * 1.5)
 			RitualDef.ITEM:
 				score = _item_gain(core, army, ritual.item) * 15.0
 			RitualDef.BESTOW:

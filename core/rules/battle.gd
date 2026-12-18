@@ -100,6 +100,8 @@ class Fighter:
 	var falling_back: int = 0
 	## Flies over obstacles ([constant TraitDef.FLYING]).
 	var flies: bool = false
+	## The damage type of each heavy blow it took ([Wounds]), in order.
+	var heavy_blows: PackedStringArray = PackedStringArray()
 
 	func timer(spell_id: String) -> SpellTimer:
 		if not timers.has(spell_id):
@@ -193,11 +195,13 @@ class Report:
 	var dead: Array[int] = []
 	## Survivors who fled (on or off the field).
 	var routed: Array[int] = []
+	## Wounds the survivors keep ([Wounds]): {unit, trait}.
+	var wounds: Array[Dictionary] = []
 
 	func to_dict() -> Dictionary:
 		return {"winner": winner, "rounds": rounds, "owners": owners.duplicate(), "field": field.duplicate(true),
 			"units": units.duplicate(true), "actions": actions.duplicate(true), "dead": dead.duplicate(),
-			"routed": routed.duplicate()}
+			"routed": routed.duplicate(), "wounds": wounds.duplicate(true)}
 
 
 ## How [param attackers] and [param defenders] (either may be empty) stand on the battlefield of [param setting]
@@ -262,6 +266,10 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 			report.dead.append(fighter.unit.id)
 		elif fighter.routed:
 			report.routed.append(fighter.unit.id)
+		if not fighter.dead and not fighter.heavy_blows.is_empty():
+			var wound: String = Wounds.roll(content, rng, fighter.def, fighter.heavy_blows)
+			if not wound.is_empty():
+				report.wounds.append({"unit": fighter.unit.id, "trait": wound})
 	return report
 
 
@@ -884,6 +892,9 @@ static func _deal(strike: Strike, fighter: Fighter, target: Fighter, weapon: Wea
 	damage = DamageTypes.resisted(damage, target.resist(weapon.damage_type))
 	var before: int = target.hp
 	_hurt(strike, target, damage)
+	if damage > 0 and not target.dead and (damage * 100 >= strike.content.wound_threshold * target.def.hp \
+			or DictRead.get_bool(extra, "crit")):
+		target.heavy_blows.append(weapon.damage_type)
 	var action: Dictionary = {"round": strike.round_number, "kind": "strike", "actor": fighter.unit.id, "target": target.unit.id,
 		"weapon": weapon.name, "type": weapon.damage_type, "ranged": weapon.ranged, "hit": true, "damage": damage,
 		"killed": target.dead}
