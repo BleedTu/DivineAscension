@@ -33,6 +33,8 @@ extends Node
 ##                        --battle-seed=N, --anim-time=0.25 (show attack animations that many seconds into
 ##                        the strike; the hit lands at 0.25). Nothing happens to the game. With --screenshot it
 ##                        saves the picture.
+##   --stats=UNIT         open the stats window of a made-up unit, for screenshots; traits as in --arena
+##                        (dusk_shade+flying+undead); --stats-open=TRAIT opens that trait's full effects
 
 var _map_view: MapView
 var _camera: MapCamera
@@ -133,6 +135,13 @@ func _ready() -> void:
 		_light.set_night(true, true)
 	if options.has("debug-panel"):
 		_debug.open_tab(options["debug-panel"])
+	if options.has("stats"):
+		var named: PackedStringArray = options["stats"].split("+")
+		var unit_def: UnitDef = Game.content.get_unit(named[0])
+		if unit_def != null:
+			_stats.show_unit(named[0], unit_def.hp, PackedStringArray(), named.slice(1))
+			if options.has("stats-open"):
+				_stats.open_trait(options["stats-open"])
 	if options.has("world"):
 		_map_view.show_world(options["world"].to_int() - 1)
 	if options.has("map-zoom"):
@@ -367,12 +376,12 @@ func _on_troop_clicked(unit_id: int, army_id: int) -> void:
 
 ## Opens the stats of a unit right-clicked on a battlefield: as it is now when it is in one of the game's
 ## armies, otherwise as it was shown (a past battle, a garrison).
-func _inspect(unit_id: int, army_id: int, def_id: String, hp: int) -> void:
+func _inspect(unit_id: int, army_id: int, def_id: String, hp: int, traits: PackedStringArray) -> void:
 	var army: ArmyState = Game.core.state.get_army(army_id)
 	if army != null and army.has_unit(unit_id) and not (_replay.visible and not _replay.is_showing_troops()):
 		_stats.open(army_id, unit_id)
 	else:
-		_stats.show_unit(def_id, hp)
+		_stats.show_unit(def_id, hp, PackedStringArray(), traits)
 
 
 ## For screenshots: let the bot play the human's turns until it fights a battle, then show that battle.
@@ -493,16 +502,25 @@ func _arena_army(text: String, side: int, ids: Array[int]) -> ArmyState:
 	army.id = ids[0]
 	army.owner = side if side < Game.core.state.players.size() else GameState.NEUTRAL
 	ids[0] += 1
+	# unit*count, or unit+trait+trait*count for units with traits (data/traits.json).
 	for part: String in text.split(",", false):
 		var bits: PackedStringArray = part.split("*")
-		var def: UnitDef = Game.content.get_unit(bits[0])
+		var named: PackedStringArray = bits[0].split("+")
+		var def: UnitDef = Game.content.get_unit(named[0])
 		if def == null:
-			push_error("--arena: no unit %s" % bits[0])
+			push_error("--arena: no unit %s" % named[0])
 			continue
 		for _i: int in (bits[1].to_int() if bits.size() > 1 else 1):
 			var unit: UnitState = UnitState.create(ids[0], def)
 			ids[0] += 1
+			for trait_id: String in named.slice(1):
+				if Game.content.get_trait(trait_id) == null:
+					push_error("--arena: no trait %s" % trait_id)
+				else:
+					Traits.grant_unit(Game.content, army, unit, trait_id, Traits.FOREVER)
 			army.units.append(unit)
+			var full: UnitDef = Traits.fighting_def(Game.content, army, unit)
+			unit.hp = full.hp
 			if def.commander and army.leader_id == 0:
 				army.leader_id = unit.id
 	return army

@@ -36,6 +36,9 @@ var gate_links: Array[GateLinkDef] = []
 ## Action points to step through a gate.
 var gate_cost: int = 2
 var units: Dictionary[String, UnitDef] = {}
+var traits: Dictionary[String, TraitDef] = {}
+## Trait ids in file order.
+var trait_order: PackedStringArray = PackedStringArray()
 ## Weapons units name by id (data/weapons.json).
 var weapons: Dictionary[String, WeaponDef] = {}
 ## Battle spells casters know (data/spells.json).
@@ -202,8 +205,19 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 		var spell: SpellDef = SpellDef.from_dict(entry, db.errors)
 		db._add(db.spells, spell.id, spell, "spell")
 		db.spell_order.append(spell.id)
+	for entry: Dictionary in db._read_list(dir, "traits.json", "traits"):
+		var trait_def: TraitDef = TraitDef.from_dict(entry, db.errors)
+		db._add(db.traits, trait_def.id, trait_def, "trait")
+		db.trait_order.append(trait_def.id)
 	for entry: Dictionary in db._read_list(dir, "units.json", "units"):
 		var def: UnitDef = UnitDef.from_dict(entry, db.errors, db.weapons, db.spells)
+		var own: PackedStringArray = def.traits
+		def.traits = PackedStringArray()
+		for trait_id: String in own:
+			if db.traits.has(trait_id):
+				def.add_trait(db.traits[trait_id], db.weapons, db.spells)
+			else:
+				db.errors.append("unit '%s': unknown trait '%s'" % [def.id, trait_id])
 		db._add(db.units, def.id, def, "unit")
 	for entry: Dictionary in db._read_list(dir, "factions.json", "factions"):
 		var def: FactionDef = FactionDef.from_dict(entry, db.errors)
@@ -279,6 +293,21 @@ func get_terrain(id: String) -> TerrainDef:
 	if not terrain.has(id):
 		return null
 	return terrain[id]
+
+
+func get_trait(id: String) -> TraitDef:
+	if not traits.has(id):
+		return null
+	return traits[id]
+
+
+## The traits named in [param ids] that exist.
+func traits_of(ids: PackedStringArray) -> Array[TraitDef]:
+	var found: Array[TraitDef] = []
+	for trait_id: String in ids:
+		if traits.has(trait_id):
+			found.append(traits[trait_id])
+	return found
 
 
 func get_unit(id: String) -> UnitDef:
@@ -499,7 +528,7 @@ func _read_rules(dir: String) -> void:
 func _translate() -> void:
 	var defs: Array[Object] = []
 	for collection: Dictionary in [terrain, worlds, units, weapons, spells, factions, sites, groups, battle_objects,
-			rituals, items, events, secrets]:
+			rituals, items, events, secrets, traits]:
 		for def: Object in collection.values():
 			defs.append(def)
 	for victory: VictoryDef in victories:
@@ -526,6 +555,20 @@ func _add(into: Dictionary, id: String, def: RefCounted, kind: String) -> void:
 
 
 func _check_references() -> void:
+	for trait_def: TraitDef in traits.values():
+		for weapon_id: String in trait_def.weapons:
+			if not weapons.has(weapon_id):
+				errors.append("trait '%s': unknown weapon '%s'" % [trait_def.id, weapon_id])
+		for spell_id: String in trait_def.spells:
+			if not spells.has(spell_id):
+				errors.append("trait '%s': unknown spell '%s'" % [trait_def.id, spell_id])
+		for terrain_id: String in trait_def.terrain_cost:
+			if not terrain.has(terrain_id):
+				errors.append("trait '%s': unknown terrain '%s'" % [trait_def.id, terrain_id])
+	for item: ItemDef in items.values():
+		for trait_id: String in item.traits:
+			if not traits.has(trait_id):
+				errors.append("item '%s': unknown trait '%s'" % [item.id, trait_id])
 	for world: WorldDef in worlds.values():
 		for terrain_id: String in world.referenced_terrain():
 			if not terrain.has(terrain_id):
@@ -594,6 +637,8 @@ func _check_references() -> void:
 			errors.append("ritual '%s' names unknown faction '%s'" % [ritual.id, ritual.faction])
 		if ritual.kind == RitualDef.ITEM and not items.has(ritual.item):
 			errors.append("ritual '%s' gives unknown item '%s'" % [ritual.id, ritual.item])
+		if ritual.kind == RitualDef.BESTOW and not traits.has(ritual.trait_id):
+			errors.append("ritual '%s' bestows unknown trait '%s'" % [ritual.id, ritual.trait_id])
 		for site_id: String in ritual.counts:
 			if not sites.has(site_id):
 				errors.append("ritual '%s' counts units for unknown site '%s'" % [ritual.id, site_id])

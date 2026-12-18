@@ -70,6 +70,13 @@ var cost: Dictionary[String, int] = {}
 ## Units in one recruited group.
 var recruit_count: int = 1
 var tags: PackedStringArray = PackedStringArray()
+## Its traits (data/traits.json ids): those it has by nature, and in a def made by [method with_traits] the ones
+## added. Their stats, resistances, weapons and spells are already counted in this def.
+var traits: PackedStringArray = PackedStringArray()
+## The trait rules it has ([constant TraitDef.RULES]), rule -> value.
+var rules: Dictionary[String, int] = {}
+## Action points a step on these terrains (terrain id -> cost), from its traits.
+var terrain_cost: Dictionary[String, int] = {}
 ## Lore shown in the unit's stats window; "" until written.
 var description: String = ""
 
@@ -103,6 +110,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: 
 	def.secret = DictRead.get_string(data, "secret")
 	def.recruit_count = DictRead.get_int(data, "recruit_count", 1)
 	def.tags = DictRead.get_string_array(data, "tags")
+	def.traits = DictRead.get_string_array(data, "traits")
 	def.description = DictRead.get_string(data, "description")
 	var costs: Dictionary = DictRead.get_dict(data, "cost")
 	for key: Variant in costs.keys():
@@ -165,6 +173,80 @@ static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: 
 func boosted(bonus: Dictionary[String, int]) -> UnitDef:
 	if bonus.is_empty():
 		return self
+	var copy: UnitDef = _copy()
+	copy.attack = attack + (bonus["attack"] if bonus.has("attack") else 0)
+	copy.defense = defense + (bonus["defense"] if bonus.has("defense") else 0)
+	copy.strength = strength + (bonus["strength"] if bonus.has("strength") else 0)
+	copy.armor = armor + (bonus["armor"] if bonus.has("armor") else 0)
+	copy.morale = morale + (bonus["morale"] if bonus.has("morale") else 0)
+	copy.magic_resistance = magic_resistance + (bonus["magic_resistance"] if bonus.has("magic_resistance") else 0)
+	return copy
+
+
+## A copy with [param added] traits (those it already has are skipped): what a unit with traits from items,
+## rituals or its army fights as. Returns this def itself when nothing is added.
+func with_traits(added: Array[TraitDef], weapon_list: Dictionary[String, WeaponDef],
+		spell_list: Dictionary[String, SpellDef]) -> UnitDef:
+	var fresh: Array[TraitDef] = []
+	for trait_def: TraitDef in added:
+		if not traits.has(trait_def.id) and not fresh.has(trait_def):
+			fresh.append(trait_def)
+	if fresh.is_empty():
+		return self
+	var copy: UnitDef = _copy()
+	for trait_def: TraitDef in fresh:
+		copy.add_trait(trait_def, weapon_list, spell_list)
+	return copy
+
+
+## Gives this def [param trait_def]: its stats, resistances, rules, terrain costs, weapons and spells. Changes this
+## def: use it on a fresh def or a copy ([method with_traits]).
+func add_trait(trait_def: TraitDef, weapon_list: Dictionary[String, WeaponDef], spell_list: Dictionary[String, SpellDef]) -> void:
+	if not traits.has(trait_def.id):
+		traits.append(trait_def.id)
+	for stat: String in trait_def.stats:
+		var change: int = trait_def.stats[stat]
+		match stat:
+			"hp": hp = maxi(hp + change, 1)
+			"attack": attack += change
+			"defense": defense += change
+			"strength": strength += change
+			"armor": armor = maxi(armor + change, 0)
+			"morale": morale += change
+			"magic_resistance": magic_resistance += change
+			"move": move = maxi(move + change, 1)
+			"battle_move": battle_move = maxi(battle_move + change, 1)
+	for type_id: String in trait_def.resist:
+		resist[type_id] = clampi(resist_to(type_id) + trait_def.resist[type_id], DamageTypes.MIN_RESIST, DamageTypes.MAX_RESIST)
+	for rule_id: String in trait_def.rules:
+		rules[rule_id] = maxi(rules[rule_id] if rules.has(rule_id) else 0, trait_def.rules[rule_id])
+	if rules.has(TraitDef.FEARLESS):
+		morale = FEARLESS
+	for terrain_id: String in trait_def.terrain_cost:
+		var step: int = trait_def.terrain_cost[terrain_id]
+		terrain_cost[terrain_id] = mini(terrain_cost[terrain_id], step) if terrain_cost.has(terrain_id) else step
+	for weapon_id: String in trait_def.weapons:
+		if weapon_list.has(weapon_id):
+			weapons.append(weapon_list[weapon_id])
+	var slots_full: bool = spell_slots >= spells.size()
+	for spell_id: String in trait_def.spells:
+		if spell_list.has(spell_id) and known_spell(spell_id) == null:
+			spells.append(spell_list[spell_id])
+	var extra_slots: int = trait_def.stats["spell_slots"] if trait_def.stats.has("spell_slots") else 0
+	spell_slots = clampi(spell_slots + extra_slots + (spells.size() - spell_slots if slots_full else 0), 0, spells.size())
+
+
+## Whether it has trait rule [param rule_id] ([constant TraitDef.RULES]).
+func has_rule(rule_id: String) -> bool:
+	return rules.has(rule_id) and rules[rule_id] > 0
+
+
+## The value of trait rule [param rule] (0 when it does not have it).
+func rule(rule_id: String) -> int:
+	return rules[rule_id] if rules.has(rule_id) else 0
+
+
+func _copy() -> UnitDef:
 	var copy: UnitDef = UnitDef.new()
 	copy.id = id
 	copy.name = name
@@ -183,20 +265,23 @@ func boosted(bonus: Dictionary[String, int]) -> UnitDef:
 	copy.secret = secret
 	copy.hp = hp
 	copy.move = move
-	copy.weapons = weapons
-	copy.resist = resist
-	copy.spells = spells
 	copy.spell_slots = spell_slots
 	copy.description = description
 	copy.cost = cost
 	copy.recruit_count = recruit_count
 	copy.tags = tags
-	copy.attack = attack + (bonus["attack"] if bonus.has("attack") else 0)
-	copy.defense = defense + (bonus["defense"] if bonus.has("defense") else 0)
-	copy.strength = strength + (bonus["strength"] if bonus.has("strength") else 0)
-	copy.armor = armor + (bonus["armor"] if bonus.has("armor") else 0)
-	copy.morale = morale + (bonus["morale"] if bonus.has("morale") else 0)
-	copy.magic_resistance = magic_resistance + (bonus["magic_resistance"] if bonus.has("magic_resistance") else 0)
+	copy.attack = attack
+	copy.defense = defense
+	copy.strength = strength
+	copy.armor = armor
+	copy.morale = morale
+	copy.magic_resistance = magic_resistance
+	copy.weapons = weapons.duplicate()
+	copy.resist = resist.duplicate()
+	copy.spells = spells.duplicate()
+	copy.traits = traits.duplicate()
+	copy.rules = rules.duplicate()
+	copy.terrain_cost = terrain_cost.duplicate()
 	return copy
 
 
@@ -273,6 +358,13 @@ func power() -> float:
 	var toughness: float = 1.0 + armor * 0.15 + clampf(resisted / DamageTypes.ALL.size() / 100.0, -0.3, 0.5)
 	for index: int in mini(spell_slots, spells.size()):
 		damage += spells[index].power()
+	# What its trait rules are worth: blows that pass through, healing every round, flying over the lines.
+	if has_rule(TraitDef.ETHEREAL):
+		toughness *= 1.6
+	if has_rule(TraitDef.REGENERATE):
+		toughness *= 1.0 + minf(rule(TraitDef.REGENERATE) * 4.0 / hp, 1.0)
+	if has_rule(TraitDef.FLYING):
+		skill *= 1.1
 	return maxf(hp * toughness * maxf(damage, 1.0) * skill, 1.0)
 
 

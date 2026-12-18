@@ -38,6 +38,8 @@ const GATE_CROSSED: String = "gate_crossed"
 const RITUAL_CAST: String = "ritual_cast"
 ## A player learned a secret (data/secrets.json) by beating the unit that held it: player, secret, unit.
 const SECRET_LEARNED: String = "secret_learned"
+## A trait held for a time ran out: army, owner, trait (data/traits.json id), unit (-1: the whole army's).
+const TRAIT_ENDED: String = "trait_ended"
 ## A ritual opened a passage to another world: player, world (index), from and to (positions).
 const WAY_OPENED: String = "way_opened"
 ## A player met every requirement of a way to win for another month: player, goal (id), months, needed.

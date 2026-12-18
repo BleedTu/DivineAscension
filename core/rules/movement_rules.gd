@@ -32,4 +32,6 @@ static func blocked_for(content: ContentDB, state: GameState, owner: int) -> Dic
 
 
 static func reach_of(content: ContentDB, state: GameState, army: ArmyState) -> Pathfinder.Reach:
-	return Pathfinder.reachable(graph_of(content, state), Pathfinder.node(army.pos), army.ap, blocked_for(content, state, army.owner))
+	var graph: Pathfinder.Graph = graph_of(content, state)
+	graph.costs = Traits.move_costs(content, army)
+	return Pathfinder.reachable(graph, Pathfinder.node(army.pos), army.ap, blocked_for(content, state, army.owner))

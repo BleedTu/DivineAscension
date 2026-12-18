@@ -422,7 +422,7 @@ func _on_events(events: Array[GameEvent]) -> void:
 					_say(Lang.t("%s hold on %s is broken.") % [whose, lost.name])
 					_chronicle.add(Lang.t("%s hold on %s was broken.") % [whose, lost.name])
 			GameEvent.PLAYER_ELIMINATED:
-				_say(Lang.t("%s %s out of the game.") % [_owner_name(player_id), "are" if player_id == human else "is"])
+				_say(Lang.t("You are out of the game.") if player_id == human else Lang.t("%s is out of the game.") % _owner_name(player_id))
 			GameEvent.GAME_WON:
 				_end_screen.show_result()
 			GameEvent.GATE_CROSSED:
@@ -438,6 +438,13 @@ func _on_events(events: Array[GameEvent]) -> void:
 			GameEvent.ARMY_DESTROYED:
 				if DictRead.get_int(event.data, "owner") == human:
 					_say(Lang.t("An army was lost (%s).") % DictRead.get_string(event.data, "reason"))
+			GameEvent.TRAIT_ENDED:
+				var ended: TraitDef = Game.content.get_trait(DictRead.get_string(event.data, "trait"))
+				if DictRead.get_int(event.data, "owner") == human and ended != null:
+					var army_ended: ArmyState = Game.core.state.get_army(DictRead.get_int(event.data, "army"))
+					var leader_ended: UnitState = army_ended.commander() if army_ended != null else null
+					var lead_def: UnitDef = Game.content.get_unit(leader_ended.def_id) if leader_ended != null else null
+					_say(Lang.t("%s wore off for the army of %s.") % [ended.name, lead_def.name if lead_def != null else Lang.t("your troops")])
 	_collecting = false
 	if not battles.is_empty() or not _news.is_empty():
 		_report.show_report(heading, battles, _news)

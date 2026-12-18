@@ -37,6 +37,8 @@ var battle_order: String = ORDER_AUTO
 ## The kind of enemy its units prefer when they have a choice: [constant UnitDef.FRONT], [constant UnitDef.MID],
 ## [constant UnitDef.BACK] (by the enemy unit's rank), or "" for none.
 var battle_focus: String = ""
+## Traits every unit of the army has while in it (data/traits.json id -> months left, 0: for good; [Traits]).
+var traits: Dictionary[String, int] = {}
 
 const ORDER_AUTO: String = "auto"
 const ORDER_ADVANCE: String = "advance"
@@ -69,7 +71,7 @@ func leaderless() -> bool:
 func max_ap(content: ContentDB) -> int:
 	var slowest: int = 0
 	for unit: UnitState in units:
-		var def: UnitDef = content.get_unit(unit.def_id)
+		var def: UnitDef = Traits.fighting_def(content, self, unit)
 		var move: int = def.move if def != null else 1
 		slowest = move if slowest == 0 else mini(slowest, move)
 	for item: ItemState in items:
@@ -115,6 +117,8 @@ func to_dict() -> Dictionary:
 		data["battle_order"] = battle_order
 	if not battle_focus.is_empty():
 		data["battle_focus"] = battle_focus
+	if not traits.is_empty():
+		data["traits"] = traits.duplicate()
 	return data
 
 
@@ -139,4 +143,5 @@ static func from_dict(data: Dictionary) -> ArmyState:
 	army.battle_order = order if ORDERS.has(order) else ORDER_AUTO
 	var focus: String = DictRead.get_string(data, "battle_focus")
 	army.battle_focus = focus if FOCUSES.has(focus) else ""
+	army.traits = UnitState.traits_from(DictRead.get_dict(data, "traits"))
 	return army

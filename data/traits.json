@@ -1,0 +1,22 @@
+{
+	"_comment": "Traits: lasting properties, good or bad. A unit has them by nature (\"traits\" in data/units.json), from an item it wears (\"traits\" in data/items.json), or for a time from a ritual (type bestowal), alone or with its whole army. Fields: name, description, good (false: a flaw), stats (hp, attack, defense, strength, armor, morale, magic_resistance, move, battle_move, spell_slots: added), resist (percent by damage type, added), rules (flying, swimming, ethereal, fearless, unhealable, or {\"regenerate\": hit points a round}), terrain_cost (terrain id -> action points a step), weapons and spells (ids, added). On the map an army flies, swims or strides only when every unit in it can. icon = a picture in assets/traits/<icon>.png (default: the id; 64 x 64, drawn at 36 px in the stats window; until one exists a lettered placeholder is drawn). This first set is the engine side's proposal: names, numbers and the list itself are the creative lead's to change.",
+	"traits": [
+		{"id": "flying", "name": "Flying", "description": "Flies over seas, open air and mountains, one action point a step; in battle it flies over walls, trees and rocks.", "rules": ["flying"]},
+		{"id": "swimming", "name": "Swimming", "description": "Crosses seas.", "rules": ["swimming"]},
+		{"id": "ethereal", "name": "Ethereal", "description": "Swords, arrows and clubs pass through it three times in four.", "rules": ["ethereal"]},
+		{"id": "undead", "name": "Undead", "description": "Knows no fear and no poison; holy light burns it.", "rules": ["fearless"], "resist": {"poison": 100, "cold": 25, "radiant": -50}},
+		{"id": "mechanical", "name": "Mechanical", "description": "A thing of metal and craft: fearless and untouched by poison, but no spell or drain can heal it.", "rules": ["fearless", "unhealable"], "resist": {"poison": 100, "shock": -25}},
+		{"id": "fearless", "name": "Fearless", "description": "Never flees.", "rules": ["fearless"]},
+		{"id": "regeneration", "name": "Regeneration", "description": "Wounds close as it fights: heals 2 hit points every round.", "rules": {"regenerate": 2}},
+		{"id": "forest_stride", "name": "Forest stride", "description": "Moves through forests and swamps as on open ground.", "terrain_cost": {"forest": 1, "swamp": 1, "fungal_grove": 1}},
+		{"id": "mountain_stride", "name": "Mountain stride", "description": "Climbs hills and mountains as if they were flat.", "terrain_cost": {"hills": 1, "mountains": 1, "crags": 1}},
+		{"id": "strong", "name": "Strong", "description": "Hits harder.", "stats": {"strength": 2}},
+		{"id": "tough", "name": "Tough", "description": "Takes more to bring down.", "stats": {"hp": 4}},
+		{"id": "swift", "name": "Swift", "description": "Faster on the map and in battle.", "stats": {"move": 1, "battle_move": 1}},
+		{"id": "keen_eyed", "name": "Keen-eyed", "description": "Strikes truer.", "stats": {"attack": 2}},
+		{"id": "fire_born", "name": "Fire-born", "description": "Fire barely touches it; cold bites deep.", "resist": {"fire": 75, "cold": -50}},
+		{"id": "cowardly", "name": "Cowardly", "description": "Loses heart quickly.", "good": false, "stats": {"morale": -3}},
+		{"id": "frail", "name": "Frail", "description": "Easily hurt.", "good": false, "stats": {"hp": -2, "defense": -1}},
+		{"id": "slow", "name": "Slow", "description": "Slower on the map and in battle.", "good": false, "stats": {"move": -1, "battle_move": -1}}
+	]
+}

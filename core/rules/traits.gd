@@ -1,0 +1,187 @@
+class_name Traits
+extends RefCounted
+## Traits ([TraitDef]) at work: what a unit fights as with every trait it has, the traits units and armies hold
+## for a time, and how an army's traits change where it can go.
+##
+## A unit has: the traits of its kind (counted in its [UnitDef] when content loads), those of the items it wears,
+## its own ([member UnitState.traits]) and its army's ([member ArmyState.traits]). Own and army traits last a
+## number of months, or for good ([constant FOREVER]); they count down when the month ends.
+
+const FOREVER: int = 0
+
+
+## What [param unit] fights as: its kind, plus the bonuses and traits of what it wears, its own traits and its
+## army's. The def itself when nothing is added.
+static func fighting_def(content: ContentDB, army: ArmyState, unit: UnitState) -> UnitDef:
+	var base: UnitDef = content.get_unit(unit.def_id)
+	if base == null:
+		return null
+	var bonus: Dictionary[String, int] = {}
+	var added: Array[TraitDef] = []
+	if army != null:
+		for item: ItemState in army.items:
+			if item.bearer != unit.id:
+				continue
+			var item_def: ItemDef = content.get_item(item.def_id)
+			if item_def == null:
+				continue
+			for stat: String in item_def.bonus:
+				bonus[stat] = (bonus[stat] if bonus.has(stat) else 0) + item_def.bonus[stat]
+			added.append_array(content.traits_of(item_def.traits))
+		added.append_array(content.traits_of(PackedStringArray(army.traits.keys())))
+	added.append_array(content.traits_of(PackedStringArray(unit.traits.keys())))
+	return base.boosted(bonus).with_traits(added, content.weapons, content.spells)
+
+
+## Gives [param trait_id] to every unit of [param army] for [param months] months ([constant FOREVER]: for good).
+## Having it already, the longer time counts. Units gaining hit points gain them at once.
+static func grant_army(content: ContentDB, army: ArmyState, trait_id: String, months: int) -> void:
+	var before: Dictionary[int, int] = _max_hp(content, army)
+	army.traits[trait_id] = _longer(army.traits, trait_id, months)
+	_fit_hp(content, army, before)
+
+
+## Gives [param trait_id] to [param unit] of [param army], as [method grant_army] does for a whole army.
+static func grant_unit(content: ContentDB, army: ArmyState, unit: UnitState, trait_id: String, months: int) -> void:
+	var before: Dictionary[int, int] = _max_hp(content, army)
+	unit.traits[trait_id] = _longer(unit.traits, trait_id, months)
+	_fit_hp(content, army, before)
+
+
+## Takes [param trait_id] from [param army] (and its units' own); their hit points shrink to fit.
+static func remove(content: ContentDB, army: ArmyState, trait_id: String) -> void:
+	var before: Dictionary[int, int] = _max_hp(content, army)
+	army.traits.erase(trait_id)
+	for unit: UnitState in army.units:
+		unit.traits.erase(trait_id)
+	_fit_hp(content, army, before)
+
+
+## The end of a month: traits held for a time count down, and those whose time is up are gone (one
+## [constant GameEvent.TRAIT_ENDED] each). An army left on ground it can no longer stand on (over the sea when
+## its flight ends) comes down on the nearest open ground; the event says where ("to").
+static func month_passed(content: ContentDB, state: GameState) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	for army_id: int in state.army_ids_sorted():
+		var army: ArmyState = state.armies[army_id]
+		var before: Dictionary[int, int] = _max_hp(content, army)
+		var ended: bool = false
+		for trait_id: String in _count_down(army.traits):
+			events.append(GameEvent.make(GameEvent.TRAIT_ENDED, {"army": army.id, "owner": army.owner, "trait": trait_id, "unit": -1}))
+			ended = true
+		for unit: UnitState in army.units:
+			for trait_id: String in _count_down(unit.traits):
+				events.append(GameEvent.make(GameEvent.TRAIT_ENDED, {"army": army.id, "owner": army.owner, "trait": trait_id,
+					"unit": unit.id}))
+				ended = true
+		if ended:
+			_fit_hp(content, army, before)
+			_come_down(content, state, army, events)
+	return events
+
+
+## Puts [param army] on the nearest open ground when it stands where it can no longer go.
+static func _come_down(content: ContentDB, state: GameState, army: ArmyState, events: Array[GameEvent]) -> void:
+	var terrain: TerrainDef = content.get_terrain(state.worlds[army.pos.world].terrain_at(army.pos.cell))
+	var costs: Dictionary[String, int] = move_costs(content, army)
+	var allowed: bool = terrain == null or (costs[terrain.id] >= 0 if costs.has(terrain.id) else terrain.passable)
+	if allowed:
+		return
+	var cell: Vector2i = CastRitualCommand.landing(content, state, army, army.pos.world)
+	if cell.x < 0:
+		return
+	army.pos = WorldPos.at(army.pos.world, cell)
+	army.attack_target = null
+	events[events.size() - 1].data["to"] = army.pos.to_dict()
+
+
+## Action points a step for [param army] on each terrain (terrain id -> cost, -1: it cannot go there), when its
+## traits change any; empty when every terrain costs what it says. A cost is the highest of its units' (the
+## slowest decides), and the army crosses impassable terrain only when every unit can.
+static func move_costs(content: ContentDB, army: ArmyState) -> Dictionary[String, int]:
+	var costs: Dictionary[String, int] = {}
+	var defs: Array[UnitDef] = []
+	var changed: bool = false
+	for unit: UnitState in army.units:
+		var def: UnitDef = fighting_def(content, army, unit)
+		if def == null:
+			continue
+		defs.append(def)
+		changed = changed or not def.terrain_cost.is_empty() or def.has_rule(TraitDef.FLYING) or def.has_rule(TraitDef.SWIMMING)
+	if not changed or defs.is_empty():
+		return costs
+	for terrain_id: String in content.terrain_order:
+		var terrain: TerrainDef = content.terrain[terrain_id]
+		var worst: int = 0
+		for def: UnitDef in defs:
+			var step: int = step_cost(def, terrain)
+			if step < 0:
+				worst = -1
+				break
+			worst = maxi(worst, step)
+		costs[terrain_id] = worst
+	return costs
+
+
+## Action points for a unit like [param def] to enter [param terrain]; -1 when it cannot.
+static func step_cost(def: UnitDef, terrain: TerrainDef) -> int:
+	var crosses: bool = terrain.passable
+	for rule_id: String in terrain.crossed_by:
+		crosses = crosses or def.has_rule(rule_id)
+	if not crosses:
+		return -1
+	if def.terrain_cost.has(terrain.id):
+		return def.terrain_cost[terrain.id]
+	return 1 if def.has_rule(TraitDef.FLYING) else terrain.move_cost
+
+
+## The traits [param army] and [param unit] hold for a time or for good, as trait id -> months left.
+static func held(army: ArmyState, unit: UnitState) -> Dictionary[String, int]:
+	var found: Dictionary[String, int] = army.traits.duplicate() if army != null else {}
+	for trait_id: String in unit.traits:
+		found[trait_id] = unit.traits[trait_id]
+	return found
+
+
+static func _longer(held_now: Dictionary[String, int], trait_id: String, months: int) -> int:
+	if not held_now.has(trait_id):
+		return maxi(months, FOREVER)
+	var old: int = held_now[trait_id]
+	if old == FOREVER or months <= FOREVER:
+		return FOREVER
+	return maxi(old, months)
+
+
+## Counts [param held_now] down a month; returns the traits that ran out (and removes them).
+static func _count_down(held_now: Dictionary[String, int]) -> PackedStringArray:
+	var ended: PackedStringArray = PackedStringArray()
+	var keys: Array[String] = held_now.keys()
+	keys.sort()
+	for trait_id: String in keys:
+		if held_now[trait_id] == FOREVER:
+			continue
+		held_now[trait_id] -= 1
+		if held_now[trait_id] <= 0:
+			held_now.erase(trait_id)
+			ended.append(trait_id)
+	return ended
+
+
+static func _max_hp(content: ContentDB, army: ArmyState) -> Dictionary[int, int]:
+	var found: Dictionary[int, int] = {}
+	for unit: UnitState in army.units:
+		var def: UnitDef = fighting_def(content, army, unit)
+		if def != null:
+			found[unit.id] = def.hp
+	return found
+
+
+## Units whose most hit points grew since [param before] gain the difference; none keeps more than its most.
+static func _fit_hp(content: ContentDB, army: ArmyState, before: Dictionary[int, int]) -> void:
+	for unit: UnitState in army.units:
+		var def: UnitDef = fighting_def(content, army, unit)
+		if def == null or not before.has(unit.id):
+			continue
+		if def.hp > before[unit.id]:
+			unit.hp += def.hp - before[unit.id]
+		unit.hp = mini(unit.hp, def.hp)

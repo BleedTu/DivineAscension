@@ -33,6 +33,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	events.append_array(CloudDrift.drift(content, state))
 	events.append_array(WorldEvents.resolve_month(content, state))
 	events.append_array(VictoryRules.advance_goals(content, state))
+	events.append_array(Traits.month_passed(content, state))
 	state.turn += 1
 	for army_id: int in state.army_ids_sorted():
 		var army: ArmyState = state.armies[army_id]

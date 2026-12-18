@@ -13,6 +13,8 @@ extends RefCounted
 ## - healing: every unit of the army back to full health.
 ## - blessing: the player gains resources (effect: resources).
 ## - forging: the army gets an item (effect: item).
+## - bestowal: every unit of the army gets a trait (effect: trait from data/traits.json, months; 0 or no
+##   months: for good).
 ## - opening: a passage opens from the caster's tile to another world (effect: world, site).
 ## - travel: the casting army goes to another world, to the same spot or the nearest open ground there
 ##   (effect: world, or "any" to choose any world of the game when casting).
@@ -23,10 +25,11 @@ const GAIN: String = "blessing"
 const ITEM: String = "forging"
 const OPEN_WAY: String = "opening"
 const TRAVEL: String = "travel"
+const BESTOW: String = "bestowal"
 ## travel effect world: the caster chooses the world.
 const ANY_WORLD: String = "any"
 ## In the order the ritual menu lists them.
-const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "opening", "travel"]
+const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "bestowal", "opening", "travel"]
 ## Older names of the types, still read.
 const OLD_NAMES: Dictionary[String, String] = {"summon": "summoning", "raise": "summoning", "heal": "healing",
 	"gain": "blessing", "item": "forging", "open_way": "opening"}
@@ -54,6 +57,9 @@ var chaos: int = 0
 ## opening: the world a passage is opened to, and the site placed at both of its ends.
 var world: String = ""
 var site: String = ""
+## bestowal: the trait every unit of the army gets, and for how many months (0: for good).
+var trait_id: String = ""
+var months: int = 0
 
 ## Conditions.
 ## Every commander may cast it, not only casters.
@@ -88,6 +94,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	def.gain = _int_dict(DictRead.get_dict(effect, "resources"))
 	def.world = DictRead.get_string(effect, "world")
 	def.site = DictRead.get_string(effect, "site")
+	def.trait_id = DictRead.get_string(effect, "trait")
+	def.months = maxi(DictRead.get_int(effect, "months"), 0)
 	# Conditions live in their own block (older files had them at the top level).
 	var conditions: Dictionary = DictRead.get_dict(data, "conditions") if data.has("conditions") else data
 	def.any_commander = DictRead.get_string(conditions, "commander", "caster") == "any" \
@@ -111,7 +119,7 @@ func count_at(site_id: String) -> int:
 
 ## "Summoning", "Healing" ... for menus.
 static func type_name(type_id: String) -> String:
-	return type_id.capitalize()
+	return Lang.t(type_id.capitalize())
 
 
 ## Whether a player of [param faction_id] may cast it.

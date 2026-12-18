@@ -155,6 +155,14 @@ static func describe(ritual: RitualDef) -> String:
 			return Lang.t("Summons %s into this army: %s.") % [unit_name, ", ".join(parts)]
 		RitualDef.HEAL:
 			return Lang.t("Heals every unit in this army to full health.")
+		RitualDef.BESTOW:
+			var trait_def: TraitDef = Game.content.get_trait(ritual.trait_id)
+			var named: String = trait_def.name if trait_def != null else ritual.trait_id
+			var what: String = (" (%s)" % trait_def.description) if trait_def != null and not trait_def.description.is_empty() else ""
+			if ritual.months > 0:
+				return Lang.n("Every unit in this army becomes %s for %d month.%s", "Every unit in this army becomes %s for %d months.%s",
+					ritual.months) % [named, ritual.months, what]
+			return Lang.t("Every unit in this army becomes %s for good.%s") % [named, what]
 		RitualDef.GAIN:
 			return Lang.t("Gives %s.") % Economy.describe(ritual.gain)
 		RitualDef.ITEM:

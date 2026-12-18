@@ -27,6 +27,7 @@ var _cheat_label: Label
 var _unit_pick: OptionButton
 var _unit_count: SpinBox
 var _item_pick: OptionButton
+var _trait_pick: OptionButton
 var _group_pick: OptionButton
 var _owner_pick: OptionButton
 var _worlds: VBoxContainer
@@ -154,6 +155,14 @@ func _cheats_tab() -> Control:
 	items.add_child(_button("Give item", func() -> void:
 		var command: DebugCommand = _army_cheat("give_item")
 		command.def_id = _picked(_item_pick)
+		Game.submit(command)))
+	var traits: HBoxContainer = HBoxContainer.new()
+	tab.add_child(traits)
+	_trait_pick = _picker(Game.content.trait_order, func(id: String) -> String: return Game.content.get_trait(id).name)
+	traits.add_child(_trait_pick)
+	traits.add_child(_button("Give trait (whole army)", func() -> void:
+		var command: DebugCommand = _army_cheat("give_trait")
+		command.def_id = _picked(_trait_pick)
 		Game.submit(command)))
 	return tab
 

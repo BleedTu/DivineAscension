@@ -98,6 +98,8 @@ class Fighter:
 	## Hit and run: rounds fought in melee since its last charge, and squares still to fall back.
 	var melee_rounds: int = 0
 	var falling_back: int = 0
+	## Flies over obstacles ([constant TraitDef.FLYING]).
+	var flies: bool = false
 
 	func timer(spell_id: String) -> SpellTimer:
 		if not timers.has(spell_id):
@@ -253,6 +255,7 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		_attack_phase(strike)
 		_check_morale(content, fighters, crowd, start_counts, led, rng, round_number, report)
 		_wear_off(fighters, rng, round_number, report)
+		_regenerate(fighters, round_number, report)
 	report.winner = ATTACKER if crowd.fighting[ATTACKER] > 0 and crowd.fighting[DEFENDER] == 0 else DEFENDER
 	for fighter: Fighter in fighters:
 		if fighter.dead:
@@ -283,6 +286,12 @@ static func _move_side(strike: Strike, side: int, wall: Array[Vector2i]) -> void
 		else:
 			targets.append_array(fighter.cells())
 	var dist: PackedInt32Array = field.distances(targets, side, crowd.at)
+	# Flying units go over walls, trees and rocks.
+	var flight: PackedInt32Array = PackedInt32Array()
+	for fighter: Fighter in fighters:
+		if fighter.side == side and fighter.flies and fighter.active() and not field.obstacles.is_empty():
+			flight = field.distances(targets, side, crowd.at, true)
+			break
 	var aims: Dictionary[String, PackedInt32Array] = _focus_aims(side, field, fighters, crowd)
 	var breached: bool = _breached(side, field, fighters, wall)
 	# Steps from the enemy over open ground (not around other units), for units falling back.
@@ -313,8 +322,8 @@ static func _move_side(strike: Strike, side: int, wall: Array[Vector2i]) -> void
 		elif _holds_position(fighter, crowd) or _could_cast(fighter, crowd, round_number):
 			continue
 		else:
-			var way: PackedInt32Array = dist
-			if aims.has(fighter.focus):
+			var way: PackedInt32Array = flight if fighter.flies and not flight.is_empty() else dist
+			if aims.has(fighter.focus) and way == dist:
 				var aim: PackedInt32Array = aims[fighter.focus]
 				if _footprint_distance(fighter, fighter.cell, field, aim) \
 						<= _footprint_distance(fighter, fighter.cell, field, dist) + content.focus_detour:
@@ -500,7 +509,7 @@ static func _step_toward_enemy(fighter: Fighter, field: Battlefield, dist: Packe
 		if score < Battlefield.BLOCKED:
 			options.append(score * 8 + index)
 	options.sort()
-	var open_ground: bool = field.obstacles.is_empty()
+	var open_ground: bool = field.obstacles.is_empty() or fighter.flies
 	for option: int in options:
 		var next: Vector2i = fighter.cell + Battlefield.NEIGHBOURS[option % 8]
 		if not open_ground:
@@ -571,7 +580,7 @@ static func _flee(fighter: Fighter, field: Battlefield, crowd: BattleCrowd, roun
 ## Whether [param fighter] could stand at [param anchor]: on the field, clear of obstacles and other units.
 static func _fits(fighter: Fighter, anchor: Vector2i, field: Battlefield, crowd: BattleCrowd) -> bool:
 	for cell: Vector2i in fighter.cells_at(anchor):
-		if not field.in_bounds(cell) or field.obstacle_at(cell) != null:
+		if not field.in_bounds(cell) or (field.obstacle_at(cell) != null and not fighter.flies):
 			return false
 	return _free_for(fighter, anchor, crowd)
 
@@ -703,7 +712,7 @@ static func _spell_target(strike: Strike, fighter: Fighter, spell: SpellDef) -> 
 ## (3 when it is fighting in melee).
 static func _help(strike: Strike, friend: Fighter, spell: SpellDef) -> float:
 	var score: float = 0.0
-	if spell.heal_max > 0:
+	if spell.heal_max > 0 and not friend.def.has_rule(TraitDef.UNHEALABLE):
 		var missing: int = friend.def.hp - friend.hp
 		if missing >= spell.heal_min:
 			score += mini(missing, spell.heal_max)
@@ -728,7 +737,7 @@ static func _spell_friends(strike: Strike, fighter: Fighter, center: Fighter, sp
 
 ## Heals [param friend] and puts the spell's effects on it.
 static func _bless(strike: Strike, fighter: Fighter, friend: Fighter, spell: SpellDef) -> void:
-	if spell.heal_max > 0 and friend.hp < friend.def.hp:
+	if spell.heal_max > 0 and friend.hp < friend.def.hp and not friend.def.has_rule(TraitDef.UNHEALABLE):
 		var amount: int = mini(strike.rng.range_int(spell.heal_min, spell.heal_max), friend.def.hp - friend.hp)
 		friend.hp += amount
 		friend.unit.hp = friend.hp
@@ -846,6 +855,15 @@ static func _strike(strike: Strike, fighter: Fighter, target: Fighter, weapon: W
 ## Deals [param raw] damage of [param weapon] to [param target]: its armour (by the weapon's armour mode), its
 ## weakness and its resistance count; then drain, the weapon's effects and sweep. Logs a strike.
 static func _deal(strike: Strike, fighter: Fighter, target: Fighter, weapon: WeaponDef, raw: int, extra: Dictionary) -> void:
+	# Physical blows pass through the ethereal three times in four.
+	if target.def.has_rule(TraitDef.ETHEREAL) and DamageTypes.PHYSICAL.has(weapon.damage_type) \
+			and strike.rng.range_int(1, 4) > 1:
+		var through: Dictionary = {"round": strike.round_number, "kind": "strike", "actor": fighter.unit.id,
+			"target": target.unit.id, "weapon": weapon.name, "type": weapon.damage_type, "ranged": weapon.ranged,
+			"hit": true, "damage": 0, "killed": false, "through": true}
+		through.merge(extra)
+		strike.report.actions.append(through)
+		return
 	var armor: int = BattleEffects.armor_of(target)
 	if weapon.armor_mode == WeaponDef.PIERCING:
 		armor = floori(armor / 2.0)
@@ -861,7 +879,7 @@ static func _deal(strike: Strike, fighter: Fighter, target: Fighter, weapon: Wea
 		"weapon": weapon.name, "type": weapon.damage_type, "ranged": weapon.ranged, "hit": true, "damage": damage,
 		"killed": target.dead}
 	action.merge(extra)
-	if weapon.drain and damage > 0 and fighter.on_field():
+	if weapon.drain and damage > 0 and fighter.on_field() and not fighter.def.has_rule(TraitDef.UNHEALABLE):
 		var healed: int = mini(damage, fighter.def.hp - fighter.hp)
 		if healed > 0:
 			fighter.hp += healed
@@ -978,6 +996,18 @@ static func _lasting_harm(fighters: Array[Fighter], crowd: BattleCrowd, round_nu
 				"actor": status.source, "damage": damage, "killed": fighter.dead})
 			if fighter.dead:
 				break
+
+
+## Units that regenerate ([constant TraitDef.REGENERATE]) heal at the end of a round.
+static func _regenerate(fighters: Array[Fighter], round_number: int, report: Report) -> void:
+	for fighter: Fighter in fighters:
+		if not fighter.on_field() or fighter.hp >= fighter.def.hp or not fighter.def.has_rule(TraitDef.REGENERATE):
+			continue
+		var amount: int = mini(fighter.def.rule(TraitDef.REGENERATE), fighter.def.hp - fighter.hp)
+		fighter.hp += amount
+		fighter.unit.hp = fighter.hp
+		report.actions.append({"round": round_number, "kind": "heal", "unit": fighter.unit.id, "amount": amount,
+			"trait": TraitDef.REGENERATE})
 
 
 ## Lasting effects count down at the end of a round.
@@ -1247,6 +1277,7 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 				for weapon: WeaponDef in fighter.def.melee_weapons():
 					fighter.charger = fighter.charger or weapon.charge > 0
 				fighter.size = clampi(fighter.def.size, 1, UnitDef.MAX_SIZE)
+				fighter.flies = fighter.def.has_rule(TraitDef.FLYING)
 				fighter.slotted = unit.slotted(fighter.def)
 				for index: int in fighter.def.weapons.size():
 					if fighter.def.weapons[index].ranged and fighter.def.weapons[index].ammo > 0:
@@ -1271,9 +1302,12 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 		var order: String = orders[fighter.army_id]
 		fighter.holding = fighter.side == DEFENDER and (order == ArmyState.ORDER_HOLD
 			or (order == ArmyState.ORDER_AUTO and field.wall_x >= 0))
-		report.units.append({"uid": fighter.unit.id, "def": fighter.unit.def_id, "side": fighter.side,
+		var shown: Dictionary = {"uid": fighter.unit.id, "def": fighter.unit.def_id, "side": fighter.side,
 			"army": fighter.army_id, "rank": fighter.def.rank, "hp": fighter.hp, "max_hp": fighter.def.hp,
-			"x": fighter.cell.x, "y": fighter.cell.y, "size": fighter.size})
+			"x": fighter.cell.x, "y": fighter.cell.y, "size": fighter.size}
+		if not fighter.def.traits.is_empty():
+			shown["traits"] = Array(fighter.def.traits)
+		report.units.append(shown)
 	report.field = field.to_dict()
 	var lineup: Lineup = Lineup.new()
 	lineup.field = field

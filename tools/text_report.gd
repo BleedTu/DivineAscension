@@ -86,7 +86,7 @@ func _from_content(texts: Dictionary[String, bool]) -> int:
 	var defs: Array[Object] = []
 	for collection: Dictionary in [content.terrain, content.worlds, content.units, content.weapons, content.spells,
 			content.factions, content.sites, content.groups, content.battle_objects, content.rituals, content.items,
-			content.events, content.secrets]:
+			content.events, content.secrets, content.traits]:
 		for def: Object in collection.values():
 			defs.append(def)
 	for victory: VictoryDef in content.victories:
