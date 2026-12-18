@@ -71,6 +71,29 @@ func test_big_armies_widen_the_field() -> void:
 	assert_eq(cells.size(), 301, "every unit has its own square")
 
 
+func _ids(from: int, count: int) -> Array[int]:
+	var ids: Array[int] = []
+	for unit_id: int in range(from, from + count):
+		ids.append(unit_id)
+	return ids
+
+
+func test_big_armies_meet_on_a_broad_front() -> void:
+	var content: ContentDB = TestFixtures.content()
+	var small: Battlefield = _field("plains", "", {"front": _ids(1, 100)}, {"front": _ids(1000, 100)})
+	assert_eq(small.height, content.field_height, "armies of up to 100 squares keep the usual field")
+	var big: Battlefield = _field("plains", "", {"front": _ids(1, 2000)}, {"front": _ids(5000, 500)})
+	assert_eq(big.height, ceili(content.field_tallness * sqrt(2000.0)), "taller with the bigger side")
+	assert_lt(big.width, big.height * 2, "not a long thin strip")
+	# A huge being counts every square it covers.
+	var huge: Dictionary[int, int] = {}
+	for unit_id: int in range(1, 31):
+		huge[unit_id] = 4
+	var giants: Battlefield = Battlefield.build(content, GameRng.from_seed(1), "plains", "", _ranks({"front": _ids(1, 30)}),
+		_ranks({"front": [1000]}), huge)
+	assert_eq(giants.height, ceili(content.field_tallness * sqrt(30.0 * 16.0)))
+
+
 func test_walled_sites_put_a_wall_with_a_gate_in_front_of_the_defender() -> void:
 	var field: Battlefield = _field("plains", "citadel_walls", {"front": [1, 2]}, {"front": [3, 4]})
 	assert_gt(field.wall_x, field.deployment[1].x)
