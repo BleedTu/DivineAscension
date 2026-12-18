@@ -16,6 +16,15 @@ extends Control
 ## drag with the middle mouse button (or WASD / arrow keys) to look around and turn the wheel to zoom.
 ## Space skips, Esc closes, holding Tab hides the units to show the ground. Queued battles play one after another.
 ##
+## Big battles: zoomed out below [constant FAR_CELL] px a square, each unit is a block in its army's colour
+## (darker as it is hurt) with its sprite small on it, drawn in batches; closer, only the units on screen are
+## drawn. Each army has its own shade of its owner's colour. Switches in the top strip (kept between battles):
+## banners with each army's commander over it (B), the numbers over strikes (N: all, only the big ones (kills,
+## critical hits, spells), none) and an overview map of the whole field in the bottom left corner (M, shown
+## when the field is bigger than the screen; click or drag on it to look there). Zoomed out, blows in melee
+## draw no line, only shots and spells do. The ground, grid and obstacles are drawn on their own layer, only
+## when the view changes.
+##
 ## It also shows an army's troops ([method show_troops]): your armies on a tile lined up on its battlefield as
 ## they would deploy, nothing moving. The units of the chosen army are lit, the others darkened; clicking a unit
 ## emits [signal troop_clicked].
@@ -36,6 +45,17 @@ const GRID_LINE: Color = Color(0, 0, 0, 0.45)
 ## Square size when a battle opens, and the zoom limits, in pixels.
 const START_CELL: float = 36.0
 const MIN_CELL: float = 10.0
+## The smallest square a huge field may shrink to, to fit the screen.
+const MIN_FIT_CELL: float = 3.0
+## Below this many px a square, units are drawn as coloured blocks with their sprite small on them.
+const FAR_CELL: float = 18.0
+## The overview map's largest size, in pixels.
+const OVERVIEW_SIZE: Vector2 = Vector2(240, 180)
+## What the numbers switch shows: every strike's number, only big ones, none.
+const NUMBERS_ALL: int = 0
+const NUMBERS_BIG: int = 1
+const NUMBERS_OFF: int = 2
+const NUMBERS_NAMES: PackedStringArray = ["all", "big", "off"]
 const MAX_CELL: float = 90.0
 const KEY_PAN_SPEED: float = 700.0
 const ATTACK_FLASH: Color = Color(1, 0.85, 0.3)
@@ -98,6 +118,57 @@ var _loose_armies: Array[int] = []
 var _fresh: Array[int] = []
 var _fresh_time: float = 0.0
 const FRESH_SECONDS: float = 1.2
+## The switches in the top strip, kept between battles.
+static var _show_banners: bool = true
+static var _numbers: int = NUMBERS_ALL
+static var _show_overview: bool = true
+var _banners_button: Button
+var _numbers_button: Button
+var _overview_button: Button
+## Where drawing goes: this control, or the ground layer behind it.
+var _pen: CanvasItem
+## The ground, grid and obstacles (and the dark around the field), drawn behind the units, only when needed.
+var _ground_layer: Control
+## Each army's colour, and its commander (unit id) for the banners.
+var _army_colors: Dictionary[int, Color] = {}
+var _army_leaders: Dictionary[int, int] = {}
+## The overview map's picture (one pixel a square) and what it was made from.
+var _overview: ImageTexture
+var _overview_image: Image
+var _overview_stale: bool = true
+var _overview_drag: bool = false
+## Once a beat, what drawing each frame needs of every unit still on the field, in packed arrays (index = slot):
+## its id, where it moves from and to, its footprint, block colour, sprite alpha, facing, when it falls (INF
+## while it stands), its kind of unit (an index into [member _snap_kinds]) and its banner (-1 for none).
+var _snap_dirty: bool = true
+var _snap_units: PackedInt32Array = PackedInt32Array()
+var _snap_from: PackedVector2Array = PackedVector2Array()
+var _snap_to: PackedVector2Array = PackedVector2Array()
+var _snap_size: PackedInt32Array = PackedInt32Array()
+var _snap_block: PackedColorArray = PackedColorArray()
+var _snap_alpha: PackedFloat32Array = PackedFloat32Array()
+var _snap_face: PackedInt32Array = PackedInt32Array()
+var _snap_falls: PackedFloat32Array = PackedFloat32Array()
+var _snap_kind: PackedInt32Array = PackedInt32Array()
+var _snap_banner: PackedInt32Array = PackedInt32Array()
+## Slots sorted by kind (smallest beings first), so each kind's sprites go to the screen together.
+var _snap_by_kind: PackedInt32Array = PackedInt32Array()
+## The kinds of unit (def ids) and their sprites; the armies that have a banner.
+var _snap_kinds: PackedStringArray = PackedStringArray()
+var _kind_art: Array[CanvasTexture] = []
+var _banner_armies: PackedInt32Array = PackedInt32Array()
+## Each frame: the slots on screen and their centres; the middle of each banner's army.
+var _seen: PackedInt32Array = PackedInt32Array()
+var _centres: PackedVector2Array = PackedVector2Array()
+var _banner_sums: PackedVector2Array = PackedVector2Array()
+var _banner_counts: PackedInt32Array = PackedInt32Array()
+## Each kind's sprite placed on a block at the current zoom: the part of the picture shown (from the feet) and
+## where it is in the picture.
+var _parts_cell: float = -1.0
+var _kind_part: Array[Rect2] = []
+var _kind_source: Array[Rect2] = []
+## Close up: each kind's standing sprite placed in its card (see [method _standing_part]).
+var _standing: Dictionary[String, Array] = {}
 
 
 func _ready() -> void:
@@ -105,6 +176,14 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_pen = self
+	_ground_layer = Control.new()
+	_ground_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ground_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ground_layer.show_behind_parent = true
+	_ground_layer.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_ground_layer.draw.connect(_draw_ground_layer)
+	add_child(_ground_layer)
 	_title = _label(18)
 	_status = _label(15)
 	_skip_button = _button("Skip (Space)", _skip)
@@ -113,6 +192,10 @@ func _ready() -> void:
 	_speed_button.pressed.connect(func() -> void:
 		_speed = 3.0 if _speed == 1.0 else 1.0
 		_speed_button.text = "Speed x%d" % int(_speed))
+	_banners_button = _button("", _toggle_banners)
+	_numbers_button = _button("", _cycle_numbers)
+	_overview_button = _button("", _toggle_overview)
+	_name_switches()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 
@@ -127,6 +210,9 @@ func _layout() -> void:
 	_close_button.position = Vector2(area.x - 130, area.y - BAR_HEIGHT + 5)
 	_skip_button.position = Vector2(area.x - 260, area.y - BAR_HEIGHT + 5)
 	_speed_button.position = Vector2(area.x - 390, area.y - BAR_HEIGHT + 5)
+	_overview_button.position = Vector2(area.x - 300, 5)
+	_numbers_button.position = Vector2(area.x - 445, 5)
+	_banners_button.position = Vector2(area.x - 590, 5)
 	_clamp_view()
 	queue_redraw()
 
@@ -135,8 +221,7 @@ func _layout() -> void:
 ## centred on the units.
 func _reset_view() -> void:
 	var area: Vector2 = get_viewport_rect().size
-	var fit: float = minf(area.x / _field_size.x, (area.y - BAR_HEIGHT * 2.0) / _field_size.y)
-	_cell = clampf(maxf(START_CELL, fit), MIN_CELL, MAX_CELL)
+	_cell = clampf(maxf(START_CELL, _fit_cell()), _min_cell(), MAX_CELL)
 	var lo: Vector2 = Vector2(INF, INF)
 	var hi: Vector2 = Vector2(-INF, -INF)
 	for unit_id: int in _units:
@@ -158,14 +243,71 @@ func _clamp_view() -> void:
 			_origin[axis] = room * 0.5
 		else:
 			_origin[axis] = clampf(_origin[axis], room, 0.0)
+	if _ground_layer != null:
+		_ground_layer.queue_redraw()
 
 
 ## Zooms by [param factor] keeping the point under [param anchor] (screen) still.
 func _zoom_at(anchor: Vector2, factor: float) -> void:
 	var before: Vector2 = (anchor - _origin) / _cell
-	_cell = clampf(_cell * factor, MIN_CELL, MAX_CELL)
+	_cell = clampf(_cell * factor, _min_cell(), MAX_CELL)
 	_origin = anchor - before * _cell
 	_clamp_view()
+	queue_redraw()
+
+
+## Units in the battle shown (for the benchmark).
+func unit_count() -> int:
+	return _units.size()
+
+
+## Looks at the middle of the field at [param cell] px a square (0: the whole field).
+func look_at_middle(cell: float) -> void:
+	var area: Vector2 = get_viewport_rect().size
+	_cell = clampf(cell if cell > 0.0 else _fit_cell(), _min_cell(), MAX_CELL)
+	_origin = area * 0.5 - Vector2(_field_size) * 0.5 * _cell
+	_clamp_view()
+	queue_redraw()
+
+
+## The square size at which the whole field fits between the strips.
+func _fit_cell() -> float:
+	var area: Vector2 = get_viewport_rect().size
+	return minf(area.x / _field_size.x, (area.y - BAR_HEIGHT * 2.0) / _field_size.y)
+
+
+## How far one can zoom out: [constant MIN_CELL], or less when that is needed to see the whole field.
+func _min_cell() -> float:
+	return clampf(_fit_cell(), MIN_FIT_CELL, MIN_CELL)
+
+
+## Sets the switches in the top strip: banners, numbers ("all", "big" or "off") and the overview map.
+func set_switches(banners: bool, numbers: String, overview: bool) -> void:
+	_show_banners = banners
+	_numbers = maxi(NUMBERS_NAMES.find(numbers), 0)
+	_show_overview = overview
+	_name_switches()
+
+
+func _toggle_banners() -> void:
+	_show_banners = not _show_banners
+	_name_switches()
+
+
+func _cycle_numbers() -> void:
+	_numbers = (_numbers + 1) % NUMBERS_NAMES.size()
+	_name_switches()
+
+
+func _toggle_overview() -> void:
+	_show_overview = not _show_overview
+	_name_switches()
+
+
+func _name_switches() -> void:
+	_banners_button.text = "Banners: %s (B)" % ("on" if _show_banners else "off")
+	_numbers_button.text = "Numbers: %s (N)" % NUMBERS_NAMES[_numbers]
+	_overview_button.text = "Map: %s (M)" % ("on" if _show_overview else "off")
 	queue_redraw()
 
 
@@ -217,7 +359,7 @@ func freeze_at(round_number: int, striker_def: String = "", cell: float = 0.0, f
 	_phase = "fight"
 	_timer = INF
 	if cell > 0.0:
-		_cell = clampf(cell, MIN_CELL, MAX_CELL)
+		_cell = clampf(cell, _min_cell(), MAX_CELL)
 	var focus: Dictionary = _unit(focus_unit) if focus_unit != 0 else {}
 	if not focus.is_empty():
 		var at: Vector2 = focus["to"]
@@ -277,6 +419,7 @@ func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String,
 ## Puts units back where [param kept] (unit id -> centre) had them; units new to the view take their own
 ## place, or the nearest free one when it is taken.
 func _keep_places(kept: Dictionary[int, Vector2]) -> void:
+	_snap_dirty = true
 	var taken: Dictionary[Vector2i, bool] = {}
 	var arrivals: Array[int] = []
 	for unit_id: int in _units:
@@ -334,6 +477,10 @@ func is_showing_troops() -> bool:
 
 func _gui_input(event: InputEvent) -> void:
 	var motion: InputEventMouseMotion = event as InputEventMouseMotion
+	if motion != null and _overview_drag:
+		_look_from_overview(motion.position)
+		accept_event()
+		return
 	if motion != null and _dragging:
 		_origin += motion.relative
 		_clamp_view()
@@ -342,6 +489,13 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click == null:
+		return
+	if click.button_index == MOUSE_BUTTON_LEFT and (_overview_drag or (click.pressed and _overview_shown()
+			and _overview_rect().has_point(click.position))):
+		_overview_drag = click.pressed
+		if click.pressed:
+			_look_from_overview(click.position)
+		accept_event()
 		return
 	if click.button_index == MOUSE_BUTTON_MIDDLE:
 		_dragging = click.pressed
@@ -415,6 +569,7 @@ func _start_next() -> void:
 
 
 func _load_units() -> void:
+	_snap_dirty = true
 	_units.clear()
 	for unit_data: Dictionary in DictRead.get_dict_array(_battle, "units"):
 		# Positions are kept as the centre of the unit's block, so large beings move and are hit at their middle.
@@ -427,6 +582,40 @@ func _load_units() -> void:
 			"face": 1 if DictRead.get_int(unit_data, "side") == Battle.ATTACKER else -1, "striking": false,
 			"dead": false, "routed": false, "fled": false, "army": DictRead.get_int(unit_data, "army"),
 			"id": DictRead.get_int(unit_data, "uid"), "effects": {}}
+	_color_armies()
+
+
+## Gives each army its own shade of its owner's colour (the first army of a side the colour itself) and finds
+## its commander: the battle's leader in it, else its first commander.
+func _color_armies() -> void:
+	_army_colors.clear()
+	_army_leaders.clear()
+	var owners: Array = DictRead.get_array(_battle, "owners")
+	var leaders: Dictionary[int, bool] = {}
+	for value: Variant in DictRead.get_array(_battle, "leaders"):
+		leaders[roundi(DictRead.to_float(value))] = true
+	var armies_of: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array()]
+	var side_of: Dictionary[int, int] = {}
+	for unit_id: int in _units:
+		var unit: Dictionary = _units[unit_id]
+		var army_id: int = DictRead.get_int(unit, "army")
+		var side: int = clampi(DictRead.get_int(unit, "side"), 0, 1)
+		if not side_of.has(army_id):
+			side_of[army_id] = side
+			armies_of[side].append(army_id)
+		var def: UnitDef = Game.content.get_unit(DictRead.get_string(unit, "def"))
+		if leaders.has(unit_id) or (def != null and def.commander and not _army_leaders.has(army_id)):
+			if not _army_leaders.has(army_id) or leaders.has(unit_id):
+				_army_leaders[army_id] = unit_id
+	const SHADES: Array[float] = [0.0, 0.35, -0.35, 0.6, -0.55]
+	for side: int in 2:
+		var ids: PackedInt32Array = armies_of[side]
+		ids.sort()
+		var owner_value: float = DictRead.to_float(owners[side], -1.0) if side < owners.size() else -1.0
+		var base: Color = MapView.owner_color(roundi(owner_value))
+		for index: int in ids.size():
+			var shade: float = SHADES[index % SHADES.size()]
+			_army_colors[ids[index]] = base.lightened(shade) if shade >= 0.0 else base.darkened(-shade)
 
 
 func _load_field(field: Dictionary, keep_view: bool = false) -> void:
@@ -517,10 +706,17 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_skip()
 	elif key.pressed and key.physical_keycode == KEY_ESCAPE:
 		_close()
+	elif key.pressed and not key.echo and key.physical_keycode == KEY_B:
+		_toggle_banners()
+	elif key.pressed and not key.echo and key.physical_keycode == KEY_N:
+		_cycle_numbers()
+	elif key.pressed and not key.echo and key.physical_keycode == KEY_M:
+		_toggle_overview()
 	get_viewport().set_input_as_handled()
 
 
 func _start_moves(round_number: int) -> void:
+	_snap_dirty = true
 	for action: Dictionary in _rounds[round_number - 1]:
 		if DictRead.get_string(action, "kind") == "move":
 			var unit: Dictionary = _unit(DictRead.get_int(action, "unit"))
@@ -540,12 +736,14 @@ func _turn_toward(unit: Dictionary, toward: Variant) -> void:
 
 ## Clears the flashes and attack poses of the beat just shown.
 func _end_strikes() -> void:
+	_snap_dirty = true
 	_flashes.clear()
 	for unit_id: int in _units:
 		_units[unit_id]["striking"] = false
 
 
 func _settle_moves() -> void:
+	_snap_dirty = true
 	for unit_id: int in _units:
 		var unit: Dictionary = _units[unit_id]
 		unit["from"] = unit["to"]
@@ -574,6 +772,7 @@ static func _effect_color(effect: String) -> Color:
 ## Applies one round's strikes, effects, breaks and flights, and shows them as flashes. Kinds it does not know
 ## are skipped.
 func _fight(round_number: int) -> void:
+	_snap_dirty = true
 	if round_number < 1 or round_number > _rounds.size():
 		return
 	for action: Dictionary in _rounds[round_number - 1]:
@@ -600,7 +799,9 @@ func _fight(round_number: int) -> void:
 				if DictRead.get_bool(action, "spell") and damage == 0:
 					shown = ""
 				_flashes.append({"from": actor["to"], "to": target["to"], "text": shown, "after": _lands_at(actor),
-					"color": ATTACK_FLASH if DictRead.get_int(actor, "side") == Battle.ATTACKER else DEFEND_FLASH})
+					"color": ATTACK_FLASH if DictRead.get_int(actor, "side") == Battle.ATTACKER else DEFEND_FLASH,
+					"melee": not DictRead.get_bool(action, "ranged") and not DictRead.get_bool(action, "spell"),
+					"big": DictRead.get_bool(action, "killed") or DictRead.get_bool(action, "crit") or DictRead.get_bool(action, "spell")})
 			"cast":
 				var caster: Dictionary = _unit(DictRead.get_int(action, "actor"))
 				var aim: Dictionary = _unit(DictRead.get_int(action, "target"))
@@ -610,7 +811,7 @@ func _fight(round_number: int) -> void:
 				_turn_toward(caster, aim["to"])
 				# The spell's name over the caster, and a line to where it lands.
 				_flashes.append({"from": aim["to"], "to": caster["to"], "text": DictRead.get_string(action, "spell"),
-					"color": SPELL_FLASH, "after": _lands_at(caster)})
+					"color": SPELL_FLASH, "after": _lands_at(caster), "big": true})
 			"heal":
 				var healed: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				if healed.is_empty():
@@ -653,10 +854,12 @@ func _fight(round_number: int) -> void:
 				var object: Dictionary = _objects[object_id]
 				object["hp"] = DictRead.get_int(object, "hp") - DictRead.get_int(action, "damage")
 				object["destroyed"] = DictRead.get_bool(action, "destroyed")
+				_ground_layer.queue_redraw()
 				_strike(breaker)
 				_turn_toward(breaker, object["cell"])
 				_flashes.append({"from": breaker["to"], "to": object["cell"], "text": "-%d" % DictRead.get_int(action, "damage"),
-					"color": Color(0.85, 0.75, 0.6), "after": _lands_at(breaker)})
+					"color": Color(0.85, 0.75, 0.6), "after": _lands_at(breaker), "melee": true,
+					"big": DictRead.get_bool(action, "destroyed")})
 			"rout":
 				var fleeing: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				if not fleeing.is_empty():
@@ -715,23 +918,44 @@ func _screen(cell: Vector2) -> Vector2:
 func _draw() -> void:
 	if not visible:
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.06, 0.07))
-	var field_rect: Rect2 = Rect2(_origin, Vector2(_field_size) * _cell)
-	_draw_ground(field_rect)
-	for x: int in range(0, _field_size.x + 1):
-		draw_line(_origin + Vector2(x * _cell, 0), _origin + Vector2(x * _cell, field_rect.size.y), GRID_LINE)
-	for y: int in range(0, _field_size.y + 1):
-		draw_line(_origin + Vector2(0, y * _cell), _origin + Vector2(field_rect.size.x, y * _cell), GRID_LINE)
-	for object_id: int in _objects:
-		_draw_object(_objects[object_id])
+	_pen = self
 	if not Input.is_physical_key_pressed(KEY_TAB):
 		_draw_units_and_strikes()
+		if _show_banners:
+			_draw_banners()
+	if _overview_shown():
+		_draw_overview()
 	# Strips for the title, the result and the buttons, over the field.
 	draw_rect(Rect2(0, 0, size.x, BAR_HEIGHT), Color(0, 0, 0, 0.6))
 	draw_rect(Rect2(0, size.y - BAR_HEIGHT, size.x, BAR_HEIGHT), Color(0, 0, 0, 0.6))
 	if _round > 0:
 		draw_string(ThemeDB.fallback_font, Vector2(size.x - 156, 30), "Round %d" % _round, HORIZONTAL_ALIGNMENT_RIGHT, 140, 17,
 			Color(1, 1, 1, 0.8))
+
+
+## The layer behind the units: the dark around the field, its ground, grid and obstacles (each kind of picture
+## drawn together, so they go to the screen in few batches).
+func _draw_ground_layer() -> void:
+	if not visible:
+		return
+	_pen = _ground_layer
+	_pen.draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.06, 0.07))
+	var field_rect: Rect2 = Rect2(_origin, Vector2(_field_size) * _cell)
+	_draw_ground(field_rect)
+	if _cell >= 6.0:
+		for x: int in range(0, _field_size.x + 1):
+			_pen.draw_line(_origin + Vector2(x * _cell, 0), _origin + Vector2(x * _cell, field_rect.size.y), GRID_LINE)
+		for y: int in range(0, _field_size.y + 1):
+			_pen.draw_line(_origin + Vector2(0, y * _cell), _origin + Vector2(field_rect.size.x, y * _cell), GRID_LINE)
+	var ids: Array[int] = []
+	ids.assign(_objects.keys())
+	ids.sort_custom(func(a: int, b: int) -> bool:
+		var def_a: String = DictRead.get_string(_objects[a], "def")
+		var def_b: String = DictRead.get_string(_objects[b], "def")
+		return def_a < def_b or (def_a == def_b and a < b))
+	for object_id: int in ids:
+		_draw_object(_objects[object_id])
+	_pen = self
 
 
 func _draw_ground(field_rect: Rect2) -> void:
@@ -741,48 +965,261 @@ func _draw_ground(field_rect: Rect2) -> void:
 		var above: PackedInt32Array = PackedInt32Array()
 		above.resize(columns)
 		above.fill(-1)
+		# Picked block by block, then drawn picture by picture.
+		var spots: Array[Array] = []
+		for _variant: CanvasTexture in _ground_variants:
+			spots.append([])
 		for y: int in ceili(field_rect.size.y / block):
 			var left: int = -1
 			for x: int in columns:
 				var choice: int = PlaceholderArt.pick_variant(_ground_variants.size(), [_ground_key, x, y], left, above[x])
-				var spot: Rect2 = Rect2(field_rect.position + Vector2(x, y) * block, Vector2(block, block))
-				# A block at the field's edge shows only its part inside the field.
-				var shown: Rect2 = spot.intersection(field_rect)
-				var art: CanvasTexture = _ground_variants[choice]
-				var pixels: Vector2 = art.get_size() / block
-				draw_texture_rect_region(art, shown, Rect2((shown.position - spot.position) * pixels, shown.size * pixels))
+				spots[choice].append(Rect2(field_rect.position + Vector2(x, y) * block, Vector2(block, block)))
 				left = choice
 				above[x] = choice
+		var view: Rect2 = Rect2(Vector2.ZERO, size)
+		for choice: int in _ground_variants.size():
+			var art: CanvasTexture = _ground_variants[choice]
+			var pixels: Vector2 = art.get_size() / block
+			for spot: Rect2 in spots[choice]:
+				if not spot.intersects(view):
+					continue
+				# A block at the field's edge shows only its part inside the field.
+				var shown: Rect2 = spot.intersection(field_rect)
+				_pen.draw_texture_rect_region(art, shown, Rect2((shown.position - spot.position) * pixels, shown.size * pixels))
 	elif _ground_art != null:
 		# The terrain's art, tiled: each tile covers 2 x 2 squares (a sheet of variants repeats as a whole).
 		var tile_scale: float = 2.0 * _cell / maxf(PlaceholderArt.terrain_tile(_ground_art), 1.0)
-		draw_set_transform(field_rect.position, 0.0, Vector2(tile_scale, tile_scale))
-		draw_texture_rect(_ground_art, Rect2(Vector2.ZERO, field_rect.size / tile_scale), true)
-		draw_set_transform(Vector2.ZERO)
+		_pen.draw_set_transform(field_rect.position, 0.0, Vector2(tile_scale, tile_scale))
+		_pen.draw_texture_rect(_ground_art, Rect2(Vector2.ZERO, field_rect.size / tile_scale), true)
+		_pen.draw_set_transform(Vector2.ZERO)
 	elif _patches != null:
-		draw_texture_rect(_patches, field_rect, false)
+		_pen.draw_texture_rect(_patches, field_rect, false)
 	else:
-		draw_rect(field_rect, _ground)
+		_pen.draw_rect(field_rect, _ground)
 
 
 func _draw_units_and_strikes() -> void:
-	var owners: Array = DictRead.get_array(_battle, "owners")
-	var progress: float = clampf(1.0 - _timer / MOVE_SECONDS, 0.0, 1.0) if _phase == "move" else 1.0
-	# Back rows first, so sprites standing lower on the field overlap the ones behind them.
-	var order: Array[int] = []
-	var depth: Dictionary[int, float] = {}
+	if _snap_dirty:
+		_make_snapshot()
+	var progress: float = _progress()
+	var view: Rect2 = Rect2(Vector2.ZERO, size)
+	var far: bool = _cell < FAR_CELL
+	_place_units(progress, view.grow(_cell * 3.0))
+	if far:
+		_draw_blocks()
+	else:
+		_draw_cards(progress)
+	_draw_flashes(far, view)
+
+
+## Whether [param unit] is gone from the field (fled, or dead and fallen).
+func _gone(unit: Dictionary) -> bool:
+	return DictRead.get_bool(unit, "fled") or (DictRead.get_bool(unit, "dead") and _clock >= DictRead.get_float(unit, "falls_at"))
+
+
+## How far this beat's moves have got, 0 to 1.
+func _progress() -> float:
+	return clampf(1.0 - _timer / MOVE_SECONDS, 0.0, 1.0) if _phase == "move" else 1.0
+
+
+func _army_color(unit: Dictionary) -> Color:
+	var army_id: int = DictRead.get_int(unit, "army")
+	return _army_colors[army_id] if _army_colors.has(army_id) else MapView.NEUTRAL_COLOR
+
+
+## How solid a unit's card is in the troop view: the chosen army's solid, your other commanders' troops faint,
+## troops without a commander fainter. 1 in battle.
+func _card_alpha(unit: Dictionary) -> float:
+	if not _muster:
+		return 1.0
+	var army_id: int = DictRead.get_int(unit, "army")
+	if _loose_armies.has(army_id):
+		return 0.3
+	return 0.5 if _dim_armies.has(army_id) else 1.0
+
+
+## Collects the packed arrays drawing reads every frame (see [member _snap_units]).
+func _make_snapshot() -> void:
+	_snap_dirty = false
+	_snap_units.clear()
+	_snap_size.clear()
+	_snap_face.clear()
+	_snap_kind.clear()
+	_snap_banner.clear()
+	_snap_from.clear()
+	_snap_to.clear()
+	_snap_block.clear()
+	_snap_alpha.clear()
+	_snap_falls.clear()
+	_banner_armies.clear()
+	var kind_of: Dictionary[String, int] = {}
+	var kind_size: PackedInt32Array = PackedInt32Array()
+	var kinds: PackedStringArray = PackedStringArray()
+	var banner_of: Dictionary[int, int] = {}
 	for unit_id: int in _units:
 		var unit: Dictionary = _units[unit_id]
+		if DictRead.get_bool(unit, "fled"):
+			continue
+		var falls: float = INF
+		if DictRead.get_bool(unit, "dead"):
+			falls = DictRead.get_float(unit, "falls_at")
+			if _clock >= falls:
+				continue
+		var def_id: String = DictRead.get_string(unit, "def")
+		var footprint: int = DictRead.get_int(unit, "size", 1)
+		if not kind_of.has(def_id):
+			kind_of[def_id] = kinds.size()
+			kinds.append(def_id)
+			kind_size.append(footprint)
+		var army_id: int = DictRead.get_int(unit, "army")
+		var banner: int = -1
+		if _army_leaders.has(army_id):
+			if not banner_of.has(army_id):
+				banner_of[army_id] = _banner_armies.size()
+				_banner_armies.append(army_id)
+			banner = banner_of[army_id]
+		var alpha: float = (0.45 if DictRead.get_bool(unit, "routed") else 1.0) * _card_alpha(unit)
+		var share: float = clampf(DictRead.get_float(unit, "hp") / maxf(DictRead.get_float(unit, "max_hp", 1.0), 1.0), 0.0, 1.0)
 		var from: Vector2 = unit["from"]
 		var to: Vector2 = unit["to"]
-		depth[unit_id] = from.lerp(to, progress).y - (1000.0 if DictRead.get_bool(unit, "dead") else 0.0)
+		_snap_units.append(unit_id)
+		_snap_from.append(from)
+		_snap_to.append(to)
+		_snap_size.append(footprint)
+		_snap_block.append(Color(_army_color(unit).darkened(0.1 + 0.5 * (1.0 - share)), alpha))
+		_snap_alpha.append(alpha)
+		_snap_face.append(DictRead.get_int(unit, "face", 1))
+		_snap_falls.append(falls)
+		_snap_kind.append(kind_of[def_id])
+		_snap_banner.append(banner)
+	# Kinds ordered smallest first, then by id; slots grouped by kind in that order.
+	var order: Array[int] = []
+	for index: int in kinds.size():
+		order.append(index)
+	order.sort_custom(func(a: int, b: int) -> bool:
+		return kind_size[a] < kind_size[b] or (kind_size[a] == kind_size[b] and kinds[a] < kinds[b]))
+	var rank: PackedInt32Array = PackedInt32Array()
+	rank.resize(kinds.size())
+	_snap_kinds.clear()
+	_kind_art.clear()
+	for place: int in order.size():
+		rank[order[place]] = place
+		_snap_kinds.append(kinds[order[place]])
+		_kind_art.append(PlaceholderArt.smooth_texture("units", kinds[order[place]]))
+	var buckets: Array[PackedInt32Array] = []
+	for _kind: String in kinds:
+		buckets.append(PackedInt32Array())
+	for slot: int in _snap_units.size():
+		var kind: int = rank[_snap_kind[slot]]
+		_snap_kind[slot] = kind
+		buckets[kind].append(slot)
+	_snap_by_kind.clear()
+	for bucket: PackedInt32Array in buckets:
+		_snap_by_kind.append_array(bucket)
+	_parts_cell = -1.0
+	_overview_stale = true
+
+
+## Finds the units within [param shown] (their centres on screen) and the middle of each banner's army.
+func _place_units(progress: float, shown: Rect2) -> void:
+	_seen.clear()
+	_centres.resize(_snap_units.size())
+	_banner_sums.resize(_banner_armies.size())
+	_banner_sums.fill(Vector2.ZERO)
+	_banner_counts.resize(_banner_armies.size())
+	_banner_counts.fill(0)
+	var half: Vector2 = Vector2(0.5, 0.5)
+	for slot: int in _snap_units.size():
+		if _snap_falls[slot] <= _clock:
+			continue
+		var at: Vector2 = _snap_from[slot].lerp(_snap_to[slot], progress)
+		var banner: int = _snap_banner[slot]
+		if banner >= 0 and is_inf(_snap_falls[slot]):
+			_banner_sums[banner] += at
+			_banner_counts[banner] += 1
+		var centre: Vector2 = _origin + (at + half) * _cell
+		if shown.has_point(centre):
+			_centres[slot] = centre
+			_seen.append(slot)
+
+
+## Close up: the units on screen as cards, back rows first, so sprites standing lower on the field overlap the
+## ones behind them.
+func _draw_cards(progress: float) -> void:
+	var order: Array[int] = []
+	var depth: Dictionary[int, float] = {}
+	for slot: int in _seen:
+		var unit_id: int = _snap_units[slot]
+		depth[unit_id] = _snap_from[slot].lerp(_snap_to[slot], progress).y - (0.0 if is_inf(_snap_falls[slot]) else 1000.0)
 		order.append(unit_id)
 	order.sort_custom(func(a: int, b: int) -> bool: return depth[a] < depth[b] or (depth[a] == depth[b] and a < b))
-	for unit_id: int in order:
-		var unit: Dictionary = _units[unit_id]
-		var side: int = DictRead.get_int(unit, "side")
-		var owner_value: float = DictRead.to_float(owners[side], -1.0) if side < owners.size() else -1.0
-		_draw_unit(unit, MapView.owner_color(roundi(owner_value)), progress)
+	# In three layers (all cards, all sprites, then frames and health bars), so each layer goes to the screen
+	# in few batches.
+	for layer: int in 3:
+		for unit_id: int in order:
+			var unit: Dictionary = _units[unit_id]
+			_draw_unit(unit, _army_color(unit), progress, layer)
+
+
+## Zoomed out: every unit on screen as a block in its army's colour, darker as it is hurt, then the sprites
+## small on them, kind by kind, so each kind goes to the screen in one batch.
+func _draw_blocks() -> void:
+	var gap: float = -0.5 if _cell >= 6.0 else 0.0
+	var on_screen: PackedByteArray = PackedByteArray()
+	on_screen.resize(_snap_units.size())
+	for slot: int in _seen:
+		on_screen[slot] = 1
+		var span: float = _cell * _snap_size[slot]
+		_pen.draw_rect(Rect2(_centres[slot] - Vector2(span, span) * 0.5, Vector2(span, span)).grow(gap), _snap_block[slot])
+	_place_sprites()
+	for slot: int in _snap_by_kind:
+		if on_screen[slot] == 0:
+			continue
+		var kind: int = _snap_kind[slot]
+		var art: CanvasTexture = _kind_art[kind]
+		var part: Rect2 = _kind_part[kind]
+		if art == null or not part.has_area():
+			continue
+		var feet: Vector2 = _centres[slot] + Vector2(0.0, _cell * _snap_size[slot] * 0.5 - PlaceholderArt.FOOT_SPACE)
+		var tint: Color = Color(1, 1, 1, _snap_alpha[slot])
+		if _snap_face[slot] >= 0:
+			_pen.draw_texture_rect_region(art, Rect2(feet + part.position, part.size), _kind_source[kind], tint)
+		else:
+			# Mirrored: a negative width flips the picture, which still starts at the left edge given.
+			_pen.draw_texture_rect_region(art, Rect2(feet.x - part.end.x, feet.y + part.position.y, -part.size.x, part.size.y),
+				_kind_source[kind], tint)
+
+
+## Where each kind's sprite goes on its block at this zoom (worked out again when the zoom changes).
+func _place_sprites() -> void:
+	if _parts_cell == _cell and _kind_part.size() == _snap_kinds.size():
+		return
+	_parts_cell = _cell
+	_kind_part.clear()
+	_kind_source.clear()
+	for kind: int in _snap_kinds.size():
+		var art: CanvasTexture = _kind_art[kind]
+		var unit_def: UnitDef = Game.content.get_unit(_snap_kinds[kind])
+		var span: float = _cell * (unit_def.size if unit_def != null else 1)
+		if art == null:
+			_kind_part.append(Rect2())
+			_kind_source.append(Rect2())
+			continue
+		var art_size: Vector2 = art.get_size()
+		var width: float = PlaceholderArt.card_scale(art_size, PlaceholderArt.figure_top(art), PlaceholderArt.figure_reach(art),
+			Vector2(span, span)) * art_size.x
+		var dest: Rect2 = PlaceholderArt.token_rect(art_size, Vector2.ZERO, width)
+		var part: Rect2 = dest.intersection(Rect2(-span * 0.5, PlaceholderArt.FOOT_SPACE - span, span, span))
+		var pixels: Vector2 = art_size / dest.size
+		_kind_part.append(part)
+		_kind_source.append(Rect2((part.position - dest.position) * pixels, part.size * pixels))
+
+
+## This beat's strikes: a line from striker to target and the number over the target, as the numbers switch
+## allows. Zoomed out, blows in melee draw no line. Strikes off screen are left out.
+func _draw_flashes(far: bool, view: Rect2) -> void:
+	var font_size: int = clampi(int(_cell * 0.5), 11, 20)
+	var seen: Rect2 = view.grow(_cell * 2.0)
 	for flash: Dictionary in _flashes:
 		if DictRead.get_float(flash, "after") > _clock:
 			continue
@@ -790,15 +1227,140 @@ func _draw_units_and_strikes() -> void:
 		var to_cell: Vector2 = flash["to"]
 		var from: Vector2 = _screen(from_cell)
 		var to: Vector2 = _screen(to_cell)
+		if not seen.has_point(to) and not seen.has_point(from):
+			continue
 		var color: Color = flash["color"]
-		draw_line(from, to, Color(color, 0.8), 2.0, true)
-		var font_size: int = clampi(int(_cell * 0.5), 11, 20)
-		# Centred over the square, as wide as the text needs (a long spell name is not cut).
+		if not (far and DictRead.get_bool(flash, "melee")):
+			_pen.draw_line(from, to, Color(color, 0.8), 2.0 if not far else 1.0, true)
 		var text: String = str(flash["text"])
+		if text.is_empty() or _numbers == NUMBERS_OFF or (_numbers == NUMBERS_BIG and not DictRead.get_bool(flash, "big")):
+			continue
+		if not seen.has_point(to):
+			continue
+		# Centred over the square, as wide as the text needs (a long spell name is not cut).
 		var width: float = maxf(_cell * 2.0, ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 8.0)
 		var at: Vector2 = to + Vector2(-width * 0.5, -_cell * 0.15)
-		draw_string_outline(ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, 4, Color(0, 0, 0, 0.85))
-		draw_string(ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, color)
+		_pen.draw_string_outline(ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, 4, Color(0, 0, 0, 0.85))
+		_pen.draw_string(ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, color)
+
+
+## A banner over each army with a commander: a flag in the army's colour with the commander's name, on a pole
+## where the commander stands (at the middle of the army's units once the commander has fallen, the name then
+## marked with a dagger). A banner stays below the title strip, and banners that would cover one another are
+## stacked downward.
+func _draw_banners() -> void:
+	var font: Font = ThemeDB.fallback_font
+	var font_size: int = 14
+	var progress: float = _progress()
+	var placed: Array[Rect2] = []
+	for banner: int in _banner_armies.size():
+		if _banner_counts[banner] == 0:
+			continue
+		var army_id: int = _banner_armies[banner]
+		var leader: Dictionary = _unit(_army_leaders[army_id])
+		var fallen: bool = DictRead.get_bool(leader, "dead") or DictRead.get_bool(leader, "fled")
+		var foot: Vector2 = _screen(_banner_sums[banner] / _banner_counts[banner])
+		if not fallen:
+			var from: Vector2 = leader["from"]
+			var to: Vector2 = leader["to"]
+			foot = _screen(from.lerp(to, progress)) - Vector2(0.0, _cell * 0.5 * DictRead.get_int(leader, "size", 1))
+		var def: UnitDef = Game.content.get_unit(DictRead.get_string(leader, "def"))
+		var title: String = def.name.trim_suffix(" (placeholder)") if def != null else "Commander"
+		if fallen:
+			title = "\u2020 " + title
+		var color: Color = _army_colors[army_id] if _army_colors.has(army_id) else MapView.NEUTRAL_COLOR
+		var text_width: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		var flag: Rect2 = Rect2(foot + Vector2(0, -40), Vector2(text_width + 16.0, 22.0))
+		if not Rect2(Vector2.ZERO, size).grow(60.0).has_point(foot):
+			continue
+		flag.position.y = maxf(flag.position.y, BAR_HEIGHT + 4.0)
+		var moved: bool = true
+		while moved:
+			moved = false
+			for other: Rect2 in placed:
+				if other.grow(2.0).intersects(flag):
+					flag.position.y = other.end.y + 4.0
+					moved = true
+		placed.append(flag)
+		# The pole runs from the flag to the commander's feet.
+		var high: float = minf(flag.position.y, foot.y)
+		var low: float = maxf(flag.position.y, foot.y) + 3.0
+		_pen.draw_rect(Rect2(foot.x - 2.0, high, 4.0, low - high + 1.0), Color(0.1, 0.08, 0.05, 0.9))
+		_pen.draw_rect(Rect2(foot.x - 1.0, high, 2.0, low - high), Color(0.75, 0.65, 0.45))
+		_pen.draw_rect(flag.grow(1.5), Color(0, 0, 0, 0.8))
+		_pen.draw_rect(flag, color.darkened(0.25 if not fallen else 0.55))
+		_pen.draw_rect(Rect2(flag.position, Vector2(flag.size.x, 3.0)), color.lightened(0.35))
+		_pen.draw_string_outline(font, flag.position + Vector2(8, 16), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color(0, 0, 0, 0.8))
+		_pen.draw_string(font, flag.position + Vector2(8, 16), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size,
+			Color(1, 1, 1) if not fallen else Color(0.8, 0.8, 0.8))
+
+
+## The overview map is shown when switched on and the field does not fit the screen.
+func _overview_shown() -> bool:
+	if not _show_overview or _units.is_empty():
+		return false
+	var field: Vector2 = Vector2(_field_size) * _cell
+	return field.x > size.x + 1.0 or field.y > size.y - BAR_HEIGHT * 2.0 + 1.0
+
+
+func _overview_rect() -> Rect2:
+	var per_square: float = minf(OVERVIEW_SIZE.x / _field_size.x, OVERVIEW_SIZE.y / _field_size.y)
+	var shown: Vector2 = Vector2(_field_size) * per_square
+	return Rect2(Vector2(12.0, size.y - BAR_HEIGHT - 12.0 - shown.y), shown)
+
+
+## Centres the view on the square under [param point] of the overview map.
+func _look_from_overview(point: Vector2) -> void:
+	var map: Rect2 = _overview_rect()
+	var cell: Vector2 = (point - map.position) / map.size * Vector2(_field_size)
+	_origin = size * 0.5 - cell * _cell
+	_clamp_view()
+	queue_redraw()
+
+
+## The whole field small in the bottom left corner: its ground, obstacles and every unit in its army's colour,
+## remade once a beat, with a frame around what the screen shows.
+func _draw_overview() -> void:
+	if _snap_dirty:
+		_make_snapshot()
+	if _overview_stale or _overview == null:
+		_overview_stale = false
+		_make_overview()
+	var map: Rect2 = _overview_rect()
+	draw_rect(map.grow(3.0), Color(0, 0, 0, 0.75))
+	draw_texture_rect(_overview, map, false)
+	var squares: Vector2 = map.size / Vector2(_field_size)
+	var seen: Rect2 = Rect2(-_origin / _cell, size / _cell).intersection(Rect2(Vector2.ZERO, Vector2(_field_size)))
+	draw_rect(Rect2(map.position + seen.position * squares, seen.size * squares), Color(1, 1, 1, 0.9), false, 1.5)
+
+
+func _make_overview() -> void:
+	if _overview_image == null or _overview_image.get_size() != _field_size:
+		_overview_image = Image.create(_field_size.x, _field_size.y, false, Image.FORMAT_RGBA8)
+	_overview_image.fill(_ground.darkened(0.25))
+	for object_id: int in _objects:
+		var object: Dictionary = _objects[object_id]
+		if DictRead.get_bool(object, "destroyed"):
+			continue
+		var def: BattleObjectDef = Game.content.get_battle_object(DictRead.get_string(object, "def"))
+		var cell: Vector2 = object["cell"]
+		_overview_image.set_pixelv(Vector2i(cell), def.color.darkened(0.2) if def != null else Color.GRAY)
+	for slot: int in _snap_units.size():
+		if not is_inf(_snap_falls[slot]):
+			continue
+		var footprint: int = _snap_size[slot]
+		var center: Vector2 = _snap_to[slot]
+		var corner: Vector2i = Vector2i(roundi(center.x - (footprint - 1) * 0.5), roundi(center.y - (footprint - 1) * 0.5))
+		var color: Color = Color(_snap_block[slot].lightened(0.2), 1.0)
+		if footprint == 1:
+			if corner.x >= 0 and corner.y >= 0 and corner.x < _field_size.x and corner.y < _field_size.y:
+				_overview_image.set_pixelv(corner, color)
+		else:
+			_overview_image.fill_rect(Rect2i(corner, Vector2i(footprint, footprint)).intersection(Rect2i(Vector2i.ZERO, _field_size)), color)
+	if _overview == null or Vector2i(_overview.get_size()) != _field_size:
+		_overview = ImageTexture.create_from_image(_overview_image)
+	else:
+		_overview.update(_overview_image)
 
 
 func _draw_object(object: Dictionary) -> void:
@@ -809,19 +1371,20 @@ func _draw_object(object: Dictionary) -> void:
 	var rect: Rect2 = Rect2(_origin + cell * _cell, Vector2(_cell, _cell)).grow(-1)
 	var art: Texture2D = PlaceholderArt.texture("battle", def_id)
 	if art != null:
-		draw_texture_rect(art, rect, false)
+		_pen.draw_texture_rect(art, rect, false)
 		return
 	var def: BattleObjectDef = Game.content.get_battle_object(def_id)
 	var color: Color = def.color if def != null else Color.GRAY
 	var share: float = DictRead.get_float(object, "hp") / DictRead.get_float(object, "max_hp", 1.0)
-	draw_rect(rect, color.lerp(Color(0.25, 0.2, 0.15), 0.6 * (1.0 - clampf(share, 0.0, 1.0))))
+	_pen.draw_rect(rect, color.lerp(Color(0.25, 0.2, 0.15), 0.6 * (1.0 - clampf(share, 0.0, 1.0))))
 	if _cell >= 12.0 and def != null:
-		draw_string(ThemeDB.fallback_font, rect.position + Vector2(0, rect.size.y * 0.75), def.symbol, HORIZONTAL_ALIGNMENT_CENTER,
+		_pen.draw_string(ThemeDB.fallback_font, rect.position + Vector2(0, rect.size.y * 0.75), def.symbol, HORIZONTAL_ALIGNMENT_CENTER,
 			rect.size.x, int(_cell * 0.6), Color(0, 0, 0, 0.6))
 
 
-func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
-	if DictRead.get_bool(unit, "fled") or (DictRead.get_bool(unit, "dead") and _clock >= DictRead.get_float(unit, "falls_at")):
+## Draws one layer of [param unit]'s card: 0 the card, 1 the sprite, 2 the frame, health bar and marks.
+func _draw_unit(unit: Dictionary, color: Color, progress: float, layer: int) -> void:
+	if _gone(unit):
 		return
 	var from: Vector2 = unit["from"]
 	var to: Vector2 = unit["to"]
@@ -832,14 +1395,41 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
 	var alpha: float = 0.45 if DictRead.get_bool(unit, "routed") else 1.0
 	# In the troop view the card shows whose a unit is: solid for the chosen army, faint for your other
 	# commanders' troops, fainter for troops without a commander. The unit itself stays as it is.
-	var card_alpha: float = alpha
+	var card_alpha: float = alpha * _card_alpha(unit)
+	if layer == 0:
+		_pen.draw_rect(card, Color(color.darkened(0.35), card_alpha))
+		return
+	var hp_bar: float = PlaceholderArt.hp_bar_width(card.size.x)
+	if layer == 1:
+		_draw_sprite(unit, card, hp_bar, alpha)
+		return
+	# A bevelled frame in the owner's colour, brighter while the unit strikes.
+	var light: Color = Color(color.lightened(0.6 if DictRead.get_bool(unit, "striking") else 0.3), card_alpha)
+	var dark: Color = Color(color.darkened(0.7), card_alpha)
+	# As thin rectangles, like the card and its health bar, so the whole layer goes to the screen in one batch.
+	_pen.draw_rect(Rect2(card.position - Vector2(0.75, 0.75), Vector2(card.size.x + 1.5, 1.5)), light)
+	_pen.draw_rect(Rect2(card.position - Vector2(0.75, 0.75), Vector2(1.5, card.size.y + 1.5)), light)
+	_pen.draw_rect(Rect2(Vector2(card.position.x - 0.75, card.end.y - 0.75), Vector2(card.size.x + 1.5, 1.5)), dark)
+	_pen.draw_rect(Rect2(Vector2(card.end.x - 0.75, card.position.y - 0.75), Vector2(1.5, card.size.y + 1.5)), dark)
+	# Health: a red bar down the left edge, emptying from the top.
+	var share: float = clampf(DictRead.get_float(unit, "hp") / maxf(DictRead.get_float(unit, "max_hp", 1.0), 1.0), 0.0, 1.0)
+	var bar: Rect2 = Rect2(card.position + Vector2(1.5, 2), Vector2(hp_bar - 1.5, card.size.y - 4))
+	_pen.draw_rect(bar, Color(0.05, 0.02, 0.02, 0.8 * alpha))
+	var filled: float = maxf(bar.size.y * share, 0.0)
+	_pen.draw_rect(Rect2(bar.position + Vector2(0, bar.size.y - filled), Vector2(bar.size.x, filled)), Color(0.85, 0.12, 0.1, alpha))
+	_draw_effect_marks(unit, card)
 	if _muster:
-		var army_id: int = DictRead.get_int(unit, "army")
-		if _loose_armies.has(army_id):
-			card_alpha = 0.3
-		elif _dim_armies.has(army_id):
-			card_alpha = 0.5
-	draw_rect(card, Color(color.darkened(0.35), card_alpha))
+		var unit_id: int = DictRead.get_int(unit, "id")
+		if _fresh.has(unit_id) and _fresh_time < FRESH_SECONDS:
+			# A summoned unit appears: a dark shape that brightens, with a fading glow around it.
+			var shown: float = clampf(_fresh_time / FRESH_SECONDS, 0.0, 1.0)
+			_pen.draw_rect(card, Color(0, 0, 0, 0.9 * (1.0 - shown)))
+			_pen.draw_rect(card.grow(2.0 + 4.0 * shown), Color(1.0, 0.9, 0.55, 0.8 * (1.0 - shown)), false, 2.0)
+
+
+## [param unit]'s sprite in its card right of the health bar: its attack pose or animation while it strikes,
+## mirrored when facing left; its letter when it has no art.
+func _draw_sprite(unit: Dictionary, card: Rect2, hp_bar: float, alpha: float) -> void:
 	var def: UnitDef = Game.content.get_unit(DictRead.get_string(unit, "def"))
 	var art: CanvasTexture = PlaceholderArt.smooth_texture("units", def.id) if def != null else null
 	var pose: CanvasTexture = PlaceholderArt.attack_texture(def.id) if def != null and DictRead.get_bool(unit, "striking") else null
@@ -856,35 +1446,46 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float) -> void:
 	elif pose != null and art != null:
 		art = pose
 		spill = PlaceholderArt.ATTACK_SPILL
-	var hp_bar: float = PlaceholderArt.hp_bar_width(card.size.x)
 	if art != null:
 		# The sprite stands right of the health bar, mirrored when facing left.
 		var room: Rect2 = Rect2(card.position + Vector2(hp_bar, 0), card.size - Vector2(hp_bar, 0))
-		PlaceholderArt.draw_in_card(self, art, room, DictRead.get_int(unit, "face", 1), 1.0, Color(1, 1, 1, alpha), spill, frame)
+		var face: int = DictRead.get_int(unit, "face", 1)
+		if spill > 0.0:
+			PlaceholderArt.draw_in_card(_pen, art, room, face, 1.0, Color(1, 1, 1, alpha), spill, frame)
+			return
+		# Standing: where the sprite goes is the same for every unit of its kind at this zoom.
+		var placed: Array = _standing_part(def.id, art, room.size)
+		var part: Rect2 = placed[0]
+		var source: Rect2 = placed[1]
+		var feet: Vector2 = Vector2(room.get_center().x, room.end.y - PlaceholderArt.FOOT_SPACE)
+		if not part.has_area():
+			return
+		if face >= 0:
+			_pen.draw_texture_rect_region(art, Rect2(feet + part.position, part.size), source, Color(1, 1, 1, alpha))
+		else:
+			_pen.draw_texture_rect_region(art, Rect2(feet.x - part.end.x, feet.y + part.position.y, -part.size.x, part.size.y),
+				source, Color(1, 1, 1, alpha))
 	elif def != null and _cell >= 10.0:
-		draw_string(ThemeDB.fallback_font, card.position + Vector2(0, card.size.y * 0.72), def.symbol, HORIZONTAL_ALIGNMENT_CENTER,
+		_pen.draw_string(ThemeDB.fallback_font, card.position + Vector2(0, card.size.y * 0.72), def.symbol, HORIZONTAL_ALIGNMENT_CENTER,
 			card.size.x, int(card.size.y * 0.55), Color(0, 0, 0, 0.7 * alpha))
-	# A bevelled frame in the owner's colour, brighter while the unit strikes.
-	var light: Color = Color(color.lightened(0.6 if DictRead.get_bool(unit, "striking") else 0.3), card_alpha)
-	var dark: Color = Color(color.darkened(0.7), card_alpha)
-	draw_line(card.position, Vector2(card.end.x, card.position.y), light, 1.5)
-	draw_line(card.position, Vector2(card.position.x, card.end.y), light, 1.5)
-	draw_line(Vector2(card.position.x, card.end.y), card.end, dark, 1.5)
-	draw_line(Vector2(card.end.x, card.position.y), card.end, dark, 1.5)
-	# Health: a red bar down the left edge, emptying from the top.
-	var share: float = clampf(DictRead.get_float(unit, "hp") / maxf(DictRead.get_float(unit, "max_hp", 1.0), 1.0), 0.0, 1.0)
-	var bar: Rect2 = Rect2(card.position + Vector2(1.5, 2), Vector2(hp_bar - 1.5, card.size.y - 4))
-	draw_rect(bar, Color(0.05, 0.02, 0.02, 0.8 * alpha))
-	var filled: float = maxf(bar.size.y * share, 0.0)
-	draw_rect(Rect2(bar.position + Vector2(0, bar.size.y - filled), Vector2(bar.size.x, filled)), Color(0.85, 0.12, 0.1, alpha))
-	_draw_effect_marks(unit, card)
-	if _muster:
-		var unit_id: int = DictRead.get_int(unit, "id")
-		if _fresh.has(unit_id) and _fresh_time < FRESH_SECONDS:
-			# A summoned unit appears: a dark shape that brightens, with a fading glow around it.
-			var shown: float = clampf(_fresh_time / FRESH_SECONDS, 0.0, 1.0)
-			draw_rect(card, Color(0, 0, 0, 0.9 * (1.0 - shown)))
-			draw_rect(card.grow(2.0 + 4.0 * shown), Color(1.0, 0.9, 0.55, 0.8 * (1.0 - shown)), false, 2.0)
+
+
+## The part of a standing sprite shown in a card's room of [param room] (from the feet) and where that part is
+## in the picture, as [method PlaceholderArt.draw_in_card] places it; kept per kind and size.
+func _standing_part(def_id: String, art: Texture2D, room: Vector2) -> Array:
+	if _standing.has(def_id):
+		var kept: Array = _standing[def_id]
+		var kept_room: Vector2 = kept[2]
+		if kept_room == room:
+			return kept
+	var art_size: Vector2 = art.get_size()
+	var width: float = PlaceholderArt.card_scale(art_size, PlaceholderArt.figure_top(art), PlaceholderArt.figure_reach(art), room) * art_size.x
+	var dest: Rect2 = PlaceholderArt.token_rect(art_size, Vector2.ZERO, width)
+	var part: Rect2 = dest.intersection(Rect2(-room.x * 0.5, PlaceholderArt.FOOT_SPACE - room.y, room.x, room.y))
+	var pixels: Vector2 = art_size / dest.size
+	var placed: Array = [part, Rect2((part.position - dest.position) * pixels, part.size * pixels), room]
+	_standing[def_id] = placed
+	return placed
 
 
 ## Lasting effects as small lettered dots along the bottom of the card (strike numbers show at the top).
@@ -899,10 +1500,10 @@ func _draw_effect_marks(unit: Dictionary, card: Rect2) -> void:
 			continue
 		var mark: Array = EFFECT_MARKS[effect]
 		var color: Color = mark[1]
-		draw_circle(at, radius + 1.0, Color(0, 0, 0, 0.8))
-		draw_circle(at, radius, color)
+		_pen.draw_circle(at, radius + 1.0, Color(0, 0, 0, 0.8))
+		_pen.draw_circle(at, radius, color)
 		var font_size: int = maxi(roundi(radius * 1.5), 7)
-		draw_string(ThemeDB.fallback_font, at + Vector2(-radius, font_size * 0.35), str(mark[0]), HORIZONTAL_ALIGNMENT_CENTER,
+		_pen.draw_string(ThemeDB.fallback_font, at + Vector2(-radius, font_size * 0.35), str(mark[0]), HORIZONTAL_ALIGNMENT_CENTER,
 			radius * 2.0, font_size, Color(0, 0, 0, 0.9))
 		at.x -= radius * 2.0 + 2.0
 		if at.x < card.position.x + radius:

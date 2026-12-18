@@ -20,6 +20,7 @@ Godot: `G=/c/Users/Anwender/Desktop/Godot_v4.7.2-stable_win64.exe` (the scripts 
 | A change in play (any cheat: resources, units, teleport, sites, test battles) | F12 in the game (the debug panel); `--debug-panel=<tab>` with `--screenshot` | — |
 | How a world's sky and light look | `"$G" --path . -- --seed=7 --world=<n> --map-zoom=0.45 --screenshot=<file>.png` (add `--night` for the night light; `--world=2` is the Cloud Realm, with the Mortal Realm below) | ~4 s |
 | How fast the map draws (after changing map drawing, shaders or layers) | `"$G" --path . -- --seed=7 --benchmark` (fps, slowest frame, GPU time and draw calls in 3 views: still, mouse moving, no wind, no moving water) | ~15 s |
+| How fast the battle screen draws (after changing battle drawing) | `"$G" --path . -- --arena=<armies> --benchmark` (3 zooms; "/" splits a side into armies, e.g. `captain,militia*900/captain,archer*900:...`; `--banners=off --numbers=off --overview=off` to see what each costs) | ~15 s |
 | Map decoration art (a sheet of 256 px cells) | `"$G" --headless --path . -s res://tools/cut_decor.gd -- --sheet=<png> --terrain=<id> --dense=<row>` (single pictures: `--files=a.png,b.png`; landmarks: `--names=`) | ~2 s |
 
 Every script prints a short summary and only the failures. Read a log file in full only when a summary says something failed.

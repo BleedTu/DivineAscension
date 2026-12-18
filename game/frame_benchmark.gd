@@ -40,6 +40,22 @@ func run() -> void:
 	get_tree().quit()
 
 
+## The battle screen instead (main.gd --arena=... --benchmark): the arena battle playing at three zooms
+## (the whole field, 16 px and 36 px a square).
+func run_battle(replay: BattleReplay) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	print("Battle benchmark, window %s, %d units (fps; frame time ms: average / slowest; gpu ms; draw calls)" % [
+		get_viewport().get_visible_rect().size, replay.unit_count()])
+	var views: PackedStringArray = ["whole field", "16 px a square", "36 px a square"]
+	var cells: PackedFloat32Array = [0.0, 16.0, 36.0]
+	for index: int in views.size():
+		replay.look_at_middle(cells[index])
+		await _measure(views[index], false)
+	get_tree().quit()
+
+
 func _measure(label: String, hover: bool) -> void:
 	var viewport: RID = get_viewport().get_viewport_rid()
 	var times: PackedFloat64Array = PackedFloat64Array()
@@ -47,7 +63,7 @@ func _measure(label: String, hover: bool) -> void:
 	var calls: float = 0.0
 	var last: int = 0
 	for frame: int in WARM_UP + FRAMES:
-		if hover:
+		if hover and map_view != null:
 			map_view.simulate_hover(Vector2i(frame % 7, frame % 5))
 		await RenderingServer.frame_post_draw
 		var now: int = Time.get_ticks_usec()
