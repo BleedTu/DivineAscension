@@ -56,6 +56,8 @@ const ITEM_MOVED: String = "item_moved"
 const SPELLS_CHOSEN: String = "spells_chosen"
 ## A player set where an army stands in battle: {player, army, order, line, merged} ([SetFormationCommand]).
 const FORMATION_SET: String = "formation_set"
+## A player placed units for battle: {player, count} ([PlaceUnitsCommand]).
+const UNITS_PLACED: String = "units_placed"
 ## A random event happened: {event, player, text, army?, pos?}.
 const WORLD_EVENT: String = "world_event"
 ## A cheat from the debug panel was used: {player, action} ([DebugCommand]).

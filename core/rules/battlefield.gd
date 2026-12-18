@@ -3,14 +3,27 @@ extends RefCounted
 ## The grid one battle is fought on, built from the overworld tile: its size, the obstacles standing on it and
 ## where every unit deploys. It also tells moving units how far the nearest enemy is (see [method distances]).
 ##
-## Columns run from the attacker's edge (x = 0) to the defender's edge (x = width - 1). Each side stands in
-## bands ([Band]): one per army, or one for armies merged together. Bands in the front line stand above and
-## below each other, their fronts level; a band can also stand in a second line behind them. The rows of a line
-## are shared out between its bands as their troops need (a band at least as tall as its biggest being), with an
-## empty row between bands; the field grows taller if they need more. Inside its band, an army deploys its
-## ranks from its own edge inward: back, then mid, then front, with an empty column between ranks. A rank
-## with more units than its band is tall takes more columns, and the field grows wider to fit; big armies also
-## make it taller ([member ContentDB.field_tallness]), so they meet on a broad front.
+## Columns run from the attacker's edge (x = 0) to the defender's edge (x = width - 1). The field's size comes
+## from the troops alone, never from where they stand, so arranging them never changes it: big armies make it
+## taller ([member ContentDB.field_tallness]), so they meet on a broad front, and deep ones wider. Behind each
+## side lies open ground ([member margin]); in front of it, its zone ([member zones]): the columns its units
+## may stand in, as deep as its troops need with room to spare ([constant ZONE_ROOM]). Between the two zones
+## lies a strip nobody may stand in at the start ([member ContentDB.middle_gap] columns), where the terrain's
+## obstacles and a site's wall stand; they are placed before the units, so they too stay where they are.
+##
+## By default each side stands in bands ([Band]): one per army, or one for armies merged together, their fronts
+## at the front of the zone. Bands in the front line stand above and below each other; a band can also stand in
+## a second line behind them. The rows of a line are shared out between its bands as their troops need (a band
+## at least as tall as its biggest being), with an empty row between bands. Inside its band, an army deploys its
+## ranks from the back: back, then mid, then front, with an empty column between ranks; a rank with more units
+## than its band is tall takes more columns.
+##
+## Units their player placed ([Placing], [member UnitState.spot]) stand there instead, army by army, the
+## highest-ranked commander's army first. An army whose spots do not fit the field (a smaller field after a
+## split) moves into it as a block, its shape kept (squeezed only when taller or deeper than the zone); a unit
+## whose square is taken (by an army placed before it) takes the nearest free square in its zone and is listed in
+## [member displaced]. Units without a spot stand where their band puts them, or, when their army has placed
+## units, by their rank beside them; when that square is taken, on the nearest free one.
 ## Large beings ([member UnitDef.size] 2 or 3) take a block of size x size squares; in each rank the biggest
 ## stand nearest the enemy, in strips as wide as they are. A unit's deployment square is its top-left square.
 ## Terrain obstacles are scattered over the middle; a site's layout adds objects in the defender's half and
@@ -52,6 +65,10 @@ var margin: int = 0
 var deployment: Dictionary[int, Vector2i] = {}
 ## Footprint of each unit wider than one square, by unit id (missing = 1).
 var sizes: Dictionary[int, int] = {}
+## The columns each side's units may stand in at the start, as (first, last): the attacker's, then the defender's.
+var zones: Array[Vector2i] = [Vector2i.ZERO, Vector2i.ZERO]
+## Units their player placed that could not stand on their spot (no room, or taken by an army placed before).
+var displaced: PackedInt32Array = PackedInt32Array()
 
 
 ## One part of a side's line: the units of one army (or of the side's merged armies) by rank, in placing order,
@@ -73,6 +90,20 @@ class Band:
 ## Empty rows between bands, and empty columns between a front line and the line behind it.
 const BAND_GAP: int = 1
 const LINE_GAP: int = 2
+## A zone's room to spare beyond what its side needs at the default: this share of that depth, at least
+## [constant ZONE_ROOM_MIN] columns.
+const ZONE_ROOM: float = 0.5
+const ZONE_ROOM_MIN: int = 4
+
+
+## Where players placed their units, for [method build_bands].
+class Placing:
+	## Saved spots by unit id ([member UnitState.spot]).
+	var spots: Dictionary[int, Vector2i] = {}
+	## Each unit's army, by unit id.
+	var army_of: Dictionary[int, int] = {}
+	## Army ids, the first placed first: it keeps its spots when another army wants the same squares.
+	var order: PackedInt32Array = PackedInt32Array()
 
 
 ## Builds the field for a battle on [param on_terrain] with the site layout [param with_layout] ("" for none),
@@ -85,9 +116,11 @@ static func build(content: ContentDB, rng: GameRng, on_terrain: String, with_lay
 		[Band.of(defender_ranks)] as Array[Band], unit_sizes)
 
 
-## As [method build], each side standing in [param attacker_bands] / [param defender_bands], listed from the top.
+## As [method build], each side standing in [param attacker_bands] / [param defender_bands], listed from the top,
+## and units their players placed where [param placing] says (none: every unit where its band puts it).
 static func build_bands(content: ContentDB, rng: GameRng, on_terrain: String, with_layout: String,
-		attacker_bands: Array[Band], defender_bands: Array[Band], unit_sizes: Dictionary[int, int] = {}) -> Battlefield:
+		attacker_bands: Array[Band], defender_bands: Array[Band], unit_sizes: Dictionary[int, int] = {},
+		placing: Placing = null) -> Battlefield:
 	var field: Battlefield = Battlefield.new()
 	field.sizes = unit_sizes
 	field.terrain_id = on_terrain
@@ -96,25 +129,27 @@ static func build_bands(content: ContentDB, rng: GameRng, on_terrain: String, wi
 	# stands on a broad front instead of a long thin line.
 	var biggest: int = maxi(field._side_squares(attacker_bands), field._side_squares(defender_bands))
 	field.height = clampi(ceili(content.field_tallness * sqrt(float(biggest))), content.field_height, content.field_height_max)
-	field.height = maxi(field.height, maxi(field._rows_needed(attacker_bands), field._rows_needed(defender_bands)))
-	field._share_rows(attacker_bands)
-	field._share_rows(defender_bands)
+	field.height = maxi(field.height, UnitDef.MAX_SIZE)
 	field.margin = content.field_margin
-	var depth: int = field._side_depth(attacker_bands) + field._side_depth(defender_bands)
-	field.width = maxi(content.min_field_width, depth + content.middle_gap + 2) + field.margin * 2
-	var attacker_front: int = field._deploy_side(attacker_bands, 1 + field.margin, 1)
-	var defender_front: int = field._deploy_side(defender_bands, field.width - 2 - field.margin, -1)
+	# Each zone as deep as the deeper side needs standing in one band, with room to spare.
+	var deepest: int = maxi(field._depth(Battlefield._all_ranks(attacker_bands), field.height),
+		field._depth(Battlefield._all_ranks(defender_bands), field.height))
+	var zone: int = deepest + maxi(ZONE_ROOM_MIN, ceili(deepest * ZONE_ROOM))
+	zone = maxi(zone, ceili((content.min_field_width - content.middle_gap - 2) / 2.0))
+	field.width = zone * 2 + content.middle_gap + 2 + field.margin * 2
+	field.zones = [Vector2i(1 + field.margin, field.margin + zone),
+		Vector2i(field.width - 1 - field.margin - zone, field.width - 2 - field.margin)]
 	var layout: BattleLayoutDef = content.get_battle_layout(with_layout)
-	var right_edge: int = defender_front - 2
+	var right_edge: int = field.zones[1].x - 2
 	if layout != null and not layout.wall.is_empty():
-		field.wall_x = defender_front - 2
+		field.wall_x = field.zones[1].x - 2
 		right_edge = field.wall_x - 1
 		var gate_start: int = floori((field.height - layout.gate_size) / 2.0)
 		for y: int in field.height:
 			var is_gate: bool = y >= gate_start and y < gate_start + layout.gate_size
 			field._add_obstacle(content.get_battle_object(layout.gate if is_gate else layout.wall), Vector2i(field.wall_x, y))
 	var terrain: TerrainDef = content.get_terrain(on_terrain)
-	var left_edge: int = attacker_front + 2
+	var left_edge: int = field.zones[0].y + 2
 	if terrain != null:
 		for scatter: BattleLayoutDef.Scatter in terrain.battle:
 			field._scatter(content, rng, scatter, left_edge, right_edge)
@@ -124,7 +159,185 @@ static func build_bands(content: ContentDB, rng: GameRng, on_terrain: String, wi
 	if layout != null:
 		for scatter: BattleLayoutDef.Scatter in layout.scatter:
 			field._scatter(content, rng, scatter, maxi(left_edge, floori(field.width / 2.0)), right_edge)
+	# Where each band puts its units, the fronts at the front of the zones.
+	field._share_rows(attacker_bands)
+	field._share_rows(defender_bands)
+	var attacker_depth: int = field._side_depth(attacker_bands)
+	var defender_depth: int = field._side_depth(defender_bands)
+	field._deploy_side(attacker_bands, maxi(field.zones[0].x, field.zones[0].y - attacker_depth + 1), 1)
+	field._deploy_side(defender_bands, mini(field.zones[1].y, field.zones[1].x + defender_depth - 1), -1)
+	field._place(attacker_bands, defender_bands, placing if placing != null else Placing.new())
 	return field
+
+
+## The square a unit [param footprint] squares wide stands on (its top-left) for [param spot] on [param side]
+## ([member UnitState.spot]: columns back from the front of its zone, rows from the middle).
+func square_of(spot: Vector2i, footprint: int, side: int) -> Vector2i:
+	var row: int = floori(height / 2.0) + spot.y
+	if side == 0:
+		return Vector2i(zones[0].y - spot.x - footprint + 1, row)
+	return Vector2i(zones[1].x + spot.x, row)
+
+
+## The spot ([member UnitState.spot]) of a unit [param footprint] squares wide standing on [param cell] on
+## [param side].
+func spot_of(cell: Vector2i, footprint: int, side: int) -> Vector2i:
+	var row: int = cell.y - floori(height / 2.0)
+	if side == 0:
+		return Vector2i(zones[0].y - (cell.x + footprint - 1), row)
+	return Vector2i(cell.x - zones[1].x, row)
+
+
+## Whether a unit [param footprint] squares wide may stand on [param cell] (its top-left) at the start: inside
+## [param side]'s zone, on no obstacle and no other unit ([param taken]: squares already stood on).
+func fits(cell: Vector2i, footprint: int, side: int, taken: Dictionary[Vector2i, bool]) -> bool:
+	if cell.x < zones[side].x or cell.x + footprint - 1 > zones[side].y or cell.y < 0 or cell.y + footprint > height:
+		return false
+	for dx: int in footprint:
+		for dy: int in footprint:
+			var square: Vector2i = cell + Vector2i(dx, dy)
+			if taken.has(square) or obstacles.has(square):
+				return false
+	return true
+
+
+## The free square nearest [param target] where a unit [param footprint] squares wide fits in [param side]'s
+## zone, searching outward ring by ring; [param target] itself when nothing fits (a full zone).
+func nearest_free(target: Vector2i, footprint: int, side: int, taken: Dictionary[Vector2i, bool]) -> Vector2i:
+	var start: Vector2i = Vector2i(clampi(target.x, zones[side].x, zones[side].y - footprint + 1),
+		clampi(target.y, 0, height - footprint))
+	var reach: int = maxi(zones[side].y - zones[side].x, height) + 1
+	for ring: int in reach:
+		var best: Vector2i = Vector2i(-1, -1)
+		var best_distance: int = 1 << 30
+		for dy: int in range(-ring, ring + 1):
+			for dx: int in range(-ring, ring + 1):
+				if maxi(absi(dx), absi(dy)) != ring:
+					continue
+				var cell: Vector2i = start + Vector2i(dx, dy)
+				var distance: int = (cell.x - target.x) * (cell.x - target.x) + (cell.y - target.y) * (cell.y - target.y)
+				if distance < best_distance and fits(cell, footprint, side, taken):
+					best = cell
+					best_distance = distance
+		if best.x >= 0:
+			return best
+	return start
+
+
+## Places every unit from the bands' default squares and [param placing] (see the class notes).
+func _place(attacker_bands: Array[Band], defender_bands: Array[Band], placing: Placing) -> void:
+	var defaults: Dictionary[int, Vector2i] = deployment.duplicate()
+	deployment.clear()
+	displaced.clear()
+	var taken: Dictionary[Vector2i, bool] = {}
+	var side_of: Dictionary[int, int] = {}
+	var rank_of: Dictionary[int, String] = {}
+	# Each army's units, in band order, placed ones and the others apart.
+	var spotted: Dictionary[int, PackedInt32Array] = {}
+	var loose: PackedInt32Array = PackedInt32Array()
+	for side: int in 2:
+		for band: Band in (attacker_bands if side == 0 else defender_bands):
+			for rank: String in UnitDef.RANKS:
+				if not band.ranks.has(rank):
+					continue
+				for unit_id: int in band.ranks[rank]:
+					side_of[unit_id] = side
+					rank_of[unit_id] = rank
+					if placing.spots.has(unit_id) and placing.army_of.has(unit_id):
+						var army_id: int = placing.army_of[unit_id]
+						var ids: PackedInt32Array = spotted[army_id] if spotted.has(army_id) else PackedInt32Array()
+						ids.append(unit_id)
+						spotted[army_id] = ids
+					else:
+						loose.append(unit_id)
+	# Placed units, army by army: the block moved onto the field if it must, then square by square.
+	var blocks: Dictionary[int, Rect2i] = {}
+	for army_id: int in placing.order:
+		if spotted.has(army_id):
+			blocks[army_id] = _place_block(spotted[army_id], side_of[spotted[army_id][0]], placing, taken)
+	# The others: first those whose own square is free, then the rest on the nearest free one.
+	var targets: Dictionary[int, Vector2i] = {}
+	var waiting: PackedInt32Array = PackedInt32Array()
+	for unit_id: int in loose:
+		var army_id: int = placing.army_of[unit_id] if placing.army_of.has(unit_id) else -1
+		var target: Vector2i = defaults[unit_id] if defaults.has(unit_id) else Vector2i.ZERO
+		if blocks.has(army_id):
+			target = _beside(blocks[army_id], unit_id, side_of[unit_id], rank_of[unit_id])
+		targets[unit_id] = target
+		if fits(target, size_of(unit_id), side_of[unit_id], taken):
+			_stand(unit_id, target, taken)
+		else:
+			waiting.append(unit_id)
+	for unit_id: int in waiting:
+		_stand(unit_id, nearest_free(targets[unit_id], size_of(unit_id), side_of[unit_id], taken), taken)
+
+
+## Places the units [param ids] of one army on [param side] at their spots, moved onto the field as a block when
+## they do not fit it. Returns the block's squares.
+func _place_block(ids: PackedInt32Array, side: int, placing: Placing, taken: Dictionary[Vector2i, bool]) -> Rect2i:
+	var wanted: Dictionary[int, Vector2i] = {}
+	var low: Vector2i = Vector2i(1 << 30, 1 << 30)
+	var high: Vector2i = Vector2i(-(1 << 30), -(1 << 30))
+	var biggest: int = 1
+	for unit_id: int in ids:
+		var cell: Vector2i = square_of(placing.spots[unit_id], size_of(unit_id), side)
+		wanted[unit_id] = cell
+		biggest = maxi(biggest, size_of(unit_id))
+		low = low.min(cell)
+		high = high.max(cell + Vector2i.ONE * (size_of(unit_id) - 1))
+	var area: Rect2i = Rect2i(Vector2i(zones[side].x, 0), Vector2i(zones[side].y - zones[side].x + 1, height))
+	var span: Vector2i = high - low + Vector2i.ONE
+	# Squeezed toward its top-left only when bigger than the zone, then moved in, its shape kept.
+	var squeeze: Vector2 = Vector2.ONE
+	for axis: int in 2:
+		if span[axis] > area.size[axis]:
+			squeeze[axis] = float(area.size[axis] - biggest) / maxf(float(span[axis] - biggest), 1.0)
+	var shift: Vector2i = Vector2i.ZERO
+	var squeezed: Vector2i = Vector2i(mini(span.x, area.size.x), mini(span.y, area.size.y))
+	for axis: int in 2:
+		shift[axis] = clampi(low[axis], area.position[axis], area.end[axis] - squeezed[axis]) - low[axis]
+	for unit_id: int in ids:
+		var offset: Vector2 = Vector2(wanted[unit_id] - low) * squeeze
+		var target: Vector2i = low + shift + Vector2i(floori(offset.x), floori(offset.y))
+		var cell: Vector2i = target if fits(target, size_of(unit_id), side, taken) \
+			else nearest_free(target, size_of(unit_id), side, taken)
+		if cell != wanted[unit_id]:
+			displaced.append(unit_id)
+		_stand(unit_id, cell, taken)
+	return Rect2i(low + shift, squeezed)
+
+
+## Where a unit without a spot stands in its army's placed [param block]: front-rank units at its front, back-rank
+## ones at its back, the others in its middle; level with its middle row.
+func _beside(block: Rect2i, unit_id: int, side: int, rank: String) -> Vector2i:
+	var footprint: int = size_of(unit_id)
+	var front: int = block.end.x - footprint if side == 0 else block.position.x
+	var back: int = block.position.x if side == 0 else block.end.x - footprint
+	var x: int = floori((front + back) / 2.0)
+	match rank:
+		UnitDef.FRONT:
+			x = front
+		UnitDef.BACK:
+			x = back
+	return Vector2i(x, block.position.y + floori((block.size.y - footprint) / 2.0))
+
+
+func _stand(unit_id: int, cell: Vector2i, taken: Dictionary[Vector2i, bool]) -> void:
+	deployment[unit_id] = cell
+	for dx: int in size_of(unit_id):
+		for dy: int in size_of(unit_id):
+			taken[cell + Vector2i(dx, dy)] = true
+
+
+## Every unit of [param bands] by rank, as if they stood in one band.
+static func _all_ranks(bands: Array[Band]) -> Dictionary[String, PackedInt32Array]:
+	var all: Dictionary[String, PackedInt32Array] = {}
+	for band: Band in bands:
+		for rank: String in band.ranks:
+			var ids: PackedInt32Array = all[rank] if all.has(rank) else PackedInt32Array()
+			ids.append_array(band.ranks[rank])
+			all[rank] = ids
+	return all
 
 
 func _side_squares(bands: Array[Band]) -> int:
@@ -150,18 +363,6 @@ static func _in_line(bands: Array[Band], line: int) -> Array[Band]:
 		if band.line == line and not band.ranks.is_empty():
 			found.append(band)
 	return found
-
-
-## Rows a side's bands need at least: in each line, every band as tall as its biggest being, and the gaps.
-func _rows_needed(bands: Array[Band]) -> int:
-	var needed: int = 0
-	for line: int in 2:
-		var in_line: Array[Band] = _in_line(bands, line)
-		var rows: int = maxi(in_line.size() - 1, 0) * BAND_GAP
-		for band: Band in in_line:
-			rows += _biggest(band.ranks)
-		needed = maxi(needed, rows)
-	return needed
 
 
 ## Shares the field's rows out between the bands of each line, as the squares their troops cover need, each
@@ -347,7 +548,7 @@ func to_dict() -> Dictionary:
 	for cell: Vector2i in cells:
 		objects.append(obstacles[cell].to_dict())
 	return {"width": width, "height": height, "terrain": terrain_id, "layout": layout_id, "wall_x": wall_x, "margin": margin,
-		"objects": objects}
+		"objects": objects, "zones": [[zones[0].x, zones[0].y], [zones[1].x, zones[1].y]], "displaced": Array(displaced)}
 
 
 func _entry_cost(cell: Vector2i, side: int, occupied: Dictionary) -> int:

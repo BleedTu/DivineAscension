@@ -63,7 +63,7 @@ func test_a_band_can_stand_behind_the_front_line() -> void:
 	assert_lt(behind.y + Battlefield.LINE_GAP, front.x + 1, "behind the front line, toward its own edge")
 
 
-func test_the_field_grows_taller_for_many_bands_of_big_beings() -> void:
+func test_bands_too_many_for_the_field_still_stand_in_their_zone() -> void:
 	var sizes: Dictionary[int, int] = {}
 	var bands: Array[Battlefield.Band] = []
 	for index: int in 6:
@@ -71,7 +71,15 @@ func test_the_field_grows_taller_for_many_bands_of_big_beings() -> void:
 		bands.append(_band(index + 1, 1))
 	var field: Battlefield = Battlefield.build_bands(TestFixtures.content(), GameRng.from_seed(1), "plains", "", bands,
 		[_band(500, 5)] as Array[Battlefield.Band], sizes)
-	assert_gte(field.height, 6 * 4 + 5 * Battlefield.BAND_GAP)
+	var taken: Dictionary[Vector2i, bool] = {}
+	for unit_id: int in range(1, 7):
+		var cell: Vector2i = field.deployment[unit_id]
+		assert_true(cell.x >= field.zones[0].x and cell.x + 3 <= field.zones[0].y and cell.y >= 0 and cell.y + 4 <= field.height,
+			"inside the zone")
+		for dx: int in 4:
+			for dy: int in 4:
+				assert_false(taken.has(cell + Vector2i(dx, dy)), "no two on one square")
+				taken[cell + Vector2i(dx, dy)] = true
 
 
 func _army(core: GameCore, player_id: int, units: Dictionary[String, int]) -> ArmyState:
