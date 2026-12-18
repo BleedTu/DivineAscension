@@ -26,25 +26,25 @@ func type_name() -> String:
 func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var site: SiteState = state.get_site(site_id)
 	if site == null or site.owner != player:
-		return CommandResult.refused("You do not hold that site.")
+		return CommandResult.refused(Lang.t("You do not hold that site."))
 	var site_def: SiteDef = content.get_site(site.def_id)
 	if site_def == null or not site_def.recruit:
-		return CommandResult.refused("Nobody can be recruited here.")
+		return CommandResult.refused(Lang.t("Nobody can be recruited here."))
 	if site.slots_left(site_def.recruit_slots, state.turn) <= 0:
-		return CommandResult.refused("This site has recruited all it can this month.")
+		return CommandResult.refused(Lang.t("This site has recruited all it can this month."))
 	var faction: FactionDef = content.get_faction(state.players[player].faction_id)
 	var unit: UnitDef = content.get_unit(unit_id)
 	if unit == null or faction == null or not (faction.recruits.has(unit_id) or debug_recruit(content, state, player, unit)):
-		return CommandResult.refused("Your faction cannot recruit that.")
+		return CommandResult.refused(Lang.t("Your faction cannot recruit that."))
 	if unique_taken(state, player, unit):
-		return CommandResult.refused("There is only one %s, and it already serves you." % unit.name)
+		return CommandResult.refused(Lang.t("There is only one %s, and it already serves you.") % unit.name)
 	if not Economy.can_afford(state.players[player], unit.cost):
-		return CommandResult.refused("Not enough resources (%s)." % Economy.describe(unit.cost))
+		return CommandResult.refused(Lang.t("Not enough resources (%s).") % Economy.describe(unit.cost))
 	if not unit.commander and army_here(state, site, player) == null:
-		return CommandResult.refused("Troops need a commander on the site to lead them.")
+		return CommandResult.refused(Lang.t("Troops need a commander on the site to lead them."))
 	var points: int = Leadership.points_of(unit) * unit.recruit_count
 	if not unit.commander and Leadership.army_with_room(content, state, site.pos, player, points) == null:
-		return CommandResult.refused("Your commanders here cannot lead %d more command points." % points)
+		return CommandResult.refused(Lang.t("Your commanders here cannot lead %d more command points.") % points)
 	return CommandResult.accepted()
 
 

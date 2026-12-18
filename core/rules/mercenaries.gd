@@ -27,4 +27,4 @@ static func roll_offers(content: ContentDB, state: GameState) -> Array[GameEvent
 ## "2 x Silver Knight for 90 gold".
 static func describe(content: ContentDB, offer: MercenaryDef) -> String:
 	var unit: UnitDef = content.get_unit(offer.unit)
-	return "%d x %s for %s" % [offer.count, unit.name if unit != null else offer.unit, Economy.describe(offer.cost)]
+	return Lang.t("%d x %s for %s") % [offer.count, unit.name if unit != null else offer.unit, Economy.describe(offer.cost)]

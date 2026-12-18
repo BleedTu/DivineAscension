@@ -198,6 +198,20 @@ Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds on
 
 Broken references (a faction naming a unit that doesn't exist, for example) are reported at startup and fail `test_content_db.gd`.
 
+## Mods
+
+A mod is a folder in the player's `mods` folder (`user://mods`: on Windows `%APPDATA%/Godot/app_userdata/Divine Ascension/mods`) with a `mod.json` (`name`, `version`, `description`, `order`) and any of:
+
+- **`data/`:** content files laid out like the game's `data/`, holding only what the mod changes. An entry with a new id is added. One with an existing id changes that entry: the fields it gives replace the old ones (objects change field by field), `"recruits+": ["my_unit"]` adds to a list instead of replacing it, `"replace": true` replaces the whole entry, `"remove": true` removes it. `rules.json` changes the rules field by field.
+- **`assets/`:** pictures laid out like the game's (`assets/units/<id>.png`, `<id>_attack.png`, `assets/items/`...). A mod's picture replaces the game's.
+- **`lang/`:** translations, like the game's own (see [lang/README.md](lang/README.md)).
+
+The game's content loads first, then the mods by `order` (lowest first), then by folder name; a later mod's change wins. Entries two mods both change are reported as warnings at start. A save lists the mods it was made with, and the game will not load it without them. The test mods in `tests/mods/` show each kind of change. Steam Workshop comes with the release.
+
+## Languages
+
+The game is written in English, and the English text is the key to every translation: `lang/<locale>.json`, or a mod's `lang/` folder. In code, every text the player sees goes through `Lang.t("...")` (`Lang.n` for counts); content names and descriptions are translated when the content loads. `tools/text_report.gd` lists every text and writes a file to translate; `--lang=<locale>` starts the game in a language, and `--lang=pseudo` marks every translated text, to find text that is missed. See [lang/README.md](lang/README.md).
+
 ## Replacing placeholder art
 
 Art is found by content id. Drop a PNG at the matching path and it replaces the placeholder with no code change. Sizes follow Conquest of Elysium 5's sprite rules; `assets/README.md` has the details and `assets/templates/` has guide images.

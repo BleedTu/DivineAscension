@@ -20,6 +20,12 @@ const DEFAULT_DIR: String = "res://data"
 
 ## Problems found while loading; empty when the content is usable.
 var errors: PackedStringArray = PackedStringArray()
+## The mods loaded on top of the game's own content, in load order ([ModList]).
+var mods: Array[ModList.Mod] = []
+## Entries more than one mod changed, for the mod report: "units.json unit 'x': mod a, then mod b".
+var mod_overlaps: PackedStringArray = PackedStringArray()
+## Which mod last changed each entry, by "<file> <key> '<id>'".
+var _changed_by: Dictionary[String, String] = {}
 var terrain: Dictionary[String, TerrainDef] = {}
 ## Terrain ids in file order: the order the map view lists them in and saves use for their palette.
 var terrain_order: PackedStringArray = PackedStringArray()
@@ -140,9 +146,17 @@ func _add_linked(found: PackedStringArray) -> void:
 					break
 
 
-## Loads every content file from [param dir]. Check [member errors] before using the result.
-static func load_from_dir(dir: String = DEFAULT_DIR) -> ContentDB:
+## Loads every content file from [param dir], then the changes of [param with_mods] in their order. Check
+## [member errors] before using the result.
+##
+## A mod's content file holds only the entries it changes, under the same key ("units", "factions"...). An
+## entry whose id is new is added. One whose id exists changes that entry: the fields it gives replace the
+## old ones (fields holding objects are changed field by field in turn), "<field>+": [...] adds to a list
+## field instead of replacing it, "replace": true replaces the whole entry and "remove": true removes it.
+## A mod's rules.json changes the rules the same way.
+static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mod] = []) -> ContentDB:
 	var db: ContentDB = ContentDB.new()
+	db.mods = with_mods
 	for entry: Dictionary in db._read_list(dir, "terrain.json", "terrain"):
 		var def: TerrainDef = TerrainDef.from_dict(entry, db.errors)
 		db._add(db.terrain, def.id, def, "terrain")
@@ -209,6 +223,7 @@ static func load_from_dir(dir: String = DEFAULT_DIR) -> ContentDB:
 		db._add(db.battle_layouts, def.id, def, "battle layout")
 	db._read_rules(dir)
 	db._check_references()
+	db._translate()
 	# A faction's hero (its starting commander) always counts most.
 	for faction_id: String in db.faction_order:
 		var hero: UnitDef = db.get_unit(db.get_faction(faction_id).commander)
@@ -342,7 +357,7 @@ func get_world(id: String) -> WorldDef:
 func month_for_turn(turn: int) -> Month:
 	if calendar.is_empty():
 		var fallback: Month = Month.new()
-		fallback.name = "Month %d" % (turn + 1)
+		fallback.name = Lang.t("Month %d") % (turn + 1)
 		return fallback
 	return calendar[turn % calendar.size()]
 
@@ -352,17 +367,84 @@ func year_for_turn(turn: int) -> int:
 	return floori(float(turn) / float(maxi(calendar.size(), 1))) + 1
 
 
+## The entries under [param key] in [param file_name]: the game's own, with every mod's changes made.
 func _read_list(dir: String, file_name: String, key: String) -> Array[Dictionary]:
 	var path: String = dir.path_join(file_name)
 	if not FileAccess.file_exists(path):
 		errors.append("missing content file %s" % path)
 		return []
+	var entries: Array[Dictionary] = DictRead.get_dict_array(_read_file(path), key)
+	for mod: ModList.Mod in mods:
+		var mod_path: String = mod.path.path_join("data").path_join(file_name)
+		if FileAccess.file_exists(mod_path):
+			for change: Dictionary in DictRead.get_dict_array(_read_file(mod_path), key):
+				_apply_change(entries, change, mod, "%s %s" % [file_name, key])
+	return entries
+
+
+## The JSON object in [param path]; {} (and an error) when it is none.
+func _read_file(path: String) -> Dictionary:
 	var parsed: Variant = DictRead.parse_json(FileAccess.get_file_as_string(path))
 	if not parsed is Dictionary:
 		errors.append("%s is not a JSON object" % path)
-		return []
-	var data: Dictionary = parsed
-	return DictRead.get_dict_array(data, key)
+		return {}
+	return parsed
+
+
+## Makes one mod entry's change to [param entries] (see [method load_from_dir]).
+func _apply_change(entries: Array[Dictionary], change: Dictionary, mod: ModList.Mod, what: String) -> void:
+	var id: String = DictRead.get_string(change, "id")
+	var at: int = -1
+	for index: int in entries.size():
+		if not id.is_empty() and DictRead.get_string(entries[index], "id") == id:
+			at = index
+	var removing: bool = DictRead.get_bool(change, "remove")
+	var replacing: bool = DictRead.get_bool(change, "replace")
+	var fields: Dictionary = change.duplicate(true)
+	fields.erase("remove")
+	fields.erase("replace")
+	var entry_key: String = "%s '%s'" % [what, id]
+	if at < 0:
+		if removing:
+			errors.append("mod '%s' removes %s '%s', which does not exist" % [mod.id, what, id])
+		else:
+			entries.append(_merged({}, fields))
+			_changed_by[entry_key] = mod.id
+		return
+	if _changed_by.has(entry_key) and _changed_by[entry_key] != mod.id:
+		mod_overlaps.append("%s: mod %s, then mod %s" % [entry_key, _changed_by[entry_key], mod.id])
+	_changed_by[entry_key] = mod.id
+	if removing:
+		entries.remove_at(at)
+	elif replacing:
+		entries[at] = _merged({}, fields)
+	else:
+		entries[at] = _merged(entries[at], fields)
+
+
+## [param base] with [param changes] made: given fields replace, objects change field by field, and
+## "<field>+" adds its list to the list in <field>.
+static func _merged(base: Dictionary, changes: Dictionary) -> Dictionary:
+	var result: Dictionary = base.duplicate(true)
+	for key: Variant in changes:
+		var field: String = str(key)
+		var value: Variant = changes[key]
+		if field.ends_with("+") and value is Array:
+			var list_field: String = field.trim_suffix("+")
+			var list: Array = []
+			if result.has(list_field) and result[list_field] is Array:
+				var old: Array = result[list_field]
+				list.append_array(old)
+			var added: Array = value
+			list.append_array(added)
+			result[list_field] = list
+		elif value is Dictionary and result.has(field) and result[field] is Dictionary:
+			var old_fields: Dictionary = result[field]
+			var new_fields: Dictionary = value
+			result[field] = _merged(old_fields, new_fields)
+		else:
+			result[field] = value
+	return result
 
 
 func _read_rules(dir: String) -> void:
@@ -370,11 +452,11 @@ func _read_rules(dir: String) -> void:
 	if not FileAccess.file_exists(path):
 		errors.append("missing content file %s" % path)
 		return
-	var parsed: Variant = DictRead.parse_json(FileAccess.get_file_as_string(path))
-	if not parsed is Dictionary:
-		errors.append("%s is not a JSON object" % path)
-		return
-	var data: Dictionary = parsed
+	var data: Dictionary = _read_file(path)
+	for mod: ModList.Mod in mods:
+		var mod_path: String = mod.path.path_join("data").path_join("rules.json")
+		if FileAccess.file_exists(mod_path):
+			data = _merged(data, _read_file(mod_path))
 	diagonal_movement = DictRead.get_bool(data, "diagonal_movement", true)
 	gate_cost = clampi(DictRead.get_int(data, "gate_cost", 2), 1, 100)
 	debug_units = DictRead.get_bool(data, "debug_units", false)
@@ -411,6 +493,27 @@ func _read_rules(dir: String) -> void:
 		month.name = DictRead.get_string(entry, "name")
 		month.season = DictRead.get_string(entry, "season")
 		calendar.append(month)
+
+
+## Shows the content's names, descriptions and texts in the player's language ([Lang]); the data stays English.
+func _translate() -> void:
+	var defs: Array[Object] = []
+	for collection: Dictionary in [terrain, worlds, units, weapons, spells, factions, sites, groups, battle_objects,
+			rituals, items, events, secrets]:
+		for def: Object in collection.values():
+			defs.append(def)
+	for victory: VictoryDef in victories:
+		defs.append(victory)
+	for unit: UnitDef in units.values():
+		for weapon: WeaponDef in unit.weapons:
+			defs.append(weapon)
+	for month: Month in calendar:
+		defs.append(month)
+	for def: Object in defs:
+		for field: String in ["name", "description", "text"]:
+			var value: Variant = def.get(field)
+			if value is String and not str(value).is_empty():
+				def.set(field, Lang.t(str(value)))
 
 
 func _add(into: Dictionary, id: String, def: RefCounted, kind: String) -> void:

@@ -28,13 +28,13 @@ func type_name() -> String:
 func validate(_content: ContentDB, state: GameState) -> CommandResult:
 	var army: ArmyState = state.get_army(army_id)
 	if army == null or army.owner != player:
-		return CommandResult.refused("That army is not yours.")
+		return CommandResult.refused(Lang.t("That army is not yours."))
 	if not ArmyState.ORDERS.has(order):
-		return CommandResult.refused("No such order.")
+		return CommandResult.refused(Lang.t("No such order."))
 	if not ArmyState.FOCUSES.has(focus):
-		return CommandResult.refused("No such kind of enemy.")
+		return CommandResult.refused(Lang.t("No such kind of enemy."))
 	if SetFormationCommand.under_attack(state, army):
-		return CommandResult.refused("An attack on this army is ordered: too late to change its orders.")
+		return CommandResult.refused(Lang.t("An attack on this army is ordered: too late to change its orders."))
 	return CommandResult.accepted()
 
 

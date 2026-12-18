@@ -27,12 +27,12 @@ func type_name() -> String:
 func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var army: ArmyState = state.get_army(army_id)
 	if army == null or army.owner != player:
-		return CommandResult.refused("That army is not yours.")
+		return CommandResult.refused(Lang.t("That army is not yours."))
 	var item: ItemState = army.get_item(item_id)
 	if item == null:
-		return CommandResult.refused("The army does not carry that item.")
+		return CommandResult.refused(Lang.t("The army does not carry that item."))
 	if item.bearer == unit_id:
-		return CommandResult.refused("Nothing to change.")
+		return CommandResult.refused(Lang.t("Nothing to change."))
 	if unit_id == ItemState.BAGGAGE:
 		return CommandResult.accepted()
 	var wearer: UnitState = null
@@ -40,7 +40,7 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		if unit.id == unit_id:
 			wearer = unit
 	if wearer == null or not Items.can_wear(content.get_unit(wearer.def_id)):
-		return CommandResult.refused("Only a commander of this army can wear items.")
+		return CommandResult.refused(Lang.t("Only a commander of this army can wear items."))
 	return CommandResult.accepted()
 
 

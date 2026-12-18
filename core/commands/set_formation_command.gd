@@ -34,13 +34,13 @@ func type_name() -> String:
 func validate(_content: ContentDB, state: GameState) -> CommandResult:
 	var army: ArmyState = state.get_army(army_id)
 	if army == null or army.owner != player:
-		return CommandResult.refused("That army is not yours.")
+		return CommandResult.refused(Lang.t("That army is not yours."))
 	if band_order < -1 or band_order > MAX_ORDER:
-		return CommandResult.refused("No such place in the line.")
+		return CommandResult.refused(Lang.t("No such place in the line."))
 	if band_line < 0 or band_line > 1:
-		return CommandResult.refused("An army stands in the front line or behind it.")
+		return CommandResult.refused(Lang.t("An army stands in the front line or behind it."))
 	if under_attack(state, army):
-		return CommandResult.refused("An attack on this army is ordered: too late to change its line.")
+		return CommandResult.refused(Lang.t("An attack on this army is ordered: too late to change its line."))
 	return CommandResult.accepted()
 
 

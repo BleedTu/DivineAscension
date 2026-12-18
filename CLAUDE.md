@@ -45,6 +45,7 @@ Look at a screenshot only when fit_sprite flags a cut or the arena view is neede
 - Lint treats every warning as an error (shadowing, untyped Variant into typed code, integer division, unsafe casts). Use `d[k] if d.has(k) else x`, not `dict.get` into typed variables.
 - A headless script (`-s`) that hits a runtime error before `quit()` hangs: always run tools with `timeout`, and write output to a file, not a pipe, when debugging (Windows buffers piped output).
 - Headless scripts cannot load `game/` screens that use the `Game` autoload; shared numbers (card sizes) live in `PlaceholderArt`.
+- Every text the player sees goes through `Lang.t("...")` (`Lang.n` for counts), never built from pieces of English; check with a `--lang=pseudo` screenshot (untranslated text is the unmarked text). Content names are translated when content loads. Error messages for content writers and the debug panel stay English.
 - Battles and games are deterministic by seed. A speed-up must leave results identical: compare `Battle.Report.to_dict()` before and after.
 - Never commit `Lore - Factions - Worlds.txt` or the changed `assets/templates/*.import` files.
 - Branches come from `origin/main` after `git fetch`; commit messages follow `.gitmessage`.

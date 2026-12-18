@@ -1,0 +1,6 @@
+{
+	"units": [
+		{"id": "militia", "hp": 9, "weapons+": [{"id": "pitchfork", "damage": [1, 2]}]},
+		{"id": "mod_pikeman", "name": "Pikeman (test mod)", "symbol": "p", "rank": "front", "hp": 10, "attack": 10, "defense": 9, "strength": 2, "armor": 2, "morale": 8, "magic_resistance": 4, "move": 3, "cost": {"gold": 10}, "recruit_count": 4, "weapons": ["spear"]}
+	]
+}

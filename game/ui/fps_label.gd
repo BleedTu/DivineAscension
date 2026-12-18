@@ -26,7 +26,7 @@ static func add_to(parent: Control, above: float) -> FpsLabel:
 	label.add_theme_color_override("font_color", CALM)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	label.text = "-- fps"
+	label.text = Lang.t("-- fps")
 	parent.add_child(label)
 	label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 8)
 	label.offset_top = -above - 20
@@ -48,7 +48,7 @@ func _process(delta: float) -> void:
 	if _time < EVERY:
 		return
 	var rate: float = _frames / _time
-	text = "%d fps   slowest frame %d ms" % [roundi(rate), roundi(_slowest * 1000.0)]
+	text = Lang.t("%d fps   slowest frame %d ms") % [roundi(rate), roundi(_slowest * 1000.0)]
 	var worst: float = minf(rate, 1.0 / maxf(_slowest, 0.001))
 	add_theme_color_override("font_color", Color(1.0, 0.35, 0.3) if worst < BAD else (Color(1.0, 0.78, 0.35) if worst < LOW else CALM))
 	_time = 0.0

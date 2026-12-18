@@ -79,12 +79,12 @@ static func place_name(battle: Dictionary) -> String:
 		var site: SiteState = Game.core.state.site_at(pos)
 		var site_def: SiteDef = Game.content.get_site(site.def_id) if site != null else null
 		if site_def != null:
-			place = "the %s" % site_def.name
+			place = Lang.t("the %s") % site_def.name
 		else:
 			var terrain: TerrainDef = Game.content.get_terrain(Game.core.state.worlds[pos.world].terrain_at(pos.cell))
 			if terrain != null:
-				place = "the %s at (%d, %d)" % [terrain.name.to_lower(), pos.cell.x, pos.cell.y]
-	return "%s in %s" % [place, MapView.world_name(pos.world)]
+				place = Lang.t("the %s at (%d, %d)") % [terrain.name.to_lower(), pos.cell.x, pos.cell.y]
+	return Lang.t("%s in %s") % [place, MapView.world_name(pos.world)]
 
 
 ## Name of the owner of [param side] in [param battle].
@@ -92,9 +92,9 @@ static func side_name(battle: Dictionary, side: int) -> String:
 	var owners: Array = DictRead.get_array(battle, "owners")
 	var owner_id: int = roundi(DictRead.to_float(owners[side], -1.0)) if owners.size() > side else -1
 	if owner_id == GameState.NEUTRAL:
-		return "Independents"
+		return Lang.t("Independents")
 	if Game.core == null or owner_id < 0 or owner_id >= Game.core.state.players.size():
-		return "Nobody"
+		return Lang.t("Nobody")
 	return Game.core.state.players[owner_id].name
 
 
@@ -108,15 +108,15 @@ static func outcome(battle: Dictionary, viewer: int) -> String:
 			mine = side
 	if mine >= 0:
 		if mine == Battle.ATTACKER:
-			return "Your attack won." if winner == Battle.ATTACKER else "Your attack was beaten back."
-		return "You held." if winner == Battle.DEFENDER else "You were beaten."
-	return "%s won." % side_name(battle, winner)
+			return Lang.t("Your attack won.") if winner == Battle.ATTACKER else Lang.t("Your attack was beaten back.")
+		return Lang.t("You held.") if winner == Battle.DEFENDER else Lang.t("You were beaten.")
+	return Lang.t("%s won.") % side_name(battle, winner)
 
 
 func open(battle: Dictionary) -> void:
 	_battle = battle
 	clear_body()
-	set_title("Battle Statistics")
+	set_title(Lang.t("Battle Statistics"))
 	var where: Label = Label.new()
 	var place: String = place_name(battle)
 	where.text = "%s, %s  -  %s" % [place.left(1).to_upper() + place.substr(1), _round_text(battle),
@@ -125,8 +125,8 @@ func open(battle: Dictionary) -> void:
 	body.add_child(where)
 	for side: int in [Battle.ATTACKER, Battle.DEFENDER]:
 		var won: bool = DictRead.get_int(battle, "winner", Battle.DEFENDER) == side
-		var title: String = "%s: %s%s" % ["Attackers" if side == Battle.ATTACKER else "Defenders", side_name(battle, side),
-			"  (won)" if won else ""]
+		var title: String = "%s: %s%s" % [Lang.t("Attackers") if side == Battle.ATTACKER else Lang.t("Defenders"), side_name(battle, side),
+			Lang.t("  (won)") if won else ""]
 		body.add_child(ModalPanel.header(title, MapView.owner_color(_owner_of(battle, side)).lightened(0.3)))
 		body.add_child(_table(tally(battle, side)))
 	var spoils: PackedStringArray = PackedStringArray()
@@ -139,7 +139,7 @@ func open(battle: Dictionary) -> void:
 		list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		list.custom_minimum_size = Vector2(560, 0)
 		list.visible = false
-		var toggle: Button = ModalPanel.button("Show spoils of war (%d)" % spoils.size(), func() -> void: list.visible = not list.visible)
+		var toggle: Button = ModalPanel.button(Lang.t("Show spoils of war (%d)") % spoils.size(), func() -> void: list.visible = not list.visible)
 		toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		toggle.flat = true
 		body.add_child(toggle)
@@ -147,11 +147,11 @@ func open(battle: Dictionary) -> void:
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 16)
-	buttons.add_child(ModalPanel.button("View battle", func() -> void: view_requested.emit(_battle)))
-	buttons.add_child(ModalPanel.button("Go to", func() -> void:
+	buttons.add_child(ModalPanel.button(Lang.t("View battle"), func() -> void: view_requested.emit(_battle)))
+	buttons.add_child(ModalPanel.button(Lang.t("Go to"), func() -> void:
 		close()
 		goto_requested.emit(WorldPos.from_dict(DictRead.get_dict(_battle, "pos")))))
-	buttons.add_child(ModalPanel.button("Ok", close))
+	buttons.add_child(ModalPanel.button(Lang.t("Ok"), close))
 	body.add_child(buttons)
 	visible = true
 
@@ -163,7 +163,7 @@ static func _owner_of(battle: Dictionary, side: int) -> int:
 
 static func _round_text(battle: Dictionary) -> String:
 	var rounds: int = DictRead.get_int(battle, "rounds")
-	return "%d round%s" % [rounds, "" if rounds == 1 else "s"]
+	return Lang.n("%d round", "%d rounds", rounds) % rounds
 
 
 func _table(rows: Array[Row]) -> GridContainer:
@@ -179,7 +179,7 @@ func _table(rows: Array[Row]) -> GridContainer:
 		var def: UnitDef = Game.content.get_unit(row.def_id)
 		_add_row(grid, PlaceholderArt.texture("units", row.def_id), def.name if def != null else row.def_id, row,
 			COMMANDER_COLOR if row.commander else Color(0.9, 0.88, 0.82))
-	_add_row(grid, null, "Total", total, TOTAL_COLOR)
+	_add_row(grid, null, Lang.t("Total"), total, TOTAL_COLOR)
 	return grid
 
 

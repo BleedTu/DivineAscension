@@ -22,7 +22,7 @@ const MAX_RESIST: int = 100
 
 
 static func name_of(type_id: String) -> String:
-	return type_id.capitalize()
+	return Lang.t(type_id.capitalize())
 
 
 ## [param damage] after a resistance of [param resist] percent (rounded down; a weakness adds).

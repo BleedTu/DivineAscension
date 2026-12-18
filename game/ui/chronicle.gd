@@ -15,7 +15,7 @@ func _ready() -> void:
 	var column: VBoxContainer = VBoxContainer.new()
 	add_child(column)
 	var title: Label = Label.new()
-	title.text = "Chronicle"
+	title.text = Lang.t("Chronicle")
 	column.add_child(title)
 	_text = RichTextLabel.new()
 	_text.custom_minimum_size = Vector2(440, 300)
@@ -32,7 +32,7 @@ func clear() -> void:
 ## Adds a line, dated with the current month.
 func add(line: String) -> void:
 	var state: GameState = Game.core.state
-	var date: String = "%s, Year %d" % [Game.content.month_for_turn(state.turn).name, Game.content.year_for_turn(state.turn)]
+	var date: String = Lang.t("%s, Year %d") % [Game.content.month_for_turn(state.turn).name, Game.content.year_for_turn(state.turn)]
 	_entries.append("[color=#c8b98a]%s[/color]  %s" % [date, line])
 	while _entries.size() > KEEP:
 		_entries.remove_at(0)

@@ -27,7 +27,7 @@ func show_for(army_id: int) -> void:
 		return
 	visible = true
 	var title: Label = Label.new()
-	title.text = "Items"
+	title.text = Lang.t("Items")
 	_list.add_child(title)
 	var leader: UnitState = army.commander()
 	var leader_def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
@@ -52,20 +52,20 @@ func show_for(army_id: int) -> void:
 			icon.tooltip_text = def.describe()
 			row.add_child(icon)
 		var label: Label = Label.new()
-		label.text = "%s (%s)%s" % [def.name, def.slot, "" if item.bearer != ItemState.BAGGAGE else ", baggage"]
+		label.text = "%s (%s)%s" % [def.name, Lang.t(def.slot), "" if item.bearer != ItemState.BAGGAGE else Lang.t(", baggage")]
 		label.tooltip_text = def.describe()
 		label.mouse_filter = Control.MOUSE_FILTER_PASS
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(label)
 		if item.bearer != ItemState.BAGGAGE:
-			row.add_child(_button("Take off", EquipItemCommand.create(army.owner, army.id, item.id, ItemState.BAGGAGE)))
+			row.add_child(_button(Lang.t("Take off"), EquipItemCommand.create(army.owner, army.id, item.id, ItemState.BAGGAGE)))
 		elif leader != null and Items.can_wear(leader_def):
-			row.add_child(_button("Wear", EquipItemCommand.create(army.owner, army.id, item.id, leader.id)))
+			row.add_child(_button(Lang.t("Wear"), EquipItemCommand.create(army.owner, army.id, item.id, leader.id)))
 		for other: ArmyState in others:
 			var other_leader: UnitState = other.commander()
 			var other_def: UnitDef = Game.content.get_unit(other_leader.def_id) if other_leader != null else null
-			var give: Button = _button("Give", GiveItemCommand.create(army.owner, army.id, item.id, other.id))
-			give.tooltip_text = "Hand it to the army of the %s here." % (other_def.name if other_def != null else "other commander")
+			var give: Button = _button(Lang.t("Give"), GiveItemCommand.create(army.owner, army.id, item.id, other.id))
+			give.tooltip_text = Lang.t("Hand it to the army of the %s here.") % (other_def.name if other_def != null else Lang.t("other commander"))
 			row.add_child(give)
 
 

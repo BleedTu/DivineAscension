@@ -25,19 +25,19 @@ func type_name() -> String:
 
 func validate(content: ContentDB, state: GameState) -> CommandResult:
 	if army_ids.is_empty():
-		return CommandResult.refused("No army selected.")
+		return CommandResult.refused(Lang.t("No army selected."))
 	var seen: Dictionary[int, bool] = {}
 	for army_id: int in army_ids:
 		if seen.has(army_id):
-			return CommandResult.refused("An army is listed twice.")
+			return CommandResult.refused(Lang.t("An army is listed twice."))
 		seen[army_id] = true
 		var result: CommandResult = _single(army_id).validate(content, state)
 		if not result.ok:
 			var army: ArmyState = state.get_army(army_id)
 			var leader: UnitState = army.commander() if army != null else null
 			var def: UnitDef = content.get_unit(leader.def_id) if leader != null else null
-			var who: String = def.name if def != null else "One army"
-			return CommandResult.refused("%s cannot go there, so the armies stay together: %s" % [who, result.reason])
+			var who: String = def.name if def != null else Lang.t("One army")
+			return CommandResult.refused(Lang.t("%s cannot go there, so the armies stay together: %s") % [who, result.reason])
 	return CommandResult.accepted()
 
 

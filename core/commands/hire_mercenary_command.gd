@@ -25,25 +25,25 @@ func type_name() -> String:
 
 func validate(content: ContentDB, state: GameState) -> CommandResult:
 	if player < 0 or player >= state.players.size():
-		return CommandResult.refused("Nobody can hire that.")
+		return CommandResult.refused(Lang.t("Nobody can hire that."))
 	var owner: PlayerState = state.players[player]
 	var offer: MercenaryDef = content.get_mercenary(offer_id)
 	if offer == null or not owner.offers.has(offer_id):
-		return CommandResult.refused("Those mercenaries are not for hire this month.")
+		return CommandResult.refused(Lang.t("Those mercenaries are not for hire this month."))
 	var site: SiteState = state.get_site(site_id)
 	var site_def: SiteDef = content.get_site(site.def_id) if site != null else null
 	if site == null or site.owner != player or site_def == null or not site_def.recruit:
-		return CommandResult.refused("Mercenaries come to a citadel of yours.")
+		return CommandResult.refused(Lang.t("Mercenaries come to a citadel of yours."))
 	var unit: UnitDef = content.get_unit(offer.unit)
 	if unit == null:
-		return CommandResult.refused("Nobody answers that offer.")
+		return CommandResult.refused(Lang.t("Nobody answers that offer."))
 	if not unit.commander and RecruitCommand.army_here(state, site, player) == null:
-		return CommandResult.refused("Mercenaries need a commander on the site to lead them.")
+		return CommandResult.refused(Lang.t("Mercenaries need a commander on the site to lead them."))
 	var points: int = Leadership.points_of(unit) * offer.count
 	if not unit.commander and Leadership.army_with_room(content, state, site.pos, player, points) == null:
-		return CommandResult.refused("Your commanders here cannot lead %d more command points." % points)
+		return CommandResult.refused(Lang.t("Your commanders here cannot lead %d more command points.") % points)
 	if not Economy.can_afford(owner, offer.cost):
-		return CommandResult.refused("Not enough resources (%s)." % Economy.describe(offer.cost))
+		return CommandResult.refused(Lang.t("Not enough resources (%s).") % Economy.describe(offer.cost))
 	return CommandResult.accepted()
 
 

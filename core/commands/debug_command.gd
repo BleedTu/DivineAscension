@@ -47,34 +47,34 @@ func type_name() -> String:
 
 func validate(content: ContentDB, state: GameState) -> CommandResult:
 	if not content.debug_tools:
-		return CommandResult.refused("Debug tools are off (data/rules.json debug_tools).")
+		return CommandResult.refused(Lang.t("Debug tools are off (data/rules.json debug_tools)."))
 	if state.players[player].is_ai:
-		return CommandResult.refused("Only human players can cheat.")
+		return CommandResult.refused(Lang.t("Only human players can cheat."))
 	if not ACTIONS.has(action):
-		return CommandResult.refused("Unknown cheat '%s'." % action)
+		return CommandResult.refused(Lang.t("Unknown cheat '%s'.") % action)
 	var army: ArmyState = state.get_army(army_id)
 	if ON_ARMY.has(action) and army == null:
-		return CommandResult.refused("Select an army first.")
+		return CommandResult.refused(Lang.t("Select an army first."))
 	if ON_PLACE.has(action) and (pos == null or pos.world < 0 or pos.world >= state.worlds.size()
 			or not state.worlds[pos.world].in_bounds(pos.cell)):
-		return CommandResult.refused("Pick a tile on the map first.")
+		return CommandResult.refused(Lang.t("Pick a tile on the map first."))
 	match action:
 		"add_units":
 			if content.get_unit(def_id) == null:
-				return CommandResult.refused("No unit '%s'." % def_id)
+				return CommandResult.refused(Lang.t("No unit '%s'.") % def_id)
 			if army.leaderless() and army.owner != GameState.NEUTRAL:
-				return CommandResult.refused("That army has no commander.")
+				return CommandResult.refused(Lang.t("That army has no commander."))
 		"give_item":
 			if content.get_item(def_id) == null:
-				return CommandResult.refused("No item '%s'." % def_id)
+				return CommandResult.refused(Lang.t("No item '%s'.") % def_id)
 		"take_site":
 			if state.site_at(pos) == null:
-				return CommandResult.refused("There is no site on that tile.")
+				return CommandResult.refused(Lang.t("There is no site on that tile."))
 			if owner < 0 or owner >= state.players.size():
-				return CommandResult.refused("No such player.")
+				return CommandResult.refused(Lang.t("No such player."))
 		"spawn_group":
 			if content.get_group(def_id) == null:
-				return CommandResult.refused("No group '%s'." % def_id)
+				return CommandResult.refused(Lang.t("No group '%s'.") % def_id)
 	return CommandResult.accepted()
 
 

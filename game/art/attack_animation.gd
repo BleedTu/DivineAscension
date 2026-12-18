@@ -34,7 +34,7 @@ static func of(unit_id: String) -> AttackAnimation:
 	if _missing.has(unit_id):
 		return null
 	var strip: CanvasTexture = PlaceholderArt.smooth_texture("units", unit_id + SUFFIX)
-	var timing_path: String = PlaceholderArt.path_of("units", unit_id + SUFFIX).replace(".png", ".json")
+	var timing_path: String = PlaceholderArt.art_file(PlaceholderArt.path_of("units", unit_id + SUFFIX)).replace(".png", ".json")
 	var animation: AttackAnimation = null
 	if strip != null and FileAccess.file_exists(timing_path):
 		animation = from_timing(FileAccess.get_file_as_string(timing_path), strip.get_size())

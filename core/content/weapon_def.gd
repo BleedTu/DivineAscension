@@ -71,7 +71,7 @@ var magic: bool = false
 static func from_dict(data: Dictionary, where: String, errors: PackedStringArray, base: WeaponDef = null) -> WeaponDef:
 	var def: WeaponDef = base.copy() if base != null else WeaponDef.new()
 	def.id = DictRead.get_string(data, "id", def.id)
-	def.name = DictRead.get_string(data, "name", def.name if not def.name.is_empty() else "Weapon")
+	def.name = DictRead.get_string(data, "name", def.name if not def.name.is_empty() else Lang.t("Weapon"))
 	var damage: Array = DictRead.get_array(data, "damage")
 	if damage.size() > 0:
 		def.damage_min = roundi(DictRead.to_float(damage[0], 1.0))
@@ -151,29 +151,29 @@ func average_damage() -> float:
 func describe() -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	if ranged:
-		parts.append("half damage past %d" % floori(reach * 0.5))
+		parts.append(Lang.t("half damage past %d") % floori(reach * 0.5))
 	else:
 		if reach > 1:
 			parts.append("long")
-		parts.append("+ strength")
+		parts.append(Lang.t("+ strength"))
 	if ammo > 0:
-		parts.append("%d shots" % ammo)
+		parts.append(Lang.t("%d shots") % ammo)
 	if attacks > 1:
-		parts.append("%d attacks" % attacks)
+		parts.append(Lang.t("%d attacks") % attacks)
 	if armor_mode == PIERCING:
-		parts.append("armour piercing")
+		parts.append(Lang.t("armour piercing"))
 	elif armor_mode == NEGATING:
-		parts.append("ignores armour")
+		parts.append(Lang.t("ignores armour"))
 	if sweep:
 		parts.append("sweep")
 	if cleave:
 		parts.append("cleave")
 	if charge > 0:
-		parts.append("charge +%d" % charge)
+		parts.append(Lang.t("charge +%d") % charge)
 	if siege > 0:
-		parts.append("siege +%d" % siege)
+		parts.append(Lang.t("siege +%d") % siege)
 	if drain:
-		parts.append("drains life")
+		parts.append(Lang.t("drains life"))
 	if area != SINGLE:
 		parts.append("%s %d" % [area, area_size])
 	for on_hit: OnHit in effects:

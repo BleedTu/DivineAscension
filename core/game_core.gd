@@ -117,11 +117,11 @@ static func _make_gates(game_content: ContentDB, initial: GameState, world_ids: 
 ## Checks [param command] against the rules and, when allowed, applies it and logs it.
 func submit(command: Command) -> CommandResult:
 	if command == null:
-		return CommandResult.refused("No command.")
+		return CommandResult.refused(Lang.t("No command."))
 	if state.is_over():
-		return CommandResult.refused("The game is over.")
+		return CommandResult.refused(Lang.t("The game is over."))
 	if command.player != state.current().id:
-		return CommandResult.refused("It is not your turn.")
+		return CommandResult.refused(Lang.t("It is not your turn."))
 	var check: CommandResult = command.validate(content, state)
 	if not check.ok:
 		return check
@@ -144,23 +144,47 @@ func to_save_dict() -> Dictionary:
 	var log_list: Array[Dictionary] = []
 	for command: Command in command_log:
 		log_list.append(command.to_dict())
-	return {"version": SaveUpgrades.CURRENT, "setup": setup.to_dict(), "state": state.to_dict(), "commands": log_list}
+	var save: Dictionary = {"version": SaveUpgrades.CURRENT, "setup": setup.to_dict(), "state": state.to_dict(), "commands": log_list}
+	if not content.mods.is_empty():
+		var mod_list: Array[Dictionary] = []
+		for mod: ModList.Mod in content.mods:
+			mod_list.append(mod.to_dict())
+		save["mods"] = mod_list
+	return save
 
 
 ## Why [param data] cannot be continued before even reading it ("" when it may be): a save from a newer version
-## of the game, or no save at all.
-static func save_problem(data: Dictionary) -> String:
+## of the game, no save at all, or one made with a mod [param game_content] was not loaded with.
+static func save_problem(data: Dictionary, game_content: ContentDB = null) -> String:
 	if SaveUpgrades.version_of(data) > SaveUpgrades.CURRENT:
-		return "This save was made by a newer version of the game."
+		return Lang.t("This save was made by a newer version of the game.")
 	if not SaveUpgrades.can_upgrade(data):
-		return "This is not a save of this game."
+		return Lang.t("This is not a save of this game.")
+	var missing: PackedStringArray = missing_mods(data, game_content)
+	if not missing.is_empty():
+		return Lang.t("This save needs mods that are not installed: %s.") % ", ".join(missing)
 	return ""
+
+
+## The mods [param data] (a save) was made with that [param game_content] was not loaded with.
+static func missing_mods(data: Dictionary, game_content: ContentDB) -> PackedStringArray:
+	var missing: PackedStringArray = PackedStringArray()
+	if game_content == null:
+		return missing
+	for entry: Dictionary in DictRead.get_dict_array(data, "mods"):
+		var id: String = DictRead.get_string(entry, "id")
+		var found: bool = false
+		for mod: ModList.Mod in game_content.mods:
+			found = found or mod.id == id
+		if not found:
+			missing.append(id)
+	return missing
 
 
 ## Continues a saved game, bringing a save from an older version up to date first ([SaveUpgrades]). Returns
 ## null when the save is damaged, from a newer version ([method save_problem]) or no save at all.
 static func from_save_dict(game_content: ContentDB, saved: Dictionary) -> GameCore:
-	if not save_problem(saved).is_empty():
+	if not save_problem(saved, game_content).is_empty():
 		return null
 	var data: Dictionary = SaveUpgrades.upgrade(saved)
 	var game_state: GameState = GameState.from_dict(DictRead.get_dict(data, "state"))

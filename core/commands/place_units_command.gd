@@ -27,21 +27,21 @@ func type_name() -> String:
 
 func validate(_content: ContentDB, state: GameState) -> CommandResult:
 	if unit_ids.is_empty() or unit_ids.size() != spots.size():
-		return CommandResult.refused("No units chosen.")
+		return CommandResult.refused(Lang.t("No units chosen."))
 	var holders: Dictionary[int, ArmyState] = _holders(state)
 	var seen: Dictionary[int, bool] = {}
 	for index: int in unit_ids.size():
 		var unit_id: int = unit_ids[index]
 		var place: Vector2i = spots[index]
 		if not holders.has(unit_id):
-			return CommandResult.refused("That unit is not yours.")
+			return CommandResult.refused(Lang.t("That unit is not yours."))
 		if seen.has(unit_id):
-			return CommandResult.refused("A unit can stand in one place only.")
+			return CommandResult.refused(Lang.t("A unit can stand in one place only."))
 		seen[unit_id] = true
 		if place != UnitState.NO_SPOT and (place.x < 0 or place.x > MAX_SPOT or absi(place.y) > MAX_SPOT):
-			return CommandResult.refused("That place is off the field.")
+			return CommandResult.refused(Lang.t("That place is off the field."))
 		if SetFormationCommand.under_attack(state, holders[unit_id]):
-			return CommandResult.refused("An attack on this army is ordered: too late to change its line.")
+			return CommandResult.refused(Lang.t("An attack on this army is ordered: too late to change its line."))
 	return CommandResult.accepted()
 
 

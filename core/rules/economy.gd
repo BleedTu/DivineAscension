@@ -64,5 +64,10 @@ static func describe(amounts: Dictionary[String, int]) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for resource_id: String in amounts:
 		if amounts[resource_id] != 0:
-			parts.append("%d %s" % [amounts[resource_id], resource_id])
-	return ", ".join(parts) if not parts.is_empty() else "free"
+			parts.append(Lang.t("%d %s") % [amounts[resource_id], resource_name(resource_id)])
+	return ", ".join(parts) if not parts.is_empty() else Lang.t("free")
+
+
+## The name of a resource in the player's language ("gold", "soul shards").
+static func resource_name(resource_id: String) -> String:
+	return Lang.t(resource_id.replace("_", " "))

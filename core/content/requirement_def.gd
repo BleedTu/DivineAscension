@@ -65,16 +65,16 @@ func describe(content: ContentDB) -> String:
 		HOLD:
 			var site: SiteDef = content.get_site(target)
 			var site_name: String = site.name if site != null else target
-			return "hold the %s" % site_name if amount == 1 else "hold %d of the %s sites" % [amount, site_name]
+			return Lang.t("hold the %s") % site_name if amount == 1 else Lang.t("hold %d of the %s sites") % [amount, site_name]
 		RESOURCE:
-			return "have %d %s" % [amount, target]
+			return Lang.t("have %d %s") % [amount, target]
 		UNIT:
 			var unit: UnitDef = content.get_unit(target)
-			return "have %d %s" % [amount, unit.name if unit != null else target]
+			return Lang.t("have %d %s") % [amount, unit.name if unit != null else target]
 		SECRET:
 			var secret: SecretDef = content.get_secret(target)
-			return "know %s" % (secret.name if secret != null else target)
+			return Lang.t("know %s") % (secret.name if secret != null else target)
 		WORLD:
 			var world: WorldDef = content.get_world(target)
-			return "have an army in %s" % (world.name if world != null else target)
+			return Lang.t("have an army in %s") % (world.name if world != null else target)
 	return target

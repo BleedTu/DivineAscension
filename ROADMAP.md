@@ -30,6 +30,7 @@ Last updated 2026-12-18. This is the plan from here to the full game. The creati
   - **Recruits:** levies and mercenaries.
   - **Battles:** battles at the end of the month; weapons, damage types and lasting effects; battle spells; commanders, leadership, command rank and morale per army.
   - **Before a battle:** battle line and attack preview; fixed fields with zones; placing units by hand; battle orders (Auto, Advance, Hit and run, Hold) and focus.
+- **Foundations:** saves with versions and upgrade steps (4c); mods (data, pictures, translations) and every text through translation (4e).
 
 ## Milestones
 
@@ -77,7 +78,7 @@ One system for every lasting property, good or bad:
 - **A month benchmark** (`--benchmark-month`, like the drawing benchmarks): fills the worlds with many factions, armies and NPCs and measures how long the end of a month takes. Today a month takes about 50 ms; this tool shows when a later step breaks the budget.
 - **Each battle gets its own random-number stream**, seeded from the game seed, the month and the tile, instead of one shared stream. Results stay the same, now and later, however battles are run. This is what allows battles in parallel (see "Performance and simulation").
 
-### 4c. Saves that survive updates
+### 4c. Saves that survive updates (done)
 - **A version in every save** and upgrade steps from each older version to the next, tested with saved games from earlier versions.
 - **Content ids are fixed** once released; renaming one needs an upgrade step.
 
@@ -88,7 +89,7 @@ One system for every lasting property, good or bad:
 - **The same framework drives NPC factions and gods** later (step 15).
 - **First uses:** battle orders and focus, items, and the third faction.
 
-### 4e. Mods and translation keys
+### 4e. Mods and translation keys (done; Workshop and a language menu come with the release)
 - **Mods:** the game's content becomes the first "mod". Other mods add or change factions, units, items, traits, events and worlds, in a load order, with a report of conflicts. Steam Workshop comes with the release step.
 - **Translation keys:** every word on screen goes through a key, with English in one text file. Translations later are new text files.
 - Both are cheap now and very costly once the game is big.
