@@ -32,7 +32,7 @@ Last updated 2026-12-19. This is the plan from here to the full game. The creati
   - **Recruits:** levies and mercenaries.
   - **Battles:** battles at the end of the month; weapons, damage types and lasting effects; battle spells; commanders, leadership, command rank and morale per army.
   - **Before a battle:** battle line and attack preview; fixed fields with zones; placing units by hand; battle orders (Auto, Advance, Hit and run, Hold) and focus.
-- **Foundations:** saves with versions and upgrade steps (4c); mods (data, pictures, translations) and every text through translation (4e).
+- **Foundations:** saves with versions and upgrade steps (4c); mods (data, pictures, translations) and every text through translation (4e); traits for units, items and armies (1).
 
 ## Milestones
 
@@ -48,7 +48,9 @@ The exact contents of each milestone are the creative lead's call; the steps bel
 
 These need no further design from the creative lead, and every later step is built on them. Order: 4c and 4e first (small, and cheaper the earlier they come), then 1 to 4 with 4b; the AI framework (4d) starts with traits and grows with every step after.
 
-### 1. Traits and effects
+### 1. ✅ Traits and effects
+**Done:** traits from data/traits.json on units (by nature), on items (for the wearer) and on armies or single units (for some months or for good, from a bestowal ritual); a starting set of 17; flying, swimming, ethereal, fearless, regeneration, unhealable, terrain striding; shown in battle, the replay and the stats window (icons); counted by the AI. **Left for the steps that bring them:** traits of sites, regions, factions (4) and worlds; from wounds (2), pills (7) and events (14); floating; adding a ritual or a slot.
+
 One system for every lasting property, good or bad:
 - **What carries traits:** units, armies, sites, regions, factions and worlds.
 - **What a trait can do:**
