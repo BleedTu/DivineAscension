@@ -78,7 +78,7 @@ One system for every lasting property, good or bad:
 
 ### 4. Faction rulebooks
 - **A faction's own rules are traits and settings in data:** no population (undead), population as food (insects), sacrifices, no diplomacy, its own resource, its own ways to win.
-- **Test the system with a third faction.** One that plays very differently (for example an undead faction) shows the system works before the other 20 arrive.
+- **Test the system with a third faction.** One that plays very differently shows the system works before the other 20 arrive. **Chosen: the Senator**, a subject of the Empire, with its own rank, taxes and slaves; it brings the Empire (18), relations (17) and unit experience forward. Its design and build order are in [FACTIONS.md](FACTIONS.md).
 
 ### 4b. ✅ Measuring a month, and a random stream per battle
 **Done:** `tools/month_benchmark.gd` and a stream per battle. **First numbers** (this machine): an ordinary 2-player game ends a month in about 22 ms (66 ms at worst), its AI turns take 61 ms. A crowded one (8 players, 368 armies, 3,355 units) takes 340–660 ms a month end, nearly all of it battles (about 100 ms each), and 3.5 s of AI turns: the first targets for "Performance and simulation".
@@ -150,6 +150,7 @@ Seasons change the land: in winter snow everywhere except dry lands, affecting m
 - **Faction rulebooks** change all of this: undead, insects, races that accept only their own kind.
 
 ### 12. Laws and civics
+The Empire's Senate passes laws too (tax relief, sanctions, mandatory soldiers, war, great works): see [FACTIONS.md](FACTIONS.md).
 Lasting choices per class that change their stats, with costs and trade-offs.
 
 ## Then: trade and making (after the crafting and alchemy design)
@@ -183,6 +184,7 @@ Lasting choices per class that change their stats, with costs and trade-offs.
 - **Some factions cannot or will not** use diplomacy.
 
 ### 18. NPC lords and the Empire
+The Empire's design is in [FACTIONS.md](FACTIONS.md); its first parts are built with the Senator (step 4).
 - **With NPC lords:** become a subject, or swear allegiance.
 - **With the Empire:** become a tributary. The senate gives political power and rank, and in the end the chance to control the Empire's armies or replace the mad Kaiser.
 - **The Empire's decrees** bind every civilized faction it has met.

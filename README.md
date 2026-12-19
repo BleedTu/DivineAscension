@@ -2,7 +2,7 @@
 
 A 2D turn-based fantasy strategy game. The Creator God has vanished, and every faction races to ascend and become the new god. The genre reference is Conquest of Elysium 5 (mechanics only; all names, beings and art are our own).
 
-- Roadmap: [ROADMAP.md](ROADMAP.md) (the plan to the full game). Earlier research: [Core systems research & engine feasibility](https://claude.ai/artifact/GFYwNhh9mgfCx5Q4LEPJUc)
+- Roadmap: [ROADMAP.md](ROADMAP.md) (the plan to the full game). Factions: [FACTIONS.md](FACTIONS.md) (every faction's design, its own rules and ways to win, and what of it is built). Earlier research: [Core systems research & engine feasibility](https://claude.ai/artifact/GFYwNhh9mgfCx5Q4LEPJUc)
 - Engine: Godot 4.7 (Compatibility renderer), typed GDScript
 - Current phase: **Phase 5 · Polish and release** (gate: release build). Phase 0 (save, load, replay), Phase 1 (core loop, battlefields), Phase 2 (many worlds), Phase 3 (rivals, first playable) and Phase 4 (items, random events, the Chaos level) are done. Phase 5 began by reworking how the game is won (see "How the game is won"). The factions, beings, worlds, items, events, secrets and faction ways to win themselves are the creative lead's to write (see "Adding content").
 
