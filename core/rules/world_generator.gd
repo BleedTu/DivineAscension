@@ -161,17 +161,24 @@ static func _pick_starts(map: WorldMap, land: Array[Vector2i], preferred_terrain
 
 ## Places each site rule's sites on random land tiles of its terrain (and region, on regions worlds), keeping
 ## [member WorldDef.site_spacing] tiles between any two sites and from every start. Places fewer when the map
-## runs out of room.
+## runs out of room. A rule with a ring ([member WorldDef.SiteRule.ring]) needs all 9 tiles of its block on
+## land, and keeps the spacing from the whole block.
 static func _place_sites(map: WorldMap, land: Array[Vector2i], def: WorldDef, starts: Array[Vector2i],
 		regions: Dictionary[Vector2i, String], rng: GameRng) -> Array[Placement]:
 	var placements: Array[Placement] = []
 	var taken: Array[Vector2i] = starts.duplicate()
+	var on_land: Dictionary[Vector2i, bool] = {}
+	for cell: Vector2i in land:
+		on_land[cell] = true
 	for rule: WorldDef.SiteRule in def.site_rules:
+		var reach: int = 1 if not rule.ring.is_empty() else 0
 		for _n: int in rule.count:
 			var candidates: Array[Vector2i] = []
 			for cell: Vector2i in land:
-				if (rule.terrain.is_empty() or rule.terrain.has(map.terrain_at(cell))) and _far_from(cell, taken, def.site_spacing) \
-						and (rule.regions.is_empty() or rule.regions.has(regions[cell] if regions.has(cell) else "")):
+				if (rule.terrain.is_empty() or rule.terrain.has(map.terrain_at(cell))) \
+						and _far_from(cell, taken, def.site_spacing + reach) \
+						and (rule.regions.is_empty() or rule.regions.has(regions[cell] if regions.has(cell) else "")) \
+						and (reach == 0 or _block_on_land(cell, on_land)):
 					candidates.append(cell)
 			if candidates.is_empty():
 				break
@@ -180,7 +187,31 @@ static func _place_sites(map: WorldMap, land: Array[Vector2i], def: WorldDef, st
 			placement.cell = candidates[rng.range_int(0, candidates.size() - 1)]
 			placements.append(placement)
 			taken.append(placement.cell)
+			if reach > 0:
+				for around: Vector2i in _ring(placement.cell):
+					var part: Placement = Placement.new()
+					part.site = rule.ring
+					part.cell = around
+					placements.append(part)
+					taken.append(around)
 	return placements
+
+
+## The 8 tiles around [param center], row by row.
+static func _ring(center: Vector2i) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for dy: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			if dx != 0 or dy != 0:
+				cells.append(center + Vector2i(dx, dy))
+	return cells
+
+
+static func _block_on_land(center: Vector2i, on_land: Dictionary[Vector2i, bool]) -> bool:
+	for cell: Vector2i in _ring(center):
+		if not on_land.has(cell):
+			return false
+	return true
 
 
 ## Picks a land tile for a gate end on [param result]'s world: away from other sites by the world's

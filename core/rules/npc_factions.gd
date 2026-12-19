@@ -90,8 +90,11 @@ static func _refill(content: ContentDB, state: GameState, player: PlayerState, f
 		# Troops follow a commander: none are bought while the post has no commander to lead them.
 		if not unit_def.commander and (army == null or army.leaderless()):
 			continue
+		var price: Dictionary[String, int] = faction.price_of(unit_def)
+		# A unit with no price (the Kaiser) cannot be bought: once lost, it is gone.
+		if price.is_empty():
+			continue
 		for _i: int in missing:
-			var price: Dictionary[String, int] = faction.price_of(unit_def)
 			if not Economy.can_afford(player, price):
 				return
 			Economy.pay(player, price)

@@ -23,11 +23,15 @@ func test_sites_follow_each_worlds_rules() -> void:
 			var world: WorldDef = core.content.get_world(map.def_id)
 			var counts: Dictionary[String, int] = {}
 			var cells: Array[Vector2i] = []
+			var blocks: Array[Vector2i] = []
 			for site_id: int in core.state.site_ids_sorted():
 				var site: SiteState = core.state.sites[site_id]
 				if site.pos.world != world_index:
 					continue
 				cells.append(site.pos.cell)
+				for rule: WorldDef.SiteRule in world.site_rules:
+					if rule.site == site.def_id and not rule.ring.is_empty():
+						blocks.append(site.pos.cell)
 				if site.link != null or (site.owner >= 0 and not core.state.players[site.owner].npc):
 					continue
 				counts[site.def_id] = (counts[site.def_id] if counts.has(site.def_id) else 0) + 1
@@ -39,7 +43,19 @@ func test_sites_follow_each_worlds_rules() -> void:
 			for i: int in cells.size():
 				for j: int in range(i + 1, cells.size()):
 					var gap: Vector2i = (cells[i] - cells[j]).abs()
+					if _same_block(cells[i], cells[j], blocks):
+						continue
 					assert_gt(maxi(gap.x, gap.y), world.site_spacing, "seed %d %s: sites %s and %s too close" % [game_seed, world.id, cells[i], cells[j]])
+
+
+## Both tiles in one 3 x 3 block of a ring rule (the Capitolum), whose sites stand side by side.
+func _same_block(a: Vector2i, b: Vector2i, blocks: Array[Vector2i]) -> bool:
+	for center: Vector2i in blocks:
+		var gap_a: Vector2i = (a - center).abs()
+		var gap_b: Vector2i = (b - center).abs()
+		if maxi(gap_a.x, gap_a.y) <= 1 and maxi(gap_b.x, gap_b.y) <= 1:
+			return true
+	return false
 
 
 func test_guarded_sites_start_with_their_guards() -> void:

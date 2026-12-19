@@ -47,6 +47,7 @@
 		{ "id": "levy", "name": "Levy", "symbol": "y", "rank": "front",
 		  "hp": 6, "attack": 7, "defense": 6, "strength": 1, "armor": 0, "morale": 5, "magic_resistance": 4, "move": 3,
 		  "weapons": ["pitchfork"], "tags": ["human", "levy"] },
+		{ "id": "kaiser", "name": "The Kaiser (placeholder)", "commander": true, "leadership": 120, "command_rank": 6, "symbol": "E", "rank": "back", "hp": 22, "attack": 12, "defense": 12, "strength": 2, "armor": 5, "morale": 16, "magic_resistance": 8, "move": 2, "weapons": ["arming_sword"], "description": "Placeholder: the mad Kaiser, ruler of the Empire, who never leaves his palace in the Capitolum. He cannot be replaced.", "tags": ["human"] },
 		{ "id": "captain", "name": "Captain", "commander": true, "leadership": 60, "command_rank": 4, "symbol": "C", "rank": "front",
 		  "hp": 16, "attack": 12, "defense": 13, "strength": 3, "armor": 4, "morale": 13, "magic_resistance": 5, "move": 3,
 		  "weapons": ["arming_sword"], "tags": ["human", "mercenary"] },

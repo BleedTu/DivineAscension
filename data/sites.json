@@ -4,6 +4,8 @@
 		{ "id": "citadel", "name": "Citadel", "symbol": "C", "color": "#d8d2c4", "glow": "#ffb45ccc", "recruit": true, "recruit_slots": 3, "battle_layout": "citadel_walls",
 		  "garrison": { "militia": 12, "guard_archer": 6, "brute": 1 },
 		  "income": { "gold": 12, "iron": 2 } },
+		{ "id": "capitolum_palace", "name": "Imperial Palace (placeholder)", "symbol": "P", "color": "#e0b040", "glow": "#ffd66ccc", "battle_layout": "great_walls", "faction": "empire", "post": { "kaiser": 1, "captain": 1, "imperial_legionarius": 24, "guard_archer": 12 }, "forbidden": true, "income": { "gold": 30, "iron": 4 } },
+		{ "id": "capitolum_district", "name": "Capitolum District (placeholder)", "symbol": "D", "color": "#c86a50", "glow": "#ff9a6caa", "battle_layout": "great_walls", "faction": "empire", "post": { "captain": 1, "imperial_legionarius": 10, "guard_archer": 4 }, "escort": 10, "income": { "gold": 5 } },
 		{ "id": "imperial_fortress", "name": "Imperial Fortress (placeholder)", "symbol": "F", "color": "#c0464e", "glow": "#ff7a5ccc", "battle_layout": "citadel_walls",
 		  "faction": "empire", "post": { "captain": 1, "imperial_legionarius": 20, "guard_archer": 10 }, "forbidden": true,
 		  "income": { "gold": 20, "iron": 4 } },

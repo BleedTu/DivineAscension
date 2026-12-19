@@ -557,7 +557,7 @@ static func _step_toward_enemy(fighter: Fighter, field: Battlefield, dist: Packe
 				var obstacle: Battlefield.Obstacle = field.obstacle_at(cell)
 				if obstacle == null:
 					continue
-				if Battlefield.can_break(obstacle, fighter.side):
+				if Battlefield.can_break(obstacle, fighter.side) and obstacle.def.breaks_with(fighter.def.melee_weapon()):
 					breakable = obstacle if breakable == null else breakable
 				else:
 					blocked = true

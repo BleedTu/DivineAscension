@@ -19,7 +19,7 @@ func test_the_empire_joins_a_game_on_the_mortal_realm_with_its_posts_manned() ->
 	assert_eq(core.state.contestants(), 2)
 	assert_false(core.content.faction_order.has("empire"), "nobody can choose to play it")
 	var held: Array[SiteState] = core.state.sites_of(empire.id)
-	assert_eq(held.size(), 6, "a fortress, two castles and three camps (placeholder counts)")
+	assert_eq(held.size(), 15, "the Capitolum's 9 tiles, a fortress, two castles and three camps (placeholder counts)")
 	for site: SiteState in held:
 		var post: Dictionary[String, int] = core.content.get_site(site.def_id).post
 		var army: ArmyState = core.state.armies_at(site.pos)[0]
@@ -89,6 +89,54 @@ func test_friends_may_enter_only_with_a_small_escort_and_never_a_forbidden_place
 	assert_eq(castle.owner, 1, "and takes nothing")
 	Relations.set_level(core.content, core.state, 0, 1, Relations.HOSTILE)
 	assert_true(MovementRules.closed_for(core.content, core.state, big).is_empty(), "an enemy fights its way in instead")
+
+
+func test_the_capitolum_is_a_palace_with_eight_districts_around_it() -> void:
+	for game_seed: int in [1, 5, 9]:
+		var core: GameCore = TestFixtures.new_core(game_seed)
+		var empire: PlayerState = _empire(core)
+		var palace: SiteState = null
+		var districts: Array[Vector2i] = []
+		for site: SiteState in core.state.sites_of(empire.id):
+			if site.def_id == "capitolum_palace":
+				palace = site
+			elif site.def_id == "capitolum_district":
+				districts.append(site.pos.cell)
+		assert_not_null(palace, "seed %d: one palace" % game_seed)
+		assert_eq(districts.size(), 8, "seed %d" % game_seed)
+		for cell: Vector2i in districts:
+			var gap: Vector2i = (cell - palace.pos.cell).abs()
+			assert_eq(maxi(gap.x, gap.y), 1, "seed %d: every district touches the palace" % game_seed)
+		var guard: ArmyState = core.state.armies_at(palace.pos)[0]
+		assert_eq(guard.commander().def_id, "kaiser", "the Kaiser leads the palace guard")
+
+
+func test_the_kaiser_is_never_replaced() -> void:
+	var core: GameCore = TestFixtures.new_core(5)
+	var empire: PlayerState = _empire(core)
+	var palace: SiteState = null
+	for site: SiteState in core.state.sites_of(empire.id):
+		if site.def_id == "capitolum_palace":
+			palace = site
+	var guard: ArmyState = core.state.armies_at(palace.pos)[0]
+	var kaiser: UnitState = guard.commander()
+	guard.units.erase(kaiser)
+	guard.leader_id = guard.units[0].id
+	empire.resources["gold"] = 5000
+	NpcFactions.month_passed(core.content, core.state)
+	for unit: UnitState in guard.units:
+		assert_ne(unit.def_id, "kaiser", "he cannot be bought again")
+
+
+func test_great_walls_break_only_to_siege() -> void:
+	var wall: BattleObjectDef = TestFixtures.content().get_battle_object("great_wall")
+	var gate: BattleObjectDef = TestFixtures.content().get_battle_object("great_gate")
+	var sword: WeaponDef = TestFixtures.content().weapons["arming_sword"]
+	var ram: WeaponDef = TestFixtures.content().weapons["battering_ram"]
+	assert_false(wall.breaks_with(sword))
+	assert_true(wall.breaks_with(ram))
+	assert_true(gate.breaks_with(sword), "the gate breaks to anything, slowly")
+	assert_true(TestFixtures.content().get_battle_object("stone_wall").breaks_with(sword))
 
 
 func test_an_npc_faction_cannot_be_chosen() -> void:
