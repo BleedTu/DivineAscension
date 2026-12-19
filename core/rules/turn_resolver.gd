@@ -1,7 +1,7 @@
 class_name TurnResolver
 extends RefCounted
-## The turn order: players act one after another (eliminated players are skipped); after the last one, the
-## month is resolved for every world.
+## The turn order: players act one after another (eliminated players and NPC factions are skipped); after the
+## last one, the month is resolved for every world.
 ##
 ## Responsible for: passing the turn on and running the end-of-month steps in a fixed order: the battles
 ## ordered this month ([method ConquestRules.resolve_attacks]), income, healing,
@@ -21,7 +21,7 @@ static func end_player_turn(content: ContentDB, state: GameState) -> Array[GameE
 		if state.current_player >= state.players.size():
 			state.current_player = 0
 			events.append_array(resolve_month(content, state))
-		if not state.current().eliminated or state.is_over():
+		if not (state.current().eliminated or state.current().npc) or state.is_over():
 			break
 	events.append(GameEvent.make(GameEvent.PLAYER_TURN_STARTED, {"player": state.current().id}))
 	return events
@@ -35,6 +35,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	clock = _lap("battles", clock)
 	events.append_array(Economy.collect_income(content, state))
 	Economy.heal_units(content, state)
+	events.append_array(NpcFactions.month_passed(content, state))
 	clock = _lap("income and healing", clock)
 	events.append_array(WorldRules.burn(content, state))
 	events.append_array(Independents.grow_lairs(content, state))

@@ -31,7 +31,7 @@ static func new_core(game_seed: int) -> GameCore:
 ## turn. Choices come from [param chooser], not the game's own generator, so they are repeatable too.
 static func play_random_months(core: GameCore, months: int, chooser: GameRng) -> void:
 	for _month: int in months:
-		for _seat: int in core.state.players.size():
+		for _seat: int in core.state.contestants():
 			var player_id: int = core.state.current().id
 			for army: ArmyState in core.state.armies_of(player_id):
 				var reach: Pathfinder.Reach = core.reach_of(army.id)
@@ -58,8 +58,8 @@ static func move_and_fight(core: GameCore, army: ArmyState, pos: WorldPos) -> Co
 
 
 ## A game on a hand-made map with no armies or sites, for setting up exact situations with
-## [method add_army] and [method add_site]. Player 0 plays the first faction, player 1 the second. Random
-## events are off, so months only do what the test sets up.
+## [method add_army] and [method add_site]. Player 0 plays the first faction, player 1 the second; NPC
+## factions (the Empire) are left out. Random events are off, so months only do what the test sets up.
 static func arena(rows: PackedStringArray, game_seed: int = 1) -> GameCore:
 	return arena_worlds([rows], game_seed)
 
@@ -78,6 +78,8 @@ static func arena_worlds(rows_by_world: Array[PackedStringArray], game_seed: int
 		core.state.armies.clear()
 		core.state.sites.clear()
 		core.state.random_events = false
+		while not core.state.players.is_empty() and core.state.players.back().npc:
+			core.state.players.pop_back()
 		# A saved state needs a world: keep a one-square stand-in, replaced below.
 		core.state.worlds.clear()
 		core.state.worlds.append(map_from_rows(PackedStringArray(["p"])))

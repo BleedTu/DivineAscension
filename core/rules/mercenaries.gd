@@ -13,7 +13,7 @@ static func roll_offers(content: ContentDB, state: GameState) -> Array[GameEvent
 	var events: Array[GameEvent] = []
 	for player: PlayerState in state.players:
 		player.offers.clear()
-		if player.eliminated:
+		if player.eliminated or player.npc:
 			continue
 		var rng: GameRng = state.rng.derived([state.turn, player.id, "mercenaries"])
 		for offer: MercenaryDef in content.mercenaries_for(player.faction_id):

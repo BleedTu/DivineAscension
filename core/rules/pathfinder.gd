@@ -17,6 +17,8 @@ class Graph:
 	## Action points a step by terrain id (-1: cannot enter) for the army moving, when its traits change them
 	## ([method Traits.move_costs]); empty: every terrain costs its move_cost.
 	var costs: Dictionary[String, int] = {}
+	## Nodes the army moving may not enter at all (a friend's site closed to it, [method MovementRules.closed_for]).
+	var closed: Dictionary[Vector3i, bool] = {}
 
 	## A graph of one map (world 0) with no gates, for tools and tests.
 	static func single(db: ContentDB, map: WorldMap) -> Graph:
@@ -120,7 +122,7 @@ static func reachable(graph: Graph, start: Vector3i, budget: int, blocked: Dicti
 				continue
 			for direction: Vector2i in directions:
 				var next: Vector3i = here + Vector3i(direction.x, direction.y, 0)
-				if blocked.has(next):
+				if blocked.has(next) or graph.closed.has(next):
 					continue
 				var step: int = graph.step_cost(graph.terrain_at(next))
 				if step < 0:
@@ -128,7 +130,7 @@ static func reachable(graph: Graph, start: Vector3i, budget: int, blocked: Dicti
 				_relax(reach, buckets, here, next, cost + step, budget)
 			if graph.gates.has(here):
 				var far_end: Vector3i = graph.gates[here]
-				if not blocked.has(far_end) and graph.in_bounds(far_end):
+				if not blocked.has(far_end) and not graph.closed.has(far_end) and graph.in_bounds(far_end):
 					_relax(reach, buckets, here, far_end, cost + graph.gate_cost, budget)
 		cost += 1
 	_find_attacks(graph, reach, directions, budget, blocked)

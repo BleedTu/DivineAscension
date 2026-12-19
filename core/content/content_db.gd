@@ -55,6 +55,8 @@ var spells: Dictionary[String, SpellDef] = {}
 var spell_order: PackedStringArray = PackedStringArray()
 var factions: Dictionary[String, FactionDef] = {}
 var faction_order: PackedStringArray = PackedStringArray()
+## NPC factions ([member FactionDef.npc]), in file order; not in [member faction_order], which players choose from.
+var npc_faction_order: PackedStringArray = PackedStringArray()
 var sites: Dictionary[String, SiteDef] = {}
 var groups: Dictionary[String, GroupDef] = {}
 var battle_objects: Dictionary[String, BattleObjectDef] = {}
@@ -259,7 +261,10 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 	for entry: Dictionary in db._read_list(dir, "factions.json", "factions"):
 		var def: FactionDef = FactionDef.from_dict(entry, db.errors)
 		db._add(db.factions, def.id, def, "faction")
-		db.faction_order.append(def.id)
+		if def.npc:
+			db.npc_faction_order.append(def.id)
+		else:
+			db.faction_order.append(def.id)
 	for entry: Dictionary in db._read_list(dir, "sites.json", "sites"):
 		var def: SiteDef = SiteDef.from_dict(entry, db.errors)
 		db._add(db.sites, def.id, def, "site")

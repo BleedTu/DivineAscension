@@ -130,7 +130,7 @@ Names, numbers and units marked *(placeholder)* are the engine side's stand-ins 
 
 NPC factions play by the same rules as players: they own real resources and spend only what they have. What players give them really reaches them.
 
-### The Empire 📝
+### The Empire 🔶
 1. **Identity:** a vast realm loosely based on Rome, ruled by the Kaiser, who went mad with lust for power once the world learned the Creator god had vanished.
 2. **Where:** the Mortal Realm only, with troops everywhere: military camps and castles across the map.
 3. **The Capitolum:** its capital, a **3 × 3 area of tiles**.
@@ -142,7 +142,20 @@ NPC factions play by the same rules as players: they own real resources and spen
    - It avoids antagonizing the Shattered Kingdoms: united, they would be stronger than the Empire.
    - Allied with its senators until one becomes a rebel.
 7. **Religion:** Roman-style gods in another dimension, in contact through its priests.
-8. **Status:** designed in outline.
+8. **Status:** 🔶 partly built.
+   - **Built:**
+     - an NPC faction with a seat of its own: no turns, not counted for winning;
+     - a real treasury (600 gold, 60 iron at the start, income from its sites);
+     - on the Mortal Realm, one Imperial Fortress (forbidden), two Imperial Castles and three Imperial Camps, each manned by a post of a captain, legionaries and archers;
+     - it refills every post it still holds each month, as far as it can pay;
+     - neutral toward everyone at the start;
+     - entry rules: a friend or ally may enter a castle or camp with at most 10 units, the fortress never; an enemy fights its way in.
+     - *(Counts, posts, prices and numbers are placeholders.)*
+   - **Left:**
+     - the 3 × 3 Capitolum with its palace, districts and great walls (next);
+     - its armies moving: taking lost sites back, the Kaiser's decrees;
+     - spending its treasury on more than refills;
+     - "troops everywhere" on a bigger map.
 
 ### NPC senators and the coalitions 📝
 - **4–6 NPC senators** at the start, roughly equal in standing, with villas and armies across the Empire, most near the Capitolum.
@@ -171,7 +184,7 @@ Each step is one or a few branches, playable and tested on its own.
 | --- | --- | --- |
 | 0 ✅ | Unit experience and levels, for every faction | nothing |
 | 1 ✅ | Relations between factions | nothing |
-| 2 | The Empire as an NPC faction: treasury, camps, castles, the 3 × 3 Capitolum (wall-breaking attacks), entry rules | 1 |
+| 2 🔶 | The Empire as an NPC faction: treasury, camps, castles ✅, entry rules ✅; the 3 × 3 Capitolum (wall-breaking attacks) next | 1 |
 | 3 | The Senator: villa start, slaves, training rituals, veteran promotion | 0, 2 |
 | 4 | Rank, favor, taxes, the noble; contributions with cooldowns; buying and borrowing Imperial armies | 3 |
 | 5 | The Kaiser's decrees; the damage ledger: compensation, rebel, termination | 4 |

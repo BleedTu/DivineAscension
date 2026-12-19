@@ -75,6 +75,8 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 			if not def.guard.is_empty():
 				Independents.spawn_group(game_content, initial, def.guard, site.pos)
 	_make_gates(game_content, initial, world_ids, results)
+	NpcFactions.add_seats(game_content, initial, world_ids)
+	NpcFactions.take_posts(game_content, initial)
 	Mercenaries.roll_offers(game_content, initial)
 	Relations.start(game_content, initial)
 	return initial

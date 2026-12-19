@@ -63,13 +63,13 @@ static func check(content: ContentDB, state: GameState, happened: Array[GameEven
 		elif event.type == GameEvent.SITE_CAPTURED:
 			losers[DictRead.get_int(event.data, "from", -1)] = true
 	for player: PlayerState in state.players:
-		if player.eliminated or not losers.has(player.id) or not _beaten(content, state, player.id):
+		if player.eliminated or player.npc or not losers.has(player.id) or not _beaten(content, state, player.id):
 			continue
 		player.eliminated = true
 		player.goal_months.clear()
 		events.append(GameEvent.make(GameEvent.PLAYER_ELIMINATED, {"player": player.id}))
 	var alive: Array[PlayerState] = state.players_alive()
-	if state.players.size() > 1 and alive.size() == 1:
+	if state.contestants() > 1 and alive.size() == 1:
 		events.append(_win(state, alive[0].id, CONQUEST))
 	return events
 
@@ -79,7 +79,7 @@ static func check(content: ContentDB, state: GameState, happened: Array[GameEven
 static func advance_goals(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for player: PlayerState in state.players:
-		if state.is_over() or player.eliminated:
+		if state.is_over() or player.eliminated or player.npc:
 			continue
 		for victory: VictoryDef in content.victories_for(player.faction_id):
 			var held: int = player.goal_months.get(victory.id, 0)

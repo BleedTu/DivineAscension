@@ -32,7 +32,23 @@ static func blocked_for(content: ContentDB, state: GameState, owner: int) -> Dic
 	return blocked
 
 
+## Sites [param army] may not enter: those of a player it may not attack (a friend or an ally) that are
+## forbidden ([member SiteDef.forbidden]) or allow a smaller escort than the army ([member SiteDef.escort]).
+## Sites it may attack are no closed doors: it fights its way in.
+static func closed_for(content: ContentDB, state: GameState, army: ArmyState) -> Dictionary[Vector3i, bool]:
+	var closed: Dictionary[Vector3i, bool] = {}
+	for site_id: int in state.site_ids_sorted():
+		var site: SiteState = state.sites[site_id]
+		if site.owner < 0 or site.owner == army.owner or Relations.can_attack(content, state, army.owner, site.owner):
+			continue
+		var def: SiteDef = content.get_site(site.def_id)
+		if def != null and (def.forbidden or (def.escort > 0 and army.units.size() > def.escort)):
+			closed[Pathfinder.node(site.pos)] = true
+	return closed
+
+
 static func reach_of(content: ContentDB, state: GameState, army: ArmyState) -> Pathfinder.Reach:
 	var graph: Pathfinder.Graph = graph_of(content, state)
 	graph.costs = Traits.move_costs(content, army)
+	graph.closed = closed_for(content, state, army)
 	return Pathfinder.reachable(graph, Pathfinder.node(army.pos), army.ap, blocked_for(content, state, army.owner))

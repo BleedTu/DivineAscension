@@ -80,6 +80,8 @@ func refresh() -> void:
 		var faction: FactionDef = Game.content.get_faction(other.faction_id)
 		var who: Label = Label.new()
 		who.text = "%s (%s)" % [other.name, faction.name if faction != null else other.faction_id]
+		if other.npc:
+			who.text = Lang.t("%s (not a player)") % other.name
 		if other.eliminated:
 			who.text = Lang.t("%s, out of the game") % who.text
 		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -27,7 +27,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 		return events
 	var chance: float = event_chance(content, state)
 	for player: PlayerState in state.players:
-		if player.eliminated or state.is_over():
+		if player.eliminated or player.npc or state.is_over():
 			continue
 		if state.rng.unit_float() * 100.0 >= chance:
 			continue

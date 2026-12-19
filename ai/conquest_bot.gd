@@ -94,7 +94,7 @@ static func play_turn(core: GameCore, player_id: int, attack_players: bool = fal
 static func run_ai_turns(core: GameCore) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	var turns_left: int = core.state.players.size()
-	var rivals: bool = core.state.players.size() > 1
+	var rivals: bool = core.state.contestants() > 1
 	while core.state.current().is_ai and turns_left > 0 and not core.state.is_over():
 		turns_left -= 1
 		events.append_array(play_turn(core, core.state.current().id, rivals))

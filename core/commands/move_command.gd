@@ -42,6 +42,11 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var reach: Pathfinder.Reach = MovementRules.reach_of(content, state, army)
 	var goal: Vector3i = Pathfinder.node(target)
 	if not reach.can_reach(goal) and not reach.can_attack(goal):
+		if MovementRules.closed_for(content, state, army).has(goal):
+			var site_def: SiteDef = content.get_site(state.site_at(target).def_id)
+			if site_def.forbidden:
+				return CommandResult.refused(Lang.t("%s is forbidden to you.") % site_def.name)
+			return CommandResult.refused(Lang.t("Only a small escort may enter %s: at most %d units.") % [site_def.name, site_def.escort])
 		var terrain: TerrainDef = content.get_terrain(map.terrain_at(target.cell))
 		if terrain != null and not terrain.passable:
 			return CommandResult.refused(Lang.t("%s cannot be entered.") % terrain.name)
