@@ -20,12 +20,24 @@ var goal_months: Dictionary[String, int] = {}
 var offers: PackedStringArray = PackedStringArray()
 ## An NPC faction's seat ([NpcFactions]): it takes no turns and does not play to win.
 var npc: bool = false
+## An NPC faction's patrols: army id -> the id of the site it is walking to (-1 for none yet).
+var patrols: Dictionary[int, int] = {}
 
 
 func to_dict() -> Dictionary:
 	return {"id": id, "name": name, "faction": faction_id, "ai": is_ai, "resources": resources.duplicate(),
 		"eliminated": eliminated, "secrets": secrets.duplicate(), "rituals_done": rituals_done.duplicate(),
-		"goal_months": goal_months.duplicate(), "offers": offers.duplicate(), "npc": npc}
+		"goal_months": goal_months.duplicate(), "offers": offers.duplicate(), "npc": npc,
+		"patrols": _patrol_pairs()}
+
+
+func _patrol_pairs() -> Array:
+	var pairs: Array = []
+	var ids: Array[int] = patrols.keys()
+	ids.sort()
+	for army_id: int in ids:
+		pairs.append([army_id, patrols[army_id]])
+	return pairs
 
 
 static func from_dict(data: Dictionary) -> PlayerState:
@@ -35,6 +47,12 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	player.faction_id = DictRead.get_string(data, "faction")
 	player.is_ai = DictRead.get_bool(data, "ai", false)
 	player.npc = DictRead.get_bool(data, "npc", false)
+	for pair: Variant in DictRead.get_array(data, "patrols"):
+		if typeof(pair) != TYPE_ARRAY:
+			continue
+		var both: Array = pair
+		if both.size() == 2:
+			player.patrols[roundi(DictRead.to_float(both[0]))] = roundi(DictRead.to_float(both[1]))
 	player.eliminated = DictRead.get_bool(data, "eliminated", false)
 	player.secrets = DictRead.get_string_array(data, "secrets")
 	player.rituals_done = DictRead.get_string_array(data, "rituals_done")

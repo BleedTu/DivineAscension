@@ -85,4 +85,5 @@ static func apply(content: ContentDB, state: GameState, gains: Array[Dictionary]
 		for unit: UnitState in army.units:
 			if gained.has(unit.id):
 				unit.xp += gained[unit.id]
+		Training.promote(content, state, army)
 		Traits.fit_hp(content, army, before)

@@ -4,10 +4,16 @@ extends RefCounted
 ## join every game with one of their worlds. They play by the players' rules: they own sites and armies, earn
 ## income into a real treasury and pay for every unit they raise. They take no turns and do not play to win.
 ##
-## For now an NPC faction holds its ground: each site that names it ([member SiteDef.faction]) starts with its
-## post ([member SiteDef.post]) manned for free; each month, after income, it refills every post it still holds
-## from its treasury, a commander first if the post has none, then troops in the post's order, as far as it can
-## pay ([method FactionDef.price_of]). Its armies do not move yet.
+## Each site that names it ([member SiteDef.faction]) starts with its post ([member SiteDef.post]) manned for
+## free; each month, after income, it refills every post it still holds from its treasury, a commander first if
+## the post has one, then troops in the post's order, as far as it can pay ([method FactionDef.price_of]). A post
+## without a commander is troops stationed there.
+##
+## Then its patrols ([member FactionDef.patrol_count]): it raises a missing one, whole or not at all, at the first
+## kind of site in [member FactionDef.patrol_from] it holds, and every patrol walks with the movement it has
+## toward one of the faction's sites picked at random, then the next. A patrol attacks what it meets within reach
+## only when it is clearly stronger: the armies of players it is hostile to, bandits and monsters roaming off
+## sites, and its own sites someone took. It never takes other sites, so it walks around them.
 
 
 ## Adds a seat for every NPC faction that has one of [param world_ids] among its worlds, after the players' seats.
@@ -37,7 +43,8 @@ static func seat_of(state: GameState, faction_id: String) -> PlayerState:
 	return null
 
 
-## Gives every site that names an NPC faction in this game to that faction, its post manned for free.
+## Gives every site that names an NPC faction in this game to that faction, its post manned for free, and
+## raises its patrols for free.
 static func take_posts(content: ContentDB, state: GameState) -> void:
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
@@ -52,9 +59,20 @@ static func take_posts(content: ContentDB, state: GameState) -> void:
 		for unit_id: String in def.post:
 			for _i: int in def.post[unit_id]:
 				_enlist(content, state, army, content.get_unit(unit_id))
+	for player: PlayerState in state.players:
+		var faction: FactionDef = content.get_faction(player.faction_id) if player.npc else null
+		while faction != null and player.patrols.size() < faction.patrol_count:
+			var raised: ArmyState = _raise_patrol(content, state, player, faction, true)
+			if raised == null:
+				break
+			player.patrols[raised.id] = -1
 
 
-## The month passes for every NPC faction: it refills the posts it holds. Returns no events yet.
+## How much stronger than what it attacks a patrol must be.
+const PATROL_ODDS: float = 1.5
+
+
+## The month passes for every NPC faction: it refills the posts it holds, then raises and moves its patrols.
 static func month_passed(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for player: PlayerState in state.players:
@@ -67,7 +85,195 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 			var def: SiteDef = content.get_site(site.def_id)
 			if def != null and not def.post.is_empty():
 				_refill(content, state, player, faction, site, def)
+		events.append_array(_patrol(content, state, player, faction))
 	return events
+
+
+## Forgets fallen patrols (and those left without a commander, which stay where they are), raises missing ones
+## and moves them all.
+static func _patrol(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	var ids: Array[int] = player.patrols.keys()
+	for army_id: int in ids:
+		if not state.armies.has(army_id) or state.armies[army_id].owner != player.id or state.armies[army_id].leaderless():
+			player.patrols.erase(army_id)
+	while player.patrols.size() < faction.patrol_count:
+		var raised: ArmyState = _raise_patrol(content, state, player, faction)
+		if raised == null:
+			break
+		player.patrols[raised.id] = -1
+	ids = player.patrols.keys()
+	ids.sort()
+	for army_id: int in ids:
+		events.append_array(_walk(content, state, player, faction, state.armies[army_id]))
+	return events
+
+
+## A new patrol at the first kind of site in [member FactionDef.patrol_from] it holds, paid whole unless
+## [param free]; null when it holds none of them or cannot pay for all of it.
+static func _raise_patrol(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef,
+		free: bool = false) -> ArmyState:
+	var home: SiteState = null
+	for kind: String in faction.patrol_from:
+		for site: SiteState in state.sites_of(player.id):
+			if site.def_id == kind:
+				home = site
+				break
+		if home != null:
+			break
+	if home == null:
+		return null
+	var total: Dictionary[String, int] = {}
+	var order: Array[UnitDef] = []
+	for unit_id: String in faction.patrol_units:
+		var def: UnitDef = content.get_unit(unit_id)
+		if def == null:
+			continue
+		var price: Dictionary[String, int] = faction.price_of(def)
+		if price.is_empty():
+			continue
+		for resource: String in price:
+			total[resource] = (total[resource] if total.has(resource) else 0) + price[resource] * faction.patrol_units[unit_id]
+		if def.commander:
+			order.push_front(def)
+		else:
+			order.append(def)
+	if order.is_empty() or not order[0].commander or not (free or Economy.can_afford(player, total)):
+		return null
+	if not free:
+		Economy.pay(player, total)
+	var army: ArmyState = _new_army(state, player.id, home.pos)
+	for def: UnitDef in order:
+		for _i: int in faction.patrol_units[def.id]:
+			_enlist(content, state, army, def)
+	return army
+
+
+## Moves [param army] for the month: an attack it is sure of within reach, else on toward its goal.
+static func _walk(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, army: ArmyState) -> Array[GameEvent]:
+	if army.attack_target != null or army.ap <= 0:
+		return []
+	var reach: Pathfinder.Reach = MovementRules.reach_of(content, state, army)
+	var prey: Vector3i = _prey(content, state, player, faction, army, reach)
+	if prey != NO_NODE:
+		return MoveCommand.create(player.id, army.id, Pathfinder.pos_of(prey)).apply(content, state)
+	var nodes: Array[Vector3i] = reach.costs.keys()
+	nodes.sort()
+	for node: Vector3i in nodes:
+		var lost: SiteState = state.site_at(Pathfinder.pos_of(node))
+		if reach.can_reach(node) and lost != null and _lost(content, state, player, faction, lost) \
+				and state.armies_at(lost.pos).is_empty():
+			return MoveCommand.create(player.id, army.id, lost.pos).apply(content, state)
+	var goal: SiteState = state.sites[player.patrols[army.id]] if state.sites.has(player.patrols[army.id]) else null
+	if goal == null or goal.owner != player.id or goal.pos.equals(army.pos):
+		goal = _next_goal(state, player, army)
+		player.patrols[army.id] = goal.id if goal != null else -1
+	if goal == null:
+		return []
+	var best: Vector3i = NO_NODE
+	var best_gap: int = _gap(army.pos, goal.pos)
+	var best_cost: int = 0
+	for node: Vector3i in nodes:
+		if not reach.can_reach(node) or node.z != goal.pos.world:
+			continue
+		var pos: WorldPos = Pathfinder.pos_of(node)
+		var site: SiteState = state.site_at(pos)
+		if site != null and site.owner != player.id:
+			continue
+		var crowded: bool = false
+		for other: ArmyState in state.armies_at(pos):
+			crowded = crowded or other.owner != player.id
+		if crowded:
+			continue
+		var gap: int = _gap(pos, goal.pos)
+		if gap < best_gap or (gap == best_gap and best != NO_NODE and reach.cost_to(node) < best_cost):
+			best = node
+			best_gap = gap
+			best_cost = reach.cost_to(node)
+	if best == NO_NODE or best == Pathfinder.node(army.pos):
+		return []
+	return MoveCommand.create(player.id, army.id, Pathfinder.pos_of(best)).apply(content, state)
+
+
+const NO_NODE: Vector3i = Vector3i(-1, -1, -1)
+
+
+## What within reach [param army] is sure to beat and may attack (see the class notes), or [constant NO_NODE].
+static func _prey(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, army: ArmyState,
+		reach: Pathfinder.Reach) -> Vector3i:
+	var own: float = _power(content, [army])
+	var best: Vector3i = NO_NODE
+	var best_cost: int = 0
+	var nodes: Array[Vector3i] = reach.attack_costs.keys()
+	nodes.sort()
+	for node: Vector3i in nodes:
+		if not reach.can_attack(node):
+			continue
+		var pos: WorldPos = Pathfinder.pos_of(node)
+		var site: SiteState = state.site_at(pos)
+		if site != null and not _lost(content, state, player, faction, site):
+			continue
+		var foes: Array[ArmyState] = state.armies_at(pos)
+		var willing: bool = site != null
+		for foe: ArmyState in foes:
+			if foe.owner >= 0 and Relations.LEVELS.find(Relations.level(content, state, player.id, foe.owner)) \
+					> Relations.LEVELS.find(Relations.HOSTILE):
+				willing = false
+				break
+			willing = true
+		if not willing:
+			continue
+		var against: float = _power(content, foes)
+		if own < PATROL_ODDS * against:
+			continue
+		if best == NO_NODE or reach.attack_costs[node] < best_cost:
+			best = node
+			best_cost = reach.attack_costs[node]
+	return best
+
+
+## One of the faction's own sites that someone it may take it back from holds: nobody, the wild, or a player
+## it is hostile to.
+static func _lost(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, site: SiteState) -> bool:
+	var def: SiteDef = content.get_site(site.def_id)
+	if def == null or def.faction != faction.id or site.owner == player.id:
+		return false
+	return site.owner < 0 or Relations.LEVELS.find(Relations.level(content, state, player.id, site.owner)) \
+		<= Relations.LEVELS.find(Relations.HOSTILE)
+
+
+## One of the faction's sites to walk to, at random: not the one it stands on, nor (while others are left) one
+## another patrol is walking to, so they spread over its lands.
+static func _next_goal(state: GameState, player: PlayerState, army: ArmyState) -> SiteState:
+	var choices: Array[SiteState] = []
+	var taken: Array[SiteState] = []
+	for site: SiteState in state.sites_of(player.id):
+		if site.pos.world != army.pos.world or site.pos.equals(army.pos):
+			continue
+		if player.patrols.values().has(site.id):
+			taken.append(site)
+		else:
+			choices.append(site)
+	if choices.is_empty():
+		choices = taken
+	if choices.is_empty():
+		return null
+	return choices[state.rng.range_int(0, choices.size() - 1)]
+
+
+static func _gap(a: WorldPos, b: WorldPos) -> int:
+	return maxi(absi(a.cell.x - b.cell.x), absi(a.cell.y - b.cell.y))
+
+
+## The fighting strength of [param armies]: each unit's power by its share of health.
+static func _power(content: ContentDB, armies: Array[ArmyState]) -> float:
+	var total: float = 0.0
+	for army: ArmyState in armies:
+		for unit: UnitState in army.units:
+			var def: UnitDef = content.get_unit(unit.def_id)
+			if def != null:
+				total += def.power() * float(unit.hp) / float(maxi(def.hp, 1))
+	return total
 
 
 ## Its army at [param site] (or a new one) gets what is missing of the post, as far as [param player] can pay.
@@ -75,7 +281,7 @@ static func _refill(content: ContentDB, state: GameState, player: PlayerState, f
 		def: SiteDef) -> void:
 	var army: ArmyState = null
 	for here: ArmyState in state.armies_at(site.pos):
-		if here.owner == player.id:
+		if here.owner == player.id and not player.patrols.has(here.id):
 			army = here
 			break
 	var counts: Dictionary[String, int] = {}
@@ -87,8 +293,8 @@ static func _refill(content: ContentDB, state: GameState, player: PlayerState, f
 		if unit_def == null:
 			continue
 		var missing: int = def.post[unit_id] - (counts[unit_id] if counts.has(unit_id) else 0)
-		# Troops follow a commander: none are bought while the post has no commander to lead them.
-		if not unit_def.commander and (army == null or army.leaderless()):
+		# Where the post has a commander, troops follow him: none are bought until he is there.
+		if not unit_def.commander and _has_commander(content, def) and (army == null or army.leaderless()):
 			continue
 		var price: Dictionary[String, int] = faction.price_of(unit_def)
 		# A unit with no price (the Kaiser) cannot be bought: once lost, it is gone.
@@ -101,6 +307,14 @@ static func _refill(content: ContentDB, state: GameState, player: PlayerState, f
 			if army == null:
 				army = _new_army(state, player.id, site.pos)
 			_enlist(content, state, army, unit_def)
+
+
+static func _has_commander(content: ContentDB, def: SiteDef) -> bool:
+	for unit_id: String in def.post:
+		var unit_def: UnitDef = content.get_unit(unit_id)
+		if unit_def != null and unit_def.commander:
+			return true
+	return false
 
 
 static func _new_army(state: GameState, owner_id: int, pos: WorldPos) -> ArmyState:

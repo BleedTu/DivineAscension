@@ -188,9 +188,11 @@ static func _place_sites(map: WorldMap, land: Array[Vector2i], def: WorldDef, st
 			placements.append(placement)
 			taken.append(placement.cell)
 			if reach > 0:
-				for around: Vector2i in _ring(placement.cell):
+				var around_cells: Array[Vector2i] = _ring(placement.cell)
+				for index: int in around_cells.size():
+					var around: Vector2i = around_cells[index]
 					var part: Placement = Placement.new()
-					part.site = rule.ring
+					part.site = rule.ring[index % rule.ring.size()]
 					part.cell = around
 					placements.append(part)
 					taken.append(around)

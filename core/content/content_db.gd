@@ -22,6 +22,14 @@ class ExperienceLevel:
 	var percent: int = 0
 	var morale: int = 0
 
+## The number (1 first) of the experience level with id [param level_id]; past the last when there is none.
+func experience_level_index(level_id: String) -> int:
+	for index: int in xp_levels.size():
+		if xp_levels[index].id == level_id:
+			return index + 1
+	return xp_levels.size() + 1
+
+
 ## The command rank of every faction's hero ([member FactionDef.commander]).
 const HERO_COMMAND_RANK: int = 10
 
@@ -752,6 +760,12 @@ func _check_references() -> void:
 	for unit_def: UnitDef in units.values():
 		if not unit_def.secret.is_empty() and not secrets.has(unit_def.secret):
 			errors.append("unit '%s' holds unknown secret '%s'" % [unit_def.id, unit_def.secret])
+		for promoted: String in unit_def.promotes_into:
+			if not units.has(promoted):
+				errors.append("unit '%s' is promoted into unknown unit '%s'" % [unit_def.id, promoted])
+	for ritual_def: RitualDef in rituals.values():
+		if ritual_def.kind == RitualDef.TRAIN and not (units.has(ritual_def.from) and units.has(ritual_def.unit)):
+			errors.append("ritual '%s' trains unknown units" % ritual_def.id)
 	for world: WorldDef in worlds.values():
 		if not world.hidden_until.is_empty() and not secrets.has(world.hidden_until):
 			errors.append("world '%s' is hidden until unknown secret '%s'" % [world.id, world.hidden_until])
@@ -775,6 +789,8 @@ func _check_references() -> void:
 		for unit_id: String in faction.start_units:
 			if not units.has(unit_id):
 				errors.append("faction '%s' names unknown unit '%s'" % [faction.id, unit_id])
+		if not faction.start_site.is_empty() and not sites.has(faction.start_site):
+			errors.append("faction '%s' starts on unknown site '%s'" % [faction.id, faction.start_site])
 	for table: LootTableDef in loot_tables.values():
 		for item_id: String in table.items:
 			if not items.has(item_id):

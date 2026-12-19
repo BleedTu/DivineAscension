@@ -66,7 +66,7 @@ Names, numbers and units marked *(placeholder)* are the engine side's stand-ins 
 8. **Ways to win:** the shared ones.
 9. **AI:** the shared conquest AI.
 
-### The Senator 📝
+### The Senator 🔶
 1. **Identity:** a senator of the Empire: a subject of the mad Kaiser, rising in rank and power inside a realm that is not as united as it looks.
 2. **Start:** in the Mortal Realm, at the senator's **regional villa**, with soldiers, sellswords and slaves. Starts **allied** with the Empire.
 3. **Resources:** gold; later goods (wood, stone, iron) and population, once those systems exist.
@@ -124,7 +124,15 @@ Names, numbers and units marked *(placeholder)* are the engine side's stand-ins 
         - When he attempts it, every faction and NPC learns of it and chooses to stop or support him.
         - No god wants it: the Mortal Realm is the gods' source of power, of slaves, sacrifices and treasure, and the bridge between the worlds. Sealing it dooms the other worlds into chaos and death.
 9. **AI:** simpler than a player's game: pays taxes, attends the Senate, follows decrees, feuds when strong.
-10. **Status:** designed in outline; the creative lead is still working out its mechanics. Build order below.
+10. **Status:** 🔶 playable (step 3); the rest of its rulebook comes in steps 4 to 8.
+    - **Built:**
+      - starts at its **villa** (recruits slaves and sellswords; 18 gold a month) with the senator (your sprite), 6 legionaries, 4 sellswords and 50 slaves, and 150 gold; allied with the Empire;
+      - **training rituals:** Train Legionaries, Slingers or Gladiators: every slave in the army (at least 50) becomes the chosen class, for 20 gold plus 3, 2 or 4 gold a slave; 1 to 5% of them die;
+      - **promotion:** a slave who reaches veteran becomes a legionary, slinger or gladiator at random, free, and stays a veteran;
+      - mercenary offers: a captain (its extra commanders), a band of sellswords, a slave market;
+      - the AI plays it: it trains when it can.
+      - *(Units, prices and numbers are placeholders; no art yet but the senator's.)*
+    - **Left:** taxes, rank and favor (step 4); everything after.
 
 ## NPC factions
 
@@ -154,10 +162,11 @@ NPC factions play by the same rules as players: they own real resources and spen
      - **great walls** at the palace and every district: a Great Wall (220 hp) that only siege weapons break, and a Great Gate (120 hp) that anything breaks, slowly.
      - **the Kaiser** is a unit of his own; he is never bought again once he falls.
      - *(Counts, posts, prices and numbers are placeholders.)*
+     - **stationed troops:** four of the eight districts hold troops without a commander; the other four, the Capitolum Garrisons, have a captain.
+     - **patrols:** four armies (a captain, 12 legionaries, 6 archers) walk between its sites, each to a different one, and attack only what they clearly outmatch: armies of players at war with it, roaming monsters and bandits, and its own lost sites, which they take back. It starts with them; a fallen patrol is replaced at the Capitolum, or the Fortress or a Castle, once its treasury pays for all of it.
    - **Left:**
      - what happens when the Kaiser falls or the palace is taken (usurpation, step 7);
-     - its armies moving: taking lost sites back, the Kaiser's decrees;
-     - spending its treasury on more than refills;
+     - the Kaiser's decrees;
      - "troops everywhere" on a bigger map.
 
 ### NPC senators and the coalitions 📝
@@ -188,7 +197,7 @@ Each step is one or a few branches, playable and tested on its own.
 | 0 ✅ | Unit experience and levels, for every faction | nothing |
 | 1 ✅ | Relations between factions | nothing |
 | 2 ✅ | The Empire as an NPC faction: treasury, camps, castles, the 3 × 3 Capitolum (wall-breaking attacks), entry rules | 1 |
-| 3 | The Senator: villa start, slaves, training rituals, veteran promotion | 0, 2 |
+| 3 ✅ | The Senator: villa start, slaves, training rituals, veteran promotion | 0, 2 |
 | 4 | Rank, favor, taxes, the noble; contributions with cooldowns; buying and borrowing Imperial armies | 3 |
 | 5 | The Kaiser's decrees; the damage ledger: compensation, rebel, termination | 4 |
 | 6 | NPC senators, the two coalitions and their banners, the Senate meeting | 4, the AI framework (4d) |

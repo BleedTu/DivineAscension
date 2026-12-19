@@ -53,8 +53,12 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 			return CommandResult.refused(Lang.t("The army must stand on a %s of yours.") % _site_names(content, ritual.sites))
 	if army.ap < ritual.ap:
 		return CommandResult.refused(Lang.t("The army needs %d movement points to cast that.") % ritual.ap)
-	if not Economy.can_afford(owner, ritual.cost):
-		return CommandResult.refused(Lang.t("Not enough resources (%s).") % Economy.describe(ritual.cost))
+	if ritual.kind == RitualDef.TRAIN and ritual.trainees(army).size() < ritual.at_least:
+		var raw: UnitDef = content.get_unit(ritual.from)
+		return CommandResult.refused(Lang.t("The army needs at least %d %s.") % [ritual.at_least, raw.name if raw != null else ritual.from])
+	var price: Dictionary[String, int] = ritual.cost_with(army)
+	if not Economy.can_afford(owner, price):
+		return CommandResult.refused(Lang.t("Not enough resources (%s).") % Economy.describe(price))
 	for requirement: RequirementDef in ritual.requires:
 		if not VictoryRules.meets(content, state, player, requirement):
 			return CommandResult.refused(Lang.t("The ritual needs you to %s.") % requirement.describe(content))
@@ -84,7 +88,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var army: ArmyState = state.get_army(army_id)
 	var ritual: RitualDef = content.get_ritual(ritual_id)
 	var owner: PlayerState = state.players[player]
-	Economy.pay(owner, ritual.cost)
+	Economy.pay(owner, ritual.cost_with(army))
 	army.ap -= ritual.ap
 	if ritual.once:
 		owner.rituals_done.append(ritual.id)
@@ -127,6 +131,11 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			army.pos = WorldPos.at(world_index, landing(content, state, army, world_index))
 			data["from"] = from.to_dict()
 			data["to"] = army.pos.to_dict()
+		RitualDef.TRAIN:
+			var trained: Array[int] = Training.train(content, state, army, ritual)
+			data["unit"] = ritual.unit
+			data["count"] = trained[0]
+			data["died"] = trained[1]
 		RitualDef.OPEN_WAY:
 			var ends: Array[SiteState] = Passages.open(content, state, ritual, army.pos)
 			if not ends.is_empty():

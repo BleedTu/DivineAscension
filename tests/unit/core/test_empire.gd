@@ -10,6 +10,14 @@ func _empire(core: GameCore) -> PlayerState:
 	return NpcFactions.seat_of(core.state, "empire")
 
 
+## An Imperial Castle: a post with a commander, where no patrol starts.
+func _castle(core: GameCore) -> SiteState:
+	for site: SiteState in core.state.sites_of(_empire(core).id):
+		if site.def_id == "imperial_castle":
+			return site
+	return null
+
+
 func test_the_empire_joins_a_game_on_the_mortal_realm_with_its_posts_manned() -> void:
 	var core: GameCore = TestFixtures.new_core(5)
 	var empire: PlayerState = _empire(core)
@@ -24,7 +32,8 @@ func test_the_empire_joins_a_game_on_the_mortal_realm_with_its_posts_manned() ->
 		var post: Dictionary[String, int] = core.content.get_site(site.def_id).post
 		var army: ArmyState = core.state.armies_at(site.pos)[0]
 		assert_eq(army.owner, empire.id)
-		assert_false(army.leaderless(), "led by its captain")
+		if post.has("captain") or post.has("kaiser"):
+			assert_false(army.leaderless(), "led by its commander")
 		var wanted: int = 0
 		for unit_id: String in post:
 			wanted += post[unit_id]
@@ -42,7 +51,7 @@ func test_the_empire_takes_no_turns() -> void:
 func test_posts_are_refilled_from_the_treasury_and_only_as_far_as_it_can_pay() -> void:
 	var core: GameCore = TestFixtures.new_core(5)
 	var empire: PlayerState = _empire(core)
-	var site: SiteState = core.state.sites_of(empire.id)[0]
+	var site: SiteState = _castle(core)
 	var army: ArmyState = core.state.armies_at(site.pos)[0]
 	var full: int = army.units.size()
 	for _i: int in 3:
@@ -62,7 +71,7 @@ func test_posts_are_refilled_from_the_treasury_and_only_as_far_as_it_can_pay() -
 func test_a_lost_post_is_raised_again_commander_first() -> void:
 	var core: GameCore = TestFixtures.new_core(5)
 	var empire: PlayerState = _empire(core)
-	var site: SiteState = core.state.sites_of(empire.id)[0]
+	var site: SiteState = _castle(core)
 	core.state.remove_army(core.state.armies_at(site.pos)[0].id)
 	empire.resources["gold"] = 150
 	empire.resources["iron"] = 0
@@ -97,13 +106,16 @@ func test_the_capitolum_is_a_palace_with_eight_districts_around_it() -> void:
 		var empire: PlayerState = _empire(core)
 		var palace: SiteState = null
 		var districts: Array[Vector2i] = []
+		var led: int = 0
 		for site: SiteState in core.state.sites_of(empire.id):
 			if site.def_id == "capitolum_palace":
 				palace = site
-			elif site.def_id == "capitolum_district":
+			elif site.def_id.begins_with("capitolum_"):
 				districts.append(site.pos.cell)
+				led += 0 if core.state.armies_at(site.pos)[0].leaderless() else 1
 		assert_not_null(palace, "seed %d: one palace" % game_seed)
 		assert_eq(districts.size(), 8, "seed %d" % game_seed)
+		assert_eq(led, 4, "seed %d: troops stationed in four, a captain in the other four" % game_seed)
 		for cell: Vector2i in districts:
 			var gap: Vector2i = (cell - palace.pos.cell).abs()
 			assert_eq(maxi(gap.x, gap.y), 1, "seed %d: every district touches the palace" % game_seed)
@@ -142,3 +154,36 @@ func test_great_walls_break_only_to_siege() -> void:
 func test_an_npc_faction_cannot_be_chosen() -> void:
 	var setup: GameSetup = GameSetup.create(1, "mortal_realm").add_seat("A", "empire", false)
 	assert_false(setup.validate(TestFixtures.content()).is_empty())
+
+
+func test_the_empire_starts_with_its_patrols_and_they_walk_its_lands() -> void:
+	var core: GameCore = TestFixtures.new_core(5)
+	var empire: PlayerState = _empire(core)
+	assert_eq(empire.patrols.size(), 4, "placeholder count")
+	var before: Dictionary[int, Vector2i] = {}
+	for army_id: int in empire.patrols:
+		var patrol: ArmyState = core.state.armies[army_id]
+		assert_false(patrol.leaderless(), "every patrol has its captain")
+		before[army_id] = patrol.pos.cell
+	NpcFactions.month_passed(core.content, core.state)
+	var moved: int = 0
+	for army_id: int in before:
+		moved += 1 if core.state.armies[army_id].pos.cell != before[army_id] else 0
+	assert_gt(moved, 0, "they set out")
+	var saved: PlayerState = PlayerState.from_dict(empire.to_dict())
+	assert_eq(saved.patrols, empire.patrols, "patrols and their goals are saved")
+
+
+func test_a_fallen_patrol_is_replaced_only_when_the_treasury_pays_for_all_of_it() -> void:
+	var core: GameCore = TestFixtures.new_core(5)
+	var empire: PlayerState = _empire(core)
+	var fallen: int = empire.patrols.keys()[0]
+	core.state.remove_army(fallen)
+	empire.resources["gold"] = 10
+	NpcFactions.month_passed(core.content, core.state)
+	assert_eq(empire.patrols.size(), 3, "too poor")
+	empire.resources["gold"] = 5000
+	empire.resources["iron"] = 500
+	NpcFactions.month_passed(core.content, core.state)
+	assert_eq(empire.patrols.size(), 4, "raised again and paid for")
+	assert_lt(empire.resources["gold"], 5000)

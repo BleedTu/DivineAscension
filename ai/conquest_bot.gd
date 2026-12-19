@@ -176,6 +176,11 @@ static func _ritual_choice(core: GameCore, army: ArmyState, rituals: Array[Ritua
 			RitualDef.SUMMON:
 				var unit: UnitDef = core.content.get_unit(ritual.unit)
 				score = unit.power() * ritual.count if unit != null else 0.0
+			RitualDef.TRAIN:
+				var raw: UnitDef = core.content.get_unit(ritual.from)
+				var trained: UnitDef = core.content.get_unit(ritual.unit)
+				if raw != null and trained != null:
+					score = (trained.power() - raw.power()) * ritual.trainees(army).size()
 		if score > best_score:
 			best_score = score
 			best = ritual.id
@@ -401,7 +406,7 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 	var best_score: float = 0.0
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
-		if not Relations.can_attack(core.content, state, player_id, site.owner):
+		if not _willing(core, player_id, site.owner):
 			continue
 		var defenders: Array[ArmyState] = ConquestRules.hostile_armies_at(core.content, state, site.pos, player_id)
 		var guard_power: float = ConquestRules.garrison_power(core.content, core.state, site, player_id)
@@ -492,7 +497,7 @@ static func _ride(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 		for site: SiteState in state.sites.values():
 			if site.pos.world != world or far.cost_to(Pathfinder.node(site.pos)) >= 0:
 				continue
-			if Relations.can_attack(core.content, state, player_id, site.owner) and _beatable(core, player_id, site, power):
+			if _willing(core, player_id, site.owner) and _beatable(core, player_id, site, power):
 				wanted.append_array(_firm_ground(core.content, map, site.pos.cell))
 			elif stranded and site.link != null:
 				ways.append_array(_firm_ground(core.content, map, site.pos.cell))
@@ -594,7 +599,8 @@ static func _hunt(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 	var best_score: float = 0.0
 	for other_id: int in state.army_ids_sorted():
 		var other: ArmyState = state.armies[other_id]
-		if other.owner < 0 or other.owner == player_id or state.site_at(other.pos) != null:
+		if other.owner < 0 or other.owner == player_id or state.site_at(other.pos) != null \
+				or not _willing(core, player_id, other.owner):
 			continue
 		var other_power: float = army_power(core.content, other)
 		if other_power * SAFETY > power:
@@ -606,6 +612,16 @@ static func _hunt(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 	return found
 
 
+## Whether the AI goes after what [param owner] holds: anyone it may attack, except an NPC faction (the Empire)
+## it is not yet hostile to. Provoking one brings its patrols down on it.
+static func _willing(core: GameCore, player_id: int, owner_id: int) -> bool:
+	if not Relations.can_attack(core.content, core.state, player_id, owner_id):
+		return false
+	if owner_id < 0 or not core.state.players[owner_id].npc:
+		return true
+	return Relations.LEVELS.find(Relations.level(core.content, core.state, player_id, owner_id)) <= Relations.LEVELS.find(Relations.HOSTILE)
+
+
 ## How much attacking the rival army at [param place] is worth per action point; 0 when out of reach.
 static func _hunt_score(core: GameCore, player_id: int, far: Pathfinder.Reach, place: Vector3i) -> float:
 	var distance: int = far.cost_to(place)
@@ -613,7 +629,7 @@ static func _hunt_score(core: GameCore, player_id: int, far: Pathfinder.Reach, p
 		return 0.0
 	var power: float = 0.0
 	for other: ArmyState in core.state.armies_at(Pathfinder.pos_of(place)):
-		if Relations.can_attack(core.content, core.state, player_id, other.owner):
+		if _willing(core, player_id, other.owner):
 			power += army_power(core.content, other)
 	var value: float = 20.0 + power / 10.0
 	if _near_own_citadel(core, player_id, Pathfinder.pos_of(place)):
