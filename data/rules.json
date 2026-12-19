@@ -40,6 +40,20 @@
 		"wound_chance": 30,
 		"heal_percent": 10
 	},
+	"experience": {
+		"_comment": "Every unit gains experience in battle: survive for surviving it, kill for each enemy it killed, and 1 for every damage points of harm it dealt. A unit reaches a level at the level's xp times its strength factor: (its power / power_reference) to the power_exponent, at least 1 (power: the rough fighting value the AI uses; 25 is about a militiaman, so a swordsman needs about twice as much, a dragon about 22 times), times commander for commanders. Each level adds percent percent to hit points, attack, defense and strength (at least 1 each) and morale. Placeholders until tried.",
+		"survive": 2,
+		"kill": 1,
+		"damage": 10,
+		"commander": 2.0,
+		"power_reference": 25,
+		"power_exponent": 0.5,
+		"levels": [
+			{ "id": "experienced", "name": "Experienced", "xp": 10, "percent": 5, "morale": 1 },
+			{ "id": "battle_hardened", "name": "Battle-hardened", "xp": 30, "percent": 10, "morale": 2 },
+			{ "id": "veteran", "name": "Veteran", "xp": 60, "percent": 15, "morale": 3 }
+		]
+	},
 	"calendar": [
 		{ "name": "Early Spring", "season": "spring" },
 		{ "name": "Mid Spring", "season": "spring" },

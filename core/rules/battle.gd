@@ -102,6 +102,9 @@ class Fighter:
 	var flies: bool = false
 	## The damage type of each heavy blow it took ([Wounds]), in order.
 	var heavy_blows: PackedStringArray = PackedStringArray()
+	## Enemies it killed and hit points of harm it dealt to enemies, for its experience ([Experience]).
+	var kills: int = 0
+	var harm: int = 0
 
 	func timer(spell_id: String) -> SpellTimer:
 		if not timers.has(spell_id):
@@ -197,11 +200,13 @@ class Report:
 	var routed: Array[int] = []
 	## Wounds the survivors keep ([Wounds]): {unit, trait}.
 	var wounds: Array[Dictionary] = []
+	## Experience the survivors gained ([Experience]): {unit, xp}, and level when it rose to a new level.
+	var experience: Array[Dictionary] = []
 
 	func to_dict() -> Dictionary:
 		return {"winner": winner, "rounds": rounds, "owners": owners.duplicate(), "field": field.duplicate(true),
 			"units": units.duplicate(true), "actions": actions.duplicate(true), "dead": dead.duplicate(),
-			"routed": routed.duplicate(), "wounds": wounds.duplicate(true)}
+			"routed": routed.duplicate(), "wounds": wounds.duplicate(true), "experience": experience.duplicate(true)}
 
 
 ## How [param attackers] and [param defenders] (either may be empty) stand on the battlefield of [param setting]
@@ -270,7 +275,23 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 			var wound: String = Wounds.roll(content, rng, fighter.def, fighter.heavy_blows)
 			if not wound.is_empty():
 				report.wounds.append({"unit": fighter.unit.id, "trait": wound})
+		if not fighter.dead:
+			_gain_experience(content, fighter, report)
 	return report
+
+
+## What [param fighter], a survivor, learned in the battle; a new level is noted with it.
+static func _gain_experience(content: ContentDB, fighter: Fighter, report: Report) -> void:
+	var gained: int = Experience.earned(content, fighter.kills, fighter.harm)
+	if gained <= 0:
+		return
+	var entry: Dictionary = {"unit": fighter.unit.id, "xp": gained}
+	var kind: UnitDef = content.get_unit(fighter.unit.def_id)
+	var now: int = Experience.level_at(content, kind, fighter.unit.xp)
+	var then: int = Experience.level_at(content, kind, fighter.unit.xp + gained)
+	if then > now:
+		entry["level"] = then
+	report.experience.append(entry)
 
 
 ## Chance that an attack lands: 50% at equal skill, 5 points per point of difference, between 10% and 95%.
@@ -892,6 +913,10 @@ static func _deal(strike: Strike, fighter: Fighter, target: Fighter, weapon: Wea
 	damage = DamageTypes.resisted(damage, target.resist(weapon.damage_type))
 	var before: int = target.hp
 	_hurt(strike, target, damage)
+	if target.side != fighter.side:
+		fighter.harm += before - maxi(target.hp, 0)
+		if target.dead:
+			fighter.kills += 1
 	if damage > 0 and not target.dead and (damage * 100 >= strike.content.wound_threshold * target.def.hp \
 			or DictRead.get_bool(extra, "crit")):
 		target.heavy_blows.append(weapon.damage_type)
@@ -1327,6 +1352,9 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 			"x": fighter.cell.x, "y": fighter.cell.y, "size": fighter.size}
 		if not fighter.def.traits.is_empty():
 			shown["traits"] = Array(fighter.def.traits)
+		var level: int = Experience.level_of(content, fighter.unit)
+		if level > 0:
+			shown["level"] = level
 		report.units.append(shown)
 	report.field = field.to_dict()
 	var lineup: Lineup = Lineup.new()

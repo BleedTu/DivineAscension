@@ -109,3 +109,11 @@ func test_cheats_survive_saving_and_replay() -> void:
 	assert_eq(loaded.state.cheats, 3, "the save shows it was cheated")
 	var replayed: GameCore = GameCore.replay(real.content, real.setup, real.command_log)
 	assert_eq(replayed.state.checksum(), real.state.checksum())
+
+
+func test_next_level_gives_every_unit_its_next_experience_level() -> void:
+	assert_true(core.submit(_cheat("level_up")).ok)
+	for unit: UnitState in army.units:
+		assert_eq(Experience.level_of(core.content, unit), 1)
+	assert_true(core.submit(_cheat("level_up")).ok)
+	assert_eq(Experience.level_of(core.content, army.units[1]), 2)

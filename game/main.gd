@@ -33,7 +33,8 @@ extends Node
 ##                        --battle-seed=N, --anim-time=0.25 (show attack animations that many seconds into
 ##                        the strike; the hit lands at 0.25). Nothing happens to the game. With --screenshot it
 ##                        saves the picture.
-##   --stats=UNIT         open the stats window of a made-up unit, for screenshots; traits as in --arena
+##   --stats=UNIT         open the stats window of a made-up unit, for screenshots; traits as in --arena;
+##                        --stats-level=N shows it at experience level N
 ##                        (dusk_shade+flying+undead); --stats-open=TRAIT opens that trait's full effects
 
 var _map_view: MapView
@@ -139,8 +140,10 @@ func _ready() -> void:
 		var named: PackedStringArray = options["stats"].split("+")
 		var unit_def: UnitDef = Game.content.get_unit(named[0])
 		if unit_def != null:
-			var full: UnitDef = unit_def.with_traits(Game.content.traits_of(named.slice(1)), Game.content.weapons, Game.content.spells)
-			_stats.show_unit(named[0], full.hp, PackedStringArray(), named.slice(1))
+			var level: int = options["stats-level"].to_int() if options.has("stats-level") else 0
+			var full: UnitDef = Experience.at_level(Game.content,
+				unit_def.with_traits(Game.content.traits_of(named.slice(1)), Game.content.weapons, Game.content.spells), level)
+			_stats.show_unit(named[0], full.hp, PackedStringArray(), named.slice(1), level)
 			if options.has("stats-open"):
 				_stats.open_trait(options["stats-open"])
 	if options.has("world"):
@@ -377,12 +380,12 @@ func _on_troop_clicked(unit_id: int, army_id: int) -> void:
 
 ## Opens the stats of a unit right-clicked on a battlefield: as it is now when it is in one of the game's
 ## armies, otherwise as it was shown (a past battle, a garrison).
-func _inspect(unit_id: int, army_id: int, def_id: String, hp: int, traits: PackedStringArray) -> void:
+func _inspect(unit_id: int, army_id: int, def_id: String, hp: int, traits: PackedStringArray, level: int) -> void:
 	var army: ArmyState = Game.core.state.get_army(army_id)
 	if army != null and army.has_unit(unit_id) and not (_replay.visible and not _replay.is_showing_troops()):
 		_stats.open(army_id, unit_id)
 	else:
-		_stats.show_unit(def_id, hp, PackedStringArray(), traits)
+		_stats.show_unit(def_id, hp, PackedStringArray(), traits, level)
 
 
 ## For screenshots: let the bot play the human's turns until it fights a battle, then show that battle.
@@ -503,7 +506,8 @@ func _arena_army(text: String, side: int, ids: Array[int]) -> ArmyState:
 	army.id = ids[0]
 	army.owner = side if side < Game.core.state.players.size() else GameState.NEUTRAL
 	ids[0] += 1
-	# unit*count, or unit+trait+trait*count for units with traits (data/traits.json).
+	# unit*count, or unit+trait+trait*count for units with traits (data/traits.json); a "trait" that names an
+	# experience level (veteran) gives the unit that level instead.
 	for part: String in text.split(",", false):
 		var bits: PackedStringArray = part.split("*")
 		var named: PackedStringArray = bits[0].split("+")
@@ -515,7 +519,10 @@ func _arena_army(text: String, side: int, ids: Array[int]) -> ArmyState:
 			var unit: UnitState = UnitState.create(ids[0], def)
 			ids[0] += 1
 			for trait_id: String in named.slice(1):
-				if Game.content.get_trait(trait_id) == null:
+				var level: int = _level_named(trait_id)
+				if level > 0:
+					unit.xp = Experience.needed(Game.content, def, level)
+				elif Game.content.get_trait(trait_id) == null:
 					push_error("--arena: no trait %s" % trait_id)
 				else:
 					Traits.grant_unit(Game.content, army, unit, trait_id, Traits.FOREVER)
@@ -525,6 +532,14 @@ func _arena_army(text: String, side: int, ids: Array[int]) -> ArmyState:
 			if def.commander and army.leader_id == 0:
 				army.leader_id = unit.id
 	return army
+
+
+## The experience level with id [param level_id] (1: the first), or 0.
+static func _level_named(level_id: String) -> int:
+	for index: int in Game.content.xp_levels.size():
+		if Game.content.xp_levels[index].id == level_id:
+			return index + 1
+	return 0
 
 
 ## The AI plays every side for [param months] months or until someone wins (--autoplay, the debug panel).

@@ -35,7 +35,8 @@ static func fighting_def(content: ContentDB, army: ArmyState, unit: UnitState) -
 		var own: TraitDef = content.get_trait(trait_id)
 		if own != null and not treated.has(trait_id):
 			added.append(own)
-	return base.boosted(bonus).with_traits(added, content.weapons, content.spells)
+	var fights_as: UnitDef = base.boosted(bonus).with_traits(added, content.weapons, content.spells)
+	return Experience.at_level(content, fights_as, Experience.level_at(content, base, unit.xp))
 
 
 ## Gives [param trait_id] to every unit of [param army] for [param months] months ([constant FOREVER]: for good).
