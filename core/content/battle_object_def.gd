@@ -14,6 +14,18 @@ var armor: int = 0
 var cover: bool = false
 ## Part of a fortification: the defender stands behind it and never breaks it.
 var wall: bool = false
+## Only these attacks break it (empty for any): "siege" for a weapon with siege power, or a damage type such as
+## "blunt". Other units cannot get through and must find another way (a gate, flight).
+var broken_by: PackedStringArray = PackedStringArray()
+
+
+## Can [param weapon] break this? Any weapon can, unless [member broken_by] names the attacks that can.
+func breaks_with(weapon: WeaponDef) -> bool:
+	if broken_by.is_empty():
+		return true
+	if weapon == null:
+		return false
+	return (weapon.siege > 0 and broken_by.has("siege")) or broken_by.has(weapon.damage_type)
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> BattleObjectDef:
@@ -26,6 +38,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> BattleObje
 	def.armor = DictRead.get_int(data, "armor")
 	def.cover = DictRead.get_bool(data, "cover", false)
 	def.wall = DictRead.get_bool(data, "wall", false)
+	def.broken_by = DictRead.get_string_array(data, "broken_by")
 	if def.id.is_empty():
 		errors.append("battle object without an id")
 	if def.hp < 1:
