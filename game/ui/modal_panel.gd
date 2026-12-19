@@ -3,9 +3,21 @@ extends Control
 ## A window in the middle of the screen over a dimmed map: the map cannot be clicked while it is open. Escape
 ## and Enter close it. Subclasses fill [member body].
 
+## Largest size of a window with [member fixed_size]; it takes less on a small screen.
+const MAX_FIXED: Vector2 = Vector2(1150, 820)
+## Share of the screen a window with [member fixed_size] takes at most.
+const SCREEN_SHARE: float = 0.92
+
 ## The window's column of contents.
 var body: VBoxContainer
+## When set before the window enters the tree: it keeps one size (most of the screen, at most
+## [constant MAX_FIXED]) whatever it shows, its body scrolls, and the title and [member footer] stay in place.
+var fixed_size: bool = false
+## Below the scrolling body of a window with [member fixed_size] (its buttons); null otherwise.
+var footer: HBoxContainer
 var _title: Label
+var _panel: PanelContainer
+var _scroll: ScrollContainer
 
 
 func _ready() -> void:
@@ -30,14 +42,39 @@ func _ready() -> void:
 	style.set_content_margin_all(16)
 	panel.add_theme_stylebox_override("panel", style)
 	center.add_child(panel)
+	_panel = panel
 	body = VBoxContainer.new()
 	body.add_theme_constant_override("separation", 8)
-	panel.add_child(body)
 	_title = Label.new()
 	_title.add_theme_font_size_override("font_size", 24)
 	_title.add_theme_color_override("font_color", Color(0.93, 0.86, 0.68))
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	body.add_child(_title)
+	if not fixed_size:
+		panel.add_child(body)
+		body.add_child(_title)
+		return
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	panel.add_child(column)
+	column.add_child(_title)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(_scroll)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(body)
+	footer = HBoxContainer.new()
+	footer.alignment = BoxContainer.ALIGNMENT_CENTER
+	footer.add_theme_constant_override("separation", 16)
+	column.add_child(footer)
+	get_viewport().size_changed.connect(_fit)
+	_fit()
+
+
+## Sizes a window with [member fixed_size] to the screen.
+func _fit() -> void:
+	var screen: Vector2 = get_viewport_rect().size
+	_panel.custom_minimum_size = Vector2(minf(MAX_FIXED.x, screen.x * SCREEN_SHARE), minf(MAX_FIXED.y, screen.y * SCREEN_SHARE))
 
 
 func set_title(text: String) -> void:
@@ -57,12 +94,18 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Removes everything below the title.
+## Removes everything below the title (and the footer's buttons), back at the top.
 func clear_body() -> void:
 	for child: Node in body.get_children():
 		if child != _title:
 			body.remove_child(child)
 			child.queue_free()
+	if footer != null:
+		for child: Node in footer.get_children():
+			footer.remove_child(child)
+			child.queue_free()
+	if _scroll != null:
+		_scroll.scroll_vertical = 0
 
 
 ## A section header: a dark bar with centred text.
