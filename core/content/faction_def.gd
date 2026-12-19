@@ -21,9 +21,16 @@ var relations: Dictionary[String, String] = {}
 ## An NPC faction ([NpcFactions]): not chosen by players; it joins every game that has one of its [member worlds],
 ## owns the sites that name it, keeps their posts manned from its own treasury and takes no turns.
 var npc: bool = false
+## The site its players start on instead of the world's (the Senator's villa); "" for the world's.
+var start_site: String = ""
 var worlds: PackedStringArray = PackedStringArray()
 ## What it pays for a unit when it is not the unit's own cost (unit id -> resource -> amount).
 var prices: Dictionary[String, Dictionary] = {}
+## NPC factions: how many patrols it keeps walking its lands, what each is made of (unit id -> count), and the
+## kinds of its sites where a new one is raised, in order of preference.
+var patrol_count: int = 0
+var patrol_units: Dictionary[String, int] = {}
+var patrol_from: PackedStringArray = PackedStringArray()
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef:
@@ -47,6 +54,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 			typed[str(resource)] = DictRead.get_int(amounts, str(resource))
 		def.gathers[str(key)] = typed
 	def.npc = DictRead.get_bool(data, "npc", false)
+	def.start_site = DictRead.get_string(data, "start_site")
 	def.worlds = DictRead.get_string_array(data, "worlds")
 	var priced: Dictionary = DictRead.get_dict(data, "prices")
 	for key: Variant in priced.keys():
@@ -55,6 +63,12 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 		for resource: Variant in amounts.keys():
 			typed[str(resource)] = DictRead.get_int(amounts, str(resource))
 		def.prices[str(key)] = typed
+	var patrols: Dictionary = DictRead.get_dict(data, "patrols")
+	def.patrol_count = maxi(DictRead.get_int(patrols, "count"), 0)
+	var patrolling: Dictionary = DictRead.get_dict(patrols, "units")
+	for key: Variant in patrolling.keys():
+		def.patrol_units[str(key)] = DictRead.get_int(patrolling, str(key))
+	def.patrol_from = DictRead.get_string_array(patrols, "from")
 	var standing: Dictionary = DictRead.get_dict(data, "relations")
 	for key: Variant in standing.keys():
 		var shown: String = DictRead.get_string(standing, str(key))

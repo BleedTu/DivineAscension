@@ -27,16 +27,23 @@ const ITEM: String = "forging"
 const OPEN_WAY: String = "opening"
 const TRAVEL: String = "travel"
 const BESTOW: String = "bestowal"
+const TRAIN: String = "training"
 ## travel effect world: the caster chooses the world.
 const ANY_WORLD: String = "any"
 ## In the order the ritual menu lists them.
-const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "bestowal", "opening", "travel"]
+const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "bestowal", "opening", "travel", "training"]
 ## Older names of the types, still read.
 const OLD_NAMES: Dictionary[String, String] = {"summon": "summoning", "raise": "summoning", "heal": "healing",
 	"gain": "blessing", "item": "forging", "open_way": "opening"}
 
 var id: String = ""
 var name: String = ""
+## Training: every unit of kind [member from] in the army becomes [member unit], when there are at least
+## [member at_least]; [member cost_each] more per unit trained; [member deaths] percent (a range, rolled) die.
+var from: String = ""
+var at_least: int = 0
+var cost_each: Dictionary[String, int] = {}
+var deaths: Vector2i = Vector2i.ZERO
 ## Faction that may cast it; "" for every faction.
 var faction: String = ""
 var cost: Dictionary[String, int] = {}
@@ -99,6 +106,14 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	def.site = DictRead.get_string(effect, "site")
 	def.trait_id = DictRead.get_string(effect, "trait")
 	def.months = maxi(DictRead.get_int(effect, "months"), 0)
+	def.from = DictRead.get_string(effect, "from")
+	def.at_least = maxi(DictRead.get_int(effect, "at_least", 1), 1)
+	def.cost_each = _int_dict(DictRead.get_dict(effect, "cost_each"))
+	var dying: Array = DictRead.get_array(effect, "deaths")
+	if dying.size() == 2:
+		def.deaths = Vector2i(clampi(roundi(DictRead.to_float(dying[0])), 0, 100), clampi(roundi(DictRead.to_float(dying[1])), 0, 100))
+	if def.kind == TRAIN and (def.from.is_empty() or def.unit.is_empty()):
+		errors.append("ritual '%s': training needs effect from and unit" % def.id)
 	def.cures = DictRead.get_string(effect, "cures", "rest")
 	if def.cures == "none":
 		def.cures = ""
@@ -118,6 +133,28 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	if not TYPES.has(def.kind):
 		errors.append("ritual '%s': unknown type '%s'" % [def.id, def.kind])
 	return def
+
+
+## What casting costs with [param army]: the cost, and for a training [member cost_each] for every unit trained.
+func cost_with(army: ArmyState) -> Dictionary[String, int]:
+	var total: Dictionary[String, int] = cost.duplicate()
+	if kind != TRAIN:
+		return total
+	var trained: int = trainees(army).size()
+	for resource: String in cost_each:
+		total[resource] = (total[resource] if total.has(resource) else 0) + cost_each[resource] * trained
+	return total
+
+
+## The units of [param army] a training ritual trains.
+func trainees(army: ArmyState) -> Array[UnitState]:
+	var found: Array[UnitState] = []
+	if army == null or from.is_empty():
+		return found
+	for unit_state: UnitState in army.units:
+		if unit_state.def_id == from:
+			found.append(unit_state)
+	return found
 
 
 ## How many units a summoning gives on a site of kind [param site_id] ("" off sites).

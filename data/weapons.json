@@ -5,6 +5,8 @@
 		{"id": "blessed_blade", "name": "Blessed Blade", "damage": [3, 7], "type": "radiant"},
 		{"id": "spear", "name": "Spear", "damage": [2, 5], "type": "piercing", "reach": 2},
 		{"id": "short_bow", "name": "Short Bow", "damage": [2, 5], "type": "piercing", "ranged": true, "range": 9, "ammo": 12},
+		{ "id": "gladius", "name": "Gladius", "damage": [2, 6], "type": "piercing" },
+		{ "id": "trident", "name": "Trident", "damage": [2, 6], "type": "piercing", "reach": 2 },
 		{"id": "knife", "name": "Knife", "damage": [1, 3], "type": "piercing"},
 		{"id": "sunblade", "name": "Sunblade", "damage": [2, 7], "type": "radiant"},
 		{"id": "ray_of_light", "name": "Ray of Light", "damage": [4, 9], "type": "radiant", "ranged": true, "range": 8, "armor": "piercing"},

@@ -126,7 +126,7 @@ func _row(state: GameState, army: ArmyState, ritual: RitualDef, world_id: String
 		world_def.name if world_def != null else world_id], ink)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	columns.add_child(title)
-	var price: Label = Parchment.label(Economy.describe(ritual.cost), ink)
+	var price: Label = Parchment.label(Economy.describe(ritual.cost_with(Game.core.state.get_army(army_id))), ink)
 	price.custom_minimum_size = Vector2(180, 0)
 	columns.add_child(price)
 	var moves: Label = Parchment.label(Lang.t("%d move") % ritual.ap, ink)
@@ -169,6 +169,12 @@ static func describe(ritual: RitualDef) -> String:
 			return Lang.t("Every unit in this army becomes %s for good.%s") % [named, what]
 		RitualDef.GAIN:
 			return Lang.t("Gives %s.") % Economy.describe(ritual.gain)
+		RitualDef.TRAIN:
+			var raw: UnitDef = Game.content.get_unit(ritual.from)
+			var trained: UnitDef = Game.content.get_unit(ritual.unit)
+			return Lang.t("Trains every %s in this army (at least %d) into %s, %s more each; %d to %d percent of them die in training.") % [
+				raw.name if raw != null else ritual.from, ritual.at_least, trained.name if trained != null else ritual.unit,
+				Economy.describe(ritual.cost_each), ritual.deaths.x, ritual.deaths.y]
 		RitualDef.ITEM:
 			var item: ItemDef = Game.content.get_item(ritual.item)
 			return Lang.t("Forges %s for this army.") % (item.name if item != null else ritual.item)

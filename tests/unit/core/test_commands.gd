@@ -88,8 +88,8 @@ func test_end_turn_passes_to_next_player_then_new_month() -> void:
 	assert_eq(army.ap, army.max_ap(TestFixtures.content()), "action points refresh each month")
 	var types: PackedStringArray = PackedStringArray()
 	for event: GameEvent in result.events:
-		# Random events and mercenary offers depend on the dice; the order of the rest does not.
-		if event.type not in [GameEvent.WORLD_EVENT, GameEvent.MERCENARIES_OFFERED]:
+		# Random events, mercenary offers and the Empire's patrols depend on the dice; the order of the rest does not.
+		if event.type not in [GameEvent.WORLD_EVENT, GameEvent.MERCENARIES_OFFERED, GameEvent.ARMY_MOVED, GameEvent.ATTACK_ORDERED]:
 			types.append(event.type)
 	assert_eq(types, PackedStringArray([GameEvent.TURN_ENDED, GameEvent.INCOME, GameEvent.INCOME, GameEvent.INCOME,
 		GameEvent.CLOUDS_DRIFTED, GameEvent.MONTH_STARTED, GameEvent.PLAYER_TURN_STARTED]),

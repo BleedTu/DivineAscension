@@ -77,15 +77,19 @@ func test_each_faction_gathers_its_own_resource() -> void:
 	assert_eq(dawn["gold"], dusk["gold"], "both get the town's normal income")
 
 
-func test_every_faction_has_rituals_and_casters() -> void:
+func test_every_faction_has_rituals_and_the_mage_factions_casters() -> void:
 	var db: ContentDB = TestFixtures.content()
 	for faction_id: String in db.faction_order:
+		assert_false(db.rituals_for(faction_id).is_empty(), "%s has rituals" % faction_id)
+	# Dawn and Dusk (placeholders) have a ritual of every kind but training (the Senator's), and casters to lead.
+	for faction_id: String in ["dawn_covenant", "dusk_conclave"]:
 		var faction: FactionDef = db.get_faction(faction_id)
 		var kinds: PackedStringArray = PackedStringArray()
 		for ritual: RitualDef in db.rituals_for(faction_id):
 			kinds.append(ritual.kind)
 		for kind: String in RitualDef.TYPES:
-			assert_has(kinds, kind, "%s has a %s ritual" % [faction_id, kind])
+			if kind != RitualDef.TRAIN:
+				assert_has(kinds, kind, "%s has a %s ritual" % [faction_id, kind])
 		assert_true(db.get_unit(faction.commander).caster, "%s's commander casts" % faction_id)
 
 

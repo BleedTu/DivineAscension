@@ -1,5 +1,5 @@
 {
-	"_comment": "Playable factions. Both are placeholders until the creative lead's faction designs replace them. recruits = units this faction can recruit at its citadels (commanders included). gathers = the faction's own resources it collects each month from the sites it holds, by site id (on top of the site's normal income). Its rituals are in data/rituals.json. relations = how it stands with other factions when a game starts (irredeemable, hostile, friendly or allied; neutral when not named; with two different words for one pair, the lower wins). Placeholder: Dawn and Dusk start hostile. npc = an NPC faction (the Empire): nobody plays it; it joins every game that has one of its worlds, owns the sites whose faction names it, and keeps their posts manned from its own treasury, paying prices for units that have no cost of their own.",
+	"_comment": "Playable factions. Both are placeholders until the creative lead's faction designs replace them. recruits = units this faction can recruit at its citadels (commanders included). gathers = the faction's own resources it collects each month from the sites it holds, by site id (on top of the site's normal income). Its rituals are in data/rituals.json. relations = how it stands with other factions when a game starts (irredeemable, hostile, friendly or allied; neutral when not named; with two different words for one pair, the lower wins). Placeholder: Dawn and Dusk start hostile; the Senator and the Empire start allied (both name each other: a pair takes the lower of their two words). start_site = the site its players start on instead of the world's (the Senator's villa). npc = an NPC faction (the Empire): nobody plays it; it joins every game that has one of its worlds, owns the sites whose faction names it, and keeps their posts manned from its own treasury, paying prices for units that have no cost of their own. patrols = armies it keeps walking between its sites: count, units, and from = the kinds of its sites where a new one is raised (paid whole), in order of preference.",
 	"factions": [
 		{
 			"id": "dawn_covenant",
@@ -27,11 +27,20 @@
 			}
 		},
 		{
+			"id": "senator", "name": "Senator (placeholder)", "color": "#d9c9a3",
+			"commander": "senator", "start_site": "villa",
+			"start_units": [{ "unit": "legionary", "count": 6 }, { "unit": "sellsword", "count": 4 }, { "unit": "slave", "count": 50 }],
+			"start_resources": { "gold": 150 },
+			"recruits": ["slave", "sellsword"],
+			"relations": { "empire": "allied" }
+		},
+		{
 			"id": "empire", "name": "The Empire (placeholder)", "color": "#b8323a", "npc": true, "worlds": ["mortal_realm"],
 			"commander": "captain",
 			"start_resources": { "gold": 600, "iron": 60 },
 			"recruits": ["captain", "imperial_legionarius", "guard_archer"],
-			"prices": { "captain": { "gold": 100 }, "guard_archer": { "gold": 30 } }
+			"prices": { "captain": { "gold": 100 }, "guard_archer": { "gold": 30 } }, "patrols": {"count": 4, "units": {"captain": 1, "imperial_legionarius": 12, "guard_archer": 6}, "from": ["capitolum_palace", "imperial_fortress", "imperial_castle"]},
+			"relations": { "senator": "allied" }
 		}
 	]
 }

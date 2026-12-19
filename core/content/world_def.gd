@@ -22,9 +22,9 @@ class SiteRule:
 	var terrain: PackedStringArray = PackedStringArray()
 	## Regions generator only: the regions it may go in (empty for anywhere).
 	var regions: PackedStringArray = PackedStringArray()
-	## A site placed on each of the 8 tiles around it, so the two make one 3 x 3 block (the Capitolum's districts
-	## around its palace); "" for none.
-	var ring: String = ""
+	## The sites placed on the 8 tiles around it, so they make one 3 x 3 block (the Capitolum's districts around
+	## its palace): one site for all 8, or a list taken in turn, row by row from the top left; empty for none.
+	var ring: PackedStringArray = PackedStringArray()
 
 ## The clouds generator's settings: its three terrains, and how many islands and drifting clouds, how big.
 class Clouds:
@@ -143,7 +143,10 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 		rule.count = DictRead.get_int(entry, "count")
 		rule.terrain = DictRead.get_string_array(entry, "terrain")
 		rule.regions = DictRead.get_string_array(entry, "regions")
-		rule.ring = DictRead.get_string(entry, "ring")
+		if entry.has("ring") and typeof(entry["ring"]) == TYPE_ARRAY:
+			rule.ring = DictRead.get_string_array(entry, "ring")
+		elif not DictRead.get_string(entry, "ring").is_empty():
+			rule.ring = PackedStringArray([DictRead.get_string(entry, "ring")])
 		if not rule.regions.is_empty() and def.layout == null:
 			errors.append("world '%s': site '%s' names regions, but the world has no regions generator" % [def.id, rule.site])
 		elif def.layout != null:
@@ -180,8 +183,7 @@ func referenced_sites() -> PackedStringArray:
 	var ids: PackedStringArray = PackedStringArray()
 	for rule: SiteRule in site_rules:
 		ids.append(rule.site)
-		if not rule.ring.is_empty():
-			ids.append(rule.ring)
+		ids.append_array(rule.ring)
 	if not start_site.is_empty():
 		ids.append(start_site)
 	return ids

@@ -51,8 +51,9 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 		player.resources.assign(faction.start_resources)
 		initial.players.append(player)
 		var start: WorldPos = WorldPos.at(0, generated.starts[mini(seat_index, generated.starts.size() - 1)])
-		if not world_def.start_site.is_empty():
-			var citadel: SiteState = SiteState.create(initial.new_id(), game_content.get_site(world_def.start_site), start)
+		var start_site: String = faction.start_site if not faction.start_site.is_empty() else world_def.start_site
+		if not start_site.is_empty():
+			var citadel: SiteState = SiteState.create(initial.new_id(), game_content.get_site(start_site), start)
 			citadel.owner = player.id
 			initial.sites[citadel.id] = citadel
 		var army: ArmyState = ArmyState.new()

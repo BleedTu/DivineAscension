@@ -49,6 +49,10 @@ var size: int = 1
 var draw_size: int = 100
 ## A secret (data/secrets.json) the player whose army beats this unit in battle learns; "" for none.
 var secret: String = ""
+## Promotion by experience ([Training]): on reaching level [member promotes_at] (an experience level id) the unit
+## becomes one of these kinds at random, free; empty for none.
+var promotes_into: PackedStringArray = PackedStringArray()
+var promotes_at: String = ""
 var hp: int = 1
 var attack: int = 10
 var defense: int = 10
@@ -145,6 +149,9 @@ static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: 
 		if not DamageTypes.ALL.has(type_id):
 			errors.append("%s: resists unknown damage type '%s'" % [where, type_id])
 		def.resist[type_id] = clampi(DictRead.get_int(resists, type_id), DamageTypes.MIN_RESIST, DamageTypes.MAX_RESIST)
+	var promotes: Dictionary = DictRead.get_dict(data, "promotes")
+	def.promotes_into = DictRead.get_string_array(promotes, "into")
+	def.promotes_at = DictRead.get_string(promotes, "at", "veteran")
 	if def.id.is_empty():
 		errors.append("unit entry without an id")
 	if def.hp < 1:
