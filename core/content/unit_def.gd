@@ -183,6 +183,25 @@ func boosted(bonus: Dictionary[String, int]) -> UnitDef:
 	return copy
 
 
+## A copy raised by an experience level ([Experience]): [param percent] percent more hit points, attack, defense
+## and strength (at least 1 each, for those above 0), and [param more_morale] morale (never to fearless).
+func raised(percent: int, more_morale: int) -> UnitDef:
+	var copy: UnitDef = _copy()
+	copy.hp = hp + _share(hp, percent)
+	copy.attack = attack + _share(attack, percent)
+	copy.defense = defense + _share(defense, percent)
+	copy.strength = strength + _share(strength, percent)
+	if morale < FEARLESS:
+		copy.morale = mini(morale + more_morale, FEARLESS - 1)
+	return copy
+
+
+static func _share(value: int, percent: int) -> int:
+	if value <= 0 or percent <= 0:
+		return 0
+	return maxi(roundi(value * percent / 100.0), 1)
+
+
 ## A copy with [param added] traits (those it already has are skipped): what a unit with traits from items,
 ## rituals or its army fights as. Returns this def itself when nothing is added.
 func with_traits(added: Array[TraitDef], weapon_list: Dictionary[String, WeaponDef],

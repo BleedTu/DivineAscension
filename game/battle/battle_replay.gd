@@ -37,7 +37,7 @@ extends Control
 ## A unit was clicked while troops are shown.
 signal troop_clicked(unit_id: int, army_id: int)
 ## A unit was right-clicked, to see its stats: its id, army, kind and hit points as shown.
-signal unit_inspected(unit_id: int, army_id: int, def_id: String, hp: int, traits: PackedStringArray)
+signal unit_inspected(unit_id: int, army_id: int, def_id: String, hp: int, traits: PackedStringArray, level: int)
 ## The last queued battle was closed.
 signal finished
 
@@ -71,6 +71,8 @@ const KEY_PAN_SPEED: float = 700.0
 const ATTACK_FLASH: Color = Color(1, 0.85, 0.3)
 const DEFEND_FLASH: Color = Color(0.5, 0.8, 1)
 const SPELL_FLASH: Color = Color(0.95, 0.6, 1.0)
+## The bars of experience levels on a unit's card.
+const LEVEL_GOLD: Color = Color(0.95, 0.78, 0.3)
 ## The mark each lasting effect shows on a unit's card: a letter on a coloured dot (placeholder icons).
 const EFFECT_MARKS: Dictionary[String, Array] = {
 	"burning": ["B", Color(1.0, 0.45, 0.1)], "poisoned": ["P", Color(0.45, 0.8, 0.25)],
@@ -599,7 +601,7 @@ func _gui_input(event: InputEvent) -> void:
 		if looked != 0:
 			var seen: Dictionary = _units[looked]
 			unit_inspected.emit(looked, DictRead.get_int(seen, "army"), DictRead.get_string(seen, "def"), DictRead.get_int(seen, "hp"),
-				DictRead.get_string_array(seen, "traits"))
+				DictRead.get_string_array(seen, "traits"), DictRead.get_int(seen, "level"))
 			accept_event()
 		return
 	if click.button_index == MOUSE_BUTTON_LEFT and not _muster:
@@ -757,7 +759,8 @@ func _load_units() -> void:
 			"max_hp": DictRead.get_int(unit_data, "max_hp", 1), "from": start, "to": start,
 			"face": 1 if DictRead.get_int(unit_data, "side") == Battle.ATTACKER else -1, "striking": false,
 			"dead": false, "routed": false, "fled": false, "army": DictRead.get_int(unit_data, "army"),
-			"id": DictRead.get_int(unit_data, "uid"), "effects": {}, "traits": DictRead.get_string_array(unit_data, "traits")}
+			"id": DictRead.get_int(unit_data, "uid"), "effects": {}, "traits": DictRead.get_string_array(unit_data, "traits"),
+			"level": DictRead.get_int(unit_data, "level")}
 	_color_armies()
 
 
@@ -1674,6 +1677,7 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float, layer: int) -> 
 	var filled: float = maxf(bar.size.y * share, 0.0)
 	_pen.draw_rect(Rect2(bar.position + Vector2(0, bar.size.y - filled), Vector2(bar.size.x, filled)), Color(0.85, 0.12, 0.1, alpha))
 	_draw_effect_marks(unit, card)
+	_draw_level_marks(unit, card)
 	if _muster:
 		var unit_id: int = DictRead.get_int(unit, "id")
 		if _fresh.has(unit_id) and _fresh_time < FRESH_SECONDS:
@@ -1769,6 +1773,20 @@ func _standing_part(def_id: String, art: Texture2D, room: Vector2) -> Array:
 
 
 ## Lasting effects as small lettered dots along the bottom of the card (strike numbers show at the top).
+## Its experience level ([Experience]) as small gold bars in the card's top-right corner, one a level.
+func _draw_level_marks(unit: Dictionary, card: Rect2) -> void:
+	var level: int = DictRead.get_int(unit, "level")
+	if level <= 0 or _cell < 14.0:
+		return
+	var width: float = clampf(_cell * 0.22, 4.0, 10.0)
+	var thick: float = clampf(_cell * 0.05, 1.5, 3.0)
+	var at: Vector2 = Vector2(card.end.x - width - 2.0, card.position.y + 2.0)
+	for _bar: int in level:
+		_pen.draw_rect(Rect2(at - Vector2(0.75, 0.75), Vector2(width + 1.5, thick + 1.5)), Color(0, 0, 0, 0.8))
+		_pen.draw_rect(Rect2(at, Vector2(width, thick)), LEVEL_GOLD)
+		at.y += thick + 1.5
+
+
 func _draw_effect_marks(unit: Dictionary, card: Rect2) -> void:
 	var effects: Dictionary = DictRead.get_dict(unit, "effects")
 	if effects.is_empty() or _cell < 14.0:

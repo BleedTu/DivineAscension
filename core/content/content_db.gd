@@ -13,6 +13,15 @@ class Month:
 	var name: String = ""
 	var season: String = ""
 
+## One level of experience ([Experience]): its name, the experience a unit of the reference power needs for it,
+## and what it adds: [member percent] percent to hit points, attack, defense and strength, and morale.
+class ExperienceLevel:
+	var id: String = ""
+	var name: String = ""
+	var xp: int = 0
+	var percent: int = 0
+	var morale: int = 0
+
 ## The command rank of every faction's hero ([member FactionDef.commander]).
 const HERO_COMMAND_RANK: int = 10
 
@@ -122,6 +131,17 @@ var focus_detour: int = 3
 ## Hit points units regain each month, as a percentage of their maximum.
 var heal_percent: int = 10
 var calendar: Array[Month] = []
+## Experience (data/rules.json "experience"; [Experience]): what a battle gives, how much more strong units and
+## commanders need, and the levels in order.
+var xp_survive: int = 2
+var xp_kill: int = 1
+var xp_damage: int = 10
+var xp_commander: float = 2.0
+var xp_power_reference: float = 25.0
+var xp_power_exponent: float = 0.5
+var xp_levels: Array[ExperienceLevel] = []
+## Each unit kind's experience factor once worked out ([method Experience.factor]).
+var xp_factors: Dictionary[String, float] = {}
 
 
 ## The worlds a game starting on [param start_world] is played on: that world first, then every world joined
@@ -527,6 +547,26 @@ func _read_rules(dir: String) -> void:
 	chaos_per_month = DictRead.get_int(chaos, "per_month", 1)
 	event_chance = clampf(DictRead.get_float(chaos, "event_chance", 12.0), 0.0, 100.0)
 	event_chance_per_chaos = maxf(DictRead.get_float(chaos, "event_chance_per_chaos", 0.4), 0.0)
+	var experience: Dictionary = DictRead.get_dict(data, "experience")
+	xp_survive = maxi(DictRead.get_int(experience, "survive", 2), 0)
+	xp_kill = maxi(DictRead.get_int(experience, "kill", 1), 0)
+	xp_damage = maxi(DictRead.get_int(experience, "damage", 10), 0)
+	xp_commander = maxf(DictRead.get_float(experience, "commander", 2.0), 0.1)
+	xp_power_reference = maxf(DictRead.get_float(experience, "power_reference", 25.0), 1.0)
+	xp_power_exponent = clampf(DictRead.get_float(experience, "power_exponent", 0.5), 0.0, 2.0)
+	var last_xp: int = 0
+	for entry: Dictionary in DictRead.get_dict_array(experience, "levels"):
+		var level: ExperienceLevel = ExperienceLevel.new()
+		level.id = DictRead.get_string(entry, "id")
+		level.name = DictRead.get_string(entry, "name", level.id)
+		level.xp = DictRead.get_int(entry, "xp")
+		level.percent = DictRead.get_int(entry, "percent")
+		level.morale = DictRead.get_int(entry, "morale")
+		if level.xp <= last_xp:
+			errors.append("experience level '%s': xp must be more than the level before's (%d)" % [level.id, last_xp])
+			continue
+		last_xp = level.xp
+		xp_levels.append(level)
 	for entry: Dictionary in DictRead.get_dict_array(data, "calendar"):
 		var month: Month = Month.new()
 		month.name = DictRead.get_string(entry, "name")
@@ -548,6 +588,8 @@ func _translate() -> void:
 			defs.append(weapon)
 	for month: Month in calendar:
 		defs.append(month)
+	for level: ExperienceLevel in xp_levels:
+		defs.append(level)
 	for def: Object in defs:
 		for field: String in ["name", "description", "text"]:
 			var value: Variant = def.get(field)

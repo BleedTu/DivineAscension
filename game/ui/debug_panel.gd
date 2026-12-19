@@ -148,6 +148,7 @@ func _cheats_tab() -> Control:
 			command.pos = pos
 			Game.submit(command))))
 	actions.add_child(_button("Kill", func() -> void: Game.submit(_army_cheat("kill"))))
+	actions.add_child(_button("Next level", func() -> void: Game.submit(_army_cheat("level_up"))))
 	var items: HBoxContainer = HBoxContainer.new()
 	tab.add_child(items)
 	_item_pick = _picker(Game.content.items.keys(), func(id: String) -> String: return Game.content.get_item(id).name)

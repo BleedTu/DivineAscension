@@ -14,15 +14,16 @@ extends Command
 ## - give_item: army [member army_id] gets a new item [member def_id].
 ## - give_trait: every unit of army [member army_id] gets trait [member def_id] for good (a wound: as its own
 ##   wound, healing with rest as from battle).
+## - level_up: every unit of army [member army_id] gets the experience for its next level ([Experience]).
 ## - take_site: the site at [member pos] goes to player [member owner] (its neutral guards leave).
 ## - spawn_group: an independent group [member def_id] (data/independents.json) appears at [member pos].
 ## - refill_slots: every site of the player can recruit its full number again this month.
 
 const TYPE: String = "debug"
 const ACTIONS: PackedStringArray = ["resources", "add_units", "heal", "kill", "refill", "teleport", "give_item", "take_site",
-	"spawn_group", "refill_slots", "give_trait"]
+	"spawn_group", "refill_slots", "give_trait", "level_up"]
 ## Actions that act on an army.
-const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait"]
+const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up"]
 ## Actions that act on a place.
 const ON_PLACE: PackedStringArray = ["teleport", "take_site", "spawn_group"]
 
@@ -119,6 +120,13 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 					Traits.grant_unit(content, army, unit, def_id, given.rest if given.rest > 0 else Traits.FOREVER)
 			else:
 				Traits.grant_army(content, army, def_id, Traits.FOREVER)
+		"level_up":
+			var gains: Array[Dictionary] = []
+			for unit: UnitState in army.units:
+				var next: int = Experience.needed(content, content.get_unit(unit.def_id), Experience.level_of(content, unit) + 1)
+				if next > unit.xp:
+					gains.append({"unit": unit.id, "xp": next - unit.xp})
+			Experience.apply(content, state, gains)
 		"take_site":
 			var site: SiteState = state.site_at(pos)
 			site.owner = owner

@@ -85,6 +85,31 @@ static func wounds_text(battle: Dictionary, viewer: int) -> String:
 	return Lang.n("Your troops kept %d wound: %s.", "Your troops kept %d wounds: %s.", total) % [total, ", ".join(parts)]
 
 
+## "2 of your troops rose a level: 1 x Experienced, 1 x Veteran." for [param viewer]'s units that reached a new
+## experience level in [param battle] ("" for none).
+static func levels_text(battle: Dictionary, viewer: int) -> String:
+	var owners: Array = DictRead.get_array(battle, "owners")
+	var mine: Dictionary[int, bool] = {}
+	for unit_data: Dictionary in DictRead.get_dict_array(battle, "units"):
+		var side: int = DictRead.get_int(unit_data, "side")
+		if side < owners.size() and roundi(DictRead.to_float(owners[side], -99.0)) == viewer:
+			mine[DictRead.get_int(unit_data, "uid")] = true
+	var counts: Dictionary[int, int] = {}
+	var total: int = 0
+	for entry: Dictionary in DictRead.get_dict_array(battle, "experience"):
+		var level: int = DictRead.get_int(entry, "level")
+		if level > 0 and mine.has(DictRead.get_int(entry, "unit")):
+			counts[level] = (counts[level] if counts.has(level) else 0) + 1
+			total += 1
+	if total == 0:
+		return ""
+	var parts: PackedStringArray = PackedStringArray()
+	for level: int in range(Game.content.xp_levels.size(), 0, -1):
+		if counts.has(level):
+			parts.append("%d x %s" % [counts[level], Experience.level_def(Game.content, level).name])
+	return Lang.n("%d of your troops rose a level: %s.", "%d of your troops rose a level: %s.", total) % [total, ", ".join(parts)]
+
+
 func _battle_entry(battle: Dictionary, viewer: int) -> PanelContainer:
 	var entry: PanelContainer = PanelContainer.new()
 	var style: StyleBoxFlat = StyleBoxFlat.new()
@@ -110,6 +135,13 @@ func _battle_entry(battle: Dictionary, viewer: int) -> PanelContainer:
 		hurt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hurt.add_theme_color_override("font_color", TraitIcon.FLAW.lightened(0.2))
 		column.add_child(hurt)
+	var risen: String = levels_text(battle, viewer)
+	if not risen.is_empty():
+		var learned: Label = Label.new()
+		learned.text = risen
+		learned.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		learned.add_theme_color_override("font_color", TraitIcon.BOON.lightened(0.2))
+		column.add_child(learned)
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 24)

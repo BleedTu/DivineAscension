@@ -33,11 +33,11 @@ Names, numbers and units marked *(placeholder)* are the engine side's stand-ins 
 - **NPC factions** have a simpler version of the same system.
 - *Today every army is hostile to every other; relations are the first step of diplomacy (roadmap step 17), pulled forward for the Senator.*
 
-### Unit experience 📝
-- **Every unit**, of every faction, gains a little experience from surviving a battle, killing enemies and the damage it dealt (each recorded in battle).
-- **Three levels:** experienced, battle-hardened, veteran. Each gives a small percentage more to its stats and a little more morale.
-- **Commanders level too**, but need more experience.
-- Numbers *(placeholder)* until tried.
+### Unit experience ✅
+- **Every unit**, of every faction and the independents too, gains a little experience from surviving a battle, killing enemies and the damage it dealt (each recorded in battle).
+- **Three levels:** experienced, battle-hardened, veteran. Each gives a small percentage more to hit points, attack, defense and strength, and a little more morale.
+- **Stronger units need more for each level**, by their power; **commanders** need twice as much. Levelling takes time for every unit.
+- Numbers *(placeholder)* until tried: survive 2, a kill 1, 1 per 10 damage; levels at 10 / 30 / 60 for a militiaman, +5 / 10 / 15% and +1 / 2 / 3 morale. In AI games today a few units reach the first level by the time a game ends (month 55–75); none go further. Longer games will see more.
 
 ### Traits and wounds ✅
 - Units carry traits (flying, undead, regeneration …) by nature, from items, or for a time from rituals; wounds are bad traits from heavy blows. See README, "Adding content".
@@ -169,7 +169,7 @@ Each step is one or a few branches, playable and tested on its own.
 
 | Step | What | Needs |
 | --- | --- | --- |
-| 0 | Unit experience and levels, for every faction | nothing |
+| 0 ✅ | Unit experience and levels, for every faction | nothing |
 | 1 | Relations between factions | nothing |
 | 2 | The Empire as an NPC faction: treasury, camps, castles, the 3 × 3 Capitolum (wall-breaking attacks), entry rules | 1 |
 | 3 | The Senator: villa start, slaves, training rituals, veteran promotion | 0, 2 |

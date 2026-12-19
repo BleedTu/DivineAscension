@@ -30,20 +30,21 @@ func open(army_id: int, unit_id: int = 0) -> void:
 		var item_def: ItemDef = Game.content.get_item(item.def_id)
 		if item.bearer == unit.id and item_def != null:
 			worn.append(item_def.name)
-	_show(Traits.fighting_def(Game.content, army, unit), unit.hp, worn, army, unit)
+	_show(Traits.fighting_def(Game.content, army, unit), unit.hp, worn, army, unit, Experience.level_of(Game.content, unit))
 
 
 ## Shows a unit of kind [param def_id] with [param hp] hit points left, wearing [param worn] (item names) and
-## having [param traits] (all its trait ids, as a battle report lists them): for units that are not in the
-## game's armies (a past battle, a site's garrison).
+## having [param traits] (all its trait ids, as a battle report lists them) at experience [param level]: for
+## units that are not in the game's armies (a past battle, a site's garrison).
 func show_unit(def_id: String, hp: int, worn: PackedStringArray = PackedStringArray(),
-		traits: PackedStringArray = PackedStringArray()) -> void:
+		traits: PackedStringArray = PackedStringArray(), level: int = 0) -> void:
 	var def: UnitDef = Game.content.get_unit(def_id)
 	if def != null:
-		_show(def.with_traits(Game.content.traits_of(traits), Game.content.weapons, Game.content.spells), hp, worn, null, null)
+		var shown: UnitDef = def.with_traits(Game.content.traits_of(traits), Game.content.weapons, Game.content.spells)
+		_show(Experience.at_level(Game.content, shown, level), hp, worn, null, null, level)
 
 
-func _show(def: UnitDef, hp: int, worn: PackedStringArray, army: ArmyState, unit: UnitState) -> void:
+func _show(def: UnitDef, hp: int, worn: PackedStringArray, army: ArmyState, unit: UnitState, level: int) -> void:
 	clear_body()
 	if def == null:
 		return
@@ -58,6 +59,7 @@ func _show(def: UnitDef, hp: int, worn: PackedStringArray, army: ArmyState, unit
 	var timed: Dictionary[String, int] = {}
 	if unit != null:
 		timed = Traits.held(army, unit)
+	body.add_child(experience_label(def.id, unit.xp if unit != null else -1, level))
 	body.add_child(_traits_row(def, timed))
 	var resists: String = resist_text(def)
 	if not resists.is_empty():
@@ -177,6 +179,31 @@ func _numbers(def: UnitDef, hp: int) -> GridContainer:
 		grid.add_child(key)
 		grid.add_child(value)
 	return grid
+
+
+## Its experience ([Experience]): its level and how far to the next ("Experienced · 23 / 65 experience to
+## Battle-hardened"), only the level when [param xp] is not known (-1); hovering shows what its level adds.
+static func experience_label(def_id: String, xp: int, level: int) -> Label:
+	var kind: UnitDef = Game.content.get_unit(def_id)
+	var levels: Array[ContentDB.ExperienceLevel] = Game.content.xp_levels
+	var parts: PackedStringArray = PackedStringArray()
+	var reached: ContentDB.ExperienceLevel = Experience.level_def(Game.content, level)
+	parts.append(reached.name if reached != null else Lang.t("No experience level yet"))
+	if xp >= 0 and kind != null:
+		if level < levels.size():
+			parts.append(Lang.t("%d / %d experience to %s") % [xp, Experience.needed(Game.content, kind, level + 1), levels[level].name])
+		else:
+			parts.append(Lang.t("%d experience") % xp)
+	var label: Label = Parchment.label(Lang.t("Experience: %s") % " · ".join(parts),
+		TraitIcon.BOON if reached != null else Color(0.75, 0.72, 0.64))
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	var lines: PackedStringArray = PackedStringArray([Lang.t("Units gain experience by surviving battles, killing enemies and dealing harm. Stronger units and commanders need more for each level.")])
+	for index: int in levels.size():
+		var step: ContentDB.ExperienceLevel = levels[index]
+		var needs: String = (" (%d)" % Experience.needed(Game.content, kind, index + 1)) if kind != null else ""
+		lines.append(Lang.t("%s%s: +%d%% hit points, attack, defense and strength, +%d morale") % [step.name, needs, step.percent, step.morale])
+	label.tooltip_text = "\n".join(lines)
+	return label
 
 
 ## Opens the full effects of trait [param trait_id] in the shown unit's trait row, as pressing its icon does.
