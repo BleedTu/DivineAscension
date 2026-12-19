@@ -94,8 +94,14 @@ Names, numbers and units marked *(placeholder)* are the engine side's stand-ins 
      - the Empire overlooks a battle or a few;
      - considerable damage (the value of units and sites taken from other senators or the Empire within a year) brings a demand for compensation of about that value;
      - unpaid, the Empire declares the senator a rebel and orders its termination.
-   - **Coalitions:** a senator who conquers other senators or forces them to submit leads a political coalition. Each coalition has a banner on the theme of the two-headed eagle, the Empire's symbol.
-   - **The Senate** decides the Empire's laws; the Kaiser has the last word.
+   - **Coalitions:** a senator who conquers other senators or forces them to submit leads a political coalition. Each coalition has a banner on the theme of the two-headed eagle, the Empire's symbol, and a name drawn from a pool *(placeholders)*: Aquila Gemina, Concordia Senatus, Fides Imperii, Corona Ferrea, Pax Aeterna, Lex Aurea, Gladius Rubeus, Sol Invictus.
+   - **The Senate** decides the Empire's laws; the Kaiser has the last word. Laws it can pass, for example:
+     - **tax relief** for some months: for every senator, for a coalition, or for one senator;
+     - **penalties or market sanctions** on other factions, NPC or player;
+     - **mandatory contribution of soldiers:** a senator who breaks it pays heavy reparations, favored above all when the Empire is under attack by another faction and losing;
+     - **war declarations** and the like;
+     - **great works:** a grand cathedral, another castle in a region; every senator must contribute resources or money to it.
+     - These are examples; more will come. Laws need the laws system (roadmap 12) and, for great works and market sanctions, buildings and markets (10, 13).
      - It meets every **4 years**, at the Capitolum (**every 2 years while testing**; raise it as games grow longer).
      - Every senator may attend and has to travel there.
      - Missing it costs favor; missing it too often costs rank, at last the title.

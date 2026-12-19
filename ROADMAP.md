@@ -150,6 +150,7 @@ Seasons change the land: in winter snow everywhere except dry lands, affecting m
 - **Faction rulebooks** change all of this: undead, insects, races that accept only their own kind.
 
 ### 12. Laws and civics
+The Empire's Senate passes laws too (tax relief, sanctions, mandatory soldiers, war, great works): see [FACTIONS.md](FACTIONS.md).
 Lasting choices per class that change their stats, with costs and trade-offs.
 
 ## Then: trade and making (after the crafting and alchemy design)
