@@ -7,6 +7,9 @@ extends RefCounted
 ## the ritual that opens the way to the Heavenly Origin once it knows it, goes for the sites a way to win needs,
 ## and takes such sites from a rival who is counting months toward winning. Weak armies wait at home for recruits.
 ##
+## It never targets the armies or sites of a player it is friendly or allied with ([Relations]), and only armies
+## of players who may attack it threaten its citadels; it does not declare war yet.
+##
 ## Responsible for: playing a whole turn for one player through ordinary commands (no special access).
 ## It is the rival in a game against a human, and drives the tame and match balance checks.
 
@@ -371,8 +374,8 @@ static func _needed_power(core: GameCore, player_id: int, pos: WorldPos) -> floa
 	var guard_power: float = 0.0
 	var site: SiteState = core.state.site_at(pos)
 	if site != null:
-		guard_power += ConquestRules.garrison_power(core.content, site, player_id)
-	for defender: ArmyState in ConquestRules.hostile_armies_at(core.state, pos, player_id):
+		guard_power += ConquestRules.garrison_power(core.content, core.state, site, player_id)
+	for defender: ArmyState in ConquestRules.hostile_armies_at(core.content, core.state, pos, player_id):
 		guard_power += army_power(core.content, defender)
 	return maxf(guard_power * SAFETY - _joining_power(core, player_id, pos), 0.0)
 
@@ -398,10 +401,10 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 	var best_score: float = 0.0
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
-		if site.owner == player_id:
+		if not Relations.can_attack(core.content, state, player_id, site.owner):
 			continue
-		var defenders: Array[ArmyState] = ConquestRules.hostile_armies_at(state, site.pos, player_id)
-		var guard_power: float = ConquestRules.garrison_power(core.content, site, player_id)
+		var defenders: Array[ArmyState] = ConquestRules.hostile_armies_at(core.content, state, site.pos, player_id)
+		var guard_power: float = ConquestRules.garrison_power(core.content, core.state, site, player_id)
 		var guarded_by_player: bool = guard_power > 0.0
 		for defender: ArmyState in defenders:
 			guard_power += army_power(core.content, defender)
@@ -489,7 +492,7 @@ static func _ride(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 		for site: SiteState in state.sites.values():
 			if site.pos.world != world or far.cost_to(Pathfinder.node(site.pos)) >= 0:
 				continue
-			if site.owner != player_id and _beatable(core, player_id, site, power):
+			if Relations.can_attack(core.content, state, player_id, site.owner) and _beatable(core, player_id, site, power):
 				wanted.append_array(_firm_ground(core.content, map, site.pos.cell))
 			elif stranded and site.link != null:
 				ways.append_array(_firm_ground(core.content, map, site.pos.cell))
@@ -564,8 +567,8 @@ static func _home_site(core: GameCore, player_id: int, pos: WorldPos) -> bool:
 
 ## Whether [param power] is enough to take [param site] from its guards and garrison, with the bot's margin.
 static func _beatable(core: GameCore, player_id: int, site: SiteState, power: float) -> bool:
-	var guard_power: float = ConquestRules.garrison_power(core.content, site, player_id)
-	for defender: ArmyState in ConquestRules.hostile_armies_at(core.state, site.pos, player_id):
+	var guard_power: float = ConquestRules.garrison_power(core.content, core.state, site, player_id)
+	for defender: ArmyState in ConquestRules.hostile_armies_at(core.content, core.state, site.pos, player_id):
 		if defender.owner >= 0:
 			return false
 		guard_power += army_power(core.content, defender)
@@ -610,7 +613,7 @@ static func _hunt_score(core: GameCore, player_id: int, far: Pathfinder.Reach, p
 		return 0.0
 	var power: float = 0.0
 	for other: ArmyState in core.state.armies_at(Pathfinder.pos_of(place)):
-		if other.owner != player_id:
+		if Relations.can_attack(core.content, core.state, player_id, other.owner):
 			power += army_power(core.content, other)
 	var value: float = 20.0 + power / 10.0
 	if _near_own_citadel(core, player_id, Pathfinder.pos_of(place)):
@@ -622,7 +625,8 @@ static func _hunt_score(core: GameCore, player_id: int, far: Pathfinder.Reach, p
 static func _threatened_home(core: GameCore, player_id: int, power: float) -> bool:
 	for army_id: int in core.state.army_ids_sorted():
 		var other: ArmyState = core.state.armies[army_id]
-		if other.owner >= 0 and other.owner != player_id and _near_own_citadel(core, player_id, other.pos) \
+		if other.owner >= 0 and Relations.can_attack(core.content, core.state, other.owner, player_id) \
+				and _near_own_citadel(core, player_id, other.pos) \
 				and army_power(core.content, other) * SAFETY > power:
 			return true
 	return false

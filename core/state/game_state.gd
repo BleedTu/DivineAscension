@@ -39,6 +39,11 @@ var random_events: bool = true
 var uniques_found: PackedStringArray = PackedStringArray()
 ## Cheats used from the debug panel ([DebugCommand]); 0 in a fair game.
 var cheats: int = 0
+## Relations between players ([Relations]): the standing of each pair ("a:b", lower id first), the pairs locked
+## as irredeemable, and the month of each pair's last hostile act.
+var relations: Dictionary[String, int] = {}
+var locked_relations: Dictionary[String, bool] = {}
+var relation_acts: Dictionary[String, int] = {}
 
 
 func is_over() -> bool:
@@ -164,6 +169,9 @@ func to_dict() -> Dictionary:
 		"random_events": random_events,
 		"uniques_found": Array(uniques_found),
 		"cheats": cheats,
+		"relations": relations.duplicate(),
+		"locked_relations": locked_relations.keys(),
+		"relation_acts": relation_acts.duplicate(),
 		"rng": rng.to_dict(),
 		"players": player_list,
 		"worlds": world_list,
@@ -186,6 +194,14 @@ static func from_dict(data: Dictionary) -> GameState:
 	state.random_events = DictRead.get_bool(data, "random_events", true)
 	state.uniques_found = DictRead.get_string_array(data, "uniques_found")
 	state.cheats = DictRead.get_int(data, "cheats")
+	var standings: Dictionary = DictRead.get_dict(data, "relations")
+	for pair: Variant in standings:
+		state.relations[str(pair)] = DictRead.get_int(standings, str(pair))
+	for pair: String in DictRead.get_string_array(data, "locked_relations"):
+		state.locked_relations[pair] = true
+	var acts: Dictionary = DictRead.get_dict(data, "relation_acts")
+	for pair: Variant in acts:
+		state.relation_acts[str(pair)] = DictRead.get_int(acts, str(pair))
 	state.rng = GameRng.from_dict(DictRead.get_dict(data, "rng"))
 	for entry: Dictionary in DictRead.get_dict_array(data, "players"):
 		state.players.append(PlayerState.from_dict(entry))

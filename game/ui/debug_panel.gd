@@ -30,6 +30,8 @@ var _item_pick: OptionButton
 var _trait_pick: OptionButton
 var _group_pick: OptionButton
 var _owner_pick: OptionButton
+var _relation_player: OptionButton
+var _relation_level: OptionButton
 var _worlds: VBoxContainer
 var _months: SpinBox
 var _attackers: LineEdit
@@ -126,6 +128,23 @@ func _cheats_tab() -> Control:
 			Game.submit(command)))
 	row.add_child(_button("Recruit again", func() -> void: Game.submit(_cheat("refill_slots")),
 		"Every site you hold can recruit its full number again this month"))
+	tab.add_child(ModalPanel.header("Relations"))
+	var relation_row: HBoxContainer = HBoxContainer.new()
+	tab.add_child(relation_row)
+	_relation_player = OptionButton.new()
+	_relation_player.clip_text = true
+	_relation_player.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	relation_row.add_child(_relation_player)
+	_relation_level = OptionButton.new()
+	for level_id: String in Relations.LEVELS:
+		_relation_level.add_item(level_id)
+	_relation_level.select(Relations.LEVELS.find(Relations.NEUTRAL))
+	relation_row.add_child(_relation_level)
+	relation_row.add_child(_button("Set relation", func() -> void:
+		var command: DebugCommand = _cheat("set_relation")
+		command.owner = _relation_player.get_selected_id()
+		command.def_id = Relations.LEVELS[_relation_level.selected]
+		Game.submit(command), "Your relation to the player chosen here becomes this level"))
 	tab.add_child(ModalPanel.header("The selected army"))
 	var units: HBoxContainer = HBoxContainer.new()
 	tab.add_child(units)
@@ -313,6 +332,10 @@ func _refresh() -> void:
 	for player: PlayerState in state.players:
 		_owner_pick.add_item(player.name, player.id)
 	_owner_pick.select(state.current().id)
+	_relation_player.clear()
+	for player: PlayerState in state.players:
+		if player.id != state.current().id:
+			_relation_player.add_item(player.name, player.id)
 	for child: Node in _worlds.get_children():
 		_worlds.remove_child(child)
 		child.queue_free()

@@ -18,6 +18,7 @@ extends Node
 ##   --night              night has fallen (as a ritual will bring it), for screenshots of the night light
 ##   --debug-panel=Tab    open the debug panel (F12) at start on that tab (Cheats, Map, Time, Battle,
 ##                        Display), for screenshots
+##   --relations          open the relations window at start, for screenshots
 ##   --benchmark          measure how fast the map draws in several views, print it and quit ([FrameBenchmark]);
 ##                        with --arena, how fast the battle screen draws that battle playing
 ##   --autoplay=N         the AI plays your side for N months (or until the game ends), for screenshots
@@ -39,6 +40,7 @@ extends Node
 
 var _map_view: MapView
 var _camera: MapCamera
+var _hud: Hud
 var _replay: BattleReplay
 var _formation: FormationPanel
 var _placement: PlacementLayer
@@ -65,6 +67,7 @@ func _ready() -> void:
 	_light.map_view = _map_view
 	add_child(_light)
 	var hud: Hud = Hud.new()
+	_hud = hud
 	hud.map_view = _map_view
 	hud.layer = WorldLight.LIGHT_LAYER + 2
 	add_child(hud)
@@ -134,6 +137,8 @@ func _ready() -> void:
 		_arena(options)
 	if options.has("night"):
 		_light.set_night(true, true)
+	if options.has("relations"):
+		_hud.toggle_relations()
 	if options.has("debug-panel"):
 		_debug.open_tab(options["debug-panel"])
 	if options.has("stats"):
@@ -240,7 +245,7 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = [], keep_
 	var defenders: Array[ArmyState] = []
 	if lead.attack_target != null:
 		attackers = armies
-		defenders = ConquestRules.hostile_armies_at(state, at, lead.owner)
+		defenders = ConquestRules.hostile_armies_at(Game.content, state, at, lead.owner)
 		var garrison: ArmyState = ConquestRules.garrison_army(Game.content, state, state.site_at(at), lead.owner, true)
 		if garrison != null:
 			defenders.append(garrison)

@@ -73,7 +73,7 @@ static func resolve_attacks(content: ContentDB, state: GameState) -> Array[GameE
 static func attack(content: ContentDB, state: GameState, attackers: Array[ArmyState], target: WorldPos) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	var owner: int = attackers[0].owner
-	var defenders: Array[ArmyState] = hostile_armies_at(state, target, owner)
+	var defenders: Array[ArmyState] = hostile_armies_at(content, state, target, owner)
 	var garrison: ArmyState = garrison_army(content, state, state.site_at(target), owner)
 	if defenders.is_empty() and garrison == null:
 		for army: ArmyState in attackers:
@@ -82,6 +82,14 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 	var fighting: Array[ArmyState] = defenders.duplicate()
 	if garrison != null:
 		fighting.append(garrison)
+	# A battle is a hostile act toward every player whose armies or garrison fight it.
+	var struck: Array[int] = []
+	for defender: ArmyState in fighting:
+		if not struck.has(defender.owner):
+			struck.append(defender.owner)
+			var turned: GameEvent = Relations.hostile_act(content, state, owner, defender.owner, content.relation_battle)
+			if turned != null:
+				events.append(turned)
 	var report: Battle.Report = Battle.fight(content, battle_rng(state, target, attackers[0].id), attackers, fighting,
 		Battle.Setting.at(content, state, target))
 	var data: Dictionary = report.to_dict()
@@ -143,9 +151,9 @@ static func _move_in(content: ContentDB, state: GameState, army: ArmyState, targ
 	return events
 
 
-## Whether [param site] has a garrison that would fight a player [param attacker].
-static func garrisoned_against(content: ContentDB, site: SiteState, attacker: int) -> bool:
-	if site == null or site.owner < 0 or site.owner == attacker:
+## Whether [param site] has a garrison that would fight a player [param attacker] (one that may attack its owner).
+static func garrisoned_against(content: ContentDB, state: GameState, site: SiteState, attacker: int) -> bool:
+	if site == null or site.owner < 0 or not Relations.can_attack(content, state, attacker, site.owner):
 		return false
 	var def: SiteDef = content.get_site(site.def_id)
 	return def != null and not def.garrison.is_empty()
@@ -155,7 +163,7 @@ static func garrisoned_against(content: ContentDB, site: SiteState, attacker: in
 ## It is not added to the state. With [param preview] its units get made-up negative ids and the state is not
 ## touched at all (for showing it, not fighting).
 static func garrison_army(content: ContentDB, state: GameState, site: SiteState, attacker: int, preview: bool = false) -> ArmyState:
-	if not garrisoned_against(content, site, attacker):
+	if not garrisoned_against(content, state, site, attacker):
 		return null
 	var army: ArmyState = ArmyState.new()
 	army.id = -site.id
@@ -169,8 +177,8 @@ static func garrison_army(content: ContentDB, state: GameState, site: SiteState,
 
 
 ## Fighting value of [param site]'s garrison against [param attacker] (0 when none), without creating it.
-static func garrison_power(content: ContentDB, site: SiteState, attacker: int) -> float:
-	if not garrisoned_against(content, site, attacker):
+static func garrison_power(content: ContentDB, state: GameState, site: SiteState, attacker: int) -> float:
+	if not garrisoned_against(content, state, site, attacker):
 		return 0.0
 	var total: float = 0.0
 	var def: SiteDef = content.get_site(site.def_id)
@@ -187,12 +195,15 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	if army.owner < 0:
 		return events
 	var site: SiteState = state.site_at(army.pos)
-	if site == null or site.owner == army.owner:
+	if site == null or site.owner == army.owner or not Relations.can_attack(content, state, army.owner, site.owner):
 		return events
 	var def: SiteDef = content.get_site(site.def_id)
 	if def != null and not def.capturable:
 		return events
 	var previous: int = site.owner
+	var turned: GameEvent = Relations.hostile_act(content, state, army.owner, previous, content.relation_site_taken)
+	if turned != null:
+		events.append(turned)
 	var loot_event: GameEvent = null
 	if def != null and previous == GameState.NOBODY and not def.loot.is_empty() and not site.looted:
 		site.looted = true
@@ -237,11 +248,12 @@ static func gate_crossed(army: ArmyState, from_world: int) -> GameEvent:
 	return GameEvent.make(GameEvent.GATE_CROSSED, {"army": army.id, "owner": army.owner, "from": from_world, "to": army.pos.world})
 
 
-## Armies on [param pos] that are hostile to [param owner] (everyone not owned by them, neutrals included).
-static func hostile_armies_at(state: GameState, pos: WorldPos, owner: int) -> Array[ArmyState]:
+## Armies on [param pos] that [param owner] may attack ([method Relations.can_attack]: not its own, not its
+## friends' or allies'; independents always).
+static func hostile_armies_at(content: ContentDB, state: GameState, pos: WorldPos, owner: int) -> Array[ArmyState]:
 	var found: Array[ArmyState] = []
 	for army: ArmyState in state.armies_at(pos):
-		if army.owner != owner:
+		if Relations.can_attack(content, state, owner, army.owner):
 			found.append(army)
 	return found
 

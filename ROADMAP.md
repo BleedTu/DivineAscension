@@ -179,7 +179,7 @@ Lasting choices per class that change their stats, with costs and trade-offs.
 ## Then: diplomacy
 
 ### 17. Relations and treaties
-- **Relations** between factions, with offers, demands, acceptance and refusal.
+- **Relations** between factions, with offers, demands, acceptance and refusal. *The relations themselves (levels, who may attack whom, war declared, grudges fading) are built, for the Senator; see [FACTIONS.md](FACTIONS.md). Offers, demands and treaties are left.*
 - **Treaties:** trade deal, open borders, non-aggression (can be broken at a cost), alliance (allies join battles), attack pact, expansion pact (shared control), migration pact.
 - **Some factions cannot or will not** use diplomacy.
 

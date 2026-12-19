@@ -30,6 +30,7 @@ var commander_panel: CommanderPanel
 var _item_panel: ItemPanel
 var _chronicle: Chronicle
 var _goals: GoalsPanel
+var _relations: RelationsPanel
 var _goal_banner: Label
 var _new_game_dialog: NewGameDialog
 var _end_screen: EndScreen
@@ -94,6 +95,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_report.reopen()
 		KEY_G:
 			_goals.toggle()
+		KEY_O:
+			_relations.toggle()
 		KEY_Q:
 			_ask_commander(commander_panel.rituals_requested, commander_panel.has_rituals_now())
 		KEY_T:
@@ -164,6 +167,7 @@ func _build() -> void:
 	var next: Button = _button(">", func() -> void: map_view.step_world(1))
 	next.tooltip_text = Lang.t("Next world (PgDn)")
 	world_row.add_child(next)
+	world_row.add_child(_button(Lang.t("Relations (O)"), func() -> void: _relations.toggle()))
 	world_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 8)
 	world_panel.offset_top = 44
 
@@ -222,6 +226,11 @@ func _build() -> void:
 	_goals.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 8)
 	_goals.offset_top = 92
 	_goals.offset_left = 700
+	_relations = RelationsPanel.new()
+	root.add_child(_relations)
+	_relations.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 8)
+	_relations.offset_top = 150
+	_relations.offset_left = 260
 
 	_goal_banner = _outlined_label(17)
 	_goal_banner.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
@@ -235,7 +244,7 @@ func _build() -> void:
 	var help: Label = _outlined_label(14)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	help.text = Lang.t("Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect\nTab: next army   Q / T / I / E: rituals, troops, stats, through a portal   R: report   G: goals   L: chronicle   PgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom   F3: fps")
+	help.text = Lang.t("Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect\nTab: next army   Q / T / I / E: rituals, troops, stats, through a portal   R: report   G: goals   O: relations   L: chronicle   PgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom   F3: fps")
 	root.add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 
@@ -305,6 +314,7 @@ func _refresh() -> void:
 	_world_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_refresh_goal_banner()
 	_goals.refresh()
+	_relations.refresh()
 	_status.tooltip_text = faction.name if faction != null else player.faction_id
 	_on_selection_changed(map_view.selected_army)
 	_refresh_recruit()
@@ -426,6 +436,11 @@ func _on_events(events: Array[GameEvent]) -> void:
 				_say(Lang.t("You are out of the game.") if player_id == human else Lang.t("%s is out of the game.") % _owner_name(player_id))
 			GameEvent.GAME_WON:
 				_end_screen.show_result()
+			GameEvent.RELATION_CHANGED:
+				var told_relation: String = relation_text(event.data, human)
+				if not told_relation.is_empty():
+					_say(told_relation)
+					_chronicle.add(told_relation)
 			GameEvent.GATE_CROSSED:
 				if DictRead.get_int(event.data, "owner") == human:
 					_say(Lang.t("Your army passes through the gate into %s.") % MapView.world_name(DictRead.get_int(event.data, "to")))
@@ -602,6 +617,30 @@ func _list_mercenaries(player: PlayerState, site: SiteState) -> void:
 		button.tooltip_text = joins + Lang.t(" Gone once hired, or when the month ends.") if check.ok else check.reason
 		button.pressed.connect(func() -> void: Game.submit(command))
 		_recruit_list.add_child(button)
+
+
+func toggle_relations() -> void:
+	_relations.toggle()
+
+
+## What a change of relation ([constant GameEvent.RELATION_CHANGED]) means for [param viewer], or "" when it is
+## not one of the two players: "Dusk Conclave declared war on you.", "You are now neutral with Dusk Conclave."
+static func relation_text(data: Dictionary, viewer: int) -> String:
+	var pair: Array = DictRead.get_array(data, "players")
+	if pair.size() != 2:
+		return ""
+	var first: int = roundi(DictRead.to_float(pair[0], -1.0))
+	var second: int = roundi(DictRead.to_float(pair[1], -1.0))
+	if viewer != first and viewer != second:
+		return ""
+	var other: int = second if viewer == first else first
+	if other < 0 or other >= Game.core.state.players.size():
+		return ""
+	var other_name: String = Game.core.state.players[other].name
+	var by: int = DictRead.get_int(data, "by", -1)
+	if DictRead.get_string(data, "why") == "war":
+		return Lang.t("You declared war on %s.") % other_name if by == viewer else Lang.t("%s declared war on you.") % other_name
+	return Lang.t("You are now %s with %s.") % [RelationsPanel.level_name(DictRead.get_string(data, "to")), other_name]
 
 
 func _owner_name(owner_id: int) -> String:

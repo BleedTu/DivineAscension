@@ -54,6 +54,16 @@
 			{ "id": "veteran", "name": "Veteran", "xp": 60, "percent": 15, "morale": 3 }
 		]
 	},
+	"relations": {
+		"_comment": "Relations between players: one standing per pair, -100 to 100. Below hostile_below they are hostile, from friendly_from friendly, from allied_from allied, neutral between; irredeemable is a lock that never changes (data/factions.json relations). start: the standing each level begins at. Friendly and allied players cannot attack each other and do not block each other's way; neutral, hostile and irredeemable ones can. A battle (battle) or a site taken (site_taken) lowers the pair's standing by that much and makes it at least hostile. Each month without a hostile act between them, a standing below 0 rises by recover, up to 0. Independents are hostile to everyone. Placeholders until tried.",
+		"hostile_below": -25,
+		"friendly_from": 25,
+		"allied_from": 60,
+		"start": { "hostile": -50, "neutral": 0, "friendly": 40, "allied": 80 },
+		"battle": 25,
+		"site_taken": 15,
+		"recover": 1
+	},
 	"calendar": [
 		{ "name": "Early Spring", "season": "spring" },
 		{ "name": "Mid Spring", "season": "spring" },

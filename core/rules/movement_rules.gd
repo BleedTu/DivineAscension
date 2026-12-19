@@ -17,16 +17,17 @@ static func graph_of(content: ContentDB, state: GameState) -> Pathfinder.Graph:
 	return graph
 
 
-## Tiles holding armies hostile to [param owner], or a rival's garrisoned site, on every world.
+## Tiles holding armies [param owner] may attack, or a garrisoned site it may attack, on every world: friends' and
+## allies' armies and sites do not stand in its way ([Relations]).
 static func blocked_for(content: ContentDB, state: GameState, owner: int) -> Dictionary[Vector3i, bool]:
 	var blocked: Dictionary[Vector3i, bool] = {}
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
-		if ConquestRules.garrisoned_against(content, site, owner):
+		if ConquestRules.garrisoned_against(content, state, site, owner):
 			blocked[Pathfinder.node(site.pos)] = true
 	for army_id: int in state.army_ids_sorted():
 		var other: ArmyState = state.armies[army_id]
-		if other.owner != owner:
+		if Relations.can_attack(content, state, owner, other.owner):
 			blocked[Pathfinder.node(other.pos)] = true
 	return blocked
 
