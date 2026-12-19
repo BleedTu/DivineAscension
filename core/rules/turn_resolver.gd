@@ -10,6 +10,10 @@ extends RefCounted
 ## and applies each world's own rules there ([WorldRules]).
 
 
+## How long each step of the last month's end took, in microseconds, in order (for tools/month_benchmark.gd).
+static var step_usec: Dictionary[String, int] = {}
+
+
 static func end_player_turn(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = [GameEvent.make(GameEvent.TURN_ENDED, {"player": state.current().id})]
 	for _seat: int in state.players.size():
@@ -25,19 +29,33 @@ static func end_player_turn(content: ContentDB, state: GameState) -> Array[GameE
 
 static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
+	step_usec.clear()
+	var clock: int = Time.get_ticks_usec()
 	events.append_array(ConquestRules.resolve_attacks(content, state))
+	clock = _lap("battles", clock)
 	events.append_array(Economy.collect_income(content, state))
 	Economy.heal_units(content, state)
+	clock = _lap("income and healing", clock)
 	events.append_array(WorldRules.burn(content, state))
 	events.append_array(Independents.grow_lairs(content, state))
 	events.append_array(CloudDrift.drift(content, state))
+	clock = _lap("world rules, lairs, clouds", clock)
 	events.append_array(WorldEvents.resolve_month(content, state))
+	clock = _lap("events", clock)
 	events.append_array(VictoryRules.advance_goals(content, state))
 	events.append_array(Traits.month_passed(content, state))
+	clock = _lap("goals and traits", clock)
 	state.turn += 1
 	for army_id: int in state.army_ids_sorted():
 		var army: ArmyState = state.armies[army_id]
 		army.ap = army.max_ap(content)
 	events.append_array(Mercenaries.roll_offers(content, state))
+	_lap("movement and mercenaries", clock)
 	events.append(GameEvent.make(GameEvent.MONTH_STARTED, {"turn": state.turn}))
 	return events
+
+
+static func _lap(step: String, since: int) -> int:
+	var now: int = Time.get_ticks_usec()
+	step_usec[step] = now - since
+	return now
