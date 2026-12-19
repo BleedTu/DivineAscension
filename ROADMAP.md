@@ -32,7 +32,7 @@ Last updated 2026-12-19. This is the plan from here to the full game. The creati
   - **Recruits:** levies and mercenaries.
   - **Battles:** battles at the end of the month; weapons, damage types and lasting effects; battle spells; commanders, leadership, command rank and morale per army.
   - **Before a battle:** battle line and attack preview; fixed fields with zones; placing units by hand; battle orders (Auto, Advance, Hit and run, Hold) and focus.
-- **Foundations:** saves with versions and upgrade steps (4c); mods (data, pictures, translations) and every text through translation (4e); traits for units, items and armies (1).
+- **Foundations:** saves with versions and upgrade steps (4c); mods (data, pictures, translations) and every text through translation (4e); traits for units, items and armies (1); wounds and their treatment (2).
 
 ## Milestones
 
@@ -62,7 +62,9 @@ One system for every lasting property, good or bad:
 - **Starting set:** about 15 classic traits, used in battle and on the map.
 - **Done when:** a trait from data changes battles and movement, the replay and the stats window show it, and the AI counts it when it weighs armies.
 
-### 2. Wounds and treatment
+### 2. ✅ Wounds and treatment
+**Done:** 10 placeholder wounds from heavy blows (by damage type and weight), healing with rest or by rituals, a Rite of Restoration for lasting wounds, prosthesis items, wounds in battle reports and the army panel, dismissing crippled troops. **Left:** aging (with population); resting at home healing faster; showing a wound an item makes up for.
+
 - **Who:** every unit can suffer lasting wounds. Mostly from heavy and critical hits, so a normal battle doesn't maim everyone.
 - **Examples:** lost eye (worse aim), lost arm (no shield, or one weapon fewer), lost leg (slower), scars, sickness. Commanders and deities too.
 - **Wounds are bad traits**, so they can be treated: rest for small ones; items, rituals and pills for the rest (regrow a limb, a new limb, a prosthesis).
@@ -78,8 +80,9 @@ One system for every lasting property, good or bad:
 - **A faction's own rules are traits and settings in data:** no population (undead), population as food (insects), sacrifices, no diplomacy, its own resource, its own ways to win.
 - **Test the system with a third faction.** One that plays very differently (for example an undead faction) shows the system works before the other 20 arrive.
 
-### 4b. Measuring a month, and a random stream per battle
-- **A month benchmark** (`--benchmark-month`, like the drawing benchmarks): fills the worlds with many factions, armies and NPCs and measures how long the end of a month takes. Today a month takes about 50 ms; this tool shows when a later step breaks the budget.
+### 4b. ✅ Measuring a month, and a random stream per battle
+**Done:** `tools/month_benchmark.gd` and a stream per battle. **First numbers** (this machine): an ordinary 2-player game ends a month in about 22 ms (66 ms at worst), its AI turns take 61 ms. A crowded one (8 players, 368 armies, 3,355 units) takes 340–660 ms a month end, nearly all of it battles (about 100 ms each), and 3.5 s of AI turns: the first targets for "Performance and simulation".
+- **A month benchmark** (`tools/month_benchmark.gd`, like the drawing benchmarks): fills the worlds with many factions, armies and NPCs and measures how long the end of a month takes. Today a month takes about 50 ms; this tool shows when a later step breaks the budget.
 - **Each battle gets its own random-number stream**, seeded from the game seed, the month and the tile, instead of one shared stream. Results stay the same, now and later, however battles are run. This is what allows battles in parallel (see "Performance and simulation").
 
 ### 4c. ✅ Saves that survive updates

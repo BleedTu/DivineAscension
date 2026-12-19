@@ -82,7 +82,8 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 	var fighting: Array[ArmyState] = defenders.duplicate()
 	if garrison != null:
 		fighting.append(garrison)
-	var report: Battle.Report = Battle.fight(content, state.rng, attackers, fighting, Battle.Setting.at(content, state, target))
+	var report: Battle.Report = Battle.fight(content, battle_rng(state, target, attackers[0].id), attackers, fighting,
+		Battle.Setting.at(content, state, target))
 	var data: Dictionary = report.to_dict()
 	data["pos"] = target.to_dict()
 	data["attacker"] = attackers[0].id
@@ -285,6 +286,13 @@ static func _loot(content: ContentDB, from: ArmyState, to: ArmyState, spoils: Ar
 		if to.owner >= 0:
 			events.append(Items.found_event(to, item, "loot"))
 	return events
+
+
+## The random stream of the battle [param attacker_id] starts at [param target] this month: its own, seeded
+## from the game's seed, the month, the place and the attacker, so a battle comes out the same however many
+## battles were fought before it or beside it, and battles could be fought in parallel.
+static func battle_rng(state: GameState, target: WorldPos, attacker_id: int) -> GameRng:
+	return state.rng.derived(["battle", state.turn, target.world, target.cell.x, target.cell.y, attacker_id])
 
 
 static func _first_standing(state: GameState, armies: Array[ArmyState]) -> ArmyState:

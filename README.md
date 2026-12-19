@@ -21,6 +21,7 @@ GODOT=/c/Users/Anwender/Desktop/Godot_v4.7.2-stable_win64.exe
 "$GODOT" --path . -- --arena=dawn_swordsman*6:militia*8 --zoom=90   # a made-up battle, frozen at the first strike
 "$GODOT" --headless --path . -s res://tools/tame_sim.gd -- --seeds=5 --months=120   # balance: months for the bot to tame every world
 "$GODOT" --headless --path . -s res://tools/match_sim.gd -- --seeds=10 --months=200 # balance: AI against AI, win rate per faction
+"$GODOT" --headless --path . -s res://tools/month_benchmark.gd -- --players=8         # how long a month takes in a crowded game (AI turns, month end by step)
 "$GODOT" --headless --path . -s res://tools/content_report.gd -- --out=report.md     # check data/ and art; list every faction, item and event
 "$GODOT" --headless --path . -s res://tools/make_art_templates.gd                    # rebuild the art guide images in assets/templates/
 GODOT=$GODOT tools/run_tests.sh         # all tests, headless
@@ -165,6 +166,7 @@ Every position is a `WorldPos` (world index + tile). `GameState.worlds` holds on
   4. In the Heavenly Origin, the **last guardians** hold the Heavenly Throne. Celestial Stairs lead on to the **Ascended Realm**, birthplace of the angels, where angel hosts guard the 4 **Heavenly Gates**, placed at random.
 - **Faction ways to win:** every faction is to have at least one of its own. The system is in (`"faction"` on an entry in `data/victory.json`); the factions' own goals are the creative lead's to write.
 - **Requirements** for ways to win and for rituals (`requires`) are data: `hold` a number of sites of a kind, have a `resource` stockpiled, have a number of a `unit`, know a `secret`, or have an army on a `world`.
+- **A random stream per battle:** each battle draws from its own stream, seeded from the game's seed, the month, the tile and the attacking army (`ConquestRules.battle_rng`), never from the game's shared stream. A battle comes out the same however many battles or rolls came before it, so battles can later run in parallel.
 - **The gate:** `tests/slow/test_ai_games.gd` plays AI against AI until someone wins, then replays the whole game from its command log to the same checksum. `tools/match_sim.gd` reports the same over many seeds.
 
 ## Items, events and Chaos (Phase 4)
