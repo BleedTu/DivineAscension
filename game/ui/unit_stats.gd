@@ -8,6 +8,11 @@ extends ModalPanel
 const SLOTTED_INK: Color = Color(0.25, 0.4, 0.15)
 
 
+func _init() -> void:
+	# One size for every unit; a long page scrolls.
+	fixed_size = true
+
+
 ## Shows unit [param unit_id] of army [param army_id] (its commander when [param unit_id] is 0).
 func open(army_id: int, unit_id: int = 0) -> void:
 	var army: ArmyState = Game.core.state.get_army(army_id) if Game.core != null else null
@@ -66,16 +71,13 @@ func _show(def: UnitDef, hp: int, worn: PackedStringArray, army: ArmyState, unit
 	body.add_child(text)
 	if army != null and unit != null and Game.core != null and army.owner == Game.core.state.current().id:
 		_add_dismiss(army, unit)
-	var exit: Button = ModalPanel.button(Lang.t("Exit (Esc)"), close)
-	exit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	body.add_child(exit)
+	footer.add_child(ModalPanel.button(Lang.t("Exit (Esc)"), close))
 	visible = true
 
 
-## Buttons to send this unit home, or every crippled unit of its army (lasting wounds), for good.
+## Buttons (in the footer) to send this unit home, or every crippled unit of its army (lasting wounds), for good.
 func _add_dismiss(army: ArmyState, unit: UnitState) -> void:
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
+	var row: HBoxContainer = footer
 	if unit.id != army.leader_id:
 		row.add_child(ModalPanel.button(Lang.t("Dismiss this unit"), _dismiss.bind(army.id, [unit.id] as Array[int])))
 	var crippled: Array[int] = []
@@ -87,10 +89,6 @@ func _add_dismiss(army: ArmyState, unit: UnitState) -> void:
 			crippled.size()) % crippled.size(), _dismiss.bind(army.id, crippled))
 		all_button.tooltip_text = Lang.t("Sends home every unit of this army with a lasting wound (not its commander).")
 		row.add_child(all_button)
-	if row.get_child_count() > 0:
-		body.add_child(row)
-	else:
-		row.free()
 
 
 func _dismiss(army_id: int, unit_ids: Array[int]) -> void:
