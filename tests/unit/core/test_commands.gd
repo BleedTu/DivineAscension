@@ -24,8 +24,12 @@ func _some_target(army: ArmyState) -> Vector2i:
 
 
 func test_new_game_gives_each_player_an_army() -> void:
-	assert_eq(core.state.players.size(), 2)
+	assert_eq(core.state.contestants(), 2)
+	assert_eq(core.state.players.size(), 3, "and the Empire's seat (an NPC faction) after them")
+	assert_true(core.state.players[2].npc)
 	for player: PlayerState in core.state.players:
+		if player.npc:
+			continue
 		var army: ArmyState = _army_of(player.id)
 		assert_true(TestFixtures.content().get_unit(army.commander().def_id).commander)
 		assert_eq(army.ap, army.max_ap(TestFixtures.content()))
@@ -87,9 +91,9 @@ func test_end_turn_passes_to_next_player_then_new_month() -> void:
 		# Random events and mercenary offers depend on the dice; the order of the rest does not.
 		if event.type not in [GameEvent.WORLD_EVENT, GameEvent.MERCENARIES_OFFERED]:
 			types.append(event.type)
-	assert_eq(types, PackedStringArray([GameEvent.TURN_ENDED, GameEvent.INCOME, GameEvent.INCOME, GameEvent.CLOUDS_DRIFTED,
-		GameEvent.MONTH_STARTED, GameEvent.PLAYER_TURN_STARTED]),
-		"income for both players (they hold their citadels), the clouds drift, then the new month")
+	assert_eq(types, PackedStringArray([GameEvent.TURN_ENDED, GameEvent.INCOME, GameEvent.INCOME, GameEvent.INCOME,
+		GameEvent.CLOUDS_DRIFTED, GameEvent.MONTH_STARTED, GameEvent.PLAYER_TURN_STARTED]),
+		"income for both players (they hold their citadels) and the Empire, the clouds drift, then the new month")
 
 
 func test_ai_plays_and_ends_its_turn() -> void:

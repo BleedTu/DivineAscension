@@ -39,6 +39,14 @@ var bounty: Dictionary[String, int] = {}
 var cleared_into: String = ""
 ## Drawn as a landmark instead of a plaque: this decoration picture (assets/decor/<landmark>.png, such as a
 ## tall mountain), grown by [member landmark_scale], with the site's name above it; "" for a plaque.
+## Held by NPC faction [member faction] when a game starts ([NpcFactions]), which keeps [member post] there: the
+## army (unit id -> count, its commander first) it mans the site with and fills up from its treasury.
+var faction: String = ""
+var post: Dictionary[String, int] = {}
+## Entering it as a player its owner may not attack (a friend or ally): with at most [member escort] units
+## (0: any number), and never when [member forbidden].
+var escort: int = 0
+var forbidden: bool = false
 var landmark: String = ""
 var landmark_scale: float = 1.0
 
@@ -60,6 +68,10 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 	def.capturable = DictRead.get_bool(data, "capturable", true)
 	def.holy = DictRead.get_bool(data, "holy", false)
 	def.garrison = _int_dict(DictRead.get_dict(data, "garrison"))
+	def.faction = DictRead.get_string(data, "faction")
+	def.post = _int_dict(DictRead.get_dict(data, "post"))
+	def.escort = maxi(DictRead.get_int(data, "escort", 0), 0)
+	def.forbidden = DictRead.get_bool(data, "forbidden", false)
 	def.loot = DictRead.get_string(data, "loot")
 	def.loot_chance = clampi(DictRead.get_int(data, "loot_chance", 100 if not def.loot.is_empty() else 0), 0, 100)
 	var lair: Dictionary = DictRead.get_dict(data, "lair")

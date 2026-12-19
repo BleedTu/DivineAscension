@@ -18,6 +18,12 @@ var gathers: Dictionary[String, Dictionary] = {}
 ## How it stands with other factions when a game starts ([Relations]): faction id -> level (irredeemable,
 ## hostile, friendly, allied; neutral when not named).
 var relations: Dictionary[String, String] = {}
+## An NPC faction ([NpcFactions]): not chosen by players; it joins every game that has one of its [member worlds],
+## owns the sites that name it, keeps their posts manned from its own treasury and takes no turns.
+var npc: bool = false
+var worlds: PackedStringArray = PackedStringArray()
+## What it pays for a unit when it is not the unit's own cost (unit id -> resource -> amount).
+var prices: Dictionary[String, Dictionary] = {}
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef:
@@ -40,6 +46,15 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 		for resource: Variant in amounts.keys():
 			typed[str(resource)] = DictRead.get_int(amounts, str(resource))
 		def.gathers[str(key)] = typed
+	def.npc = DictRead.get_bool(data, "npc", false)
+	def.worlds = DictRead.get_string_array(data, "worlds")
+	var priced: Dictionary = DictRead.get_dict(data, "prices")
+	for key: Variant in priced.keys():
+		var amounts: Dictionary = DictRead.get_dict(priced, str(key))
+		var typed: Dictionary[String, int] = {}
+		for resource: Variant in amounts.keys():
+			typed[str(resource)] = DictRead.get_int(amounts, str(resource))
+		def.prices[str(key)] = typed
 	var standing: Dictionary = DictRead.get_dict(data, "relations")
 	for key: Variant in standing.keys():
 		var shown: String = DictRead.get_string(standing, str(key))
@@ -52,6 +67,15 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 	if def.commander.is_empty():
 		errors.append("faction '%s': no commander" % def.id)
 	return def
+
+
+## What it pays for one unit [param def]: its price here, else the unit's own cost.
+func price_of(def: UnitDef) -> Dictionary[String, int]:
+	if prices.has(def.id):
+		var found: Dictionary[String, int] = {}
+		found.assign(prices[def.id])
+		return found
+	return def.cost
 
 
 ## What this faction gathers each month from a site of [param site_id], by resource.

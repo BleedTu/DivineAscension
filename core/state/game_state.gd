@@ -50,13 +50,22 @@ func is_over() -> bool:
 	return winner >= 0
 
 
-## Players still in the game, in seat order.
+## Players still in the game, in seat order (NPC factions do not play to win and are not counted).
 func players_alive() -> Array[PlayerState]:
 	var alive: Array[PlayerState] = []
 	for player: PlayerState in players:
-		if not player.eliminated:
+		if not player.eliminated and not player.npc:
 			alive.append(player)
 	return alive
+
+
+## How many seats play to win (every player but NPC factions).
+func contestants() -> int:
+	var count: int = 0
+	for player: PlayerState in players:
+		if not player.npc:
+			count += 1
+	return count
 
 
 func new_id() -> int:

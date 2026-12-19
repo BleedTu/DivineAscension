@@ -5,6 +5,8 @@ extends GutTest
 func test_each_player_starts_on_their_own_citadel() -> void:
 	var core: GameCore = TestFixtures.new_core(31)
 	for player: PlayerState in core.state.players:
+		if player.npc:
+			continue
 		var army: ArmyState = core.state.armies_of(player.id)[0]
 		var site: SiteState = core.state.site_at(army.pos)
 		assert_not_null(site)
@@ -26,7 +28,7 @@ func test_sites_follow_each_worlds_rules() -> void:
 				if site.pos.world != world_index:
 					continue
 				cells.append(site.pos.cell)
-				if site.link != null or site.owner >= 0:
+				if site.link != null or (site.owner >= 0 and not core.state.players[site.owner].npc):
 					continue
 				counts[site.def_id] = (counts[site.def_id] if counts.has(site.def_id) else 0) + 1
 				for rule: WorldDef.SiteRule in world.site_rules:

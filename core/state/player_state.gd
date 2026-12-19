@@ -18,12 +18,14 @@ var rituals_done: PackedStringArray = PackedStringArray()
 var goal_months: Dictionary[String, int] = {}
 ## Mercenary offers (data/mercenaries.json ids) open to them this month.
 var offers: PackedStringArray = PackedStringArray()
+## An NPC faction's seat ([NpcFactions]): it takes no turns and does not play to win.
+var npc: bool = false
 
 
 func to_dict() -> Dictionary:
 	return {"id": id, "name": name, "faction": faction_id, "ai": is_ai, "resources": resources.duplicate(),
 		"eliminated": eliminated, "secrets": secrets.duplicate(), "rituals_done": rituals_done.duplicate(),
-		"goal_months": goal_months.duplicate(), "offers": offers.duplicate()}
+		"goal_months": goal_months.duplicate(), "offers": offers.duplicate(), "npc": npc}
 
 
 static func from_dict(data: Dictionary) -> PlayerState:
@@ -32,6 +34,7 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	player.name = DictRead.get_string(data, "name")
 	player.faction_id = DictRead.get_string(data, "faction")
 	player.is_ai = DictRead.get_bool(data, "ai", false)
+	player.npc = DictRead.get_bool(data, "npc", false)
 	player.eliminated = DictRead.get_bool(data, "eliminated", false)
 	player.secrets = DictRead.get_string_array(data, "secrets")
 	player.rituals_done = DictRead.get_string_array(data, "rituals_done")

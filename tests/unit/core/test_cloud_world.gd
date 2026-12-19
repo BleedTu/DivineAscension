@@ -20,7 +20,21 @@ func _sky(lasting: Array[Vector2i], cloud: Array[Vector2i], heading: Vector2i) -
 	map.drifts.append(drift)
 	CloudDrift.repaint(map, core.content.get_world("cloud_realm"))
 	core.state.worlds[0] = map
+	core.state.rng = _steady_rng(4)
 	return core
+
+
+## A random stream whose first [param draws] rolls keep a cloud's wind as it is (none under the turn chance),
+## so the drift tests do not depend on where the game's own stream stands.
+func _steady_rng(draws: int) -> GameRng:
+	for game_seed: int in range(1, 10000):
+		var probe: GameRng = GameRng.from_seed(game_seed)
+		var steady: bool = true
+		for _draw: int in draws:
+			steady = steady and probe.range_int(1, 100) > CloudDrift.TURN_CHANCE
+		if steady:
+			return GameRng.from_seed(game_seed)
+	return GameRng.from_seed(1)
 
 
 func test_the_cloud_realm_lies_over_the_mortal_world_with_islands_and_drifting_clouds() -> void:

@@ -41,8 +41,11 @@ func validate(content: ContentDB) -> PackedStringArray:
 	if seats.size() < 1:
 		problems.append("no players")
 	for seat: Seat in seats:
-		if content.get_faction(seat.faction_id) == null:
+		var faction: FactionDef = content.get_faction(seat.faction_id)
+		if faction == null:
 			problems.append("unknown faction '%s'" % seat.faction_id)
+		elif faction.npc:
+			problems.append("faction '%s' is an NPC faction and cannot be played" % seat.faction_id)
 	return problems
 
 
