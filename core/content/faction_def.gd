@@ -15,6 +15,9 @@ var start_resources: Dictionary[String, int] = {}
 var recruits: PackedStringArray = PackedStringArray()
 ## The faction's own resources collected each month from the sites it holds: site id -> resource id -> amount.
 var gathers: Dictionary[String, Dictionary] = {}
+## How it stands with other factions when a game starts ([Relations]): faction id -> level (irredeemable,
+## hostile, friendly, allied; neutral when not named).
+var relations: Dictionary[String, String] = {}
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef:
@@ -37,6 +40,13 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 		for resource: Variant in amounts.keys():
 			typed[str(resource)] = DictRead.get_int(amounts, str(resource))
 		def.gathers[str(key)] = typed
+	var standing: Dictionary = DictRead.get_dict(data, "relations")
+	for key: Variant in standing.keys():
+		var shown: String = DictRead.get_string(standing, str(key))
+		if not Relations.LEVELS.has(shown):
+			errors.append("faction '%s': relation to '%s' must be one of %s" % [def.id, str(key), ", ".join(Relations.LEVELS)])
+			continue
+		def.relations[str(key)] = shown
 	if def.id.is_empty():
 		errors.append("faction entry without an id")
 	if def.commander.is_empty():

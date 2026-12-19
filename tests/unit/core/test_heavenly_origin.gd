@@ -33,7 +33,7 @@ func test_every_game_has_hell_the_heavenly_origin_and_the_ascended_realm() -> vo
 		assert_eq(gates.size(), 4, "seed %d: four Heavenly Gates" % game_seed)
 		for gate: SiteState in gates:
 			assert_eq(gate.pos.world, realm)
-			assert_gt(ConquestRules.hostile_armies_at(core.state, gate.pos, 0).size(), 0, "angels guard every gate")
+			assert_gt(ConquestRules.hostile_armies_at(core.content, core.state, gate.pos, 0).size(), 0, "angels guard every gate")
 		var pits: Array[SiteState] = _sites_of_kind(core, "sinners_pit")
 		assert_eq(pits.size(), 1, "seed %d: one Pit of the First Sinner" % game_seed)
 		assert_eq(pits[0].pos.world, core.state.world_index_of("hell"))

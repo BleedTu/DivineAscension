@@ -71,6 +71,9 @@ const CHEATED: String = "cheated"
 ## The clouds of a world drifted at the end of the month: {world, carried (army ids moved with them)}
 ## ([CloudDrift]). Each carried army also has its own [constant ARMY_MOVED].
 const CLOUDS_DRIFTED: String = "clouds_drifted"
+## The relation of two players changed level ([Relations]): players [a, b], from, to (levels), standing, by
+## (who acted), why ("attack", "war", "time", "debug").
+const RELATION_CHANGED: String = "relation_changed"
 
 var type: String = ""
 var data: Dictionary = {}

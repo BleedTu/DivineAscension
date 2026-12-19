@@ -148,4 +148,4 @@ func test_the_debug_hero_cannot_die_and_cuts_through_anything() -> void:
 	var result: CommandResult = TestFixtures.move_and_fight(core, army, WorldPos.at(0, Vector2i(2, 0)))
 	assert_true(result.ok, result.reason)
 	assert_not_null(core.state.get_army(army.id), "the Debug Hero lives")
-	assert_true(ConquestRules.hostile_armies_at(core.state, WorldPos.at(0, Vector2i(2, 0)), 0).is_empty(), "and wins")
+	assert_true(ConquestRules.hostile_armies_at(core.content, core.state, WorldPos.at(0, Vector2i(2, 0)), 0).is_empty(), "and wins")

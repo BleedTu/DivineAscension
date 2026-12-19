@@ -76,6 +76,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 				Independents.spawn_group(game_content, initial, def.guard, site.pos)
 	_make_gates(game_content, initial, world_ids, results)
 	Mercenaries.roll_offers(game_content, initial)
+	Relations.start(game_content, initial)
 	return initial
 
 

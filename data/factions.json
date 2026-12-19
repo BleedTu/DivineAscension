@@ -1,5 +1,5 @@
 {
-	"_comment": "Playable factions. Both are placeholders until the creative lead's faction designs replace them. recruits = units this faction can recruit at its citadels (commanders included). gathers = the faction's own resources it collects each month from the sites it holds, by site id (on top of the site's normal income). Its rituals are in data/rituals.json.",
+	"_comment": "Playable factions. Both are placeholders until the creative lead's faction designs replace them. recruits = units this faction can recruit at its citadels (commanders included). gathers = the faction's own resources it collects each month from the sites it holds, by site id (on top of the site's normal income). Its rituals are in data/rituals.json. relations = how it stands with other factions when a game starts (irredeemable, hostile, friendly or allied; neutral when not named; with two different words for one pair, the lower wins). Placeholder: Dawn and Dusk start hostile.",
 	"factions": [
 		{
 			"id": "dawn_covenant",
@@ -9,6 +9,7 @@
 			"start_units": [ { "unit": "dawn_spearman", "count": 6 }, { "unit": "dawn_archer", "count": 2 } ],
 			"start_resources": { "gold": 100, "iron": 10, "radiance": 20, "divinity": 0 },
 			"recruits": ["dawn_spearman", "dawn_swordsman", "dawn_archer", "imperial_legionarius", "chronomancer"],
+			"relations": { "dusk_conclave": "hostile" },
 			"gathers": {
 				"citadel": { "radiance": 4 }, "town": { "radiance": 3 }, "village": { "radiance": 1 }, "shrine": { "radiance": 2 }
 			}

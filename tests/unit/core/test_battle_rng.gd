@@ -41,6 +41,6 @@ func test_the_same_battle_fought_twice_comes_out_the_same() -> void:
 				core.state.rng.range_int(0, 10)
 		var target: WorldPos = WorldPos.at(0, Vector2i(1, 0))
 		var report: Battle.Report = Battle.fight(core.content, ConquestRules.battle_rng(core.state, target, attackers.id),
-			[attackers] as Array[ArmyState], ConquestRules.hostile_armies_at(core.state, target, 0), Battle.Setting.at(core.content, core.state, target))
+			[attackers] as Array[ArmyState], ConquestRules.hostile_armies_at(core.content, core.state, target, 0), Battle.Setting.at(core.content, core.state, target))
 		reports.append(report.to_dict())
 	assert_eq(reports[1], reports[0], "the same battle, however far the game's own stream had moved")

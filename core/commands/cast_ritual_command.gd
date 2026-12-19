@@ -166,7 +166,7 @@ static func _open_ground(content: ContentDB, state: GameState, owner: int, pos: 
 	var site: SiteState = state.site_at(pos)
 	if site != null and site.owner != owner:
 		return false
-	return ConquestRules.hostile_armies_at(state, pos, owner).is_empty()
+	return ConquestRules.hostile_armies_at(content, state, pos, owner).is_empty()
 
 
 ## "village, town or farm".

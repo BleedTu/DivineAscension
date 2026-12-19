@@ -26,12 +26,12 @@ Names, numbers and units marked *(placeholder)* are the engine side's stand-ins 
 - ✅ **The Heavenly Throne:** hold the Heavenly Throne in the Heavenly Origin and the 4 Heavenly Gates of the Ascended Realm for 7 months in a row (found through secrets).
 - 💭 More shared ways to win come with the worlds; hidden ones are learned through lore and items.
 
-### Relations 📝
-- **Every pair of factions has a relation:** irredeemable, hostile, neutral, friendly or allied. It decides who fights whom.
-- **Most factions start neutral.** Some start hostile or irredeemable toward each other; some start allied (the Senator with the Empire).
-- **Actions move it:** attacks, damage, tribute, gifts, treaties, decrees.
-- **NPC factions** have a simpler version of the same system.
-- *Today every army is hostile to every other; relations are the first step of diplomacy (roadmap step 17), pulled forward for the Senator.*
+### Relations 🔶
+- **Every pair of players has a relation:** irredeemable, hostile, neutral, friendly or allied, read from a standing between -100 and 100. It decides who fights whom.
+- **Most factions start neutral.** Some start hostile or irredeemable toward each other; some start allied (the Senator with the Empire). Written per faction in `data/factions.json` (placeholder: Dawn and Dusk start hostile).
+- **Who fights whom:** neutral, hostile and irredeemable players can attack each other; friends and allies cannot, do not block each other's way and cannot take each other's sites. Monsters and bandits are hostile to everyone.
+- **Actions move it:** a battle or a site taken makes a pair hostile and lowers the standing further; a player can declare war on a friend or ally; grudges fade by 1 a month without fighting, back to neutral; irredeemable never changes.
+- **Built:** all of the above, a relations window (O) and messages when a relation changes. **Left:** tribute, gifts, treaties and decrees that raise or lower it (diplomacy, roadmap 17); NPC factions' simpler version (with the Empire); the AI never declares war yet, so two allied AIs never fight.
 
 ### Unit experience ✅
 - **Every unit**, of every faction and the independents too, gains a little experience from surviving a battle, killing enemies and the damage it dealt (each recorded in battle).
@@ -170,7 +170,7 @@ Each step is one or a few branches, playable and tested on its own.
 | Step | What | Needs |
 | --- | --- | --- |
 | 0 ✅ | Unit experience and levels, for every faction | nothing |
-| 1 | Relations between factions | nothing |
+| 1 ✅ | Relations between factions | nothing |
 | 2 | The Empire as an NPC faction: treasury, camps, castles, the 3 × 3 Capitolum (wall-breaking attacks), entry rules | 1 |
 | 3 | The Senator: villa start, slaves, training rituals, veteran promotion | 0, 2 |
 | 4 | Rank, favor, taxes, the noble; contributions with cooldowns; buying and borrowing Imperial armies | 3 |

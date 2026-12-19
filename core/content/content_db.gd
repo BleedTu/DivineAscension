@@ -142,6 +142,15 @@ var xp_power_exponent: float = 0.5
 var xp_levels: Array[ExperienceLevel] = []
 ## Each unit kind's experience factor once worked out ([method Experience.factor]).
 var xp_factors: Dictionary[String, float] = {}
+## Relations between players (data/rules.json "relations"; [Relations]): the lines between levels, the standing
+## each level starts at, what a battle and a site taken cost, and how much a grudge fades each month.
+var relation_hostile_below: int = -25
+var relation_friendly_from: int = 25
+var relation_allied_from: int = 60
+var relation_start: Dictionary[String, int] = {"hostile": -50, "neutral": 0, "friendly": 40, "allied": 80}
+var relation_battle: int = 25
+var relation_site_taken: int = 15
+var relation_recover: int = 1
 
 
 ## The worlds a game starting on [param start_world] is played on: that world first, then every world joined
@@ -567,6 +576,18 @@ func _read_rules(dir: String) -> void:
 			continue
 		last_xp = level.xp
 		xp_levels.append(level)
+	var relations: Dictionary = DictRead.get_dict(data, "relations")
+	relation_hostile_below = clampi(DictRead.get_int(relations, "hostile_below", -25), -99, 0)
+	relation_friendly_from = clampi(DictRead.get_int(relations, "friendly_from", 25), 1, 99)
+	relation_allied_from = clampi(DictRead.get_int(relations, "allied_from", 60), relation_friendly_from + 1, 100)
+	var starts: Dictionary = DictRead.get_dict(relations, "start")
+	for level_id: String in ["hostile", "neutral", "friendly", "allied"]:
+		if starts.has(level_id):
+			relation_start[level_id] = clampi(DictRead.get_int(starts, level_id), -100, 100)
+	relation_start["hostile"] = mini(relation_start["hostile"], relation_hostile_below - 1)
+	relation_battle = maxi(DictRead.get_int(relations, "battle", 25), 0)
+	relation_site_taken = maxi(DictRead.get_int(relations, "site_taken", 15), 0)
+	relation_recover = maxi(DictRead.get_int(relations, "recover", 1), 0)
 	for entry: Dictionary in DictRead.get_dict_array(data, "calendar"):
 		var month: Month = Month.new()
 		month.name = DictRead.get_string(entry, "name")

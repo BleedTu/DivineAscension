@@ -18,10 +18,11 @@ extends Command
 ## - take_site: the site at [member pos] goes to player [member owner] (its neutral guards leave).
 ## - spawn_group: an independent group [member def_id] (data/independents.json) appears at [member pos].
 ## - refill_slots: every site of the player can recruit its full number again this month.
+## - set_relation: the player's relation to player [member owner] becomes level [member def_id] ([Relations]).
 
 const TYPE: String = "debug"
 const ACTIONS: PackedStringArray = ["resources", "add_units", "heal", "kill", "refill", "teleport", "give_item", "take_site",
-	"spawn_group", "refill_slots", "give_trait", "level_up"]
+	"spawn_group", "refill_slots", "give_trait", "level_up", "set_relation"]
 ## Actions that act on an army.
 const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up"]
 ## Actions that act on a place.
@@ -81,6 +82,11 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		"spawn_group":
 			if content.get_group(def_id) == null:
 				return CommandResult.refused(Lang.t("No group '%s'.") % def_id)
+		"set_relation":
+			if not Relations.is_pair(state, player, owner):
+				return CommandResult.refused(Lang.t("Pick another player."))
+			if not Relations.LEVELS.has(def_id):
+				return CommandResult.refused(Lang.t("No relation '%s'.") % def_id)
 	return CommandResult.accepted()
 
 
@@ -138,7 +144,14 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		"refill_slots":
 			for site: SiteState in state.sites_of(player):
 				site.recruited_count = 0
-	return [GameEvent.make(GameEvent.CHEATED, {"player": player, "action": action})]
+	var events: Array[GameEvent] = [GameEvent.make(GameEvent.CHEATED, {"player": player, "action": action})]
+	if action == "set_relation":
+		var before: String = Relations.level(content, state, player, owner)
+		Relations.set_level(content, state, player, owner, def_id)
+		var turned: GameEvent = Relations.changed(content, state, player, owner, before, "debug")
+		if turned != null:
+			events.append(turned)
+	return events
 
 
 func _fields() -> Dictionary:

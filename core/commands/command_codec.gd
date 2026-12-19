@@ -37,4 +37,6 @@ static func from_dict(data: Dictionary) -> Command:
 			return PlaceUnitsCommand.from_fields(data)
 		DebugCommand.TYPE:
 			return DebugCommand.from_fields(data)
+		DeclareWarCommand.TYPE:
+			return DeclareWarCommand.from_fields(data)
 	return null
