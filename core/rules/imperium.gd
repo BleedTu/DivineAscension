@@ -5,7 +5,7 @@ extends RefCounted
 ## - Taxes: each month, right after income, the subject pays the tax of its rank (the noble's when it lost its
 ##   title) on the gold it earned, into the overlord's real treasury.
 ## - Favor and rank: favor comes from services ([ImperialCommand]), each with its own cooldown so none can be
-##   abused: gold given and armies given (they join the overlord's forces). Its rank is the highest whose favor
+##   abused: gold given and armies given (they join the overlord's forces). It fades slowly as months pass. Its rank is the highest whose favor
 ##   it has, at least 1. Favor below [member SubjectDef.lose_title_below] costs the title for good: it is a noble,
 ##   taxed harder and allowed only so many troops in all its armies.
 ## - Imperial armies: from a rank on it may ask for one of the overlord's patrols, which serves it for some
@@ -198,12 +198,22 @@ static func buy(content: ContentDB, state: GameState, player: PlayerState, site:
 	return [GameEvent.make(GameEvent.ARMY_LENT, {"player": player.id, "army": army.id, "until": player.loans[army.id], "why": "bought"})]
 
 
-## The month passes for every subject: armies whose months are over go back, and now and then the overlord
-## gives one of its patrols to a subject of high enough rank that has none.
+## How much favor [param player] loses this month as time passes (0 when it has none).
+static func fading(content: ContentDB, player: PlayerState) -> int:
+	var def: SubjectDef = subject_def(content, player)
+	if def == null or player.favor <= 0:
+		return 0
+	return mini(maxi(floori(player.favor * def.fade_percent / 100.0), def.fade_least), player.favor)
+
+
+## The month passes for every subject: its favor fades a little, armies whose months are over go back, and now
+## and then the overlord gives one of its patrols to a subject of high enough rank that has none.
 static func month_passed(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for player: PlayerState in state.players:
 		var lord: PlayerState = overlord(content, state, player)
+		if lord != null and not player.eliminated:
+			events.append_array(gain_favor(content, state, player, -fading(content, player), "time"))
 		var ids: Array[int] = player.loans.keys()
 		ids.sort()
 		for army_id: int in ids:

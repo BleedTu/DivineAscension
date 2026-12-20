@@ -37,6 +37,10 @@ var buy_from_rank: int = 7
 var buy_price: Dictionary[String, int] = {}
 var buy_months: int = 20
 var buy_cooldown: int = 6
+## Favor fades by this percent each month (rounded down, but at least [member fade_least] while above 0), so it
+## is worth more used soon than hoarded; it never fades below 0.
+var fade_percent: float = 1.0
+var fade_least: int = 1
 
 
 static func from_dict(data: Dictionary, faction_id: String, errors: PackedStringArray) -> SubjectDef:
@@ -78,6 +82,9 @@ static func from_dict(data: Dictionary, faction_id: String, errors: PackedString
 		def.buy_price[str(key)] = DictRead.get_int(price, str(key))
 	def.buy_months = maxi(DictRead.get_int(buy, "months", def.buy_months), 1)
 	def.buy_cooldown = maxi(DictRead.get_int(buy, "cooldown", def.buy_cooldown), 0)
+	var fade: Dictionary = DictRead.get_dict(data, "fade")
+	def.fade_percent = maxf(DictRead.get_float(fade, "percent", def.fade_percent), 0.0)
+	def.fade_least = maxi(DictRead.get_int(fade, "least", def.fade_least), 0)
 	return def
 
 

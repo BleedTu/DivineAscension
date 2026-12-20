@@ -150,3 +150,20 @@ func test_standing_is_saved() -> void:
 	assert_true(saved.noble)
 	assert_eq(saved.ready_at, me.ready_at)
 	assert_eq(saved.loans, me.loans)
+
+
+func test_favor_fades_slowly_as_months_pass_but_never_below_nothing() -> void:
+	var core: GameCore = _game()
+	var me: PlayerState = _senator(core)
+	me.favor = 500
+	Imperium.month_passed(core.content, core.state)
+	assert_eq(me.favor, 495, "1 percent of 500")
+	me.favor = 30
+	Imperium.month_passed(core.content, core.state)
+	assert_eq(me.favor, 29, "at least 1 while above nothing")
+	me.favor = 0
+	Imperium.month_passed(core.content, core.state)
+	assert_eq(me.favor, 0)
+	me.favor = -50
+	Imperium.month_passed(core.content, core.state)
+	assert_eq(me.favor, -50, "a bad name does not fade away")

@@ -134,6 +134,7 @@ Names, numbers and units marked *(placeholder)* are the engine side's stand-ins 
       - **standing in the Empire** (step 4; the Empire window, P):
         - **taxes:** each month 30% of its gold income goes into the Empire's treasury, less at higher ranks (down to 20% at rank 9);
         - **favor and rank:** 9 ranks by favor (0, 40, 100 … 950); favor comes from gold given (1 per 10 gold, every 3 months at most) and armies given to the Empire's forces (by their strength, every 6 months; they must stand by an Imperial site, and the senator himself cannot be given);
+        - **favor fades:** 1% of it each month (at least 1 while above 0, never below 0), so it is worth using before it is lost;
         - **the noble:** below -100 favor the title is lost for good: 50% tax and at most 30 troops in all its armies. Nothing lowers favor yet but the debug panel; missed duties and feuds come with steps 5 and 6;
         - **Imperial armies:** from rank 4 it may ask for one of the Empire's patrols, which serves it 6 months (every 12 months); from rank 2 one is now and then given unasked; from rank 7 it may buy one for 2,000 gold, serving 20 months. Then they go back to the Empire;
         - **access:** the Imperial Fortress opens to a senator of rank 6 with a small escort;
