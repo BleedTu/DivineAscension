@@ -39,6 +39,8 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused(Lang.t("Nobody answers that offer."))
 	if not unit.commander and RecruitCommand.army_here(state, site, player) == null:
 		return CommandResult.refused(Lang.t("Mercenaries need a commander on the site to lead them."))
+	if not Imperium.can_take(content, state, state.players[player], offer.count):
+		return CommandResult.refused(Lang.t("A noble may have at most %d troops.") % Imperium.subject_def(content, state.players[player]).noble_army_cap)
 	var points: int = Leadership.points_of(unit) * offer.count
 	if not unit.commander and Leadership.army_with_room(content, state, site.pos, player, points) == null:
 		return CommandResult.refused(Lang.t("Your commanders here cannot lead %d more command points.") % points)

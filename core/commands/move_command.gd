@@ -44,7 +44,9 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	if not reach.can_reach(goal) and not reach.can_attack(goal):
 		if MovementRules.closed_for(content, state, army).has(goal):
 			var site_def: SiteDef = content.get_site(state.site_at(target).def_id)
-			if site_def.forbidden:
+			if site_def.forbidden and site_def.open_from_rank > 0 and not Imperium.may_enter(content, state, player, site_def):
+				return CommandResult.refused(Lang.t("%s is open only to senators of rank %d or higher.") % [site_def.name, site_def.open_from_rank])
+			if site_def.forbidden and not Imperium.may_enter(content, state, player, site_def):
 				return CommandResult.refused(Lang.t("%s is forbidden to you.") % site_def.name)
 			return CommandResult.refused(Lang.t("Only a small escort may enter %s: at most %d units.") % [site_def.name, site_def.escort])
 		var terrain: TerrainDef = content.get_terrain(map.terrain_at(target.cell))

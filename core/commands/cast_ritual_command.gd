@@ -67,6 +67,8 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		var points: int = Leadership.points_of(content.get_unit(ritual.unit)) * ritual.count_at(site_here.def_id if site_here != null else "")
 		if points > Leadership.room(content, army):
 			return CommandResult.refused(Lang.t("Your commanders cannot lead %d more command points.") % points)
+		if not Imperium.can_take(content, state, owner, ritual.count_at(site_here.def_id if site_here != null else "")):
+			return CommandResult.refused(Lang.t("A noble may have at most %d troops.") % Imperium.subject_def(content, owner).noble_army_cap)
 	if ritual.kind == RitualDef.OPEN_WAY:
 		var world_index: int = state.world_index_of(ritual.world)
 		if world_index < 0 or world_index == army.pos.world:

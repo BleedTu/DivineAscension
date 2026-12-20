@@ -74,6 +74,16 @@ const CLOUDS_DRIFTED: String = "clouds_drifted"
 ## The relation of two players changed level ([Relations]): players [a, b], from, to (levels), standing, by
 ## (who acted), why ("attack", "war", "time", "debug").
 const RELATION_CHANGED: String = "relation_changed"
+## A subject paid its overlord's tax on its gold income ([Imperium]): {player, to, gold, percent}.
+const TAX_PAID: String = "tax_paid"
+## A subject's favor changed: {player, amount, favor, why ("gold", "army", "debug"), from_rank, rank}.
+const FAVOR_CHANGED: String = "favor_changed"
+## A subject's favor fell so low it lost its title and is a noble now: {player}.
+const TITLE_LOST: String = "title_lost"
+## An overlord's army now serves a subject: {player, army, until (month), why ("asked", "given", "bought")}.
+const ARMY_LENT: String = "army_lent"
+## An army lent or sold to a subject went back to its overlord: {player, army, to}.
+const ARMY_RETURNED: String = "army_returned"
 
 var type: String = ""
 var data: Dictionary = {}

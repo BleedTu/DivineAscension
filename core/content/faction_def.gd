@@ -21,6 +21,8 @@ var relations: Dictionary[String, String] = {}
 ## An NPC faction ([NpcFactions]): not chosen by players; it joins every game that has one of its [member worlds],
 ## owns the sites that name it, keeps their posts manned from its own treasury and takes no turns.
 var npc: bool = false
+## Serving an NPC overlord ([Imperium]): the Senator under the Empire; null for a free faction.
+var subject: SubjectDef = null
 ## The site its players start on instead of the world's (the Senator's villa); "" for the world's.
 var start_site: String = ""
 var worlds: PackedStringArray = PackedStringArray()
@@ -55,6 +57,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 		def.gathers[str(key)] = typed
 	def.npc = DictRead.get_bool(data, "npc", false)
 	def.start_site = DictRead.get_string(data, "start_site")
+	if data.has("subject"):
+		def.subject = SubjectDef.from_dict(DictRead.get_dict(data, "subject"), def.id, errors)
 	def.worlds = DictRead.get_string_array(data, "worlds")
 	var priced: Dictionary = DictRead.get_dict(data, "prices")
 	for key: Variant in priced.keys():

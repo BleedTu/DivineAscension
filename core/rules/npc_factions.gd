@@ -97,7 +97,7 @@ static func _patrol(content: ContentDB, state: GameState, player: PlayerState, f
 	for army_id: int in ids:
 		if not state.armies.has(army_id) or state.armies[army_id].owner != player.id or state.armies[army_id].leaderless():
 			player.patrols.erase(army_id)
-	while player.patrols.size() < faction.patrol_count:
+	while player.patrols.size() + Imperium.lent_out(content, state, player.id) < faction.patrol_count:
 		var raised: ArmyState = _raise_patrol(content, state, player, faction)
 		if raised == null:
 			break
@@ -124,28 +124,33 @@ static func _raise_patrol(content: ContentDB, state: GameState, player: PlayerSt
 	if home == null:
 		return null
 	var total: Dictionary[String, int] = {}
-	var order: Array[UnitDef] = []
+	var led: bool = false
 	for unit_id: String in faction.patrol_units:
 		var def: UnitDef = content.get_unit(unit_id)
 		if def == null:
 			continue
 		var price: Dictionary[String, int] = faction.price_of(def)
 		if price.is_empty():
-			continue
+			return null
+		led = led or def.commander
 		for resource: String in price:
 			total[resource] = (total[resource] if total.has(resource) else 0) + price[resource] * faction.patrol_units[unit_id]
-		if def.commander:
-			order.push_front(def)
-		else:
-			order.append(def)
-	if order.is_empty() or not order[0].commander or not (free or Economy.can_afford(player, total)):
+	if not led or not (free or Economy.can_afford(player, total)):
 		return null
 	if not free:
 		Economy.pay(player, total)
-	var army: ArmyState = _new_army(state, player.id, home.pos)
-	for def: UnitDef in order:
-		for _i: int in faction.patrol_units[def.id]:
-			_enlist(content, state, army, def)
+	return raise(content, state, player.id, home.pos, faction.patrol_units)
+
+
+## A new army of [param owner_id] at [param pos] with [param units] (unit id -> count), commanders first.
+static func raise(content: ContentDB, state: GameState, owner_id: int, pos: WorldPos, units: Dictionary[String, int]) -> ArmyState:
+	var army: ArmyState = _new_army(state, owner_id, pos)
+	for leading: bool in [true, false]:
+		for unit_id: String in units:
+			var def: UnitDef = content.get_unit(unit_id)
+			if def != null and def.commander == leading:
+				for _i: int in units[unit_id]:
+					_enlist(content, state, army, def)
 	return army
 
 
@@ -201,7 +206,7 @@ const NO_NODE: Vector3i = Vector3i(-1, -1, -1)
 ## What within reach [param army] is sure to beat and may attack (see the class notes), or [constant NO_NODE].
 static func _prey(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, army: ArmyState,
 		reach: Pathfinder.Reach) -> Vector3i:
-	var own: float = _power(content, [army])
+	var own: float = power_of(content, [army])
 	var best: Vector3i = NO_NODE
 	var best_cost: int = 0
 	var nodes: Array[Vector3i] = reach.attack_costs.keys()
@@ -223,7 +228,7 @@ static func _prey(content: ContentDB, state: GameState, player: PlayerState, fac
 			willing = true
 		if not willing:
 			continue
-		var against: float = _power(content, foes)
+		var against: float = power_of(content, foes)
 		if own < PATROL_ODDS * against:
 			continue
 		if best == NO_NODE or reach.attack_costs[node] < best_cost:
@@ -266,7 +271,7 @@ static func _gap(a: WorldPos, b: WorldPos) -> int:
 
 
 ## The fighting strength of [param armies]: each unit's power by its share of health.
-static func _power(content: ContentDB, armies: Array[ArmyState]) -> float:
+static func power_of(content: ContentDB, armies: Array[ArmyState]) -> float:
 	var total: float = 0.0
 	for army: ArmyState in armies:
 		for unit: UnitState in army.units:

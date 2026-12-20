@@ -47,6 +47,8 @@ var post: Dictionary[String, int] = {}
 ## (0: any number), and never when [member forbidden].
 var escort: int = 0
 var forbidden: bool = false
+## A forbidden site still open to the owner's subjects of this rank or higher ([Imperium]); 0 for none.
+var open_from_rank: int = 0
 var landmark: String = ""
 var landmark_scale: float = 1.0
 
@@ -72,6 +74,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 	def.post = _int_dict(DictRead.get_dict(data, "post"))
 	def.escort = maxi(DictRead.get_int(data, "escort", 0), 0)
 	def.forbidden = DictRead.get_bool(data, "forbidden", false)
+	def.open_from_rank = maxi(DictRead.get_int(data, "open_from_rank"), 0)
 	def.loot = DictRead.get_string(data, "loot")
 	def.loot_chance = clampi(DictRead.get_int(data, "loot_chance", 100 if not def.loot.is_empty() else 0), 0, 100)
 	var lair: Dictionary = DictRead.get_dict(data, "lair")

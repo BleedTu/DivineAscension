@@ -1,0 +1,105 @@
+class_name ImperialPanel
+extends PanelContainer
+## The Senator's standing in the Empire ([Imperium]): rank, favor, the tax it pays, and its services: gold or an
+## army given for favor, an Imperial army asked for or bought, the Imperial armies serving it now. Toggled with
+## the Empire button in the world row or with P; the button shows only for a subject.
+
+## The gold gifts offered as buttons.
+const GIFTS: Array[int] = [100, 500, 2000]
+
+## The army a gift of troops would give (the selected one); set by the HUD.
+var selected_army: int = -1
+var _rows: VBoxContainer
+
+
+func _ready() -> void:
+	visible = false
+	var look: StyleBoxFlat = StyleBoxFlat.new()
+	look.bg_color = Color(0.1, 0.09, 0.08, 0.94)
+	look.set_border_width_all(1)
+	look.border_color = Color(0.55, 0.22, 0.22)
+	look.set_corner_radius_all(3)
+	look.set_content_margin_all(12)
+	add_theme_stylebox_override("panel", look)
+	_rows = VBoxContainer.new()
+	_rows.add_theme_constant_override("separation", 6)
+	_rows.custom_minimum_size = Vector2(480, 0)
+	add_child(_rows)
+
+
+func toggle() -> void:
+	visible = not visible
+	refresh()
+
+
+## Rebuilds the window from the running game.
+func refresh() -> void:
+	if not visible or Game.core == null:
+		return
+	for old: Node in _rows.get_children():
+		_rows.remove_child(old)
+		old.queue_free()
+	var content: ContentDB = Game.content
+	var state: GameState = Game.core.state
+	var me: PlayerState = state.current()
+	var def: SubjectDef = Imperium.subject_def(content, me)
+	var lord: PlayerState = Imperium.overlord(content, state, me)
+	if def == null or lord == null:
+		_line(Lang.t("You serve no overlord in this game."))
+		return
+	_line(Lang.t("Standing in %s") % lord.name, Color(1.0, 0.85, 0.6))
+	var rank: int = Imperium.rank_of(content, state, me)
+	if me.noble:
+		_line(Lang.t("You lost your title: a noble pays %d%% tax and may have at most %d troops.") % [def.noble_tax, def.noble_army_cap])
+	else:
+		var next: String = Lang.t("next rank at %d") % def.ranks[rank].favor if rank < def.ranks.size() else Lang.t("the highest rank")
+		_line(Lang.t("%s (rank %d of %d), favor %d, %s") % [Imperium.rank_name(content, state, me), rank, def.ranks.size(), me.favor, next])
+		_line(Lang.t("Below %d favor you lose your title.") % def.lose_title_below, Color(0.7, 0.68, 0.62))
+	_line(Lang.t("Tax: %d%% of your gold income goes to the Empire's treasury (last month %d gold).") % [
+		Imperium.tax_percent(content, state, me), me.taxed])
+	_header(Lang.t("Give gold (%d favor for every %d gold)") % [1, def.gold_per_favor])
+	var gifts: HBoxContainer = HBoxContainer.new()
+	_rows.add_child(gifts)
+	for gold: int in GIFTS:
+		gifts.add_child(_service(Lang.t("%d gold") % gold, ImperialCommand.create(me.id, Imperium.GIVE_GOLD, gold)))
+	_header(Lang.t("Give an army to the Empire's forces"))
+	var army: ArmyState = state.get_army(selected_army)
+	var worth: String = Lang.t("(favor %d)") % Imperium.army_favor(content, me, army) if army != null and army.owner == me.id else ""
+	_rows.add_child(_service(Lang.t("Give the selected army %s") % worth, ImperialCommand.create(me.id, Imperium.GIVE_ARMY, 0, selected_army)))
+	_header(Lang.t("Imperial armies"))
+	_rows.add_child(_service(Lang.t("Ask for an army (rank %d; it serves %d months)") % [def.ask_from_rank, def.lend_months],
+		ImperialCommand.create(me.id, Imperium.ASK_ARMY)))
+	_rows.add_child(_service(Lang.t("Buy an army for %s (rank %d; it serves %d months)") % [Economy.describe(def.buy_price),
+		def.buy_from_rank, def.buy_months], ImperialCommand.create(me.id, Imperium.BUY_ARMY)))
+	var ids: Array[int] = me.loans.keys()
+	ids.sort()
+	for army_id: int in ids:
+		var serving: ArmyState = state.get_army(army_id)
+		if serving != null:
+			_line(Lang.n("An Imperial army at (%d, %d) serves you %d more month.", "An Imperial army at (%d, %d) serves you %d more months.",
+				me.loans[army_id] - state.turn) % [serving.pos.cell.x, serving.pos.cell.y, me.loans[army_id] - state.turn])
+
+
+func _line(text: String, color: Color = Color(0.86, 0.84, 0.78)) -> void:
+	var label: Label = Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(480, 0)
+	label.add_theme_color_override("font_color", color)
+	_rows.add_child(label)
+
+
+func _header(text: String) -> void:
+	_line(text, Color(0.95, 0.75, 0.45))
+
+
+## A button for [param command], greyed out with the reason as its tooltip when it cannot be done now.
+func _service(text: String, command: ImperialCommand) -> Button:
+	var check: CommandResult = command.validate(Game.content, Game.core.state)
+	var button: Button = ModalPanel.button(text, func() -> void:
+		Game.submit(command)
+		refresh())
+	button.disabled = not check.ok or Game.core.state.current().is_ai
+	button.tooltip_text = "" if check.ok else check.reason
+	button.mouse_filter = Control.MOUSE_FILTER_PASS
+	return button

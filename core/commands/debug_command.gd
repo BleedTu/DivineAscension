@@ -19,10 +19,11 @@ extends Command
 ## - spawn_group: an independent group [member def_id] (data/independents.json) appears at [member pos].
 ## - refill_slots: every site of the player can recruit its full number again this month.
 ## - set_relation: the player's relation to player [member owner] becomes level [member def_id] ([Relations]).
+## - add_favor: the player gains [member amount] favor with its overlord ([Imperium]; less when negative).
 
 const TYPE: String = "debug"
 const ACTIONS: PackedStringArray = ["resources", "add_units", "heal", "kill", "refill", "teleport", "give_item", "take_site",
-	"spawn_group", "refill_slots", "give_trait", "level_up", "set_relation"]
+	"spawn_group", "refill_slots", "give_trait", "level_up", "set_relation", "add_favor"]
 ## Actions that act on an army.
 const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up"]
 ## Actions that act on a place.
@@ -145,6 +146,8 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			for site: SiteState in state.sites_of(player):
 				site.recruited_count = 0
 	var events: Array[GameEvent] = [GameEvent.make(GameEvent.CHEATED, {"player": player, "action": action})]
+	if action == "add_favor":
+		events.append_array(Imperium.gain_favor(content, state, state.players[player], amount, "debug"))
 	if action == "set_relation":
 		var before: String = Relations.level(content, state, player, owner)
 		Relations.set_level(content, state, player, owner, def_id)

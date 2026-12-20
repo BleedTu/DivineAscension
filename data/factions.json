@@ -1,5 +1,5 @@
 {
-	"_comment": "Playable factions. Both are placeholders until the creative lead's faction designs replace them. recruits = units this faction can recruit at its citadels (commanders included). gathers = the faction's own resources it collects each month from the sites it holds, by site id (on top of the site's normal income). Its rituals are in data/rituals.json. relations = how it stands with other factions when a game starts (irredeemable, hostile, friendly or allied; neutral when not named; with two different words for one pair, the lower wins). Placeholder: Dawn and Dusk start hostile; the Senator and the Empire start allied (both name each other: a pair takes the lower of their two words). start_site = the site its players start on instead of the world's (the Senator's villa). npc = an NPC faction (the Empire): nobody plays it; it joins every game that has one of its worlds, owns the sites whose faction names it, and keeps their posts manned from its own treasury, paying prices for units that have no cost of their own. patrols = armies it keeps walking between its sites: count, units, and from = the kinds of its sites where a new one is raised (paid whole), in order of preference.",
+	"_comment": "Playable factions. Both are placeholders until the creative lead's faction designs replace them. recruits = units this faction can recruit at its citadels (commanders included). gathers = the faction's own resources it collects each month from the sites it holds, by site id (on top of the site's normal income). Its rituals are in data/rituals.json. relations = how it stands with other factions when a game starts (irredeemable, hostile, friendly or allied; neutral when not named; with two different words for one pair, the lower wins). Placeholder: Dawn and Dusk start hostile; the Senator and the Empire start allied (both name each other: a pair takes the lower of their two words). start_site = the site its players start on instead of the world's (the Senator's villa). subject = it serves an NPC faction (of): ranks (name, favor needed, tax percent of gold income, lowest first); below lose_title_below favor it is a noble for good (noble tax, army_cap troops in all its armies); give_gold and give_army = favor for gold (gold_per_favor, at least least) and for armies given (power_per_favor), each with a cooldown in months; lend = from ask_from_rank it may ask for one of the overlord's patrols for months (cooldown), and from gift_from_rank one is given now and then (gift_chance percent a month); buy = from from_rank it may buy an army of the overlord's for price, serving months. npc = an NPC faction (the Empire): nobody plays it; it joins every game that has one of its worlds, owns the sites whose faction names it, and keeps their posts manned from its own treasury, paying prices for units that have no cost of their own. patrols = armies it keeps walking between its sites: count, units, and from = the kinds of its sites where a new one is raised (paid whole), in order of preference.",
 	"factions": [
 		{
 			"id": "dawn_covenant",
@@ -32,7 +32,17 @@
 			"start_units": [{ "unit": "legionary", "count": 6 }, { "unit": "sellsword", "count": 4 }, { "unit": "slave", "count": 50 }],
 			"start_resources": { "gold": 150 },
 			"recruits": ["slave", "sellsword"],
-			"relations": { "empire": "allied" }
+			"relations": { "empire": "allied" },
+			"subject": {
+				"of": "empire",
+				"ranks": [{ "name": "Rank I (placeholder)", "favor": 0, "tax": 30 }, { "name": "Rank II (placeholder)", "favor": 40, "tax": 30 }, { "name": "Rank III (placeholder)", "favor": 100, "tax": 29 }, { "name": "Rank IV (placeholder)", "favor": 180, "tax": 28 }, { "name": "Rank V (placeholder)", "favor": 280, "tax": 27 }, { "name": "Rank VI (placeholder)", "favor": 400, "tax": 26 }, { "name": "Rank VII (placeholder)", "favor": 550, "tax": 25 }, { "name": "Rank VIII (placeholder)", "favor": 730, "tax": 23 }, { "name": "Rank IX (placeholder)", "favor": 950, "tax": 20 }],
+				"lose_title_below": -100,
+				"noble": { "tax": 50, "army_cap": 30 },
+				"give_gold": { "gold_per_favor": 10, "least": 100, "cooldown": 3 },
+				"give_army": { "power_per_favor": 20, "cooldown": 6 },
+				"lend": { "ask_from_rank": 4, "months": 6, "cooldown": 12, "gift_from_rank": 2, "gift_chance": 4 },
+				"buy": { "from_rank": 7, "price": { "gold": 2000 }, "months": 20, "cooldown": 6 }
+			}
 		},
 		{
 			"id": "empire", "name": "The Empire (placeholder)", "color": "#b8323a", "npc": true, "worlds": ["mortal_realm"],

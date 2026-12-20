@@ -624,6 +624,10 @@ func _translate() -> void:
 		defs.append(month)
 	for level: ExperienceLevel in xp_levels:
 		defs.append(level)
+	for faction: FactionDef in factions.values():
+		if faction.subject != null:
+			for rank: SubjectDef.Rank in faction.subject.ranks:
+				defs.append(rank)
 	for def: Object in defs:
 		for field: String in ["name", "description", "text"]:
 			var value: Variant = def.get(field)
@@ -789,6 +793,8 @@ func _check_references() -> void:
 		for unit_id: String in faction.start_units:
 			if not units.has(unit_id):
 				errors.append("faction '%s' names unknown unit '%s'" % [faction.id, unit_id])
+		if faction.subject != null and (not factions.has(faction.subject.of) or not factions[faction.subject.of].npc):
+			errors.append("faction '%s' serves '%s', which is no NPC faction" % [faction.id, faction.subject.of])
 		if not faction.start_site.is_empty() and not sites.has(faction.start_site):
 			errors.append("faction '%s' starts on unknown site '%s'" % [faction.id, faction.start_site])
 	for table: LootTableDef in loot_tables.values():

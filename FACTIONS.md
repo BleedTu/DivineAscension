@@ -131,8 +131,15 @@ Names, numbers and units marked *(placeholder)* are the engine side's stand-ins 
       - **promotion:** a slave who reaches veteran becomes a legionary, slinger or gladiator at random, free, and stays a veteran;
       - mercenary offers: a captain (its extra commanders), a band of sellswords, a slave market;
       - the AI plays it: it trains when it can.
+      - **standing in the Empire** (step 4; the Empire window, P):
+        - **taxes:** each month 30% of its gold income goes into the Empire's treasury, less at higher ranks (down to 20% at rank 9);
+        - **favor and rank:** 9 ranks by favor (0, 40, 100 … 950); favor comes from gold given (1 per 10 gold, every 3 months at most) and armies given to the Empire's forces (by their strength, every 6 months; they must stand by an Imperial site, and the senator himself cannot be given);
+        - **the noble:** below -100 favor the title is lost for good: 50% tax and at most 30 troops in all its armies. Nothing lowers favor yet but the debug panel; missed duties and feuds come with steps 5 and 6;
+        - **Imperial armies:** from rank 4 it may ask for one of the Empire's patrols, which serves it 6 months (every 12 months); from rank 2 one is now and then given unasked; from rank 7 it may buy one for 2,000 gold, serving 20 months. Then they go back to the Empire;
+        - **access:** the Imperial Fortress opens to a senator of rank 6 with a small escort;
+        - the AI gives half its gold above 300, asks for armies when it may and buys them when rich.
       - *(Units, prices and numbers are placeholders; no art yet but the senator's.)*
-    - **Left:** taxes, rank and favor (step 4); everything after.
+    - **Left:** losing favor (missed duties, damage: step 5), the Senate (step 6), better market rates and lower taxes for great achievements (need markets and achievements), contributing population or vassals (need population and diplomacy).
 
 ## NPC factions
 
@@ -198,7 +205,7 @@ Each step is one or a few branches, playable and tested on its own.
 | 1 ✅ | Relations between factions | nothing |
 | 2 ✅ | The Empire as an NPC faction: treasury, camps, castles, the 3 × 3 Capitolum (wall-breaking attacks), entry rules | 1 |
 | 3 ✅ | The Senator: villa start, slaves, training rituals, veteran promotion | 0, 2 |
-| 4 | Rank, favor, taxes, the noble; contributions with cooldowns; buying and borrowing Imperial armies | 3 |
+| 4 ✅ | Rank, favor, taxes, the noble; contributions with cooldowns; buying and borrowing Imperial armies | 3 |
 | 5 | The Kaiser's decrees; the damage ledger: compensation, rebel, termination | 4 |
 | 6 | NPC senators, the two coalitions and their banners, the Senate meeting | 4, the AI framework (4d) |
 | 7 | Usurpation: the Kaiser's war on a subject too strong; civil war after a political takeover | 5, 6 |

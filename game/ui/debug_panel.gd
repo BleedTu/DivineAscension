@@ -145,6 +145,13 @@ func _cheats_tab() -> Control:
 		command.owner = _relation_player.get_selected_id()
 		command.def_id = Relations.LEVELS[_relation_level.selected]
 		Game.submit(command), "Your relation to the player chosen here becomes this level"))
+	var favor_row: HBoxContainer = HBoxContainer.new()
+	tab.add_child(favor_row)
+	for step: int in [-100, 100, 500]:
+		favor_row.add_child(_button("Favor %+d" % step, func() -> void:
+			var command: DebugCommand = _cheat("add_favor")
+			command.amount = step
+			Game.submit(command), "A subject of the Empire (the Senator) gains or loses this much favor"))
 	tab.add_child(ModalPanel.header("The selected army"))
 	var units: HBoxContainer = HBoxContainer.new()
 	tab.add_child(units)

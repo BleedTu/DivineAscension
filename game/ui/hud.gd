@@ -31,6 +31,8 @@ var _item_panel: ItemPanel
 var _chronicle: Chronicle
 var _goals: GoalsPanel
 var _relations: RelationsPanel
+var _imperial: ImperialPanel
+var _imperial_button: Button
 var _goal_banner: Label
 var _new_game_dialog: NewGameDialog
 var _end_screen: EndScreen
@@ -97,6 +99,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_goals.toggle()
 		KEY_O:
 			_relations.toggle()
+		KEY_P:
+			if _imperial_button.visible:
+				_imperial.toggle()
 		KEY_Q:
 			_ask_commander(commander_panel.rituals_requested, commander_panel.has_rituals_now())
 		KEY_T:
@@ -168,6 +173,8 @@ func _build() -> void:
 	next.tooltip_text = Lang.t("Next world (PgDn)")
 	world_row.add_child(next)
 	world_row.add_child(_button(Lang.t("Relations (O)"), func() -> void: _relations.toggle()))
+	_imperial_button = _button(Lang.t("Empire (P)"), func() -> void: _imperial.toggle())
+	world_row.add_child(_imperial_button)
 	world_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 8)
 	world_panel.offset_top = 44
 
@@ -231,6 +238,11 @@ func _build() -> void:
 	_relations.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 8)
 	_relations.offset_top = 150
 	_relations.offset_left = 260
+	_imperial = ImperialPanel.new()
+	root.add_child(_imperial)
+	_imperial.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 8)
+	_imperial.offset_top = 150
+	_imperial.offset_left = 260
 
 	_goal_banner = _outlined_label(17)
 	_goal_banner.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
@@ -244,7 +256,7 @@ func _build() -> void:
 	var help: Label = _outlined_label(14)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	help.text = Lang.t("Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect\nTab: next army   Q / T / I / E: rituals, troops, stats, through a portal   R: report   G: goals   O: relations   L: chronicle   PgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom   F3: fps")
+	help.text = Lang.t("Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect\nTab: next army   Q / T / I / E: rituals, troops, stats, through a portal   R: report   G: goals   O: relations   P: Empire   L: chronicle   PgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom   F3: fps")
 	root.add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 
@@ -315,6 +327,15 @@ func _refresh() -> void:
 	_refresh_goal_banner()
 	_goals.refresh()
 	_relations.refresh()
+	_imperial_button.visible = Imperium.is_subject(Game.content, state, player)
+	if not _imperial_button.visible:
+		_imperial.visible = false
+	_imperial.selected_army = map_view.selected_army
+	_imperial.refresh()
+	if _imperial_button.visible:
+		var rank: int = Imperium.rank_of(Game.content, state, player)
+		_imperial_button.text = Lang.t("Empire: noble (P)") if player.noble else Lang.t("Empire: rank %d, favor %d (P)") % [rank, player.favor]
+		_imperial_button.tooltip_text = Imperium.rank_name(Game.content, state, player)
 	_status.tooltip_text = faction.name if faction != null else player.faction_id
 	_on_selection_changed(map_view.selected_army)
 	_refresh_recruit()
@@ -436,6 +457,29 @@ func _on_events(events: Array[GameEvent]) -> void:
 				_say(Lang.t("You are out of the game.") if player_id == human else Lang.t("%s is out of the game.") % _owner_name(player_id))
 			GameEvent.GAME_WON:
 				_end_screen.show_result()
+			GameEvent.FAVOR_CHANGED:
+				var from_rank: int = DictRead.get_int(event.data, "from_rank")
+				var to_rank: int = DictRead.get_int(event.data, "rank")
+				if player_id == human and from_rank != to_rank and to_rank > 0:
+					var risen: String = Lang.t("You rose to %s.") if to_rank > from_rank else Lang.t("You fell to %s.")
+					var told_rank: String = risen % Imperium.rank_name(Game.content, Game.core.state, Game.core.state.players[human])
+					_say(told_rank)
+					_chronicle.add(told_rank)
+			GameEvent.TITLE_LOST:
+				var lost_title: String = Lang.t("You lost your title and are a noble now.") if player_id == human \
+					else Lang.t("%s lost the title of senator.") % _owner_name(player_id)
+				_say(lost_title)
+				_chronicle.add(lost_title)
+			GameEvent.ARMY_LENT:
+				if player_id == human:
+					var lent: String = Lang.t("The Empire gives you command of one of its armies until month %d.") % DictRead.get_int(event.data, "until")
+					if DictRead.get_string(event.data, "why") == "bought":
+						lent = Lang.t("An Imperial army you bought serves you until month %d.") % DictRead.get_int(event.data, "until")
+					_say(lent)
+					_chronicle.add(lent)
+			GameEvent.ARMY_RETURNED:
+				if player_id == human:
+					_say(Lang.t("An Imperial army's service is over: it returns to the Empire."))
 			GameEvent.RELATION_CHANGED:
 				var told_relation: String = relation_text(event.data, human)
 				if not told_relation.is_empty():
@@ -471,6 +515,8 @@ func _on_events(events: Array[GameEvent]) -> void:
 
 
 func _on_selection_changed(army_id: int) -> void:
+	_imperial.selected_army = army_id
+	_imperial.refresh()
 	_army_list.refresh()
 	commander_panel.show_for(army_id)
 	_place_recruit_panel()
@@ -621,6 +667,10 @@ func _list_mercenaries(player: PlayerState, site: SiteState) -> void:
 
 func toggle_relations() -> void:
 	_relations.toggle()
+
+
+func toggle_imperial() -> void:
+	_imperial.toggle()
 
 
 ## What a change of relation ([constant GameEvent.RELATION_CHANGED]) means for [param viewer], or "" when it is
