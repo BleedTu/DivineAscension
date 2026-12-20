@@ -139,8 +139,18 @@ Names, numbers and units marked *(placeholder)* are the engine side's stand-ins 
         - **Imperial armies:** from rank 4 it may ask for one of the Empire's patrols for 50 favor, which serves it 6 months (every 12 months); from rank 2 one is now and then given unasked; from rank 7 it may buy one for 2,000 gold and 150 favor, serving 20 months. Then they go back to the Empire. Spent favor can cost the rank;
         - **access:** the Imperial Fortress opens to a senator of rank 6 with a small escort;
         - the AI gives half its gold above 300, asks for armies when it may and buys them when rich.
+      - **the Kaiser's decrees** (step 5; in the Empire window):
+        - every 6 months, while fewer than 2 stand, the Kaiser names a target at random, to be done within 12 months: **conquer** a site (60 favor), **destroy** an army in battle (40), or **keep the peace** with a faction (25 at the end; the design's "befriend" until diplomacy can do more);
+        - a conquer or destroy decree nobody fulfils costs every senator 15 favor; attacking a faction under a peace decree costs 40 at once; a decree whose target is gone otherwise is void;
+        - targets are on the Empire's world, never the Empire's or its senators'; while there are rebels, decrees name only them;
+        - the AI follows them: it never attacks a faction under a peace decree, and values a decreed site highly.
+      - **the damage ledger** (step 5):
+        - the value of units killed (their price, or power when they have none) and sites taken (a year of their income) from the Empire or fellow senators in the last 12 months;
+        - above 400 the Empire demands that much in gold within 6 months (a Pay button in the Empire window); paying clears the ledger;
+        - unpaid, the senator is declared a **rebel** for good: it pays no taxes and serves nobody, the Empire's armies it commands go back, the two are irredeemable, and the Empire's patrols hunt it down (they go for its nearest site or army);
+        - the AI pays when it can.
       - *(Units, prices and numbers are placeholders; no art yet but the senator's.)*
-    - **Left:** losing favor (missed duties, damage: step 5), the Senate (step 6), better market rates and lower taxes for great achievements (need markets and achievements), contributing population or vassals (need population and diplomacy).
+    - **Left:** the Senate (step 6), better market rates and lower taxes for great achievements (need markets and achievements), contributing population or vassals (need population and diplomacy).
 
 ## NPC factions
 
@@ -158,7 +168,7 @@ NPC factions play by the same rules as players: they own real resources and spen
    - It avoids antagonizing the Shattered Kingdoms: united, they would be stronger than the Empire.
    - Allied with its senators until one becomes a rebel.
 7. **Religion:** Roman-style gods in another dimension, in contact through its priests.
-8. **Status:** 🔶 built as a standing faction; it does not act yet.
+8. **Status:** 🔶 built as a standing faction with patrols; the Kaiser issues decrees to his senators (see the Senator).
    - **Built:**
      - an NPC faction with a seat of its own: no turns, not counted for winning;
      - a real treasury (600 gold, 60 iron at the start, income from its sites);
@@ -174,7 +184,7 @@ NPC factions play by the same rules as players: they own real resources and spen
      - **patrols:** four armies (a captain, 12 legionaries, 6 archers) walk between its sites, each to a different one, and attack only what they clearly outmatch: armies of players at war with it, roaming monsters and bandits, and its own lost sites, which they take back. It starts with them; a fallen patrol is replaced at the Capitolum, or the Fortress or a Castle, once its treasury pays for all of it.
    - **Left:**
      - what happens when the Kaiser falls or the palace is taken (usurpation, step 7);
-     - the Kaiser's decrees;
+     - a logic behind the Kaiser's decrees (random now), and decrees to befriend through diplomacy;
      - "troops everywhere" on a bigger map.
 
 ### NPC senators and the coalitions 📝
@@ -207,7 +217,7 @@ Each step is one or a few branches, playable and tested on its own.
 | 2 ✅ | The Empire as an NPC faction: treasury, camps, castles, the 3 × 3 Capitolum (wall-breaking attacks), entry rules | 1 |
 | 3 ✅ | The Senator: villa start, slaves, training rituals, veteran promotion | 0, 2 |
 | 4 ✅ | Rank, favor, taxes, the noble; contributions with cooldowns; buying and borrowing Imperial armies | 3 |
-| 5 | The Kaiser's decrees; the damage ledger: compensation, rebel, termination | 4 |
+| 5 ✅ | The Kaiser's decrees; the damage ledger: compensation, rebel, termination | 4 |
 | 6 | NPC senators, the two coalitions and their banners, the Senate meeting | 4, the AI framework (4d) |
 | 7 | Usurpation: the Kaiser's war on a subject too strong; civil war after a political takeover | 5, 6 |
 | 8 | The Immortal Empire: sealing the worlds, divinity, the Seal, the world's answer | 7, gods as NPCs (roadmap 15) |

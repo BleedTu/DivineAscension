@@ -327,7 +327,7 @@ func _refresh() -> void:
 	_refresh_goal_banner()
 	_goals.refresh()
 	_relations.refresh()
-	_imperial_button.visible = Imperium.is_subject(Game.content, state, player)
+	_imperial_button.visible = Imperium.lord_seat(Game.content, state, player) != null
 	if not _imperial_button.visible:
 		_imperial.visible = false
 	_imperial.selected_army = map_view.selected_army
@@ -335,6 +335,10 @@ func _refresh() -> void:
 	if _imperial_button.visible:
 		var rank: int = Imperium.rank_of(Game.content, state, player)
 		_imperial_button.text = Lang.t("Empire: noble (P)") if player.noble else Lang.t("Empire: rank %d, favor %d (P)") % [rank, player.favor]
+		if player.rebel:
+			_imperial_button.text = Lang.t("Empire: rebel (P)")
+		elif player.owed > 0:
+			_imperial_button.text = Lang.t("Empire: %d gold owed (P)") % player.owed
 		_imperial_button.tooltip_text = Imperium.rank_name(Game.content, state, player)
 	_status.tooltip_text = faction.name if faction != null else player.faction_id
 	_on_selection_changed(map_view.selected_army)
@@ -477,6 +481,24 @@ func _on_events(events: Array[GameEvent]) -> void:
 						lent = Lang.t("An Imperial army you bought serves you until month %d.") % DictRead.get_int(event.data, "until")
 					_say(lent)
 					_chronicle.add(lent)
+			GameEvent.COMPENSATION_DEMANDED:
+				if player_id == human:
+					var demanded: String = Lang.t("The Empire demands %d gold for the damage you did, by month %d. Unpaid, you are a rebel.") % [
+						DictRead.get_int(event.data, "gold"), DictRead.get_int(event.data, "until")]
+					_say(demanded)
+					_chronicle.add(demanded)
+			GameEvent.REBEL_DECLARED:
+				var rebel_told: String = Lang.t("You are declared a rebel: the Empire orders your termination.") if player_id == human \
+					else Lang.t("%s is declared a rebel of the Empire.") % _owner_name(player_id)
+				_say(rebel_told)
+				_chronicle.add(rebel_told)
+			GameEvent.DECREE_ISSUED, GameEvent.DECREE_ENDED:
+				var me_now: PlayerState = Game.core.state.players[human]
+				var lord_now: PlayerState = Imperium.overlord(Game.content, Game.core.state, me_now)
+				if lord_now != null and lord_now.id == DictRead.get_int(event.data, "by"):
+					var told_decree: String = decree_text(event)
+					_say(told_decree)
+					_chronicle.add(told_decree)
 			GameEvent.ARMY_RETURNED:
 				if player_id == human:
 					_say(Lang.t("An Imperial army's service is over: it returns to the Empire."))
@@ -667,6 +689,26 @@ func _list_mercenaries(player: PlayerState, site: SiteState) -> void:
 
 func toggle_relations() -> void:
 	_relations.toggle()
+
+
+## The message for a decree issued or ended ([Decrees]).
+func decree_text(event: GameEvent) -> String:
+	var decree: DecreeState = DecreeState.from_dict(DictRead.get_dict(event.data, "decree"))
+	var what: String = Decrees.describe(Game.content, Game.core.state, decree)
+	if event.type == GameEvent.DECREE_ISSUED:
+		return Lang.t("The Kaiser decrees: %s, within %d months.") % [what, decree.until - decree.issued]
+	var doer: int = DictRead.get_int(event.data, "player", -1)
+	var by_whom: String = _owner_name(doer) if doer >= 0 else ""
+	match DictRead.get_string(event.data, "outcome"):
+		"done":
+			return Lang.t("%s carried out the Kaiser's decree.") % by_whom
+		"kept":
+			return Lang.t("The Kaiser's decree of peace is over.")
+		"broken":
+			return Lang.t("%s broke the Kaiser's decree of peace.") % by_whom
+		"lapsed":
+			return Lang.t("The Kaiser's decree lapsed unfulfilled: every senator loses favor.")
+	return Lang.t("The Kaiser's decree is void: its target is gone.")
 
 
 func toggle_imperial() -> void:

@@ -30,6 +30,16 @@ var noble: bool = false
 var ready_at: Dictionary[String, int] = {}
 var loans: Dictionary[int, int] = {}
 var taxed: int = 0
+## Its damage ledger: month -> value of what it took from its overlord or fellow subjects that month.
+var damage: Dictionary[int, int] = {}
+## Compensation its overlord demands, in gold (0: none), and the month by which it must be paid.
+var owed: int = 0
+var owed_by: int = 0
+## Declared a rebel for good: it serves nobody now, and its overlord hunts it.
+var rebel: bool = false
+## An NPC overlord's open decrees ([Decrees]) and the month its ruler issues the next.
+var decrees: Array[DecreeState] = []
+var next_decree: int = 0
 
 
 func to_dict() -> Dictionary:
@@ -37,7 +47,8 @@ func to_dict() -> Dictionary:
 		"eliminated": eliminated, "secrets": secrets.duplicate(), "rituals_done": rituals_done.duplicate(),
 		"goal_months": goal_months.duplicate(), "offers": offers.duplicate(), "npc": npc,
 		"patrols": _pairs(patrols), "favor": favor, "noble": noble, "ready_at": ready_at.duplicate(), "loans": _pairs(loans),
-		"taxed": taxed}
+		"taxed": taxed, "damage": _pairs(damage), "owed": owed, "owed_by": owed_by, "rebel": rebel,
+		"decrees": decrees.map(func(decree: DecreeState) -> Dictionary: return decree.to_dict()), "next_decree": next_decree}
 
 
 static func _pairs(source: Dictionary[int, int]) -> Array:
@@ -72,6 +83,13 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	player.favor = DictRead.get_int(data, "favor")
 	player.noble = DictRead.get_bool(data, "noble", false)
 	player.taxed = DictRead.get_int(data, "taxed")
+	player.damage = _read_pairs(data, "damage")
+	player.owed = DictRead.get_int(data, "owed")
+	player.owed_by = DictRead.get_int(data, "owed_by")
+	player.rebel = DictRead.get_bool(data, "rebel", false)
+	for decree: Dictionary in DictRead.get_dict_array(data, "decrees"):
+		player.decrees.append(DecreeState.from_dict(decree))
+	player.next_decree = DictRead.get_int(data, "next_decree")
 	var ready: Dictionary = DictRead.get_dict(data, "ready_at")
 	for key: Variant in ready.keys():
 		player.ready_at[str(key)] = DictRead.get_int(ready, str(key))

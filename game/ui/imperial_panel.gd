@@ -10,6 +10,7 @@ const GIFTS: Array[int] = [100, 500, 2000]
 ## The army a gift of troops would give (the selected one); set by the HUD.
 var selected_army: int = -1
 var _rows: VBoxContainer
+var _scroll: ScrollContainer
 
 
 func _ready() -> void:
@@ -24,7 +25,10 @@ func _ready() -> void:
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override("separation", 6)
 	_rows.custom_minimum_size = Vector2(480, 0)
-	add_child(_rows)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.add_child(_rows)
+	add_child(_scroll)
 
 
 func toggle() -> void:
@@ -36,6 +40,18 @@ func toggle() -> void:
 func refresh() -> void:
 	if not visible or Game.core == null:
 		return
+	_fill()
+	_fit.call_deferred()
+
+
+## As tall as its rows, but no taller than the screen below it allows (it scrolls then).
+func _fit() -> void:
+	var room: float = get_viewport_rect().size.y - offset_top - 70.0
+	_scroll.custom_minimum_size = Vector2(500, minf(_rows.get_combined_minimum_size().y, maxf(room, 120.0)))
+	reset_size()
+
+
+func _fill() -> void:
 	for old: Node in _rows.get_children():
 		_rows.remove_child(old)
 		old.queue_free()
@@ -43,9 +59,12 @@ func refresh() -> void:
 	var state: GameState = Game.core.state
 	var me: PlayerState = state.current()
 	var def: SubjectDef = Imperium.subject_def(content, me)
-	var lord: PlayerState = Imperium.overlord(content, state, me)
+	var lord: PlayerState = Imperium.lord_seat(content, state, me)
 	if def == null or lord == null:
 		_line(Lang.t("You serve no overlord in this game."))
+		return
+	if me.rebel:
+		_line(Lang.t("You are a rebel: %s has ordered your termination, and its armies hunt you.") % lord.name, Color(1.0, 0.45, 0.4))
 		return
 	_line(Lang.t("Standing in %s") % lord.name, Color(1.0, 0.85, 0.6))
 	var rank: int = Imperium.rank_of(content, state, me)
@@ -58,6 +77,21 @@ func refresh() -> void:
 			str(roundi(def.fade_percent)) if is_equal_approx(def.fade_percent, roundf(def.fade_percent)) else String.num(def.fade_percent, 2), Imperium.fading(content, me), def.lose_title_below], Color(0.7, 0.68, 0.62))
 	_line(Lang.t("Tax: %d%% of your gold income goes to the Empire's treasury (last month %d gold).") % [
 		Imperium.tax_percent(content, state, me), me.taxed])
+	_line(Lang.t("Damage ledger: %d in the last %d months; %d is tolerated.") % [Imperium.ledger_total(content, state, me),
+		def.ledger_months, def.tolerated], Color(0.7, 0.68, 0.62))
+	if me.owed > 0:
+		_line(Lang.t("The Empire demands %d gold in compensation by month %d, or you are a rebel.") % [me.owed, me.owed_by], Color(1.0, 0.55, 0.45))
+		_rows.add_child(_service(Lang.t("Pay %d gold") % me.owed, ImperialCommand.create(me.id, Imperium.PAY)))
+	var faction: FactionDef = content.get_faction(lord.faction_id)
+	if faction.decrees != null:
+		_header(Lang.t("The Kaiser's decrees"))
+		if lord.decrees.is_empty():
+			_line(Lang.t("No decree stands now."))
+		for decree: DecreeState in lord.decrees:
+			var reward: int = faction.decrees.reward[decree.kind] if faction.decrees.reward.has(decree.kind) else 0
+			var broken: String = Lang.t(" (you broke it)") if decree.broken.has(me.id) else ""
+			_line(Lang.n("%s: %d favor, %d month left%s", "%s: %d favor, %d months left%s", decree.until - state.turn) % [
+				Decrees.describe(content, state, decree), reward, decree.until - state.turn, broken])
 	_header(Lang.t("Give gold (%d favor for every %d gold)") % [1, def.gold_per_favor])
 	var gifts: HBoxContainer = HBoxContainer.new()
 	_rows.add_child(gifts)

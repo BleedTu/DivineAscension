@@ -90,6 +90,21 @@ static func play_turn(core: GameCore, player_id: int, attack_players: bool = fal
 	return events
 
 
+## What a site the overlord's decree names is worth on top of its own value (doubled).
+const DECREE_BONUS: float = 40.0
+
+
+## Whether a conquer decree of [param player_id]'s overlord names site [param site_id].
+static func _decreed(core: GameCore, player_id: int, site_id: int) -> bool:
+	var lord: PlayerState = Imperium.overlord(core.content, core.state, core.state.players[player_id])
+	if lord == null:
+		return false
+	for decree: DecreeState in lord.decrees:
+		if decree.kind == DecreesDef.CONQUER and decree.site == site_id:
+			return true
+	return false
+
+
 ## Gold an AI subject keeps back before it gives to or buys from its overlord.
 const SERVICE_RESERVE: int = 300
 
@@ -102,6 +117,9 @@ static func _serve_overlord(core: GameCore, player_id: int) -> Array[GameEvent]:
 	var def: SubjectDef = Imperium.subject_def(core.content, player)
 	if def == null or not Imperium.is_subject(core.content, core.state, player):
 		return events
+	var paying: ImperialCommand = ImperialCommand.create(player_id, Imperium.PAY)
+	if paying.validate(core.content, core.state).ok:
+		events.append_array(core.submit(paying).events)
 	var gold: int = player.resources["gold"] if player.resources.has("gold") else 0
 	var wanted: Array[ImperialCommand] = []
 	if gold >= (def.buy_price["gold"] if def.buy_price.has("gold") else 0) + SERVICE_RESERVE:
@@ -458,6 +476,8 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 			if goal == NOWHERE:
 				continue
 		var value: float = _site_value(core.content, state, site, player_id, defenders, attack_players)
+		if _decreed(core, player_id, site_id):
+			value = value * 2.0 + DECREE_BONUS
 		if value <= 0.0 and defenders.is_empty():
 			continue
 		var distance: int = far.cost_to(goal)
@@ -645,6 +665,8 @@ static func _hunt(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 ## it is not yet hostile to. Provoking one brings its patrols down on it.
 static func _willing(core: GameCore, player_id: int, owner_id: int) -> bool:
 	if not Relations.can_attack(core.content, core.state, player_id, owner_id):
+		return false
+	if owner_id >= 0 and Decrees.at_peace_with(core.content, core.state, core.state.players[player_id], owner_id):
 		return false
 	if owner_id < 0 or not core.state.players[owner_id].npc:
 		return true

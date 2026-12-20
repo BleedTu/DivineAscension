@@ -152,6 +152,12 @@ func _cheats_tab() -> Control:
 			var command: DebugCommand = _cheat("add_favor")
 			command.amount = step
 			Game.submit(command), "A subject of the Empire (the Senator) gains or loses this much favor"))
+	favor_row.add_child(_button("Damage +300", func() -> void:
+		var command: DebugCommand = _cheat("add_damage")
+		command.amount = 300
+		Game.submit(command), "Into the Senator's damage ledger: past what is tolerated, the Empire demands compensation at month end"))
+	favor_row.add_child(_button("Kaiser's decree", func() -> void: Game.submit(_cheat("decree")),
+		"The Kaiser issues a decree to the Senator now"))
 	tab.add_child(ModalPanel.header("The selected army"))
 	var units: HBoxContainer = HBoxContainer.new()
 	tab.add_child(units)

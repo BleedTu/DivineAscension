@@ -23,6 +23,8 @@ var relations: Dictionary[String, String] = {}
 var npc: bool = false
 ## Serving an NPC overlord ([Imperium]): the Senator under the Empire; null for a free faction.
 var subject: SubjectDef = null
+## How its ruler issues decrees to its subjects ([Decrees]); null for none.
+var decrees: DecreesDef = null
 ## The site its players start on instead of the world's (the Senator's villa); "" for the world's.
 var start_site: String = ""
 var worlds: PackedStringArray = PackedStringArray()
@@ -59,6 +61,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 	def.start_site = DictRead.get_string(data, "start_site")
 	if data.has("subject"):
 		def.subject = SubjectDef.from_dict(DictRead.get_dict(data, "subject"), def.id, errors)
+	if data.has("decrees"):
+		def.decrees = DecreesDef.from_dict(DictRead.get_dict(data, "decrees"), def.id, errors)
 	def.worlds = DictRead.get_string_array(data, "worlds")
 	var priced: Dictionary = DictRead.get_dict(data, "prices")
 	for key: Variant in priced.keys():
