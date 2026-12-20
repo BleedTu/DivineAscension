@@ -22,22 +22,42 @@ var offers: PackedStringArray = PackedStringArray()
 var npc: bool = false
 ## An NPC faction's patrols: army id -> the id of the site it is walking to (-1 for none yet).
 var patrols: Dictionary[int, int] = {}
+## A subject of an NPC faction ([Imperium]): its favor, whether it lost its title (a noble), the month each
+## service may next be asked (service -> month), the overlord's armies serving it (army id -> the month they go
+## back), and the gold it paid in taxes last month.
+var favor: int = 0
+var noble: bool = false
+var ready_at: Dictionary[String, int] = {}
+var loans: Dictionary[int, int] = {}
+var taxed: int = 0
 
 
 func to_dict() -> Dictionary:
 	return {"id": id, "name": name, "faction": faction_id, "ai": is_ai, "resources": resources.duplicate(),
 		"eliminated": eliminated, "secrets": secrets.duplicate(), "rituals_done": rituals_done.duplicate(),
 		"goal_months": goal_months.duplicate(), "offers": offers.duplicate(), "npc": npc,
-		"patrols": _patrol_pairs()}
+		"patrols": _pairs(patrols), "favor": favor, "noble": noble, "ready_at": ready_at.duplicate(), "loans": _pairs(loans),
+		"taxed": taxed}
 
 
-func _patrol_pairs() -> Array:
+static func _pairs(source: Dictionary[int, int]) -> Array:
 	var pairs: Array = []
-	var ids: Array[int] = patrols.keys()
+	var ids: Array[int] = source.keys()
 	ids.sort()
 	for army_id: int in ids:
-		pairs.append([army_id, patrols[army_id]])
+		pairs.append([army_id, source[army_id]])
 	return pairs
+
+
+static func _read_pairs(data: Dictionary, key: String) -> Dictionary[int, int]:
+	var found: Dictionary[int, int] = {}
+	for pair: Variant in DictRead.get_array(data, key):
+		if typeof(pair) != TYPE_ARRAY:
+			continue
+		var both: Array = pair
+		if both.size() == 2:
+			found[roundi(DictRead.to_float(both[0]))] = roundi(DictRead.to_float(both[1]))
+	return found
 
 
 static func from_dict(data: Dictionary) -> PlayerState:
@@ -47,12 +67,14 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	player.faction_id = DictRead.get_string(data, "faction")
 	player.is_ai = DictRead.get_bool(data, "ai", false)
 	player.npc = DictRead.get_bool(data, "npc", false)
-	for pair: Variant in DictRead.get_array(data, "patrols"):
-		if typeof(pair) != TYPE_ARRAY:
-			continue
-		var both: Array = pair
-		if both.size() == 2:
-			player.patrols[roundi(DictRead.to_float(both[0]))] = roundi(DictRead.to_float(both[1]))
+	player.patrols = _read_pairs(data, "patrols")
+	player.loans = _read_pairs(data, "loans")
+	player.favor = DictRead.get_int(data, "favor")
+	player.noble = DictRead.get_bool(data, "noble", false)
+	player.taxed = DictRead.get_int(data, "taxed")
+	var ready: Dictionary = DictRead.get_dict(data, "ready_at")
+	for key: Variant in ready.keys():
+		player.ready_at[str(key)] = DictRead.get_int(ready, str(key))
 	player.eliminated = DictRead.get_bool(data, "eliminated", false)
 	player.secrets = DictRead.get_string_array(data, "secrets")
 	player.rituals_done = DictRead.get_string_array(data, "rituals_done")

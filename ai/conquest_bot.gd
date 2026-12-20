@@ -81,11 +81,39 @@ static func play_turn(core: GameCore, player_id: int, attack_players: bool = fal
 	events.append_array(_cast_rituals(core, player_id, attack_players))
 	events.append_array(_equip_items(core, player_id))
 	events.append_array(_recruit(core, player_id))
+	events.append_array(_serve_overlord(core, player_id))
 	for army: ArmyState in core.state.armies_of(player_id):
 		if core.state.get_army(army.id) != null:
 			events.append_array(_move_army(core, player_id, army, attack_players))
 	events.append_array(_recruit(core, player_id))
 	events.append_array(core.submit(EndTurnCommand.create(player_id)).events)
+	return events
+
+
+## Gold an AI subject keeps back before it gives to or buys from its overlord.
+const SERVICE_RESERVE: int = 300
+
+
+## A subject of an NPC faction (the Senator) serves it: it buys an Imperial army when it is rich enough, asks
+## for one when it may, and gives half of its gold above [constant SERVICE_RESERVE] for favor.
+static func _serve_overlord(core: GameCore, player_id: int) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	var player: PlayerState = core.state.players[player_id]
+	var def: SubjectDef = Imperium.subject_def(core.content, player)
+	if def == null or not Imperium.is_subject(core.content, core.state, player):
+		return events
+	var gold: int = player.resources["gold"] if player.resources.has("gold") else 0
+	var wanted: Array[ImperialCommand] = [ImperialCommand.create(player_id, Imperium.ASK_ARMY)]
+	if gold >= (def.buy_price["gold"] if def.buy_price.has("gold") else 0) + SERVICE_RESERVE:
+		wanted.append(ImperialCommand.create(player_id, Imperium.BUY_ARMY))
+	for command: ImperialCommand in wanted:
+		if command.validate(core.content, core.state).ok:
+			events.append_array(core.submit(command).events)
+	gold = player.resources["gold"] if player.resources.has("gold") else 0
+	var gift: int = floori((gold - SERVICE_RESERVE) / 200.0) * 100
+	var giving: ImperialCommand = ImperialCommand.create(player_id, Imperium.GIVE_GOLD, gift)
+	if giving.validate(core.content, core.state).ok:
+		events.append_array(core.submit(giving).events)
 	return events
 
 

@@ -39,4 +39,6 @@ static func from_dict(data: Dictionary) -> Command:
 			return DebugCommand.from_fields(data)
 		DeclareWarCommand.TYPE:
 			return DeclareWarCommand.from_fields(data)
+		ImperialCommand.TYPE:
+			return ImperialCommand.from_fields(data)
 	return null

@@ -42,7 +42,8 @@ static func closed_for(content: ContentDB, state: GameState, army: ArmyState) ->
 		if site.owner < 0 or site.owner == army.owner or Relations.can_attack(content, state, army.owner, site.owner):
 			continue
 		var def: SiteDef = content.get_site(site.def_id)
-		if def != null and (def.forbidden or (def.escort > 0 and army.units.size() > def.escort)):
+		var forbidden: bool = def != null and def.forbidden and not Imperium.may_enter(content, state, army.owner, def)
+		if def != null and (forbidden or (def.escort > 0 and army.units.size() > def.escort)):
 			closed[Pathfinder.node(site.pos)] = true
 	return closed
 

@@ -1,0 +1,253 @@
+class_name Imperium
+extends RefCounted
+## Serving an NPC overlord: the Senator ([member FactionDef.subject]) under the Empire. Placeholders throughout.
+##
+## - Taxes: each month, right after income, the subject pays the tax of its rank (the noble's when it lost its
+##   title) on the gold it earned, into the overlord's real treasury.
+## - Favor and rank: favor comes from services ([ImperialCommand]), each with its own cooldown so none can be
+##   abused: gold given and armies given (they join the overlord's forces). Its rank is the highest whose favor
+##   it has, at least 1. Favor below [member SubjectDef.lose_title_below] costs the title for good: it is a noble,
+##   taxed harder and allowed only so many troops in all its armies.
+## - Imperial armies: from a rank on it may ask for one of the overlord's patrols, which serves it for some
+##   months, and now and then one is given without asking; from a higher rank it may buy one for a dear price.
+##   When their months are over they go back to the overlord.
+## - Rank opens doors: a site with [member SiteDef.open_from_rank] is open to its subjects of that rank.
+##
+## Responsible for: the rules of serving. Paying and checks for each service are [ImperialCommand]'s.
+
+const GIVE_GOLD: String = "give_gold"
+const GIVE_ARMY: String = "give_army"
+const ASK_ARMY: String = "ask_army"
+const BUY_ARMY: String = "buy_army"
+const SERVICES: PackedStringArray = [GIVE_GOLD, GIVE_ARMY, ASK_ARMY, BUY_ARMY]
+
+
+## What [param player]'s faction owes its overlord, or null when it serves nobody.
+static func subject_def(content: ContentDB, player: PlayerState) -> SubjectDef:
+	var faction: FactionDef = content.get_faction(player.faction_id)
+	return faction.subject if faction != null else null
+
+
+## The overlord's seat in this game, or null when [param player] serves nobody here.
+static func overlord(content: ContentDB, state: GameState, player: PlayerState) -> PlayerState:
+	var def: SubjectDef = subject_def(content, player)
+	if def == null:
+		return null
+	var seat: PlayerState = NpcFactions.seat_of(state, def.of)
+	return seat if seat != null and not seat.eliminated else null
+
+
+static func is_subject(content: ContentDB, state: GameState, player: PlayerState) -> bool:
+	return overlord(content, state, player) != null
+
+
+## [param player]'s rank: 1 up, 0 for a noble or one who serves nobody.
+static func rank_of(content: ContentDB, state: GameState, player: PlayerState) -> int:
+	if player.noble or not is_subject(content, state, player):
+		return 0
+	return maxi(subject_def(content, player).rank_at(player.favor), 1)
+
+
+## The name of [param player]'s rank ("Noble" once the title is lost), "" for one who serves nobody.
+static func rank_name(content: ContentDB, state: GameState, player: PlayerState) -> String:
+	if not is_subject(content, state, player):
+		return ""
+	if player.noble:
+		return Lang.t("Noble")
+	return subject_def(content, player).ranks[rank_of(content, state, player) - 1].name
+
+
+## The share of its gold income [param player] pays in tax, in percent (0 for one who serves nobody).
+static func tax_percent(content: ContentDB, state: GameState, player: PlayerState) -> int:
+	if not is_subject(content, state, player):
+		return 0
+	var def: SubjectDef = subject_def(content, player)
+	if player.noble:
+		return def.noble_tax
+	return def.ranks[rank_of(content, state, player) - 1].tax
+
+
+## How many more troops [param player] may have in all its armies; -1 for no limit (only a noble has one).
+static func troop_room(content: ContentDB, state: GameState, player: PlayerState) -> int:
+	if not player.noble or not is_subject(content, state, player):
+		return -1
+	var troops: int = 0
+	for army: ArmyState in state.armies_of(player.id):
+		troops += army.units.size()
+	return maxi(subject_def(content, player).noble_army_cap - troops, 0)
+
+
+## Whether [param player] may take [param count] more troops.
+static func can_take(content: ContentDB, state: GameState, player: PlayerState, count: int) -> bool:
+	var room: int = troop_room(content, state, player)
+	return room < 0 or count <= room
+
+
+## Whether [param service] may be asked of [param player] this month (its cooldown is over).
+static func ready(state: GameState, player: PlayerState, service: String) -> bool:
+	return state.turn >= (player.ready_at[service] if player.ready_at.has(service) else 0)
+
+
+## Takes every subject's tax from the gold of [param income] (the month's [constant GameEvent.INCOME] events)
+## into its overlord's treasury.
+static func collect_taxes(content: ContentDB, state: GameState, income: Array[GameEvent]) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	for player: PlayerState in state.players:
+		player.taxed = 0
+	for event: GameEvent in income:
+		if event.type != GameEvent.INCOME:
+			continue
+		var player: PlayerState = state.players[DictRead.get_int(event.data, "player")]
+		var lord: PlayerState = overlord(content, state, player)
+		if lord == null:
+			continue
+		var gold: int = DictRead.get_int(DictRead.get_dict(event.data, "income"), "gold")
+		var percent: int = tax_percent(content, state, player)
+		var tax: int = mini(floori(gold * percent / 100.0), player.resources["gold"] if player.resources.has("gold") else 0)
+		if tax <= 0:
+			continue
+		var paid: Dictionary[String, int] = {"gold": tax}
+		Economy.pay(player, paid)
+		Economy.add(lord, paid)
+		player.taxed = tax
+		events.append(GameEvent.make(GameEvent.TAX_PAID, {"player": player.id, "to": lord.id, "gold": tax, "percent": percent}))
+	return events
+
+
+## [param player] gains [param amount] favor (less when negative): its rank follows, and too little costs the title.
+static func gain_favor(content: ContentDB, state: GameState, player: PlayerState, amount: int, why: String) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	if not is_subject(content, state, player) or amount == 0:
+		return events
+	var before: int = rank_of(content, state, player)
+	player.favor += amount
+	events.append(GameEvent.make(GameEvent.FAVOR_CHANGED, {"player": player.id, "amount": amount, "favor": player.favor,
+		"why": why, "from_rank": before, "rank": rank_of(content, state, player)}))
+	if not player.noble and player.favor < subject_def(content, player).lose_title_below:
+		player.noble = true
+		events.append(GameEvent.make(GameEvent.TITLE_LOST, {"player": player.id}))
+	return events
+
+
+## The favor [param army] is worth given to the overlord.
+static func army_favor(content: ContentDB, player: PlayerState, army: ArmyState) -> int:
+	var def: SubjectDef = subject_def(content, player)
+	return floori(NpcFactions.power_of(content, [army]) / def.power_per_favor) if def != null else 0
+
+
+## Gives [param gold] to the overlord.
+static func give_gold(content: ContentDB, state: GameState, player: PlayerState, gold: int) -> Array[GameEvent]:
+	var def: SubjectDef = subject_def(content, player)
+	var paid: Dictionary[String, int] = {"gold": gold}
+	Economy.pay(player, paid)
+	Economy.add(overlord(content, state, player), paid)
+	player.ready_at[GIVE_GOLD] = state.turn + def.gold_cooldown
+	return gain_favor(content, state, player, floori(gold / float(def.gold_per_favor)), "gold")
+
+
+## Gives [param army] to the overlord: it joins its forces, a patrol when it has a commander.
+static func give_army(content: ContentDB, state: GameState, player: PlayerState, army: ArmyState) -> Array[GameEvent]:
+	var def: SubjectDef = subject_def(content, player)
+	var lord: PlayerState = overlord(content, state, player)
+	var favor: int = army_favor(content, player, army)
+	army.owner = lord.id
+	army.attack_target = null
+	player.loans.erase(army.id)
+	if not army.leaderless():
+		lord.patrols[army.id] = -1
+	player.ready_at[GIVE_ARMY] = state.turn + def.army_cooldown
+	return gain_favor(content, state, player, favor, "army")
+
+
+## The overlord's patrol it would lend [param player], or null when it has none free.
+static func free_patrol(content: ContentDB, state: GameState, player: PlayerState) -> ArmyState:
+	var lord: PlayerState = overlord(content, state, player)
+	if lord == null:
+		return null
+	var ids: Array[int] = lord.patrols.keys()
+	ids.sort()
+	for army_id: int in ids:
+		var army: ArmyState = state.get_army(army_id)
+		if army != null and army.owner == lord.id and army.attack_target == null and not army.leaderless():
+			return army
+	return null
+
+
+## One of the overlord's patrols serves [param player] for its months; [param why] is "asked" or "given".
+static func lend(content: ContentDB, state: GameState, player: PlayerState, army: ArmyState, why: String) -> Array[GameEvent]:
+	var def: SubjectDef = subject_def(content, player)
+	var lord: PlayerState = overlord(content, state, player)
+	lord.patrols.erase(army.id)
+	army.owner = player.id
+	player.loans[army.id] = state.turn + def.lend_months
+	if why == "asked":
+		player.ready_at[ASK_ARMY] = state.turn + def.ask_cooldown
+	return [GameEvent.make(GameEvent.ARMY_LENT, {"player": player.id, "army": army.id, "until": player.loans[army.id], "why": why})]
+
+
+## Buys an army of the overlord's (its patrol's units) for [member SubjectDef.buy_price], at [param site].
+static func buy(content: ContentDB, state: GameState, player: PlayerState, site: SiteState) -> Array[GameEvent]:
+	var def: SubjectDef = subject_def(content, player)
+	var lord: PlayerState = overlord(content, state, player)
+	var faction: FactionDef = content.get_faction(lord.faction_id)
+	Economy.pay(player, def.buy_price)
+	Economy.add(lord, def.buy_price)
+	var army: ArmyState = NpcFactions.raise(content, state, player.id, site.pos, faction.patrol_units)
+	player.loans[army.id] = state.turn + def.buy_months
+	player.ready_at[BUY_ARMY] = state.turn + def.buy_cooldown
+	return [GameEvent.make(GameEvent.ARMY_LENT, {"player": player.id, "army": army.id, "until": player.loans[army.id], "why": "bought"})]
+
+
+## The month passes for every subject: armies whose months are over go back, and now and then the overlord
+## gives one of its patrols to a subject of high enough rank that has none.
+static func month_passed(content: ContentDB, state: GameState) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	for player: PlayerState in state.players:
+		var lord: PlayerState = overlord(content, state, player)
+		var ids: Array[int] = player.loans.keys()
+		ids.sort()
+		for army_id: int in ids:
+			var army: ArmyState = state.get_army(army_id)
+			if army == null or army.owner != player.id:
+				player.loans.erase(army_id)
+			elif state.turn >= player.loans[army_id] or lord == null:
+				player.loans.erase(army_id)
+				if lord == null:
+					continue
+				army.owner = lord.id
+				army.attack_target = null
+				if not army.leaderless():
+					lord.patrols[army.id] = -1
+				events.append(GameEvent.make(GameEvent.ARMY_RETURNED, {"player": player.id, "army": army_id, "to": lord.id}))
+		if lord == null or player.eliminated or not player.loans.is_empty():
+			continue
+		var def: SubjectDef = subject_def(content, player)
+		if rank_of(content, state, player) < def.gift_from_rank or state.rng.range_int(1, 100) > def.gift_chance:
+			continue
+		var patrol: ArmyState = free_patrol(content, state, player)
+		if patrol != null:
+			events.append_array(lend(content, state, player, patrol, "given"))
+	return events
+
+
+## How many of [param lord_id]'s armies serve its subjects now.
+static func lent_out(content: ContentDB, state: GameState, lord_id: int) -> int:
+	var count: int = 0
+	for player: PlayerState in state.players:
+		var lord: PlayerState = overlord(content, state, player)
+		if lord == null or lord.id != lord_id:
+			continue
+		for army_id: int in player.loans:
+			var army: ArmyState = state.get_army(army_id)
+			count += 1 if army != null and army.owner == player.id else 0
+	return count
+
+
+## Whether an army of [param owner_id] may enter a forbidden site of kind [param def]: a subject of its owner's
+## faction of rank [member SiteDef.open_from_rank] or more.
+static func may_enter(content: ContentDB, state: GameState, owner_id: int, def: SiteDef) -> bool:
+	if def.open_from_rank <= 0 or owner_id < 0:
+		return false
+	var player: PlayerState = state.players[owner_id]
+	var subject: SubjectDef = subject_def(content, player)
+	return subject != null and subject.of == def.faction and rank_of(content, state, player) >= def.open_from_rank

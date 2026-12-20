@@ -19,6 +19,7 @@ extends Node
 ##   --debug-panel=Tab    open the debug panel (F12) at start on that tab (Cheats, Map, Time, Battle,
 ##                        Display), for screenshots
 ##   --relations          open the relations window at start, for screenshots
+##   --empire             open the Senator's Empire window at start, for screenshots
 ##   --benchmark          measure how fast the map draws in several views, print it and quit ([FrameBenchmark]);
 ##                        with --arena, how fast the battle screen draws that battle playing
 ##   --autoplay=N         the AI plays your side for N months (or until the game ends), for screenshots
@@ -139,6 +140,8 @@ func _ready() -> void:
 		_light.set_night(true, true)
 	if options.has("relations"):
 		_hud.toggle_relations()
+	if options.has("empire"):
+		_hud.toggle_imperial()
 	if options.has("debug-panel"):
 		_debug.open_tab(options["debug-panel"])
 	if options.has("stats"):
