@@ -12,6 +12,10 @@ extends RefCounted
 ##   months, and now and then one is given without asking; from a higher rank it may buy one for a dear price.
 ##   Asking and buying spend favor, so the rank may fall with it.
 ##   When their months are over they go back to the overlord.
+## - The damage ledger: feuds are allowed, but the value of units killed and sites taken from the overlord or
+##   fellow subjects within a year is counted; past what is tolerated the overlord demands that much in gold.
+##   Unpaid by its deadline, the subject is declared a rebel for good: it serves nobody, the overlord's armies
+##   lent to it go back, the two are irredeemable, and the overlord's patrols hunt it ([NpcFactions]).
 ## - Rank opens doors: a site with [member SiteDef.open_from_rank] is open to its subjects of that rank.
 ##
 ## Responsible for: the rules of serving. Paying and checks for each service are [ImperialCommand]'s.
@@ -20,7 +24,8 @@ const GIVE_GOLD: String = "give_gold"
 const GIVE_ARMY: String = "give_army"
 const ASK_ARMY: String = "ask_army"
 const BUY_ARMY: String = "buy_army"
-const SERVICES: PackedStringArray = [GIVE_GOLD, GIVE_ARMY, ASK_ARMY, BUY_ARMY]
+const PAY: String = "pay_compensation"
+const SERVICES: PackedStringArray = [GIVE_GOLD, GIVE_ARMY, ASK_ARMY, BUY_ARMY, PAY]
 
 
 ## What [param player]'s faction owes its overlord, or null when it serves nobody.
@@ -29,13 +34,39 @@ static func subject_def(content: ContentDB, player: PlayerState) -> SubjectDef:
 	return faction.subject if faction != null else null
 
 
-## The overlord's seat in this game, or null when [param player] serves nobody here.
+## The overlord's seat in this game, or null when [param player] serves nobody here (a rebel serves nobody).
 static func overlord(content: ContentDB, state: GameState, player: PlayerState) -> PlayerState:
+	return null if player.rebel else lord_seat(content, state, player)
+
+
+## The seat of the faction [param player]'s faction serves, rebel or not; null when there is none in this game.
+static func lord_seat(content: ContentDB, state: GameState, player: PlayerState) -> PlayerState:
 	var def: SubjectDef = subject_def(content, player)
 	if def == null:
 		return null
 	var seat: PlayerState = NpcFactions.seat_of(state, def.of)
 	return seat if seat != null and not seat.eliminated else null
+
+
+## The players who serve [param lord] now, by id.
+static func subjects_of(content: ContentDB, state: GameState, lord: PlayerState) -> Array[PlayerState]:
+	var found: Array[PlayerState] = []
+	for player: PlayerState in state.players:
+		var serving: PlayerState = overlord(content, state, player) if not player.eliminated else null
+		if serving != null and serving.id == lord.id:
+			found.append(player)
+	return found
+
+
+## The rebels [param lord] hunts, by id.
+static func rebels_of(content: ContentDB, state: GameState, lord: PlayerState) -> Array[PlayerState]:
+	var found: Array[PlayerState] = []
+	for player: PlayerState in state.players:
+		if player.rebel and not player.eliminated:
+			var seat: PlayerState = lord_seat(content, state, player)
+			if seat != null and seat.id == lord.id:
+				found.append(player)
+	return found
 
 
 static func is_subject(content: ContentDB, state: GameState, player: PlayerState) -> bool:
@@ -51,6 +82,8 @@ static func rank_of(content: ContentDB, state: GameState, player: PlayerState) -
 
 ## The name of [param player]'s rank ("Noble" once the title is lost), "" for one who serves nobody.
 static func rank_name(content: ContentDB, state: GameState, player: PlayerState) -> String:
+	if player.rebel and lord_seat(content, state, player) != null:
+		return Lang.t("Rebel")
 	if not is_subject(content, state, player):
 		return ""
 	if player.noble:
@@ -221,6 +254,8 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 		var lord: PlayerState = overlord(content, state, player)
 		if lord != null and not player.eliminated:
 			events.append_array(gain_favor(content, state, player, -fading(content, player), "time"))
+			events.append_array(reckon(content, state, player, lord))
+			lord = overlord(content, state, player)
 		var ids: Array[int] = player.loans.keys()
 		ids.sort()
 		for army_id: int in ids:
@@ -268,3 +303,157 @@ static func may_enter(content: ContentDB, state: GameState, owner_id: int, def: 
 	var player: PlayerState = state.players[owner_id]
 	var subject: SubjectDef = subject_def(content, player)
 	return subject != null and subject.of == def.faction and rank_of(content, state, player) >= def.open_from_rank
+
+
+## The value of a unit of kind [param def_id] for the damage ledger: its price (all resources), or its power when
+## it has none.
+static func unit_value(content: ContentDB, def_id: String) -> int:
+	var def: UnitDef = content.get_unit(def_id)
+	if def == null:
+		return 0
+	var total: int = 0
+	for resource: String in def.cost:
+		total += def.cost[resource]
+	return ceili(total / float(maxi(def.recruit_count, 1))) if total > 0 else roundi(def.power())
+
+
+## The value of a site for the damage ledger: its income for [member SubjectDef.site_months] months.
+static func site_value(content: ContentDB, subject: SubjectDef, site: SiteState) -> int:
+	var def: SiteDef = content.get_site(site.def_id)
+	var total: int = 0
+	if def != null:
+		for resource: String in def.income:
+			total += def.income[resource]
+	return total * subject.site_months
+
+
+## Whether harm to [param victim_id] goes into [param player]'s ledger: the victim is its overlord or serves it too.
+static func is_fellow(content: ContentDB, state: GameState, player: PlayerState, victim_id: int) -> bool:
+	var lord: PlayerState = overlord(content, state, player)
+	if lord == null or victim_id < 0 or victim_id == player.id:
+		return false
+	if victim_id == lord.id:
+		return true
+	var victim_lord: PlayerState = overlord(content, state, state.players[victim_id])
+	return victim_lord != null and victim_lord.id == lord.id
+
+
+## Writes this month's battles and captures (the events of [method ConquestRules.resolve_attacks]) into the
+## attackers' ledgers.
+static func record_damage(content: ContentDB, state: GameState, events: Array[GameEvent]) -> void:
+	for event: GameEvent in events:
+		if event.type == GameEvent.BATTLE:
+			var owners: Array = DictRead.get_array(event.data, "owners")
+			if owners.size() < 2:
+				continue
+			var attacker: int = roundi(DictRead.to_float(owners[Battle.ATTACKER]))
+			var defender: int = roundi(DictRead.to_float(owners[Battle.DEFENDER]))
+			if attacker < 0 or not is_fellow(content, state, state.players[attacker], defender):
+				continue
+			var dead: Dictionary[int, bool] = {}
+			for unit_id: Variant in DictRead.get_array(event.data, "dead"):
+				dead[roundi(DictRead.to_float(unit_id))] = true
+			var value: int = 0
+			for unit: Dictionary in DictRead.get_dict_array(event.data, "units"):
+				if DictRead.get_int(unit, "side") == Battle.DEFENDER and dead.has(DictRead.get_int(unit, "uid")):
+					value += unit_value(content, DictRead.get_string(unit, "def"))
+			_owe(state, state.players[attacker], value)
+		elif event.type == GameEvent.SITE_CAPTURED:
+			var taker: int = DictRead.get_int(event.data, "player", -1)
+			var site: SiteState = state.sites[DictRead.get_int(event.data, "site")] if state.sites.has(DictRead.get_int(event.data, "site")) else null
+			if taker >= 0 and site != null and is_fellow(content, state, state.players[taker], DictRead.get_int(event.data, "from", -1)):
+				_owe(state, state.players[taker], site_value(content, subject_def(content, state.players[taker]), site))
+
+
+static func _owe(state: GameState, player: PlayerState, value: int) -> void:
+	if value > 0:
+		player.damage[state.turn] = (player.damage[state.turn] if player.damage.has(state.turn) else 0) + value
+
+
+## The value in [param player]'s ledger within its window.
+static func ledger_total(content: ContentDB, state: GameState, player: PlayerState) -> int:
+	var def: SubjectDef = subject_def(content, player)
+	var total: int = 0
+	if def == null:
+		return 0
+	for month: int in player.damage:
+		if month > state.turn - def.ledger_months:
+			total += player.damage[month]
+	return total
+
+
+## The month's reckoning of [param player]'s ledger: old entries are forgotten, too much damage brings a demand,
+## and a demand unpaid by its deadline makes a rebel.
+static func reckon(content: ContentDB, state: GameState, player: PlayerState, lord: PlayerState) -> Array[GameEvent]:
+	var def: SubjectDef = subject_def(content, player)
+	for month: int in player.damage.keys():
+		if month <= state.turn - def.ledger_months:
+			player.damage.erase(month)
+	if player.owed > 0:
+		return declare_rebel(content, state, player) if state.turn >= player.owed_by else []
+	var total: int = ledger_total(content, state, player)
+	if total <= def.tolerated:
+		return []
+	player.owed = total
+	player.owed_by = state.turn + def.pay_months
+	return [GameEvent.make(GameEvent.COMPENSATION_DEMANDED, {"player": player.id, "to": lord.id, "gold": total, "until": player.owed_by})]
+
+
+## Pays the compensation [param player] owes: the ledger is clean again.
+static func pay_compensation(content: ContentDB, state: GameState, player: PlayerState) -> Array[GameEvent]:
+	var lord: PlayerState = overlord(content, state, player)
+	var paid: Dictionary[String, int] = {"gold": player.owed}
+	Economy.pay(player, paid)
+	Economy.add(lord, paid)
+	var event: GameEvent = GameEvent.make(GameEvent.COMPENSATION_PAID, {"player": player.id, "to": lord.id, "gold": player.owed})
+	player.owed = 0
+	player.damage.clear()
+	return [event]
+
+
+## [param player] is a rebel for good: its overlord's armies go back, the two are irredeemable, and its
+## termination is ordered.
+static func declare_rebel(content: ContentDB, state: GameState, player: PlayerState) -> Array[GameEvent]:
+	var lord: PlayerState = lord_seat(content, state, player)
+	var events: Array[GameEvent] = []
+	if lord == null or player.rebel:
+		return events
+	var ids: Array[int] = player.loans.keys()
+	ids.sort()
+	for army_id: int in ids:
+		var army: ArmyState = state.get_army(army_id)
+		if army != null and army.owner == player.id:
+			army.owner = lord.id
+			army.attack_target = null
+			if not army.leaderless():
+				lord.patrols[army.id] = -1
+			events.append(GameEvent.make(GameEvent.ARMY_RETURNED, {"player": player.id, "army": army_id, "to": lord.id}))
+	player.loans.clear()
+	player.rebel = true
+	player.owed = 0
+	var before: String = Relations.level(content, state, player.id, lord.id)
+	Relations.set_level(content, state, player.id, lord.id, Relations.IRREDEEMABLE)
+	var turned: GameEvent = Relations.changed(content, state, lord.id, player.id, before, "rebel")
+	events.append(GameEvent.make(GameEvent.REBEL_DECLARED, {"player": player.id, "by": lord.id}))
+	if turned != null:
+		events.append(turned)
+	return events
+
+
+## Where [param army] of [param lord] goes to hunt its rebels: the nearest rebel site or army on its world;
+## null when there is none.
+static func hunted(content: ContentDB, state: GameState, lord: PlayerState, army: ArmyState) -> WorldPos:
+	var best: WorldPos = null
+	var best_gap: int = 0
+	for rebel: PlayerState in rebels_of(content, state, lord):
+		var places: Array[WorldPos] = []
+		for site: SiteState in state.sites_of(rebel.id):
+			places.append(site.pos)
+		for other: ArmyState in state.armies_of(rebel.id):
+			places.append(other.pos)
+		for pos: WorldPos in places:
+			var gap: int = maxi(absi(pos.cell.x - army.pos.cell.x), absi(pos.cell.y - army.pos.cell.y))
+			if pos.world == army.pos.world and (best == null or gap < best_gap):
+				best = pos
+				best_gap = gap
+	return best

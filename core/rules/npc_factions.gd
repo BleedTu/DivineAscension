@@ -169,17 +169,26 @@ static func _walk(content: ContentDB, state: GameState, player: PlayerState, fac
 		if reach.can_reach(node) and lost != null and _lost(content, state, player, faction, lost) \
 				and state.armies_at(lost.pos).is_empty():
 			return MoveCommand.create(player.id, army.id, lost.pos).apply(content, state)
+	var hunt: WorldPos = Imperium.hunted(content, state, player, army)
+	if hunt != null:
+		return _approach(content, state, player, army, reach, nodes, hunt)
 	var goal: SiteState = state.sites[player.patrols[army.id]] if state.sites.has(player.patrols[army.id]) else null
 	if goal == null or goal.owner != player.id or goal.pos.equals(army.pos):
 		goal = _next_goal(state, player, army)
 		player.patrols[army.id] = goal.id if goal != null else -1
 	if goal == null:
 		return []
+	return _approach(content, state, player, army, reach, nodes, goal.pos)
+
+
+## Moves [param army] as near to [param goal] as it gets this month, past nobody else's sites or armies.
+static func _approach(content: ContentDB, state: GameState, player: PlayerState, army: ArmyState, reach: Pathfinder.Reach,
+		nodes: Array[Vector3i], goal: WorldPos) -> Array[GameEvent]:
 	var best: Vector3i = NO_NODE
-	var best_gap: int = _gap(army.pos, goal.pos)
+	var best_gap: int = _gap(army.pos, goal)
 	var best_cost: int = 0
 	for node: Vector3i in nodes:
-		if not reach.can_reach(node) or node.z != goal.pos.world:
+		if not reach.can_reach(node) or node.z != goal.world:
 			continue
 		var pos: WorldPos = Pathfinder.pos_of(node)
 		var site: SiteState = state.site_at(pos)
@@ -190,7 +199,7 @@ static func _walk(content: ContentDB, state: GameState, player: PlayerState, fac
 			crowded = crowded or other.owner != player.id
 		if crowded:
 			continue
-		var gap: int = _gap(pos, goal.pos)
+		var gap: int = _gap(pos, goal)
 		if gap < best_gap or (gap == best_gap and best != NO_NODE and reach.cost_to(node) < best_cost):
 			best = node
 			best_gap = gap
@@ -216,7 +225,8 @@ static func _prey(content: ContentDB, state: GameState, player: PlayerState, fac
 			continue
 		var pos: WorldPos = Pathfinder.pos_of(node)
 		var site: SiteState = state.site_at(pos)
-		if site != null and not _lost(content, state, player, faction, site):
+		if site != null and not _lost(content, state, player, faction, site) \
+				and not (site.owner >= 0 and state.players[site.owner].rebel and Imperium.lord_seat(content, state, state.players[site.owner]) == player):
 			continue
 		var foes: Array[ArmyState] = state.armies_at(pos)
 		var willing: bool = site != null

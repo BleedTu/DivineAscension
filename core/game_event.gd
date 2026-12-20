@@ -84,6 +84,17 @@ const TITLE_LOST: String = "title_lost"
 const ARMY_LENT: String = "army_lent"
 ## An army lent or sold to a subject went back to its overlord: {player, army, to}.
 const ARMY_RETURNED: String = "army_returned"
+## A subject's damage ledger grew too long: its overlord demands {player, to, gold, until (month)}.
+const COMPENSATION_DEMANDED: String = "compensation_demanded"
+## A subject paid the compensation demanded: {player, to, gold}.
+const COMPENSATION_PAID: String = "compensation_paid"
+## A subject did not pay and is a rebel now; its overlord orders its termination: {player, by}.
+const REBEL_DECLARED: String = "rebel_declared"
+## An overlord's ruler issued a decree ([Decrees]): {by, decree ([method DecreeState.to_dict])}.
+const DECREE_ISSUED: String = "decree_issued"
+## A decree ended: {by, decree, outcome ("done", "kept", "broken", "lapsed", "void"), player (who did it or broke
+## it, -1 when nobody)}.
+const DECREE_ENDED: String = "decree_ended"
 
 var type: String = ""
 var data: Dictionary = {}

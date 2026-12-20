@@ -40,6 +40,14 @@ var buy_price: Dictionary[String, int] = {}
 var buy_months: int = 20
 ## The favor a bought army costs on top of [member buy_price].
 var buy_favor: int = 150
+## The damage ledger ([Imperium]): the value of units killed and sites taken from the overlord or fellow subjects
+## in the last [member ledger_months] months. Above [member tolerated] the overlord demands that much in gold,
+## to be paid within [member pay_months] months; unpaid, the subject is declared a rebel. A site is worth its
+## income for [member site_months] months.
+var ledger_months: int = 12
+var tolerated: int = 400
+var pay_months: int = 6
+var site_months: int = 12
 var buy_cooldown: int = 6
 ## Favor fades by this percent each month (rounded down, but at least [member fade_least] while above 0), so it
 ## is worth more used soon than hoarded; it never fades below 0.
@@ -88,6 +96,11 @@ static func from_dict(data: Dictionary, faction_id: String, errors: PackedString
 	def.buy_months = maxi(DictRead.get_int(buy, "months", def.buy_months), 1)
 	def.buy_favor = maxi(DictRead.get_int(buy, "favor", def.buy_favor), 0)
 	def.buy_cooldown = maxi(DictRead.get_int(buy, "cooldown", def.buy_cooldown), 0)
+	var ledger: Dictionary = DictRead.get_dict(data, "ledger")
+	def.ledger_months = maxi(DictRead.get_int(ledger, "months", def.ledger_months), 1)
+	def.tolerated = maxi(DictRead.get_int(ledger, "tolerated", def.tolerated), 0)
+	def.pay_months = maxi(DictRead.get_int(ledger, "pay_months", def.pay_months), 1)
+	def.site_months = maxi(DictRead.get_int(ledger, "site_months", def.site_months), 0)
 	var fade: Dictionary = DictRead.get_dict(data, "fade")
 	def.fade_percent = maxf(DictRead.get_float(fade, "percent", def.fade_percent), 0.0)
 	def.fade_least = maxi(DictRead.get_int(fade, "least", def.fade_least), 0)

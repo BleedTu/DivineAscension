@@ -6,7 +6,8 @@ extends Command
 ##   next to one of the overlord's sites, and the faction's hero cannot be given;
 ## - ask_army: one of the overlord's patrols serves it for some months (from a rank), for favor;
 ## - buy_army: a new army of the overlord's serves it for longer, for a dear price and favor (from a higher rank); it
-##   stands at a site of the subject's that recruits.
+##   stands at a site of the subject's that recruits;
+## - pay_compensation: the gold its overlord demands for the damage in its ledger.
 
 const TYPE: String = "imperial"
 
@@ -64,6 +65,11 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 				return CommandResult.refused(Lang.t("That costs %d favor.") % def.ask_favor)
 			if Imperium.free_patrol(content, state, subject) == null:
 				return CommandResult.refused(Lang.t("The Empire has no army to spare."))
+		Imperium.PAY:
+			if subject.owed <= 0:
+				return CommandResult.refused(Lang.t("The Empire demands nothing of you."))
+			if not Economy.can_afford(subject, {"gold": subject.owed} as Dictionary[String, int]):
+				return CommandResult.refused(Lang.t("You do not have %d gold.") % subject.owed)
 		Imperium.BUY_ARMY:
 			if rank < def.buy_from_rank:
 				return CommandResult.refused(Lang.t("Only senators of rank %d or higher may buy an army.") % def.buy_from_rank)
@@ -87,6 +93,8 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			return Imperium.lend(content, state, subject, Imperium.free_patrol(content, state, subject), "asked")
 		Imperium.BUY_ARMY:
 			return Imperium.buy(content, state, subject, _muster(content, state))
+		Imperium.PAY:
+			return Imperium.pay_compensation(content, state, subject)
 	return []
 
 

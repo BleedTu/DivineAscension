@@ -20,10 +20,12 @@ extends Command
 ## - refill_slots: every site of the player can recruit its full number again this month.
 ## - set_relation: the player's relation to player [member owner] becomes level [member def_id] ([Relations]).
 ## - add_favor: the player gains [member amount] favor with its overlord ([Imperium]; less when negative).
+## - add_damage: [member amount] goes into the player's damage ledger ([Imperium]).
+## - decree: the player's overlord issues a decree now ([Decrees]).
 
 const TYPE: String = "debug"
 const ACTIONS: PackedStringArray = ["resources", "add_units", "heal", "kill", "refill", "teleport", "give_item", "take_site",
-	"spawn_group", "refill_slots", "give_trait", "level_up", "set_relation", "add_favor"]
+	"spawn_group", "refill_slots", "give_trait", "level_up", "set_relation", "add_favor", "add_damage", "decree"]
 ## Actions that act on an army.
 const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up"]
 ## Actions that act on a place.
@@ -148,6 +150,14 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = [GameEvent.make(GameEvent.CHEATED, {"player": player, "action": action})]
 	if action == "add_favor":
 		events.append_array(Imperium.gain_favor(content, state, state.players[player], amount, "debug"))
+	if action == "add_damage":
+		state.players[player].damage[state.turn] = (state.players[player].damage[state.turn] if state.players[player].damage.has(state.turn) else 0) + amount
+	if action == "decree":
+		var lord: PlayerState = Imperium.overlord(content, state, state.players[player])
+		var rules: DecreesDef = content.get_faction(lord.faction_id).decrees if lord != null else null
+		var issued: DecreeState = Decrees.issue(content, state, lord, rules) if rules != null else null
+		if issued != null:
+			events.append(GameEvent.make(GameEvent.DECREE_ISSUED, {"by": lord.id, "decree": issued.to_dict()}))
 	if action == "set_relation":
 		var before: String = Relations.level(content, state, player, owner)
 		Relations.set_level(content, state, player, owner, def_id)
