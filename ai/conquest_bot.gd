@@ -95,7 +95,7 @@ const SERVICE_RESERVE: int = 300
 
 
 ## A subject of an NPC faction (the Senator) serves it: it buys an Imperial army when it is rich enough, asks
-## for one when it may, and gives half of its gold above [constant SERVICE_RESERVE] for favor.
+## for one when it may (both spend favor), and gives half of its gold above [constant SERVICE_RESERVE] for favor.
 static func _serve_overlord(core: GameCore, player_id: int) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	var player: PlayerState = core.state.players[player_id]
@@ -103,9 +103,10 @@ static func _serve_overlord(core: GameCore, player_id: int) -> Array[GameEvent]:
 	if def == null or not Imperium.is_subject(core.content, core.state, player):
 		return events
 	var gold: int = player.resources["gold"] if player.resources.has("gold") else 0
-	var wanted: Array[ImperialCommand] = [ImperialCommand.create(player_id, Imperium.ASK_ARMY)]
+	var wanted: Array[ImperialCommand] = []
 	if gold >= (def.buy_price["gold"] if def.buy_price.has("gold") else 0) + SERVICE_RESERVE:
 		wanted.append(ImperialCommand.create(player_id, Imperium.BUY_ARMY))
+	wanted.append(ImperialCommand.create(player_id, Imperium.ASK_ARMY))
 	for command: ImperialCommand in wanted:
 		if command.validate(core.content, core.state).ok:
 			events.append_array(core.submit(command).events)

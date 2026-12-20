@@ -10,6 +10,7 @@ extends RefCounted
 ##   taxed harder and allowed only so many troops in all its armies.
 ## - Imperial armies: from a rank on it may ask for one of the overlord's patrols, which serves it for some
 ##   months, and now and then one is given without asking; from a higher rank it may buy one for a dear price.
+##   Asking and buying spend favor, so the rank may fall with it.
 ##   When their months are over they go back to the overlord.
 ## - Rank opens doors: a site with [member SiteDef.open_from_rank] is open to its subjects of that rank.
 ##
@@ -180,9 +181,12 @@ static func lend(content: ContentDB, state: GameState, player: PlayerState, army
 	lord.patrols.erase(army.id)
 	army.owner = player.id
 	player.loans[army.id] = state.turn + def.lend_months
+	var events: Array[GameEvent] = [GameEvent.make(GameEvent.ARMY_LENT, {"player": player.id, "army": army.id,
+		"until": player.loans[army.id], "why": why})]
 	if why == "asked":
 		player.ready_at[ASK_ARMY] = state.turn + def.ask_cooldown
-	return [GameEvent.make(GameEvent.ARMY_LENT, {"player": player.id, "army": army.id, "until": player.loans[army.id], "why": why})]
+		events.append_array(gain_favor(content, state, player, -def.ask_favor, "asked"))
+	return events
 
 
 ## Buys an army of the overlord's (its patrol's units) for [member SubjectDef.buy_price], at [param site].
@@ -195,7 +199,10 @@ static func buy(content: ContentDB, state: GameState, player: PlayerState, site:
 	var army: ArmyState = NpcFactions.raise(content, state, player.id, site.pos, faction.patrol_units)
 	player.loans[army.id] = state.turn + def.buy_months
 	player.ready_at[BUY_ARMY] = state.turn + def.buy_cooldown
-	return [GameEvent.make(GameEvent.ARMY_LENT, {"player": player.id, "army": army.id, "until": player.loans[army.id], "why": "bought"})]
+	var events: Array[GameEvent] = [GameEvent.make(GameEvent.ARMY_LENT, {"player": player.id, "army": army.id,
+		"until": player.loans[army.id], "why": "bought"})]
+	events.append_array(gain_favor(content, state, player, -def.buy_favor, "bought"))
+	return events
 
 
 ## How much favor [param player] loses this month as time passes (0 when it has none).

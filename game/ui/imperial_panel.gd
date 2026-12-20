@@ -68,10 +68,11 @@ func refresh() -> void:
 	var worth: String = Lang.t("(favor %d)") % Imperium.army_favor(content, me, army) if army != null and army.owner == me.id else ""
 	_rows.add_child(_service(Lang.t("Give the selected army %s") % worth, ImperialCommand.create(me.id, Imperium.GIVE_ARMY, 0, selected_army)))
 	_header(Lang.t("Imperial armies"))
-	_rows.add_child(_service(Lang.t("Ask for an army (rank %d; it serves %d months)") % [def.ask_from_rank, def.lend_months],
+	_rows.add_child(_service(Lang.t("Ask for an army for %d favor (rank %d; it serves %d months)") % [def.ask_favor, def.ask_from_rank, def.lend_months],
 		ImperialCommand.create(me.id, Imperium.ASK_ARMY)))
-	_rows.add_child(_service(Lang.t("Buy an army for %s (rank %d; it serves %d months)") % [Economy.describe(def.buy_price),
-		def.buy_from_rank, def.buy_months], ImperialCommand.create(me.id, Imperium.BUY_ARMY)))
+	_rows.add_child(_service(Lang.t("Buy an army for %s and %d favor (rank %d; it serves %d months)") % [Economy.describe(def.buy_price),
+		def.buy_favor, def.buy_from_rank, def.buy_months], ImperialCommand.create(me.id, Imperium.BUY_ARMY)))
+	_line(Lang.t("Spent favor may cost you your rank."), Color(0.7, 0.68, 0.62))
 	var ids: Array[int] = me.loans.keys()
 	ids.sort()
 	for army_id: int in ids:
