@@ -4,8 +4,8 @@ extends Command
 ## - give_gold: [member amount] gold into the overlord's treasury, for favor;
 ## - give_army: army [member army_id] joins the overlord's forces, for favor by its power; it must stand on or
 ##   next to one of the overlord's sites, and the faction's hero cannot be given;
-## - ask_army: one of the overlord's patrols serves it for some months (from a rank);
-## - buy_army: a new army of the overlord's serves it for longer, for a dear price (from a higher rank); it
+## - ask_army: one of the overlord's patrols serves it for some months (from a rank), for favor;
+## - buy_army: a new army of the overlord's serves it for longer, for a dear price and favor (from a higher rank); it
 ##   stands at a site of the subject's that recruits.
 
 const TYPE: String = "imperial"
@@ -60,11 +60,15 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		Imperium.ASK_ARMY:
 			if rank < def.ask_from_rank:
 				return CommandResult.refused(Lang.t("Only senators of rank %d or higher may ask for an army.") % def.ask_from_rank)
+			if subject.favor < def.ask_favor:
+				return CommandResult.refused(Lang.t("That costs %d favor.") % def.ask_favor)
 			if Imperium.free_patrol(content, state, subject) == null:
 				return CommandResult.refused(Lang.t("The Empire has no army to spare."))
 		Imperium.BUY_ARMY:
 			if rank < def.buy_from_rank:
 				return CommandResult.refused(Lang.t("Only senators of rank %d or higher may buy an army.") % def.buy_from_rank)
+			if subject.favor < def.buy_favor:
+				return CommandResult.refused(Lang.t("That costs %d favor.") % def.buy_favor)
 			if not Economy.can_afford(subject, def.buy_price):
 				return CommandResult.refused(Lang.t("Not enough resources (%s).") % Economy.describe(def.buy_price))
 			if _muster(content, state) == null:

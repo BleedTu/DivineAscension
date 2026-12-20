@@ -5,11 +5,12 @@ extends RefCounted
 ## - Taxes: each month, right after income, the subject pays the tax of its rank (the noble's when it lost its
 ##   title) on the gold it earned, into the overlord's real treasury.
 ## - Favor and rank: favor comes from services ([ImperialCommand]), each with its own cooldown so none can be
-##   abused: gold given and armies given (they join the overlord's forces). Its rank is the highest whose favor
+##   abused: gold given and armies given (they join the overlord's forces). It fades slowly as months pass. Its rank is the highest whose favor
 ##   it has, at least 1. Favor below [member SubjectDef.lose_title_below] costs the title for good: it is a noble,
 ##   taxed harder and allowed only so many troops in all its armies.
 ## - Imperial armies: from a rank on it may ask for one of the overlord's patrols, which serves it for some
 ##   months, and now and then one is given without asking; from a higher rank it may buy one for a dear price.
+##   Asking and buying spend favor, so the rank may fall with it.
 ##   When their months are over they go back to the overlord.
 ## - Rank opens doors: a site with [member SiteDef.open_from_rank] is open to its subjects of that rank.
 ##
@@ -180,9 +181,12 @@ static func lend(content: ContentDB, state: GameState, player: PlayerState, army
 	lord.patrols.erase(army.id)
 	army.owner = player.id
 	player.loans[army.id] = state.turn + def.lend_months
+	var events: Array[GameEvent] = [GameEvent.make(GameEvent.ARMY_LENT, {"player": player.id, "army": army.id,
+		"until": player.loans[army.id], "why": why})]
 	if why == "asked":
 		player.ready_at[ASK_ARMY] = state.turn + def.ask_cooldown
-	return [GameEvent.make(GameEvent.ARMY_LENT, {"player": player.id, "army": army.id, "until": player.loans[army.id], "why": why})]
+		events.append_array(gain_favor(content, state, player, -def.ask_favor, "asked"))
+	return events
 
 
 ## Buys an army of the overlord's (its patrol's units) for [member SubjectDef.buy_price], at [param site].
@@ -195,15 +199,28 @@ static func buy(content: ContentDB, state: GameState, player: PlayerState, site:
 	var army: ArmyState = NpcFactions.raise(content, state, player.id, site.pos, faction.patrol_units)
 	player.loans[army.id] = state.turn + def.buy_months
 	player.ready_at[BUY_ARMY] = state.turn + def.buy_cooldown
-	return [GameEvent.make(GameEvent.ARMY_LENT, {"player": player.id, "army": army.id, "until": player.loans[army.id], "why": "bought"})]
+	var events: Array[GameEvent] = [GameEvent.make(GameEvent.ARMY_LENT, {"player": player.id, "army": army.id,
+		"until": player.loans[army.id], "why": "bought"})]
+	events.append_array(gain_favor(content, state, player, -def.buy_favor, "bought"))
+	return events
 
 
-## The month passes for every subject: armies whose months are over go back, and now and then the overlord
-## gives one of its patrols to a subject of high enough rank that has none.
+## How much favor [param player] loses this month as time passes (0 when it has none).
+static func fading(content: ContentDB, player: PlayerState) -> int:
+	var def: SubjectDef = subject_def(content, player)
+	if def == null or player.favor <= 0:
+		return 0
+	return mini(maxi(floori(player.favor * def.fade_percent / 100.0), def.fade_least), player.favor)
+
+
+## The month passes for every subject: its favor fades a little, armies whose months are over go back, and now
+## and then the overlord gives one of its patrols to a subject of high enough rank that has none.
 static func month_passed(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for player: PlayerState in state.players:
 		var lord: PlayerState = overlord(content, state, player)
+		if lord != null and not player.eliminated:
+			events.append_array(gain_favor(content, state, player, -fading(content, player), "time"))
 		var ids: Array[int] = player.loans.keys()
 		ids.sort()
 		for army_id: int in ids:

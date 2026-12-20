@@ -29,6 +29,8 @@ var army_cooldown: int = 6
 ## and the chance each month, from rank [member gift_from_rank], that one is given without asking.
 var ask_from_rank: int = 4
 var lend_months: int = 6
+## The favor an army asked for costs (spent: the rank may fall with it).
+var ask_favor: int = 50
 var ask_cooldown: int = 12
 var gift_from_rank: int = 2
 var gift_chance: int = 4
@@ -36,7 +38,13 @@ var gift_chance: int = 4
 var buy_from_rank: int = 7
 var buy_price: Dictionary[String, int] = {}
 var buy_months: int = 20
+## The favor a bought army costs on top of [member buy_price].
+var buy_favor: int = 150
 var buy_cooldown: int = 6
+## Favor fades by this percent each month (rounded down, but at least [member fade_least] while above 0), so it
+## is worth more used soon than hoarded; it never fades below 0.
+var fade_percent: float = 1.0
+var fade_least: int = 1
 
 
 static func from_dict(data: Dictionary, faction_id: String, errors: PackedStringArray) -> SubjectDef:
@@ -68,6 +76,7 @@ static func from_dict(data: Dictionary, faction_id: String, errors: PackedString
 	var ask: Dictionary = DictRead.get_dict(data, "lend")
 	def.ask_from_rank = DictRead.get_int(ask, "ask_from_rank", def.ask_from_rank)
 	def.lend_months = maxi(DictRead.get_int(ask, "months", def.lend_months), 1)
+	def.ask_favor = maxi(DictRead.get_int(ask, "favor", def.ask_favor), 0)
 	def.ask_cooldown = maxi(DictRead.get_int(ask, "cooldown", def.ask_cooldown), 0)
 	def.gift_from_rank = DictRead.get_int(ask, "gift_from_rank", def.gift_from_rank)
 	def.gift_chance = clampi(DictRead.get_int(ask, "gift_chance", def.gift_chance), 0, 100)
@@ -77,7 +86,11 @@ static func from_dict(data: Dictionary, faction_id: String, errors: PackedString
 	for key: Variant in price.keys():
 		def.buy_price[str(key)] = DictRead.get_int(price, str(key))
 	def.buy_months = maxi(DictRead.get_int(buy, "months", def.buy_months), 1)
+	def.buy_favor = maxi(DictRead.get_int(buy, "favor", def.buy_favor), 0)
 	def.buy_cooldown = maxi(DictRead.get_int(buy, "cooldown", def.buy_cooldown), 0)
+	var fade: Dictionary = DictRead.get_dict(data, "fade")
+	def.fade_percent = maxf(DictRead.get_float(fade, "percent", def.fade_percent), 0.0)
+	def.fade_least = maxi(DictRead.get_int(fade, "least", def.fade_least), 0)
 	return def
 
 

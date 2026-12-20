@@ -97,6 +97,8 @@ func test_an_imperial_army_is_lent_when_asked_and_goes_back() -> void:
 	var result: CommandResult = core.submit(ImperialCommand.create(0, Imperium.ASK_ARMY))
 	assert_true(result.ok, result.reason)
 	var lent: int = me.loans.keys()[0]
+	assert_eq(me.favor, 130, "asking cost 50 favor, and the rank with it")
+	assert_eq(Imperium.rank_of(core.content, core.state, me), 3)
 	assert_eq(core.state.armies[lent].owner, 0, "it is the senator's to command")
 	assert_false(empire.patrols.has(lent))
 	NpcFactions.month_passed(core.content, core.state)
@@ -118,6 +120,7 @@ func test_from_rank_seven_an_imperial_army_can_be_bought_dearly() -> void:
 	var result: CommandResult = core.submit(ImperialCommand.create(0, Imperium.BUY_ARMY))
 	assert_true(result.ok, result.reason)
 	assert_eq(me.resources["gold"], 1000)
+	assert_eq(me.favor, 400, "and 150 favor")
 	assert_eq(_empire(core).resources["gold"], treasury + 2000)
 	var bought: ArmyState = core.state.armies[me.loans.keys()[0]]
 	assert_eq(bought.commander().def_id, "captain")
@@ -150,3 +153,32 @@ func test_standing_is_saved() -> void:
 	assert_true(saved.noble)
 	assert_eq(saved.ready_at, me.ready_at)
 	assert_eq(saved.loans, me.loans)
+
+
+func test_favor_fades_slowly_as_months_pass_but_never_below_nothing() -> void:
+	var core: GameCore = _game()
+	var me: PlayerState = _senator(core)
+	me.favor = 500
+	Imperium.month_passed(core.content, core.state)
+	assert_eq(me.favor, 495, "1 percent of 500")
+	me.favor = 30
+	Imperium.month_passed(core.content, core.state)
+	assert_eq(me.favor, 29, "at least 1 while above nothing")
+	me.favor = 0
+	Imperium.month_passed(core.content, core.state)
+	assert_eq(me.favor, 0)
+	me.favor = -50
+	Imperium.month_passed(core.content, core.state)
+	assert_eq(me.favor, -50, "a bad name does not fade away")
+
+
+func test_an_army_cannot_be_asked_for_without_the_favor_to_spend() -> void:
+	var core: GameCore = _game()
+	var me: PlayerState = _senator(core)
+	me.favor = 180
+	var def: SubjectDef = Imperium.subject_def(core.content, me)
+	assert_true(ImperialCommand.create(0, Imperium.ASK_ARMY).validate(core.content, core.state).ok)
+	def.ask_favor = 200
+	var refused: CommandResult = ImperialCommand.create(0, Imperium.ASK_ARMY).validate(core.content, core.state)
+	def.ask_favor = 50
+	assert_false(refused.ok, "rank 4, but only 180 favor")

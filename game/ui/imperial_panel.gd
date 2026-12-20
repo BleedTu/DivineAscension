@@ -54,7 +54,8 @@ func refresh() -> void:
 	else:
 		var next: String = Lang.t("next rank at %d") % def.ranks[rank].favor if rank < def.ranks.size() else Lang.t("the highest rank")
 		_line(Lang.t("%s (rank %d of %d), favor %d, %s") % [Imperium.rank_name(content, state, me), rank, def.ranks.size(), me.favor, next])
-		_line(Lang.t("Below %d favor you lose your title.") % def.lose_title_below, Color(0.7, 0.68, 0.62))
+		_line(Lang.t("Favor fades by %s%% a month (%d next month). Below %d favor you lose your title.") % [
+			str(roundi(def.fade_percent)) if is_equal_approx(def.fade_percent, roundf(def.fade_percent)) else String.num(def.fade_percent, 2), Imperium.fading(content, me), def.lose_title_below], Color(0.7, 0.68, 0.62))
 	_line(Lang.t("Tax: %d%% of your gold income goes to the Empire's treasury (last month %d gold).") % [
 		Imperium.tax_percent(content, state, me), me.taxed])
 	_header(Lang.t("Give gold (%d favor for every %d gold)") % [1, def.gold_per_favor])
@@ -67,10 +68,11 @@ func refresh() -> void:
 	var worth: String = Lang.t("(favor %d)") % Imperium.army_favor(content, me, army) if army != null and army.owner == me.id else ""
 	_rows.add_child(_service(Lang.t("Give the selected army %s") % worth, ImperialCommand.create(me.id, Imperium.GIVE_ARMY, 0, selected_army)))
 	_header(Lang.t("Imperial armies"))
-	_rows.add_child(_service(Lang.t("Ask for an army (rank %d; it serves %d months)") % [def.ask_from_rank, def.lend_months],
+	_rows.add_child(_service(Lang.t("Ask for an army for %d favor (rank %d; it serves %d months)") % [def.ask_favor, def.ask_from_rank, def.lend_months],
 		ImperialCommand.create(me.id, Imperium.ASK_ARMY)))
-	_rows.add_child(_service(Lang.t("Buy an army for %s (rank %d; it serves %d months)") % [Economy.describe(def.buy_price),
-		def.buy_from_rank, def.buy_months], ImperialCommand.create(me.id, Imperium.BUY_ARMY)))
+	_rows.add_child(_service(Lang.t("Buy an army for %s and %d favor (rank %d; it serves %d months)") % [Economy.describe(def.buy_price),
+		def.buy_favor, def.buy_from_rank, def.buy_months], ImperialCommand.create(me.id, Imperium.BUY_ARMY)))
+	_line(Lang.t("Spent favor may cost you your rank."), Color(0.7, 0.68, 0.62))
 	var ids: Array[int] = me.loans.keys()
 	ids.sort()
 	for army_id: int in ids:
