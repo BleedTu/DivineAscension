@@ -32,6 +32,8 @@ signal site_selected(site_id: int)
 signal hover_changed(cell: Vector2i)
 ## Another world is shown.
 signal world_changed(world: int)
+## The light map of the world shown changed ([method light_map]).
+signal light_changed
 ## The camera should look at [param point] (map pixels), e.g. after [method go_to].
 signal look_requested(point: Vector2)
 ## The player asked to see the troops of [param army_id] and of your other armies with it.
@@ -42,9 +44,7 @@ const TILE: int = PlaceholderArt.MAP_TILE
 ## Space between a tile's edge and its army card or site, in pixels: the card and the site are 56 px.
 const INSET: float = PlaceholderArt.MAP_INSET
 ## Line drawings (terrain marks, path ends) were laid out for 32 px tiles; this scales them.
-const MARK_SCALE: float = TILE / 32.0
 const BRACKET_COLOR: Color = Color(1, 0.82, 0.3)
-const GRID_COLOR: Color = Color(0, 0, 0, 0.14)
 ## Landmarks' names: faint parchment letters with a soft dark edge, this far above the top of the landmark.
 const NAME_COLOR: Color = Color(1.0, 0.94, 0.78, 0.78)
 const NAME_SHADE: Color = Color(0.1, 0.07, 0.04, 0.45)
@@ -82,7 +82,6 @@ const SLIDE_MAX_SECONDS: float = 1.2
 var world_index: int = 0
 ## Set before the view enters the tree: it only draws the terrain of world [member world_index] (ground, water,
 ## soft edges, trees), as the world seen far below another one; no sites, armies or input.
-var backdrop: bool = false
 ## Set by the debug panel: the next left click on the map picks that tile for it (called with a [WorldPos])
 ## instead of doing anything else; a right click cancels.
 var picking: Callable = Callable()
@@ -99,6 +98,10 @@ var _site_cells: Dictionary[Vector2i, SiteState] = {}
 var _drawn: Rect2i = Rect2i()
 ## Tiles drawn past the edge of the view each way.
 const VIEW_MARGIN: int = 8
+## Microseconds a frame may spend making the worlds' art ([method _build_worlds]): when the view lacks some, and
+## otherwise (the rest of the world shown, then the other worlds, in the background).
+const FRONT_BUDGET_USEC: int = 12000
+const BUILD_BUDGET_USEC: int = 3000
 ## The lead army's reach, and every selected army's.
 var _reach: Pathfinder.Reach
 var _reaches: Array[Pathfinder.Reach] = []
@@ -106,12 +109,20 @@ var _reaches: Array[Pathfinder.Reach] = []
 var _overlay: Node2D
 ## Drawn behind everything else, in this order: the terrain; moving water ([WaterLayer]); its soft edges ([BlendLayer]); the tile grid; the
 ## trees and hills on it ([DecorLayer]). Sites, paths and army cards are drawn over them all.
-var _ground: Node2D
-var _water: WaterLayer
-var _blend: BlendLayer
-var _grid: Node2D
+## Every world's map as drawn, made once and kept ([WorldArt]), by world index; children of [member _worlds].
+var _arts: Dictionary[int, WorldArt] = {}
+var _worlds: Node2D
+## The world seen far below the one shown (-1: none).
+var _below_index: int = -1
+## Average microseconds a piece of the map takes to draw ([MapChunks]), measured, and pieces started this frame.
+var _piece_cost: float = 3000.0
+var _started_last: int = 0
+var _grid_on: bool = true
+var _wind_on: bool = true
+var _water_on: bool = true
+## Worlds whose clouds drifted: their new clouds fade in when made.
+var _cloud_fades: Dictionary[int, bool] = {}
 ## Landmarks' names, over the trees and mountains, under sites and army cards.
-var _names: Node2D
 ## The sites (under the reach and paths MapView draws itself) and the army cards (over them).
 var _sites: Node2D
 var _armies: Node2D
@@ -120,9 +131,7 @@ var _canvas: CanvasItem
 var _name_font: SystemFont
 ## The soft round puff of the cloud wreath around a summit (made once).
 var _puff: GradientTexture2D
-var _decor: DecorLayer
 ## The world below the one shown, seen through its open sky ([member WorldDef.below]), and the clouds over it.
-var _below: MapView
 var _clouds: CloudLayer
 var _time: float = 0.0
 var _flash_pos: WorldPos = null
@@ -132,27 +141,17 @@ var _slides: Dictionary[int, Dictionary] = {}
 
 
 func _ready() -> void:
-	if backdrop:
-		_make_terrain_layers()
-		set_process(false)
-		set_process_unhandled_input(false)
-		return
 	Game.game_started.connect(_on_game_started)
 	Game.events_happened.connect(_on_events)
-	_below = MapView.new()
-	_below.backdrop = true
-	_below.show_behind_parent = true
-	_below.visible = false
-	add_child(_below)
+	# Drawn behind the sites and armies: the world below (z -2), its clouds (z -1), the world shown.
+	_worlds = Node2D.new()
+	_worlds.show_behind_parent = true
+	add_child(_worlds)
 	_clouds = CloudLayer.new()
-	_clouds.map_view = self
 	_clouds.show_behind_parent = true
+	_clouds.z_index = -1
+	_clouds.visible = false
 	add_child(_clouds)
-	_make_terrain_layers()
-	_names = Node2D.new()
-	_names.show_behind_parent = true
-	add_child(_names)
-	_names.draw.connect(_draw_landmark_names)
 	_sites = Node2D.new()
 	_sites.show_behind_parent = true
 	add_child(_sites)
@@ -166,32 +165,11 @@ func _ready() -> void:
 	_overlay.draw.connect(_draw_overlay)
 
 
-## The terrain's layers, drawn behind everything in this order: ground, moving water, soft edges, grid, trees.
-func _make_terrain_layers() -> void:
-	_ground = Node2D.new()
-	_ground.show_behind_parent = true
-	add_child(_ground)
-	_water = WaterLayer.new()
-	_water.map_view = self
-	_water.show_behind_parent = true
-	add_child(_water)
-	_blend = BlendLayer.new()
-	_blend.map_view = self
-	_blend.show_behind_parent = true
-	add_child(_blend)
-	_grid = Node2D.new()
-	_grid.show_behind_parent = true
-	add_child(_grid)
-	_decor = DecorLayer.new()
-	_decor.map_view = self
-	_decor.show_behind_parent = true
-	add_child(_decor)
-	_grid.visible = not backdrop
-
-
 func _process(delta: float) -> void:
 	_time += delta
-	if Game.core != null and not backdrop and not _drawn.encloses(_view_tiles()):
+	if Game.core != null:
+		_build_worlds()
+	if Game.core != null and not _drawn.encloses(_view_tiles()):
 		_redraw()
 	_flash_left = maxf(_flash_left - delta, 0.0)
 	if selected_army != -1 or _flash_left > 0.0:
@@ -315,20 +293,26 @@ func map_size_tiles() -> Vector2i:
 
 ## Turns the trees' wind and the moving water on or off (for measuring what they cost: [FrameBenchmark]).
 func show_effects(wind: bool, water: bool) -> void:
-	_decor.set_wind(wind)
-	_water.visible = water
-	if _below != null:
-		_below.show_effects(wind, water)
+	_wind_on = wind
+	_water_on = water
+	for art: WorldArt in _arts.values():
+		art.set_wind(wind)
+		art.show_water(water)
 
 
-## Draws every layer again, for art read anew (debug panel).
+## Makes every world's art again, for art read anew (debug panel).
 func refresh_art() -> void:
-	_redraw_terrain()
+	TerrainGround.forget()
+	DecorLayer.forget()
+	PlaceholderTile.forget()
+	_make_worlds()
 
 
 ## Shows or hides the tile grid (debug panel).
 func show_grid(on: bool) -> void:
-	_grid.visible = on
+	_grid_on = on
+	for art: WorldArt in _arts.values():
+		art.show_grid(on)
 
 
 ## As if the mouse moved onto [param cell] ([FrameBenchmark]).
@@ -350,8 +334,9 @@ func show_world(index: int) -> void:
 		return
 	world_index = wrapped
 	_hover = Vector2i(-1, -1)
+	_show_art()
 	world_changed.emit(world_index)
-	_redraw_terrain()
+	_redraw()
 
 
 ## Shows the next ([param direction] 1) or previous (-1) world among those the current player can see.
@@ -437,18 +422,23 @@ func select_next_army() -> void:
 
 func _on_game_started() -> void:
 	world_index = 0
-	_redraw_terrain()
+	_make_worlds()
 	world_changed.emit(world_index)
+	_redraw()
 	var own: Array[ArmyState] = Game.core.state.armies_of(Game.core.state.current().id)
 	select_army(own[0].id if not own.is_empty() else -1)
 
 
 func _on_events(events: Array[GameEvent]) -> void:
 	_start_slides(events)
+	# Sites built or lost light the map differently: each world's light map is made again if so.
+	for art: WorldArt in _arts.values():
+		art.refresh_light(Game.core.state)
 	for event: GameEvent in events:
-		if event.type == GameEvent.CLOUDS_DRIFTED and DictRead.get_int(event.data, "world", -1) == world_index:
-			_refresh_ground()
-			_clouds.refresh(true)
+		var drifted: int = DictRead.get_int(event.data, "world", -1)
+		if event.type == GameEvent.CLOUDS_DRIFTED and _arts.has(drifted):
+			_arts[drifted].terrain_changed(Game.core.state)
+			_cloud_fades[drifted] = true
 	_redraw()
 	var state: GameState = Game.core.state
 	var me: int = state.current().id
@@ -623,7 +613,7 @@ func _mouse_cell() -> Vector2i:
 
 ## The selected army's reach and the path to the tile under the mouse: the only part redrawn as the mouse moves.
 func _draw() -> void:
-	if Game.core == null or backdrop:
+	if Game.core == null:
 		return
 	_canvas = self
 	_draw_reach()
@@ -632,10 +622,19 @@ func _draw() -> void:
 
 ## The tiles on screen (a little more where the view is not a whole number of tiles).
 func _view_tiles() -> Rect2i:
-	var inverse: Transform2D = get_global_transform_with_canvas().affine_inverse()
 	var screen: Rect2 = get_viewport_rect()
-	var corner_a: Vector2 = inverse * screen.position
-	var corner_b: Vector2 = inverse * screen.end
+	var corner_a: Vector2
+	var corner_b: Vector2
+	var camera: Camera2D = get_viewport().get_camera_2d()
+	if camera != null:
+		# Where the camera stands now, though the screen follows it only in the next frame (a world just shown).
+		var half: Vector2 = screen.size * 0.5 / camera.zoom
+		corner_a = to_local(camera.global_position - half)
+		corner_b = to_local(camera.global_position + half)
+	else:
+		var inverse: Transform2D = get_global_transform_with_canvas().affine_inverse()
+		corner_a = inverse * screen.position
+		corner_b = inverse * screen.end
 	var top_left: Vector2i = Vector2i((corner_a.min(corner_b) / TILE).floor())
 	var bottom_right: Vector2i = Vector2i((corner_a.max(corner_b) / TILE).ceil())
 	return Rect2i(top_left, bottom_right - top_left)
@@ -648,13 +647,11 @@ func _draw_sites() -> void:
 	_canvas = _sites
 	var state: GameState = Game.core.state
 	_site_cells.clear()
-	for site_id: int in state.site_ids_sorted():
-		var site: SiteState = state.sites[site_id]
-		if site.pos.world == world_index:
-			if _drawn.has_point(site.pos.cell):
-				_draw_site(site)
-			if not _site_cells.has(site.pos.cell):
-				_site_cells[site.pos.cell] = site
+	for site: SiteState in state.sites_on(world_index):
+		if _drawn.has_point(site.pos.cell):
+			_draw_site(site)
+		if not _site_cells.has(site.pos.cell):
+			_site_cells[site.pos.cell] = site
 
 
 ## The army cards, over the sites and paths.
@@ -664,24 +661,32 @@ func _draw_armies() -> void:
 	_canvas = _armies
 	var state: GameState = Game.core.state
 	if _site_cells.is_empty():
-		for site_id: int in state.site_ids_sorted():
-			var site: SiteState = state.sites[site_id]
-			if site.pos.world == world_index and not _site_cells.has(site.pos.cell):
+		for site: SiteState in state.sites_on(world_index):
+			if not _site_cells.has(site.pos.cell):
 				_site_cells[site.pos.cell] = site
 	# One card per tile: the selected army's when it is there, else one of yours, else the first. Back rows
 	# first. Sliding cards are drawn on top, where they are on their way.
 	var by_tile: Dictionary[Vector2i, Array] = {}
 	var sliding: Array[ArmyState] = []
-	for army_id: int in state.army_ids_sorted():
-		var army: ArmyState = state.armies[army_id]
-		if _slides.has(army_id):
-			sliding.append(army)
+	for army_id: int in _slides:
+		var slider: ArmyState = state.get_army(army_id)
+		if slider != null:
+			sliding.append(slider)
+	# The armies on this world, and those of other worlds attacking into it (they wait on the tile they attack).
+	var candidates: Array[ArmyState] = state.armies_on(world_index)
+	for attacker: ArmyState in state.attacking_armies():
+		if attacker.pos.world != world_index:
+			candidates.append(attacker)
+	for army: ArmyState in candidates:
+		if _slides.has(army.id):
 			continue
 		var at: WorldPos = shown_pos(army)
 		if at.world == world_index and _drawn.has_point(at.cell):
 			if not by_tile.has(at.cell):
 				by_tile[at.cell] = []
 			by_tile[at.cell].append(army)
+	for cell: Vector2i in by_tile:
+		by_tile[cell].sort_custom(func(a: ArmyState, b: ArmyState) -> bool: return a.id < b.id)
 	var tiles: Array[Vector2i] = by_tile.keys()
 	tiles.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x))
 	var chosen: Array[int] = selected_armies()
@@ -723,9 +728,8 @@ func _draw_armies() -> void:
 ## Crossed swords on every tile that will be attacked when the month ends.
 func _draw_attacks() -> void:
 	var marked: Dictionary[Vector2i, bool] = {}
-	for army_id: int in Game.core.state.army_ids_sorted():
-		var army: ArmyState = Game.core.state.armies[army_id]
-		if army.attack_target != null and army.attack_target.world == world_index and not marked.has(army.attack_target.cell):
+	for army: ArmyState in Game.core.state.attacking_armies():
+		if army.attack_target.world == world_index and not marked.has(army.attack_target.cell):
 			marked[army.attack_target.cell] = true
 			MiniIcon.draw_icon(_canvas, MiniIcon.Kind.SWORDS, _inner(army.attack_target.cell).grow(-2), SWORD_COLOR)
 
@@ -759,169 +763,112 @@ func _redraw() -> void:
 	_armies.queue_redraw()
 
 
-## Redraws the terrain and everything on it (ground, water, soft edges, grid, trees, landmark names): costly, and
-## needed only when another world is shown or a game starts (the terrain never changes during a game).
-func _redraw_terrain() -> void:
-	_refresh_ground()
-	_water.refresh()
-	_blend.refresh()
-	_refresh_grid()
-	_decor.redraw()
-	if backdrop:
+## Makes every world's art anew (a game started, or art read anew). Each is started at once (its pictures are made
+## on other threads) and made a little at a time ([method _build_worlds]), the world shown first.
+func _make_worlds() -> void:
+	for art: WorldArt in _arts.values():
+		art.queue_free()
+	_arts.clear()
+	_below_index = -1
+	_cloud_fades.clear()
+	if Game.core == null:
 		return
-	_redraw()
-	_names.queue_redraw()
-	_show_below()
-	_clouds.refresh()
+	for index: int in Game.core.state.worlds.size():
+		var art: WorldArt = WorldArt.new()
+		_worlds.add_child(art)
+		art.start(Game.content, Game.core.state, index, _landmark_font(), index == world_index)
+		art.set_wind(_wind_on)
+		art.show_water(_water_on)
+		art.show_grid(_grid_on)
+		art.pictures_changed.connect(_on_pictures.bind(index))
+		_arts[index] = art
+	_show_art()
 
 
-## Shows the world below the one shown (if it has one) through its open sky.
-func _show_below() -> void:
-	var map: WorldMap = Game.core.state.worlds[world_index] if Game.core != null and world_index < Game.core.state.worlds.size() else null
-	var def: WorldDef = Game.content.get_world(map.def_id) if map != null else null
-	var below: int = Game.core.state.world_index_of(def.below) if def != null and not def.below.is_empty() else -1
-	_below.visible = below >= 0
-	if below >= 0:
-		_below.world_index = below
-		_below._redraw_terrain()
-
-
-## Draws the ground of the world shown again, in pieces ([MapChunks]).
-func _refresh_ground() -> void:
-	MapChunks.clear(_ground)
-	if Game.core == null or world_index >= Game.core.state.worlds.size():
+## Shows the art of the world shown and of the world seen below it through open sky, and hides the rest: nothing is
+## drawn anew. What the view needs and is not made yet is made in the next frame ([method _build_worlds]).
+func _show_art() -> void:
+	if Game.core == null or not _arts.has(world_index):
 		return
 	var map: WorldMap = Game.core.state.worlds[world_index]
-	var grounds: Array[TerrainGround] = TerrainGround.of_map(Game.content, map, world_index)
-	MapChunks.fill(_ground, Vector2i(map.width, map.height), func(canvas: CanvasItem, part: Rect2i) -> void:
-		_draw_terrain(canvas, map, grounds, part))
-
-
-func _draw_terrain(canvas: CanvasItem, map: WorldMap, grounds: Array[TerrainGround], part: Rect2i) -> void:
-	# Tiles never overlap: each picture's tiles are drawn together, so they batch into few draw calls.
-	var by_art: Dictionary[Texture2D, Array] = {}
-	for y: int in range(part.position.y, part.end.y):
-		for x: int in range(part.position.x, part.end.x):
-			var cell: Vector2i = Vector2i(x, y)
-			var rect: Rect2 = Rect2(Vector2(cell * TILE), Vector2(TILE, TILE))
-			var ground: TerrainGround = grounds[y * map.width + x]
-			if ground.art != null:
-				if not by_art.has(ground.art):
-					by_art[ground.art] = []
-				by_art[ground.art].append([rect, ground.region])
-				continue
-			var terrain_id: String = map.terrain_at(cell)
-			var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
-			if terrain != null and terrain.see_through:
-				continue
-			canvas.draw_rect(rect, terrain.color if terrain != null else Color.MAGENTA)
-			# No mark where trees stand on the tile instead.
-			if PlaceholderArt.decor(terrain_id).is_empty():
-				_draw_terrain_mark(canvas, terrain_id, rect)
-	for art: Texture2D in by_art:
-		for tile: Array in by_art[art]:
-			var rect: Rect2 = tile[0]
-			var region: Rect2 = tile[1]
-			canvas.draw_texture_rect_region(art, rect, region)
-
-
-## The names of the landmarks ([MapLandmark]) shown, floating faintly just above each, free to reach over the
-## tiles and decorations around it.
-func _draw_landmark_names() -> void:
-	if Game.core == null or world_index >= Game.core.state.worlds.size():
-		return
-	var map: WorldMap = Game.core.state.worlds[world_index]
-	for landmark: MapLandmark in MapLandmark.of_map(Game.content, map, world_index, MapLandmark.site_cells(Game.content, Game.core.state, world_index)).values():
-		var terrain: TerrainDef = Game.content.get_terrain(map.terrain_at(landmark.cell))
-		var grown: float = terrain.decor_scale if terrain != null else 1.3
-		var stands: Vector2 = (Vector2(landmark.cell) + Vector2(0.5, 1.0)) * TILE
-		var top: Vector2 = DecorLayer.top_of(landmark.art, stands, grown)
-		var width: float = NAME_WIDTH
-		var spot: Vector2 = Vector2(top.x - width * 0.5, top.y - NAME_GAP)
-		_names.draw_string_outline(_landmark_font(), spot, landmark.name, HORIZONTAL_ALIGNMENT_CENTER, width, NAME_SIZE, NAME_OUTLINE,
-			NAME_SHADE)
-		_names.draw_string(_landmark_font(), spot, landmark.name, HORIZONTAL_ALIGNMENT_CENTER, width, NAME_SIZE, NAME_COLOR)
-
-
-## The tile grid, over the ground and its soft edges, under the trees.
-## Draws the grid of the world shown again, in pieces ([MapChunks]).
-func _refresh_grid() -> void:
-	MapChunks.clear(_grid)
-	if Game.core == null or world_index >= Game.core.state.worlds.size():
-		return
-	var map: WorldMap = Game.core.state.worlds[world_index]
-	var sky: bool = _has_open_sky(map)
-	MapChunks.fill(_grid, Vector2i(map.width, map.height), func(canvas: CanvasItem, part: Rect2i) -> void:
-		_draw_grid(canvas, map, sky, part))
-
-
-func _draw_grid(canvas: CanvasItem, map: WorldMap, sky: bool, part: Rect2i) -> void:
-	if sky:
-		# Over open sky the grid would seem to lie on the world below: only the edges of tiles one can stand on.
-		for y: int in range(part.position.y, part.end.y):
-			for x: int in range(part.position.x, part.end.x):
-				if _open_sky(map, Vector2i(x, y)):
-					continue
-				var corner: Vector2 = Vector2(x, y) * TILE
-				canvas.draw_line(corner, corner + Vector2(TILE, 0), GRID_COLOR, 1.0)
-				canvas.draw_line(corner, corner + Vector2(0, TILE), GRID_COLOR, 1.0)
-				if x == map.width - 1 or _open_sky(map, Vector2i(x + 1, y)):
-					canvas.draw_line(corner + Vector2(TILE, 0), corner + Vector2(TILE, TILE), GRID_COLOR, 1.0)
-				if y == map.height - 1 or _open_sky(map, Vector2i(x, y + 1)):
-					canvas.draw_line(corner + Vector2(0, TILE), corner + Vector2(TILE, TILE), GRID_COLOR, 1.0)
-		return
-	var top: float = part.position.y * TILE
-	var bottom: float = part.end.y * TILE
-	var left: float = part.position.x * TILE
-	var right: float = part.end.x * TILE
-	for x: int in range(part.position.x, part.end.x + 1):
-		canvas.draw_line(Vector2(x * TILE, top), Vector2(x * TILE, bottom), GRID_COLOR, 1.0)
-	for y: int in range(part.position.y, part.end.y + 1):
-		canvas.draw_line(Vector2(left, y * TILE), Vector2(right, y * TILE), GRID_COLOR, 1.0)
-
-
-## Whether [param cell] is open sky: see-through and not walkable (the world below shows there).
-func _open_sky(map: WorldMap, cell: Vector2i) -> bool:
-	var terrain: TerrainDef = Game.content.get_terrain(map.terrain_at(cell))
-	return terrain != null and terrain.see_through and not terrain.passable
-
-
-func _has_open_sky(map: WorldMap) -> bool:
 	var def: WorldDef = Game.content.get_world(map.def_id)
-	return def != null and not def.below.is_empty()
+	_below_index = Game.core.state.world_index_of(def.below) if def != null and not def.below.is_empty() else -1
+	for index: int in _arts:
+		var art: WorldArt = _arts[index]
+		art.set_shown(index == world_index or index == _below_index)
+		art.set_below(index == _below_index)
+		art.z_index = -2 if index == _below_index else 0
+	_cloud_fades.erase(world_index)
+	_show_clouds(false)
+	light_changed.emit()
 
 
-## Small marks so terrain reads at a glance even in placeholder colours.
-func _draw_terrain_mark(canvas: CanvasItem, terrain_id: String, rect: Rect2) -> void:
-	canvas.draw_set_transform(rect.get_center(), 0.0, Vector2(MARK_SCALE, MARK_SCALE))
-	var center: Vector2 = Vector2.ZERO
-	var shade: Color = Color(0, 0, 0, 0.22)
-	match terrain_id:
-		"forest":
-			canvas.draw_colored_polygon(PackedVector2Array([center + Vector2(0, -9), center + Vector2(7, 6), center + Vector2(-7, 6)]), shade)
-		"hills":
-			canvas.draw_arc(center + Vector2(0, 6), 9, PI, TAU, 10, shade, 2.0)
-		"mountains":
-			canvas.draw_colored_polygon(PackedVector2Array([center + Vector2(0, -11), center + Vector2(11, 9), center + Vector2(-11, 9)]), shade)
-		"swamp":
-			canvas.draw_line(center + Vector2(-8, 2), center + Vector2(8, 2), shade, 2.0)
-			canvas.draw_line(center + Vector2(-5, 7), center + Vector2(5, 7), shade, 2.0)
-		"sea":
-			canvas.draw_arc(center + Vector2(-4, 0), 4, PI, TAU, 6, Color(1, 1, 1, 0.15), 1.5)
-			canvas.draw_arc(center + Vector2(4, 0), 4, PI, TAU, 6, Color(1, 1, 1, 0.15), 1.5)
-		"cavern":
-			canvas.draw_circle(center + Vector2(-6, 4), 1.5, shade)
-			canvas.draw_circle(center + Vector2(5, -3), 1.5, shade)
-		"fungal_grove":
-			canvas.draw_line(center + Vector2(0, 0), center + Vector2(0, 8), shade, 2.0)
-			canvas.draw_arc(center + Vector2(0, 1), 7, PI, TAU, 10, shade, 3.0)
-		"crags":
-			canvas.draw_colored_polygon(PackedVector2Array([center + Vector2(-5, -8), center + Vector2(2, 8), center + Vector2(-11, 8)]), shade)
-			canvas.draw_colored_polygon(PackedVector2Array([center + Vector2(6, -4), center + Vector2(12, 8), center + Vector2(0, 8)]), shade)
-		"deep_rock":
-			canvas.draw_line(center + Vector2(-9, -9), center + Vector2(9, 9), Color(1, 1, 1, 0.05), 1.0)
-			canvas.draw_line(center + Vector2(-9, 0), center + Vector2(0, 9), Color(1, 1, 1, 0.05), 1.0)
-	canvas.draw_set_transform(Vector2.ZERO)
+## Shows the clouds of the world shown, once made ([param fade]: fading from where they were).
+func _show_clouds(fade: bool) -> void:
+	var art: WorldArt = _arts[world_index]
+	_clouds.show_clouds(Game.content.get_world(art.map.def_id), art.cloud_mask if art.clouds_known else null,
+		Vector2i(art.map.width, art.map.height), fade)
+
+
+## A picture of world [param index] made on another thread arrived ([param kind]: "light" or "clouds").
+func _on_pictures(kind: String, index: int) -> void:
+	if index != world_index:
+		return
+	if kind == "clouds":
+		_show_clouds(_cloud_fades.has(index))
+		_cloud_fades.erase(index)
+	else:
+		light_changed.emit()
+
+
+## Whether every world's art is made ([WorldArt]).
+func worlds_ready() -> bool:
+	for art: WorldArt in _arts.values():
+		if not art.is_done():
+			return false
+	return true
+
+
+## The light map of the world shown ([LightMap]); null until made.
+func light_map() -> Texture2D:
+	return _arts[world_index].light_map if _arts.has(world_index) else null
+
+
+## Works on the worlds' art each frame within a time, so neither switching worlds nor the game stalls: what the view
+## shows of the world shown (and of the world below it) first, whatever the time when it is missing; then the rest
+## of them, then the other worlds, a little each frame, until every world is made.
+func _build_worlds() -> void:
+	var began: int = Time.get_ticks_usec()
+	var spent: int = MapChunks.take_spent()
+	if _started_last > 0:
+		_piece_cost = lerpf(_piece_cost, float(spent) / _started_last, 0.3)
+	_started_last = 0
+	DecorLayer.poll()
+	var view: Rect2i = _view_tiles().grow(1)
+	var front: Array[int] = [world_index]
+	if _below_index >= 0:
+		front.append(_below_index)
+	var missing: bool = false
+	for index: int in front:
+		missing = missing or (_arts.has(index) and not _arts[index].ready_around(view))
+	var budget: int = FRONT_BUDGET_USEC if missing else BUILD_BUDGET_USEC
+	# Half the time at most: a piece dearer than the time still gets drawn, one a frame.
+	var cost: float = minf(_piece_cost, budget * 0.5)
+	var order: Array[int] = front.duplicate()
+	for index: int in _arts:
+		if not index in order:
+			order.append(index)
+	for index: int in order:
+		if not _arts.has(index) or _arts[index].is_done():
+			continue
+		var deadline: int = began + budget - roundi(_started_last * cost)
+		if Time.get_ticks_usec() >= deadline and not (missing and index in front):
+			break
+		_started_last += _arts[index].step(deadline, view if index in front else Rect2i(), cost, missing and index in front)
+
+
+func _exit_tree() -> void:
+	DecorLayer.forget()
 
 
 ## A site fills its tile (inset by [constant INSET]) with its art, or a plaque in its colour with its letter;

@@ -270,14 +270,12 @@ static func wild_left_everywhere(content: ContentDB, state: GameState) -> int:
 ## cleared (not capturable, like the Pit of the First Sinner) and whoever stands on them do not count.
 static func wild_left(content: ContentDB, state: GameState, world: int) -> int:
 	var total: int = 0
-	for army_id: int in state.army_ids_sorted():
-		var army: ArmyState = state.armies[army_id]
-		if army.owner == GameState.NEUTRAL and army.pos.world == world and not _on_eternal_lair(content, state, army.pos):
+	for army: ArmyState in state.armies_on(world):
+		if army.owner == GameState.NEUTRAL and not _on_eternal_lair(content, state, army.pos):
 			total += 1
-	for site_id: int in state.site_ids_sorted():
-		var site: SiteState = state.sites[site_id]
+	for site: SiteState in state.sites_on(world):
 		var def: SiteDef = content.get_site(site.def_id)
-		if site.pos.world == world and def != null and def.is_lair and def.capturable:
+		if def != null and def.is_lair and def.capturable:
 			total += 1
 	return total
 

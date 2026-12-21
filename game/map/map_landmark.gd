@@ -20,31 +20,55 @@ static var _tops: Dictionary[Texture2D, float] = {}
 static func of_map(content: ContentDB, map: WorldMap, world: int, taken: Dictionary[Vector2i, bool] = {}) -> Dictionary[Vector2i, MapLandmark]:
 	var found: Dictionary[Vector2i, MapLandmark] = {}
 	var used: Dictionary[String, bool] = {}
+	var arts: Dictionary[String, Texture2D] = arts_of(content, map)
 	for y: int in map.height:
-		for x: int in map.width:
-			var at: Vector2i = Vector2i(x, y)
-			var terrain_id: String = map.terrain_at(at)
-			var terrain: TerrainDef = content.get_terrain(terrain_id)
-			if terrain == null or terrain.landmark_percent <= 0 or terrain.landmarks.is_empty():
-				continue
-			if (hash([world, x, y, "landmark"]) & 0x7fffffff) % 100 >= terrain.landmark_percent:
-				continue
-			if _beside_one(found, at) or taken.has(at):
-				continue
-			var kinds: Array[TerrainDef.LandmarkKind] = []
-			for option: TerrainDef.LandmarkKind in terrain.landmarks:
-				if PlaceholderArt.texture("decor", "%s_%s" % [terrain_id, option.id]) != null:
-					kinds.append(option)
-			if kinds.is_empty():
-				continue
-			var landmark: MapLandmark = MapLandmark.new()
-			landmark.cell = at
-			landmark.kind = kinds[(hash([world, x, y, "kind"]) & 0x7fffffff) % kinds.size()]
-			landmark.art = PlaceholderArt.texture("decor", "%s_%s" % [terrain_id, landmark.kind.id])
-			landmark.name = _free_name(landmark.kind, hash([world, x, y, "name"]) & 0x7fffffff, used)
-			used[landmark.name] = true
-			found[at] = landmark
+		fill_row(content, map, world, y, taken, found, used, arts)
 	return found
+
+
+## The art of every landmark kind of the terrains on [param map] that has art, by "terrain_kind" (for [method
+## fill_row], which may run on another thread).
+static func arts_of(content: ContentDB, map: WorldMap) -> Dictionary[String, Texture2D]:
+	var arts: Dictionary[String, Texture2D] = {}
+	for terrain_id: String in map.palette:
+		var terrain: TerrainDef = content.get_terrain(terrain_id)
+		if terrain == null:
+			continue
+		for option: TerrainDef.LandmarkKind in terrain.landmarks:
+			var picture: Texture2D = PlaceholderArt.texture("decor", "%s_%s" % [terrain_id, option.id])
+			if picture != null:
+				arts["%s_%s" % [terrain_id, option.id]] = picture
+	return arts
+
+
+## The landmarks of row [param y] of [method of_map], added to [param found]; the rows above must be done, and
+## [param used] holds the names given so far. [param arts]: [method arts_of]. Reads nothing else that may change,
+## so it can run on another thread.
+static func fill_row(content: ContentDB, map: WorldMap, world: int, y: int, taken: Dictionary[Vector2i, bool],
+		found: Dictionary[Vector2i, MapLandmark], used: Dictionary[String, bool], arts: Dictionary[String, Texture2D]) -> void:
+	for x: int in map.width:
+		var at: Vector2i = Vector2i(x, y)
+		var terrain_id: String = map.palette[map.tiles[y * map.width + x]]
+		var terrain: TerrainDef = content.get_terrain(terrain_id)
+		if terrain == null or terrain.landmark_percent <= 0 or terrain.landmarks.is_empty():
+			continue
+		if (hash([world, x, y, "landmark"]) & 0x7fffffff) % 100 >= terrain.landmark_percent:
+			continue
+		if _beside_one(found, at) or taken.has(at):
+			continue
+		var kinds: Array[TerrainDef.LandmarkKind] = []
+		for option: TerrainDef.LandmarkKind in terrain.landmarks:
+			if arts.has("%s_%s" % [terrain_id, option.id]):
+				kinds.append(option)
+		if kinds.is_empty():
+			continue
+		var landmark: MapLandmark = MapLandmark.new()
+		landmark.cell = at
+		landmark.kind = kinds[(hash([world, x, y, "kind"]) & 0x7fffffff) % kinds.size()]
+		landmark.art = arts["%s_%s" % [terrain_id, landmark.kind.id]]
+		landmark.name = _free_name(landmark.kind, hash([world, x, y, "name"]) & 0x7fffffff, used)
+		used[landmark.name] = true
+		found[at] = landmark
 
 
 ## The tiles of world [param world] where a site stands that is drawn as a landmark ([member SiteDef.landmark]).

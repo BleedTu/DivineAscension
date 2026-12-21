@@ -9,8 +9,11 @@ extends RefCounted
 static var moves: int = 0
 
 var id: int = 0
-## Player id of the owner.
-var owner: int = 0
+## Player id of the owner. Setting it keeps [GameState]'s index of armies by owner right.
+var owner: int = 0:
+	set(value):
+		owner = value
+		moves += 1
 ## Set it whole (never change its parts): setting it keeps [GameState]'s tile index right.
 var pos: WorldPos = WorldPos.new():
 	set(value):
@@ -25,7 +28,11 @@ var ap: int = 0
 ## Items it carries, worn or in its baggage (see [Items]).
 var items: Array[ItemState] = []
 ## The tile it will attack at the end of this month, or null. An army with an attack order waits where it is.
-var attack_target: WorldPos = null
+## Set it whole: setting it keeps [GameState]'s index of attacking armies right.
+var attack_target: WorldPos = null:
+	set(value):
+		attack_target = value
+		moves += 1
 ## When the attack was ordered (a [method GameState.new_id] value): earlier orders are fought first.
 var attack_order: int = 0
 ## Where it stands in battle, set before the battle (by its player, see [SetFormationCommand]): its place

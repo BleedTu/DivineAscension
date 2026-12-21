@@ -125,6 +125,30 @@ func sites_of(player_id: int) -> Array[SiteState]:
 	return found
 
 
+## The armies standing on world [param world] (leaderless troops too), in id order.
+func armies_on(world: int) -> Array[ArmyState]:
+	_index_armies()
+	var found: Array[ArmyState] = []
+	if _armies_by_world.has(world):
+		found.assign(_armies_by_world[world])
+	return found
+
+
+## The armies with an attack order ([member ArmyState.attack_target]), in id order.
+func attacking_armies() -> Array[ArmyState]:
+	_index_armies()
+	return _attacking.duplicate()
+
+
+## The sites on world [param world], in id order.
+func sites_on(world: int) -> Array[SiteState]:
+	_index_sites()
+	var found: Array[SiteState] = []
+	if _sites_by_world.has(world):
+		found.assign(_sites_by_world[world])
+	return found
+
+
 func remove_army(army_id: int) -> void:
 	armies.erase(army_id)
 
@@ -145,6 +169,10 @@ var _site_key: Vector2i = Vector2i(-1, -1)
 var _site_ids: Array[int] = []
 var _site_at: Dictionary[Vector3i, int] = {}
 var _sites_by_owner: Dictionary[int, Array] = {}
+var _sites_by_world: Dictionary[int, Array] = {}
+var _armies_by_owner: Dictionary[int, Array] = {}
+var _armies_by_world: Dictionary[int, Array] = {}
+var _attacking: Array[ArmyState] = []
 var _army_key: Vector2i = Vector2i(-1, -1)
 var _army_ids: Array[int] = []
 var _armies_at: Dictionary[Vector3i, Array] = {}
@@ -159,6 +187,7 @@ func _index_sites() -> void:
 	_site_ids.sort()
 	_site_at.clear()
 	_sites_by_owner.clear()
+	_sites_by_world.clear()
 	for site_id: int in _site_ids:
 		var site: SiteState = sites[site_id]
 		var node: Vector3i = Vector3i(site.pos.cell.x, site.pos.cell.y, site.pos.world)
@@ -167,6 +196,9 @@ func _index_sites() -> void:
 		if not _sites_by_owner.has(site.owner):
 			_sites_by_owner[site.owner] = []
 		_sites_by_owner[site.owner].append(site)
+		if not _sites_by_world.has(site.pos.world):
+			_sites_by_world[site.pos.world] = []
+		_sites_by_world[site.pos.world].append(site)
 
 
 func _index_armies() -> void:
@@ -177,21 +209,34 @@ func _index_armies() -> void:
 	_army_ids.assign(armies.keys())
 	_army_ids.sort()
 	_armies_at.clear()
+	_armies_by_owner.clear()
+	_armies_by_world.clear()
+	_attacking.clear()
 	for army_id: int in _army_ids:
 		var army: ArmyState = armies[army_id]
 		var node: Vector3i = Vector3i(army.pos.cell.x, army.pos.cell.y, army.pos.world)
 		if not _armies_at.has(node):
 			_armies_at[node] = []
 		_armies_at[node].append(army)
+		if not _armies_by_owner.has(army.owner):
+			_armies_by_owner[army.owner] = []
+		_armies_by_owner[army.owner].append(army)
+		if not _armies_by_world.has(army.pos.world):
+			_armies_by_world[army.pos.world] = []
+		_armies_by_world[army.pos.world].append(army)
+		if army.attack_target != null:
+			_attacking.append(army)
 
 
 ## [param player_id]'s armies led by a commander, in id order; with [param with_leaderless] also their
 ## leaderless troops ([method ArmyState.leaderless]), which do not count as armies for anything else.
 func armies_of(player_id: int, with_leaderless: bool = false) -> Array[ArmyState]:
+	_index_armies()
 	var found: Array[ArmyState] = []
-	for army_id: int in army_ids_sorted():
-		var army: ArmyState = armies[army_id]
-		if army.owner == player_id and (with_leaderless or not army.leaderless()):
+	if not _armies_by_owner.has(player_id):
+		return found
+	for army: ArmyState in _armies_by_owner[player_id]:
+		if with_leaderless or not army.leaderless():
 			found.append(army)
 	return found
 

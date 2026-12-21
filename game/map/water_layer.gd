@@ -11,7 +11,6 @@ const SHADER: Shader = preload("res://game/map/water.gdshader")
 ## Pixels of the shore and depth map per tile: smooth enough for soft shores, small enough to make often.
 const MASK_SCALE: int = 8
 
-var map_view: MapView
 
 
 func _ready() -> void:
@@ -22,29 +21,27 @@ func _ready() -> void:
 	material = water
 
 
-## Draws the layer again for the world shown, in pieces ([MapChunks]).
-func refresh() -> void:
-	MapChunks.clear(self)
-	if map_view == null or Game.core == null:
-		return
-	var world: int = map_view.world_index
-	if world < 0 or world >= Game.core.state.worlds.size():
-		return
-	var map: WorldMap = Game.core.state.worlds[world]
-	var shallow: Texture2D = _art(Game.content, "shallow")
-	var deep: Texture2D = _art(Game.content, "deep")
-	if shallow == null or deep == null:
-		return
+## Whether there is art for moving water (else nothing is drawn: the ground's placeholder colours stay).
+static func has_art(content: ContentDB) -> bool:
+	return _art(content, "shallow") != null and _art(content, "deep") != null
+
+
+## Gives the layer its shore and depth map ([method mask]) for a map [param tiles] big.
+func set_mask(content: ContentDB, mask_texture: Texture2D, tiles: Vector2i) -> void:
 	var water: ShaderMaterial = material
-	water.set_shader_parameter("shallow", shallow)
-	water.set_shader_parameter("deep", deep)
-	water.set_shader_parameter("mask", ImageTexture.create_from_image(mask(Game.content, map)))
-	water.set_shader_parameter("map_size", Vector2(map.width, map.height) * MapView.TILE)
-	MapChunks.fill(self, Vector2i(map.width, map.height), func(canvas: CanvasItem, part: Rect2i) -> void:
-		for y: int in range(part.position.y, part.end.y):
-			for x: int in range(part.position.x, part.end.x):
-				if not water_of(Game.content, map, Vector2i(x, y)).is_empty():
-					canvas.draw_rect(Rect2(Vector2(x, y) * MapView.TILE, Vector2(MapView.TILE, MapView.TILE)), Color.WHITE))
+	water.set_shader_parameter("shallow", _art(content, "shallow"))
+	water.set_shader_parameter("deep", _art(content, "deep"))
+	water.set_shader_parameter("mask", mask_texture)
+	water.set_shader_parameter("map_size", Vector2(tiles) * PlaceholderArt.MAP_TILE)
+
+
+## Draws the water tiles of [param part] of [param ground]'s map onto [param canvas] (one piece of the layer,
+## [MapChunks]).
+static func draw_part(canvas: CanvasItem, ground: GroundMap, part: Rect2i) -> void:
+	for y: int in range(part.position.y, part.end.y):
+		for x: int in range(part.position.x, part.end.x):
+			if not ground.ground_at(Vector2i(x, y)).water_kind.is_empty():
+				canvas.draw_rect(Rect2(Vector2(x, y) * PlaceholderArt.MAP_TILE, Vector2(PlaceholderArt.MAP_TILE, PlaceholderArt.MAP_TILE)), Color.WHITE)
 
 
 ## The kind of water on [param cell] ("shallow" or "deep"), empty for land.
@@ -53,15 +50,41 @@ static func water_of(content: ContentDB, map: WorldMap, cell: Vector2i) -> Strin
 	return terrain.water if terrain != null else ""
 
 
-## The shore and depth map of [param map], [constant MASK_SCALE] pixels per tile, smoothly scaled: red is land
-## (1) or water (0), so it fades from the shore out to sea; green is deep water (1) or not (0).
-static func mask(content: ContentDB, map: WorldMap) -> Image:
-	var image: Image = Image.create_empty(map.width, map.height, false, Image.FORMAT_RGB8)
-	for y: int in map.height:
-		for x: int in map.width:
-			var water: String = water_of(content, map, Vector2i(x, y))
-			image.set_pixel(x, y, Color(1.0 if water.is_empty() else 0.0, 1.0 if water == "deep" else 0.0, 0.0))
-	image.resize(map.width * MASK_SCALE, map.height * MASK_SCALE, Image.INTERPOLATE_CUBIC)
+## Pixels of the shore and depth map per tile on a map [param width] tiles wide: [constant MASK_SCALE], less on
+## wide maps so the picture stays at most 1,024 pixels wide (2 at least: shores stay soft).
+static func mask_scale(width: int) -> int:
+	return clampi(floori(1024.0 / maxi(width, 1)), 2, MASK_SCALE)
+
+
+## The shore and depth map of [param map] ([method mask_of]).
+static func mask(content: ContentDB, map: WorldMap, detail: int = MASK_SCALE) -> Image:
+	return mask_of(map.tiles, map.width, map.height, kinds_of(content, map), detail)
+
+
+## The water on each of [param map]'s palette entries: 0 land, 1 shallow, 2 deep (for [method mask_of]).
+static func kinds_of(content: ContentDB, map: WorldMap) -> PackedByteArray:
+	var kinds: PackedByteArray = PackedByteArray()
+	for terrain_id: String in map.palette:
+		var terrain: TerrainDef = content.get_terrain(terrain_id)
+		var kind: String = terrain.water if terrain != null else ""
+		kinds.append(0 if kind.is_empty() else (2 if kind == "deep" else 1))
+	return kinds
+
+
+## The shore and depth map of a map of [param tiles] (palette indexes, row by row, [param width] x [param height])
+## whose palette entries hold the water in [param kinds]: [param detail] pixels per tile, smoothly scaled. Red is
+## land (1) or water (0), so it fades from the shore out to sea; green is deep water (1) or not (0). Touches nothing
+## else, so it can be made on another thread.
+static func mask_of(tiles: PackedByteArray, width: int, height: int, kinds: PackedByteArray, detail: int) -> Image:
+	var image: Image = Image.create_empty(width, height, false, Image.FORMAT_RG8)
+	var data: PackedByteArray = PackedByteArray()
+	data.resize(width * height * 2)
+	for index: int in width * height:
+		var kind: int = kinds[tiles[index]]
+		data[index * 2] = 255 if kind == 0 else 0
+		data[index * 2 + 1] = 255 if kind == 2 else 0
+	image.set_data(width, height, false, Image.FORMAT_RG8, data)
+	image.resize(width * detail, height * detail, Image.INTERPOLATE_CUBIC)
 	return image
 
 

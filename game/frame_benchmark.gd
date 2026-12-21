@@ -22,6 +22,17 @@ func run() -> void:
 	Engine.max_fps = 0
 	var viewport: RID = get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(viewport, true)
+	# Every world's art is made in the background after a game starts: measured once it is done.
+	var began: int = Time.get_ticks_msec()
+	var frames: int = 0
+	var slowest: int = 0
+	while not map_view.worlds_ready() and Time.get_ticks_msec() - began < 120000:
+		var frame_began: int = Time.get_ticks_usec()
+		await get_tree().process_frame
+		slowest = maxi(slowest, Time.get_ticks_usec() - frame_began)
+		frames += 1
+	print("Every world drawn %.1f s after the start (%d frames, slowest %.1f ms)" % [(Time.get_ticks_msec() - began) / 1000.0,
+		frames, slowest / 1000.0])
 	var size: Vector2i = map_view.map_size_tiles()
 	var centre: Vector2 = map_view.cell_center(Vector2i(floori(size.x * 0.5), floori(size.y * 0.5)))
 	print("Frame benchmark, window %s, map %s tiles (fps; frame time ms: average / slowest; gpu ms; draw calls)" % [get_viewport().get_visible_rect().size, size])
