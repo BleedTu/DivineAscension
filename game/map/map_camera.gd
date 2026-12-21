@@ -10,7 +10,8 @@ const MAX_ZOOM: float = 2.0
 ## Area the camera centre may move in (the world's size in pixels).
 var bounds: Rect2 = Rect2()
 var _dragging: bool = false
-## While another screen covers the map (a battle), the keys do not move the camera.
+## While another screen or a window covers the map (a battle, the recruit window), neither the keys nor the
+## mouse move the camera.
 var paused: bool = false
 
 
@@ -37,7 +38,13 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if paused:
+		_dragging = false
+		return
 	if event is InputEventMouseButton:
+		# The wheel over a panel or a window scrolls it (or nothing), never the map behind it.
+		if get_viewport().gui_get_hovered_control() != null and not _dragging:
+			return
 		var button: InputEventMouseButton = event
 		match button.button_index:
 			MOUSE_BUTTON_WHEEL_UP:

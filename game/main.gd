@@ -194,7 +194,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	_camera.paused = _replay.visible or _rituals.visible or _stats.visible
+	_camera.paused = _replay.visible or ModalPanel.any_open(get_tree())
 
 
 ## Casts a ritual chosen in the ritual menu. A summoning shows the army on its battlefield with the new units

@@ -77,6 +77,23 @@ func test_a_commander_card_shows_troops_of_its_leadership() -> void:
 	assert_string_contains(text, "%d / %d" % [Leadership.used(Game.content, army), Leadership.of(Game.content, army)])
 
 
+func test_the_map_does_not_zoom_while_a_window_is_open() -> void:
+	var camera: MapCamera = MapCamera.new()
+	add_child_autofree(camera)
+	var wheel: InputEventMouseButton = InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	assert_false(ModalPanel.any_open(get_tree()))
+	hud.open_recruit()
+	assert_true(ModalPanel.any_open(get_tree()), "the recruit window counts as open")
+	camera.paused = ModalPanel.any_open(get_tree())
+	var before: Vector2 = camera.zoom
+	camera._unhandled_input(wheel)
+	assert_eq(camera.zoom, before, "the wheel scrolls the window, not the map")
+	hud._recruit_window.close()
+	assert_false(ModalPanel.any_open(get_tree()))
+
+
 func test_the_controls_help_is_hidden_until_asked_for() -> void:
 	var was: bool = UserSettings.show_controls
 	hud.show_controls(false, false)
