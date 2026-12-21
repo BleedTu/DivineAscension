@@ -58,7 +58,12 @@ func _row(army: ArmyState, lit: bool) -> PanelContainer:
 	var leader: UnitState = army.commander()
 	var def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
 	var named: String = Lang.t("Leaderless") if army.leaderless() else (def.name if def != null else Lang.t("Army")).trim_suffix(" (placeholder)")
-	label.text = "%s (%d)" % [named, army.units.size()]
+	label.text = named
+	if Leadership.limited(army):
+		# Troops (by the command points they take) of what the commanders can lead.
+		label.text = "%s   %d / %d" % [named, Leadership.used(Game.content, army), Leadership.of(Game.content, army)]
+	else:
+		label.text = "%s   %d" % [named, army.units.size()]
 	label.add_theme_color_override("font_color", Color.WHITE if lit else Color(0.75, 0.73, 0.7))
 	column.add_child(label)
 	var status: ArmyStatus = ArmyStatus.new()

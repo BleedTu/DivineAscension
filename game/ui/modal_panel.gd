@@ -1,7 +1,10 @@
 class_name ModalPanel
 extends Control
-## A window in the middle of the screen over a dimmed map: the map cannot be clicked while it is open. Escape
-## and Enter close it. Subclasses fill [member body].
+## A window in the middle of the screen over a field of stars that hides the map ([Starfield]): the map cannot be
+## clicked, scrolled or zoomed while it is open. Escape and Enter close it. Subclasses fill [member body].
+
+## The group every window is in ([method any_open]).
+const GROUP: String = "modal_panels"
 
 ## Largest size of a window with [member fixed_size]; it takes less on a small screen.
 const MAX_FIXED: Vector2 = Vector2(1150, 820)
@@ -24,11 +27,8 @@ func _ready() -> void:
 	visible = false
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var dim: ColorRect = ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.45)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(dim)
+	add_to_group(GROUP)
+	add_child(Starfield.new())
 	var center: CenterContainer = CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -75,6 +75,15 @@ func _ready() -> void:
 func _fit() -> void:
 	var screen: Vector2 = get_viewport_rect().size
 	_panel.custom_minimum_size = Vector2(minf(MAX_FIXED.x, screen.x * SCREEN_SHARE), minf(MAX_FIXED.y, screen.y * SCREEN_SHARE))
+
+
+## Whether a window is open: the map's camera stays still meanwhile.
+static func any_open(tree: SceneTree) -> bool:
+	for node: Node in tree.get_nodes_in_group(GROUP):
+		var window: CanvasItem = node as CanvasItem
+		if window != null and window.is_visible_in_tree():
+			return true
+	return false
 
 
 func set_title(text: String) -> void:

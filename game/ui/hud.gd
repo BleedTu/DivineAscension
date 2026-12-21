@@ -1,33 +1,39 @@
 class_name Hud
 extends CanvasLayer
-## The on-screen interface: month and player bar with income, the world switcher, turn and save buttons, the
-## selected army panel, the recruit panel for a selected site, the ritual and item panels for a selected army,
-## the banner for players counting months toward a win, the ways to win, the Chaos level, the chronicle of
-## events, tile info under the mouse, messages, the key help, the new game dialog and the end screen; the list of
-## your armies on the selected tile; the report of the last month (battles first) and battle statistics.
+## The on-screen interface: month and player bar with income and the Chaos level, turn, save and window buttons;
+## the worlds as planets under it ([WorldBar], right click: [WorldInfo]); the recruit window ([RecruitWindow]); the
+## ritual and item panels for a selected army, the banner for players counting months toward a win, the ways to
+## win, the chronicle of events, tile info under the mouse, messages, the key help (F1, hidden at first), the new
+## game dialog and the end screen; the list of your armies on the selected tile; the report of the last month
+## (battles first) and battle statistics.
 ## Built in code so it needs no hand-made scene while everything is placeholder.
 
 ## The player asked to watch a battle (BATTLE event data).
 signal battle_view_requested(battle: Dictionary)
 
 const MESSAGE_SECONDS: float = 3.0
-## Room the help text along the bottom takes (two lines).
-const HELP_HEIGHT: float = 44.0
 
-## The wilds left on each world counted so far, and what they were counted for ([method _refresh_world_label]).
+## The wilds left on each world counted so far, and what they were counted for ([method wilds_line]).
 var _wild: Dictionary[int, int] = {}
 var _wild_key: Array = []
 var map_view: MapView
 var _status: Label
-var _world_label: Label
-var _army_info: Label
+## The player's resources in the top bar: an icon, the stock and the monthly gain for each.
+var _treasury: HBoxContainer
+## Sites held and the Chaos level, after the resources.
+var _status_tail: Label
+var _world_bar: WorldBar
+var _world_info: WorldInfo
 var _tile_info: Label
 var _message: Label
 var _message_time: float = 0.0
 ## The frame rate, bottom right (F3 shows or hides it here and on the battle screen).
 var _fps: FpsLabel
-var _recruit_panel: PanelContainer
-var _recruit_list: VBoxContainer
+var _recruit_window: RecruitWindow
+var _recruit_button: Button
+## The key help along the bottom, and the button showing or hiding it (F1).
+var _help: Label
+var _help_button: Button
 ## The selected army's commander: buttons for its rituals, troops and stats (top right).
 var commander_panel: CommanderPanel
 var _item_panel: ItemPanel
@@ -53,10 +59,9 @@ func _ready() -> void:
 	Game.events_happened.connect(_on_events)
 	Game.command_refused.connect(show_message)
 	map_view.selection_changed.connect(_on_selection_changed)
-	map_view.site_selected.connect(func(_site_id: int) -> void: _refresh_recruit())
 	map_view.hover_changed.connect(_on_hover)
-	# Only the world's line changes with the world shown.
-	map_view.world_changed.connect(func(_world: int) -> void: _refresh_world_label())
+	# Only the world bar changes with the world shown.
+	map_view.world_changed.connect(func(_world: int) -> void: _world_bar.refresh())
 
 
 func _on_game_started() -> void:
@@ -103,6 +108,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_goals.toggle()
 		KEY_O:
 			_relations.toggle()
+		KEY_B:
+			open_recruit()
+		KEY_F1:
+			show_controls(not _help.visible)
 		KEY_P:
 			if _imperial_button.visible:
 				_imperial.toggle()
@@ -152,62 +161,47 @@ func _build() -> void:
 	bar.add_theme_constant_override("separation", 8)
 	top.add_child(bar)
 	_status = Label.new()
-	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_status.clip_text = true
+	_status.mouse_filter = Control.MOUSE_FILTER_PASS
 	bar.add_child(_status)
-	bar.add_child(_button(Lang.t("Report (R)"), func() -> void: _report.reopen()))
-	bar.add_child(_button(Lang.t("Goals (G)"), func() -> void: _goals.toggle()))
-	bar.add_child(_button(Lang.t("Chronicle (L)"), func() -> void: _chronicle.toggle()))
-	bar.add_child(_button(Lang.t("New game"), _new_game))
-	bar.add_child(_button(Lang.t("Save (F5)"), _save))
-	bar.add_child(_button(Lang.t("Load (F9)"), _load))
-	bar.add_child(_button(Lang.t("End turn (Enter)"), _end_turn))
+	_treasury = HBoxContainer.new()
+	_treasury.add_theme_constant_override("separation", 3)
+	bar.add_child(_treasury)
+	_status_tail = Label.new()
+	_status_tail.mouse_filter = Control.MOUSE_FILTER_PASS
+	_status_tail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status_tail.clip_text = true
+	bar.add_child(_status_tail)
+	# Short names; each button's key is in its tooltip.
+	_recruit_button = _button(Lang.t("Recruit"), open_recruit, "B")
+	bar.add_child(_recruit_button)
+	bar.add_child(_button(Lang.t("Relations"), func() -> void: _relations.toggle(), "O"))
+	_imperial_button = _button(Lang.t("Empire"), func() -> void: _imperial.toggle(), "P")
+	bar.add_child(_imperial_button)
+	bar.add_child(_button(Lang.t("Report"), func() -> void: _report.reopen(), "R"))
+	bar.add_child(_button(Lang.t("Goals"), func() -> void: _goals.toggle(), "G"))
+	bar.add_child(_button(Lang.t("Chronicle"), func() -> void: _chronicle.toggle(), "L"))
+	var game_menu: MenuButton = MenuButton.new()
+	game_menu.text = Lang.t("Game")
+	game_menu.flat = false
+	game_menu.focus_mode = Control.FOCUS_NONE
+	var items: PopupMenu = game_menu.get_popup()
+	items.add_item(Lang.t("New game"), 0)
+	items.add_item(Lang.t("Save (F5)"), 1)
+	items.add_item(Lang.t("Load (F9)"), 2)
+	items.id_pressed.connect(_on_game_menu)
+	bar.add_child(game_menu)
+	bar.add_child(_button(Lang.t("End turn"), _end_turn, "Enter"))
 
-	var world_panel: PanelContainer = PanelContainer.new()
-	root.add_child(world_panel)
-	var world_row: HBoxContainer = HBoxContainer.new()
-	world_row.add_theme_constant_override("separation", 8)
-	world_panel.add_child(world_row)
-	var previous: Button = _button("<", func() -> void: map_view.step_world(-1))
-	previous.tooltip_text = Lang.t("Previous world (PgUp)")
-	world_row.add_child(previous)
-	_world_label = Label.new()
-	world_row.add_child(_world_label)
-	var next: Button = _button(">", func() -> void: map_view.step_world(1))
-	next.tooltip_text = Lang.t("Next world (PgDn)")
-	world_row.add_child(next)
-	world_row.add_child(_button(Lang.t("Relations (O)"), func() -> void: _relations.toggle()))
-	_imperial_button = _button(Lang.t("Empire (P)"), func() -> void: _imperial.toggle())
-	world_row.add_child(_imperial_button)
-	world_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 8)
-	world_panel.offset_top = 44
-
-	var army_panel: PanelContainer = PanelContainer.new()
-	root.add_child(army_panel)
-	_army_info = Label.new()
-	_army_info.custom_minimum_size = Vector2(280, 0)
-	army_panel.add_child(_army_info)
-	army_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	army_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
-	# Above the two lines of help along the bottom, which reach almost across the screen.
-	army_panel.offset_top -= HELP_HEIGHT
-	army_panel.offset_bottom -= HELP_HEIGHT
+	_world_bar = WorldBar.new()
+	_world_bar.map_view = map_view
+	_world_bar.describe = wilds_line
+	root.add_child(_world_bar)
 
 	commander_panel = CommanderPanel.new()
 	root.add_child(commander_panel)
 	commander_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	commander_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 	commander_panel.offset_top = 48
-
-	_recruit_panel = PanelContainer.new()
-	root.add_child(_recruit_panel)
-	_recruit_list = VBoxContainer.new()
-	_recruit_list.custom_minimum_size = Vector2(320, 0)
-	_recruit_panel.add_child(_recruit_list)
-	_recruit_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_recruit_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
-	_recruit_panel.offset_top = 48
-	_recruit_panel.visible = false
 
 	var side: VBoxContainer = VBoxContainer.new()
 	side.add_theme_constant_override("separation", 6)
@@ -224,7 +218,7 @@ func _build() -> void:
 	_army_list.map_view = map_view
 	root.add_child(_army_list)
 	_army_list.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 8)
-	_army_list.offset_top = 92
+	_army_list.offset_top = 48
 
 	_chronicle = Chronicle.new()
 	root.add_child(_chronicle)
@@ -257,12 +251,18 @@ func _build() -> void:
 	_tile_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(_tile_info)
 
-	var help: Label = _outlined_label(14)
-	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	help.text = Lang.t("Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect\nTab: next army   Q / T / I / E: rituals, troops, stats, through a portal   R: report   G: goals   O: relations   P: Empire   L: chronicle   PgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom   F3: fps")
-	root.add_child(help)
-	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
+	_help = _outlined_label(14)
+	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
+	_help.text = Lang.t("Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect\nTab: next army   Q / T / I / E: rituals, troops, stats, through a portal   B: recruit   R: report   G: goals   O: relations   P: Empire   L: chronicle   PgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom   F3: fps")
+	root.add_child(_help)
+	_help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
+	_help_button = _button(Lang.t("Controls (F1)"), func() -> void: show_controls(not _help.visible))
+	_help_button.add_theme_font_size_override("font_size", 12)
+	root.add_child(_help_button)
+	_help_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_help_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
+	show_controls(UserSettings.show_controls, false)
 
 	_fps = FpsLabel.add_to(root, 58)
 
@@ -282,11 +282,28 @@ func _build() -> void:
 	# The statistics open over the report.
 	root.move_child(_stats, -1)
 
+	_world_info = WorldInfo.new()
+	_world_info.describe = wilds_line
+	root.add_child(_world_info)
+	_world_bar.info_requested.connect(_world_info.open)
+	_recruit_window = RecruitWindow.new()
+	root.add_child(_recruit_window)
+
 	_new_game_dialog = NewGameDialog.new()
 	root.add_child(_new_game_dialog)
 	_end_screen = EndScreen.new()
 	root.add_child(_end_screen)
 	_end_screen.new_game_requested.connect(_new_game)
+
+
+## The Game menu in the top bar: 0 new game, 1 save, 2 load.
+func _on_game_menu(id: int) -> void:
+	if id == 0:
+		_new_game()
+	elif id == 1:
+		_save()
+	elif id == 2:
+		_load()
 
 
 func _outlined_label(font_size: int) -> Label:
@@ -298,9 +315,11 @@ func _outlined_label(font_size: int) -> Label:
 	return label
 
 
-func _button(text: String, action: Callable) -> Button:
+func _button(text: String, action: Callable, key: String = "") -> Button:
 	var button: Button = Button.new()
 	button.text = text
+	if not key.is_empty():
+		button.tooltip_text = Lang.t("Key: %s") % key
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(action)
 	return button
@@ -314,13 +333,20 @@ func _refresh() -> void:
 	var month: ContentDB.Month = Game.content.month_for_turn(state.turn)
 	var faction: FactionDef = Game.content.get_faction(player.faction_id)
 	var income: Dictionary[String, int] = Economy.income_of(Game.content, state, player.id)
-	var stock: PackedStringArray = PackedStringArray()
+	for child: Node in _treasury.get_children():
+		_treasury.remove_child(child)
+		child.queue_free()
 	for resource_id: String in player.resources:
 		var gain: int = income[resource_id] if income.has(resource_id) else 0
-		stock.append("%s %d (+%d)" % [Economy.resource_name(resource_id).capitalize(), player.resources[resource_id], gain])
-	_refresh_world_label()
-	_status.text = Lang.t("  %s, Year %d  |  %s  |  %s  |  Sites %d") % [
-		month.name, Game.content.year_for_turn(state.turn), player.name, "  ".join(stock), state.sites_of(player.id).size()]
+		_treasury.add_child(ResourceIcon.make(resource_id, 20.0))
+		var amount: Label = Label.new()
+		amount.text = "%d (%+d) " % [player.resources[resource_id], gain]
+		amount.mouse_filter = Control.MOUSE_FILTER_PASS
+		amount.tooltip_text = Lang.t("%s: %d, %+d each month") % [Economy.resource_name(resource_id).capitalize(), player.resources[resource_id], gain]
+		_treasury.add_child(amount)
+	_world_bar.refresh()
+	_status.text = Lang.t("  %s, Year %d  |  %s  | ") % [month.name, Game.content.year_for_turn(state.turn), player.name]
+	_status_tail.text = Lang.t("| Chaos %d") % state.chaos
 	_refresh_goal_banner()
 	_goals.refresh()
 	_relations.refresh()
@@ -331,42 +357,68 @@ func _refresh() -> void:
 	_imperial.refresh()
 	if _imperial_button.visible:
 		var rank: int = Imperium.rank_of(Game.content, state, player)
-		_imperial_button.text = Lang.t("Empire: noble (P)") if player.noble else Lang.t("Empire: rank %d, favor %d (P)") % [rank, player.favor]
+		_imperial_button.text = Lang.t("Empire: noble") if player.noble else Lang.t("Empire: rank %d, favor %d") % [rank, player.favor]
 		if player.rebel:
-			_imperial_button.text = Lang.t("Empire: rebel (P)")
+			_imperial_button.text = Lang.t("Empire: rebel")
 		elif player.owed > 0:
-			_imperial_button.text = Lang.t("Empire: %d gold owed (P)") % player.owed
-		_imperial_button.tooltip_text = Imperium.rank_name(Game.content, state, player)
-	_status.tooltip_text = faction.name if faction != null else player.faction_id
+			_imperial_button.text = Lang.t("Empire: %d gold owed") % player.owed
+		_imperial_button.tooltip_text = Imperium.rank_name(Game.content, state, player) + "\n" + Lang.t("Key: %s") % "P"
+	_status.tooltip_text = Lang.t("%s, %d sites") % [faction.name if faction != null else player.faction_id, state.sites_of(player.id).size()]
+	_status_tail.tooltip_text = Lang.t(
+		"Chaos %d of %d: each month you have a %.0f%% chance of a random event, and worse events become possible as it rises.") % [
+		state.chaos, Game.content.chaos_max, WorldEvents.event_chance(Game.content, state)]
+	_recruit_button.disabled = RecruitWindow.recruit_sites().is_empty()
+	_recruit_button.tooltip_text = Lang.t("You hold no site that recruits.") if _recruit_button.disabled else ""
+	if _recruit_window.visible:
+		_recruit_window.refresh()
 	_on_selection_changed(map_view.selected_army)
-	_refresh_recruit()
 
 
-## The line naming the world shown: which of the player's worlds, above or beneath which, its wilds, the chaos.
-func _refresh_world_label() -> void:
+## The line about the wilds of world [param world] for its tooltip and window: how many wild armies and sites are
+## left, or that it is tamed.
+func wilds_line(world: int) -> String:
 	if Game.core == null:
-		return
+		return ""
 	var state: GameState = Game.core.state
 	# Counting the wilds looks at every wild army and site: done again only when something moved or changed hands.
 	var key: Array = [state.turn, ArmyState.moves, SiteState.changes, state.armies.size(), state.sites.size()]
 	if key != _wild_key:
 		_wild_key = key
 		_wild.clear()
-	if not _wild.has(map_view.world_index):
-		_wild[map_view.world_index] = ConquestRules.wild_left(Game.content, state, map_view.world_index)
-	var wild: int = _wild[map_view.world_index]
-	var shown: Array[int] = MapView.shown_worlds()
-	var place: String = Lang.t("World %d of %d: %s") % [shown.find(map_view.world_index) + 1, shown.size(), MapView.world_name(map_view.world_index)]
-	var world_def: WorldDef = Game.content.get_world(state.worlds[map_view.world_index].def_id)
-	var parent: int = state.world_index_of(world_def.subworld_of) if world_def != null and not world_def.subworld_of.is_empty() else -1
-	if parent >= 0:
-		var where: String = Lang.t("above %s") if world_def.layer == WorldDef.ABOVE else Lang.t("beneath %s")
-		place += " (%s)" % (where % MapView.world_name(parent))
-	_world_label.text = Lang.t("%s   |   wilds left %d") % [place, wild] if wild > 0 else Lang.t("%s   |   tamed") % place
-	_world_label.text += Lang.t("   |   Chaos %d") % state.chaos
-	_world_label.tooltip_text = Lang.t("Chaos %d of %d: each month you have a %.0f%% chance of a random event, and worse events become possible as it rises.") % [
-		state.chaos, Game.content.chaos_max, WorldEvents.event_chance(Game.content, state)]
-	_world_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	if not _wild.has(world):
+		_wild[world] = ConquestRules.wild_left(Game.content, state, world)
+	var wild: int = _wild[world]
+	return Lang.t("Wild armies and sites left: %d") % wild if wild > 0 else Lang.t("Tamed: nothing wild is left.")
+
+
+## Opens the recruit window: at the selected site when it recruits, else at the site of the selected army, else at
+## the first of your sites that recruit.
+func open_recruit() -> void:
+	if Game.core == null or Game.core.state.is_over():
+		return
+	var site_id: int = map_view.selected_site
+	var army: ArmyState = Game.core.state.get_army(map_view.selected_army)
+	if site_id < 0 and army != null:
+		var site: SiteState = Game.core.state.site_at(army.pos)
+		site_id = site.id if site != null else -1
+	_recruit_window.open(site_id)
+
+
+## Opens the window about world [param world] (an index), as a right click on its planet does.
+func open_world_info(world: int) -> void:
+	_world_info.open(world)
+
+
+## Shows or hides the key help along the bottom; [param remember]: kept for the next game.
+func show_controls(on: bool, remember: bool = true) -> void:
+	_help.visible = on
+	_help_button.text = Lang.t("Hide controls (F1)") if on else Lang.t("Controls (F1)")
+	# The button sits above the help when the help shows, in the bottom left corner when it does not.
+	_help_button.offset_top = -_help_button.get_combined_minimum_size().y - 8.0 - (48.0 if on else 0.0)
+	_help_button.offset_bottom = -8.0 - (48.0 if on else 0.0)
+	if remember:
+		UserSettings.show_controls = on
+		UserSettings.save_settings()
 
 
 ## Shows where [param pos] is on the map.
@@ -583,52 +635,7 @@ func _on_selection_changed(army_id: int) -> void:
 	_imperial.refresh()
 	_army_list.refresh()
 	commander_panel.show_for(army_id)
-	_place_recruit_panel()
 	_item_panel.show_for(army_id)
-	var army: ArmyState = Game.core.state.get_army(army_id) if Game.core != null else null
-	if army == null:
-		_army_info.text = Lang.t("No army selected")
-		return
-	var counts: Dictionary[String, int] = {}
-	var order: PackedStringArray = PackedStringArray()
-	for unit: UnitState in army.units:
-		if not counts.has(unit.def_id):
-			order.append(unit.def_id)
-		counts[unit.def_id] = (counts[unit.def_id] if counts.has(unit.def_id) else 0) + 1
-	var lines: PackedStringArray = PackedStringArray()
-	var leader_state: UnitState = army.commander()
-	var leader: UnitDef = Game.content.get_unit(leader_state.def_id) if leader_state != null else null
-	var faction: FactionDef = Game.content.get_faction(Game.core.state.players[army.owner].faction_id) if army.owner >= 0 else null
-	if faction != null:
-		lines.append(faction.name)
-	if army.leaderless():
-		lines.append(Lang.t("No commander: these troops cannot move."))
-		lines.append(Lang.t("Another commander on this tile can take them in (T)."))
-	else:
-		lines.append(Lang.t("Commander: %s") % (leader.name if leader != null else "?"))
-	lines.append(Lang.t("Movement: %d / %d   Strength: %d") % [army.ap, army.max_ap(Game.content), roundi(ConquestBot.army_power(Game.content, army))])
-	if army.attack_target != null:
-		lines.append(Lang.t("Attacks (%d, %d) when the month ends") % [army.attack_target.cell.x, army.attack_target.cell.y])
-	var together: int = map_view.selected_armies().size()
-	if together > 1:
-		lines.append(Lang.t("%d armies selected: they move together") % together)
-	lines.append(Lang.t("Troops:"))
-	for def_id: String in order:
-		var def: UnitDef = Game.content.get_unit(def_id)
-		lines.append("  %d x %s" % [counts[def_id], def.name if def != null else def_id])
-	var wounds: Dictionary[String, int] = Wounds.count(army, Game.content)
-	if not wounds.is_empty():
-		var hurt: int = Wounds.wounded_units(army, Game.content).size()
-		lines.append(Lang.n("Wounded: %d unit", "Wounded: %d units", hurt) % hurt)
-		for trait_id: String in wounds:
-			var wound_def: TraitDef = Game.content.get_trait(trait_id)
-			lines.append("  %d x %s" % [wounds[trait_id], wound_def.name if wound_def != null else trait_id])
-	if not army.items.is_empty():
-		lines.append(Lang.t("Items:"))
-		for item: ItemState in army.items:
-			var item_def: ItemDef = Game.content.get_item(item.def_id)
-			lines.append("  %s%s" % [item_def.name if item_def != null else item.def_id, "" if item.bearer != ItemState.BAGGAGE else Lang.t(" (baggage)")])
-	_army_info.text = "\n".join(lines)
 
 
 func _on_hover(cell: Vector2i) -> void:
@@ -658,75 +665,6 @@ func _on_hover(cell: Vector2i) -> void:
 	_tile_info.text = "   |   ".join(parts)
 	_tile_info.reset_size()
 	_tile_info.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 54)
-
-
-## The recruit panel sits under the commander panel when both are shown.
-func _place_recruit_panel() -> void:
-	_recruit_panel.offset_top = 48.0
-	if commander_panel.visible:
-		_recruit_panel.offset_top += commander_panel.get_combined_minimum_size().y + 8.0
-
-
-func _refresh_recruit() -> void:
-	for child: Node in _recruit_list.get_children():
-		child.queue_free()
-	var state: GameState = Game.core.state if Game.core != null else null
-	var site: SiteState = state.get_site(map_view.selected_site) if state != null else null
-	var def: SiteDef = Game.content.get_site(site.def_id) if site != null else null
-	if site == null or def == null or not def.recruit or site.owner != state.current().id:
-		_recruit_panel.visible = false
-		return
-	_recruit_panel.visible = true
-	var slots: int = site.slots_left(def.recruit_slots, state.turn)
-	var title: Label = Label.new()
-	title.text = Lang.t("%s: recruit (%d of %d left this month)") % [def.name, slots, def.recruit_slots]
-	_recruit_list.add_child(title)
-	var player: PlayerState = state.current()
-	var faction: FactionDef = Game.content.get_faction(player.faction_id)
-	var offered: PackedStringArray = faction.recruits.duplicate()
-	for candidate: UnitDef in Game.content.units.values():
-		if RecruitCommand.debug_recruit(Game.content, state, player.id, candidate):
-			offered.append(candidate.id)
-	for unit_id: String in offered:
-		var unit: UnitDef = Game.content.get_unit(unit_id)
-		var button: Button = Button.new()
-		button.focus_mode = Control.FOCUS_NONE
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var label: String = "%s x%d" % [unit.name, unit.recruit_count] if not unit.commander else Lang.t("%s (new army)") % unit.name
-		button.text = "%s  -  %s" % [label, Economy.describe(unit.cost)]
-		# The command's own check: slots, money, a commander here with leadership to spare.
-		var check: CommandResult = RecruitCommand.create(player.id, site.id, unit_id).validate(Game.content, state)
-		button.disabled = not check.ok
-		button.tooltip_text = check.reason if not check.ok else ""
-		var site_id: int = site.id
-		var player_id: int = player.id
-		button.pressed.connect(func() -> void: Game.submit(RecruitCommand.create(player_id, site_id, unit_id)))
-		_recruit_list.add_child(button)
-	_list_mercenaries(player, site)
-
-
-## This month's mercenary offers under the recruits: hired at this site, into the army here.
-func _list_mercenaries(player: PlayerState, site: SiteState) -> void:
-	var heading: Label = Label.new()
-	heading.text = Lang.t("Mercenaries this month") if not player.offers.is_empty() else Lang.t("No mercenaries this month")
-	heading.add_theme_color_override("font_color", Color(0.85, 0.8, 0.65))
-	_recruit_list.add_child(heading)
-	for offer_id: String in player.offers:
-		var offer: MercenaryDef = Game.content.get_mercenary(offer_id)
-		if offer == null:
-			continue
-		var command: HireMercenaryCommand = HireMercenaryCommand.create(player.id, offer_id, site.id)
-		var check: CommandResult = command.validate(Game.content, Game.core.state)
-		var button: Button = Button.new()
-		button.focus_mode = Control.FOCUS_NONE
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.text = Lang.t("Hire %s") % Mercenaries.describe(Game.content, offer)
-		button.disabled = not check.ok
-		var hired: UnitDef = Game.content.get_unit(offer.unit)
-		var joins: String = Lang.t("Leads a new army on this site.") if hired != null and hired.commander else Lang.t("Joins the army on this site.")
-		button.tooltip_text = joins + Lang.t(" Gone once hired, or when the month ends.") if check.ok else check.reason
-		button.pressed.connect(func() -> void: Game.submit(command))
-		_recruit_list.add_child(button)
 
 
 func toggle_relations() -> void:
@@ -841,7 +779,8 @@ func _refresh_goal_banner() -> void:
 	_goal_banner.text = "\n".join(lines)
 	_goal_banner.visible = not lines.is_empty()
 	_goal_banner.reset_size()
-	_goal_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 44)
+	# Under the world bar.
+	_goal_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 124)
 
 
 func _save() -> void:
