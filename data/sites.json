@@ -5,6 +5,7 @@
 		  "garrison": { "militia": 12, "guard_archer": 6, "brute": 1 },
 		  "income": { "gold": 12, "iron": 2 } },
 		{ "id": "villa", "name": "Villa (placeholder)", "symbol": "V", "color": "#d9c9a3", "glow": "#ffd9a0cc", "recruit": true, "recruit_slots": 3, "battle_layout": "town_palisade", "garrison": { "sellsword": 6, "slave": 20 }, "income": { "gold": 18 } },
+		{ "id": "senator_villa", "name": "Senator's Villa (placeholder)", "symbol": "V", "color": "#c9b27a", "glow": "#ffd9a0aa", "battle_layout": "town_palisade", "faction": "npc_senator", "post": { "senator": 1, "legionary": 8, "slinger": 4, "sellsword": 4 }, "income": { "gold": 40 } },
 		{ "id": "capitolum_palace", "name": "Imperial Palace (placeholder)", "symbol": "P", "color": "#e0b040", "glow": "#ffd66ccc", "battle_layout": "great_walls", "faction": "empire", "post": { "kaiser": 1, "captain": 1, "imperial_legionarius": 24, "guard_archer": 12 }, "forbidden": true, "income": { "gold": 30, "iron": 4 } },
 		{ "id": "capitolum_district", "name": "Capitolum District (placeholder)", "symbol": "D", "color": "#c86a50", "glow": "#ff9a6caa", "battle_layout": "great_walls", "faction": "empire", "post": { "imperial_legionarius": 12, "guard_archer": 6 }, "escort": 10, "income": { "gold": 5 } },
 		{ "id": "capitolum_garrison", "name": "Capitolum Garrison (placeholder)", "symbol": "G", "color": "#c8584a", "glow": "#ff8a6caa", "battle_layout": "great_walls", "faction": "empire", "post": { "captain": 1, "imperial_legionarius": 10, "guard_archer": 4 }, "escort": 10, "income": { "gold": 5 } },

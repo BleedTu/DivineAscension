@@ -90,6 +90,41 @@ static func play_turn(core: GameCore, player_id: int, attack_players: bool = fal
 	return events
 
 
+## Months of slack an AI senator leaves on its way to the Senate.
+const SENATE_SLACK: int = 1
+
+
+## Where an AI senator's leader goes when the Senate meets soon: the nearest free tile next to the Senate's
+## sites it can reach in time, or where it stands when it is there already; [constant NOWHERE] otherwise.
+static func _senate_goal(core: GameCore, player_id: int, army: ArmyState, far: Pathfinder.Reach) -> Vector3i:
+	var player: PlayerState = core.state.players[player_id]
+	var lord: PlayerState = Imperium.overlord(core.content, core.state, player)
+	var faction: FactionDef = core.content.get_faction(player.faction_id)
+	if lord == null or lord.senate_at <= core.state.turn:
+		return NOWHERE
+	var def: SenateDef = core.content.get_faction(lord.faction_id).senate
+	var envoys: Array[ArmyState] = Senate.envoys(core.content, core.state, player)
+	if def == null or envoys.is_empty() or envoys[0] != army or faction == null:
+		return NOWHERE
+	var here: Vector3i = Pathfinder.node(army.pos)
+	if Senate.leader_at_senate(core.content, core.state, lord, def, player):
+		return here
+	var best: Vector3i = NOWHERE
+	var best_cost: int = 0
+	for pos: WorldPos in Senate.places_of(core.state, lord, def):
+		for dx: int in [-1, 0, 1]:
+			for dy: int in [-1, 0, 1]:
+				var node: Vector3i = Vector3i(pos.cell.x + dx, pos.cell.y + dy, pos.world)
+				var cost: int = far.cost_to(node)
+				if cost >= 0 and core.state.site_at(Pathfinder.pos_of(node)) == null and (best == NOWHERE or cost < best_cost):
+					best = node
+					best_cost = cost
+	if best == NOWHERE:
+		return NOWHERE
+	var months: int = ceili(best_cost / float(maxi(army.max_ap(core.content), 1))) + SENATE_SLACK
+	return best if lord.senate_at - core.state.turn <= months else NOWHERE
+
+
 ## What a site the overlord's decree names is worth on top of its own value (doubled).
 const DECREE_BONUS: float = 40.0
 
@@ -140,7 +175,9 @@ static func _serve_overlord(core: GameCore, player_id: int) -> Array[GameEvent]:
 ## Stops after one full round when every player is an AI, so an all-AI game cannot loop forever.
 static func run_ai_turns(core: GameCore) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
-	var turns_left: int = core.state.players.size()
+	var turns_left: int = 0
+	for seat: PlayerState in core.state.players:
+		turns_left += 0 if seat.npc else 1
 	var rivals: bool = core.state.contestants() > 1
 	while core.state.current().is_ai and turns_left > 0 and not core.state.is_over():
 		turns_left -= 1
@@ -372,7 +409,9 @@ static func _move_army(core: GameCore, player_id: int, army: ArmyState, attack_p
 	var stack_power: float = 0.0
 	for member: ArmyState in stack:
 		stack_power += army_power(core.content, member)
-	var target: Vector3i = _pick_target(core, player_id, army, far, attack_players, stack_power)
+	var target: Vector3i = _senate_goal(core, player_id, army, far)
+	if target == NOWHERE:
+		target = _pick_target(core, player_id, army, far, attack_players, stack_power)
 	if target == here:
 		return []
 	var marching: Array[ArmyState] = [army]

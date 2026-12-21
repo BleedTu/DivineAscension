@@ -150,7 +150,8 @@ Names, numbers and units marked *(placeholder)* are the engine side's stand-ins 
         - unpaid, the senator is declared a **rebel** for good: it pays no taxes and serves nobody, the Empire's armies it commands go back, the two are irredeemable, and the Empire's patrols hunt it down (they go for its nearest site or army);
         - the AI pays when it can.
       - *(Units, prices and numbers are placeholders; no art yet but the senator's.)*
-    - **Left:** the Senate (step 6), better market rates and lower taxes for great achievements (need markets and achievements), contributing population or vassals (need population and diplomacy).
+      - **the Senate, coalitions and NPC senators** (step 6): see the Empire and "NPC senators and the coalitions".
+    - **Left:** Senate laws (roadmap 12), leaving a coalition or making others submit by diplomacy, heirs to a fallen senator, better market rates and lower taxes for great achievements (need markets and achievements), contributing population or vassals (need population and diplomacy).
 
 ## NPC factions
 
@@ -187,10 +188,20 @@ NPC factions play by the same rules as players: they own real resources and spen
      - a logic behind the Kaiser's decrees (random now), and decrees to befriend through diplomacy;
      - "troops everywhere" on a bigger map.
 
-### NPC senators and the coalitions 📝
+### NPC senators and the coalitions 🔶
 - **4–6 NPC senators** at the start, roughly equal in standing, with villas and armies across the Empire, most near the Capitolum.
 - **Two coalitions** already formed, each with a banner on the theme of the two-headed eagle.
 - They follow the Senator's rules in a simpler form: taxes, the Senate, decrees, feuds.
+
+- **Built** (step 6; every number and name a placeholder):
+  - **NPC senators:** one for every Senator's Villa; five are placed within 10 tiles of the Capitolum. Each villa has the senator, 8 legionaries, 4 slingers and 4 sellswords, and earns 40 gold. Each senator has one army (a captain, 8 legionaries, 4 slingers) that guards its villa and attacks bandits, monsters and enemies close by. They pay taxes, take part in decrees and the ledger, pay compensation when they can, and give half their gold above 300 to the Empire for favor.
+  - **Feuds:** each month an NPC senator has a 4% chance to start a feud with a fellow senator (the player too), if that senator's villa is within 12 tiles and its army is 1.5 times stronger than what holds the villa. It turns hostile and marches on the villa, and gives up after 12 months. Striking back at a senator who started a feud with you within the last year is not counted as damage.
+  - **Submission:** a senator whose villa another senator takes submits. It joins the taker's coalition (founded if the taker has none) and gets its villa back. A beaten head brings its whole coalition. The player can submit too.
+  - **Coalitions:** two stand at the start. Their heads start at 400 favor (rank 6) and their one member each at 180 (rank 4); the others start at 40. Members are allied. Each member pays its head 5% of its gold income, and the head gets 5% of the favor its members earn by decrees. Banners: a name and a color from the pool (art to come).
+  - **The Senate** meets every 24 months at the Capitolum. A senator attends if its senator stands on or next to the Capitolum that month; once the senator is dead, any of its commanders may go instead (until heirs exist). An NPC senator comes unless a 10% chance says otherwise. Coming brings 20 favor and missing costs 30; missing 2 in a row also costs a rank, and 3 the title.
+  - **The vote:** those who come vote on one proposal, announced at the meeting before: tax relief (10 points off every senator's tax for 6 months), a great works levy (150 gold from every senator; one who cannot pay loses 15 favor) or a grant (100 gold from the treasury to everyone who came). A coalition's head votes for its present members. You vote in the Empire window; AI senators vote for relief and grants, and for a levy only when rich. The Kaiser vetoes 10% of what passes.
+  - **The AI Senator** sends its senator to the Capitolum in time for the meeting.
+  - **The Empire window** shows the next meeting, the proposal with For and Against buttons, the coalitions with their colors and every senator's rank and favor.
 
 ### The Shattered Kingdoms 💭
 - **Local regional lords** with their own armies and territories.
@@ -218,7 +229,7 @@ Each step is one or a few branches, playable and tested on its own.
 | 3 ✅ | The Senator: villa start, slaves, training rituals, veteran promotion | 0, 2 |
 | 4 ✅ | Rank, favor, taxes, the noble; contributions with cooldowns; buying and borrowing Imperial armies | 3 |
 | 5 ✅ | The Kaiser's decrees; the damage ledger: compensation, rebel, termination | 4 |
-| 6 | NPC senators, the two coalitions and their banners, the Senate meeting | 4, the AI framework (4d) |
+| 6 ✅ | NPC senators, the two coalitions and their banners, the Senate meeting | 4, the AI framework (4d) |
 | 7 | Usurpation: the Kaiser's war on a subject too strong; civil war after a political takeover | 5, 6 |
 | 8 | The Immortal Empire: sealing the worlds, divinity, the Seal, the world's answer | 7, gods as NPCs (roadmap 15) |
 

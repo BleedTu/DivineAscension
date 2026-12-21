@@ -1,5 +1,5 @@
 {
-	"_comment": "Playable factions. Both are placeholders until the creative lead's faction designs replace them. recruits = units this faction can recruit at its citadels (commanders included). gathers = the faction's own resources it collects each month from the sites it holds, by site id (on top of the site's normal income). Its rituals are in data/rituals.json. relations = how it stands with other factions when a game starts (irredeemable, hostile, friendly or allied; neutral when not named; with two different words for one pair, the lower wins). Placeholder: Dawn and Dusk start hostile; the Senator and the Empire start allied (both name each other: a pair takes the lower of their two words). start_site = the site its players start on instead of the world's (the Senator's villa). decrees = how its ruler names targets for its subjects: one every months-apart (every), standing months, at most active open, favor reward per kind (conquer a site, destroy an army, keep the peace with a faction), penalty when one lapses, breach for attacking a faction under a peace decree. subject = it serves an NPC faction (of): ranks (name, favor needed, tax percent of gold income, lowest first); below lose_title_below favor it is a noble for good (noble tax, army_cap troops in all its armies); give_gold and give_army = favor for gold (gold_per_favor, at least least) and for armies given (power_per_favor), each with a cooldown in months; lend = from ask_from_rank it may ask for one of the overlord's patrols for months (cooldown), spending favor, and from gift_from_rank one is given now and then (gift_chance percent a month); buy = from from_rank it may buy an army of the overlord's for price and favor, serving months; fade = favor lost each month (percent of it, at least least while above 0); ledger = the value of units killed and sites taken (a site: its income for site_months) from the overlord or fellow subjects in the last months; above tolerated the overlord demands that much gold within pay_months, and unpaid the subject becomes a rebel. npc = an NPC faction (the Empire): nobody plays it; it joins every game that has one of its worlds, owns the sites whose faction names it, and keeps their posts manned from its own treasury, paying prices for units that have no cost of their own. patrols = armies it keeps walking between its sites: count, units, and from = the kinds of its sites where a new one is raised (paid whole), in order of preference.",
+	"_comment": "Playable factions. Both are placeholders until the creative lead's faction designs replace them. recruits = units this faction can recruit at its citadels (commanders included). gathers = the faction's own resources it collects each month from the sites it holds, by site id (on top of the site's normal income). Its rituals are in data/rituals.json. relations = how it stands with other factions when a game starts (irredeemable, hostile, friendly or allied; neutral when not named; with two different words for one pair, the lower wins). Placeholder: Dawn and Dusk start hostile; the Senator and the Empire start allied (both name each other: a pair takes the lower of their two words). start_site = the site its players start on instead of the world's (the Senator's villa). seats = an NPC faction with a seat per site of kind site (its home), named from names in turn (the NPC senators). feuds = how an NPC subject starts feuds with fellow subjects: chance percent a month, the target's home within tiles of its own, its patrol odds times stronger than the defenders, given up after months. coalitions = its subjects' coalitions: tribute and favor_share percent to the head, start coalitions at the start with start_members each, starting favor of NPC subjects (head, member, other), banners (name, color) taken in turn. senate = its Senate: meets every months at sites of kinds at; attend_favor for coming, miss_favor lost for missing, rank_after misses in a row cost a rank and title_after the title; npc_miss percent chance an NPC subject misses; veto percent chance the ruler vetoes what passed; warn months ahead the players are told; proposals (id, name, kind tax_relief / levy / grant, amount, months). decrees = how its ruler names targets for its subjects: one every months-apart (every), standing months, at most active open, favor reward per kind (conquer a site, destroy an army, keep the peace with a faction), penalty when one lapses, breach for attacking a faction under a peace decree. subject = it serves an NPC faction (of): ranks (name, favor needed, tax percent of gold income, lowest first); below lose_title_below favor it is a noble for good (noble tax, army_cap troops in all its armies); give_gold and give_army = favor for gold (gold_per_favor, at least least) and for armies given (power_per_favor), each with a cooldown in months; lend = from ask_from_rank it may ask for one of the overlord's patrols for months (cooldown), spending favor, and from gift_from_rank one is given now and then (gift_chance percent a month); buy = from from_rank it may buy an army of the overlord's for price and favor, serving months; fade = favor lost each month (percent of it, at least least while above 0); ledger = the value of units killed and sites taken (a site: its income for site_months) from the overlord or fellow subjects in the last months; above tolerated the overlord demands that much gold within pay_months, and unpaid the subject becomes a rebel. npc = an NPC faction (the Empire): nobody plays it; it joins every game that has one of its worlds, owns the sites whose faction names it, and keeps their posts manned from its own treasury, paying prices for units that have no cost of their own. patrols = armies it keeps walking between its sites: count, units, and from = the kinds of its sites where a new one is raised (paid whole), in order of preference.",
 	"factions": [
 		{
 			"id": "dawn_covenant",
@@ -52,8 +52,50 @@
 			"start_resources": { "gold": 600, "iron": 60 },
 			"recruits": ["captain", "imperial_legionarius", "guard_archer"],
 			"prices": { "captain": { "gold": 100 }, "guard_archer": { "gold": 30 } }, "patrols": {"count": 4, "units": {"captain": 1, "imperial_legionarius": 12, "guard_archer": 6}, "from": ["capitolum_palace", "imperial_fortress", "imperial_castle"]},
-			"relations": { "senator": "allied" },
-			"decrees": { "every": 6, "months": 12, "active": 2, "reward": { "conquer": 60, "destroy": 40, "peace": 25 }, "penalty": 15, "breach": 40 }
+			"relations": { "senator": "allied", "npc_senator": "allied" },
+			"decrees": { "every": 6, "months": 12, "active": 2, "reward": { "conquer": 60, "destroy": 40, "peace": 25 }, "penalty": 15, "breach": 40 },
+			"coalitions": {
+				"tribute": 5, "favor_share": 5, "start": 2, "start_members": 1,
+				"favor": { "head": 400, "member": 180, "other": 40 },
+				"banners": [
+					{ "name": "Aquila Gemina", "color": "#c8a040" }, { "name": "Concordia Senatus", "color": "#6a8ec8" },
+					{ "name": "Fides Imperii", "color": "#8a5ab0" }, { "name": "Corona Ferrea", "color": "#7a7a80" },
+					{ "name": "Pax Aeterna", "color": "#d8d0b0" }, { "name": "Lex Aurea", "color": "#e0c060" },
+					{ "name": "Gladius Rubeus", "color": "#b83a3a" }, { "name": "Sol Invictus", "color": "#e08a30" }
+				]
+			},
+			"senate": {
+				"every": 24, "at": ["capitolum_palace", "capitolum_district", "capitolum_garrison"],
+				"attend_favor": 20, "miss_favor": 30, "rank_after": 2, "title_after": 3, "npc_miss": 10, "veto": 10, "warn": 3,
+				"proposals": [
+					{ "id": "tax_relief", "name": "Tax relief (placeholder)", "kind": "tax_relief", "amount": 10, "months": 6 },
+					{ "id": "great_works", "name": "Great works levy (placeholder)", "kind": "levy", "amount": 150 },
+					{ "id": "senators_grant", "name": "Grant to the senators (placeholder)", "kind": "grant", "amount": 100 }
+				]
+			}
+		},
+		{
+			"id": "npc_senator", "name": "Senator (placeholder)", "color": "#c9b27a", "npc": true, "worlds": ["mortal_realm"],
+			"commander": "senator",
+			"seats": { "site": "senator_villa", "names": ["Senator Aulus Varro (placeholder)", "Senator Gaius Calvus (placeholder)", "Senator Decimus Rufo (placeholder)", "Senator Quintus Pella (placeholder)", "Senator Lucius Strabo (placeholder)", "Senator Marcus Tullo (placeholder)"] },
+			"start_resources": { "gold": 300 },
+			"recruits": ["captain", "legionary", "slinger", "sellsword"],
+			"prices": { "captain": { "gold": 100 }, "legionary": { "gold": 12 }, "slinger": { "gold": 8 }, "sellsword": { "gold": 8 } },
+			"patrols": {"count": 1, "units": {"captain": 1, "legionary": 8, "slinger": 4}, "from": ["senator_villa"]},
+			"relations": { "empire": "allied" },
+			"feuds": { "chance": 4, "within": 12, "odds": 1.5, "months": 12 },
+			"subject": {
+					"of": "empire",
+					"ranks": [{ "name": "Rank I (placeholder)", "favor": 0, "tax": 30 }, { "name": "Rank II (placeholder)", "favor": 40, "tax": 30 }, { "name": "Rank III (placeholder)", "favor": 100, "tax": 29 }, { "name": "Rank IV (placeholder)", "favor": 180, "tax": 28 }, { "name": "Rank V (placeholder)", "favor": 280, "tax": 27 }, { "name": "Rank VI (placeholder)", "favor": 400, "tax": 26 }, { "name": "Rank VII (placeholder)", "favor": 550, "tax": 25 }, { "name": "Rank VIII (placeholder)", "favor": 730, "tax": 23 }, { "name": "Rank IX (placeholder)", "favor": 950, "tax": 20 }],
+					"lose_title_below": -100,
+					"noble": { "tax": 50, "army_cap": 30 },
+					"give_gold": { "gold_per_favor": 10, "least": 100, "cooldown": 3 },
+					"give_army": { "power_per_favor": 20, "cooldown": 6 },
+					"lend": { "ask_from_rank": 4, "months": 6, "cooldown": 12, "gift_from_rank": 2, "gift_chance": 4, "favor": 50 },
+					"buy": { "from_rank": 7, "price": { "gold": 2000 }, "months": 20, "cooldown": 6, "favor": 150 },
+					"fade": { "percent": 1, "least": 1 },
+					"ledger": { "months": 12, "tolerated": 400, "pay_months": 6, "site_months": 12 }
+				}
 		}
 	]
 }
