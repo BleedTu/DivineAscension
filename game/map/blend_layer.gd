@@ -20,7 +20,6 @@ class Fade:
 	var side: Color = Color.WHITE
 
 
-var map_view: MapView
 static var _noise: ImageTexture
 
 
@@ -29,55 +28,47 @@ func _ready() -> void:
 	var blend: ShaderMaterial = ShaderMaterial.new()
 	blend.shader = SHADER
 	blend.set_shader_parameter("noise", noise_texture())
-	blend.set_shader_parameter("tile", float(MapView.TILE))
+	blend.set_shader_parameter("tile", float(PlaceholderArt.MAP_TILE))
 	blend.set_shader_parameter("depth", DEPTH)
 	material = blend
 
 
-## Draws the layer again for the world shown, in pieces ([MapChunks]).
-func refresh() -> void:
-	MapChunks.clear(self)
-	if map_view == null or Game.core == null:
-		return
-	var world: int = map_view.world_index
-	if world < 0 or world >= Game.core.state.worlds.size():
-		return
-	var map: WorldMap = Game.core.state.worlds[world]
-	var grounds: Array[TerrainGround] = TerrainGround.of_map(Game.content, map, world)
-	MapChunks.fill(self, Vector2i(map.width, map.height), func(canvas: CanvasItem, part: Rect2i) -> void:
-		_draw_part(canvas, map, grounds, part))
-
-
-func _draw_part(canvas: CanvasItem, map: WorldMap, grounds: Array[TerrainGround], part: Rect2i) -> void:
+## Draws the soft edges on the tiles of [param part] of [param ground]'s map onto [param canvas] (one piece of
+## the layer, [MapChunks]).
+static func draw_part(canvas: CanvasItem, ground: GroundMap, part: Rect2i) -> void:
+	var map: WorldMap = ground.map
 	var fades: Dictionary[Texture2D, Array] = {}
 	for y: int in range(part.position.y, part.end.y):
 		for x: int in range(part.position.x, part.end.x):
-			var here: TerrainGround = grounds[y * map.width + x]
-			if here.art == null:
+			var here: TerrainGround = ground.ground_at(Vector2i(x, y))
+			if not here.has_art():
 				continue
 			for step: Vector2i in NEIGHBOURS:
 				var at: Vector2i = Vector2i(x, y) + step
 				if at.x < 0 or at.y < 0 or at.x >= map.width or at.y >= map.height:
 					continue
-				var next: TerrainGround = grounds[at.y * map.width + at.x]
+				var next: TerrainGround = ground.ground_at(at)
 				# Water meets water in the water's own layer, moving ([WaterLayer]).
-				if next.art == null or next.key == here.key or next.rank <= here.rank or (next.water and here.water):
+				if not next.has_art() or next.key == here.key or next.rank <= here.rank or (next.water and here.water):
 					continue
 				# A corner only where neither tile beside it already brings that ground.
-				if step.x != 0 and step.y != 0 and (grounds[y * map.width + at.x].key == next.key or grounds[at.y * map.width + x].key == next.key):
+				if step.x != 0 and step.y != 0 and (ground.ground_at(Vector2i(at.x, y)).key == next.key
+						or ground.ground_at(Vector2i(x, at.y)).key == next.key):
 					continue
-				_fade_in(fades, next, Vector2i(x, y), step)
+				var art: Texture2D = ground.art_at(at)
+				var region: Rect2 = Rect2(Vector2.ZERO, art.get_size()) if next.art == null else next.region_at(Vector2i(x, y))
+				_fade_in(fades, art, region, Vector2i(x, y), step)
 	for art: Texture2D in fades:
 		for fade: Fade in fades[art]:
 			canvas.draw_texture_rect_region(art, fade.rect, fade.region, fade.side)
 
 
-## [param from]'s ground over tile [param cell], fading out away from its side (or corner) [param step]: added
-## to [param fades] by texture, so the layer draws each texture's fades together (they batch into few draw calls).
-## The shader works out the fade from where each pixel lies in its tile and the side, given as the draw colour's
-## red and green (0, 0.5, 1 for a step of -1, 0, 1).
-static func _fade_in(fades: Dictionary[Texture2D, Array], from: TerrainGround, cell: Vector2i, step: Vector2i) -> void:
-	var tile: float = MapView.TILE
+## [param art]'s part [param region] (the neighbour's ground) over tile [param cell], fading out away from its
+## side (or corner) [param step]: added to [param fades] by texture, so each texture's fades are drawn together
+## (they batch into few draw calls). The shader works out the fade from where each pixel lies in its tile and the
+## side, given as the draw colour's red and green (0, 0.5, 1 for a step of -1, 0, 1).
+static func _fade_in(fades: Dictionary[Texture2D, Array], art: Texture2D, region: Rect2, cell: Vector2i, step: Vector2i) -> void:
+	var tile: float = PlaceholderArt.MAP_TILE
 	var depth: float = DEPTH * tile
 	var area: Rect2 = Rect2(0.0, 0.0, tile, tile)
 	if step.x < 0:
@@ -88,14 +79,13 @@ static func _fade_in(fades: Dictionary[Texture2D, Array], from: TerrainGround, c
 		area = Rect2(area.position.x, 0.0, area.size.x, depth)
 	elif step.y > 0:
 		area = Rect2(area.position.x, tile - depth, area.size.x, depth)
-	var region: Rect2 = from.region_at(cell)
 	var fade: Fade = Fade.new()
 	fade.rect = Rect2(Vector2(cell) * tile + area.position, area.size)
 	fade.region = Rect2(region.position + area.position / tile * region.size, area.size / tile * region.size)
 	fade.side = Color((step.x + 1) * 0.5, (step.y + 1) * 0.5, 1.0)
-	if not fades.has(from.art):
-		fades[from.art] = []
-	fades[from.art].append(fade)
+	if not fades.has(art):
+		fades[art] = []
+	fades[art].append(fade)
 
 
 ## A small seamless noise picture for ragged edges (here and in the water), made once.

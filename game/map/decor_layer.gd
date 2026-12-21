@@ -45,16 +45,58 @@ class Item:
 	## The atlas its art lies in, in pictures across and down (1 x 1: a picture of its own).
 	var grid: Vector2i = Vector2i.ONE
 	var art: Texture2D
+	## A dense piece: the key of its faded art, made on another thread ([method faded_ready]); empty otherwise.
+	var faded: String = ""
 	var region: Rect2 = Rect2()
 	var rect: Rect2 = Rect2()
 
 
-var map_view: MapView
-var _groves: Dictionary[String, Array] = {}
-var _grids: Dictionary[String, Vector2i] = {}
-var _dense: Dictionary[String, Texture2D] = {}
+## Where the row-by-row work ([method fill_row]) stands for one world. It may run on another thread: everything it
+## reads is gathered first on the main thread ([method prepare]), and the faded pieces it needs are made after
+## ([method make_faded]).
+class Rows:
+	var world: int = 0
+	var map: WorldMap
+	var content: ContentDB
+	var landmarks: Dictionary[Vector2i, MapLandmark] = {}
+	var rows_done: int = 0
+	var above: Dictionary[int, int] = {}
+	## The items by the piece of the map ([MapChunks]) they stand in.
+	var pieces: Dictionary[Vector2i, Array] = {}
+	## What each palette entry of the map stands for here ([method prepare]).
+	var kinds: Array[Kind] = []
+	## Faded dense pieces the items need: key -> [terrain id, piece, edges].
+	var needed: Dictionary[String, Array] = {}
+
+
+## What [method fill_row] needs to know of one terrain, looked up once per map.
+class Kind:
+	var terrain_id: String = ""
+	var groves: Array = []
+	var grid: Vector2i = Vector2i.ONE
+	## The dense strip; null for none.
+	var dense: Texture2D
+	## Pieces in the dense strip.
+	var dense_pieces: int = 1
+	## Whether a landmark can stand on it (one of its kinds has art).
+	var landmarks: bool = false
+	var still: bool = true
+	var grown: float = 1.3
+	var light: float = 1.0
+	var ahead: float = 0.0
+	## Each grove's place around the spot it stands on, and its whole picture ([method _grove]).
+	var shapes: Array[Rect2] = []
+	var regions: Array[Rect2] = []
+
+
+# Made once and shared by every world's layer.
+static var _groves: Dictionary[String, Array] = {}
+static var _grids: Dictionary[String, Vector2i] = {}
+static var _dense: Dictionary[String, Texture2D] = {}
 ## Dense pieces with faded edges, by terrain, piece and edges.
-var _faded: Dictionary[String, Texture2D] = {}
+static var _faded: Dictionary[String, Texture2D] = {}
+## Faded pieces being made on other threads: key -> [task id, [picture made]].
+static var _making: Dictionary[String, Array] = {}
 
 
 func _ready() -> void:
@@ -69,125 +111,202 @@ func set_wind(on: bool) -> void:
 	material = look
 
 
-## Draws the layer again for the world shown (the map shown changed), in pieces ([MapChunks]): each piece draws
-## the trees standing on its tiles, back rows first.
-func redraw() -> void:
-	MapChunks.clear(self)
-	if map_view == null or Game.core == null:
+## Draws the items of [param rows] standing on the piece [param part] onto [param canvas], back rows first.
+static func draw_part(canvas: CanvasItem, rows: Rows, part: Rect2i) -> void:
+	var piece: Vector2i = piece_of(part.position)
+	if not rows.pieces.has(piece):
 		return
-	var state: GameState = Game.core.state
-	var world: int = map_view.world_index
-	if world < 0 or world >= state.worlds.size():
-		return
-	var map: WorldMap = state.worlds[world]
-	var items: Array[Item] = _items(world, map)
+	var items: Array = rows.pieces[piece]
 	items.sort_custom(func(a: Item, b: Item) -> bool:
 		var a_y: float = a.stands.y + a.ahead
 		var b_y: float = b.stands.y + b.ahead
 		return a_y < b_y or (a_y == b_y and a.stands.x < b.stands.x))
-	var tiles: Vector2i = Vector2i(map.width, map.height)
-	var pieces: Dictionary[Vector2i, Array] = {}
 	for item: Item in items:
-		var cell: Vector2i = Vector2i((item.stands / MapView.TILE).floor()).clamp(Vector2i.ZERO, tiles - Vector2i.ONE)
-		var piece: Vector2i = Vector2i(floori(cell.x / float(MapChunks.SIZE)), floori(cell.y / float(MapChunks.SIZE)))
-		if not pieces.has(piece):
-			pieces[piece] = []
-		pieces[piece].append(item)
-	MapChunks.fill(self, tiles, func(canvas: CanvasItem, part: Rect2i) -> void:
-		var piece: Vector2i = Vector2i(floori(part.position.x / float(MapChunks.SIZE)), floori(part.position.y / float(MapChunks.SIZE)))
-		if not pieces.has(piece):
-			return
-		for item: Item in pieces[piece]:
-			# The shader reads the colour's red as "sway and warm light", its green as brightness and its blue and
-			# alpha as the atlas grid: the colour does not tint the picture.
-			canvas.draw_texture_rect_region(item.art, item.rect, item.region,
-				Color(0.0 if item.still else 1.0, item.light, item.grid.x / 8.0, item.grid.y / 8.0)))
-
-
-func _items(world: int, map: WorldMap) -> Array[Item]:
-	var items: Array[Item] = []
-	var tile: float = MapView.TILE
-	var above: Dictionary[int, int] = {}
-	var landmarks: Dictionary[Vector2i, MapLandmark] = MapLandmark.of_map(Game.content, map, world,
-		MapLandmark.site_cells(Game.content, Game.core.state, world))
-	for y: int in map.height:
-		var left: int = -1
-		var row: Dictionary[int, int] = {}
-		for x: int in map.width:
-			var cell: Vector2i = Vector2i(x, y)
-			var terrain_id: String = map.terrain_at(cell)
-			var groves: Array = _groves_of(terrain_id)
-			var still: bool = not _windy(terrain_id)
-			var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
-			var grown: float = terrain.decor_scale if terrain != null else 1.3
-			var light: float = terrain.decor_light if terrain != null else 1.0
-			# A row and a little more: over the decorations of the row in front, not of its own terrain's.
-			var ahead: float = tile + 0.5 if terrain != null and terrain.decor_front else 0.0
-			var corner: Vector2 = Vector2(cell) * tile
-			if landmarks.has(cell):
-				var landmark: Item = _grove(landmarks[cell].art, corner + Vector2(0.5, 1.0) * tile, grown)
-				landmark.still = still
-				landmark.light = light
-				landmark.ahead = ahead
-				items.append(landmark)
-				left = -1
+		if not item.faded.is_empty():
+			if not _faded.has(item.faded):
 				continue
-			if _is_dense(map, cell):
-				var edges: int = 0
+			item.art = _faded[item.faded]
+			item.region = Rect2(Vector2.ZERO, item.art.get_size())
+		# The shader reads the colour's red as "sway and warm light", its green as brightness and its blue and
+		# alpha as the atlas grid: the colour does not tint the picture.
+		canvas.draw_texture_rect_region(item.art, item.rect, item.region,
+			Color(0.0 if item.still else 1.0, item.light, item.grid.x / 8.0, item.grid.y / 8.0))
+
+
+## The piece of the map ([MapChunks]) holding tile [param cell].
+static func piece_of(cell: Vector2i) -> Vector2i:
+	return Vector2i(floori(cell.x / float(MapChunks.SIZE)), floori(cell.y / float(MapChunks.SIZE)))
+
+
+## Whether every faded piece the items on [param piece] need is made (see [method poll]).
+static func faded_ready(rows: Rows, piece: Vector2i) -> bool:
+	if not rows.pieces.has(piece):
+		return true
+	for item: Item in rows.pieces[piece]:
+		if not item.faded.is_empty() and not _faded.has(item.faded):
+			return false
+	return true
+
+
+## Takes in the faded pieces other threads have finished.
+static func poll() -> void:
+	for key: String in _making.keys():
+		var task: int = _making[key][0]
+		if WorkerThreadPool.is_task_completed(task):
+			WorkerThreadPool.wait_for_task_completion(task)
+			var made: Array = _making[key][1]
+			var image: Image = made[0]
+			_faded[key] = ImageTexture.create_from_image(image)
+			_making.erase(key)
+
+
+## Waits for the faded pieces still being made (before the game closes) and forgets every picture made (art
+## read anew).
+static func forget() -> void:
+	for key: String in _making:
+		var task: int = _making[key][0]
+		WorkerThreadPool.wait_for_task_completion(task)
+	_making.clear()
+	_faded.clear()
+	_groves.clear()
+	_grids.clear()
+	_dense.clear()
+
+
+## Works out the decorations of the next row of [param rows]'s map. The landmarks of that row must be known.
+## Rows for world [param world] ([param map]): gathers on this thread what [method fill_row] reads.
+static func prepare(content: ContentDB, map: WorldMap, world: int) -> Rows:
+	var rows: Rows = Rows.new()
+	rows.world = world
+	rows.map = map
+	rows.content = content
+	for terrain_id: String in map.palette:
+		var kind: Kind = Kind.new()
+		var terrain: TerrainDef = content.get_terrain(terrain_id)
+		kind.terrain_id = terrain_id
+		kind.groves = _groves_of(terrain_id)
+		kind.grid = _grids[terrain_id]
+		kind.dense = _dense_of(terrain_id)
+		if kind.dense != null:
+			kind.dense_pieces = maxi(roundi(float(kind.dense.get_width()) / kind.dense.get_height()), 1)
+		kind.landmarks = terrain != null and terrain.landmark_percent > 0 and not terrain.landmarks.is_empty()
+		kind.still = terrain == null or not terrain.wind
+		kind.grown = terrain.decor_scale if terrain != null else 1.3
+		kind.light = terrain.decor_light if terrain != null else 1.0
+		# A row and a little more: over the decorations of the row in front, not of its own terrain's.
+		kind.ahead = PlaceholderArt.MAP_TILE + 0.5 if terrain != null and terrain.decor_front else 0.0
+		for art: Texture2D in kind.groves:
+			var shape: Item = _grove(art, Vector2.ZERO, kind.grown)
+			kind.shapes.append(shape.rect)
+			kind.regions.append(shape.region)
+		rows.kinds.append(kind)
+	return rows
+
+
+## Starts making the faded pieces [param rows] needs that are not made yet (on other threads: [method poll]).
+static func make_faded(rows: Rows) -> void:
+	for key: String in rows.needed:
+		if _faded.has(key) or _making.has(key):
+			continue
+		var need: Array = rows.needed[key]
+		var terrain_id: String = need[0]
+		var piece: int = need[1]
+		var edges: int = need[2]
+		var strip: Image = _dense_of(terrain_id).get_image()
+		var made: Array[Image] = [null]
+		# Before other work on other threads: trees in view may be waiting for it.
+		var task: int = WorkerThreadPool.add_task(func() -> void: made[0] = _fade_piece(strip, piece, edges), true)
+		_making[key] = [task, made]
+
+
+static func fill_row(rows: Rows) -> void:
+	var map: WorldMap = rows.map
+	var world: int = rows.world
+	var y: int = rows.rows_done
+	var tile: float = PlaceholderArt.MAP_TILE
+	var left: int = -1
+	var row: Dictionary[int, int] = {}
+	var first: int = y * map.width
+	for x: int in map.width:
+		var kind: Kind = rows.kinds[map.tiles[first + x]]
+		var cell: Vector2i = Vector2i(x, y)
+		var landmark: MapLandmark = rows.landmarks[cell] if kind.landmarks and rows.landmarks.has(cell) else null
+		var dense: bool = kind.dense != null and _is_dense(rows, x, y)
+		if kind.groves.is_empty() and landmark == null and not dense:
+			left = -1
+			continue
+		var corner: Vector2 = Vector2(cell) * tile
+		if landmark != null:
+			_add(rows, _item(_grove(landmark.art, corner + Vector2(0.5, 1.0) * tile, kind.grown), kind, Vector2i.ONE))
+			left = -1
+			continue
+		if dense:
+			var edges: int = 0
+			if not _is_dense(rows, x, y - 1):
+				edges |= Edge.TOP
+			if not _is_dense(rows, x + 1, y):
+				edges |= Edge.RIGHT
+			if not _is_dense(rows, x, y + 1):
+				edges |= Edge.BOTTOM
+			if not _is_dense(rows, x - 1, y):
+				edges |= Edge.LEFT
+			var piece: Item = Item.new()
+			piece.stands = corner + Vector2(0.0, 0.01)
+			piece.faded = "%s/%d/%d" % [kind.terrain_id, posmod(x, kind.dense_pieces), edges]
+			if not rows.needed.has(piece.faded):
+				rows.needed[piece.faded] = [kind.terrain_id, posmod(x, kind.dense_pieces), edges]
+			piece.rect = Rect2(corner, Vector2(tile, tile))
+			_add(rows, _item(piece, kind, Vector2i.ONE))
+			if edges != 0 and not kind.groves.is_empty():
 				for edge: int in [Edge.TOP, Edge.RIGHT, Edge.BOTTOM, Edge.LEFT]:
-					if not _is_dense(map, cell + _step(edge)):
-						edges |= edge
-				var dense: Texture2D = _dense_of(terrain_id)
-				var pieces: int = maxi(roundi(float(dense.get_width()) / dense.get_height()), 1)
-				var piece: Item = Item.new()
-				piece.stands = corner + Vector2(0.0, 0.01)
-				piece.art = _faded_piece(terrain_id, posmod(x, pieces), edges)
-				piece.region = Rect2(Vector2.ZERO, piece.art.get_size())
-				piece.rect = Rect2(corner, Vector2(tile, tile))
-				piece.still = still
-				piece.light = light
-				piece.ahead = ahead
-				items.append(piece)
-				for edge: int in [Edge.TOP, Edge.RIGHT, Edge.BOTTOM, Edge.LEFT]:
-					if edges & edge and not groves.is_empty():
+					if edges & edge:
 						var roll: int = hash([world, x, y, edge]) & 0x7fffffff
 						var along: float = (float(roll % 1000) / 999.0 * 2.0 - 1.0) * EDGE_JITTER
 						var spot: Vector2 = _edge_spot(edge) + (Vector2(along, 0.0) if edge == Edge.TOP or edge == Edge.BOTTOM else Vector2(0.0, along))
-						var edge_art: Texture2D = groves[roll % groves.size()]
-						var edge_grove: Item = _grove(edge_art, corner + spot * tile, grown)
-						edge_grove.still = still
-						edge_grove.grid = _grids[terrain_id]
-						edge_grove.light = light
-						edge_grove.ahead = ahead
-						items.append(edge_grove)
-				left = -1
-				continue
-			if groves.is_empty():
-				left = -1
-				continue
-			# A grove by the tile; never the same as the tile to the left or above.
-			var choice: int = (hash([world, x, y, "grove"]) & 0x7fffffff) % groves.size()
-			for _try: int in 3:
-				if choice != left and choice != (above[x] if above.has(x) else -1):
-					break
-				choice = (choice + 3) % groves.size()
-			left = choice
-			row[x] = choice
-			var art: Texture2D = groves[choice]
-			var grove: Item = _grove(art, corner + Vector2(0.5, 1.0) * tile, grown)
-			grove.still = still
-			grove.grid = _grids[terrain_id]
-			grove.light = light
-			grove.ahead = ahead
-			items.append(grove)
-		above = row
-	return items
+						_add(rows, _grove_of_kind(kind, roll % kind.groves.size(), corner + spot * tile))
+			left = -1
+			continue
+		# A grove by the tile; never the same as the tile to the left or above.
+		var choice: int = (hash([world, x, y, "grove"]) & 0x7fffffff) % kind.groves.size()
+		for _try: int in 3:
+			if choice != left and choice != (rows.above[x] if rows.above.has(x) else -1):
+				break
+			choice = (choice + 3) % kind.groves.size()
+		left = choice
+		row[x] = choice
+		_add(rows, _grove_of_kind(kind, choice, corner + Vector2(0.5, 1.0) * tile))
+	rows.above = row
+	rows.rows_done += 1
 
 
-## Whether terrain [param terrain_id]'s decorations sway (data/terrain.json "wind").
-func _windy(terrain_id: String) -> bool:
-	var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
-	return terrain != null and terrain.wind
+## Grove [param index] of [param kind] standing at [param stands].
+static func _grove_of_kind(kind: Kind, index: int, stands: Vector2) -> Item:
+	var item: Item = Item.new()
+	item.stands = stands
+	item.art = kind.groves[index]
+	item.region = kind.regions[index]
+	item.rect = Rect2(stands + kind.shapes[index].position, kind.shapes[index].size)
+	return _item(item, kind, kind.grid)
+
+
+## [param item] with [param kind]'s look: still or swaying, its light, how far ahead it is drawn, and its atlas
+## [param grid].
+static func _item(item: Item, kind: Kind, grid: Vector2i) -> Item:
+	item.still = kind.still
+	item.light = kind.light
+	item.ahead = kind.ahead
+	item.grid = grid
+	return item
+
+
+## Files [param item] under the piece of the map it stands in.
+static func _add(rows: Rows, item: Item) -> void:
+	var cell: Vector2i = Vector2i((item.stands / PlaceholderArt.MAP_TILE).floor()).clamp(Vector2i.ZERO,
+		Vector2i(rows.map.width - 1, rows.map.height - 1))
+	var piece: Vector2i = piece_of(cell)
+	if not rows.pieces.has(piece):
+		rows.pieces[piece] = []
+	rows.pieces[piece].append(item)
 
 
 ## Where [param art] is drawn when it stands at [param stands], [param grown] times its tile like a grove.
@@ -206,7 +325,7 @@ static func top_of(art: Texture2D, stands: Vector2, grown: float) -> Vector2:
 ## with its free margin around it.
 static func _grove(art: Texture2D, stands: Vector2, grown: float) -> Item:
 	var item: Item = Item.new()
-	var scale_to_map: float = MapView.TILE * grown / ART_TILE
+	var scale_to_map: float = PlaceholderArt.MAP_TILE * grown / ART_TILE
 	var margin: float = (art.get_width() - ART_TILE) * 0.5
 	item.stands = stands
 	item.art = art
@@ -215,17 +334,24 @@ static func _grove(art: Texture2D, stands: Vector2, grown: float) -> Item:
 	return item
 
 
-func _is_dense(map: WorldMap, cell: Vector2i) -> bool:
-	if cell.x < 0 or cell.y < 0 or cell.x >= map.width or cell.y >= map.height:
+## Whether tile ([param x], [param y]) is dense: a terrain with a dense strip with the same terrain left, right,
+## above and below it (the map's edge counts as open ground).
+static func _is_dense(rows: Rows, x: int, y: int) -> bool:
+	var map: WorldMap = rows.map
+	if x < 0 or y < 0 or x >= map.width or y >= map.height:
 		return false
-	var terrain_id: String = map.terrain_at(cell)
-	return _dense_of(terrain_id) != null and _surrounded(map, cell, terrain_id)
+	var at: int = y * map.width + x
+	var here: int = map.tiles[at]
+	if rows.kinds[here].dense == null:
+		return false
+	return x > 0 and x < map.width - 1 and y > 0 and y < map.height - 1 and map.tiles[at - 1] == here \
+		and map.tiles[at + 1] == here and map.tiles[at - map.width] == here and map.tiles[at + map.width] == here
 
 
 ## The ordinary decorations of terrain [param terrain_id] (groves, hills, peaks), packed into one atlas when
 ## they are all one size, each a part of it, so the layer draws them in few draw calls ([member _grids]: the
 ## atlas's pictures across and down).
-func _groves_of(terrain_id: String) -> Array:
+static func _groves_of(terrain_id: String) -> Array:
 	if _groves.has(terrain_id):
 		return _groves[terrain_id]
 	var pictures: Array[Texture2D] = PlaceholderArt.decor(terrain_id)
@@ -260,42 +386,48 @@ func _groves_of(terrain_id: String) -> Array:
 	return parts
 
 
-func _dense_of(terrain_id: String) -> Texture2D:
+static func _dense_of(terrain_id: String) -> Texture2D:
 	if not _dense.has(terrain_id):
 		_dense[terrain_id] = PlaceholderArt.texture("decor", terrain_id + PlaceholderArt.DENSE)
 	return _dense[terrain_id]
 
 
-## Piece [param piece] of the terrain's dense strip, fading out towards [param edges] (made once, then kept).
-func _faded_piece(terrain_id: String, piece: int, edges: int) -> Texture2D:
-	var key: String = "%s/%d/%d" % [terrain_id, piece, edges]
-	if _faded.has(key):
-		return _faded[key]
-	var strip: Image = _dense_of(terrain_id).get_image()
+## Piece [param piece] of [param strip], fading out towards [param edges]. Touches nothing else, so it can be made
+## on another thread.
+static func _fade_piece(strip: Image, piece: int, edges: int) -> Image:
 	if strip.is_compressed():
 		strip.decompress()
 	strip.clear_mipmaps()
 	strip.convert(Image.FORMAT_RGBA8)
 	var side: int = strip.get_height()
 	var image: Image = strip.get_region(Rect2i(piece * side, 0, side, side))
-	for y: int in side:
-		for x: int in side:
-			var keep: float = 1.0
+	# How much of each pixel is kept: only the bands along the fading edges are worked out.
+	var keep: PackedFloat32Array = PackedFloat32Array()
+	keep.resize(side * side)
+	keep.fill(1.0)
+	var band: int = mini(ceili(FADE), side)
+	for inside: int in band:
+		for along: int in side:
 			if edges & Edge.TOP:
-				keep = minf(keep, _fade(y, x))
+				_keep_less(keep, inside * side + along, _fade(inside, along))
 			if edges & Edge.BOTTOM:
-				keep = minf(keep, _fade(side - 1 - y, x + 97))
+				_keep_less(keep, (side - 1 - inside) * side + along, _fade(inside, along + 97))
 			if edges & Edge.LEFT:
-				keep = minf(keep, _fade(x, y + 31))
+				_keep_less(keep, along * side + inside, _fade(inside, along + 31))
 			if edges & Edge.RIGHT:
-				keep = minf(keep, _fade(side - 1 - x, y + 211))
-			if keep < 1.0:
-				var colour: Color = image.get_pixel(x, y)
-				image.set_pixel(x, y, Color(colour.r, colour.g, colour.b, colour.a * keep))
+				_keep_less(keep, along * side + side - 1 - inside, _fade(inside, along + 211))
+	var data: PackedByteArray = image.get_data()
+	for index: int in side * side:
+		if keep[index] < 1.0:
+			data[index * 4 + 3] = roundi(data[index * 4 + 3] * keep[index])
+	image.set_data(side, side, false, Image.FORMAT_RGBA8, data)
 	image.generate_mipmaps()
-	var texture: ImageTexture = ImageTexture.create_from_image(image)
-	_faded[key] = texture
-	return texture
+	return image
+
+
+static func _keep_less(keep: PackedFloat32Array, index: int, share: float) -> void:
+	if share < keep[index]:
+		keep[index] = share
 
 
 ## How much of the dense strip shows [param inside] pixels from a fading edge, at [param along] pixels along
@@ -314,24 +446,3 @@ static func _edge_spot(edge: int) -> Vector2:
 		Edge.LEFT:
 			return EDGE_LEFT
 	return EDGE_RIGHT
-
-
-static func _step(edge: int) -> Vector2i:
-	match edge:
-		Edge.TOP:
-			return Vector2i.UP
-		Edge.BOTTOM:
-			return Vector2i.DOWN
-		Edge.LEFT:
-			return Vector2i.LEFT
-	return Vector2i.RIGHT
-
-
-## Whether the tiles left, right, above and below [param cell] are all [param terrain_id] (the map's edge
-## counts as open ground).
-static func _surrounded(map: WorldMap, cell: Vector2i, terrain_id: String) -> bool:
-	for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-		var next: Vector2i = cell + step
-		if next.x < 0 or next.y < 0 or next.x >= map.width or next.y >= map.height or map.terrain_at(next) != terrain_id:
-			return false
-	return true

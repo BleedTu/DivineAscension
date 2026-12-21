@@ -14,6 +14,9 @@ const MESSAGE_SECONDS: float = 3.0
 ## Room the help text along the bottom takes (two lines).
 const HELP_HEIGHT: float = 44.0
 
+## The wilds left on each world counted so far, and what they were counted for ([method _refresh_world_label]).
+var _wild: Dictionary[int, int] = {}
+var _wild_key: Array = []
 var map_view: MapView
 var _status: Label
 var _world_label: Label
@@ -52,7 +55,8 @@ func _ready() -> void:
 	map_view.selection_changed.connect(_on_selection_changed)
 	map_view.site_selected.connect(func(_site_id: int) -> void: _refresh_recruit())
 	map_view.hover_changed.connect(_on_hover)
-	map_view.world_changed.connect(func(_world: int) -> void: _refresh())
+	# Only the world's line changes with the world shown.
+	map_view.world_changed.connect(func(_world: int) -> void: _refresh_world_label())
 
 
 func _on_game_started() -> void:
@@ -314,21 +318,9 @@ func _refresh() -> void:
 	for resource_id: String in player.resources:
 		var gain: int = income[resource_id] if income.has(resource_id) else 0
 		stock.append("%s %d (+%d)" % [Economy.resource_name(resource_id).capitalize(), player.resources[resource_id], gain])
-	var wild: int = ConquestRules.wild_left(Game.content, state, map_view.world_index)
-	var shown: Array[int] = MapView.shown_worlds()
-	var place: String = Lang.t("World %d of %d: %s") % [shown.find(map_view.world_index) + 1, shown.size(), MapView.world_name(map_view.world_index)]
-	var world_def: WorldDef = Game.content.get_world(state.worlds[map_view.world_index].def_id)
-	var parent: int = state.world_index_of(world_def.subworld_of) if world_def != null and not world_def.subworld_of.is_empty() else -1
-	if parent >= 0:
-		var where: String = Lang.t("above %s") if world_def.layer == WorldDef.ABOVE else Lang.t("beneath %s")
-		place += " (%s)" % (where % MapView.world_name(parent))
-	_world_label.text = Lang.t("%s   |   wilds left %d") % [place, wild] if wild > 0 else Lang.t("%s   |   tamed") % place
+	_refresh_world_label()
 	_status.text = Lang.t("  %s, Year %d  |  %s  |  %s  |  Sites %d") % [
 		month.name, Game.content.year_for_turn(state.turn), player.name, "  ".join(stock), state.sites_of(player.id).size()]
-	_world_label.text += Lang.t("   |   Chaos %d") % state.chaos
-	_world_label.tooltip_text = Lang.t("Chaos %d of %d: each month you have a %.0f%% chance of a random event, and worse events become possible as it rises.") % [
-		state.chaos, Game.content.chaos_max, WorldEvents.event_chance(Game.content, state)]
-	_world_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_refresh_goal_banner()
 	_goals.refresh()
 	_relations.refresh()
@@ -348,6 +340,33 @@ func _refresh() -> void:
 	_status.tooltip_text = faction.name if faction != null else player.faction_id
 	_on_selection_changed(map_view.selected_army)
 	_refresh_recruit()
+
+
+## The line naming the world shown: which of the player's worlds, above or beneath which, its wilds, the chaos.
+func _refresh_world_label() -> void:
+	if Game.core == null:
+		return
+	var state: GameState = Game.core.state
+	# Counting the wilds looks at every wild army and site: done again only when something moved or changed hands.
+	var key: Array = [state.turn, ArmyState.moves, SiteState.changes, state.armies.size(), state.sites.size()]
+	if key != _wild_key:
+		_wild_key = key
+		_wild.clear()
+	if not _wild.has(map_view.world_index):
+		_wild[map_view.world_index] = ConquestRules.wild_left(Game.content, state, map_view.world_index)
+	var wild: int = _wild[map_view.world_index]
+	var shown: Array[int] = MapView.shown_worlds()
+	var place: String = Lang.t("World %d of %d: %s") % [shown.find(map_view.world_index) + 1, shown.size(), MapView.world_name(map_view.world_index)]
+	var world_def: WorldDef = Game.content.get_world(state.worlds[map_view.world_index].def_id)
+	var parent: int = state.world_index_of(world_def.subworld_of) if world_def != null and not world_def.subworld_of.is_empty() else -1
+	if parent >= 0:
+		var where: String = Lang.t("above %s") if world_def.layer == WorldDef.ABOVE else Lang.t("beneath %s")
+		place += " (%s)" % (where % MapView.world_name(parent))
+	_world_label.text = Lang.t("%s   |   wilds left %d") % [place, wild] if wild > 0 else Lang.t("%s   |   tamed") % place
+	_world_label.text += Lang.t("   |   Chaos %d") % state.chaos
+	_world_label.tooltip_text = Lang.t("Chaos %d of %d: each month you have a %.0f%% chance of a random event, and worse events become possible as it rises.") % [
+		state.chaos, Game.content.chaos_max, WorldEvents.event_chance(Game.content, state)]
+	_world_label.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 ## Shows where [param pos] is on the map.

@@ -5,8 +5,8 @@ extends Node
 ## ([constant LIGHT_LAYER], over the map and under the interface). The default is always day; [method set_night]
 ## lets night fall (for rituals later, and the debug panel's preview).
 ##
-## Glows come from a light map made once per world ([method LightMap.of]): each glowing terrain tile and lit
-## site paints its colour into a small picture the light pass reads smoothly scaled.
+## Glows come from a light map kept for each world ([LightMap], [method MapView.light_map]): each glowing terrain
+## tile and lit site paints its colour into a small picture the light pass reads smoothly scaled.
 
 const SKY_LAYER: int = -10
 const LIGHT_LAYER: int = 1
@@ -22,6 +22,7 @@ var _sky_material: ShaderMaterial
 var _light_material: ShaderMaterial
 var _night: float = 0.0
 var _night_goal: float = 0.0
+var _dark: ImageTexture
 
 
 func _ready() -> void:
@@ -37,6 +38,7 @@ func _ready() -> void:
 	_sky_material.set_shader_parameter("tile", float(MapView.TILE))
 	Game.game_started.connect(show_world)
 	map_view.world_changed.connect(func(_world: int) -> void: show_world())
+	map_view.light_changed.connect(_show_light)
 
 
 ## Sets the sky and light of the world the map shows, and makes its light map.
@@ -54,8 +56,19 @@ func show_world() -> void:
 	_sky_material.set_shader_parameter("spark_color", look.spark_color)
 	_set_light("", look.light)
 	_set_light("night_", look.night_light())
-	_light_material.set_shader_parameter("light_map",
-		ImageTexture.create_from_image(LightMap.of(Game.content, Game.core.state, map_view.world_index)))
+	_show_light()
+
+
+## Gives the light pass the light map of the world shown (made on another thread: dark until it arrives).
+func _show_light() -> void:
+	var light_map: Texture2D = map_view.light_map()
+	if light_map == null:
+		if _dark == null:
+			var black: Image = Image.create_empty(1, 1, false, Image.FORMAT_RGBAH)
+			black.fill(Color(0, 0, 0, 1))
+			_dark = ImageTexture.create_from_image(black)
+		light_map = _dark
+	_light_material.set_shader_parameter("light_map", light_map)
 
 
 ## Night falls ([param on]) or lifts, over [constant DUSK_SECONDS]; [param at_once] skips the fading.

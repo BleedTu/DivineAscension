@@ -10,9 +10,8 @@ const SHADER: Shader = preload("res://game/map/cloud_layer.gdshader")
 const DETAIL: int = 4
 const CHANGE_SECONDS: float = 1.2
 
-var map_view: MapView
 var _size: Vector2 = Vector2.ZERO
-var _mask: ImageTexture
+var _mask: Texture2D
 var _change: float = 1.0
 
 
@@ -26,32 +25,28 @@ func _ready() -> void:
 	set_process(false)
 
 
-## Shows the clouds of the world shown, at once or (after they drifted) fading from where they were.
-func refresh(fade: bool = false) -> void:
+## Shows the clouds of world [param def] ([param cloud]: [method mask], null for none), [param tiles] big, at once
+## or (after they drifted) fading from where they were.
+func show_clouds(def: WorldDef, cloud: Texture2D, tiles: Vector2i, fade: bool = false) -> void:
 	var look: ShaderMaterial = material
-	var state: GameState = Game.core.state if Game.core != null else null
-	if state == null or map_view.world_index >= state.worlds.size():
-		visible = false
+	visible = cloud != null
+	if cloud == null:
+		_mask = null
 		return
-	var map: WorldMap = state.worlds[map_view.world_index]
-	var def: WorldDef = Game.content.get_world(map.def_id)
-	var image: Image = mask(Game.content, map)
-	visible = image != null
-	if image == null:
-		return
-	var fresh: ImageTexture = ImageTexture.create_from_image(image)
-	look.set_shader_parameter("mask_before", _mask if fade and _mask != null else fresh)
-	look.set_shader_parameter("mask", fresh)
-	_mask = fresh
+	look.set_shader_parameter("mask_before", _mask if fade and _mask != null else cloud)
+	look.set_shader_parameter("mask", cloud)
+	_mask = cloud
 	_change = 0.0 if fade else 1.0
 	look.set_shader_parameter("change", _change)
 	set_process(fade)
-	_size = Vector2(map.width, map.height) * MapView.TILE
+	var size: Vector2 = Vector2(tiles) * MapView.TILE
+	if size != _size:
+		_size = size
+		queue_redraw()
 	look.set_shader_parameter("map_size", _size)
 	var haze: Color = def.look.sky_bottom if def != null else Color.LIGHT_BLUE
 	haze.a = def.look.haze if def != null else 0.0
 	look.set_shader_parameter("haze_color", haze)
-	queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -67,29 +62,51 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, _size), Color.WHITE)
 
 
-## The cloud on every tile of [param map] at [constant DETAIL] pixels a tile, smoothed (red: lasting cloud,
-## green: drifting cloud, by the terrain's "cloud"); null when the map has no cloud.
+## The cloud on every tile of [param map] ([method mask_of]).
 static func mask(content: ContentDB, map: WorldMap) -> Image:
-	var image: Image = Image.create(map.width, map.height, false, Image.FORMAT_RG8)
-	var drifting: Dictionary[Vector2i, bool] = {}
+	var clouds: PackedFloat32Array = PackedFloat32Array()
+	var lasting: PackedByteArray = PackedByteArray()
+	var solid: PackedStringArray = _lasting(content, map)
+	for terrain_id: String in map.palette:
+		var terrain: TerrainDef = content.get_terrain(terrain_id)
+		clouds.append(terrain.cloud if terrain != null else 0.0)
+		lasting.append(1 if terrain_id in solid else 0)
+	var drifting: Array[Vector2i] = []
 	for cloud: WorldMap.Drift in map.drifts:
-		for cell: Vector2i in cloud.cells:
-			drifting[cell] = true
-	var lasting: PackedStringArray = _lasting(content, map)
+		drifting.append_array(cloud.cells)
+	return mask_of(map.tiles, map.width, map.height, clouds, lasting, drifting)
+
+
+## The cloud on every tile of a map of [param tiles] (palette indexes, row by row, [param width] x [param height])
+## at [constant DETAIL] pixels a tile, smoothed: red is lasting cloud, green drifting cloud ([param drifting] tiles
+## whose terrain is not lasting), by the palette entry's cloud ([param clouds]; [param lasting]: 1 for lasting
+## cloud); null when the map has no cloud. Touches nothing else, so it can be made on another thread.
+static func mask_of(tiles: PackedByteArray, width: int, height: int, clouds: PackedFloat32Array, lasting: PackedByteArray,
+		drifting: Array[Vector2i]) -> Image:
 	var any: bool = false
-	for y: int in map.height:
-		for x: int in map.width:
-			var terrain: TerrainDef = content.get_terrain(map.terrain_at(Vector2i(x, y)))
-			if terrain == null or terrain.cloud <= 0.0:
-				continue
-			any = true
-			if drifting.has(Vector2i(x, y)) and not terrain.id in lasting:
-				image.set_pixel(x, y, Color(0.0, terrain.cloud, 0.0))
-			else:
-				image.set_pixel(x, y, Color(terrain.cloud, 0.0, 0.0))
+	for value: float in clouds:
+		any = any or value > 0.0
 	if not any:
 		return null
-	image.resize(map.width * DETAIL, map.height * DETAIL, Image.INTERPOLATE_BILINEAR)
+	var moving: Dictionary[Vector2i, bool] = {}
+	for cell: Vector2i in drifting:
+		moving[cell] = true
+	var image: Image = Image.create(width, height, false, Image.FORMAT_RG8)
+	any = false
+	for index: int in width * height:
+		var palette_index: int = tiles[index]
+		var cloud: float = clouds[palette_index]
+		if cloud <= 0.0:
+			continue
+		any = true
+		var cell: Vector2i = Vector2i(index % width, floori(float(index) / width))
+		if moving.has(cell) and lasting[palette_index] == 0:
+			image.set_pixel(cell.x, cell.y, Color(0.0, cloud, 0.0))
+		else:
+			image.set_pixel(cell.x, cell.y, Color(cloud, 0.0, 0.0))
+	if not any:
+		return null
+	image.resize(width * DETAIL, height * DETAIL, Image.INTERPOLATE_BILINEAR)
 	return image
 
 
