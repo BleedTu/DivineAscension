@@ -88,6 +88,11 @@ const BENEATH: String = "beneath"
 
 var id: String = ""
 var name: String = ""
+## A few lines on the world, shown when its icon is right-clicked in the world bar.
+var description: String = ""
+## Where the world bar shows it: left or right of the first world, which stands in the middle ("" picks the side
+## with fewer worlds). A subworld stands beside its parent instead: above it on the left, beneath it on the right.
+var bar_side: String = ""
 ## The base size: the world's size in a game without a map size (tests and tools), and the size its counts
 ## (sites, islands, clouds) are written for. A game with a map size makes it [member size_share] times as wide and
 ## tall, square ([method ContentDB.world_size]). A subworld has its parent's size.
@@ -141,6 +146,10 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 	var def: WorldDef = WorldDef.new()
 	def.id = DictRead.get_string(data, "id")
 	def.name = DictRead.get_string(data, "name", def.id)
+	def.description = DictRead.get_string(data, "description")
+	def.bar_side = DictRead.get_string(data, "bar_side")
+	if not ["", "left", "right"].has(def.bar_side):
+		errors.append("world '%s': bar_side must be left or right" % def.id)
 	def.width = DictRead.get_int(data, "width", 40)
 	def.height = DictRead.get_int(data, "height", 28)
 	def.size_share = clampf(DictRead.get_float(data, "size", 1.0), 0.1, 4.0)
