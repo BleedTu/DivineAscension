@@ -20,6 +20,9 @@ extends Node
 ##                        Display), for screenshots
 ##   --relations          open the relations window at start, for screenshots
 ##   --empire             open the Senator's Empire window at start, for screenshots
+##   --recruit            open the recruit window at start, for screenshots
+##   --world-info=<n>     open the window about world n (1 = the first), for screenshots
+##   --troops             open the troop view of the selected army at start, for screenshots
 ##   --benchmark          measure how fast the map draws in several views, print it and quit ([FrameBenchmark]);
 ##                        with --arena, how fast the battle screen draws that battle playing
 ##   --autoplay=N         the AI plays your side for N months (or until the game ends), for screenshots
@@ -44,6 +47,8 @@ var _camera: MapCamera
 var _hud: Hud
 var _replay: BattleReplay
 var _formation: FormationPanel
+## The army looked at in the troop view, in numbers, under the battle line panel.
+var _summary: TroopSummary
 var _placement: PlacementLayer
 ## The troop view places units ([PlacementLayer]) instead of moving them between armies.
 var _positions: bool = false
@@ -83,6 +88,8 @@ func _ready() -> void:
 	_replay.move_child(_placement, 1)
 	_formation = FormationPanel.new()
 	_replay.add_child(_formation)
+	_summary = TroopSummary.new()
+	_replay.add_child(_summary)
 	# The commander windows open over the map and over the troop view.
 	var windows: CanvasLayer = CanvasLayer.new()
 	windows.layer = 20
@@ -143,6 +150,12 @@ func _ready() -> void:
 		_hud.toggle_relations()
 	if options.has("empire"):
 		_hud.toggle_imperial()
+	if options.has("recruit"):
+		_hud.open_recruit()
+	if options.has("world-info"):
+		_hud.open_world_info(options["world-info"].to_int() - 1)
+	if options.has("troops") and _map_view.selected_army >= 0:
+		_show_troops(_map_view.selected_army)
 	if options.has("debug-panel"):
 		_debug.open_tab(options["debug-panel"])
 	if options.has("stats"):
@@ -312,7 +325,14 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = [], keep_
 	else:
 		_placement.stop()
 	_formation.show_for(mine, lead.attack_target != null, locked, _positions, _placement.can_undo())
-	var room: float = _formation.get_combined_minimum_size().x + 24.0 if _formation.visible else 0.0
+	var line_size: Vector2 = _formation.get_combined_minimum_size() if _formation.visible else Vector2.ZERO
+	# The summary goes under the battle line panel, on the same side, clear of your own units.
+	_summary.show_for(lead, Vector2.ZERO, line_size.x)
+	var summary_width: float = _summary.get_combined_minimum_size().x
+	var top: float = _formation.position.y + line_size.y + 8.0 if _formation.visible else BattleReplay.BAR_HEIGHT + 10.0
+	var left: float = _replay.size.x - summary_width - 12.0 if lead.attack_target != null else 12.0
+	_summary.position = Vector2(left, top)
+	var room: float = maxf(line_size.x, summary_width) + 24.0
 	_replay.keep_clear(0.0 if lead.attack_target != null else room, room if lead.attack_target != null else 0.0)
 
 

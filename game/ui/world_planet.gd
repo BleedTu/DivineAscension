@@ -32,6 +32,60 @@ static func of(content: ContentDB, state: GameState, index: int) -> Texture2D:
 	return _made[index]
 
 
+## The order of [param shown] (world indexes) in the world bar, left to right. The first world of its own stands in
+## the middle, the others left or right of it ([member WorldDef.bar_side], else the side with fewer), outward in
+## game order. A subworld stands beside its parent: one above it on its left, one beneath it on its right; a
+## subworld whose parent is not shown stands as a world of its own.
+static func bar_order(content: ContentDB, state: GameState, shown: Array[int]) -> Array[int]:
+	var parent_of: Dictionary[int, int] = {}
+	var tops: Array[int] = []
+	for index: int in shown:
+		var def: WorldDef = content.get_world(state.worlds[index].def_id)
+		var parent: int = state.world_index_of(def.subworld_of) if def != null and not def.subworld_of.is_empty() else -1
+		if parent >= 0 and shown.has(parent):
+			parent_of[index] = parent
+		else:
+			tops.append(index)
+	var groups: Dictionary[int, Array] = {}
+	for top: int in tops:
+		var above: Array[int] = []
+		var beneath: Array[int] = []
+		for index: int in shown:
+			if parent_of.has(index) and parent_of[index] == top:
+				var def: WorldDef = content.get_world(state.worlds[index].def_id)
+				(above if def.layer == WorldDef.ABOVE else beneath).append(index)
+		above.reverse()
+		var group: Array[int] = above
+		group.append(top)
+		group.append_array(beneath)
+		groups[top] = group
+	var order: Array[int] = []
+	if tops.is_empty():
+		return order
+	var left: Array[int] = []
+	var right: Array[int] = []
+	var left_size: int = 0
+	var right_size: int = 0
+	for top: int in tops.slice(1):
+		var def: WorldDef = content.get_world(state.worlds[top].def_id)
+		var side: String = def.bar_side if def != null else ""
+		if side.is_empty():
+			side = "left" if left_size < right_size else "right"
+		if side == "left":
+			left.append(top)
+			left_size += groups[top].size()
+		else:
+			right.append(top)
+			right_size += groups[top].size()
+	left.reverse()
+	for top: int in left:
+		order.append_array(groups[top])
+	order.append_array(groups[tops[0]])
+	for top: int in right:
+		order.append_array(groups[top])
+	return order
+
+
 ## Forgets the planets painted (art read anew, or the map changed).
 static func forget() -> void:
 	_made.clear()
@@ -131,5 +185,9 @@ static func _arc(image: Image, middle: Vector2, radius: float, from: float, to: 
 			var fade: float = sin((angle - from) / (to - from) * PI)
 			var under: Color = image.get_pixel(x, y)
 			var alpha: float = colour.a * clampf(near * 1.5, 0.0, 1.0) * fade
+			if under.a < 0.01:
+				# Over nothing: the arc's own colour, not a blend with the empty pixel's black.
+				image.set_pixel(x, y, Color(colour.r, colour.g, colour.b, alpha))
+				continue
 			image.set_pixel(x, y, Color(lerpf(under.r, colour.r, alpha), lerpf(under.g, colour.g, alpha), lerpf(under.b, colour.b, alpha),
 				maxf(under.a, alpha)))
