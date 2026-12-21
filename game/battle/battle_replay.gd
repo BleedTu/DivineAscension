@@ -278,15 +278,16 @@ func _reset_view() -> void:
 	_clamp_view()
 
 
-## Keeps the field on screen: a field bigger than the screen always fills it; a smaller one is centred.
-func _clamp_view() -> void:
+## Keeps the field on screen: a field bigger than the screen always fills it; a smaller one is centred on it at
+## every zoom, so zooming never shifts it sideways. With [param moving] (the player drags or scrolls the view) a
+## smaller one may go aside, as far as clear of the panel over it ([method keep_clear]).
+func _clamp_view(moving: bool = false) -> void:
 	var area: Vector2 = get_viewport_rect().size
 	var field: Vector2 = Vector2(_field_size) * _cell
 	for axis: int in 2:
 		var room: float = area[axis] - field[axis]
-		if axis == 0 and room >= _clear.x + _clear.y:
-			# Fits beside the panel kept clear of: centred in the space left.
-			_origin.x = _clear.x + (room - _clear.x - _clear.y) * 0.5
+		if axis == 0 and room >= 0.0 and moving:
+			_origin.x = clampf(_origin.x, minf(room * 0.5, room - _clear.y), maxf(room * 0.5, _clear.x))
 		elif room >= 0.0:
 			_origin[axis] = room * 0.5
 		else:
@@ -304,7 +305,7 @@ func _zoom_at(anchor: Vector2, factor: float) -> void:
 	queue_redraw()
 
 
-## Room at the left and right of the screen kept clear of the field when it fits ([method keep_clear]).
+## Room at the left and right of the screen taken by a panel over the field ([method keep_clear]).
 var _clear: Vector2 = Vector2.ZERO
 
 
@@ -334,8 +335,8 @@ func _fit_beside() -> float:
 	return minf(maxf(area.x - _clear.x - _clear.y, 1.0) / _field_size.x, (area.y - BAR_HEIGHT * 2.0) / _field_size.y)
 
 
-## Keeps [param left] and [param right] px of the screen clear of the field when it fits (a panel over the
-## troop view stands there); a battle shown clears it.
+## A panel over the troop view covers [param left] and [param right] px of the screen: the view opens at a zoom
+## at which the field fits beside it, and a small field can be moved out from under it. A battle shown clears it.
 func keep_clear(left: float, right: float) -> void:
 	_clear = Vector2(maxf(left, 0.0), maxf(right, 0.0))
 
@@ -572,7 +573,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if motion != null and _dragging:
 		_origin += motion.relative
-		_clamp_view()
+		_clamp_view(true)
 		queue_redraw()
 		accept_event()
 		return
@@ -850,7 +851,7 @@ func _process(delta: float) -> void:
 		float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)) - float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)))
 	if pan != Vector2.ZERO:
 		_origin += pan * KEY_PAN_SPEED * delta
-		_clamp_view()
+		_clamp_view(true)
 		queue_redraw()
 	if not _fresh.is_empty() and _fresh_time < FRESH_SECONDS:
 		_fresh_time += delta
