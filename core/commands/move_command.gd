@@ -42,7 +42,10 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var reach: Pathfinder.Reach = MovementRules.reach_of(content, state, army)
 	var goal: Vector3i = Pathfinder.node(target)
 	if not reach.can_reach(goal) and not reach.can_attack(goal):
-		if MovementRules.closed_for(content, state, army).has(goal):
+		var spot: MovementRules.Area = MovementRules.Area.new()
+		spot.world = target.world
+		spot.tiles = Rect2i(target.cell, Vector2i.ONE)
+		if MovementRules.closed_for(content, state, army, [spot]).has(goal):
 			var site_def: SiteDef = content.get_site(state.site_at(target).def_id)
 			if site_def.forbidden and site_def.open_from_rank > 0 and not Imperium.may_enter(content, state, player, site_def):
 				return CommandResult.refused(Lang.t("%s is open only to senators of rank %d or higher.") % [site_def.name, site_def.open_from_rank])

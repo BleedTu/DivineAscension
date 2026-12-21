@@ -34,7 +34,9 @@ func _ready() -> void:
 	material = blend
 
 
-func _draw() -> void:
+## Draws the layer again for the world shown, in pieces ([MapChunks]).
+func refresh() -> void:
+	MapChunks.clear(self)
 	if map_view == null or Game.core == null:
 		return
 	var world: int = map_view.world_index
@@ -42,9 +44,14 @@ func _draw() -> void:
 		return
 	var map: WorldMap = Game.core.state.worlds[world]
 	var grounds: Array[TerrainGround] = TerrainGround.of_map(Game.content, map, world)
+	MapChunks.fill(self, Vector2i(map.width, map.height), func(canvas: CanvasItem, part: Rect2i) -> void:
+		_draw_part(canvas, map, grounds, part))
+
+
+func _draw_part(canvas: CanvasItem, map: WorldMap, grounds: Array[TerrainGround], part: Rect2i) -> void:
 	var fades: Dictionary[Texture2D, Array] = {}
-	for y: int in map.height:
-		for x: int in map.width:
+	for y: int in range(part.position.y, part.end.y):
+		for x: int in range(part.position.x, part.end.x):
 			var here: TerrainGround = grounds[y * map.width + x]
 			if here.art == null:
 				continue
@@ -62,7 +69,7 @@ func _draw() -> void:
 				_fade_in(fades, next, Vector2i(x, y), step)
 	for art: Texture2D in fades:
 		for fade: Fade in fades[art]:
-			draw_texture_rect_region(art, fade.rect, fade.region, fade.side)
+			canvas.draw_texture_rect_region(art, fade.rect, fade.region, fade.side)
 
 
 ## [param from]'s ground over tile [param cell], fading out away from its side (or corner) [param step]: added

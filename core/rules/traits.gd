@@ -14,8 +14,8 @@ const FOREVER: int = 0
 ## army's, less the wounds what it wears treats ([member ItemDef.treats]). The def itself when nothing is added.
 static func fighting_def(content: ContentDB, army: ArmyState, unit: UnitState) -> UnitDef:
 	var base: UnitDef = content.get_unit(unit.def_id)
-	if base == null:
-		return null
+	if base == null or (unit.xp <= 0 and unit.traits.is_empty() and (army == null or (army.items.is_empty() and army.traits.is_empty()))):
+		return base
 	var bonus: Dictionary[String, int] = {}
 	var added: Array[TraitDef] = []
 	var treated: PackedStringArray = PackedStringArray()
@@ -70,6 +70,8 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 	var events: Array[GameEvent] = []
 	for army_id: int in state.army_ids_sorted():
 		var army: ArmyState = state.armies[army_id]
+		if not _timed(army):
+			continue
 		var before: Dictionary[int, int] = max_hp_of(content, army)
 		var ended: bool = false
 		for trait_id: String in _count_down(army.traits):
@@ -84,6 +86,18 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 			fit_hp(content, army, before)
 			_come_down(content, state, army, events)
 	return events
+
+
+## Whether [param army] or one of its units holds a trait for a time (that counts down).
+static func _timed(army: ArmyState) -> bool:
+	for months: int in army.traits.values():
+		if months != FOREVER:
+			return true
+	for unit: UnitState in army.units:
+		for months: int in unit.traits.values():
+			if months != FOREVER:
+				return true
+	return false
 
 
 ## Puts [param army] on the nearest open ground when it stands where it can no longer go.

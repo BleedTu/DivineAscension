@@ -129,7 +129,8 @@ func _ready() -> void:
 
 	var options: Dictionary[String, String] = _user_options()
 	var game_seed: int = options["seed"].to_int() if options.has("seed") else randi()
-	Game.start_new_game(Game.default_setup(game_seed, options["faction"] if options.has("faction") else ""))
+	Game.start_new_game(Game.default_setup(game_seed, options["faction"] if options.has("faction") else "",
+		options["map-size"].to_int() if options.has("map-size") else -1))
 	if options.has("autoplay"):
 		autoplay(options["autoplay"].to_int())
 	if options.has("demo-battle"):

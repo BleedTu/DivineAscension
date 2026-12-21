@@ -29,6 +29,9 @@ class SiteRule:
 	## around the Capitolum); anywhere when none was placed.
 	var near: String = ""
 	var within: int = 0
+	## How [member count] grows on a bigger map ([method WorldDef.scaled]): [constant AREA], [constant SIDE] or
+	## [constant FIXED].
+	var scale: String = AREA
 
 ## The clouds generator's settings: its three terrains, and how many islands and drifting clouds, how big.
 class Clouds:
@@ -74,10 +77,27 @@ const NOISE: String = "noise"
 const REGIONS: String = "regions"
 const CLOUDS: String = "clouds"
 
+## How a count written for a world's base size grows with the map ([method scaled]): with its area (twice as
+## wide and tall, four times as many), with its side (twice as many) or not at all.
+const AREA: String = "area"
+const SIDE: String = "side"
+const FIXED: String = "fixed"
+## A subworld's [member layer]: above its parent (the sky, seen from below) or beneath it (caves, the deep).
+const ABOVE: String = "above"
+const BENEATH: String = "beneath"
+
 var id: String = ""
 var name: String = ""
+## The base size: the world's size in a game without a map size (tests and tools), and the size its counts
+## (sites, islands, clouds) are written for. A game with a map size makes it [member size_share] times as wide and
+## tall, square ([method ContentDB.world_size]). A subworld has its parent's size.
 var width: int = 40
 var height: int = 28
+var size_share: float = 1.0
+## The world this one is a subworld of ("" for a world of its own): made with it in every game, always its size,
+## tile over tile, and reached from it directly (stacked gates). Its [member layer] says where it lies.
+var subworld_of: String = ""
+var layer: String = ""
 ## Which generator makes the map: [constant NOISE] or [constant REGIONS].
 var generator_type: String = NOISE
 ## The composition for the regions generator; null for noise worlds.
@@ -123,6 +143,12 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 	def.name = DictRead.get_string(data, "name", def.id)
 	def.width = DictRead.get_int(data, "width", 40)
 	def.height = DictRead.get_int(data, "height", 28)
+	def.size_share = clampf(DictRead.get_float(data, "size", 1.0), 0.1, 4.0)
+	var sub: Dictionary = DictRead.get_dict(data, "subworld")
+	def.subworld_of = DictRead.get_string(sub, "of")
+	def.layer = DictRead.get_string(sub, "layer")
+	if not def.subworld_of.is_empty() and not [ABOVE, BENEATH].has(def.layer):
+		errors.append("world '%s': a subworld's layer is '%s' or '%s'" % [def.id, ABOVE, BENEATH])
 	var generator: Dictionary = DictRead.get_dict(data, "generator")
 	def.generator_type = DictRead.get_string(generator, "type", NOISE)
 	if def.generator_type == REGIONS:
@@ -153,6 +179,9 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 			rule.ring = PackedStringArray([DictRead.get_string(entry, "ring")])
 		rule.near = DictRead.get_string(entry, "near")
 		rule.within = maxi(DictRead.get_int(entry, "within"), 0)
+		rule.scale = DictRead.get_string(entry, "scale", AREA)
+		if not [AREA, SIDE, FIXED].has(rule.scale):
+			errors.append("world '%s': site '%s' scales by '%s' (area, side or fixed)" % [def.id, rule.site, rule.scale])
 		if not rule.regions.is_empty() and def.layout == null:
 			errors.append("world '%s': site '%s' names regions, but the world has no regions generator" % [def.id, rule.site])
 		elif def.layout != null:
@@ -167,7 +196,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 	def.heal_percent = clampi(DictRead.get_int(rules, "heal_percent", -1), -1, 100)
 	def.lair_speed = maxi(DictRead.get_int(rules, "lair_speed", 1), 0)
 	def.look = WorldLook.from_dict(DictRead.get_dict(data, "look"))
-	def.below = DictRead.get_string(data, "below")
+	# A subworld above its parent shows it far below.
+	def.below = def.subworld_of if def.layer == ABOVE else ""
 	if def.id.is_empty():
 		errors.append("world entry without an id")
 	if def.width < 8 or def.height < 8:
@@ -182,6 +212,14 @@ func scale_income(resource_id: String, amount: int) -> int:
 	if not income_percent.has(resource_id):
 		return amount
 	return floori(amount * income_percent[resource_id] / 100.0)
+
+
+## [param count] on a map [param ratio] times the base size's area, grown as [param how] says; at least 1 when
+## [param count] is.
+static func scaled(count: int, how: String, ratio: float) -> int:
+	if count <= 0 or how == FIXED:
+		return count
+	return maxi(roundi(count * (ratio if how == AREA else sqrt(ratio))), 1)
 
 
 ## Every site id this world places, for reference checks.

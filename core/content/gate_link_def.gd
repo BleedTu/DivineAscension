@@ -7,8 +7,9 @@ extends RefCounted
 var site: String = ""
 ## The two world ids the gates join.
 var worlds: PackedStringArray = PackedStringArray()
-## Gate pairs to make.
+## Gate pairs to make at the base size; grown on bigger maps as [member scale] says ([method WorldDef.scaled]).
 var count: int = 1
+var scale: String = WorldDef.SIDE
 ## Minimum tiles between two gate ends on the same world.
 var spacing: int = 8
 ## Minimum tiles between a gate end and any player's start.
@@ -27,6 +28,9 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> GateLinkDe
 	def.site = DictRead.get_string(data, "site")
 	def.worlds = DictRead.get_string_array(data, "worlds")
 	def.count = maxi(DictRead.get_int(data, "count", 1), 0)
+	def.scale = DictRead.get_string(data, "scale", WorldDef.SIDE)
+	if not [WorldDef.AREA, WorldDef.SIDE, WorldDef.FIXED].has(def.scale):
+		errors.append("gate '%s' scales by '%s' (area, side or fixed)" % [def.site, def.scale])
 	def.spacing = maxi(DictRead.get_int(data, "spacing", 8), 0)
 	def.min_start_distance = maxi(DictRead.get_int(data, "min_start_distance", 6), 0)
 	def.stacked = DictRead.get_bool(data, "stacked")

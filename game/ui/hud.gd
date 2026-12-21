@@ -317,6 +317,11 @@ func _refresh() -> void:
 	var wild: int = ConquestRules.wild_left(Game.content, state, map_view.world_index)
 	var shown: Array[int] = MapView.shown_worlds()
 	var place: String = Lang.t("World %d of %d: %s") % [shown.find(map_view.world_index) + 1, shown.size(), MapView.world_name(map_view.world_index)]
+	var world_def: WorldDef = Game.content.get_world(state.worlds[map_view.world_index].def_id)
+	var parent: int = state.world_index_of(world_def.subworld_of) if world_def != null and not world_def.subworld_of.is_empty() else -1
+	if parent >= 0:
+		var where: String = Lang.t("above %s") if world_def.layer == WorldDef.ABOVE else Lang.t("beneath %s")
+		place += " (%s)" % (where % MapView.world_name(parent))
 	_world_label.text = Lang.t("%s   |   wilds left %d") % [place, wild] if wild > 0 else Lang.t("%s   |   tamed") % place
 	_status.text = Lang.t("  %s, Year %d  |  %s  |  %s  |  Sites %d") % [
 		month.name, Game.content.year_for_turn(state.turn), player.name, "  ".join(stock), state.sites_of(player.id).size()]

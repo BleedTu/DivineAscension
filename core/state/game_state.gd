@@ -94,17 +94,13 @@ func get_army(army_id: int) -> ArmyState:
 
 
 func army_ids_sorted() -> Array[int]:
-	var ids: Array[int] = []
-	ids.assign(armies.keys())
-	ids.sort()
-	return ids
+	_index_armies()
+	return _army_ids.duplicate()
 
 
 func site_ids_sorted() -> Array[int]:
-	var ids: Array[int] = []
-	ids.assign(sites.keys())
-	ids.sort()
-	return ids
+	_index_sites()
+	return _site_ids.duplicate()
 
 
 func get_site(site_id: int) -> SiteState:
@@ -115,19 +111,17 @@ func get_site(site_id: int) -> SiteState:
 
 ## The site on a tile, or null.
 func site_at(pos: WorldPos) -> SiteState:
-	for site_id: int in site_ids_sorted():
-		var site: SiteState = sites[site_id]
-		if site.pos.equals(pos):
-			return site
-	return null
+	_index_sites()
+	var node: Vector3i = Vector3i(pos.cell.x, pos.cell.y, pos.world)
+	return sites[_site_at[node]] if _site_at.has(node) else null
 
 
+## [param player_id]'s sites, in id order.
 func sites_of(player_id: int) -> Array[SiteState]:
+	_index_sites()
 	var found: Array[SiteState] = []
-	for site_id: int in site_ids_sorted():
-		var site: SiteState = sites[site_id]
-		if site.owner == player_id:
-			found.append(site)
+	if _sites_by_owner.has(player_id):
+		found.assign(_sites_by_owner[player_id])
 	return found
 
 
@@ -137,12 +131,58 @@ func remove_army(army_id: int) -> void:
 
 ## Armies on one tile, in id order.
 func armies_at(pos: WorldPos) -> Array[ArmyState]:
+	_index_armies()
 	var found: Array[ArmyState] = []
-	for army_id: int in army_ids_sorted():
-		var army: ArmyState = armies[army_id]
-		if army.pos.equals(pos):
-			found.append(army)
+	var node: Vector3i = Vector3i(pos.cell.x, pos.cell.y, pos.world)
+	if _armies_at.has(node):
+		found.assign(_armies_at[node])
 	return found
+
+
+# Indexes for the lookups above, which big maps make often: rebuilt whenever a site or army was added, removed,
+# moved or (sites) changed hands since, anywhere ([member SiteState.changes], [member ArmyState.moves]).
+var _site_key: Vector2i = Vector2i(-1, -1)
+var _site_ids: Array[int] = []
+var _site_at: Dictionary[Vector3i, int] = {}
+var _sites_by_owner: Dictionary[int, Array] = {}
+var _army_key: Vector2i = Vector2i(-1, -1)
+var _army_ids: Array[int] = []
+var _armies_at: Dictionary[Vector3i, Array] = {}
+
+
+func _index_sites() -> void:
+	var key: Vector2i = Vector2i(SiteState.changes, sites.size())
+	if key == _site_key:
+		return
+	_site_key = key
+	_site_ids.assign(sites.keys())
+	_site_ids.sort()
+	_site_at.clear()
+	_sites_by_owner.clear()
+	for site_id: int in _site_ids:
+		var site: SiteState = sites[site_id]
+		var node: Vector3i = Vector3i(site.pos.cell.x, site.pos.cell.y, site.pos.world)
+		if not _site_at.has(node):
+			_site_at[node] = site_id
+		if not _sites_by_owner.has(site.owner):
+			_sites_by_owner[site.owner] = []
+		_sites_by_owner[site.owner].append(site)
+
+
+func _index_armies() -> void:
+	var key: Vector2i = Vector2i(ArmyState.moves, armies.size())
+	if key == _army_key:
+		return
+	_army_key = key
+	_army_ids.assign(armies.keys())
+	_army_ids.sort()
+	_armies_at.clear()
+	for army_id: int in _army_ids:
+		var army: ArmyState = armies[army_id]
+		var node: Vector3i = Vector3i(army.pos.cell.x, army.pos.cell.y, army.pos.world)
+		if not _armies_at.has(node):
+			_armies_at[node] = []
+		_armies_at[node].append(army)
 
 
 ## [param player_id]'s armies led by a commander, in id order; with [param with_leaderless] also their

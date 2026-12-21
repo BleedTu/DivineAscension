@@ -45,11 +45,13 @@ func reload_content() -> PackedStringArray:
 	return PackedStringArray()
 
 
-## A two-player setup: you against the AI, starting on the first world in data/worlds.json. You play
-## [param faction_id] (the first faction when "") and the rival plays the next one.
-func default_setup(game_seed: int, faction_id: String = "") -> GameSetup:
+## A two-player setup: you against the AI, starting on the first world in data/worlds.json, on a map of
+## [param map_size] (-1: the default size, data/rules.json map). You play [param faction_id] (the first faction
+## when "") and the rival plays the next one.
+func default_setup(game_seed: int, faction_id: String = "", map_size: int = -1) -> GameSetup:
 	var mine: int = maxi(content.faction_order.find(faction_id), 0)
 	var setup: GameSetup = GameSetup.create(game_seed, content.world_order[0])
+	setup.map_size = content.default_map_size if map_size < 0 else map_size
 	setup.add_seat(Lang.t("You"), content.faction_order[mine], false)
 	setup.add_seat(Lang.t("Rival"), content.faction_order[(mine + 1) % content.faction_order.size()], true)
 	return setup

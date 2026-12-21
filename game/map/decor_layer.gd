@@ -69,28 +69,39 @@ func set_wind(on: bool) -> void:
 	material = look
 
 
-## Draws the layer again (the map shown changed).
+## Draws the layer again for the world shown (the map shown changed), in pieces ([MapChunks]): each piece draws
+## the trees standing on its tiles, back rows first.
 func redraw() -> void:
-	queue_redraw()
-
-
-func _draw() -> void:
+	MapChunks.clear(self)
 	if map_view == null or Game.core == null:
 		return
 	var state: GameState = Game.core.state
 	var world: int = map_view.world_index
 	if world < 0 or world >= state.worlds.size():
 		return
-	var items: Array[Item] = _items(world, state.worlds[world])
+	var map: WorldMap = state.worlds[world]
+	var items: Array[Item] = _items(world, map)
 	items.sort_custom(func(a: Item, b: Item) -> bool:
 		var a_y: float = a.stands.y + a.ahead
 		var b_y: float = b.stands.y + b.ahead
 		return a_y < b_y or (a_y == b_y and a.stands.x < b.stands.x))
+	var tiles: Vector2i = Vector2i(map.width, map.height)
+	var pieces: Dictionary[Vector2i, Array] = {}
 	for item: Item in items:
-		# The shader reads the colour's red as "sway and warm light", its green as brightness and its blue and
-		# alpha as the atlas grid: the colour does not tint the picture.
-		draw_texture_rect_region(item.art, item.rect, item.region,
-			Color(0.0 if item.still else 1.0, item.light, item.grid.x / 8.0, item.grid.y / 8.0))
+		var cell: Vector2i = Vector2i((item.stands / MapView.TILE).floor()).clamp(Vector2i.ZERO, tiles - Vector2i.ONE)
+		var piece: Vector2i = Vector2i(floori(cell.x / float(MapChunks.SIZE)), floori(cell.y / float(MapChunks.SIZE)))
+		if not pieces.has(piece):
+			pieces[piece] = []
+		pieces[piece].append(item)
+	MapChunks.fill(self, tiles, func(canvas: CanvasItem, part: Rect2i) -> void:
+		var piece: Vector2i = Vector2i(floori(part.position.x / float(MapChunks.SIZE)), floori(part.position.y / float(MapChunks.SIZE)))
+		if not pieces.has(piece):
+			return
+		for item: Item in pieces[piece]:
+			# The shader reads the colour's red as "sway and warm light", its green as brightness and its blue and
+			# alpha as the atlas grid: the colour does not tint the picture.
+			canvas.draw_texture_rect_region(item.art, item.rect, item.region,
+				Color(0.0 if item.still else 1.0, item.light, item.grid.x / 8.0, item.grid.y / 8.0)))
 
 
 func _items(world: int, map: WorldMap) -> Array[Item]:

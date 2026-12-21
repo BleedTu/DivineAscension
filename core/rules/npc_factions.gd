@@ -226,19 +226,18 @@ static func _goal(state: GameState, player: PlayerState, army: ArmyState) -> Sit
 ## month's march of it: its movement points in tiles, each step costing at least one, plus the tile it attacks.
 static func _quiet(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, army: ArmyState) -> bool:
 	var radius: int = army.ap + 1
-	for other: ArmyState in state.armies.values():
-		if other.owner == player.id or other.pos.world != army.pos.world or _gap(other.pos, army.pos) > radius:
-			continue
-		var held: SiteState = state.site_at(other.pos)
-		if held != null and not _lost(content, state, player, faction, held):
-			continue
-		if other.owner < 0 or Relations.LEVELS.find(Relations.level(content, state, player.id, other.owner)) \
-				<= Relations.LEVELS.find(Relations.HOSTILE):
-			return false
-	for site: SiteState in state.sites.values():
-		if site.pos.world == army.pos.world and site.owner != player.id and _gap(site.pos, army.pos) <= radius \
-				and _lost(content, state, player, faction, site):
-			return false
+	for dy: int in range(-radius, radius + 1):
+		for dx: int in range(-radius, radius + 1):
+			var at: WorldPos = WorldPos.at(army.pos.world, army.pos.cell + Vector2i(dx, dy))
+			var held: SiteState = state.site_at(at)
+			if held != null and held.owner != player.id and _lost(content, state, player, faction, held):
+				return false
+			if held != null and not _lost(content, state, player, faction, held):
+				continue
+			for other: ArmyState in state.armies_at(at):
+				if other.owner != player.id and (other.owner < 0 or Relations.LEVELS.find(Relations.level(content, state,
+						player.id, other.owner)) <= Relations.LEVELS.find(Relations.HOSTILE)):
+					return false
 	return true
 
 

@@ -94,6 +94,11 @@ var selected_site: int = -1
 var _hover: Vector2i = Vector2i(-1, -1)
 ## The site on each tile of the world shown, filled while the map draws (army cards show the site behind them).
 var _site_cells: Dictionary[Vector2i, SiteState] = {}
+## The tiles the sites and army cards were last drawn for: the view and [constant VIEW_MARGIN] around it. Big maps
+## hold thousands of sites and armies; only those near the view are drawn, again when the view leaves this.
+var _drawn: Rect2i = Rect2i()
+## Tiles drawn past the edge of the view each way.
+const VIEW_MARGIN: int = 8
 ## The lead army's reach, and every selected army's.
 var _reach: Pathfinder.Reach
 var _reaches: Array[Pathfinder.Reach] = []
@@ -166,7 +171,6 @@ func _make_terrain_layers() -> void:
 	_ground = Node2D.new()
 	_ground.show_behind_parent = true
 	add_child(_ground)
-	_ground.draw.connect(_draw_ground)
 	_water = WaterLayer.new()
 	_water.map_view = self
 	_water.show_behind_parent = true
@@ -178,7 +182,6 @@ func _make_terrain_layers() -> void:
 	_grid = Node2D.new()
 	_grid.show_behind_parent = true
 	add_child(_grid)
-	_grid.draw.connect(_draw_grid)
 	_decor = DecorLayer.new()
 	_decor.map_view = self
 	_decor.show_behind_parent = true
@@ -188,6 +191,8 @@ func _make_terrain_layers() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if Game.core != null and not backdrop and not _drawn.encloses(_view_tiles()):
+		_redraw()
 	_flash_left = maxf(_flash_left - delta, 0.0)
 	if selected_army != -1 or _flash_left > 0.0:
 		_overlay.queue_redraw()
@@ -442,7 +447,7 @@ func _on_events(events: Array[GameEvent]) -> void:
 	_start_slides(events)
 	for event: GameEvent in events:
 		if event.type == GameEvent.CLOUDS_DRIFTED and DictRead.get_int(event.data, "world", -1) == world_index:
-			_ground.queue_redraw()
+			_refresh_ground()
 			_clouds.refresh(true)
 	_redraw()
 	var state: GameState = Game.core.state
@@ -625,7 +630,18 @@ func _draw() -> void:
 	_draw_path()
 
 
-## Every site on the world shown, under the paths and army cards.
+## The tiles on screen (a little more where the view is not a whole number of tiles).
+func _view_tiles() -> Rect2i:
+	var inverse: Transform2D = get_global_transform_with_canvas().affine_inverse()
+	var screen: Rect2 = get_viewport_rect()
+	var corner_a: Vector2 = inverse * screen.position
+	var corner_b: Vector2 = inverse * screen.end
+	var top_left: Vector2i = Vector2i((corner_a.min(corner_b) / TILE).floor())
+	var bottom_right: Vector2i = Vector2i((corner_a.max(corner_b) / TILE).ceil())
+	return Rect2i(top_left, bottom_right - top_left)
+
+
+## Every site on the world shown near the view, under the paths and army cards.
 func _draw_sites() -> void:
 	if Game.core == null:
 		return
@@ -635,7 +651,8 @@ func _draw_sites() -> void:
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
 		if site.pos.world == world_index:
-			_draw_site(site)
+			if _drawn.has_point(site.pos.cell):
+				_draw_site(site)
 			if not _site_cells.has(site.pos.cell):
 				_site_cells[site.pos.cell] = site
 
@@ -661,7 +678,7 @@ func _draw_armies() -> void:
 			sliding.append(army)
 			continue
 		var at: WorldPos = shown_pos(army)
-		if at.world == world_index:
+		if at.world == world_index and _drawn.has_point(at.cell):
 			if not by_tile.has(at.cell):
 				by_tile[at.cell] = []
 			by_tile[at.cell].append(army)
@@ -693,7 +710,7 @@ func _draw_armies() -> void:
 	# Ways to other worlds are marked over the cards, so the mark shows even with an army on it.
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
-		if site.link != null and site.pos.world == world_index:
+		if site.link != null and site.pos.world == world_index and _drawn.has_point(site.pos.cell):
 			_draw_portal_mark(site)
 	_draw_attacks()
 	for army: ArmyState in sliding:
@@ -736,6 +753,7 @@ func _draw_overlay() -> void:
 ## Redraws what changes as the game goes on: sites, armies, paths. Done on every selection, event and frame of an
 ## army's move; moving the mouse redraws only the path ([method queue_redraw]).
 func _redraw() -> void:
+	_drawn = _view_tiles().grow(VIEW_MARGIN)
 	queue_redraw()
 	_sites.queue_redraw()
 	_armies.queue_redraw()
@@ -744,10 +762,10 @@ func _redraw() -> void:
 ## Redraws the terrain and everything on it (ground, water, soft edges, grid, trees, landmark names): costly, and
 ## needed only when another world is shown or a game starts (the terrain never changes during a game).
 func _redraw_terrain() -> void:
-	_ground.queue_redraw()
-	_water.queue_redraw()
-	_blend.queue_redraw()
-	_grid.queue_redraw()
+	_refresh_ground()
+	_water.refresh()
+	_blend.refresh()
+	_refresh_grid()
 	_decor.redraw()
 	if backdrop:
 		return
@@ -768,17 +786,22 @@ func _show_below() -> void:
 		_below._redraw_terrain()
 
 
-func _draw_ground() -> void:
-	if Game.core != null and world_index < Game.core.state.worlds.size():
-		_draw_terrain(_ground, Game.core.state.worlds[world_index])
-
-
-func _draw_terrain(canvas: CanvasItem, map: WorldMap) -> void:
+## Draws the ground of the world shown again, in pieces ([MapChunks]).
+func _refresh_ground() -> void:
+	MapChunks.clear(_ground)
+	if Game.core == null or world_index >= Game.core.state.worlds.size():
+		return
+	var map: WorldMap = Game.core.state.worlds[world_index]
 	var grounds: Array[TerrainGround] = TerrainGround.of_map(Game.content, map, world_index)
+	MapChunks.fill(_ground, Vector2i(map.width, map.height), func(canvas: CanvasItem, part: Rect2i) -> void:
+		_draw_terrain(canvas, map, grounds, part))
+
+
+func _draw_terrain(canvas: CanvasItem, map: WorldMap, grounds: Array[TerrainGround], part: Rect2i) -> void:
 	# Tiles never overlap: each picture's tiles are drawn together, so they batch into few draw calls.
 	var by_art: Dictionary[Texture2D, Array] = {}
-	for y: int in map.height:
-		for x: int in map.width:
+	for y: int in range(part.position.y, part.end.y):
+		for x: int in range(part.position.x, part.end.x):
 			var cell: Vector2i = Vector2i(x, y)
 			var rect: Rect2 = Rect2(Vector2(cell * TILE), Vector2(TILE, TILE))
 			var ground: TerrainGround = grounds[y * map.width + x]
@@ -821,28 +844,40 @@ func _draw_landmark_names() -> void:
 
 
 ## The tile grid, over the ground and its soft edges, under the trees.
-func _draw_grid() -> void:
+## Draws the grid of the world shown again, in pieces ([MapChunks]).
+func _refresh_grid() -> void:
+	MapChunks.clear(_grid)
 	if Game.core == null or world_index >= Game.core.state.worlds.size():
 		return
 	var map: WorldMap = Game.core.state.worlds[world_index]
-	if _has_open_sky(map):
+	var sky: bool = _has_open_sky(map)
+	MapChunks.fill(_grid, Vector2i(map.width, map.height), func(canvas: CanvasItem, part: Rect2i) -> void:
+		_draw_grid(canvas, map, sky, part))
+
+
+func _draw_grid(canvas: CanvasItem, map: WorldMap, sky: bool, part: Rect2i) -> void:
+	if sky:
 		# Over open sky the grid would seem to lie on the world below: only the edges of tiles one can stand on.
-		for y: int in map.height:
-			for x: int in map.width:
+		for y: int in range(part.position.y, part.end.y):
+			for x: int in range(part.position.x, part.end.x):
 				if _open_sky(map, Vector2i(x, y)):
 					continue
 				var corner: Vector2 = Vector2(x, y) * TILE
-				_grid.draw_line(corner, corner + Vector2(TILE, 0), GRID_COLOR, 1.0)
-				_grid.draw_line(corner, corner + Vector2(0, TILE), GRID_COLOR, 1.0)
+				canvas.draw_line(corner, corner + Vector2(TILE, 0), GRID_COLOR, 1.0)
+				canvas.draw_line(corner, corner + Vector2(0, TILE), GRID_COLOR, 1.0)
 				if x == map.width - 1 or _open_sky(map, Vector2i(x + 1, y)):
-					_grid.draw_line(corner + Vector2(TILE, 0), corner + Vector2(TILE, TILE), GRID_COLOR, 1.0)
+					canvas.draw_line(corner + Vector2(TILE, 0), corner + Vector2(TILE, TILE), GRID_COLOR, 1.0)
 				if y == map.height - 1 or _open_sky(map, Vector2i(x, y + 1)):
-					_grid.draw_line(corner + Vector2(0, TILE), corner + Vector2(TILE, TILE), GRID_COLOR, 1.0)
+					canvas.draw_line(corner + Vector2(0, TILE), corner + Vector2(TILE, TILE), GRID_COLOR, 1.0)
 		return
-	for x: int in map.width + 1:
-		_grid.draw_line(Vector2(x * TILE, 0), Vector2(x * TILE, map.height * TILE), GRID_COLOR, 1.0)
-	for y: int in map.height + 1:
-		_grid.draw_line(Vector2(0, y * TILE), Vector2(map.width * TILE, y * TILE), GRID_COLOR, 1.0)
+	var top: float = part.position.y * TILE
+	var bottom: float = part.end.y * TILE
+	var left: float = part.position.x * TILE
+	var right: float = part.end.x * TILE
+	for x: int in range(part.position.x, part.end.x + 1):
+		canvas.draw_line(Vector2(x * TILE, top), Vector2(x * TILE, bottom), GRID_COLOR, 1.0)
+	for y: int in range(part.position.y, part.end.y + 1):
+		canvas.draw_line(Vector2(left, y * TILE), Vector2(right, y * TILE), GRID_COLOR, 1.0)
 
 
 ## Whether [param cell] is open sky: see-through and not walkable (the world below shows there).
