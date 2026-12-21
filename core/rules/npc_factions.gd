@@ -25,20 +25,38 @@ static func add_seats(content: ContentDB, state: GameState, world_ids: PackedStr
 			present = present or world_ids.has(world_id)
 		if not present:
 			continue
-		var seat: PlayerState = PlayerState.new()
-		seat.id = state.players.size()
-		seat.name = faction.name
-		seat.faction_id = faction.id
-		seat.is_ai = true
-		seat.npc = true
-		seat.resources.assign(faction.start_resources)
-		state.players.append(seat)
+		var count: int = 1
+		if not faction.seat_site.is_empty():
+			count = 0
+			for site: SiteState in state.sites.values():
+				count += 1 if site.def_id == faction.seat_site else 0
+		for index: int in count:
+			var seat: PlayerState = PlayerState.new()
+			seat.id = state.players.size()
+			seat.name = faction.name
+			if index < faction.seat_names.size():
+				seat.name = faction.seat_names[index]
+			elif not faction.seat_site.is_empty():
+				seat.name = "%s %d" % [faction.name, index + 1]
+			seat.faction_id = faction.id
+			seat.is_ai = true
+			seat.npc = true
+			seat.resources.assign(faction.start_resources)
+			state.players.append(seat)
 
 
 ## The seat of NPC faction [param faction_id], or null when it is not in this game.
 static func seat_of(state: GameState, faction_id: String) -> PlayerState:
 	for player: PlayerState in state.players:
 		if player.npc and player.faction_id == faction_id:
+			return player
+	return null
+
+
+## The first seat of NPC faction [param faction_id] that has no home site yet.
+static func _homeless_seat(state: GameState, faction_id: String) -> PlayerState:
+	for player: PlayerState in state.players:
+		if player.npc and player.faction_id == faction_id and player.home_site < 0:
 			return player
 	return null
 
@@ -52,9 +70,14 @@ static func take_posts(content: ContentDB, state: GameState) -> void:
 		if def == null or def.faction.is_empty():
 			continue
 		var seat: PlayerState = seat_of(state, def.faction)
+		var faction: FactionDef = content.get_faction(def.faction)
+		if faction != null and faction.seat_site == def.id:
+			seat = _homeless_seat(state, def.faction)
 		if seat == null:
 			continue
 		site.owner = seat.id
+		if faction != null and faction.seat_site == def.id:
+			seat.home_site = site.id
 		var army: ArmyState = _new_army(state, seat.id, site.pos)
 		for unit_id: String in def.post:
 			for _i: int in def.post[unit_id]:
@@ -158,27 +181,65 @@ static func raise(content: ContentDB, state: GameState, owner_id: int, pos: Worl
 static func _walk(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, army: ArmyState) -> Array[GameEvent]:
 	if army.attack_target != null or army.ap <= 0:
 		return []
+	var hunt: WorldPos = Imperium.hunted(content, state, player, army)
+	if hunt == null and state.sites.has(player.feud):
+		hunt = state.sites[player.feud].pos
+	# Working out where it can go is the costly part: a patrol with nothing to attack within a month's march and
+	# nowhere to go (an NPC senator's at its only villa) skips it.
+	var quiet: bool = hunt == null and _quiet(content, state, player, faction, army)
+	var goal: SiteState = null
+	if quiet:
+		goal = _goal(state, player, army)
+		if goal == null:
+			return []
 	var reach: Pathfinder.Reach = MovementRules.reach_of(content, state, army)
-	var prey: Vector3i = _prey(content, state, player, faction, army, reach)
-	if prey != NO_NODE:
-		return MoveCommand.create(player.id, army.id, Pathfinder.pos_of(prey)).apply(content, state)
 	var nodes: Array[Vector3i] = reach.costs.keys()
 	nodes.sort()
-	for node: Vector3i in nodes:
-		var lost: SiteState = state.site_at(Pathfinder.pos_of(node))
-		if reach.can_reach(node) and lost != null and _lost(content, state, player, faction, lost) \
-				and state.armies_at(lost.pos).is_empty():
-			return MoveCommand.create(player.id, army.id, lost.pos).apply(content, state)
-	var hunt: WorldPos = Imperium.hunted(content, state, player, army)
-	if hunt != null:
-		return _approach(content, state, player, army, reach, nodes, hunt)
+	if not quiet:
+		var prey: Vector3i = _prey(content, state, player, faction, army, reach)
+		if prey != NO_NODE:
+			return MoveCommand.create(player.id, army.id, Pathfinder.pos_of(prey)).apply(content, state)
+		for node: Vector3i in nodes:
+			var lost: SiteState = state.site_at(Pathfinder.pos_of(node))
+			if reach.can_reach(node) and lost != null and _lost(content, state, player, faction, lost) \
+					and state.armies_at(lost.pos).is_empty():
+				return MoveCommand.create(player.id, army.id, lost.pos).apply(content, state)
+		if hunt != null:
+			return _approach(content, state, player, army, reach, nodes, hunt)
+		goal = _goal(state, player, army)
+	if goal == null:
+		return []
+	return _approach(content, state, player, army, reach, nodes, goal.pos)
+
+
+## The site [param army] walks to: the one it was going to, or a new one once there or when it was lost.
+static func _goal(state: GameState, player: PlayerState, army: ArmyState) -> SiteState:
 	var goal: SiteState = state.sites[player.patrols[army.id]] if state.sites.has(player.patrols[army.id]) else null
 	if goal == null or goal.owner != player.id or goal.pos.equals(army.pos):
 		goal = _next_goal(state, player, army)
 		player.patrols[army.id] = goal.id if goal != null else -1
-	if goal == null:
-		return []
-	return _approach(content, state, player, army, reach, nodes, goal.pos)
+	return goal
+
+
+## Whether nothing [param army] could attack (an army of independents or of a player it is hostile to, off a site
+## or on one of its faction's sites someone took) is within a
+## month's march of it: its movement points in tiles, each step costing at least one, plus the tile it attacks.
+static func _quiet(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, army: ArmyState) -> bool:
+	var radius: int = army.ap + 1
+	for other: ArmyState in state.armies.values():
+		if other.owner == player.id or other.pos.world != army.pos.world or _gap(other.pos, army.pos) > radius:
+			continue
+		var held: SiteState = state.site_at(other.pos)
+		if held != null and not _lost(content, state, player, faction, held):
+			continue
+		if other.owner < 0 or Relations.LEVELS.find(Relations.level(content, state, player.id, other.owner)) \
+				<= Relations.LEVELS.find(Relations.HOSTILE):
+			return false
+	for site: SiteState in state.sites.values():
+		if site.pos.world == army.pos.world and site.owner != player.id and _gap(site.pos, army.pos) <= radius \
+				and _lost(content, state, player, faction, site):
+			return false
+	return true
 
 
 ## Moves [param army] as near to [param goal] as it gets this month, past nobody else's sites or armies.
@@ -226,7 +287,8 @@ static func _prey(content: ContentDB, state: GameState, player: PlayerState, fac
 		var pos: WorldPos = Pathfinder.pos_of(node)
 		var site: SiteState = state.site_at(pos)
 		if site != null and not _lost(content, state, player, faction, site) \
-				and not (site.owner >= 0 and state.players[site.owner].rebel and Imperium.lord_seat(content, state, state.players[site.owner]) == player):
+				and not (site.owner >= 0 and state.players[site.owner].rebel and Imperium.lord_seat(content, state, state.players[site.owner]) == player) \
+				and site.id != player.feud:
 			continue
 		var foes: Array[ArmyState] = state.armies_at(pos)
 		var willing: bool = site != null

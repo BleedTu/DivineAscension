@@ -492,6 +492,24 @@ func _on_events(events: Array[GameEvent]) -> void:
 					else Lang.t("%s is declared a rebel of the Empire.") % _owner_name(player_id)
 				_say(rebel_told)
 				_chronicle.add(rebel_told)
+			GameEvent.SENATOR_SUBMITTED:
+				var submitted: String = Lang.t("%s took the villa of %s, who submits and joins its coalition.") % [
+					_owner_name(DictRead.get_int(event.data, "to")), _owner_name(player_id)]
+				if player_id == human:
+					submitted = Lang.t("%s took your villa: you submit and join its coalition, and pay it tribute.") % _owner_name(DictRead.get_int(event.data, "to"))
+				_say(submitted)
+				_chronicle.add(submitted)
+			GameEvent.FEUD_STARTED:
+				if DictRead.get_int(event.data, "against") == human:
+					var feud: String = Lang.t("%s starts a feud with you: its army marches on your villa.") % _owner_name(player_id)
+					_say(feud)
+					_chronicle.add(feud)
+			GameEvent.SENATE_SOON, GameEvent.SENATE_MET:
+				var serving: PlayerState = Imperium.overlord(Game.content, Game.core.state, Game.core.state.players[human])
+				if serving != null and serving.id == DictRead.get_int(event.data, "by"):
+					var senate_told: String = senate_text(event, human)
+					_say(senate_told)
+					_chronicle.add(senate_told)
 			GameEvent.DECREE_ISSUED, GameEvent.DECREE_ENDED:
 				var me_now: PlayerState = Game.core.state.players[human]
 				var lord_now: PlayerState = Imperium.overlord(Game.content, Game.core.state, me_now)
@@ -689,6 +707,27 @@ func _list_mercenaries(player: PlayerState, site: SiteState) -> void:
 
 func toggle_relations() -> void:
 	_relations.toggle()
+
+
+## The message for the Senate meeting soon or having met ([Senate]).
+func senate_text(event: GameEvent, human: int) -> String:
+	var lord: PlayerState = Game.core.state.players[DictRead.get_int(event.data, "by")]
+	var def: SenateDef = Game.content.get_faction(lord.faction_id).senate
+	var proposal: SenateDef.Proposal = def.proposal(DictRead.get_string(event.data, "proposal"))
+	var what: String = proposal.name if proposal != null else ""
+	if event.type == GameEvent.SENATE_SOON:
+		return Lang.t("The Senate meets in month %d to vote on %s: bring your senator to the Capitolum.") % [
+			DictRead.get_int(event.data, "at"), what]
+	var came: bool = DictRead.get_array(event.data, "attended").has(human)
+	var told: String = Lang.t("The Senate met, and you were there.") if came else Lang.t("The Senate met without you: you lose favor.")
+	match DictRead.get_string(event.data, "outcome"):
+		"passed":
+			told += " " + Lang.t("%s passed, %d to %d.") % [what, DictRead.get_int(event.data, "for"), DictRead.get_int(event.data, "against")]
+		"vetoed":
+			told += " " + Lang.t("%s passed, but the Kaiser vetoed it.") % what
+		_:
+			told += " " + Lang.t("%s was rejected, %d to %d.") % [what, DictRead.get_int(event.data, "for"), DictRead.get_int(event.data, "against")]
+	return told
 
 
 ## The message for a decree issued or ended ([Decrees]).

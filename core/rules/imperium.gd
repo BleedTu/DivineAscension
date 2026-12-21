@@ -25,7 +25,8 @@ const GIVE_ARMY: String = "give_army"
 const ASK_ARMY: String = "ask_army"
 const BUY_ARMY: String = "buy_army"
 const PAY: String = "pay_compensation"
-const SERVICES: PackedStringArray = [GIVE_GOLD, GIVE_ARMY, ASK_ARMY, BUY_ARMY, PAY]
+const VOTE: String = "vote"
+const SERVICES: PackedStringArray = [GIVE_GOLD, GIVE_ARMY, ASK_ARMY, BUY_ARMY, PAY, VOTE]
 
 
 ## What [param player]'s faction owes its overlord, or null when it serves nobody.
@@ -96,9 +97,11 @@ static func tax_percent(content: ContentDB, state: GameState, player: PlayerStat
 	if not is_subject(content, state, player):
 		return 0
 	var def: SubjectDef = subject_def(content, player)
+	var lord: PlayerState = overlord(content, state, player)
+	var relief: int = lord.relief if state.turn < lord.relief_until else 0
 	if player.noble:
-		return def.noble_tax
-	return def.ranks[rank_of(content, state, player) - 1].tax
+		return maxi(def.noble_tax - relief, 0)
+	return maxi(def.ranks[rank_of(content, state, player) - 1].tax - relief, 0)
 
 
 ## How many more troops [param player] may have in all its armies; -1 for no limit (only a noble has one).
@@ -160,6 +163,8 @@ static func gain_favor(content: ContentDB, state: GameState, player: PlayerState
 	if not player.noble and player.favor < subject_def(content, player).lose_title_below:
 		player.noble = true
 		events.append(GameEvent.make(GameEvent.TITLE_LOST, {"player": player.id}))
+	if why == "decree":
+		events.append_array(Coalitions.share_favor(content, state, player, amount))
 	return events
 
 
@@ -327,7 +332,16 @@ static func site_value(content: ContentDB, subject: SubjectDef, site: SiteState)
 	return total * subject.site_months
 
 
-## Whether harm to [param victim_id] goes into [param player]'s ledger: the victim is its overlord or serves it too.
+## Whether harm to [param victim_id] goes into [param player]'s ledger: the victim is its overlord or serves it
+## too, and did not start a feud with [param player] within the ledger's months (striking back is not counted).
+static func counts_against(content: ContentDB, state: GameState, player: PlayerState, victim_id: int) -> bool:
+	if not is_fellow(content, state, player, victim_id):
+		return false
+	var victim: PlayerState = state.players[victim_id]
+	return victim.feud_against != player.id or state.turn - victim.feud_began >= subject_def(content, player).ledger_months
+
+
+## Whether [param victim_id] is [param player]'s overlord or serves it too.
 static func is_fellow(content: ContentDB, state: GameState, player: PlayerState, victim_id: int) -> bool:
 	var lord: PlayerState = overlord(content, state, player)
 	if lord == null or victim_id < 0 or victim_id == player.id:
@@ -348,7 +362,7 @@ static func record_damage(content: ContentDB, state: GameState, events: Array[Ga
 				continue
 			var attacker: int = roundi(DictRead.to_float(owners[Battle.ATTACKER]))
 			var defender: int = roundi(DictRead.to_float(owners[Battle.DEFENDER]))
-			if attacker < 0 or not is_fellow(content, state, state.players[attacker], defender):
+			if attacker < 0 or not counts_against(content, state, state.players[attacker], defender):
 				continue
 			var dead: Dictionary[int, bool] = {}
 			for unit_id: Variant in DictRead.get_array(event.data, "dead"):
@@ -361,7 +375,7 @@ static func record_damage(content: ContentDB, state: GameState, events: Array[Ga
 		elif event.type == GameEvent.SITE_CAPTURED:
 			var taker: int = DictRead.get_int(event.data, "player", -1)
 			var site: SiteState = state.sites[DictRead.get_int(event.data, "site")] if state.sites.has(DictRead.get_int(event.data, "site")) else null
-			if taker >= 0 and site != null and is_fellow(content, state, state.players[taker], DictRead.get_int(event.data, "from", -1)):
+			if taker >= 0 and site != null and counts_against(content, state, state.players[taker], DictRead.get_int(event.data, "from", -1)):
 				_owe(state, state.players[taker], site_value(content, subject_def(content, state.players[taker]), site))
 
 

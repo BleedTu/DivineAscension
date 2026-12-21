@@ -25,6 +25,10 @@ class SiteRule:
 	## The sites placed on the 8 tiles around it, so they make one 3 x 3 block (the Capitolum's districts around
 	## its palace): one site for all 8, or a list taken in turn, row by row from the top left; empty for none.
 	var ring: PackedStringArray = PackedStringArray()
+	## Placed within [member within] tiles of a site of kind [member near] placed before it (NPC senators' villas
+	## around the Capitolum); anywhere when none was placed.
+	var near: String = ""
+	var within: int = 0
 
 ## The clouds generator's settings: its three terrains, and how many islands and drifting clouds, how big.
 class Clouds:
@@ -147,6 +151,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 			rule.ring = DictRead.get_string_array(entry, "ring")
 		elif not DictRead.get_string(entry, "ring").is_empty():
 			rule.ring = PackedStringArray([DictRead.get_string(entry, "ring")])
+		rule.near = DictRead.get_string(entry, "near")
+		rule.within = maxi(DictRead.get_int(entry, "within"), 0)
 		if not rule.regions.is_empty() and def.layout == null:
 			errors.append("world '%s': site '%s' names regions, but the world has no regions generator" % [def.id, rule.site])
 		elif def.layout != null:

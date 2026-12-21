@@ -25,6 +25,19 @@ var npc: bool = false
 var subject: SubjectDef = null
 ## How its ruler issues decrees to its subjects ([Decrees]); null for none.
 var decrees: DecreesDef = null
+## The coalitions of its subjects and its Senate ([Coalitions], [Senate]); null for none.
+var coalitions: CoalitionsDef = null
+var senate: SenateDef = null
+## An NPC faction with a seat for every site of kind [member seat_site] (the NPC senators, one per villa),
+## named from [member seat_names] in turn; empty for one seat.
+var seat_site: String = ""
+var seat_names: PackedStringArray = PackedStringArray()
+## NPC subjects only: how they start feuds with fellow subjects ([NpcSenators]): the percent chance a month, how
+## far the target's home may be, how much stronger their patrol must be, and months before they give up.
+var feud_chance: int = 0
+var feud_within: int = 12
+var feud_odds: float = 1.5
+var feud_months: int = 12
 ## The site its players start on instead of the world's (the Senator's villa); "" for the world's.
 var start_site: String = ""
 var worlds: PackedStringArray = PackedStringArray()
@@ -63,6 +76,18 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 		def.subject = SubjectDef.from_dict(DictRead.get_dict(data, "subject"), def.id, errors)
 	if data.has("decrees"):
 		def.decrees = DecreesDef.from_dict(DictRead.get_dict(data, "decrees"), def.id, errors)
+	if data.has("coalitions"):
+		def.coalitions = CoalitionsDef.from_dict(DictRead.get_dict(data, "coalitions"), def.id, errors)
+	if data.has("senate"):
+		def.senate = SenateDef.from_dict(DictRead.get_dict(data, "senate"), def.id, errors)
+	var seats: Dictionary = DictRead.get_dict(data, "seats")
+	def.seat_site = DictRead.get_string(seats, "site")
+	def.seat_names = DictRead.get_string_array(seats, "names")
+	var feuds: Dictionary = DictRead.get_dict(data, "feuds")
+	def.feud_chance = clampi(DictRead.get_int(feuds, "chance"), 0, 100)
+	def.feud_within = maxi(DictRead.get_int(feuds, "within", def.feud_within), 1)
+	def.feud_odds = maxf(DictRead.get_float(feuds, "odds", def.feud_odds), 0.0)
+	def.feud_months = maxi(DictRead.get_int(feuds, "months", def.feud_months), 1)
 	def.worlds = DictRead.get_string_array(data, "worlds")
 	var priced: Dictionary = DictRead.get_dict(data, "prices")
 	for key: Variant in priced.keys():

@@ -40,6 +40,25 @@ var rebel: bool = false
 ## An NPC overlord's open decrees ([Decrees]) and the month its ruler issues the next.
 var decrees: Array[DecreeState] = []
 var next_decree: int = 0
+## The site it started on or was given (a senator's villa); -1 for none.
+var home_site: int = -1
+## A subject's Senate record ([Senate]): meetings missed in a row, and its vote on the coming proposal ("for",
+## "against", or "" for none yet).
+var missed_senate: int = 0
+var vote: String = ""
+## An NPC overlord's Senate: the month it meets next and the proposal it will vote on; tax relief in force
+## ([member relief] points off every subject's tax until month [member relief_until]).
+var senate_at: int = 0
+var proposal: String = ""
+var relief: int = 0
+var relief_until: int = 0
+## An NPC subject's feud ([NpcSenators]): the site its patrol marches on (-1 for none), and the month it gives up.
+var feud: int = -1
+var feud_until: int = 0
+## The player its last feud was against (-1 for none) and the month it began: striking back at it is not damage
+## in that player's ledger for a ledger's length.
+var feud_against: int = -1
+var feud_began: int = 0
 
 
 func to_dict() -> Dictionary:
@@ -48,7 +67,10 @@ func to_dict() -> Dictionary:
 		"goal_months": goal_months.duplicate(), "offers": offers.duplicate(), "npc": npc,
 		"patrols": _pairs(patrols), "favor": favor, "noble": noble, "ready_at": ready_at.duplicate(), "loans": _pairs(loans),
 		"taxed": taxed, "damage": _pairs(damage), "owed": owed, "owed_by": owed_by, "rebel": rebel,
-		"decrees": decrees.map(func(decree: DecreeState) -> Dictionary: return decree.to_dict()), "next_decree": next_decree}
+		"decrees": decrees.map(func(decree: DecreeState) -> Dictionary: return decree.to_dict()), "next_decree": next_decree,
+		"home_site": home_site, "missed_senate": missed_senate, "vote": vote, "senate_at": senate_at, "proposal": proposal,
+		"relief": relief, "relief_until": relief_until, "feud": feud, "feud_until": feud_until,
+		"feud_against": feud_against, "feud_began": feud_began}
 
 
 static func _pairs(source: Dictionary[int, int]) -> Array:
@@ -90,6 +112,17 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	for decree: Dictionary in DictRead.get_dict_array(data, "decrees"):
 		player.decrees.append(DecreeState.from_dict(decree))
 	player.next_decree = DictRead.get_int(data, "next_decree")
+	player.home_site = DictRead.get_int(data, "home_site", -1)
+	player.missed_senate = DictRead.get_int(data, "missed_senate")
+	player.vote = DictRead.get_string(data, "vote")
+	player.senate_at = DictRead.get_int(data, "senate_at")
+	player.proposal = DictRead.get_string(data, "proposal")
+	player.relief = DictRead.get_int(data, "relief")
+	player.relief_until = DictRead.get_int(data, "relief_until")
+	player.feud = DictRead.get_int(data, "feud", -1)
+	player.feud_until = DictRead.get_int(data, "feud_until")
+	player.feud_against = DictRead.get_int(data, "feud_against", -1)
+	player.feud_began = DictRead.get_int(data, "feud_began")
 	var ready: Dictionary = DictRead.get_dict(data, "ready_at")
 	for key: Variant in ready.keys():
 		player.ready_at[str(key)] = DictRead.get_int(ready, str(key))

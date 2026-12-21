@@ -43,6 +43,8 @@ var cheats: int = 0
 ## as irredeemable, and the month of each pair's last hostile act.
 var relations: Dictionary[String, int] = {}
 var locked_relations: Dictionary[String, bool] = {}
+## The coalitions of subjects ([Coalitions]).
+var coalitions: Array[CoalitionState] = []
 var relation_acts: Dictionary[String, int] = {}
 
 
@@ -180,6 +182,7 @@ func to_dict() -> Dictionary:
 		"cheats": cheats,
 		"relations": relations.duplicate(),
 		"locked_relations": locked_relations.keys(),
+		"coalitions": coalitions.map(func(coalition: CoalitionState) -> Dictionary: return coalition.to_dict()),
 		"relation_acts": relation_acts.duplicate(),
 		"rng": rng.to_dict(),
 		"players": player_list,
@@ -208,6 +211,8 @@ static func from_dict(data: Dictionary) -> GameState:
 		state.relations[str(pair)] = DictRead.get_int(standings, str(pair))
 	for pair: String in DictRead.get_string_array(data, "locked_relations"):
 		state.locked_relations[pair] = true
+	for coalition: Dictionary in DictRead.get_dict_array(data, "coalitions"):
+		state.coalitions.append(CoalitionState.from_dict(coalition))
 	var acts: Dictionary = DictRead.get_dict(data, "relation_acts")
 	for pair: Variant in acts:
 		state.relation_acts[str(pair)] = DictRead.get_int(acts, str(pair))

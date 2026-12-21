@@ -95,6 +95,21 @@ const DECREE_ISSUED: String = "decree_issued"
 ## A decree ended: {by, decree, outcome ("done", "kept", "broken", "lapsed", "void"), player (who did it or broke
 ## it, -1 when nobody)}.
 const DECREE_ENDED: String = "decree_ended"
+## A senator whose home was taken submitted to the taker: {player, to, coalition}.
+const SENATOR_SUBMITTED: String = "senator_submitted"
+## A coalition was founded: {coalition, head}.
+const COALITION_FOUNDED: String = "coalition_founded"
+## A coalition member paid its head tribute: {player, to, gold}.
+const TRIBUTE_PAID: String = "tribute_paid"
+## An overlord's Senate was called for month at, to vote on proposal: {by, at, proposal}.
+const SENATE_CALLED: String = "senate_called"
+## The Senate meets in a few months: {by, at, proposal}.
+const SENATE_SOON: String = "senate_soon"
+## The Senate met: {by, proposal, attended, missed (player ids), for, against, outcome ("passed", "rejected",
+## "vetoed")}.
+const SENATE_MET: String = "senate_met"
+## An NPC senator started a feud: {player, against, site}.
+const FEUD_STARTED: String = "feud_started"
 
 var type: String = ""
 var data: Dictionary = {}

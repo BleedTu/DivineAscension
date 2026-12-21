@@ -40,6 +40,8 @@ func test_the_kaiser_decrees_only_while_he_has_senators() -> void:
 	assert_eq(_empire(core).decrees.size(), 1)
 	assert_eq(events[0].type, GameEvent.DECREE_ISSUED)
 	var without: GameCore = _game("dawn_covenant")
+	for seat: PlayerState in without.state.players:
+		seat.eliminated = seat.eliminated or seat.faction_id == "npc_senator"
 	Decrees.month_passed(without.content, without.state)
 	assert_true(_empire(without).decrees.is_empty(), "no senator, no decrees")
 
@@ -139,8 +141,12 @@ func test_a_demand_left_unpaid_makes_a_hunted_rebel() -> void:
 	assert_eq(Imperium.rank_name(core.content, core.state, me), Lang.t("Rebel"))
 	var patrol: ArmyState = core.state.armies[empire.patrols.keys()[0]]
 	assert_not_null(Imperium.hunted(core.content, core.state, empire, patrol), "its patrols hunt him")
+	_empire(core).decrees.clear()
+	_empire(core).next_decree = 0
 	Decrees.month_passed(core.content, core.state)
-	assert_true(_empire(core).decrees.is_empty(), "no senator left to decree to")
+	var decree: DecreeState = _empire(core).decrees[0]
+	var named: int = core.state.sites[decree.site].owner if decree.kind == DecreesDef.CONQUER else core.state.armies[decree.army].owner
+	assert_eq(named, 0, "the Kaiser's decrees name the rebel")
 
 
 func test_decrees_and_the_ledger_are_saved() -> void:

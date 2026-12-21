@@ -172,13 +172,18 @@ static func _place_sites(map: WorldMap, land: Array[Vector2i], def: WorldDef, st
 		on_land[cell] = true
 	for rule: WorldDef.SiteRule in def.site_rules:
 		var reach: int = 1 if not rule.ring.is_empty() else 0
+		var anchors: Array[Vector2i] = []
+		for placed: Placement in placements:
+			if placed.site == rule.near:
+				anchors.append(placed.cell)
 		for _n: int in rule.count:
 			var candidates: Array[Vector2i] = []
 			for cell: Vector2i in land:
 				if (rule.terrain.is_empty() or rule.terrain.has(map.terrain_at(cell))) \
 						and _far_from(cell, taken, def.site_spacing + reach) \
 						and (rule.regions.is_empty() or rule.regions.has(regions[cell] if regions.has(cell) else "")) \
-						and (reach == 0 or _block_on_land(cell, on_land)):
+						and (reach == 0 or _block_on_land(cell, on_land)) \
+						and (anchors.is_empty() or not _far_from(cell, anchors, rule.within)):
 					candidates.append(cell)
 			if candidates.is_empty():
 				break

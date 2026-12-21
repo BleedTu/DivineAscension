@@ -7,7 +7,8 @@ extends Command
 ## - ask_army: one of the overlord's patrols serves it for some months (from a rank), for favor;
 ## - buy_army: a new army of the overlord's serves it for longer, for a dear price and favor (from a higher rank); it
 ##   stands at a site of the subject's that recruits;
-## - pay_compensation: the gold its overlord demands for the damage in its ledger.
+## - pay_compensation: the gold its overlord demands for the damage in its ledger;
+## - vote: its vote on the Senate's coming proposal ([member amount] 1 for, 0 against).
 
 const TYPE: String = "imperial"
 
@@ -65,6 +66,9 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 				return CommandResult.refused(Lang.t("That costs %d favor.") % def.ask_favor)
 			if Imperium.free_patrol(content, state, subject) == null:
 				return CommandResult.refused(Lang.t("The Empire has no army to spare."))
+		Imperium.VOTE:
+			if Imperium.overlord(content, state, subject).proposal.is_empty():
+				return CommandResult.refused(Lang.t("The Senate has nothing to vote on."))
 		Imperium.PAY:
 			if subject.owed <= 0:
 				return CommandResult.refused(Lang.t("The Empire demands nothing of you."))
@@ -95,6 +99,8 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			return Imperium.buy(content, state, subject, _muster(content, state))
 		Imperium.PAY:
 			return Imperium.pay_compensation(content, state, subject)
+		Imperium.VOTE:
+			subject.vote = "for" if amount > 0 else "against"
 	return []
 
 

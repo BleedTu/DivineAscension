@@ -83,6 +83,8 @@ func _fill() -> void:
 		_line(Lang.t("The Empire demands %d gold in compensation by month %d, or you are a rebel.") % [me.owed, me.owed_by], Color(1.0, 0.55, 0.45))
 		_rows.add_child(_service(Lang.t("Pay %d gold") % me.owed, ImperialCommand.create(me.id, Imperium.PAY)))
 	var faction: FactionDef = content.get_faction(lord.faction_id)
+	_senate(state, me, lord, faction)
+	_coalitions(content, state, me, lord)
 	if faction.decrees != null:
 		_header(Lang.t("The Kaiser's decrees"))
 		if lord.decrees.is_empty():
@@ -114,6 +116,66 @@ func _fill() -> void:
 		if serving != null:
 			_line(Lang.n("An Imperial army at (%d, %d) serves you %d more month.", "An Imperial army at (%d, %d) serves you %d more months.",
 				me.loans[army_id] - state.turn) % [serving.pos.cell.x, serving.pos.cell.y, me.loans[army_id] - state.turn])
+
+
+func _senate(state: GameState, me: PlayerState, lord: PlayerState, faction: FactionDef) -> void:
+	var def: SenateDef = faction.senate
+	if def == null or lord.senate_at <= 0:
+		return
+	_header(Lang.t("The Senate"))
+	var places: Array[WorldPos] = Senate.places_of(state, lord, def)
+	var where: String = Lang.t("at the Capitolum (%d, %d)") % [places[0].cell.x, places[0].cell.y] if not places.is_empty() else ""
+	_line(Lang.n("It meets in month %d, in %d month, %s. Your senator must stand on or next to it then.",
+		"It meets in month %d, in %d months, %s. Your senator must stand on or next to it then.", lord.senate_at - state.turn) % [
+		lord.senate_at, lord.senate_at - state.turn, where])
+	if me.missed_senate > 0:
+		_line(Lang.t("You missed the last %d in a row: %d costs a rank, %d your title.") % [me.missed_senate, def.rank_after,
+			def.title_after], Color(1.0, 0.55, 0.45))
+	var proposal: SenateDef.Proposal = def.proposal(lord.proposal)
+	if proposal == null:
+		return
+	_line(Lang.t("The proposal: %s.") % Senate.describe(proposal))
+	var votes: HBoxContainer = HBoxContainer.new()
+	_rows.add_child(votes)
+	var choice: String = Lang.t("not yet")
+	if me.vote == "for":
+		choice = Lang.t("for")
+	elif me.vote == "against":
+		choice = Lang.t("against")
+	var your_vote: Label = Label.new()
+	your_vote.text = Lang.t("Your vote: %s") % choice
+	votes.add_child(your_vote)
+	votes.add_child(_service(Lang.t("For"), ImperialCommand.create(me.id, Imperium.VOTE, 1)))
+	votes.add_child(_service(Lang.t("Against"), ImperialCommand.create(me.id, Imperium.VOTE, 0)))
+
+
+func _coalitions(content: ContentDB, state: GameState, me: PlayerState, lord: PlayerState) -> void:
+	_header(Lang.t("The senators and their coalitions"))
+	var mine: CoalitionState = Coalitions.of(state, me.id)
+	if mine == null:
+		_line(Lang.t("You belong to no coalition."))
+	elif mine.head == me.id:
+		_line(Lang.t("You lead %s: your members pay you tribute and share their favor.") % Coalitions.name_of(content, state, mine))
+	else:
+		_line(Lang.t("You belong to %s, led by %s: you pay it tribute.") % [Coalitions.name_of(content, state, mine),
+			state.players[mine.head].name])
+	for senator: PlayerState in Imperium.subjects_of(content, state, lord):
+		var row: HBoxContainer = HBoxContainer.new()
+		_rows.add_child(row)
+		var coalition: CoalitionState = Coalitions.of(state, senator.id)
+		var swatch: ColorRect = ColorRect.new()
+		swatch.custom_minimum_size = Vector2(12, 12)
+		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var banner: CoalitionsDef.Banner = Coalitions.banner_of(content, state, coalition) if coalition != null else null
+		swatch.color = banner.color if banner != null else Color(0, 0, 0, 0)
+		row.add_child(swatch)
+		var label: Label = Label.new()
+		var part: String = ""
+		if coalition != null:
+			part = Lang.t(", head of %s") % banner.name if coalition.head == senator.id else Lang.t(", in %s") % banner.name
+		label.text = Lang.t("%s: %s, favor %d%s") % [senator.name, Imperium.rank_name(content, state, senator), senator.favor, part]
+		label.add_theme_color_override("font_color", Color(0.86, 0.84, 0.78))
+		row.add_child(label)
 
 
 func _line(text: String, color: Color = Color(0.86, 0.84, 0.78)) -> void:

@@ -56,6 +56,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 			var citadel: SiteState = SiteState.create(initial.new_id(), game_content.get_site(start_site), start)
 			citadel.owner = player.id
 			initial.sites[citadel.id] = citadel
+			player.home_site = citadel.id
 		var army: ArmyState = ArmyState.new()
 		army.id = initial.new_id()
 		army.owner = player.id
@@ -80,6 +81,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 	NpcFactions.take_posts(game_content, initial)
 	Mercenaries.roll_offers(game_content, initial)
 	Relations.start(game_content, initial)
+	Coalitions.start(game_content, initial)
 	return initial
 
 

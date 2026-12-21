@@ -25,7 +25,9 @@ func _some_target(army: ArmyState) -> Vector2i:
 
 func test_new_game_gives_each_player_an_army() -> void:
 	assert_eq(core.state.contestants(), 2)
-	assert_eq(core.state.players.size(), 3, "and the Empire's seat (an NPC faction) after them")
+	assert_eq(core.state.players[2].faction_id, "empire", "and the Empire's seat (an NPC faction) after them")
+	for seat: PlayerState in core.state.players.slice(3):
+		assert_eq(seat.faction_id, "npc_senator", "then a seat for every NPC senator")
 	assert_true(core.state.players[2].npc)
 	for player: PlayerState in core.state.players:
 		if player.npc:
@@ -89,11 +91,16 @@ func test_end_turn_passes_to_next_player_then_new_month() -> void:
 	var types: PackedStringArray = PackedStringArray()
 	for event: GameEvent in result.events:
 		# Random events, mercenary offers and the Empire's patrols depend on the dice; the order of the rest does not.
-		if event.type not in [GameEvent.WORLD_EVENT, GameEvent.MERCENARIES_OFFERED, GameEvent.ARMY_MOVED, GameEvent.ATTACK_ORDERED]:
+		# So do the Empire's politics (taxes, favor, decrees: see test_imperium and test_senate).
+		if event.type not in [GameEvent.WORLD_EVENT, GameEvent.MERCENARIES_OFFERED, GameEvent.ARMY_MOVED, GameEvent.ATTACK_ORDERED,
+				GameEvent.TAX_PAID, GameEvent.TRIBUTE_PAID, GameEvent.FAVOR_CHANGED, GameEvent.DECREE_ISSUED, GameEvent.FEUD_STARTED,
+				GameEvent.RELATION_CHANGED]:
 			types.append(event.type)
-	assert_eq(types, PackedStringArray([GameEvent.TURN_ENDED, GameEvent.INCOME, GameEvent.INCOME, GameEvent.INCOME,
-		GameEvent.CLOUDS_DRIFTED, GameEvent.MONTH_STARTED, GameEvent.PLAYER_TURN_STARTED]),
-		"income for both players (they hold their citadels) and the Empire, the clouds drift, then the new month")
+	var expected: PackedStringArray = PackedStringArray([GameEvent.TURN_ENDED])
+	for _seat: PlayerState in core.state.players:
+		expected.append(GameEvent.INCOME)
+	expected.append_array([GameEvent.CLOUDS_DRIFTED, GameEvent.MONTH_STARTED, GameEvent.PLAYER_TURN_STARTED])
+	assert_eq(types, expected, "income for every seat (they all hold sites), the clouds drift, then the new month")
 
 
 func test_ai_plays_and_ends_its_turn() -> void:

@@ -80,6 +80,7 @@ static func arena_worlds(rows_by_world: Array[PackedStringArray], game_seed: int
 		core.state.random_events = false
 		while not core.state.players.is_empty() and core.state.players.back().npc:
 			core.state.players.pop_back()
+		core.state.coalitions.clear()
 		# A saved state needs a world: keep a one-square stand-in, replaced below.
 		core.state.worlds.clear()
 		core.state.worlds.append(map_from_rows(PackedStringArray(["p"])))

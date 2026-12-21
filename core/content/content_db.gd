@@ -628,6 +628,12 @@ func _translate() -> void:
 		if faction.subject != null:
 			for rank: SubjectDef.Rank in faction.subject.ranks:
 				defs.append(rank)
+		if faction.senate != null:
+			for proposal: SenateDef.Proposal in faction.senate.proposals:
+				defs.append(proposal)
+		if faction.coalitions != null:
+			for banner: CoalitionsDef.Banner in faction.coalitions.banners:
+				defs.append(banner)
 	for def: Object in defs:
 		for field: String in ["name", "description", "text"]:
 			var value: Variant = def.get(field)
