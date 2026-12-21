@@ -17,6 +17,9 @@ extends RefCounted
 const SAFETY: float = 1.6
 ## Big enough to search the whole map in one pathfinding pass.
 const WHOLE_MAP: int = 100000
+## How many months of marching an army looks ahead for targets; only when nothing is worth going for in that
+## range does it search the whole map (slow on big maps).
+const SEARCH_MONTHS: int = 10
 ## Armies the bot aims for: a base number plus one per this many sites held, up to a cap. It recruits a
 ## commander when below that and rich enough; new commanders gather troops at home until they can win.
 const BASE_ARMIES: int = 2
@@ -404,13 +407,19 @@ static func _move_army(core: GameCore, player_id: int, army: ArmyState, attack_p
 	var here: Vector3i = Pathfinder.node(army.pos)
 	var graph: Pathfinder.Graph = MovementRules.graph_of(core.content, state)
 	graph.costs = Traits.move_costs(core.content, army)
-	var far: Pathfinder.Reach = Pathfinder.reachable(graph, here, WHOLE_MAP, MovementRules.blocked_for(core.content, state, player_id))
+	var horizon: int = maxi(army.max_ap(core.content), 1) * SEARCH_MONTHS
+	var far: Pathfinder.Reach = Pathfinder.reachable(graph, here, horizon,
+		MovementRules.blocked_for(core.content, state, player_id, MovementRules.around(graph, here, horizon)))
 	var stack: Array[ArmyState] = _stack(core, player_id, army)
 	var stack_power: float = 0.0
 	for member: ArmyState in stack:
 		stack_power += army_power(core.content, member)
 	var target: Vector3i = _senate_goal(core, player_id, army, far)
 	if target == NOWHERE:
+		target = _pick_target(core, player_id, army, far, attack_players, stack_power)
+	if target == here:
+		# Nothing in range: look over the whole map.
+		far = Pathfinder.reachable(graph, here, WHOLE_MAP, MovementRules.blocked_for(core.content, state, player_id))
 		target = _pick_target(core, player_id, army, far, attack_players, stack_power)
 	if target == here:
 		return []
@@ -492,7 +501,7 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 	var best_score: float = 0.0
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
-		if not _willing(core, player_id, site.owner):
+		if far.cost_to(Pathfinder.node(site.pos)) < 0 or not _willing(core, player_id, site.owner):
 			continue
 		var defenders: Array[ArmyState] = ConquestRules.hostile_armies_at(core.content, state, site.pos, player_id)
 		var guard_power: float = ConquestRules.garrison_power(core.content, core.state, site, player_id)
@@ -687,8 +696,8 @@ static func _hunt(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 	var best_score: float = 0.0
 	for other_id: int in state.army_ids_sorted():
 		var other: ArmyState = state.armies[other_id]
-		if other.owner < 0 or other.owner == player_id or state.site_at(other.pos) != null \
-				or not _willing(core, player_id, other.owner):
+		if other.owner < 0 or other.owner == player_id or far.cost_to(Pathfinder.node(other.pos)) < 0 \
+				or state.site_at(other.pos) != null or not _willing(core, player_id, other.owner):
 			continue
 		var other_power: float = army_power(core.content, other)
 		if other_power * SAFETY > power:

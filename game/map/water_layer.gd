@@ -22,7 +22,9 @@ func _ready() -> void:
 	material = water
 
 
-func _draw() -> void:
+## Draws the layer again for the world shown, in pieces ([MapChunks]).
+func refresh() -> void:
+	MapChunks.clear(self)
 	if map_view == null or Game.core == null:
 		return
 	var world: int = map_view.world_index
@@ -38,10 +40,11 @@ func _draw() -> void:
 	water.set_shader_parameter("deep", deep)
 	water.set_shader_parameter("mask", ImageTexture.create_from_image(mask(Game.content, map)))
 	water.set_shader_parameter("map_size", Vector2(map.width, map.height) * MapView.TILE)
-	for y: int in map.height:
-		for x: int in map.width:
-			if not water_of(Game.content, map, Vector2i(x, y)).is_empty():
-				draw_rect(Rect2(Vector2(x, y) * MapView.TILE, Vector2(MapView.TILE, MapView.TILE)), Color.WHITE)
+	MapChunks.fill(self, Vector2i(map.width, map.height), func(canvas: CanvasItem, part: Rect2i) -> void:
+		for y: int in range(part.position.y, part.end.y):
+			for x: int in range(part.position.x, part.end.x):
+				if not water_of(Game.content, map, Vector2i(x, y)).is_empty():
+					canvas.draw_rect(Rect2(Vector2(x, y) * MapView.TILE, Vector2(MapView.TILE, MapView.TILE)), Color.WHITE))
 
 
 ## The kind of water on [param cell] ("shallow" or "deep"), empty for land.

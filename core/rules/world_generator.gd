@@ -14,6 +14,11 @@ extends RefCounted
 
 ## How many times a map is rerolled when its largest land area is too small.
 const MAX_ATTEMPTS: int = 12
+## No tile found.
+const NONE: Vector2i = Vector2i(-1, -1)
+## On a map bigger than its base size, how much of a tile's height comes from the continents (the base map's
+## shape stretched over the whole map) rather than the local hills and valleys.
+const CONTINENTS: float = 0.6
 
 ## A site to create: which kind, and where.
 class Placement:
@@ -31,26 +36,34 @@ class Result:
 	var gates: Array[Vector2i] = []
 	## Regions generator: the region of each tile (see [member RegionGenerator.Made.regions]); empty otherwise.
 	var regions: Dictionary[Vector2i, String] = {}
+	## Every tile with a start, site or gate end on it, for keeping things apart.
+	var taken: Dictionary[Vector2i, bool] = {}
+	## How many times the base size's area the map has: what the world's counts grow by.
+	var ratio: float = 1.0
 
 
-static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_count: int) -> Result:
+## Makes [param def]'s world for a game of [param map_size] (0: its base size; see [method ContentDB.world_size]).
+static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_count: int, map_size: int = 0) -> Result:
 	var result: Result = Result.new()
+	var size: Vector2i = content.world_size(def.id, map_size)
+	var base: WorldDef = content.get_world(content.parent_of(def.id))
+	result.ratio = content.area_ratio(def.id, map_size)
 	for attempt: int in MAX_ATTEMPTS:
 		var map: WorldMap
 		var regions: Dictionary[Vector2i, String] = {}
 		if def.clouds != null:
-			map = CloudGenerator.make(def, rng)
+			map = CloudGenerator.make(def, rng, size, result.ratio)
 			result.map = map
 			result.land = CloudGenerator.solid_cells(map, def)
 			result.starts = _pick_starts(map, result.land, def.start_terrain, start_count, rng)
-			result.placements = _place_sites(map, result.land, def, result.starts, regions, rng)
+			result.placements = _place_sites(map, result, def, regions, rng)
 			break
 		if def.layout != null:
-			var made: RegionGenerator.Made = RegionGenerator.make(def, rng)
+			var made: RegionGenerator.Made = RegionGenerator.make(def, rng, size, result.ratio)
 			map = made.map
 			regions = made.regions
 		else:
-			map = _make_terrain(def, rng)
+			map = _make_terrain(def, rng, size, base.width)
 		var land: Array[Vector2i] = _largest_area(content, map)
 		var enough_land: bool = land.size() >= int(def.min_land_share * map.width * map.height)
 		if enough_land or attempt == MAX_ATTEMPTS - 1:
@@ -58,21 +71,30 @@ static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_coun
 			result.land = land
 			result.regions = regions
 			result.starts = _pick_starts(map, land, def.start_terrain, start_count, rng)
-			result.placements = _place_sites(map, land, def, result.starts, regions, rng)
+			result.placements = _place_sites(map, result, def, regions, rng)
 			break
 	return result
 
 
-static func _make_terrain(def: WorldDef, rng: GameRng) -> WorldMap:
-	var map: WorldMap = WorldMap.create(def.id, def.width, def.height, def.elevation_bands[0].terrain)
+## Terrain from noise. On a map wider than [param base_width] a third, slower layer gives it continents: the base
+## map's shape stretched over the whole map, with hills, forests and valleys as big as on the base map.
+static func _make_terrain(def: WorldDef, rng: GameRng, size: Vector2i, base_width: int) -> WorldMap:
+	var map: WorldMap = WorldMap.create(def.id, size.x, size.y, def.elevation_bands[0].terrain)
 	var elevation: FastNoiseLite = _noise(rng, def.noise_frequency)
 	var moisture: FastNoiseLite = _noise(rng, def.noise_frequency * 1.3)
-	for y: int in def.height:
-		for x: int in def.width:
+	var stretch: float = float(size.x) / maxf(base_width, 1.0)
+	var continents: FastNoiseLite = _noise(rng, def.noise_frequency / stretch) if stretch > 1.01 else null
+	# Two layers mixed vary less than one: spread the mix back out so the bands keep their shares.
+	var spread: float = 1.0 / sqrt(CONTINENTS * CONTINENTS + (1.0 - CONTINENTS) * (1.0 - CONTINENTS))
+	for y: int in size.y:
+		for x: int in size.x:
 			var height_value: float = (elevation.get_noise_2d(x, y) + 1.0) * 0.5
+			if continents != null:
+				var mixed: float = CONTINENTS * continents.get_noise_2d(x, y) + (1.0 - CONTINENTS) * elevation.get_noise_2d(x, y)
+				height_value = clampf((mixed * spread + 1.0) * 0.5, 0.0, 1.0)
 			if def.edge_sea:
 				# 0 in the middle of the map, 1 at the border: push the border down into the sea band.
-				var edge: float = maxf(absf(x / (def.width - 1.0) * 2.0 - 1.0), absf(y / (def.height - 1.0) * 2.0 - 1.0))
+				var edge: float = maxf(absf(x / (size.x - 1.0) * 2.0 - 1.0), absf(y / (size.y - 1.0) * 2.0 - 1.0))
 				height_value *= 1.0 - pow(edge, 6.0)
 			var terrain_id: String = _band_terrain(def.elevation_bands, height_value)
 			if terrain_id == WorldDef.LOWLAND:
@@ -159,49 +181,82 @@ static func _pick_starts(map: WorldMap, land: Array[Vector2i], preferred_terrain
 	return starts
 
 
-## Places each site rule's sites on random land tiles of its terrain (and region, on regions worlds), keeping
-## [member WorldDef.site_spacing] tiles between any two sites and from every start. Places fewer when the map
-## runs out of room. A rule with a ring ([member WorldDef.SiteRule.ring]) needs all 9 tiles of its block on
-## land, and keeps the spacing from the whole block.
-static func _place_sites(map: WorldMap, land: Array[Vector2i], def: WorldDef, starts: Array[Vector2i],
-		regions: Dictionary[Vector2i, String], rng: GameRng) -> Array[Placement]:
+## Places each site rule's sites (as many as its count grows to on this map, see [method WorldDef.scaled]) on
+## random land tiles of its terrain (and region, on regions worlds), keeping [member WorldDef.site_spacing] tiles
+## between any two sites and from every start. Places fewer when the map runs out of room. A rule with a ring
+## ([member WorldDef.SiteRule.ring]) needs all 9 tiles of its block on land, and keeps the spacing from the whole
+## block. Every fitting tile is as likely.
+static func _place_sites(map: WorldMap, result: Result, def: WorldDef, regions: Dictionary[Vector2i, String],
+		rng: GameRng) -> Array[Placement]:
 	var placements: Array[Placement] = []
-	var taken: Array[Vector2i] = starts.duplicate()
+	result.taken.clear()
+	for start: Vector2i in result.starts:
+		result.taken[start] = true
 	var on_land: Dictionary[Vector2i, bool] = {}
-	for cell: Vector2i in land:
+	var by_terrain: Dictionary[String, Array] = {}
+	for cell: Vector2i in result.land:
 		on_land[cell] = true
+		var terrain_id: String = map.terrain_at(cell)
+		if not by_terrain.has(terrain_id):
+			by_terrain[terrain_id] = []
+		by_terrain[terrain_id].append(cell)
 	for rule: WorldDef.SiteRule in def.site_rules:
 		var reach: int = 1 if not rule.ring.is_empty() else 0
 		var anchors: Array[Vector2i] = []
 		for placed: Placement in placements:
 			if placed.site == rule.near:
 				anchors.append(placed.cell)
-		for _n: int in rule.count:
-			var candidates: Array[Vector2i] = []
-			for cell: Vector2i in land:
-				if (rule.terrain.is_empty() or rule.terrain.has(map.terrain_at(cell))) \
-						and _far_from(cell, taken, def.site_spacing + reach) \
-						and (rule.regions.is_empty() or rule.regions.has(regions[cell] if regions.has(cell) else "")) \
+		var pool: Array[Vector2i] = []
+		for terrain_id: String in by_terrain:
+			if not rule.terrain.is_empty() and not rule.terrain.has(terrain_id):
+				continue
+			for cell: Vector2i in by_terrain[terrain_id]:
+				if (rule.regions.is_empty() or rule.regions.has(regions[cell] if regions.has(cell) else "")) \
 						and (reach == 0 or _block_on_land(cell, on_land)) \
 						and (anchors.is_empty() or not _far_from(cell, anchors, rule.within)):
-					candidates.append(cell)
-			if candidates.is_empty():
+					pool.append(cell)
+		pool.sort()
+		for _n: int in WorldDef.scaled(rule.count, rule.scale, result.ratio):
+			var cell: Vector2i = _draw(pool, func(at: Vector2i) -> bool: return _clear(result.taken, at, def.site_spacing + reach), rng)
+			if cell == NONE:
 				break
 			var placement: Placement = Placement.new()
 			placement.site = rule.site
-			placement.cell = candidates[rng.range_int(0, candidates.size() - 1)]
+			placement.cell = cell
 			placements.append(placement)
-			taken.append(placement.cell)
+			result.taken[cell] = true
 			if reach > 0:
-				var around_cells: Array[Vector2i] = _ring(placement.cell)
+				var around_cells: Array[Vector2i] = _ring(cell)
 				for index: int in around_cells.size():
-					var around: Vector2i = around_cells[index]
 					var part: Placement = Placement.new()
 					part.site = rule.ring[index % rule.ring.size()]
-					part.cell = around
+					part.cell = around_cells[index]
 					placements.append(part)
-					taken.append(around)
+					result.taken[part.cell] = true
 	return placements
+
+
+## A random tile of [param pool] that [param fits] (a Callable taking the tile, giving a bool), dropping those that
+## do not on the way: what is placed only grows, so they never fit again. Each fitting tile is as likely; [constant
+## NONE] when none is left.
+static func _draw(pool: Array[Vector2i], fits: Callable, rng: GameRng) -> Vector2i:
+	while not pool.is_empty():
+		var index: int = rng.range_int(0, pool.size() - 1)
+		var cell: Vector2i = pool[index]
+		if fits.call(cell) == true:
+			return cell
+		pool[index] = pool[pool.size() - 1]
+		pool.pop_back()
+	return NONE
+
+
+## Whether nothing in [param taken] is within [param spacing] tiles of [param cell].
+static func _clear(taken: Dictionary[Vector2i, bool], cell: Vector2i, spacing: int) -> bool:
+	for dy: int in range(-spacing, spacing + 1):
+		for dx: int in range(-spacing, spacing + 1):
+			if taken.has(cell + Vector2i(dx, dy)):
+				return false
+	return true
 
 
 ## The 8 tiles around [param center], row by row.
@@ -223,66 +278,64 @@ static func _block_on_land(center: Vector2i, on_land: Dictionary[Vector2i, bool]
 
 ## Picks a land tile for a gate end on [param result]'s world: away from other sites by the world's
 ## [member WorldDef.site_spacing], from other gate ends by [param gate_spacing] and from starts by
-## [param start_distance]. Gate spacing is relaxed when the map is too crowded. Returns (-1, -1) when no tile fits.
+## [param start_distance]. Gate spacing is relaxed when the map is too crowded. Returns [constant NONE] when no
+## tile fits.
 static func place_gate(result: Result, def: WorldDef, gate_spacing: int, start_distance: int, rng: GameRng) -> Vector2i:
-	var taken: Array[Vector2i] = result.starts.duplicate()
-	for placement: Placement in result.placements:
-		taken.append(placement.cell)
-	taken.append_array(result.gates)
 	var spacing: int = gate_spacing
 	while spacing >= 0:
-		var candidates: Array[Vector2i] = []
-		for cell: Vector2i in result.land:
-			if _far_from(cell, taken, def.site_spacing) and _far_from(cell, result.gates, spacing) \
-					and _far_from(cell, result.starts, start_distance):
-				candidates.append(cell)
-		if not candidates.is_empty():
-			var cell: Vector2i = candidates[rng.range_int(0, candidates.size() - 1)]
+		var pool: Array[Vector2i] = result.land.duplicate()
+		var cell: Vector2i = _draw(pool, func(at: Vector2i) -> bool:
+			return _clear(result.taken, at, def.site_spacing) and _far_from(at, result.gates, spacing) \
+				and _far_from(at, result.starts, start_distance), rng)
+		if cell != NONE:
 			result.gates.append(cell)
+			result.taken[cell] = true
 			return cell
 		spacing -= 2
-	return Vector2i(-1, -1)
+	return NONE
 
 
 ## Picks one tile for both ends of a stacked gate ([member GateLinkDef.stacked]): land of [param link]'s terrain
 ## on [param lower]'s world, free of sites, gate ends and starts there as [method place_gate] keeps them, and away
-## from the sites and gate ends on [param upper]'s world too. When no tile of that terrain fits, any land does,
-## and it becomes the link's first terrain (a mountain rises there). Returns (-1, -1) when no tile fits at all.
+## from the sites and gate ends on [param upper]'s world too, on its land unless it is a cloud world (where ground
+## is raised, [method raise_ground]). When no tile of that terrain fits, any land does, and it becomes the link's
+## first terrain (a mountain rises there). Returns [constant NONE] when no tile fits at all.
 static func place_stacked_gate(lower: Result, lower_def: WorldDef, upper: Result, upper_def: WorldDef, link: GateLinkDef,
 		rng: GameRng) -> Vector2i:
 	var cell: Vector2i = _stacked_cell(lower, lower_def, upper, upper_def, link, link.terrain, rng)
-	if cell == Vector2i(-1, -1) and not link.terrain.is_empty():
+	if cell == NONE and not link.terrain.is_empty():
 		cell = _stacked_cell(lower, lower_def, upper, upper_def, link, PackedStringArray(), rng)
-		if cell != Vector2i(-1, -1):
+		if cell != NONE:
 			lower.map.set_terrain(cell, link.terrain[0])
-	if cell != Vector2i(-1, -1):
+	if cell != NONE:
 		lower.gates.append(cell)
 		upper.gates.append(cell)
+		lower.taken[cell] = true
+		upper.taken[cell] = true
 	return cell
 
 
 static func _stacked_cell(lower: Result, lower_def: WorldDef, upper: Result, upper_def: WorldDef, link: GateLinkDef,
 		terrain: PackedStringArray, rng: GameRng) -> Vector2i:
-	var taken_low: Array[Vector2i] = lower.starts.duplicate()
-	for placement: Placement in lower.placements:
-		taken_low.append(placement.cell)
-	taken_low.append_array(lower.gates)
-	var taken_up: Array[Vector2i] = upper.starts.duplicate()
-	for placement: Placement in upper.placements:
-		taken_up.append(placement.cell)
+	var upper_land: Dictionary[Vector2i, bool] = {}
+	if upper_def.clouds == null:
+		for cell: Vector2i in upper.land:
+			upper_land[cell] = true
 	var spacing: int = link.spacing
 	while spacing >= 0:
-		var candidates: Array[Vector2i] = []
+		var pool: Array[Vector2i] = []
 		for cell: Vector2i in lower.land:
 			if (terrain.is_empty() or terrain.has(lower.map.terrain_at(cell))) \
-					and _far_from(cell, taken_low, lower_def.site_spacing) and _far_from(cell, lower.gates, spacing) \
-					and _far_from(cell, lower.starts, link.min_start_distance) \
-					and _far_from(cell, taken_up, upper_def.site_spacing + 1) and _far_from(cell, upper.gates, spacing):
-				candidates.append(cell)
-		if not candidates.is_empty():
-			return candidates[rng.range_int(0, candidates.size() - 1)]
+					and (upper_def.clouds != null or upper_land.has(cell)) \
+					and _far_from(cell, lower.starts, link.min_start_distance):
+				pool.append(cell)
+		var cell: Vector2i = _draw(pool, func(at: Vector2i) -> bool:
+			return _clear(lower.taken, at, lower_def.site_spacing) and _far_from(at, lower.gates, spacing) \
+				and _clear(upper.taken, at, upper_def.site_spacing + 1) and _far_from(at, upper.gates, spacing), rng)
+		if cell != NONE:
+			return cell
 		spacing -= 2
-	return Vector2i(-1, -1)
+	return NONE
 
 
 ## Makes sure [param cell] on [param result]'s world can be stood on, for the upper end of a stacked gate: on a

@@ -10,11 +10,13 @@ const MARGIN: int = 1
 const TRIES: int = 60
 
 
-static func make(def: WorldDef, rng: GameRng) -> WorldMap:
+## Makes [param def]'s world [param size] tiles big; [param ratio] times its base size's area, so as many times
+## the islands and drifting clouds.
+static func make(def: WorldDef, rng: GameRng, size: Vector2i, ratio: float = 1.0) -> WorldMap:
 	var clouds: WorldDef.Clouds = def.clouds
-	var map: WorldMap = WorldMap.create(def.id, def.width, def.height, clouds.open)
+	var map: WorldMap = WorldMap.create(def.id, size.x, size.y, clouds.open)
 	var seeds: Array[Vector2i] = []
-	for _island: int in clouds.islands:
+	for _island: int in WorldDef.scaled(clouds.islands, WorldDef.AREA, ratio):
 		for _try: int in TRIES:
 			var spot: Vector2i = _random_cell(map, MARGIN + 1, rng)
 			if _far_from(spot, seeds, clouds.island_spacing):
@@ -22,7 +24,7 @@ static func make(def: WorldDef, rng: GameRng) -> WorldMap:
 				break
 	for spot: Vector2i in seeds:
 		_grow(map, spot, rng.range_int(clouds.island_size.x, clouds.island_size.y), clouds.solid, clouds.open, rng)
-	for _cloud: int in clouds.drifts:
+	for _cloud: int in WorldDef.scaled(clouds.drifts, WorldDef.AREA, ratio):
 		for _try: int in TRIES:
 			var spot: Vector2i = _random_cell(map, MARGIN, rng)
 			if not _clear_around(map, spot, clouds.open, 1):

@@ -36,7 +36,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 	for world_index: int in world_ids.size():
 		var def: WorldDef = game_content.get_world(world_ids[world_index])
 		var starts: int = game_setup.seats.size() if world_index == 0 else 0
-		results.append(WorldGenerator.generate(game_content, def, initial.rng, starts))
+		results.append(WorldGenerator.generate(game_content, def, initial.rng, starts, game_setup.map_size))
 		initial.worlds.append(results[world_index].map)
 	var world_def: WorldDef = game_content.get_world(game_setup.world_id)
 	var generated: WorldGenerator.Result = results[0]
@@ -95,19 +95,19 @@ static func _make_gates(game_content: ContentDB, initial: GameState, world_ids: 
 		var site_def: SiteDef = game_content.get_site(link.site)
 		var lower_def: WorldDef = game_content.get_world(world_ids[ends[0]])
 		var upper_def: WorldDef = game_content.get_world(world_ids[ends[1]])
-		for _pair: int in link.count:
+		for _pair: int in WorldDef.scaled(link.count, link.scale, results[ends[0]].ratio):
 			var cells: Array[Vector2i] = []
 			if link.stacked:
 				var cell: Vector2i = WorldGenerator.place_stacked_gate(results[ends[0]], lower_def, results[ends[1]], upper_def,
 					link, initial.rng)
-				if cell != Vector2i(-1, -1):
+				if cell != WorldGenerator.NONE:
 					WorldGenerator.raise_ground(results[ends[1]], upper_def, cell, initial.rng)
 				cells = [cell, cell]
 			else:
 				for world_index: int in ends:
 					cells.append(WorldGenerator.place_gate(results[world_index], game_content.get_world(world_ids[world_index]),
 						link.spacing, link.min_start_distance, initial.rng))
-			if cells.has(Vector2i(-1, -1)):
+			if cells.has(WorldGenerator.NONE):
 				break
 			var a: SiteState = SiteState.create(initial.new_id(), site_def, WorldPos.at(ends[0], cells[0]))
 			var b: SiteState = SiteState.create(initial.new_id(), site_def, WorldPos.at(ends[1], cells[1]))

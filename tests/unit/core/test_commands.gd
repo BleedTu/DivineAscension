@@ -94,7 +94,7 @@ func test_end_turn_passes_to_next_player_then_new_month() -> void:
 		# So do the Empire's politics (taxes, favor, decrees: see test_imperium and test_senate).
 		if event.type not in [GameEvent.WORLD_EVENT, GameEvent.MERCENARIES_OFFERED, GameEvent.ARMY_MOVED, GameEvent.ATTACK_ORDERED,
 				GameEvent.TAX_PAID, GameEvent.TRIBUTE_PAID, GameEvent.FAVOR_CHANGED, GameEvent.DECREE_ISSUED, GameEvent.FEUD_STARTED,
-				GameEvent.RELATION_CHANGED]:
+				GameEvent.RELATION_CHANGED, GameEvent.ARMY_LENT]:
 			types.append(event.type)
 	var expected: PackedStringArray = PackedStringArray([GameEvent.TURN_ENDED])
 	for _seat: PlayerState in core.state.players:

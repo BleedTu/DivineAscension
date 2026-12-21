@@ -5,10 +5,17 @@ extends RefCounted
 ## army whose commander fell in battle stays on its tile as leaderless troops ([method leaderless]): they cannot
 ## move, but defend themselves, and another commander on the tile can take them in.
 
+## Counts every change of any army's tile, so [GameState]'s tile index knows to rebuild.
+static var moves: int = 0
+
 var id: int = 0
 ## Player id of the owner.
 var owner: int = 0
-var pos: WorldPos = WorldPos.new()
+## Set it whole (never change its parts): setting it keeps [GameState]'s tile index right.
+var pos: WorldPos = WorldPos.new():
+	set(value):
+		pos = value
+		moves += 1
 ## The leading commander first, then the troops.
 var units: Array[UnitState] = []
 ## Unit id of the commander leading the army; 0 for neutral armies and leaderless troops.

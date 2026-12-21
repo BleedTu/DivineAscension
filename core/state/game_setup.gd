@@ -15,6 +15,9 @@ var world_id: String = ""
 var seats: Array[Seat] = []
 ## Whether random events (data/events.json) happen. Chaos rises either way.
 var random_events: bool = true
+## The map's size: the starting world's width and height in tiles, one of [member ContentDB.map_sizes]; 0 for the
+## worlds' base sizes (tests and tools). See [method ContentDB.world_size].
+var map_size: int = 0
 
 
 static func create(seed_value: int, world_def_id: String) -> GameSetup:
@@ -38,6 +41,8 @@ func validate(content: ContentDB) -> PackedStringArray:
 	var problems: PackedStringArray = PackedStringArray()
 	if content.get_world(world_id) == null:
 		problems.append("unknown world '%s'" % world_id)
+	if map_size != 0 and not content.map_sizes.has(map_size):
+		problems.append("map size %d is not one of %s" % [map_size, content.map_sizes])
 	if seats.size() < 1:
 		problems.append("no players")
 	for seat: Seat in seats:
@@ -54,7 +59,7 @@ func to_dict() -> Dictionary:
 	for seat: Seat in seats:
 		seat_list.append({"name": seat.name, "faction": seat.faction_id, "ai": seat.is_ai})
 	# The seed is text: JSON numbers would lose 64-bit precision.
-	return {"seed": str(game_seed), "world": world_id, "seats": seat_list, "random_events": random_events}
+	return {"seed": str(game_seed), "world": world_id, "seats": seat_list, "random_events": random_events, "map_size": map_size}
 
 
 static func from_dict(data: Dictionary) -> GameSetup:
@@ -62,4 +67,5 @@ static func from_dict(data: Dictionary) -> GameSetup:
 	for entry: Dictionary in DictRead.get_dict_array(data, "seats"):
 		setup.add_seat(DictRead.get_string(entry, "name"), DictRead.get_string(entry, "faction"), DictRead.get_bool(entry, "ai", false))
 	setup.random_events = DictRead.get_bool(data, "random_events", true)
+	setup.map_size = DictRead.get_int(data, "map_size")
 	return setup

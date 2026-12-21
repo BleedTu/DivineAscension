@@ -19,11 +19,14 @@ class Made:
 	var regions: Dictionary[Vector2i, String] = {}
 
 
-static func make(def: WorldDef, rng: GameRng) -> Made:
+## Makes [param def]'s world [param map_size] tiles big; [param ratio] times its base size's area (passages
+## widen with the square root of the map's side, patches grow in number with its area).
+static func make(def: WorldDef, rng: GameRng, map_size: Vector2i, ratio: float = 1.0) -> Made:
 	var layout: RegionLayoutDef = def.layout
 	var made: Made = Made.new()
-	made.map = WorldMap.create(def.id, def.width, def.height, layout.fill)
-	var size: Vector2 = Vector2(def.width, def.height)
+	made.map = WorldMap.create(def.id, map_size.x, map_size.y, layout.fill)
+	var size: Vector2 = Vector2(map_size)
+	var widen: float = pow(ratio, 0.25)
 	var noise: FastNoiseLite = FastNoiseLite.new()
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	noise.seed = rng.next_seed()
@@ -52,11 +55,11 @@ static func make(def: WorldDef, rng: GameRng) -> Made:
 	var path_cells: Array[Vector2i] = []
 	if not layout.link_terrain.is_empty():
 		for pair: PackedStringArray in pairs:
-			var width: int = rng.range_int(layout.link_width.x, layout.link_width.y)
+			var width: int = roundi(rng.range_int(layout.link_width.x, layout.link_width.y) * widen)
 			for cell: Vector2i in _wander(made.map, centres[pair[0]], centres[pair[1]], layout.link_wander, margin, rng):
 				_carve(made, cell, width, layout.link_terrain, walls, path_cells)
 	if not layout.patch_terrain.is_empty():
-		for _patch: int in layout.patch_count:
+		for _patch: int in WorldDef.scaled(layout.patch_count, WorldDef.AREA, ratio):
 			if path_cells.is_empty():
 				break
 			var at: Vector2i = path_cells[rng.range_int(0, path_cells.size() - 1)]
@@ -74,7 +77,7 @@ static func make(def: WorldDef, rng: GameRng) -> Made:
 			continue
 		var centre: Vector2 = centres[region.id]
 		var radii: Vector2 = region.size * size
-		for _passage: int in region.passage_count:
+		for _passage: int in WorldDef.scaled(region.passage_count, WorldDef.SIDE, ratio):
 			var angle: float = rng.unit_float() * TAU
 			var aim: Vector2 = centre + Vector2(cos(angle) * radii.x, sin(angle) * radii.y) * REACH_PAST
 			var target: Vector2 = Vector2(_open_ground_near(made, region.id, aim, walls)) + Vector2(0.5, 0.5)
@@ -127,15 +130,40 @@ static func _carve(made: Made, cell: Vector2i, width: int, terrain: String, wall
 static func _open_ground_near(made: Made, region_id: String, aim: Vector2, walls: Dictionary[String, String]) -> Vector2i:
 	var best: Vector2i = Vector2i(floori(aim.x), floori(aim.y))
 	var best_distance: float = INF
-	for cell: Vector2i in made.regions:
-		var region: String = made.regions[cell]
-		if region == region_id or walls.has(region):
-			continue
-		var distance: float = (Vector2(cell) + Vector2(0.5, 0.5)).distance_squared_to(aim)
-		if distance < best_distance or (distance == best_distance and (cell.y < best.y or (cell.y == best.y and cell.x < best.x))):
-			best_distance = distance
-			best = cell
+	# Ring by ring outward from the aim; once one is found, the nearest can still lie up to 1.5 times as far out
+	# (a ring's corners are farther than its sides).
+	var last_ring: int = maxi(made.map.width, made.map.height)
+	var centre: Vector2i = best
+	var ring: int = 0
+	while ring <= last_ring:
+		for cell: Vector2i in _ring_cells(centre, ring):
+			if not made.regions.has(cell):
+				continue
+			var region: String = made.regions[cell]
+			if region == region_id or walls.has(region):
+				continue
+			var distance: float = (Vector2(cell) + Vector2(0.5, 0.5)).distance_squared_to(aim)
+			if distance < best_distance or (distance == best_distance and (cell.y < best.y or (cell.y == best.y and cell.x < best.x))):
+				if best_distance == INF:
+					last_ring = ceili(ring * 1.5) + 1
+				best_distance = distance
+				best = cell
+		ring += 1
 	return best
+
+
+## The tiles [param ring] steps (by the longer side) from [param centre].
+static func _ring_cells(centre: Vector2i, ring: int) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	if ring == 0:
+		return [centre]
+	for d: int in range(-ring, ring + 1):
+		cells.append(centre + Vector2i(d, -ring))
+		cells.append(centre + Vector2i(d, ring))
+	for d: int in range(-ring + 1, ring):
+		cells.append(centre + Vector2i(-ring, d))
+		cells.append(centre + Vector2i(ring, d))
+	return cells
 
 
 ## A winding line of tiles from [param from] to [param to], each step to a side neighbour, kept [param margin]

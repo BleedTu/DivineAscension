@@ -158,8 +158,18 @@ static func _relax(reach: Reach, buckets: Array[Array], from: Vector3i, next: Ve
 
 static func _find_attacks(graph: Graph, reach: Reach, directions: Array[Vector2i], budget: int,
 		blocked: Dictionary[Vector3i, bool]) -> void:
+	# Only blocked nodes next to a reached one (or through a gate from one) can be attacked: find those from the
+	# reached side, since big maps block thousands of nodes far away.
+	var near: Dictionary[Vector3i, bool] = {}
+	for here: Vector3i in reach.costs:
+		for direction: Vector2i in directions:
+			var next: Vector3i = here + Vector3i(direction.x, direction.y, 0)
+			if blocked.has(next):
+				near[next] = true
+		if graph.gates.has(here) and blocked.has(graph.gates[here]):
+			near[graph.gates[here]] = true
 	var targets: Array[Vector3i] = []
-	targets.assign(blocked.keys())
+	targets.assign(near.keys())
 	targets.sort()
 	for target: Vector3i in targets:
 		var step: int = graph.step_cost(graph.terrain_at(target))

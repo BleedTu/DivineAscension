@@ -141,11 +141,20 @@ func test_an_npc_senator_feuds_with_a_weak_fellow_nearby() -> void:
 	for senator: PlayerState in _npc_senators(core):
 		if Coalitions.of(core.state, senator.id) == null:
 			feuder = senator
+	var home: WorldPos = core.state.sites[feuder.home_site].pos
 	for senator: PlayerState in _npc_senators(core):
-		if senator != feuder and victim == null:
+		if senator != feuder and (victim == null or _gap(core.state.sites[senator.home_site].pos, home)
+				< _gap(core.state.sites[victim.home_site].pos, home)):
 			victim = senator
 	var faction: FactionDef = core.content.get_faction("npc_senator")
-	for army: ArmyState in core.state.armies_at(core.state.sites[victim.home_site].pos):
+	var villa: SiteState = core.state.sites[victim.home_site]
+	var defenders: Array[ArmyState] = core.state.armies_at(villa.pos)
+	if _gap(villa.pos, home) > faction.feud_within:
+		# The nearest villa is out of reach on this map: bring it closer.
+		villa.pos = WorldPos.at(home.world, home.cell + Vector2i(faction.feud_within, 0))
+		for army: ArmyState in defenders:
+			army.pos = villa.pos.duplicate_pos()
+	for army: ArmyState in defenders:
 		army.units.resize(1)
 	var target: SiteState = NpcSenators.feud_target(core.content, core.state, feuder, faction)
 	assert_not_null(target, "a weakly held villa nearby")
@@ -188,3 +197,7 @@ func test_coalitions_and_the_senate_are_saved() -> void:
 	var lord: PlayerState = _empire(core)
 	assert_eq([saved.players[lord.id].senate_at, saved.players[lord.id].proposal], [lord.senate_at, lord.proposal])
 	assert_eq(saved.players[3].home_site, core.state.players[3].home_site)
+
+
+func _gap(a: WorldPos, b: WorldPos) -> int:
+	return maxi(absi(a.cell.x - b.cell.x), absi(a.cell.y - b.cell.y))

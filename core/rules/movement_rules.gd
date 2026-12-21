@@ -18,27 +18,34 @@ static func graph_of(content: ContentDB, state: GameState) -> Pathfinder.Graph:
 
 
 ## Tiles holding armies [param owner] may attack, or a garrisoned site it may attack, on every world: friends' and
-## allies' armies and sites do not stand in its way ([Relations]).
-static func blocked_for(content: ContentDB, state: GameState, owner: int) -> Dictionary[Vector3i, bool]:
+## allies' armies and sites do not stand in its way ([Relations]). With [param near] ([method around]) only the
+## tiles in it are looked at: a short search needs no more, and big maps hold thousands of armies.
+static func blocked_for(content: ContentDB, state: GameState, owner: int, near: Array[Area] = []) -> Dictionary[Vector3i, bool]:
 	var blocked: Dictionary[Vector3i, bool] = {}
-	for site_id: int in state.site_ids_sorted():
-		var site: SiteState = state.sites[site_id]
-		if ConquestRules.garrisoned_against(content, state, site, owner):
+	# Whether [param owner] may attack each other owner, worked out once each.
+	var may_attack: Dictionary[int, bool] = {}
+	var sites: Array[SiteState] = []
+	var armies: Array[ArmyState] = []
+	_gather(state, near, sites, armies)
+	for site: SiteState in sites:
+		if site.owner >= 0 and ConquestRules.garrisoned_against(content, state, site, owner):
 			blocked[Pathfinder.node(site.pos)] = true
-	for army_id: int in state.army_ids_sorted():
-		var other: ArmyState = state.armies[army_id]
-		if Relations.can_attack(content, state, owner, other.owner):
+	for other: ArmyState in armies:
+		if not may_attack.has(other.owner):
+			may_attack[other.owner] = Relations.can_attack(content, state, owner, other.owner)
+		if may_attack[other.owner]:
 			blocked[Pathfinder.node(other.pos)] = true
 	return blocked
 
 
 ## Sites [param army] may not enter: those of a player it may not attack (a friend or an ally) that are
 ## forbidden ([member SiteDef.forbidden]) or allow a smaller escort than the army ([member SiteDef.escort]).
-## Sites it may attack are no closed doors: it fights its way in.
-static func closed_for(content: ContentDB, state: GameState, army: ArmyState) -> Dictionary[Vector3i, bool]:
+## Sites it may attack are no closed doors: it fights its way in. With [param near] only the tiles in it.
+static func closed_for(content: ContentDB, state: GameState, army: ArmyState, near: Array[Area] = []) -> Dictionary[Vector3i, bool]:
 	var closed: Dictionary[Vector3i, bool] = {}
-	for site_id: int in state.site_ids_sorted():
-		var site: SiteState = state.sites[site_id]
+	var sites: Array[SiteState] = []
+	_gather(state, near, sites, [])
+	for site: SiteState in sites:
 		if site.owner < 0 or site.owner == army.owner or Relations.can_attack(content, state, army.owner, site.owner):
 			continue
 		var def: SiteDef = content.get_site(site.def_id)
@@ -48,8 +55,64 @@ static func closed_for(content: ContentDB, state: GameState, army: ArmyState) ->
 	return closed
 
 
+## A square of tiles on one world.
+class Area:
+	var world: int = 0
+	var tiles: Rect2i = Rect2i()
+
+
+## Every tile a search of [param budget] action points from [param start] on [param graph] can touch: those
+## within [param budget] + 1 tiles of it, and the same around the far end of every gate among them (less the
+## gate's cost), and so on.
+static func around(graph: Pathfinder.Graph, start: Vector3i, budget: int) -> Array[Area]:
+	var found: Array[Area] = []
+	var queue: Array[Vector4i] = [Vector4i(start.x, start.y, start.z, budget)]
+	var seen: Dictionary[Vector3i, int] = {}
+	while not queue.is_empty():
+		var at: Vector4i = queue.pop_back()
+		var centre: Vector3i = Vector3i(at.x, at.y, at.z)
+		if seen.has(centre) and seen[centre] >= at.w:
+			continue
+		seen[centre] = at.w
+		var square: Area = Area.new()
+		square.world = centre.z
+		square.tiles = Rect2i(at.x - at.w - 1, at.y - at.w - 1, at.w * 2 + 3, at.w * 2 + 3)
+		found.append(square)
+		for gate: Vector3i in graph.gates:
+			var left: int = at.w - graph.gate_cost - maxi(absi(gate.x - at.x), absi(gate.y - at.y))
+			if gate.z == centre.z and left >= 0 and square.tiles.has_point(Vector2i(gate.x, gate.y)):
+				var far_end: Vector3i = graph.gates[gate]
+				queue.append(Vector4i(far_end.x, far_end.y, far_end.z, left))
+	return found
+
+
+## The sites and armies (in id order) on the tiles of [param near]; every one when it is empty.
+static func _gather(state: GameState, near: Array[Area], sites: Array[SiteState], armies: Array[ArmyState]) -> void:
+	if near.is_empty():
+		for site_id: int in state.site_ids_sorted():
+			sites.append(state.sites[site_id])
+		for army_id: int in state.army_ids_sorted():
+			armies.append(state.armies[army_id])
+		return
+	var site_seen: Dictionary[int, bool] = {}
+	var army_seen: Dictionary[int, bool] = {}
+	for square: Area in near:
+		for y: int in range(square.tiles.position.y, square.tiles.end.y):
+			for x: int in range(square.tiles.position.x, square.tiles.end.x):
+				var pos: WorldPos = WorldPos.at(square.world, Vector2i(x, y))
+				var site: SiteState = state.site_at(pos)
+				if site != null and not site_seen.has(site.id):
+					site_seen[site.id] = true
+					sites.append(site)
+				for army: ArmyState in state.armies_at(pos):
+					if not army_seen.has(army.id):
+						army_seen[army.id] = true
+						armies.append(army)
+
 static func reach_of(content: ContentDB, state: GameState, army: ArmyState) -> Pathfinder.Reach:
 	var graph: Pathfinder.Graph = graph_of(content, state)
 	graph.costs = Traits.move_costs(content, army)
-	graph.closed = closed_for(content, state, army)
-	return Pathfinder.reachable(graph, Pathfinder.node(army.pos), army.ap, blocked_for(content, state, army.owner))
+	var start: Vector3i = Pathfinder.node(army.pos)
+	var near: Array[Area] = around(graph, start, army.ap)
+	graph.closed = closed_for(content, state, army, near)
+	return Pathfinder.reachable(graph, start, army.ap, blocked_for(content, state, army.owner, near))

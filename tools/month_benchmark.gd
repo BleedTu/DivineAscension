@@ -6,6 +6,7 @@ extends SceneTree
 ##   "$G" --headless --path . -s res://tools/month_benchmark.gd -- --players=8 --months=6
 ##   --armies=6     extra armies per player      --troops=30   troops in each
 ##   --groups=40    neutral groups per world     --seed=1      --budget=100   (ms for a month's end)
+##   --map-size=256 the map's size (default: the worlds' base sizes)
 ##
 ## Responsible for: timing the month only. Changes no files; the numbers depend on the machine.
 
@@ -24,6 +25,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var setup: GameSetup = GameSetup.create(game_seed, content.world_order[0])
+	setup.map_size = _option(options, "map-size", 0)
 	for seat: int in players:
 		var faction_id: String = content.faction_order[seat % content.faction_order.size()]
 		setup.add_seat("AI %d" % (seat + 1), faction_id, true)

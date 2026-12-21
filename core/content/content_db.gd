@@ -48,6 +48,10 @@ var terrain: Dictionary[String, TerrainDef] = {}
 var terrain_order: PackedStringArray = PackedStringArray()
 var worlds: Dictionary[String, WorldDef] = {}
 var world_order: PackedStringArray = PackedStringArray()
+## The map sizes a new game can have (data/rules.json "map"): the Mortal Realm's width and height in tiles; the
+## other worlds follow it ([method world_size]). [member default_map_size] is picked unless the player chooses.
+var map_sizes: Array[int] = [64, 128, 256, 512]
+var default_map_size: int = 256
 ## Gate pairs joining worlds, in file order.
 var gate_links: Array[GateLinkDef] = []
 ## Action points to step through a gate.
@@ -168,6 +172,52 @@ var relation_recover: int = 1
 ## ritual) with the worlds joined to it, in the order of data/worlds.json. With [param with_sealed] false,
 ## only the worlds that can be reached from the start without a ritual.
 func worlds_linked_from(start_world: String, with_sealed: bool = true) -> PackedStringArray:
+	var found: PackedStringArray = _linked_from(start_world, with_sealed)
+	# Subworlds come with their parent, whatever their gates say.
+	for world_id: String in world_order:
+		if not found.has(world_id) and found.has(worlds[world_id].subworld_of):
+			found.append(world_id)
+	return found
+
+
+## [param world_id]'s parent world for a subworld, else [param world_id] itself.
+func parent_of(world_id: String) -> String:
+	var def: WorldDef = get_world(world_id)
+	return def.subworld_of if def != null and not def.subworld_of.is_empty() else world_id
+
+
+## The subworlds of [param world_id], in file order.
+func subworlds_of(world_id: String) -> PackedStringArray:
+	var found: PackedStringArray = PackedStringArray()
+	for other: String in world_order:
+		if worlds[other].subworld_of == world_id:
+			found.append(other)
+	return found
+
+
+## How big [param world_id] is in a game of [param map_size] (0: the base size, see [member WorldDef.width]):
+## [member WorldDef.size_share] of the map size, square; a subworld is its parent's size.
+func world_size(world_id: String, map_size: int) -> Vector2i:
+	var def: WorldDef = get_world(parent_of(world_id))
+	if def == null:
+		return Vector2i.ZERO
+	if map_size <= 0:
+		return Vector2i(def.width, def.height)
+	var side: int = maxi(roundi(map_size * def.size_share), 16)
+	return Vector2i(side, side)
+
+
+## How many times the base size's area [param world_id] has in a game of [param map_size]: what its counts grow
+## by ([method WorldDef.scaled]).
+func area_ratio(world_id: String, map_size: int) -> float:
+	var def: WorldDef = get_world(parent_of(world_id))
+	if def == null:
+		return 1.0
+	var size: Vector2i = world_size(world_id, map_size)
+	return float(size.x * size.y) / float(def.width * def.height)
+
+
+func _linked_from(start_world: String, with_sealed: bool) -> PackedStringArray:
 	var found: PackedStringArray = PackedStringArray([start_world])
 	_add_linked(found)
 	if not with_sealed:
@@ -537,6 +587,20 @@ func _read_rules(dir: String) -> void:
 		if FileAccess.file_exists(mod_path):
 			data = _merged(data, _read_file(mod_path))
 	diagonal_movement = DictRead.get_bool(data, "diagonal_movement", true)
+	var map: Dictionary = DictRead.get_dict(data, "map")
+	if map.has("sizes"):
+		map_sizes.clear()
+		for raw: Variant in DictRead.get_array(map, "sizes"):
+			var size: int = roundi(DictRead.to_float(raw))
+			if size >= 16 and size <= 1024:
+				map_sizes.append(size)
+		if map_sizes.is_empty():
+			errors.append("rules.json map: no sizes between 16 and 1024")
+			map_sizes.append(64)
+	default_map_size = DictRead.get_int(map, "default", default_map_size)
+	if not map_sizes.has(default_map_size):
+		errors.append("rules.json map: the default size %d is not one of the sizes" % default_map_size)
+		default_map_size = map_sizes[0]
 	gate_cost = clampi(DictRead.get_int(data, "gate_cost", 2), 1, 100)
 	debug_units = DictRead.get_bool(data, "debug_units", false)
 	debug_tools = DictRead.get_bool(data, "debug_tools", false)
@@ -677,12 +741,14 @@ func _check_references() -> void:
 			if not sites.has(site_id):
 				errors.append("world '%s' names unknown site '%s'" % [world.id, site_id])
 	for world: WorldDef in worlds.values():
-		if world.below.is_empty():
+		if world.subworld_of.is_empty():
 			continue
-		if not worlds.has(world.below):
-			errors.append("world '%s' shows unknown world '%s' below it" % [world.id, world.below])
-		elif worlds[world.below].width != world.width or worlds[world.below].height != world.height:
-			errors.append("world '%s' must be as big as '%s', the world below it" % [world.id, world.below])
+		if not worlds.has(world.subworld_of):
+			errors.append("world '%s' is a subworld of unknown world '%s'" % [world.id, world.subworld_of])
+		elif not worlds[world.subworld_of].subworld_of.is_empty():
+			errors.append("world '%s' is a subworld of '%s', itself a subworld" % [world.id, world.subworld_of])
+		elif world.sealed:
+			errors.append("world '%s' is a subworld, so it cannot be sealed" % world.id)
 	for link: GateLinkDef in gate_links:
 		if not sites.has(link.site):
 			errors.append("gate names unknown site '%s'" % link.site)
@@ -690,9 +756,8 @@ func _check_references() -> void:
 			if not terrain.has(terrain_id):
 				errors.append("gate '%s' names unknown terrain '%s'" % [link.site, terrain_id])
 		if link.stacked and link.worlds.size() == 2 and worlds.has(link.worlds[0]) and worlds.has(link.worlds[1]) \
-				and (worlds[link.worlds[0]].width != worlds[link.worlds[1]].width
-				or worlds[link.worlds[0]].height != worlds[link.worlds[1]].height):
-			errors.append("gate '%s' is stacked, so its worlds must be the same size" % link.site)
+				and parent_of(link.worlds[0]) != parent_of(link.worlds[1]):
+			errors.append("gate '%s' is stacked, so it joins a world and its subworld (or two of its subworlds)" % link.site)
 		for world_id: String in link.worlds:
 			if not worlds.has(world_id):
 				errors.append("gate '%s' names unknown world '%s'" % [link.site, world_id])
