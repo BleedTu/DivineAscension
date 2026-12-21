@@ -46,10 +46,10 @@ func test_sites_pay_income_each_month() -> void:
 	var gold: int = core.state.players[0].resources["gold"]
 	var iron: int = core.state.players[0].resources["iron"]
 	var dawn: FactionDef = core.content.get_faction(core.state.players[0].faction_id)
-	var radiance: int = dawn.gathered_at("citadel").get("radiance", 0) + dawn.gathered_at("mine").get("radiance", 0)
-	var expected: Dictionary[String, int] = {"gold": 14, "iron": 6}
-	if radiance > 0:
-		expected["radiance"] = radiance
+	var white_gems: int = dawn.gathered_at("citadel").get("white_gems", 0) + dawn.gathered_at("mine").get("white_gems", 0)
+	var expected: Dictionary[String, int] = {"gold": 14, "food": 10, "wood": 3, "stone": 1, "iron": 6}
+	if white_gems > 0:
+		expected["white_gems"] = white_gems
 	assert_eq(Economy.income_of(core.content, core.state, 0), expected, "site income plus the faction's own resource")
 	_end_month()
 	assert_eq(core.state.players[0].resources["gold"], gold + 14)
@@ -164,8 +164,8 @@ func test_recruiting_a_commander_starts_a_new_army_that_waits_a_month() -> void:
 func test_recruitment_is_limited_by_slots_money_and_faction() -> void:
 	var citadel: SiteState = TestFixtures.add_site(core, "citadel", Vector2i(0, 0), 0)
 	TestFixtures.add_army(core, 0, Vector2i(0, 0), {"dawn_herald": 1})
-	core.state.players[0].resources["gold"] = 10000
-	core.state.players[0].resources["iron"] = 10000
+	for resource_id: String in core.state.players[0].resources:
+		core.state.players[0].resources[resource_id] = 10000
 	var slots: int = core.content.get_site("citadel").recruit_slots
 	for _i: int in slots:
 		assert_true(core.submit(RecruitCommand.create(0, citadel.id, "dawn_archer")).ok)

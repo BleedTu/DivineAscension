@@ -13,9 +13,9 @@
 		{ "id": "boots_of_striding", "name": "Boots of Striding (placeholder)", "slot": "feet", "army_move": 1 },
 		{ "id": "war_banner", "name": "War Banner (placeholder)", "slot": "misc", "bonus": { "morale": 4, "attack": 1 } },
 		{ "id": "gilded_idol", "name": "Gilded Idol (placeholder)", "slot": "misc", "income": { "gold": 8 } },
-		{ "id": "eye_of_the_creator", "name": "Fragment: the Creator's Eye", "slot": "head", "unique": true, "bonus": { "magic_resistance": 6 }, "income": { "divinity": 3 } },
-		{ "id": "hand_of_the_creator", "name": "Fragment: the Creator's Hand", "slot": "hands", "unique": true, "bonus": { "attack": 4, "strength": 3 }, "income": { "divinity": 2 } },
-		{ "id": "heart_of_the_creator", "name": "Fragment: the Creator's Heart", "slot": "body", "unique": true, "bonus": { "armor": 4, "morale": 6 }, "income": { "divinity": 4 } }
+		{ "id": "eye_of_the_creator", "name": "Fragment: the Creator's Eye", "slot": "head", "unique": true, "bonus": { "magic_resistance": 6 }, "income": { "white_gems": 1 } },
+		{ "id": "hand_of_the_creator", "name": "Fragment: the Creator's Hand", "slot": "hands", "unique": true, "bonus": { "attack": 4, "strength": 3 }, "income": { "red_gems": 1 } },
+		{ "id": "heart_of_the_creator", "name": "Fragment: the Creator's Heart", "slot": "body", "unique": true, "bonus": { "armor": 4, "morale": 6 }, "income": { "white_gems": 2 } }
 	],
 	"loot_tables": [
 		{ "id": "lair_treasure", "items": [

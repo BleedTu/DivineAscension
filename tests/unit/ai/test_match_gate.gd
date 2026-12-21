@@ -30,6 +30,18 @@ func test_the_ai_leaves_rivals_alone_when_told_to() -> void:
 	assert_not_null(core.state.get_army(rival.id))
 
 
+func test_an_army_on_its_way_to_a_far_target_does_not_turn_back_home() -> void:
+	# The village is farther than the bot's first look around, its citadel close behind it.
+	var core: GameCore = TestFixtures.arena(PackedStringArray(["p".repeat(70)]))
+	TestFixtures.add_site(core, "citadel", Vector2i(4, 0), 0)
+	TestFixtures.add_site(core, "village", Vector2i(68, 0), GameState.NEUTRAL)
+	core.state.players[0].resources["gold"] = 0
+	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(10, 0), {"dawn_herald": 1, "dawn_spearman": 20})
+	assert_gt(58, army.max_ap(core.content) * ConquestBot.SEARCH_MONTHS, "the village is out of the first look")
+	ConquestBot.play_turn(core, 0, false)
+	assert_gt(core.state.get_army(army.id).pos.cell.x, 10, "it goes on toward the village")
+
+
 func test_the_ai_casts_rituals() -> void:
 	var core: GameCore = _ai_game(4)
 	var casts: int = 0

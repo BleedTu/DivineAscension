@@ -8,7 +8,7 @@ var core: GameCore
 func before_each() -> void:
 	core = TestFixtures.arena(PackedStringArray(["ppppp", "ppppp", "ppppp"]))
 	core.state.players[0].resources["gold"] = 10000
-	core.state.players[0].resources["radiance"] = 1000
+	core.state.players[0].resources["white_gems"] = 1000
 
 
 func _ids(army: ArmyState, def_id: String, count: int) -> Array[int]:

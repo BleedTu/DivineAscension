@@ -7,10 +7,10 @@ extends GutTest
 const MATCH_SEEDS: Array[int] = [3, 8]
 const MATCH_MONTHS: int = 200
 ## One faction alone tames every world it can reach (from test_tame_gate). How long it takes depends mostly on
-## where the dice send it and how the clouds drift (with the Cloud Realm about 140 to 210 months on seeds 1 and
-## 3), so this limit only catches a world that cannot be tamed at all. Random events are off: revolts, beasts and rifts would keep bringing the wild back.
+## where the dice send it and how the clouds drift (about 170 to 310 months on
+## seeds 1 to 3), so this limit only catches a world that cannot be tamed at all. Random events are off: revolts, beasts and rifts would keep bringing the wild back.
 const TAME_SEEDS: Array[int] = [1, 3]
-const TAME_MONTHS: int = 250
+const TAME_MONTHS: int = 325
 
 
 ## Dawn against Dusk (the Senator has its own game below: in a three-way game its AI can take far longer than
@@ -53,27 +53,34 @@ func test_ai_games_are_played_to_a_victory() -> void:
 
 
 ## Dawn and Dusk only: the Senator, without magic or summons yet, cannot beat every lair and roost alone (by design
-## a weaker start; it leaves the dragons and much of the Underworld wild in 250 months).
-func test_conquest_bot_tames_every_world_with_the_mage_factions() -> void:
+## a weaker start; it leaves the dragons and much of the Underworld wild in all that time).
+func test_conquest_bot_tames_every_world_with_the_dawn_covenant() -> void:
+	_tame("dawn_covenant")
+
+
+func test_conquest_bot_tames_every_world_with_the_dusk_conclave() -> void:
+	_tame("dusk_conclave")
+
+
+func _tame(faction_id: String) -> void:
 	var db: ContentDB = TestFixtures.content()
-	for faction_id: String in ["dawn_covenant", "dusk_conclave"]:
-		for game_seed: int in TAME_SEEDS:
-			var setup: GameSetup = GameSetup.create(game_seed, db.world_order[0]).add_seat("Bot", faction_id, true)
-			setup.random_events = false
-			var core: GameCore = GameCore.new_game(db, setup)
-			var worlds: Array[int] = []
-			for world_id: String in db.worlds_linked_from(setup.world_id, false):
-				worlds.append(core.state.world_index_of(world_id))
-			var tamed: Dictionary[int, int] = {}
-			while core.state.turn < TAME_MONTHS and not core.state.is_over() and _wild(db, core, worlds) > 0:
-				for event: GameEvent in ConquestBot.play_turn(core, 0):
-					if event.type == GameEvent.WORLD_TAMED:
-						var world: int = DictRead.get_int(event.data, "world")
-						tamed[world] = (tamed[world] if tamed.has(world) else 0) + 1
-			for world: int in worlds:
-				assert_eq(ConquestRules.wild_left(db, core.state, world), 0,
-					"%s seed %d: world %d not tamed in %d months" % [faction_id, game_seed, world, TAME_MONTHS])
-				assert_eq(tamed[world] if tamed.has(world) else 0, 1, "%s seed %d: one WORLD_TAMED event for world %d" % [faction_id, game_seed, world])
+	for game_seed: int in TAME_SEEDS:
+		var setup: GameSetup = GameSetup.create(game_seed, db.world_order[0]).add_seat("Bot", faction_id, true)
+		setup.random_events = false
+		var core: GameCore = GameCore.new_game(db, setup)
+		var worlds: Array[int] = []
+		for world_id: String in db.worlds_linked_from(setup.world_id, false):
+			worlds.append(core.state.world_index_of(world_id))
+		var tamed: Dictionary[int, int] = {}
+		while core.state.turn < TAME_MONTHS and not core.state.is_over() and _wild(db, core, worlds) > 0:
+			for event: GameEvent in ConquestBot.play_turn(core, 0):
+				if event.type == GameEvent.WORLD_TAMED:
+					var world: int = DictRead.get_int(event.data, "world")
+					tamed[world] = (tamed[world] if tamed.has(world) else 0) + 1
+		for world: int in worlds:
+			assert_eq(ConquestRules.wild_left(db, core.state, world), 0,
+				"%s seed %d: world %d not tamed in %d months" % [faction_id, game_seed, world, TAME_MONTHS])
+			assert_eq(tamed[world] if tamed.has(world) else 0, 1, "%s seed %d: one WORLD_TAMED event for world %d" % [faction_id, game_seed, world])
 
 
 func _wild(db: ContentDB, core: GameCore, worlds: Array[int]) -> int:

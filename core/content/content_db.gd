@@ -51,11 +51,14 @@ var world_order: PackedStringArray = PackedStringArray()
 ## The map sizes a new game can have (data/rules.json "map"): the Mortal Realm's width and height in tiles; the
 ## other worlds follow it ([method world_size]). [member default_map_size] is picked unless the player chooses.
 var map_sizes: Array[int] = [64, 128, 256, 512]
-var default_map_size: int = 256
+var default_map_size: int = 128
 ## Gate pairs joining worlds, in file order.
 var gate_links: Array[GateLinkDef] = []
 ## Action points to step through a gate.
 var gate_cost: int = 2
+## What players stockpile and pay with (data/resources.json), and their ids in the order they are shown.
+var resources: Dictionary[String, ResourceDef] = {}
+var resource_order: PackedStringArray = PackedStringArray()
 var units: Dictionary[String, UnitDef] = {}
 var traits: Dictionary[String, TraitDef] = {}
 ## Trait ids in file order.
@@ -255,6 +258,10 @@ func _add_linked(found: PackedStringArray) -> void:
 static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mod] = []) -> ContentDB:
 	var db: ContentDB = ContentDB.new()
 	db.mods = with_mods
+	for entry: Dictionary in db._read_list(dir, "resources.json", "resources"):
+		var resource: ResourceDef = ResourceDef.from_dict(entry, db.errors)
+		db._add(db.resources, resource.id, resource, "resource")
+		db.resource_order.append(resource.id)
 	for entry: Dictionary in db._read_list(dir, "terrain.json", "terrain"):
 		var def: TerrainDef = TerrainDef.from_dict(entry, db.errors)
 		db._add(db.terrain, def.id, def, "terrain")
@@ -675,7 +682,7 @@ func _read_rules(dir: String) -> void:
 ## Shows the content's names, descriptions and texts in the player's language ([Lang]); the data stays English.
 func _translate() -> void:
 	var defs: Array[Object] = []
-	for collection: Dictionary in [terrain, worlds, units, weapons, spells, factions, sites, groups, battle_objects,
+	for collection: Dictionary in [resources, terrain, worlds, units, weapons, spells, factions, sites, groups, battle_objects,
 			rituals, items, events, secrets, traits]:
 		for def: Object in collection.values():
 			defs.append(def)
@@ -714,7 +721,35 @@ func _add(into: Dictionary, id: String, def: RefCounted, kind: String) -> void:
 	into[id] = def
 
 
+## Reports resource ids in [param amounts] that data/resources.json does not have.
+func _check_resources(amounts: Dictionary[String, int], what: String) -> void:
+	for resource_id: String in amounts:
+		if not resources.has(resource_id):
+			errors.append("%s names unknown resource '%s'" % [what, resource_id])
+
+
+## What one of [param resource_id] is worth to the AI, beside one gold.
+func resource_value(resource_id: String) -> float:
+	return resources[resource_id].value if resources.has(resource_id) else 1.0
+
+
 func _check_references() -> void:
+	for unit: UnitDef in units.values():
+		_check_resources(unit.cost, "unit '%s'" % unit.id)
+	for site: SiteDef in sites.values():
+		_check_resources(site.income, "site '%s'" % site.id)
+		_check_resources(site.bounty, "site '%s'" % site.id)
+	for ritual: RitualDef in rituals.values():
+		_check_resources(ritual.cost, "ritual '%s'" % ritual.id)
+		_check_resources(ritual.gain, "ritual '%s'" % ritual.id)
+	for offer: MercenaryDef in mercenaries.values():
+		_check_resources(offer.cost, "mercenary offer '%s'" % offer.id)
+	for item: ItemDef in items.values():
+		_check_resources(item.income, "item '%s'" % item.id)
+	for faction: FactionDef in factions.values():
+		_check_resources(faction.start_resources, "faction '%s'" % faction.id)
+		for site_id: String in faction.gathers:
+			_check_resources(faction.gathered_at(site_id), "faction '%s'" % faction.id)
 	for trait_def: TraitDef in traits.values():
 		for weapon_id: String in trait_def.weapons:
 			if not weapons.has(weapon_id):

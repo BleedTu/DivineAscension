@@ -1,6 +1,6 @@
 # Divine Ascension: roadmap
 
-Last updated 2026-12-19. This is the plan from here to the full game. The creative lead owns the lore, the factions, the beings and the art, and is designing the building, control, crafting, alchemy and magic systems. The engine side builds the systems. Each step below is one or a few branches, each playable and tested on its own.
+Last updated 2026-12-21. This is the plan from here to the full game. The creative lead owns the lore, the factions, the beings and the art, and is designing the building, control, crafting, alchemy and magic systems. The engine side builds the systems. Each step below is one or a few branches, each playable and tested on its own.
 
 **Status marks:** ✅ done · 🔶 started (what is left is said) · no mark: not started.
 
@@ -123,25 +123,98 @@ Workshop and a language menu come with the release (see "Release on Steam").
 ### 7. Pills and consumables
 One-use items that grant traits for a time or for good. They come from finds and markets, and later from alchemy (step 13).
 
-## Then: the land (after the creative lead's design of building and control)
+## Now: the land
 
-### 8. Bigger worlds, climate and regions
-- **Map generation 2.0:** much larger maps, built like a climate map. Snow in the north, deserts and savanna in the south; mountain ranges as long chains; redwood and magic forests; civilized lands; northern barbarian lands; every biome at least once, grass and forest as the default.
-- **Regions:** named areas with borders, the unit that population, control and resources work on.
+Designed in the creative lead's design chats on 2026-12-21: biomes, resources, regions, control, population and buildings. **Build order:** 8a resources, 8b biomes, 8c regions and control, 10 buildings, 11 population. Each needs the one before it. Numbers are first proposals; a line marked *open* waits for the creative lead.
+
+**The idea that ties them together:** people are the real currency. The same villagers can work a mine, become spearmen or build a fort, but not all three. People work buildings, buildings make goods, control decides how much of the goods reaches you, goods feed people and raise soldiers, and soldiers and forts make control.
+
+### 8a. 🔶 Resources
+**The list (decided):** gold, food, wood, stone, iron and four gems (red, green, blue, white), beside a faction's own (umbra). Radiance and divinity are gone.
+
+| Resource | Job |
+| --- | --- |
+| Gold | mercenaries, trade, bribes |
+| Food | growth, feeding armies |
+| Wood | quick buildings, siege weapons |
+| Stone | forts, walls, high tiers |
+| Iron | good soldiers |
+| Red gems | war, fire, blood: weapon upgrades, war and demon rituals |
+| Green gems | life, growth: healing, nature magic |
+| Blue gems | the arcane: mages, spell books, the Violet Robes |
+| White gems | holy, the rarest: angels, holy rituals, top items |
+
+**Done:** the resources in `data/resources.json` with icons; lumber camps, quarries, a ruby vein, an emerald grove and a sapphire grotto on the map; food from farms, villages and hamlets; white gems from holy ground; first costs in recruits, mercenaries and rituals. **Left:** armies eating food (with regions and population, so it can be planned for); building costs (10).
+
+### 8b. Three new biomes for the Mortal Realm
+Each is rich in one thing and poor in another (0 to 5; plains for comparison):
+
+| | Plains | Old Weald | Ember Badlands | Frostfjords |
+| --- | --- | --- | --- | --- |
+| Food | 5 | 3 | 0 | 2 |
+| Wood | 1 | 5 | 0 | 2 |
+| Stone | 1 | 1 | 3 | 4 |
+| Iron | 0 | 0 | 5 | 1 |
+| Gold | 2 | 1 | 2 | 3, runs dry |
+| Gems | none | green 3 | red 4 | blue 3, white 1 to 2 |
+| Population | high | medium | very low | low |
+| Danger | low | ambushes, beasts | attrition, eruptions | cold, ancient guardians |
+
+- **Old Weald** (ancient forest, blue-green, about `#2c5a34`):
+  - *Terrain:* `weald` (move 3; dense trees break charges and block missiles) and `weald_clearing` (move 1; the only place for settlements).
+  - *Sites:* Lumber Camp (wood +6; over-harvesting turns weald into plain forest), Elder Tree (green gems +2, guarded; felling it pays once and enrages nearby lairs), Hunters' Lodge (food +3; woodsmen and archers; feeds nearby armies), Druid Circle (faster healing), Witch's Hut (potions and curses for green gems), Beast Den (boars, bears, later worse).
+  - *Rules:* armies in the weald are seen only from one tile away and ambush with the first round. Fire burns it to `ash_field`, fertile land that grows back over many months. The Imprisoned Darkness can turn it into Blackwood.
+- **Ember Badlands** (volcanic red canyons, about `#8a3e22`):
+  - *Terrain:* `badlands` (move 2), `canyon_wall` (impassable, makes passes), `ash_flat` (move 1; ash storms cut sight).
+  - *Sites:* Deep Ironworks (iron +8; eats food and the nearest village's people), Ruby Vent (red gems +3; erupts every few months), Outlaw Hold (raids income within 3 tiles; survivors can be hired), Ancient Slag Forge (iron and red gems raise an item's tier), Wyrm Bones (a secret or treasure), Salamander Nest.
+  - *Rules:* armies lose a few percent each month, unless beside their own site or used to heat. Hell breaks through here first. In battle, lava cracks and rocks; heavy armour tires.
+- **Frostfjords** (cold northern coast, blue-white and black):
+  - *Terrain:* `tundra` (move 1), `glacier` (move 3; no cavalry or siege; slippery), `snow_pine` (some wood), `fjord` (a sea inlet that can freeze over).
+  - *Sites:* Gold Wash (gold +7, falling until it is dry), Granite Quarry (stone +6), Sapphire Grotto (blue gems +2; the Violet Robes want it), Fjord Fishing Village (food +4, the only good food there), Frozen Vault (white gems and loot behind a brutal guardian), Starfall Crater (white gems +1, holy; angels and demons both want it).
+  - *Rules:* armies lose health each month away from settlements, unless used to the cold. A ritual or event freezes the fjords and opens ways across.
+
+**New rules this needs:** monthly harm by terrain, sites that run dry or erupt, terrain that changes, hidden armies.
+
+### 8c. Regions and control
+The game stays on tiles. **A region is a named group of neighbouring tiles**, like a county: about 200 tiles, irregular (*open: how big*).
+- **Made with the map:** each grows from a centre (a town, a village, an empty spot in the wilds) outward; mountains and water are costly to cross, so borders follow the land. Every tile has one region, and borders never move. Small and rich around the Capitolum, huge and empty in the north.
+- **A tile holds** terrain, armies, sites and buildings. **A region holds** its name and main biome, population and happiness, control per faction, one order, and how many buildings it can support.
+- **Control, 0 to 100 for each faction in a region:** the seat, forts, garrisons, armies and loyal people raise it, the centre most of all; distance, unrest and rivals lower it. Nobody owns a region outright, so a border can stay disputed for years.
+
+| Control | What it means |
+| --- | --- |
+| 0 to 19 Wild | nothing reaches you; only outposts can be built |
+| 20 to 49 Contested | part of the goods; basic buildings |
+| 50 to 79 Held | most goods; recruiting and forts |
+| 80 and more Core | everything; unique buildings and laws |
+
+- **What you get = a building's yield × its workers × your control.** What does not reach you goes to whoever really runs the region: bandits, smugglers, a rival, a later rebel army. Neglected regions arm your enemies with your own iron.
+- **Against snowballing:** distance lowers control, conquered people start disloyal, rich regions draw raids and decrees, and a smaller realm has shorter ways.
+- **Shown:** thin borders and names, a region summary on a tile, a map mode coloured by control. Unexplored regions stay unnamed.
+
+### 8. Bigger worlds and climate
+- **Map generation 2.0:** built like a climate map. Snow in the north, deserts and savanna in the south; mountain ranges as long chains; redwood and magic forests; civilized lands; northern barbarian lands; every biome at least once, grass and forest as the default. ✅ Map sizes up to 512 x 512 are done.
 - **Speed:** AI turn time and drawing speed are measured at each size.
 
 ### 9. Seasons and winter
 Seasons change the land: in winter snow everywhere except dry lands, affecting movement, supply and some units.
 
-### 10. Resources, buildings and control
-- **New resources:** wood, stone, iron and more, by region and biome.
-- **Buildings** on the map and in the citadel produce them.
-- **Control:** an influence map from the capital (growing with population and buildings), forts and towers, and armies. Control decides what a region gives you and who may build there.
+### 10. Buildings
+- **Two layers:** the seat (citadel, villa, lair, tree) has slots and tiers for recruits, magic, crafting and defence; map buildings stand on tiles, produce, defend and spread control.
+- **Buildings are sites**, one entry in data with what they cost, how many months they take, on which terrain, and the control they need. Capturing, garrisons, saves and the AI's site values carry over.
+- **Building:** a commander on the tile builds basic ones; Engineers build faster and are needed for forts. A half-built one can be razed or taken over.
+- **Taken, damaged, razed or pillaged:** pillaging pays loot but costs relations and counts in the Senator's damage ledger.
+- **Upkeep and tiers:** a camp grows into a fort, then a castle, each dearer to keep.
+- **They feed other systems:** strong recruits need a building and a resource; infirmaries treat wounds; training grounds give experience; mage towers and ritual circles; forges, labs and markets; granaries for winter; the Senate's great works.
+- **How a faction builds is part of its rulebook:** see "How each faction builds" in [FACTIONS.md](FACTIONS.md).
+- **First version:** buildable sites; two or three that produce and one tower for control; one recruit that needs a building; the AI builds when rich; the Senator's estate.
 
 ## Then: people (after the population design is final)
 
 ### 11. Population
-- **Per region:** a population with a race, size and growth.
+- **Per region:** a population with a race, size and growth. It grows with food, safety and happiness.
+- **People are workers or soldiers:** they staff buildings, and recruits leave the population (*open: recommended by the design chat*). A lost battle leaves empty farms; disbanded soldiers settle where they stand.
+- **One order per region** instead of assigning workers: **Grow** (more people, fewer goods), **Work** (more goods, happiness falls), **Levy** (fast recruits, production collapses), **Pacify** (control through terror, happiness falls).
 - **Classes:** leaders, elites, soldiers, commoners, slaves.
 - **Starting stats:** happiness, loyalty and rebellion. The rest (prosperity, power, authority) are added where they make a decision different.
 - **Choices:** taxes and terror.
@@ -243,7 +316,7 @@ The cost that grows is the thinking at the end of each month. The answers, in th
 | 3 Journal | which lore pieces exist and where hints point |
 | 4 Rulebooks | the third faction's rules |
 | 5–7 Items, learning, pills | items by tier, magic schools, spell and ritual lists |
-| 8–10 Land | biome list, resources, buildings and control design |
+| 8–10 Land | region size, what each gem buys beyond the first uses, building lists per faction, art for the three biomes and the new sites |
 | 11–12 Population | final class stats, laws and civics |
 | 13 Trade and making | crafting and alchemy design, recipes |
 | 14–16 Living world | NPC factions, gods, agendas, the End War conditions |

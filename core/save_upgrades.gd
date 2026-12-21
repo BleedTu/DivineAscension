@@ -14,7 +14,7 @@ extends RefCounted
 ## Reading code ([code]from_dict[/code]) then reads only the current layout.
 
 ## The version saves are written in.
-const CURRENT: int = 2
+const CURRENT: int = 3
 
 
 ## The version of [param data] (a save); 0 when it is no save this game ever wrote.
@@ -50,6 +50,8 @@ static func _step(version: int, save: Dictionary) -> void:
 	match version:
 		2:
 			_to_2(save)
+		3:
+			_to_3(save)
 
 
 ## 2: battle orders are named ("auto", "advance", "hit_and_run", "hold") instead of numbered (0 advance, 1 hold),
@@ -65,6 +67,20 @@ static func _to_2(save: Dictionary) -> void:
 		command["order"] = _named_order(command["order"] if command.has("order") else 0)
 		command.erase("target")
 		command["focus"] = ""
+
+
+## 3: radiance and divinity are gone (five radiance became a white gem, as the rituals' prices did), and every
+## player has food, wood, stone and gems.
+static func _to_3(save: Dictionary) -> void:
+	for player: Dictionary in DictRead.get_dict_array(DictRead.get_dict(save, "state"), "players"):
+		var stock: Dictionary = DictRead.get_dict(player, "resources")
+		for resource_id: String in ["food", "wood", "stone", "iron", "red_gems", "green_gems", "blue_gems", "white_gems"]:
+			if not stock.has(resource_id):
+				stock[resource_id] = 0
+		stock["white_gems"] = DictRead.get_int(stock, "white_gems") + floori(DictRead.get_int(stock, "radiance") / 5.0)
+		stock.erase("radiance")
+		stock.erase("divinity")
+		player["resources"] = stock
 
 
 static func _named_order(number: Variant) -> String:

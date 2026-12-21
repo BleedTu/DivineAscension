@@ -417,8 +417,9 @@ static func _move_army(core: GameCore, player_id: int, army: ArmyState, attack_p
 	var target: Vector3i = _senate_goal(core, player_id, army, far)
 	if target == NOWHERE:
 		target = _pick_target(core, player_id, army, far, attack_players, stack_power)
-	if target == here:
-		# Nothing in range: look over the whole map.
+	if target == here or (target == _home(core, player_id, army, far) and _home_site(core, player_id, Pathfinder.pos_of(target))):
+		# Nothing in range: look over the whole map before settling for going home (an army halfway to a far
+		# target would otherwise turn back every time).
 		far = Pathfinder.reachable(graph, here, WHOLE_MAP, MovementRules.blocked_for(core.content, state, player_id))
 		target = _pick_target(core, player_id, army, far, attack_players, stack_power)
 	if target == here:
@@ -774,7 +775,7 @@ static func _site_value(content: ContentDB, state: GameState, site: SiteState, p
 	var value: float = 0.0
 	var paid: Dictionary[String, int] = WorldRules.site_income(content, state, site)
 	for resource_id: String in paid:
-		value += paid[resource_id] * 3.0
+		value += paid[resource_id] * 3.0 * content.resource_value(resource_id)
 	if def.recruit and site.owner >= 0:
 		value += CITADEL_VALUE
 	var player: PlayerState = state.players[player_id]

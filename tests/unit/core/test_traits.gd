@@ -174,7 +174,7 @@ func test_the_ai_counts_traits_and_casts_a_bestowal() -> void:
 	Traits.grant_army(core.content, army, "ethereal", 2)
 	assert_gt(ConquestBot.army_power(core.content, army), before * 1.3, "ethereal troops count for much more")
 	assert_eq(ConquestBot._trait_gain(core.content, army, "ethereal"), 0.0, "not twice")
-	core.state.players[0].resources["radiance"] = 100
+	core.state.players[0].resources["white_gems"] = 100
 	var result: CommandResult = core.submit(CastRitualCommand.create(0, army.id, "dawnstride"))
 	assert_true(result.ok, result.reason)
 	assert_eq(army.traits["swift"], 3, "the army is swift for three months")

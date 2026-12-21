@@ -55,14 +55,15 @@ func refresh() -> void:
 
 func _treasury(state: GameState, player: PlayerState) -> GridContainer:
 	var grid: GridContainer = GridContainer.new()
-	grid.columns = 3
+	grid.columns = 5
 	grid.add_theme_constant_override("h_separation", 28)
 	var income: Dictionary[String, int] = Economy.income_of(Game.content, state, player.id)
-	var ids: Array[String] = []
-	ids.assign(player.resources.keys())
-	for resource_id: String in ids:
+	for resource_id: String in Economy.shown_to(Game.content, player):
 		var gained: int = income[resource_id] if income.has(resource_id) else 0
-		grid.add_child(Parchment.label("%s %d (%+d)" % [resource_id.capitalize(), player.resources[resource_id], gained]))
+		var cell: HBoxContainer = HBoxContainer.new()
+		cell.add_child(ResourceIcon.make(resource_id, 22.0))
+		cell.add_child(Parchment.label("%d (%+d)" % [player.resources[resource_id] if player.resources.has(resource_id) else 0, gained]))
+		grid.add_child(cell)
 	return grid
 
 
