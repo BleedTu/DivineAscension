@@ -846,6 +846,7 @@ static func _site_value(content: ContentDB, state: GameState, site: SiteState, p
 	var paid: Dictionary[String, int] = WorldRules.site_income(content, state, site)
 	for resource_id: String in paid:
 		value += paid[resource_id] * 3.0 * content.resource_value(resource_id)
+	value = _value_in_region(content, state, site, player_id, value)
 	if def.recruit and site.owner >= 0:
 		value += CITADEL_VALUE
 	var player: PlayerState = state.players[player_id]
@@ -864,6 +865,30 @@ static func _site_value(content: ContentDB, state: GameState, site: SiteState, p
 	for resource_id: String in def.bounty:
 		value += def.bounty[resource_id]
 	return value
+
+
+## What an income worth [param value] at [param site] is worth to [param player_id] where regions count
+## ([RegionControl]): the more control the site would bring there, the more, and the income of their other sites in
+## the region that comes with it. So the bot fills up regions near its seat rather than take a site here and there.
+static func _value_in_region(content: ContentDB, state: GameState, site: SiteState, player_id: int, value: float) -> float:
+	var map: RegionMap = RegionControl.on(state, site.pos.world)
+	if map == null:
+		return value
+	var region: int = map.region_at(site.pos.cell)
+	var without: float = _control_worth(RegionControl.goal(content, state, player_id, site.pos.world, region).total())
+	var with_it: float = _control_worth(RegionControl.goal(content, state, player_id, site.pos.world, region, [], site).total())
+	var others: float = 0.0
+	for own: SiteState in RegionControl.sites_of(content, state, player_id, site.pos.world, region):
+		var paid: Dictionary[String, int] = WorldRules.site_income(content, state, own)
+		for resource_id: String in paid:
+			others += paid[resource_id] * 3.0 * content.resource_value(resource_id)
+	return value * with_it + others * maxf(with_it - without, 0.0)
+
+
+## How much of an income [param control] of a region is worth to the bot: even land out of its control is worth a
+## little, since more sites there will bring control.
+static func _control_worth(control: int) -> float:
+	return 0.3 + 0.7 * control / 100.0
 
 
 ## Whether holding a site of [param site_id] is one of [param victory]'s requirements.

@@ -2,12 +2,15 @@ class_name SiteState
 extends RefCounted
 ## One site on the map (citadel, village, lair...) and who holds it.
 
-## Counts every change of any site's tile or owner, so [GameState]'s indexes know to rebuild.
+## Counts every change of any site's kind, tile or owner, so [GameState]'s indexes know to rebuild.
 static var changes: int = 0
 
 var id: int = 0
 ## Which entry of data/sites.json this site is.
-var def_id: String = ""
+var def_id: String = "":
+	set(value):
+		def_id = value
+		changes += 1
 ## Set it whole (never change its parts): setting it keeps [GameState]'s tile index right.
 var pos: WorldPos = WorldPos.new():
 	set(value):

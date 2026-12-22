@@ -17,6 +17,9 @@ var seats: Array[Seat] = []
 var random_events: bool = true
 ## Whether the fog of war is on ([Sight]). The game turns it on; tests, tools and saves from before it have none.
 var fog: bool = false
+## Whether the land is divided into regions players control ([RegionControl]), a trial. The game turns it on; tests,
+## tools and saves from before it have none.
+var regions: bool = false
 ## The map's size: the starting world's width and height in tiles, one of [member ContentDB.map_sizes]; 0 for the
 ## worlds' base sizes (tests and tools). See [method ContentDB.world_size].
 var map_size: int = 0
@@ -61,7 +64,7 @@ func to_dict() -> Dictionary:
 	for seat: Seat in seats:
 		seat_list.append({"name": seat.name, "faction": seat.faction_id, "ai": seat.is_ai})
 	# The seed is text: JSON numbers would lose 64-bit precision.
-	return {"seed": str(game_seed), "world": world_id, "seats": seat_list, "random_events": random_events, "fog": fog, "map_size": map_size}
+	return {"seed": str(game_seed), "world": world_id, "seats": seat_list, "random_events": random_events, "fog": fog, "regions": regions, "map_size": map_size}
 
 
 static func from_dict(data: Dictionary) -> GameSetup:
@@ -70,5 +73,6 @@ static func from_dict(data: Dictionary) -> GameSetup:
 		setup.add_seat(DictRead.get_string(entry, "name"), DictRead.get_string(entry, "faction"), DictRead.get_bool(entry, "ai", false))
 	setup.random_events = DictRead.get_bool(data, "random_events", true)
 	setup.fog = DictRead.get_bool(data, "fog", false)
+	setup.regions = DictRead.get_bool(data, "regions", false)
 	setup.map_size = DictRead.get_int(data, "map_size")
 	return setup

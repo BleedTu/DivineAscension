@@ -23,6 +23,8 @@ var _treasury: HBoxContainer
 var _world_bar: WorldBar
 var _world_info: WorldInfo
 var _tile_info: Label
+## The tile under the mouse, which it tells about.
+var _hovered: Vector2i = Vector2i(-1, -1)
 var _message: Label
 var _message_time: float = 0.0
 ## The frame rate, bottom right (F3 shows or hides it here and on the battle screen).
@@ -32,6 +34,8 @@ var _recruit_button: Button
 ## The key help along the bottom, and the button showing or hiding it (F1).
 var _help: Label
 var _help_button: Button
+## Turns the control view of the regions on or off (C); shown only in games with regions.
+var _control_button: Button
 ## The selected army's commander: buttons for its rituals, troops and stats (top right).
 var commander_panel: CommanderPanel
 var _item_panel: ItemPanel
@@ -75,7 +79,7 @@ func show_message(text: String) -> void:
 	_message.visible = true
 	_message_time = MESSAGE_SECONDS
 	_message.reset_size()
-	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 110)
+	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 136)
 
 
 func _process(delta: float) -> void:
@@ -108,6 +112,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_relations.toggle()
 		KEY_B:
 			open_recruit()
+		KEY_C:
+			show_control(not map_view.regions.control_shown)
 		KEY_F1:
 			show_controls(not _help.visible)
 		KEY_P:
@@ -248,7 +254,7 @@ func _build() -> void:
 	_help = _outlined_label(14)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	_help.text = Lang.t("Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect\nTab: next army   Q / T / I / E: rituals, troops, stats, through a portal   B: recruit   R: report   G: goals   O: relations   P: Empire   L: chronicle   PgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom   F3: fps")
+	_help.text = Lang.t("Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect\nTab: next army   Q / T / I / E: rituals, troops, stats, through a portal   B: recruit   R: report   G: goals   O: relations   P: Empire   C: control of regions   L: chronicle   PgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom   F3: fps")
 	root.add_child(_help)
 	_help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 	_help_button = _button(Lang.t("Controls (F1)"), func() -> void: show_controls(not _help.visible))
@@ -256,6 +262,13 @@ func _build() -> void:
 	root.add_child(_help_button)
 	_help_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_help_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
+	_control_button = _button(Lang.t("Control map (C)"), func() -> void: show_control(not map_view.regions.control_shown))
+	_control_button.toggle_mode = true
+	_control_button.add_theme_font_size_override("font_size", 12)
+	_control_button.tooltip_text = Lang.t("Colours every region by who controls it. Control decides how much of a region's goods reaches you.")
+	root.add_child(_control_button)
+	_control_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_control_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
 	show_controls(UserSettings.show_controls, false)
 
 	_fps = FpsLabel.add_to(root, 58)
@@ -309,13 +322,16 @@ func _outlined_label(font_size: int) -> Label:
 	return label
 
 
-## One resource in the top bar: its icon, the stock, and under it, small, the monthly gain.
-func _stock(resource_id: String, amount: int, gain: int) -> HBoxContainer:
+## One resource in the top bar: its icon, the stock, and under it, small, the monthly gain. [param whole]: the gain
+## if everything reached you ([RegionControl]).
+func _stock(resource_id: String, amount: int, gain: int, whole: int) -> HBoxContainer:
 	var cell: HBoxContainer = HBoxContainer.new()
 	cell.add_theme_constant_override("separation", 2)
 	cell.mouse_filter = Control.MOUSE_FILTER_PASS
 	cell.tooltip_text = Lang.t("%s: %d, %+d each month") % [Economy.resource_name(resource_id).capitalize(), amount, gain] \
 		+ "\n" + Game.content.resources[resource_id].description
+	if whole > gain:
+		cell.tooltip_text += "\n" + Lang.t("%d more each month does not reach you: your control of its regions is too weak.") % (whole - gain)
 	var icon: ResourceIcon = ResourceIcon.make(resource_id, 20.0)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.tooltip_text = cell.tooltip_text
@@ -354,12 +370,14 @@ func _refresh() -> void:
 	var month: ContentDB.Month = Game.content.month_for_turn(state.turn)
 	var faction: FactionDef = Game.content.get_faction(player.faction_id)
 	var income: Dictionary[String, int] = Economy.income_of(Game.content, state, player.id)
+	var whole: Dictionary[String, int] = Economy.income_of(Game.content, state, player.id, true)
 	for child: Node in _treasury.get_children():
 		_treasury.remove_child(child)
 		child.queue_free()
 	for resource_id: String in Economy.shown_to(Game.content, player):
 		_treasury.add_child(_stock(resource_id, player.resources[resource_id] if player.resources.has(resource_id) else 0,
-			income[resource_id] if income.has(resource_id) else 0))
+			income[resource_id] if income.has(resource_id) else 0, whole[resource_id] if whole.has(resource_id) else 0))
+	_control_button.visible = state.regions
 	_world_bar.refresh()
 	_status.text = Lang.t("  %s, Year %d  | ") % [month.name, Game.content.year_for_turn(state.turn)]
 	_refresh_goal_banner()
@@ -431,9 +449,22 @@ func show_controls(on: bool, remember: bool = true) -> void:
 	# The button sits above the help when the help shows, in the bottom left corner when it does not.
 	_help_button.offset_top = -_help_button.get_combined_minimum_size().y - 8.0 - (48.0 if on else 0.0)
 	_help_button.offset_bottom = -8.0 - (48.0 if on else 0.0)
+	_control_button.offset_left = _help_button.offset_left + _help_button.get_combined_minimum_size().x + 6.0
+	_control_button.offset_right = _control_button.offset_left + _control_button.get_combined_minimum_size().x
+	_control_button.offset_top = _help_button.offset_top
+	_control_button.offset_bottom = _help_button.offset_bottom
 	if remember:
 		UserSettings.show_controls = on
 		UserSettings.save_settings()
+
+
+## Colours the regions by who controls them, or not ([RegionLayer]).
+func show_control(on: bool) -> void:
+	if Game.core == null or not Game.core.state.regions:
+		return
+	map_view.regions.show_control(on)
+	_control_button.set_pressed_no_signal(on)
+	_on_hover(_hovered)
 
 
 ## Shows where [param pos] is on the map.
@@ -643,6 +674,10 @@ func _on_events(events: Array[GameEvent]) -> void:
 				told_ice = told_ice % MapView.world_name(DictRead.get_int(event.data, "world"))
 				_say(told_ice)
 				_chronicle.add(told_ice)
+			GameEvent.CONTROL_CHANGED:
+				if player_id == human:
+					_say(RegionInfo.news(event))
+					_chronicle.add(RegionInfo.news(event))
 			GameEvent.ARMY_HALTED:
 				if DictRead.get_int(event.data, "owner") == human:
 					_say(Lang.t("Enemies were hidden on the way (%s): your army stops in front of them.") % _owner_name(DictRead.get_int(event.data, "by")))
@@ -684,6 +719,7 @@ func _on_selection_changed(army_id: int) -> void:
 
 
 func _on_hover(cell: Vector2i) -> void:
+	_hovered = cell
 	if Game.core == null:
 		return
 	var state: GameState = Game.core.state
@@ -725,7 +761,8 @@ func _on_hover(cell: Vector2i) -> void:
 		if Stealth.hidden_from(Game.content, state, state.current().id, army):
 			continue
 		parts.append(Lang.t("%s: %d units, strength %d") % [_owner_name(army.owner), army.units.size(), roundi(ConquestBot.army_power(Game.content, army))])
-	_show_tile_info("   |   ".join(parts))
+	var region: String = RegionInfo.about(pos, map_view.regions.control_shown)
+	_show_tile_info("   |   ".join(parts) + ("\n" + region if not region.is_empty() else ""))
 
 
 func _show_tile_info(text: String) -> void:

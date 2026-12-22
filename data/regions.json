@@ -1,0 +1,57 @@
+{
+	"_comment": "Regions and control (a trial; new games turn it off or on, README). worlds = the worlds divided into regions, and how: size = about how many land tiles a region has; water = terrain that is no region's land (it belongs to the nearest region, but no borders are drawn on it); cross = how hard terrain is to cross for a growing region, so borders follow mountains and shores (missing: the terrain's move_cost). names = made-up names by a region's main terrain: a word of first with one of last (the first entry is for every terrain not named). All names are placeholders for the creative lead's.",
+	"worlds": [
+		{
+			"id": "mortal_realm",
+			"size": 200,
+			"water": ["sea", "deep_sea", "fjord", "fjord_ice"],
+			"cross": { "sea": 7, "deep_sea": 10, "fjord": 7, "fjord_ice": 7, "mountains": 9, "canyon_wall": 9, "glacier": 5, "stone": 4, "hills": 3, "swamp": 3 }
+		}
+	],
+	"control": {
+		"_comment": "Each faction's control in a region, 0 to 100, moves toward its goal by change points a month. The goal adds up: sites (this many points for holding every site of the region, counted by weight; a site not held, a lair too, keeps its share from you), centre (holding the site at the region's centre), seat (your home is here) or fort (you hold a fort here), near (points in the region of your nearest seat or fort, per_step fewer for each region farther, down to far), troop (points per unit you have in the region, at most troops_most) and minus enemy_troop (per unit of players at war with you there, at most enemy_troops_most). Without a site or troops in a region the goal is 0. weights = how much a site counts (missing: 1 for a site that pays or a lair, else 0). bands = what control brings: goods is the percent of the sites' income that reaches you.",
+		"change": 10,
+		"sites": 50,
+		"centre": 15,
+		"seat": 30,
+		"fort": 15,
+		"near": 25,
+		"per_step": 8,
+		"far": -25,
+		"troop": 1,
+		"troops_most": 30,
+		"enemy_troop": 1,
+		"enemy_troops_most": 30,
+		"weights": { "citadel": 4, "villa": 4, "senator_villa": 4, "capitolum_palace": 5, "imperial_fortress": 4, "imperial_castle": 3, "imperial_camp": 2, "town": 3, "deep_ironworks": 2 },
+		"forts": ["citadel", "villa", "senator_villa", "capitolum_palace", "imperial_fortress", "imperial_castle"],
+		"bands": [
+			{ "id": "wild", "from": 0, "goods": 0 },
+			{ "id": "contested", "from": 20, "goods": 50 },
+			{ "id": "held", "from": 50, "goods": 80 },
+			{ "id": "core", "from": 80, "goods": 100 }
+		]
+	},
+	"names": [
+		{ "terrain": ["plains", "weald_clearing"],
+		  "first": ["Amber", "Barley", "Bright", "Crow", "Ever", "Fair", "Gold", "Harrow", "Hart", "High", "Lark", "Long", "Mill", "Oat", "Raven", "Rye", "Summer", "Swan", "Thorn", "West", "White", "Wind", "Wolf", "Wych"],
+		  "last": ["brook", "bury", "dale", "field", "ford", "ham", "haven", "holt", "land", "march", "mead", "mere", "stead", "ton", "vale", "wick"] },
+		{ "terrain": ["forest", "weald"],
+		  "first": ["Alder", "Badger", "Birch", "Black", "Briar", "Deer", "Elder", "Elm", "Fern", "Green", "Hazel", "Lost", "Moss", "Night", "Oak", "Owl", "Shade", "Thorn", "Wild", "Wither", "Yew"],
+		  "last": ["bough", "den", "glade", "grove", "holt", "moor", "root", "shaw", "thicket", "walk", "weald", "wold", "wood"] },
+		{ "terrain": ["hills", "mountains", "stone"],
+		  "first": ["Bald", "Bleak", "Cold", "Crag", "Eagle", "Flint", "Giant", "Goat", "Grey", "Grim", "High", "Horn", "Iron", "Kite", "Raven", "Slate", "Stark", "Storm", "Thunder", "Wyrm"],
+		  "last": ["barrow", "cairn", "cliff", "crest", "crown", "fell", "gate", "helm", "holm", "peak", "reach", "ridge", "scar", "spire", "tor"] },
+		{ "terrain": ["swamp"],
+		  "first": ["Adder", "Black", "Croak", "Dead", "Drown", "Eel", "Fog", "Gloom", "Leech", "Mist", "Murk", "Rush", "Sedge", "Toad", "Willow", "Wisp"],
+		  "last": ["bog", "fen", "marsh", "mere", "mire", "moor", "mouth", "reed", "slough", "water"] },
+		{ "terrain": ["desert"],
+		  "first": ["Amber", "Bone", "Brass", "Dry", "Dune", "Dust", "Glass", "Gold", "Jackal", "Lone", "Noon", "Salt", "Scorpion", "Sun", "Thirst", "Vulture"],
+		  "last": ["drift", "flat", "march", "pan", "reach", "sand", "waste", "well", "wind"] },
+		{ "terrain": ["badlands", "ash_flat", "canyon_wall"],
+		  "first": ["Ash", "Blood", "Brand", "Burnt", "Char", "Cinder", "Copper", "Ember", "Fire", "Red", "Rust", "Scorch", "Skull", "Smoke", "Soot", "Sulphur"],
+		  "last": ["fall", "gulch", "jaw", "maw", "mesa", "reach", "rift", "scar", "spire", "waste"] },
+		{ "terrain": ["tundra", "snow_pine", "glacier"],
+		  "first": ["Bear", "Bitter", "Blue", "Drift", "Elk", "Frost", "Hoar", "Ice", "Long", "North", "Pale", "Rime", "Seal", "Snow", "Still", "White", "Winter", "Wolf"],
+		  "last": ["barren", "fell", "gard", "heim", "holm", "mark", "ness", "reach", "sund", "vik", "waste", "wold"] }
+	]
+}

@@ -89,6 +89,8 @@ var events: Dictionary[String, EventDef] = {}
 ## Event ids in file order: the order they are weighed in.
 var event_order: PackedStringArray = PackedStringArray()
 var secrets: Dictionary[String, SecretDef] = {}
+## Regions and control (data/regions.json).
+var regions: RegionsDef = RegionsDef.new()
 ## Ways to win besides conquest (data/victory.json), in file order.
 var victories: Array[VictoryDef] = []
 ## The Chaos level: where it starts, its monthly rise and its top, and the monthly event chance (percent, plus
@@ -353,6 +355,7 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 		var def: BattleLayoutDef = BattleLayoutDef.from_dict(entry, db.errors)
 		db._add(db.battle_layouts, def.id, def, "battle layout")
 	db._read_rules(dir)
+	db._read_regions(dir)
 	db._check_references()
 	db._translate()
 	# A faction's hero (its starting commander) always counts most.
@@ -591,6 +594,17 @@ static func _merged(base: Dictionary, changes: Dictionary) -> Dictionary:
 		else:
 			result[field] = value
 	return result
+
+
+## data/regions.json with the mods' changes, which name only the fields they change, like those to rules.json.
+func _read_regions(dir: String) -> void:
+	var data: Dictionary = _read_file(dir.path_join("regions.json"))
+	for mod: ModList.Mod in mods:
+		var mod_path: String = mod.path.path_join("data").path_join("regions.json")
+		if FileAccess.file_exists(mod_path):
+			data = _merged(data, _read_file(mod_path))
+	regions = RegionsDef.from_dict(data, errors)
+	regions.check(self)
 
 
 func _read_rules(dir: String) -> void:

@@ -141,6 +141,7 @@ func _ready() -> void:
 	var setup: GameSetup = Game.default_setup(game_seed, options["faction"] if options.has("faction") else "",
 		options["map-size"].to_int() if options.has("map-size") else -1)
 	setup.fog = not options.has("fog") or options["fog"] != "off"
+	setup.regions = not options.has("regions") or options["regions"] != "off"
 	Game.start_new_game(setup)
 	if options.has("autoplay"):
 		autoplay(options["autoplay"].to_int())
@@ -152,6 +153,8 @@ func _ready() -> void:
 		Game.submit(DebugCommand.create(Game.core.state.current().id, "frost"))
 	if options.has("night"):
 		_light.set_night(true, true)
+	if options.has("control-map"):
+		_hud.show_control(true)
 	if options.has("relations"):
 		_hud.toggle_relations()
 	if options.has("empire"):

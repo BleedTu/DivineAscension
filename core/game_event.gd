@@ -122,6 +122,9 @@ const SENATE_SOON: String = "senate_soon"
 const SENATE_MET: String = "senate_met"
 ## An NPC senator started a feud: {player, against, site}.
 const FEUD_STARTED: String = "feud_started"
+## A human player's control of a region entered another band ([RegionControl]): {player, world, region, from, to
+## (band ids), up}.
+const CONTROL_CHANGED: String = "control_changed"
 
 var type: String = ""
 var data: Dictionary = {}

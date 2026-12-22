@@ -182,7 +182,9 @@ Each is rich in one thing and poor in another (0 to 5; plains for comparison):
 ### ✅ Fog of war
 **Done:** armies see 3 tiles and sites 2; unexplored land lies behind stars and nebulae, explored land out of sight in shadow, with sites as last seen. The AI plays without fog. **Later:** better sight for some units, from high ground or in the air; less in ash storms and at night; allies sharing what they see; the nebulae in the player's colour, once players can choose one.
 
-### 8c. Regions and control
+### 8c. 🔶 Regions and control
+**Built as a trial** (new games can turn it off): regions of about 200 land tiles in the Mortal Realm only, control from 0 to 100, and its effect on income; borders, names, a control map and an AI that uses it. The creative lead tries it out and decides whether it stays. **Left if it stays:** what the bands allow to be built and recruited, goods lost to bandits and rivals, unrest and loyal people (with 11), orders.
+
 The game stays on tiles. **A region is a named group of neighbouring tiles**, like a county: about 200 tiles, irregular (*open: how big*).
 - **Made with the map:** each grows from a centre (a town, a village, an empty spot in the wilds) outward; mountains and water are costly to cross, so borders follow the land. Every tile has one region, and borders never move. Small and rich around the Capitolum, huge and empty in the north.
 - **A tile holds** terrain, armies, sites and buildings. **A region holds** its name and main biome, population and happiness, control per faction, one order, and how many buildings it can support.

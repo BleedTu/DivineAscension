@@ -42,6 +42,7 @@ var _terrain_pick: OptionButton
 var _battle_seed: SpinBox
 var _last_battle: Dictionary = {}
 var _fog: CheckBox
+var _regions: CheckBox
 
 
 func _ready() -> void:
@@ -137,6 +138,12 @@ func _cheats_tab() -> Control:
 		if Game.core != null and on != Game.core.state.fog and not Game.submit(_cheat("fog")):
 			_refresh())
 	tab.add_child(_fog)
+	_regions = _check("Regions and control", true)
+	_regions.tooltip_text = "Off: everything your sites pay reaches you, as in a game without regions"
+	_regions.toggled.connect(func(on: bool) -> void:
+		if Game.core != null and on != Game.core.state.regions and not Game.submit(_cheat("regions")):
+			_refresh())
+	tab.add_child(_regions)
 	tab.add_child(ModalPanel.header("Relations"))
 	var relation_row: HBoxContainer = HBoxContainer.new()
 	tab.add_child(relation_row)
@@ -350,6 +357,7 @@ func _refresh() -> void:
 	_army_label.text = "Army: %s (%d units, %d moves)" % [leader_def.name if leader_def != null else "troops", army.units.size(), army.ap] \
 		if army != null else "Army: none selected"
 	_fog.set_pressed_no_signal(state.fog)
+	_regions.set_pressed_no_signal(state.regions)
 	_cheat_label.text = "Cheats used this game: %d" % state.cheats
 	_owner_pick.clear()
 	for player: PlayerState in state.players:
