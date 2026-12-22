@@ -6,7 +6,7 @@ extends RefCounted
 ##    land, each far enough from the others. Where sites stand close together the centres do too, where there are
 ##    few they are far apart: small rich regions around the Capitolum, wide empty ones in the wilds.
 ## 2. All regions grow from their centres at once, over cheap ground first, so they meet at mountains and shores.
-##    Every tile ends up in one, the sea too.
+##    Every tile ends up in one, the sea too; a lake goes whole to the region that reaches it first.
 ## 3. Regions left with little land join the neighbour they share the longest border with.
 ##
 ## Uses random numbers of its own, made from the game's seed, so a game is the same with regions as without.
@@ -26,6 +26,8 @@ const BLOCK: int = 7
 const SMALLEST: float = 0.3
 ## The weight of a player's home among the candidates for centres.
 const HOME: int = 1000
+## The distance of a tile no region has reached.
+const FAR: int = 1 << 30
 
 
 ## The regions of world [param world]; null when data/regions.json does not divide it.
@@ -41,7 +43,7 @@ static func make(content: ContentDB, state: GameState, world: int) -> RegionMap:
 		return null
 	var made: RegionMap = RegionMap.new()
 	made.width = map.width
-	made.tiles = _grow(content, map, division, centres, rng.next_seed())
+	made.tiles = _grow(content, map, division, land, centres, rng.next_seed())
 	_join_small(made, land, centres, maxi(roundi(division.size * SMALLEST), 1), _home_cells(state, world))
 	_describe(content, made, state, world, land, centres, rng)
 	return made
@@ -177,6 +179,30 @@ static func _big_lands(map: WorldMap, land: PackedByteArray, smallest: int) -> P
 	return big
 
 
+## The waters of at most [param largest] tiles that lie inside the map, each as its tiles.
+static func _lakes(map: WorldMap, land: PackedByteArray, largest: int) -> Array[PackedInt32Array]:
+	var lakes: Array[PackedInt32Array] = []
+	var seen: PackedByteArray = land.duplicate()
+	for start: int in land.size():
+		if seen[start] == 1:
+			continue
+		var water: PackedInt32Array = PackedInt32Array([start])
+		seen[start] = 1
+		var inside: bool = true
+		var at: int = 0
+		while at < water.size():
+			var beside: PackedInt32Array = _beside(water[at], map.width, land.size())
+			inside = inside and beside.size() == 4
+			for next: int in beside:
+				if seen[next] == 0:
+					seen[next] = 1
+					water.append(next)
+			at += 1
+		if inside and water.size() <= largest:
+			lakes.append(water)
+	return lakes
+
+
 ## The tiles left, right, above and below [param tile].
 static func _beside(tile: int, width: int, count: int) -> PackedInt32Array:
 	var found: PackedInt32Array = PackedInt32Array()
@@ -192,7 +218,8 @@ static func _beside(tile: int, width: int, count: int) -> PackedInt32Array:
 
 
 ## The centre (its index) whose region reaches each tile first.
-static func _grow(content: ContentDB, map: WorldMap, division: RegionsDef.Division, centres: Array[Vector2i], noise_seed: int) -> PackedInt32Array:
+static func _grow(content: ContentDB, map: WorldMap, division: RegionsDef.Division, land: PackedByteArray,
+		centres: Array[Vector2i], noise_seed: int) -> PackedInt32Array:
 	var count: int = map.tiles.size()
 	var by_terrain: PackedInt32Array = PackedInt32Array()
 	for terrain_id: String in map.palette:
@@ -207,6 +234,17 @@ static func _grow(content: ContentDB, map: WorldMap, division: RegionsDef.Divisi
 	for tile: int in count:
 		var wobble: float = noise.get_noise_2d(tile % map.width, floorf(float(tile) / map.width)) * 0.5 + 0.5
 		costs[tile] = by_terrain[map.tiles[tile]] + clampi(floori(wobble * WOBBLE), 0, WOBBLE)
+	# The lake each tile is part of (-1: none), and the region each lake belongs to once one has reached it.
+	var lakes: Array[PackedInt32Array] = _lakes(map, land, division.lake)
+	var lake_at: PackedInt32Array = PackedInt32Array()
+	lake_at.resize(count)
+	lake_at.fill(-1)
+	for lake: int in lakes.size():
+		for tile: int in lakes[lake]:
+			lake_at[tile] = lake
+	var lake_of: PackedInt32Array = PackedInt32Array()
+	lake_of.resize(lakes.size())
+	lake_of.fill(-1)
 	# The tiles reached at each distance, in a ring as long as the dearest step.
 	var ring_size: int = RegionsDef.MOST_CROSS * COST + WOBBLE + 1
 	var ring: Array[PackedInt32Array] = []
@@ -217,7 +255,7 @@ static func _grow(content: ContentDB, map: WorldMap, division: RegionsDef.Divisi
 	regions.fill(-1)
 	var reached: PackedInt32Array = PackedInt32Array()
 	reached.resize(count)
-	reached.fill(1 << 30)
+	reached.fill(FAR)
 	var waiting: int = centres.size()
 	for index: int in centres.size():
 		var tile: int = centres[index].y * map.width + centres[index].x
@@ -232,11 +270,21 @@ static func _grow(content: ContentDB, map: WorldMap, division: RegionsDef.Divisi
 		for tile: int in now:
 			if reached[tile] != distance:
 				continue
+			var region: int = regions[tile]
+			var here: int = lake_at[tile]
+			if here >= 0 and lake_of[here] < 0:
+				lake_of[here] = region
+				for wet: int in lakes[here]:
+					if regions[wet] != region:
+						regions[wet] = -1
+						reached[wet] = FAR
 			for next: int in _beside(tile, map.width, count):
+				if lake_at[next] >= 0 and lake_of[lake_at[next]] >= 0 and lake_of[lake_at[next]] != region:
+					continue
 				var there: int = distance + costs[next]
 				if there < reached[next]:
 					reached[next] = there
-					regions[next] = regions[tile]
+					regions[next] = region
 					ring[there % ring_size].append(next)
 					waiting += 1
 		distance += 1

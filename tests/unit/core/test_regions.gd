@@ -69,6 +69,20 @@ func test_every_tile_is_in_one_region_in_one_piece() -> void:
 		assert_null(core.state.worlds[world].regions, "only the Mortal Realm is divided")
 
 
+func test_a_lake_belongs_whole_to_one_region() -> void:
+	for game_seed: int in [2, 11]:
+		var core: GameCore = GameCore.new_game(TestFixtures.content(), _setup(game_seed))
+		var map: WorldMap = core.state.worlds[0]
+		var division: RegionsDef.Division = core.content.regions.divisions[map.def_id]
+		var lakes: Array[PackedInt32Array] = RegionMaker._lakes(map, RegionMaker.land_of(core.content, map), division.lake)
+		assert_gt(lakes.size(), 0, "there are lakes to look at")
+		for lake: PackedInt32Array in lakes:
+			var owners: Dictionary[int, bool] = {}
+			for tile: int in lake:
+				owners[map.regions.tiles[tile]] = true
+			assert_eq(owners.size(), 1)
+
+
 func test_the_same_seed_makes_the_same_regions_and_leaves_the_game_as_it_was() -> void:
 	var core: GameCore = GameCore.new_game(TestFixtures.content(), _setup(5))
 	var twin: GameCore = GameCore.new_game(TestFixtures.content(), _setup(5))

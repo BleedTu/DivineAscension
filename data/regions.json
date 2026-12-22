@@ -1,9 +1,10 @@
 {
-	"_comment": "Regions and control (a trial; new games turn it off or on, README). worlds = the worlds divided into regions, and how: size = about how many land tiles a region has; water = terrain that is no region's land (it belongs to the nearest region, but no borders are drawn on it); cross = how hard terrain is to cross for a growing region, so borders follow mountains and shores (missing: the terrain's move_cost). names = made-up names by a region's main terrain: a word of first with one of last (the first entry is for every terrain not named). All names are placeholders for the creative lead's.",
+	"_comment": "Regions and control (a trial; new games turn it off or on, README). worlds = the worlds divided into regions, and how: size = about how many land tiles a region has; water = terrain that does not count as land: it belongs to the region that reaches it first, borders run on through it, and a lake of up to lake tiles belongs whole to one region (the sea at the map's edge is never a lake); cross = how hard terrain is to cross for a growing region, so borders follow mountains and shores (missing: the terrain's move_cost). names = made-up names by a region's main terrain: a word of first with one of last (the first entry is for every terrain not named). All names are placeholders for the creative lead's.",
 	"worlds": [
 		{
 			"id": "mortal_realm",
 			"size": 200,
+			"lake": 150,
 			"water": ["sea", "deep_sea", "fjord", "fjord_ice"],
 			"cross": { "sea": 7, "deep_sea": 10, "fjord": 7, "fjord_ice": 7, "mountains": 9, "canyon_wall": 9, "glacier": 5, "stone": 4, "hills": 3, "swamp": 3 }
 		}

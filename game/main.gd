@@ -153,8 +153,8 @@ func _ready() -> void:
 		Game.submit(DebugCommand.create(Game.core.state.current().id, "frost"))
 	if options.has("night"):
 		_light.set_night(true, true)
-	if options.has("control-map"):
-		_hud.show_control(true)
+	if options.has("map-view"):
+		_hud.show_vision(options["map-view"])
 	if options.has("relations"):
 		_hud.toggle_relations()
 	if options.has("empire"):

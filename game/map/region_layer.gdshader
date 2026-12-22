@@ -1,14 +1,16 @@
 shader_type canvas_item;
 render_mode unshaded;
-// The regions of the world shown ([RegionLayer]): thin borders between them on land and, in the control view, each
-// region in the colour of whoever controls it most, striped with the next one's.
+// The regions of the world shown ([RegionLayer]): each outlined in the colour of whoever controls it most, over land
+// and water alike, and the colours of the map view chosen ([MapVision]).
 
-// One pixel a tile: the region's number (red + 256 * green) and whether it is land (blue).
+// One pixel a tile: the region's number (red + 256 * green).
 uniform sampler2D regions : filter_nearest;
-// One pixel a region: the colour of the strongest (row 0) and the next (row 1), as strong as their alpha.
-uniform sampler2D colors : filter_nearest;
+// One pixel a region: its outline's colour; see-through: nobody controls it.
+uniform sampler2D outlines : filter_nearest;
+// One pixel a tile: the map view's colours, as strong as their alpha.
+uniform sampler2D picture : filter_linear;
+uniform float picture_shown = 0.0;
 uniform float tile = 64.0;
-uniform bool show_control = false;
 
 varying vec2 spot;
 
@@ -16,40 +18,42 @@ void vertex() {
 	spot = VERTEX;
 }
 
-ivec2 look_up(ivec2 cell) {
+int region_at(ivec2 cell) {
 	cell = clamp(cell, ivec2(0), textureSize(regions, 0) - 1);
 	vec4 found = texelFetch(regions, cell, 0) * 255.0;
-	return ivec2(int(found.r + 0.5) + 256 * int(found.g + 0.5), found.b > 128.0 ? 1 : 0);
+	return int(found.r + 0.5) + 256 * int(found.g + 0.5);
 }
 
 void fragment() {
 	ivec2 cell = ivec2(floor(spot / tile));
 	vec2 inside = spot - vec2(cell) * tile;
-	ivec2 here = look_up(cell);
+	int here = region_at(cell);
 	float pixel = max(fwidth(spot.x), 0.0001);
 	COLOR = vec4(0.0);
-	if (here.y == 1) {
-		if (show_control) {
-			vec4 first = texelFetch(colors, ivec2(here.x, 0), 0);
-			vec4 second = texelFetch(colors, ivec2(here.x, 1), 0);
-			float stripe = step(0.62, fract((spot.x + spot.y) / (tile * 0.9)));
-			COLOR = second.a > 0.0 ? mix(first, second, stripe) : first;
-		}
-		// How far the nearest border is.
-		float away = 1e6;
-		ivec2 side = look_up(cell + ivec2(-1, 0));
-		away = side.y == 1 && side.x != here.x ? min(away, inside.x) : away;
-		side = look_up(cell + ivec2(1, 0));
-		away = side.y == 1 && side.x != here.x ? min(away, tile - inside.x) : away;
-		side = look_up(cell + ivec2(0, -1));
-		away = side.y == 1 && side.x != here.x ? min(away, inside.y) : away;
-		side = look_up(cell + ivec2(0, 1));
-		away = side.y == 1 && side.x != here.x ? min(away, tile - inside.y) : away;
-		// As wide on the screen at any zoom: a pale line with a dark edge.
-		float line = max(0.9 * pixel, 1.4);
-		float pale = 1.0 - smoothstep(line, line + pixel, away);
-		float dark = 1.0 - smoothstep(line * 2.4, line * 2.4 + pixel, away);
-		COLOR = mix(COLOR, vec4(0.1, 0.06, 0.03, 1.0), dark * 0.5);
-		COLOR = mix(COLOR, vec4(0.98, 0.92, 0.74, 1.0), pale * 0.72);
+	if (picture_shown > 0.0) {
+		COLOR = textureLod(picture, spot / (tile * vec2(textureSize(picture, 0))), 0.0);
+		COLOR.a *= picture_shown;
 	}
+	// How far the nearest border is: the sides, and the corners where only the tile across differs.
+	float away = 1e6;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			if ((x != 0 || y != 0) && region_at(cell + ivec2(x, y)) != here) {
+				float side = x == 0 ? 0.0 : (x < 0 ? inside.x : tile - inside.x);
+				float level = y == 0 ? 0.0 : (y < 0 ? inside.y : tile - inside.y);
+				away = min(away, max(side, level));
+			}
+		}
+	}
+	// As wide on the screen at any zoom: a dark line on the border itself, the region's own colour inside it.
+	float seam = max(0.7 * pixel, 0.8);
+	float band = seam + max(2.4 * pixel, 3.0);
+	vec4 owner = texelFetch(outlines, ivec2(here, 0), 0);
+	vec4 colour = owner.a > 0.0 ? vec4(owner.rgb, 0.92) : vec4(0.86, 0.8, 0.66, 0.42);
+	float in_band = 1.0 - smoothstep(band, band + pixel, away);
+	float in_seam = 1.0 - smoothstep(seam, seam + pixel, away);
+	vec4 line = mix(colour, vec4(0.08, 0.05, 0.03, 0.85), in_seam);
+	line.a *= in_band;
+	float alpha = line.a + COLOR.a * (1.0 - line.a);
+	COLOR = alpha > 0.0 ? vec4((line.rgb * line.a + COLOR.rgb * COLOR.a * (1.0 - line.a)) / alpha, alpha) : vec4(0.0);
 }

@@ -8,7 +8,10 @@ class Division:
 	var world: String = ""
 	## About how many land tiles a region has.
 	var size: int = 200
+	## Terrain that does not count as land, and up to how many tiles of it surrounded by land are a lake, which belongs
+	## whole to one region.
 	var water: PackedStringArray = PackedStringArray()
+	var lake: int = 150
 	## How hard terrain is to cross for a growing region, by terrain id; missing: its move cost.
 	var cross: Dictionary[String, int] = {}
 
@@ -54,6 +57,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RegionsDef
 		division.world = DictRead.get_string(entry, "id")
 		division.size = clampi(DictRead.get_int(entry, "size", 200), 20, 10000)
 		division.water = DictRead.get_string_array(entry, "water")
+		division.lake = maxi(DictRead.get_int(entry, "lake", 150), 0)
 		var cross: Dictionary = DictRead.get_dict(entry, "cross")
 		for terrain_id: Variant in cross:
 			division.cross[str(terrain_id)] = clampi(DictRead.get_int(cross, str(terrain_id), 1), 1, MOST_CROSS)
