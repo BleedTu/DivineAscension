@@ -54,7 +54,7 @@ func test_a_prayer_turns_gems_into_food() -> void:
 func test_rituals_need_the_right_faction_a_caster_resources_and_movement() -> void:
 	var army: ArmyState = _caster()
 	core.state.players[0].resources["white_gems"] = 100
-	core.state.players[0].resources["umbra"] = 100
+	core.state.players[0].resources["blue_gems"] = 100
 	assert_false(_cast(army, "weave_shades").ok, "another faction's ritual")
 	core.state.players[0].resources["white_gems"] = 0
 	assert_false(_cast(army, "call_sunguard").ok, "too poor")
@@ -72,7 +72,7 @@ func test_each_faction_gathers_what_is_its_own() -> void:
 	var dawn: Dictionary[String, int] = Economy.income_of(core.content, core.state, 0)
 	var dusk: Dictionary[String, int] = Economy.income_of(core.content, core.state, 1)
 	assert_eq(dawn["white_gems"], core.content.get_faction("dawn_covenant").gathered_at("citadel")["white_gems"])
-	assert_eq(dusk["umbra"], core.content.get_faction("dusk_conclave").gathered_at("citadel")["umbra"])
+	assert_eq(dusk["blue_gems"], core.content.get_faction("dusk_conclave").gathered_at("citadel")["blue_gems"])
 	assert_false(dusk.has("white_gems"))
 	assert_eq(dawn["gold"], dusk["gold"], "both get the citadel's normal income")
 

@@ -20,10 +20,10 @@
 			"color": "#9a6bd6",
 			"commander": "dusk_seer",
 			"start_units": [ { "unit": "dusk_shade", "count": 6 }, { "unit": "dusk_slinger", "count": 2 } ],
-			"start_resources": { "gold": 100, "food": 40, "wood": 10, "stone": 20, "iron": 0, "umbra": 20 },
+			"start_resources": { "gold": 100, "food": 40, "wood": 10, "stone": 20, "iron": 0, "blue_gems": 4 },
 			"recruits": ["dusk_shade", "dusk_slinger", "dusk_seer"],
 			"gathers": {
-				"citadel": { "umbra": 4 }, "mine": { "umbra": 2 }, "ruins": { "umbra": 2 }, "deep_hall": { "umbra": 3 }, "shrine": { "umbra": 2 }
+				"citadel": { "blue_gems": 1 }, "shrine": { "blue_gems": 1 }
 			}
 		},
 		{

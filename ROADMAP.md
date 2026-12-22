@@ -130,7 +130,7 @@ Designed in the creative lead's design chats on 2026-12-21: biomes, resources, r
 **The idea that ties them together:** people are the real currency. The same villagers can work a mine, become spearmen or build a fort, but not all three. People work buildings, buildings make goods, control decides how much of the goods reaches you, goods feed people and raise soldiers, and soldiers and forts make control.
 
 ### 8a. 🔶 Resources
-**The list (decided):** gold, food, wood, stone, iron and four gems (red, green, blue, white), beside a faction's own (umbra). Radiance and divinity are gone.
+**The list (decided):** gold, food, wood, stone, iron and four gems (red, green, blue, white). Radiance, umbra and divinity are gone; a later faction can still have a resource of its own.
 
 | Resource | Job |
 | --- | --- |

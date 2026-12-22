@@ -10,7 +10,7 @@ Names, numbers and units marked *(placeholder)* are the engine side's stand-ins 
 
 1. **Identity:** who they are, in a line.
 2. **Start:** where they begin (world, site), with which units and resources.
-3. **Resources:** the shared ones it leans on (gold, food, wood, stone, iron, four gems) and its own (umbra).
+3. **Resources:** the shared ones it leans on (gold, food, wood, stone, iron, four gems) and its own, if it has one.
 4. **Commanders and units:** its one unique hero (generic commanders come only as mercenaries), its recruits, what is special about them.
 5. **Magic:** rituals and battle spells.
 6. **Its own rules (its rulebook):** what works differently for it: taxes, population, sacrifices, no diplomacy.
@@ -71,7 +71,7 @@ From the building design (2026-12-21); all of these are ideas for the creative l
 ## Playable factions
 
 ### Dawn Covenant ✅ *(placeholder faction)*
-1. **Identity:** a stand-in faction of light, to test the game until the creative lead's factions arrive.
+1. **Identity:** a stand-in faction of light, to test the game until the creative lead's factions arrive. Its sprites will mostly go to the Noble faction.
 2. **Start:** a citadel in the Mortal Realm; the Dawn Herald with 6 spearmen and 2 archers; 100 gold, 40 food, 20 wood, 10 stone, 10 iron, 4 white gems.
 3. **Resources:** no resource of its own: its rituals take **white gems**, and it finds one a month at each of its citadels and shrines beside what they pay everyone.
 4. **Units:** the Dawn Herald (caster commander, keen-eyed as a test trait); spearmen, swordsmen, archers; the Imperial Legionarius and the Chronomancer as recruits for now (see their roadmap notes).
@@ -82,9 +82,9 @@ From the building design (2026-12-21); all of these are ideas for the creative l
 9. **AI:** the shared conquest AI.
 
 ### Dusk Conclave ✅ *(placeholder faction)*
-1. **Identity:** a stand-in faction of shadow.
-2. **Start:** a citadel in the Mortal Realm; the Dusk Seer with 6 shades and 2 slingers; 100 gold, 40 food, 10 wood, 20 stone, 20 umbra.
-3. **Resources:** gold; its own **umbra** (from its citadel, mines, ruins, deep halls and shrines).
+1. **Identity:** a stand-in faction of shadow. Its sprites will mostly go to the Noble faction.
+2. **Start:** a citadel in the Mortal Realm; the Dusk Seer with 6 shades and 2 slingers; 100 gold, 40 food, 10 wood, 20 stone, 4 blue gems.
+3. **Resources:** no resource of its own: its rituals take **blue gems**, and it finds one a month at each of its citadels and shrines beside what they pay everyone.
 4. **Units:** the Dusk Seer (caster commander); shades (fearless), slingers; nightmares by ritual.
 5. **Magic:** Weave Shades, Call a Nightmare, Dark Mending, Dusk Vigil, Shadowforge, Shroud of Dusk.
 6. **Own rules:** none yet.

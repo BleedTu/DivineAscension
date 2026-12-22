@@ -14,7 +14,7 @@ extends RefCounted
 ## Reading code ([code]from_dict[/code]) then reads only the current layout.
 
 ## The version saves are written in.
-const CURRENT: int = 3
+const CURRENT: int = 4
 
 
 ## The version of [param data] (a save); 0 when it is no save this game ever wrote.
@@ -52,6 +52,8 @@ static func _step(version: int, save: Dictionary) -> void:
 			_to_2(save)
 		3:
 			_to_3(save)
+		4:
+			_to_4(save)
 
 
 ## 2: battle orders are named ("auto", "advance", "hit_and_run", "hold") instead of numbered (0 advance, 1 hold),
@@ -80,6 +82,16 @@ static func _to_3(save: Dictionary) -> void:
 		stock["white_gems"] = DictRead.get_int(stock, "white_gems") + floori(DictRead.get_int(stock, "radiance") / 5.0)
 		stock.erase("radiance")
 		stock.erase("divinity")
+		player["resources"] = stock
+
+
+## 4: umbra is gone (five became a blue gem, as the rituals' prices did).
+static func _to_4(save: Dictionary) -> void:
+	for player: Dictionary in DictRead.get_dict_array(DictRead.get_dict(save, "state"), "players"):
+		var stock: Dictionary = DictRead.get_dict(player, "resources")
+		if stock.has("umbra"):
+			stock["blue_gems"] = DictRead.get_int(stock, "blue_gems") + floori(DictRead.get_int(stock, "umbra") / 5.0)
+			stock.erase("umbra")
 		player["resources"] = stock
 
 

@@ -1,7 +1,7 @@
 class_name ResourceIcon
 extends Control
 ## A resource's icon: assets/resources/<resource id>.png when it exists, else a placeholder drawn here (a coin,
-## a sheaf, a log, a rock, an ingot, gems in their colours, a dark moon for umbra; a gem for anything else).
+## a sheaf, a log, a rock, an ingot, gems in their colours; a gem for anything else).
 
 const ART_KIND: String = "resources"
 
@@ -85,10 +85,6 @@ func _draw() -> void:
 			_draw_gem(middle, radius, Color(0.22, 0.48, 0.95), outline)
 		"white_gems":
 			_draw_gem(middle, radius, Color(0.9, 0.94, 1.0), outline)
-		"umbra":
-			draw_circle(middle, radius, Color(0.45, 0.25, 0.6))
-			draw_circle(middle + Vector2(radius * 0.4, -radius * 0.25), radius * 0.8, Color(0.12, 0.06, 0.18))
-			draw_arc(middle, radius, 0.0, TAU, 24, outline, 1.0, true)
 		_:
 			# A gem in a colour picked by the name, the same each time.
 			_draw_gem(middle, radius, Color.from_hsv(float(hash(resource_id) & 0xffff) / 0xffff, 0.65, 0.9), outline)

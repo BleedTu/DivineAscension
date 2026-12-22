@@ -9,7 +9,6 @@
 		{ "id": "red_gems", "value": 5.0, "description": "War, fire and blood: weapons are forged with them." },
 		{ "id": "green_gems", "value": 5.0, "description": "Life and growth: lasting wounds are healed with them." },
 		{ "id": "blue_gems", "value": 5.0, "description": "The arcane: mages ask for them." },
-		{ "id": "white_gems", "value": 8.0, "description": "Holy and rare, found only on holy ground: the rituals of the light need them." },
-		{ "id": "umbra", "value": 1.0, "shared": false, "description": "The power of the Dusk Conclave, gathered from mines, ruins, deep halls and shrines." }
+		{ "id": "white_gems", "value": 8.0, "description": "Holy and rare, found only on holy ground: the rituals of the light need them." }
 	]
 }

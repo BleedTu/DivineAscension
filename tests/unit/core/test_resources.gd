@@ -12,16 +12,23 @@ func test_every_player_starts_with_the_shared_resources() -> void:
 
 
 func test_a_faction_resource_shows_only_to_its_faction() -> void:
-	var core: GameCore = TestFixtures.new_core(3)
-	assert_false(Economy.shown_to(core.content, core.state.players[0]).has("umbra"), "Dawn")
-	var dusk: PackedStringArray = Economy.shown_to(core.content, core.state.players[1])
-	assert_true(dusk.has("umbra"), "Dusk")
-	assert_eq(dusk[0], "gold", "in the file's order")
+	# No faction has one of its own yet, so one is made up.
+	var content: ContentDB = ContentDB.load_from_dir()
+	var own: ResourceDef = ResourceDef.from_dict({"id": "moonlight", "shared": false}, content.errors)
+	content.resources[own.id] = own
+	content.resource_order.append(own.id)
+	content.get_faction("dusk_conclave").start_resources[own.id] = 5
+	for faction_id: String in ["dawn_covenant", "dusk_conclave"]:
+		var player: PlayerState = PlayerState.new()
+		player.resources = Economy.starting_stock(content, content.get_faction(faction_id))
+		var shown: PackedStringArray = Economy.shown_to(content, player)
+		assert_eq(shown.has(own.id), faction_id == "dusk_conclave", faction_id)
+		assert_eq(shown[0], "gold", "in the file's order")
 
 
-func test_radiance_and_divinity_are_gone() -> void:
+func test_the_old_powers_are_gone() -> void:
 	var content: ContentDB = TestFixtures.content()
-	for resource_id: String in ["radiance", "divinity"]:
+	for resource_id: String in ["radiance", "umbra", "divinity"]:
 		assert_false(content.resources.has(resource_id))
 
 
