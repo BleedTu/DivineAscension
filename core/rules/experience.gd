@@ -30,8 +30,14 @@ static func level_at(content: ContentDB, def: UnitDef, xp: int) -> int:
 	var level: int = 0
 	if xp <= 0 or def == null:
 		return level
-	for index: int in content.xp_levels.size():
-		if xp >= needed(content, def, index + 1):
+	if not content.xp_needed.has(def.id):
+		var all: PackedInt32Array = PackedInt32Array()
+		for index: int in content.xp_levels.size():
+			all.append(needed(content, def, index + 1))
+		content.xp_needed[def.id] = all
+	var steps: PackedInt32Array = content.xp_needed[def.id]
+	for index: int in steps.size():
+		if xp >= steps[index]:
 			level = index + 1
 	return level
 
@@ -56,7 +62,15 @@ static func at_level(content: ContentDB, def: UnitDef, level: int) -> UnitDef:
 	var level_data: ContentDB.ExperienceLevel = level_def(content, level)
 	if level_data == null:
 		return def
-	return def.raised(level_data.percent, level_data.morale)
+	if content.get_unit(def.id) != def:
+		return def.raised(level_data.percent, level_data.morale)
+	# A kind of unit as it is, without items or traits: worked out once for each level.
+	if not content.xp_raised.has(def.id):
+		var all: Array[UnitDef] = []
+		for each: ContentDB.ExperienceLevel in content.xp_levels:
+			all.append(def.raised(each.percent, each.morale))
+		content.xp_raised[def.id] = all
+	return content.xp_raised[def.id][level - 1]
 
 
 ## The experience a surviving fighter earned in a battle: [param kills] enemies killed and [param harm] hit

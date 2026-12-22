@@ -151,6 +151,47 @@ func sites_on(world: int) -> Array[SiteState]:
 	return found
 
 
+## The sites on the tiles [param tiles] of world [param world]. Looks through the tiles or through the world's
+## sites, whichever are fewer.
+func sites_within(world: int, tiles: Rect2i) -> Array[SiteState]:
+	_index_sites()
+	var found: Array[SiteState] = []
+	if not _sites_by_world.has(world):
+		return found
+	var there: Array = _sites_by_world[world]
+	if there.size() <= tiles.get_area():
+		for site: SiteState in there:
+			if tiles.has_point(site.pos.cell):
+				found.append(site)
+		return found
+	for y: int in range(tiles.position.y, tiles.end.y):
+		for x: int in range(tiles.position.x, tiles.end.x):
+			var node: Vector3i = Vector3i(x, y, world)
+			if _site_at.has(node):
+				found.append(sites[_site_at[node]])
+	return found
+
+
+## The armies on the tiles [param tiles] of world [param world] (see [method sites_within]).
+func armies_within(world: int, tiles: Rect2i) -> Array[ArmyState]:
+	_index_armies()
+	var found: Array[ArmyState] = []
+	if not _armies_by_world.has(world):
+		return found
+	var there: Array = _armies_by_world[world]
+	if there.size() <= tiles.get_area():
+		for army: ArmyState in there:
+			if tiles.has_point(army.pos.cell):
+				found.append(army)
+		return found
+	for y: int in range(tiles.position.y, tiles.end.y):
+		for x: int in range(tiles.position.x, tiles.end.x):
+			var node: Vector3i = Vector3i(x, y, world)
+			if _armies_at.has(node):
+				found.append_array(_armies_at[node])
+	return found
+
+
 func remove_army(army_id: int) -> void:
 	armies.erase(army_id)
 

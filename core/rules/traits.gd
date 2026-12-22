@@ -16,6 +16,14 @@ static func fighting_def(content: ContentDB, army: ArmyState, unit: UnitState) -
 	var base: UnitDef = content.get_unit(unit.def_id)
 	if base == null or (unit.xp <= 0 and unit.traits.is_empty() and (army == null or (army.items.is_empty() and army.traits.is_empty()))):
 		return base
+	var plain: bool = unit.traits.is_empty() and (army == null or army.traits.is_empty())
+	if plain and army != null:
+		for item: ItemState in army.items:
+			if item.bearer == unit.id:
+				plain = false
+				break
+	if plain:
+		return Experience.at_level(content, base, Experience.level_at(content, base, unit.xp))
 	var bonus: Dictionary[String, int] = {}
 	var added: Array[TraitDef] = []
 	var treated: PackedStringArray = PackedStringArray()

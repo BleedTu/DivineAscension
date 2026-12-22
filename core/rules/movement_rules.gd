@@ -24,17 +24,17 @@ static func blocked_for(content: ContentDB, state: GameState, owner: int, near: 
 	var blocked: Dictionary[Vector3i, bool] = {}
 	# Whether [param owner] may attack each other owner, worked out once each.
 	var may_attack: Dictionary[int, bool] = {}
-	var sites: Array[SiteState] = []
-	var armies: Array[ArmyState] = []
-	_gather(state, near, sites, armies)
-	for site: SiteState in sites:
+	for site: SiteState in _sites_in(state, near):
 		if site.owner >= 0 and ConquestRules.garrisoned_against(content, state, site, owner):
 			blocked[Pathfinder.node(site.pos)] = true
-	for other: ArmyState in armies:
+	for other: ArmyState in _armies_in(state, near):
 		if not may_attack.has(other.owner):
 			may_attack[other.owner] = Relations.can_attack(content, state, owner, other.owner)
-		if may_attack[other.owner] and not Stealth.hidden_from(content, state, owner, other):
-			blocked[Pathfinder.node(other.pos)] = true
+		if not may_attack[other.owner]:
+			continue
+		var node: Vector3i = Pathfinder.node(other.pos)
+		if not blocked.has(node) and not Stealth.hidden_from(content, state, owner, other):
+			blocked[node] = true
 	return blocked
 
 
@@ -43,9 +43,7 @@ static func blocked_for(content: ContentDB, state: GameState, owner: int, near: 
 ## Sites it may attack are no closed doors: it fights its way in. With [param near] only the tiles in it.
 static func closed_for(content: ContentDB, state: GameState, army: ArmyState, near: Array[Area] = []) -> Dictionary[Vector3i, bool]:
 	var closed: Dictionary[Vector3i, bool] = {}
-	var sites: Array[SiteState] = []
-	_gather(state, near, sites, [])
-	for site: SiteState in sites:
+	for site: SiteState in _sites_in(state, near):
 		if site.owner < 0 or site.owner == army.owner or Relations.can_attack(content, state, army.owner, site.owner):
 			continue
 		var def: SiteDef = content.get_site(site.def_id)
@@ -86,29 +84,29 @@ static func around(graph: Pathfinder.Graph, start: Vector3i, budget: int) -> Arr
 	return found
 
 
-## The sites and armies (in id order) on the tiles of [param near]; every one when it is empty.
-static func _gather(state: GameState, near: Array[Area], sites: Array[SiteState], armies: Array[ArmyState]) -> void:
+## The sites on the tiles of [param near] (one in two squares is listed twice); every one when it is empty.
+static func _sites_in(state: GameState, near: Array[Area]) -> Array[SiteState]:
+	var found: Array[SiteState] = []
 	if near.is_empty():
 		for site_id: int in state.site_ids_sorted():
-			sites.append(state.sites[site_id])
-		for army_id: int in state.army_ids_sorted():
-			armies.append(state.armies[army_id])
-		return
-	var site_seen: Dictionary[int, bool] = {}
-	var army_seen: Dictionary[int, bool] = {}
+			found.append(state.sites[site_id])
 	for square: Area in near:
-		for y: int in range(square.tiles.position.y, square.tiles.end.y):
-			for x: int in range(square.tiles.position.x, square.tiles.end.x):
-				var pos: WorldPos = WorldPos.at(square.world, Vector2i(x, y))
-				var site: SiteState = state.site_at(pos)
-				if site != null and not site_seen.has(site.id):
-					site_seen[site.id] = true
-					sites.append(site)
-				for army: ArmyState in state.armies_at(pos):
-					if not army_seen.has(army.id):
-						army_seen[army.id] = true
-						armies.append(army)
+		found.append_array(state.sites_within(square.world, square.tiles))
+	return found
 
+
+## The armies on the tiles of [param near] (one in two squares is listed twice); every one when it is empty.
+static func _armies_in(state: GameState, near: Array[Area]) -> Array[ArmyState]:
+	var found: Array[ArmyState] = []
+	if near.is_empty():
+		for army_id: int in state.army_ids_sorted():
+			found.append(state.armies[army_id])
+	for square: Area in near:
+		found.append_array(state.armies_within(square.world, square.tiles))
+	return found
+
+
+## Where [param army] can go this month, and what it can attack.
 static func reach_of(content: ContentDB, state: GameState, army: ArmyState) -> Pathfinder.Reach:
 	var graph: Pathfinder.Graph = graph_of(content, state)
 	graph.costs = Traits.move_costs(content, army)

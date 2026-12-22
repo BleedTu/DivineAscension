@@ -165,6 +165,10 @@ var xp_power_exponent: float = 0.5
 var xp_levels: Array[ExperienceLevel] = []
 ## Each unit kind's experience factor once worked out ([method Experience.factor]).
 var xp_factors: Dictionary[String, float] = {}
+## The experience each kind of unit needs for each level, and what it is at each level, once worked out
+## ([method Experience.level_at], [method Experience.at_level]), by unit id.
+var xp_needed: Dictionary[String, PackedInt32Array] = {}
+var xp_raised: Dictionary[String, Array] = {}
 ## Relations between players (data/rules.json "relations"; [Relations]): the lines between levels, the standing
 ## each level starts at, what a battle and a site taken cost, and how much a grudge fades each month.
 var relation_hostile_below: int = -25

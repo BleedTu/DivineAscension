@@ -41,6 +41,8 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	if not map.in_bounds(target.cell):
 		return CommandResult.refused(Lang.t("That tile is off the map."))
 	var reach: Pathfinder.Reach = MovementRules.reach_of(content, state, army)
+	_checked = reach
+	_checked_key = _key_of(state, army)
 	var goal: Vector3i = Pathfinder.node(target)
 	if not reach.can_reach(goal) and not reach.can_attack(goal):
 		var spot: MovementRules.Area = MovementRules.Area.new()
@@ -64,7 +66,10 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 
 func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var army: ArmyState = state.get_army(army_id)
-	var reach: Pathfinder.Reach = MovementRules.reach_of(content, state, army)
+	# Checked just before, as every order is: nothing moved since, so where it can go is the same.
+	var reach: Pathfinder.Reach = _checked if _checked != null and _checked_key == _key_of(state, army) \
+		else MovementRules.reach_of(content, state, army)
+	_checked = null
 	var goal: Vector3i = Pathfinder.node(target)
 	var attacking: bool = reach.can_attack(goal)
 	var path: Array[Vector3i] = reach.path_to(goal)
@@ -79,7 +84,6 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			goal = path[index - 1] if index > 0 else Pathfinder.node(army.pos)
 			path = path.slice(0, index)
 			break
-	var wild_before: int = ConquestRules.wild_left(content, state, target.world)
 	var events: Array[GameEvent] = []
 	army.ap -= maxi(reach.cost_to(goal), 0)
 	var stop: Vector3i = reach.attack_from[goal] if attacking else goal
@@ -104,10 +108,24 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	if lurking != null:
 		events.append(GameEvent.make(GameEvent.ARMY_HALTED, {"army": army_id, "owner": army.owner, "by": lurking.owner,
 			"pos": lurking.pos.to_dict()}))
-	events.append_array(ConquestRules.enter(content, state, army))
-	if wild_before > 0 and ConquestRules.wild_left(content, state, target.world) == 0:
+	var entered: Array[GameEvent] = ConquestRules.enter(content, state, army)
+	events.append_array(entered)
+	# Only clearing a lair takes something wild away here: battles wait for the month's end.
+	var cleared: bool = false
+	for event: GameEvent in entered:
+		cleared = cleared or event.type == GameEvent.LAIR_CLEARED
+	if cleared and army.pos.world == target.world and ConquestRules.wild_left(content, state, target.world) == 0:
 		events.append(GameEvent.make(GameEvent.WORLD_TAMED, {"world": target.world, "player": player}))
 	return events
+
+
+# Where the army can go, as [method validate] found it, and the state it found it in, for [method apply].
+var _checked: Pathfinder.Reach = null
+var _checked_key: Array[int] = []
+
+
+static func _key_of(state: GameState, army: ArmyState) -> Array[int]:
+	return [state.get_instance_id(), ArmyState.moves, SiteState.changes, state.turn, army.id, army.ap, army.units.size()]
 
 
 func _fields() -> Dictionary:

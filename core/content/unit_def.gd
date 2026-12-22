@@ -228,6 +228,7 @@ func with_traits(added: Array[TraitDef], weapon_list: Dictionary[String, WeaponD
 ## Gives this def [param trait_def]: its stats, resistances, rules, terrain costs, weapons and spells. Changes this
 ## def: use it on a fresh def or a copy ([method with_traits]).
 func add_trait(trait_def: TraitDef, weapon_list: Dictionary[String, WeaponDef], spell_list: Dictionary[String, SpellDef]) -> void:
+	_power = -1.0
 	if not traits.has(trait_def.id):
 		traits.append(trait_def.id)
 	for stat: String in trait_def.stats:
@@ -370,8 +371,18 @@ func resist_to(type_id: String) -> int:
 	return resist[type_id] if resist.has(type_id) else 0
 
 
-## A rough fighting value for one unit at full health, used by the AI to compare armies.
+## A rough fighting value for one unit at full health, used by the AI to compare armies. Worked out once: a def
+## does not change after loading ([method add_trait] starts it over).
 func power() -> float:
+	if _power < 0.0:
+		_power = _worked_out_power()
+	return _power
+
+
+var _power: float = -1.0
+
+
+func _worked_out_power() -> float:
 	var damage: float = 0.0
 	for weapon: WeaponDef in melee_weapons():
 		damage += _weapon_value(weapon) + strength * weapon.attacks
