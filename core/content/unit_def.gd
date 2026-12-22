@@ -229,6 +229,7 @@ func with_traits(added: Array[TraitDef], weapon_list: Dictionary[String, WeaponD
 ## def: use it on a fresh def or a copy ([method with_traits]).
 func add_trait(trait_def: TraitDef, weapon_list: Dictionary[String, WeaponDef], spell_list: Dictionary[String, SpellDef]) -> void:
 	_power = -1.0
+	_armed = false
 	if not traits.has(trait_def.id):
 		traits.append(trait_def.id)
 	for stat: String in trait_def.stats:
@@ -338,24 +339,62 @@ func melee_weapon() -> WeaponDef:
 
 
 ## Every melee weapon, in order (all of them strike each round in melee); a unit with only ranged weapons
-## fights in melee with its first one.
+## fights in melee with its first one. Do not change the list: it is worked out once.
 func melee_weapons() -> Array[WeaponDef]:
-	var found: Array[WeaponDef] = []
-	for weapon: WeaponDef in weapons:
-		if not weapon.ranged:
-			found.append(weapon)
-	if found.is_empty() and not weapons.is_empty():
-		found.append(weapons[0])
-	return found
+	_arm()
+	return _melee
 
 
 ## How far its melee weapons reach (2 with a long weapon).
 func melee_reach() -> int:
-	var reach: int = 1
+	_arm()
+	return _melee_reach
+
+
+## How far [method melee_weapons] reach (the ranged weapon of a unit with nothing else included).
+func strikes_to() -> int:
+	_arm()
+	return _strikes_to
+
+
+## Whether it has a ranged weapon.
+func shoots() -> bool:
+	_arm()
+	return _shoots
+
+
+# What battles ask for all the time, worked out once ([method add_trait] starts it over).
+var _armed: bool = false
+var _melee: Array[WeaponDef] = []
+var _melee_reach: int = 1
+var _strikes_to: int = 1
+var _shoots: bool = false
+
+
+## Works out everything this def remembers, so battles side by side only read it ([ParallelBattles]).
+func prepare() -> void:
+	_arm()
+	power()
+
+
+func _arm() -> void:
+	if _armed:
+		return
+	_melee = []
+	_melee_reach = 1
+	_strikes_to = 1
+	_shoots = false
 	for weapon: WeaponDef in weapons:
-		if not weapon.ranged:
-			reach = maxi(reach, weapon.reach)
-	return reach
+		if weapon.ranged:
+			_shoots = true
+		else:
+			_melee.append(weapon)
+			_melee_reach = maxi(_melee_reach, weapon.reach)
+	if _melee.is_empty() and not weapons.is_empty():
+		_melee.append(weapons[0])
+	for weapon: WeaponDef in _melee:
+		_strikes_to = maxi(_strikes_to, weapon.reach)
+	_armed = true
 
 
 ## The known spell [param spell_id], or null.

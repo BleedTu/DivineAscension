@@ -494,29 +494,30 @@ func has_cover(cell: Vector2i, shooter: Vector2i) -> bool:
 	return false
 
 
-## For every square, the cost for a unit of [param side] to reach the nearest square in [param targets]
-## (index y * width + x; [constant BLOCKED] when unreachable). Moving one square, diagonals included, costs 1;
-## a square with a unit on it (a key of [param occupied]) costs more, and one with an obstacle costs its hit
-## points' worth, since the unit must break it first. Walls are impassable for the defender.
-func distances(targets: Array[Vector2i], side: int, occupied: Dictionary, over_obstacles: bool = false) -> PackedInt32Array:
-	# Plain integer arrays instead of Vector2i lookups: this runs twice every battle round and is most of a
-	# battle's cost. The arrays have a rim of one square around the field that is never entered, so no step
-	# needs a check whether it leaves the field.
+## The number of [param cell]'s square in [method distances]: row by row, with a rim of one square around the field.
+func number_of(cell: Vector2i) -> int:
+	return (cell.y + 1) * (width + 2) + cell.x + 1
+
+
+## For every square ([method number_of]), the cost for a unit of [param side] to reach the nearest square in
+## [param targets]; [constant BLOCKED] when unreachable, and on the rim. Moving one square, diagonals included,
+## costs 1; a square with a unit on it costs more ([param crowd_costs]: [member BattleCrowd.costs]; empty: no
+## units), and one with an obstacle costs its hit points' worth, since the unit must break it first. Walls are
+## impassable for the defender. With [param over_obstacles] (flying units) obstacles cost nothing extra.
+func distances(targets: Array[Vector2i], side: int, crowd_costs: PackedInt32Array = PackedInt32Array(),
+		over_obstacles: bool = false) -> PackedInt32Array:
+	# Plain integer arrays instead of Vector2i lookups: this runs twice every battle round. The rim is never
+	# entered, so no step needs a check whether it leaves the field.
 	var row: int = width + 2
-	var costs: PackedInt32Array = _step_costs(side, occupied, over_obstacles)
+	var costs: PackedInt32Array = _step_costs(side, crowd_costs, over_obstacles)
 	var dist: PackedInt32Array = PackedInt32Array()
 	dist.resize(row * (height + 2))
 	dist.fill(BLOCKED)
-	for x: int in row:
-		dist[x] = -1
-		dist[row * (height + 1) + x] = -1
-	for y: int in range(1, height + 1):
-		dist[y * row] = -1
-		dist[y * row + row - 1] = -1
+	_fill_rim(dist, -1)
 	var beside: PackedInt32Array = PackedInt32Array([1, -1, row, -row, row + 1, 1 - row, row - 1, -row - 1])
 	var buckets: Array[PackedInt32Array] = [PackedInt32Array()]
 	for target: Vector2i in targets:
-		var index: int = (target.y + 1) * row + target.x + 1
+		var index: int = number_of(target)
 		if dist[index] != 0:
 			dist[index] = 0
 			buckets[0].append(index)
@@ -529,38 +530,42 @@ func distances(targets: Array[Vector2i], side: int, occupied: Dictionary, over_o
 				continue
 			for step: int in beside:
 				var next: int = index + step
-				var known: int = dist[next]
-				if known <= current + 1:
+				if dist[next] <= current + 1:
 					continue
 				var total: int = current + costs[next]
-				if total < known:
+				if total < dist[next]:
 					dist[next] = total
 					while buckets.size() <= total:
 						buckets.append(PackedInt32Array())
 					buckets[total].append(next)
 		buckets[current] = PackedInt32Array()
 		current += 1
-	var found: PackedInt32Array = PackedInt32Array()
-	for y: int in range(1, height + 1):
-		found.append_array(dist.slice(y * row + 1, y * row + 1 + width))
-	return found
+	_fill_rim(dist, BLOCKED)
+	return dist
 
 
-## What entering each square costs a unit of [param side] ([method _entry_cost] for the whole field at once,
-## with a rim of one square around it); with [param over_obstacles] (flying units) obstacles cost nothing extra.
-func _step_costs(side: int, occupied: Dictionary, over_obstacles: bool = false) -> PackedInt32Array:
+func _fill_rim(squares: PackedInt32Array, value: int) -> void:
 	var row: int = width + 2
-	var costs: PackedInt32Array = PackedInt32Array()
-	costs.resize(row * (height + 2))
-	costs.fill(1)
-	for cell: Vector2i in occupied:
-		if in_bounds(cell):
-			costs[(cell.y + 1) * row + cell.x + 1] = 1 + CROWD_COST
+	for x: int in row:
+		squares[x] = value
+		squares[row * (height + 1) + x] = value
+	for y: int in range(1, height + 1):
+		squares[y * row] = value
+		squares[y * row + row - 1] = value
+
+
+## What entering each square costs a unit of [param side] (see [method distances]).
+func _step_costs(side: int, crowd_costs: PackedInt32Array, over_obstacles: bool) -> PackedInt32Array:
+	var costs: PackedInt32Array = crowd_costs.duplicate()
+	if costs.is_empty():
+		costs.resize((width + 2) * (height + 2))
+		costs.fill(1)
 	if over_obstacles:
 		return costs
 	for cell: Vector2i in obstacles:
 		if in_bounds(cell):
-			costs[(cell.y + 1) * row + cell.x + 1] = _entry_cost(cell, side, occupied)
+			var obstacle: Obstacle = obstacles[cell]
+			costs[number_of(cell)] = 1 + ceili(obstacle.hp / HP_PER_STEP) if can_break(obstacle, side) else BLOCKED
 	return costs
 
 
@@ -573,15 +578,6 @@ func to_dict() -> Dictionary:
 		objects.append(obstacles[cell].to_dict())
 	return {"width": width, "height": height, "terrain": terrain_id, "layout": layout_id, "wall_x": wall_x, "margin": margin,
 		"objects": objects, "zones": [[zones[0].x, zones[0].y], [zones[1].x, zones[1].y]], "displaced": Array(displaced)}
-
-
-func _entry_cost(cell: Vector2i, side: int, occupied: Dictionary) -> int:
-	var obstacle: Obstacle = obstacle_at(cell)
-	if obstacle != null:
-		if not can_break(obstacle, side):
-			return BLOCKED
-		return 1 + ceili(obstacle.hp / HP_PER_STEP)
-	return 1 + (CROWD_COST if occupied.has(cell) else 0)
 
 
 func size_of(unit_id: int) -> int:

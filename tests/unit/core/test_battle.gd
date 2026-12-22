@@ -23,6 +23,19 @@ func test_same_seed_gives_the_same_battle() -> void:
 	assert_eq(a.to_dict(), b.to_dict())
 
 
+func test_nothing_of_a_battle_stays_in_memory() -> void:
+	var setup: Array = _armies(5, {"dawn_herald": 1, "dawn_spearman": 20, "dawn_archer": 10}, {"militia": 30})
+	var core: GameCore = setup[0]
+	var attacker: ArmyState = setup[1]
+	var defender: ArmyState = setup[2]
+	Battle.fight(core.content, core.state.rng, [attacker], [defender])
+	var before: float = Performance.get_monitor(Performance.OBJECT_COUNT)
+	for unit: UnitState in attacker.units + defender.units:
+		unit.hp = core.content.get_unit(unit.def_id).hp
+	Battle.fight(core.content, core.state.rng, [attacker], [defender])
+	assert_eq(Performance.get_monitor(Performance.OBJECT_COUNT), before, "units that struck each other are let go")
+
+
 func test_a_much_stronger_side_wins() -> void:
 	var wins: int = 0
 	for game_seed: int in 20:

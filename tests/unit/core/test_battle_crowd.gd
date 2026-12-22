@@ -14,6 +14,10 @@ func _fighter(def_id: String, side: int, size: int) -> Battle.Fighter:
 	return fighter
 
 
+func _on_field(fighter: Battle.Fighter, anchor: Vector2i, width: int, height: int) -> bool:
+	return anchor.x >= 0 and anchor.y >= 0 and anchor.x + fighter.size <= width and anchor.y + fighter.size <= height
+
+
 ## Whether [param fighter] fits at [param anchor] on a [param width] x [param height] field among [param taken].
 func _fits(fighter: Battle.Fighter, anchor: Vector2i, width: int, height: int, taken: Dictionary[Vector2i, Battle.Fighter]) -> bool:
 	for cell: Vector2i in fighter.cells_at(anchor):
@@ -77,13 +81,15 @@ func test_nearest_enemies_match_looking_at_every_unit() -> void:
 				for reach: int in [1, 2, 5, 12, 40]:
 					assert_eq(crowd.nearest_enemies(fighter, reach), _by_hand(fighter, fighters, reach),
 						"seed %d, turn %d, reach %d" % [game_seed, turn, reach])
-				if fighter.size == 1:
-					var touching: Array[Battle.Fighter] = crowd.beside(fighter)
-					touching.sort_custom(func(a: Battle.Fighter, b: Battle.Fighter) -> bool: return a.order < b.order)
-					assert_eq(touching, _by_hand(fighter, fighters, 1), "seed %d, turn %d, touching" % [game_seed, turn])
+					assert_eq(crowd.any_within(fighter, reach), not _by_hand(fighter, fighters, reach).is_empty(), "any within %d" % reach)
+				var touching: Array[Battle.Fighter] = crowd.beside(fighter)
+				touching.sort_custom(func(a: Battle.Fighter, b: Battle.Fighter) -> bool: return a.order < b.order)
+				assert_eq(touching, _by_hand(fighter, fighters, 1), "seed %d, turn %d, touching" % [game_seed, turn])
+				assert_eq(crowd.touched(fighter), not touching.is_empty())
+				assert_eq(crowd.unit_on(fighter.cell), fighter)
 			# Some units step aside, a few fall or flee.
 			if turn % 2 == 1:
-				crowd.draw_boxes()
+				crowd.look()
 			for fighter: Battle.Fighter in fighters:
 				if not fighter.on_field():
 					continue
@@ -94,5 +100,5 @@ func test_nearest_enemies_match_looking_at_every_unit() -> void:
 					crowd.rout(fighter)
 				elif roll <= 12:
 					var next: Vector2i = fighter.cell + Battlefield.NEIGHBOURS[rng.range_int(0, 7)]
-					if _fits(fighter, next, width, height, crowd.at):
+					if _on_field(fighter, next, width, height) and crowd.free_for(fighter, next):
 						crowd.place(fighter, next)

@@ -286,6 +286,8 @@ The cost that grows is the thinking at the end of each month. The answers, in th
   - Battles on different tiles are fought in parallel in background threads.
   - The AI and NPCs think while the player reads the month report.
   - The rules use no Godot nodes, so they can run off the main thread.
+- **Battles in C++** (later, once the battle rules are settled): the battle engine moves from GDScript to a C++ extension, for battles of thousands of units. Not before: until then battles still change, and every change would have to be made in C++. The GDScript battles stay as the reference, and both must give identical reports (same seed, same battle). The extension has to be built for every system the game runs on.
+- **The end of the month in the background** (optional): the month is worked out in a background thread, so the game does not freeze while it ends; the map stays usable, with a note that the month is ending, and orders wait until it is done. Battles do not get faster by it.
 - **Battle inputs instead of logs.** Reports of NPC battles keep what went in (armies, field, seed), not the whole log. Battles are deterministic, so any battle can be re-run exactly when someone wants to watch it. This keeps saves small.
 - **Drawing bigger maps** (with step 8):
   - Only the visible parts of a world are drawn.

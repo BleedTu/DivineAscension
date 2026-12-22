@@ -307,10 +307,10 @@ func test_distances_go_around_walls_for_the_defender() -> void:
 	var field: Battlefield = _field("plains", "citadel_walls", {"front": [1]}, {"front": [2]})
 	var attacker_cell: Vector2i = field.deployment[1]
 	var defender_cell: Vector2i = field.deployment[2]
-	var for_defender: PackedInt32Array = field.distances([attacker_cell], Battle.DEFENDER, {})
-	assert_eq(for_defender[defender_cell.y * field.width + defender_cell.x], Battlefield.BLOCKED, "walled in")
-	var for_attacker: PackedInt32Array = field.distances([defender_cell], Battle.ATTACKER, {})
-	assert_lt(for_attacker[attacker_cell.y * field.width + attacker_cell.x], Battlefield.BLOCKED, "the attacker can break in")
+	var for_defender: PackedInt32Array = field.distances([attacker_cell], Battle.DEFENDER)
+	assert_eq(for_defender[field.number_of(defender_cell)], Battlefield.BLOCKED, "walled in")
+	var for_attacker: PackedInt32Array = field.distances([defender_cell], Battle.ATTACKER)
+	assert_lt(for_attacker[field.number_of(attacker_cell)], Battlefield.BLOCKED, "the attacker can break in")
 
 
 func test_content_links_battle_objects_layouts_and_terrain() -> void:
