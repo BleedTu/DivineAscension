@@ -51,6 +51,7 @@ func reload_content() -> PackedStringArray:
 func default_setup(game_seed: int, faction_id: String = "", map_size: int = -1) -> GameSetup:
 	var mine: int = maxi(content.faction_order.find(faction_id), 0)
 	var setup: GameSetup = GameSetup.create(game_seed, content.world_order[0])
+	setup.fog = true
 	setup.map_size = content.default_map_size if map_size < 0 else map_size
 	setup.add_seat(Lang.t("You"), content.faction_order[mine], false)
 	setup.add_seat(Lang.t("Rival"), content.faction_order[(mine + 1) % content.faction_order.size()], true)

@@ -59,6 +59,13 @@ var feud_until: int = 0
 ## in that player's ledger for a ledger's length.
 var feud_against: int = -1
 var feud_began: int = 0
+## The fog of war ([Sight]; human players only): the tiles explored, one mask per world, and the sites known: site id
+## -> the owner it had when last seen.
+var explored: Array[PackedByteArray] = []
+var known_sites: Dictionary[int, int] = {}
+## The tiles in sight, worked out by [Sight] and not saved, and what they were worked out for.
+var in_sight: Array[PackedByteArray] = []
+var sight_key: Vector4i = Vector4i(-1, -1, -1, -1)
 
 
 func to_dict() -> Dictionary:
@@ -70,7 +77,17 @@ func to_dict() -> Dictionary:
 		"decrees": decrees.map(func(decree: DecreeState) -> Dictionary: return decree.to_dict()), "next_decree": next_decree,
 		"home_site": home_site, "missed_senate": missed_senate, "vote": vote, "senate_at": senate_at, "proposal": proposal,
 		"relief": relief, "relief_until": relief_until, "feud": feud, "feud_until": feud_until,
-		"feud_against": feud_against, "feud_began": feud_began}
+		"feud_against": feud_against, "feud_began": feud_began,
+		"explored": explored.map(_packed_mask), "known_sites": _pairs(known_sites)}
+
+
+## A mask of tiles as short text for saves, and back (empty when damaged).
+static func _packed_mask(mask: PackedByteArray) -> String:
+	return Marshalls.raw_to_base64(mask.compress(FileAccess.COMPRESSION_GZIP)) if not mask.is_empty() else ""
+
+
+static func _unpacked_mask(text: String) -> PackedByteArray:
+	return Marshalls.base64_to_raw(text).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP) if not text.is_empty() else PackedByteArray()
 
 
 static func _pairs(source: Dictionary[int, int]) -> Array:
@@ -123,6 +140,9 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	player.feud_until = DictRead.get_int(data, "feud_until")
 	player.feud_against = DictRead.get_int(data, "feud_against", -1)
 	player.feud_began = DictRead.get_int(data, "feud_began")
+	for mask: String in DictRead.get_string_array(data, "explored"):
+		player.explored.append(_unpacked_mask(mask))
+	player.known_sites = _read_pairs(data, "known_sites")
 	var ready: Dictionary = DictRead.get_dict(data, "ready_at")
 	for key: Variant in ready.keys():
 		player.ready_at[str(key)] = DictRead.get_int(ready, str(key))

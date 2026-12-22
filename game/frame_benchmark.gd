@@ -36,16 +36,21 @@ func run() -> void:
 	var size: Vector2i = map_view.map_size_tiles()
 	var centre: Vector2 = map_view.cell_center(Vector2i(floori(size.x * 0.5), floori(size.y * 0.5)))
 	print("Frame benchmark, window %s, map %s tiles (fps; frame time ms: average / slowest; gpu ms; draw calls)" % [get_viewport().get_visible_rect().size, size])
+	var fog_on: bool = map_view.fog.visible
 	for view: Array in [["whole map", 0.4], ["normal zoom", 1.0], ["close up", 2.0]]:
 		var zoom: float = view[1]
 		camera.zoom_to(zoom)
 		camera.focus(centre)
-		for case: String in ["still", "mouse moving", "no wind", "no moving water", "no sky and light"]:
+		for case: String in ["still", "mouse moving", "no wind", "no moving water", "no sky and light", "no fog of war"]:
 			map_view.show_effects(case != "no wind", case != "no moving water")
 			if world_light != null:
 				world_light.set_shown(case != "no sky and light")
+			if case == "no fog of war" and not fog_on:
+				continue
+			map_view.fog.visible = fog_on and case != "no fog of war"
 			await _measure("%s, %s" % [view[0], case], case == "mouse moving")
 	map_view.show_effects(true, true)
+	map_view.fog.visible = fog_on
 	if world_light != null:
 		world_light.set_shown(true)
 	get_tree().quit()

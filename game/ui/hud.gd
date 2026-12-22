@@ -692,6 +692,10 @@ func _on_hover(cell: Vector2i) -> void:
 		_tile_info.text = ""
 		return
 	var pos: WorldPos = WorldPos.at(map_view.world_index, cell)
+	var me: int = state.current().id
+	if not Sight.explored(state, me, pos):
+		_show_tile_info(Lang.t("Unexplored"))
+		return
 	var terrain: TerrainDef = Game.content.get_terrain(map.terrain_at(cell))
 	var parts: PackedStringArray = PackedStringArray()
 	parts.append(Lang.t("%s (move %d)") % [terrain.name, terrain.move_cost] if terrain.passable else Lang.t("%s (impassable)") % terrain.name)
@@ -701,9 +705,10 @@ func _on_hover(cell: Vector2i) -> void:
 	if terrain.conceals:
 		parts.append(Lang.t("hides armies"))
 	var site: SiteState = state.site_at(pos)
-	if site != null:
+	var known: int = Sight.known_owner(Game.content, state, me, site) if site != null else Sight.UNKNOWN
+	if site != null and known != Sight.UNKNOWN:
 		var def: SiteDef = Game.content.get_site(site.def_id)
-		var held: String = _owner_name(site.owner) if site.owner >= 0 else "unclaimed"
+		var held: String = _owner_name(known) if known >= 0 else "unclaimed"
 		if site.link != null:
 			parts.append(Lang.t("%s, leads to %s (%d, %d)") % [def.name, MapView.world_name(site.link.world), site.link.cell.x, site.link.cell.y])
 		else:
@@ -714,11 +719,17 @@ func _on_hover(cell: Vector2i) -> void:
 			parts.append(Lang.t("it rumbles: it erupts when the month ends"))
 		if def.dry_every > 0:
 			parts.append(Lang.t("run dry") if def.dry_after(site.worked) else Lang.t("running dry"))
+	if not Sight.sees(Game.content, state, me, pos):
+		parts.append(Lang.t("out of sight"))
 	for army: ArmyState in state.armies_at(pos):
 		if Stealth.hidden_from(Game.content, state, state.current().id, army):
 			continue
 		parts.append(Lang.t("%s: %d units, strength %d") % [_owner_name(army.owner), army.units.size(), roundi(ConquestBot.army_power(Game.content, army))])
-	_tile_info.text = "   |   ".join(parts)
+	_show_tile_info("   |   ".join(parts))
+
+
+func _show_tile_info(text: String) -> void:
+	_tile_info.text = text
 	_tile_info.reset_size()
 	_tile_info.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 54)
 

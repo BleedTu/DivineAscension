@@ -1,6 +1,6 @@
 class_name Starfield
 extends ColorRect
-## A black universe full of twinkling stars covering the screen ([code]starfield.gdshader[/code]): behind the
+## A black universe of twinkling stars and drifting nebulae covering the screen ([code]starfield.gdshader[/code]): behind the
 ## windows ([ModalPanel]), hiding the game world while one is open.
 
 const SHADER: Shader = preload("res://game/ui/starfield.gdshader")
@@ -12,4 +12,5 @@ func _ready() -> void:
 	color = Color.BLACK
 	var look: ShaderMaterial = ShaderMaterial.new()
 	look.shader = SHADER
+	look.set_shader_parameter("noise", BlendLayer.noise_texture())
 	material = look

@@ -39,6 +39,7 @@ func _ready() -> void:
 	Game.game_started.connect(show_world)
 	map_view.world_changed.connect(func(_world: int) -> void: show_world())
 	map_view.light_changed.connect(_show_light)
+	map_view.fog.changed.connect(_show_fog)
 
 
 ## Sets the sky and light of the world the map shows, and makes its light map.
@@ -69,6 +70,13 @@ func _show_light() -> void:
 			_dark = ImageTexture.create_from_image(black)
 		light_map = _dark
 	_light_material.set_shader_parameter("light_map", light_map)
+
+
+## Tells the light pass where the fog of war lies: the stars in it keep their own light.
+func _show_fog() -> void:
+	var explored: Texture2D = map_view.fog.explored_texture()
+	_light_material.set_shader_parameter("explored", explored)
+	_light_material.set_shader_parameter("fogged", 0.0 if explored == null else 1.0)
 
 
 ## Night falls ([param on]) or lifts, over [constant DUSK_SECONDS]; [param at_once] skips the fading.

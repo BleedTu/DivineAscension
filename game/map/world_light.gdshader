@@ -28,6 +28,9 @@ uniform float night_contrast = 1.05;
 uniform float night_shadows = 0.0;
 uniform float night_glow = 1.0;
 uniform float night = 0.0;
+// The explored tiles, a pixel each, while the fog of war is on: the light falls only on land the player knows.
+uniform sampler2D explored : filter_linear;
+uniform float fogged = 0.0;
 
 void fragment() {
 	vec3 col = texture(screen, SCREEN_UV).rgb;
@@ -48,5 +51,6 @@ void fragment() {
 	// the grading), and add a little colour of their own.
 	vec3 light = texture(light_map, clamp(m, 0.0, 1.0)).rgb * inside * mix(glow, night_glow, night);
 	col += seen * light * 1.2 + light * 0.1;
-	COLOR = vec4(max(col, 0.0), 1.0);
+	float known = smoothstep(0.12, 0.55, texture(explored, clamp(m, 0.0, 1.0)).r) * inside;
+	COLOR = vec4(mix(seen, max(col, 0.0), max(known, 1.0 - fogged)), 1.0);
 }
