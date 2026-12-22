@@ -77,12 +77,18 @@ func _on_game_started() -> void:
 		_end_screen.show_result()
 
 
+func _place_message() -> void:
+	_message.reset_size()
+	# Above the status bar, however many lines that has now.
+	var above: int = maxi(210, ceili(_tile_info.size.y) + 70) if _tile_info != null and _tile_info.visible else 210
+	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, above)
+
+
 func show_message(text: String) -> void:
 	_message.text = text
 	_message.visible = true
 	_message_time = MESSAGE_SECONDS
-	_message.reset_size()
-	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 210)
+	_place_message()
 
 
 func _process(delta: float) -> void:
@@ -389,16 +395,18 @@ func _outlined_label(font_size: int) -> Label:
 	return label
 
 
-## One resource in the top bar: its icon, the stock, and under it, small, the monthly gain. [param whole]: the gain
-## if everything reached you ([RegionControl]).
-func _stock(resource_id: String, amount: int, gain: int, whole: int) -> HBoxContainer:
+## One resource in the top bar: its icon, the stock, and under it, small, the monthly gain. [param missed]: what your
+## sites make that does not reach you, [param tapped]: what you get from others' sites ([RegionControl]).
+func _stock(resource_id: String, amount: int, gain: int, missed: int, tapped: int) -> HBoxContainer:
 	var cell: HBoxContainer = HBoxContainer.new()
 	cell.add_theme_constant_override("separation", 2)
 	cell.mouse_filter = Control.MOUSE_FILTER_PASS
 	cell.tooltip_text = Lang.t("%s: %d, %+d each month") % [Economy.resource_name(resource_id).capitalize(), amount, gain] \
 		+ "\n" + Game.content.resources[resource_id].description
-	if whole > gain:
-		cell.tooltip_text += "\n" + Lang.t("%d more each month does not reach you: your control of its regions is too weak.") % (whole - gain)
+	if missed > 0:
+		cell.tooltip_text += "\n" + Lang.t("Your sites make %d more each month that does not reach you: your control there is too weak.") % missed
+	if tapped > 0:
+		cell.tooltip_text += "\n" + Lang.t("%d of it comes from other players' sites, through your control there.") % tapped
 	var icon: ResourceIcon = ResourceIcon.make(resource_id, 20.0)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.tooltip_text = cell.tooltip_text
@@ -437,13 +445,15 @@ func _refresh() -> void:
 	var month: ContentDB.Month = Game.content.month_for_turn(state.turn)
 	var faction: FactionDef = Game.content.get_faction(player.faction_id)
 	var income: Dictionary[String, int] = Economy.income_of(Game.content, state, player.id)
-	var whole: Dictionary[String, int] = Economy.income_of(Game.content, state, player.id, true)
+	var missed: Dictionary[String, int] = Economy.missed_of(Game.content, state, player.id)
+	var tapped: Dictionary[String, int] = Economy.tapped_of(Game.content, state, player.id)
 	for child: Node in _treasury.get_children():
 		_treasury.remove_child(child)
 		child.queue_free()
 	for resource_id: String in Economy.shown_to(Game.content, player):
 		_treasury.add_child(_stock(resource_id, player.resources[resource_id] if player.resources.has(resource_id) else 0,
-			income[resource_id] if income.has(resource_id) else 0, whole[resource_id] if whole.has(resource_id) else 0))
+			income[resource_id] if income.has(resource_id) else 0,
+			missed[resource_id] if missed.has(resource_id) else 0, tapped[resource_id] if tapped.has(resource_id) else 0))
 	_vision_button.visible = state.regions
 	_show_vision_choice()
 	_world_bar.refresh()
@@ -840,6 +850,8 @@ func _show_tile_info(text: String, pos: WorldPos = null) -> void:
 	_tile_info.offset_right = 0.0
 	_tile_info.offset_top = bottom
 	_tile_info.offset_bottom = bottom
+	if _message.visible:
+		_place_message.call_deferred()
 
 
 func toggle_relations() -> void:

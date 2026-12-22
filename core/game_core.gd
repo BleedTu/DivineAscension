@@ -215,6 +215,9 @@ static func from_save_dict(game_content: ContentDB, saved: Dictionary) -> GameCo
 		if command == null:
 			return null
 		core.command_log.append(command)
+	if core.state.regions:
+		# A save from before control was by tile has none yet.
+		RegionControl.start(game_content, core.state)
 	return core
 
 

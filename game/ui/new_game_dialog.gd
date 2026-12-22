@@ -27,7 +27,7 @@ func _ready() -> void:
 	_regions.text = Lang.t("Regions and control (trial)")
 	_regions.button_pressed = true
 	_regions.focus_mode = Control.FOCUS_NONE
-	_regions.tooltip_text = Lang.t("The Mortal Realm is divided into regions. How much of a site's goods reaches you depends on your control of its region.")
+	_regions.tooltip_text = Lang.t("The Mortal Realm is divided into regions, and every faction has a share of control on each tile. Of what a site makes, each gets as much as it controls of the site's tile.")
 	column.add_child(_regions)
 	var size_row: HBoxContainer = HBoxContainer.new()
 	var size_label: Label = Label.new()

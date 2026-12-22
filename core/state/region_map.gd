@@ -1,7 +1,7 @@
 class_name RegionMap
 extends RefCounted
-## The regions of one world and each player's control of them ([member WorldMap.regions]): made once by
-## [RegionMaker], never changed but for the control ([RegionControl]).
+## The regions of one world and each player's strength on its tiles ([member WorldMap.regions]): made once by
+## [RegionMaker], never changed but for the strength ([RegionControl]).
 
 class Region:
 	## Which words name it ([method RegionsDef.name_of]).
@@ -18,23 +18,28 @@ var width: int = 0
 ## The region of every tile, row by row.
 var tiles: PackedInt32Array = PackedInt32Array()
 var list: Array[Region] = []
-## Each player's control (0 to 100) of each region, by player id, then region.
-var control: Array[PackedInt32Array] = []
+## Each player's strength (0 to 100) on every tile, by player id, then tile. Set it with [method set_strength].
+var strength: Array[PackedByteArray] = []
 
-# Worked out from the tiles, sites and players when first asked for ([RegionControl]); not saved.
-## The regions next to each region.
-var neighbours: Array[PackedInt32Array] = []
+# Worked out from the tiles, sites and strengths when first asked for ([RegionControl]); not saved.
+## The tiles of each region.
+var cells: Array[PackedInt32Array] = []
+## In which regions each player has any strength, by player id, then region (0 or 1).
+var present: Array[PackedByteArray] = []
+## Counts the changes of [member strength].
+var version: int = 0
 var index_key: Vector2i = Vector2i(-1, -1)
-## The sites of each region, and how much they weigh together.
-var sites_in: Array[Array] = []
-var weight: PackedInt32Array = PackedInt32Array()
-## By owner: what they hold of that weight, how many forts they have, and how many regions away their nearest
-## seat or fort is (-1: none), by region.
-var held: Dictionary[int, PackedInt32Array] = {}
-var forts: Dictionary[int, PackedInt32Array] = {}
-var steps: Dictionary[int, PackedInt32Array] = {}
-## Who holds the site at the centre of each region ([constant NO_CENTRE] when none stands there).
+## The sites of each region that pay something, and what each is worth.
+var paying: Array[Array] = []
+var worth: Array[PackedFloat32Array] = []
+## Who holds the site on each region's main tile ([constant NO_CENTRE] when none stands there).
 var centre_owner: PackedInt32Array = PackedInt32Array()
+## The forts and the sites each player holds.
+var forts: Dictionary[int, Array] = {}
+var held: Dictionary[int, Array] = {}
+## Each player's control of each region, by player id, then region.
+var control: Array[PackedInt32Array] = []
+var control_key: Vector3i = Vector3i(-1, -1, -1)
 
 const NO_CENTRE: int = -99
 
@@ -43,16 +48,65 @@ func region_at(cell: Vector2i) -> int:
 	return tiles[cell.y * width + cell.x]
 
 
-func control_of(player: int, region: int) -> int:
-	return control[player][region] if player >= 0 and player < control.size() else 0
+func tile_of(cell: Vector2i) -> int:
+	return cell.y * width + cell.x
 
 
-## Makes room for the control of [param players] players.
+func strength_at(player: int, tile: int) -> int:
+	return strength[player][tile] if player >= 0 and player < strength.size() else 0
+
+
+## [param player]'s control of [param tile] in percent: their strength out of 100, or out of everyone's together when
+## that is more. All players' together are never more than 100.
+func share_at(player: int, tile: int) -> int:
+	var mine: int = strength_at(player, tile)
+	if mine == 0:
+		return 0
+	return floori(mine * 100.0 / maxi(total_at(tile), 100))
+
+
+## Everyone's strength on [param tile] together.
+func total_at(tile: int) -> int:
+	var total: int = 0
+	for of_player: PackedByteArray in strength:
+		total += of_player[tile]
+	return total
+
+
+func set_strength(player: int, levels: PackedByteArray) -> void:
+	strength[player] = levels
+	version += 1
+	var here: PackedByteArray = PackedByteArray()
+	here.resize(list.size())
+	for region: int in list.size():
+		for tile: int in tiles_of(region):
+			if levels[tile] > 0:
+				here[region] = 1
+				break
+	present[player] = here
+
+
+func is_present(player: int, region: int) -> bool:
+	return player >= 0 and player < present.size() and present[player][region] == 1
+
+
+func tiles_of(region: int) -> PackedInt32Array:
+	if cells.is_empty():
+		for _region: int in list.size():
+			cells.append(PackedInt32Array())
+		for tile: int in tiles.size():
+			cells[tiles[tile]].append(tile)
+	return cells[region]
+
+
+## Makes room for the strength of [param players] players.
 func fit(players: int) -> void:
-	while control.size() < players:
-		var none: PackedInt32Array = PackedInt32Array()
-		none.resize(list.size())
-		control.append(none)
+	while strength.size() < players:
+		var none: PackedByteArray = PackedByteArray()
+		none.resize(tiles.size())
+		strength.append(none)
+		present.append(PackedByteArray())
+		set_strength(strength.size() - 1, none)
 
 
 func to_dict() -> Dictionary:
@@ -66,10 +120,19 @@ func to_dict() -> Dictionary:
 		if runs.is_empty() or runs[-1] != tile:
 			runs.append_array([0, tile])
 		runs[-2] += 1
-	var levels: Array[Array] = []
-	for of_player: PackedInt32Array in control:
-		levels.append(Array(of_player))
-	return {"width": width, "regions": regions, "runs": Array(runs), "control": levels}
+	# By player, for each region they have any strength in: its number, then its tiles' strengths as text.
+	var levels: Array[Dictionary] = []
+	for player: int in strength.size():
+		var told: Dictionary[String, String] = {}
+		for region: int in list.size():
+			if not is_present(player, region):
+				continue
+			var here: PackedByteArray = PackedByteArray()
+			for tile: int in tiles_of(region):
+				here.append(strength[player][tile])
+			told[str(region)] = Marshalls.raw_to_base64(here)
+		levels.append(told)
+	return {"width": width, "regions": regions, "runs": Array(runs), "strength": levels}
 
 
 ## Rebuilds the regions of a map of [param tile_count] tiles; null when the data does not fit it.
@@ -96,12 +159,24 @@ static func from_dict(data: Dictionary, tile_count: int) -> RegionMap:
 		run.resize(runs[at])
 		run.fill(runs[at + 1])
 		made.tiles.append_array(run)
-	for levels: Variant in DictRead.get_array(data, "control"):
-		var raw: Array = levels if levels is Array else []
-		if raw.size() != made.list.size():
-			return null
-		made.control.append(_numbers(raw))
-	return made if made.tiles.size() == tile_count and made.width > 0 else null
+	if made.tiles.size() != tile_count or made.width <= 0:
+		return null
+	for told: Dictionary in DictRead.get_dict_array(data, "strength"):
+		var levels: PackedByteArray = PackedByteArray()
+		levels.resize(tile_count)
+		for key: Variant in told:
+			var region: int = str(key).to_int()
+			if region < 0 or region >= made.list.size():
+				return null
+			var here: PackedByteArray = Marshalls.base64_to_raw(DictRead.get_string(told, str(key)))
+			var of_region: PackedInt32Array = made.tiles_of(region)
+			if here.size() != of_region.size():
+				return null
+			for index: int in here.size():
+				levels[of_region[index]] = mini(here[index], 100)
+		made.fit(made.strength.size() + 1)
+		made.set_strength(made.strength.size() - 1, levels)
+	return made
 
 
 static func _numbers(raw: Array) -> PackedInt32Array:

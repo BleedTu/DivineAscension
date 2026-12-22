@@ -24,6 +24,8 @@ const SEARCH_MONTHS: int = 10
 ## commander when below that and rich enough; new commanders gather troops at home until they can win.
 const BASE_ARMIES: int = 2
 const SITES_PER_ARMY: int = 5
+## What control gained at a site not taken yet counts, next to one the bot holds.
+const NEXT_SITE: float = 0.25
 const MAX_ARMIES: int = 6
 ## With this many armies full commanders at home are no reason to raise yet another one.
 const MOST_ARMIES: int = MAX_ARMIES * 2
@@ -867,28 +869,36 @@ static func _site_value(content: ContentDB, state: GameState, site: SiteState, p
 	return value
 
 
-## What an income worth [param value] at [param site] is worth to [param player_id] where regions count
-## ([RegionControl]): the more control the site would bring there, the more, and the income of their other sites in
-## the region that comes with it. So the bot fills up regions near its seat rather than take a site here and there.
+## What an income worth [param value] at [param site] is worth to [param player_id] where control decides who gets the
+## goods ([RegionControl]): the share of it they would get there, and, when the site is a region's main tile or a fort,
+## what it adds at the sites around it: all of it at their own, a little at those they may take next.
 static func _value_in_region(content: ContentDB, state: GameState, site: SiteState, player_id: int, value: float) -> float:
-	var map: RegionMap = RegionControl.on(state, site.pos.world)
+	var world: int = site.pos.world
+	var map: RegionMap = RegionControl.on(state, world)
 	if map == null:
 		return value
-	var region: int = map.region_at(site.pos.cell)
-	var without: float = _control_worth(RegionControl.goal(content, state, player_id, site.pos.world, region).total())
-	var with_it: float = _control_worth(RegionControl.goal(content, state, player_id, site.pos.world, region, [], site).total())
-	var others: float = 0.0
-	for own: SiteState in RegionControl.sites_of(content, state, player_id, site.pos.world, region):
-		var paid: Dictionary[String, int] = WorldRules.site_income(content, state, own)
+	var worth: float = value * _control_worth(RegionControl.share_with(content, state, player_id, world, site.pos.cell, site))
+	var here: int = map.region_at(site.pos.cell)
+	var is_centre: bool = map.list[here].centre == site.pos.cell
+	if not is_centre and not content.regions.forts.has(site.def_id):
+		return worth
+	for near: SiteState in RegionControl.paying_sites(content, state, world, here):
+		if near == site:
+			continue
+		var more: float = RegionControl.share_with(content, state, player_id, world, near.pos.cell, site) \
+			- RegionControl.share_with(content, state, player_id, world, near.pos.cell)
+		if more <= 0.0:
+			continue
+		var paid: Dictionary[String, int] = WorldRules.site_income(content, state, near)
 		for resource_id: String in paid:
-			others += paid[resource_id] * 3.0 * content.resource_value(resource_id)
-	return value * with_it + others * maxf(with_it - without, 0.0)
+			worth += paid[resource_id] * 3.0 * content.resource_value(resource_id) * more / 100.0 * (1.0 if near.owner == player_id else NEXT_SITE)
+	return worth
 
 
-## How much of an income [param control] of a region is worth to the bot: even land out of its control is worth a
-## little, since more sites there will bring control.
-static func _control_worth(control: int) -> float:
-	return 0.3 + 0.7 * control / 100.0
+## How much of an income a share of [param percent] is worth to the bot: even land out of its control is worth a
+## little, since a main tile, a fort or an army may bring more.
+static func _control_worth(percent: float) -> float:
+	return 0.3 + 0.7 * percent / 100.0
 
 
 ## Whether holding a site of [param site_id] is one of [param victory]'s requirements.

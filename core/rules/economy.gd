@@ -4,27 +4,57 @@ extends RefCounted
 ## ([WorldRules]); each faction also gathers its own resources from the sites it holds.
 
 
-## What [param player_id] earns per month from the sites they hold (what reaches them of it, [RegionControl]) and the
-## items they wear, by resource id. [param all]: as if everything reached them.
-static func income_of(content: ContentDB, state: GameState, player_id: int, all: bool = false) -> Dictionary[String, int]:
+## What [param player_id] earns per month, by resource id: of what their sites and other players' sites make, what their
+## control of the tile brings them ([RegionControl]; without regions all of their own), and the items they wear.
+static func income_of(content: ContentDB, state: GameState, player_id: int) -> Dictionary[String, int]:
 	var total: Dictionary[String, int] = {}
-	# Where only a share arrives: the amounts times their percent, rounded down once added up.
+	# Amounts times their percent, rounded down once added up.
 	var shares: Dictionary[String, int] = {}
-	var faction: FactionDef = content.get_faction(state.players[player_id].faction_id) if player_id >= 0 and player_id < state.players.size() else null
 	for site: SiteState in state.sites_of(player_id):
-		var paid: Dictionary[String, int] = WorldRules.site_income(content, state, site, faction)
-		var percent: int = 100 if all else RegionControl.goods_of(content, state, player_id, site)
-		for resource_id: String in paid:
-			if percent < 100:
-				shares[resource_id] = (shares[resource_id] if shares.has(resource_id) else 0) + paid[resource_id] * percent
-			else:
-				total[resource_id] = (total[resource_id] if total.has(resource_id) else 0) + paid[resource_id]
-	for resource_id: String in shares:
-		total[resource_id] = (total[resource_id] if total.has(resource_id) else 0) + floori(shares[resource_id] / 100.0)
+		_add_share(shares, _made_for_owner(content, state, site), RegionControl.goods_of(state, player_id, site))
+	for site: SiteState in RegionControl.tapped_by(content, state, player_id):
+		_add_share(shares, WorldRules.site_income(content, state, site), RegionControl.goods_of(state, player_id, site))
+	_add_whole(total, shares)
 	var worn: Dictionary[String, int] = Items.income_of(content, state, player_id)
 	for resource_id: String in worn:
 		total[resource_id] = (total[resource_id] if total.has(resource_id) else 0) + worn[resource_id]
 	return total
+
+
+## What [param player_id]'s own sites make each month that does not reach them: others get it, or it is lost.
+static func missed_of(content: ContentDB, state: GameState, player_id: int) -> Dictionary[String, int]:
+	var shares: Dictionary[String, int] = {}
+	for site: SiteState in state.sites_of(player_id):
+		_add_share(shares, _made_for_owner(content, state, site), 100 - RegionControl.goods_of(state, player_id, site))
+	var missed: Dictionary[String, int] = {}
+	_add_whole(missed, shares)
+	return missed
+
+
+## What [param player_id] gets each month from sites other players hold.
+static func tapped_of(content: ContentDB, state: GameState, player_id: int) -> Dictionary[String, int]:
+	var shares: Dictionary[String, int] = {}
+	for site: SiteState in RegionControl.tapped_by(content, state, player_id):
+		_add_share(shares, WorldRules.site_income(content, state, site), RegionControl.goods_of(state, player_id, site))
+	var tapped: Dictionary[String, int] = {}
+	_add_whole(tapped, shares)
+	return tapped
+
+
+## What [param site] makes, with what its owner's faction gathers there: only the owner knows how to.
+static func _made_for_owner(content: ContentDB, state: GameState, site: SiteState) -> Dictionary[String, int]:
+	var known: bool = site.owner >= 0 and site.owner < state.players.size()
+	return WorldRules.site_income(content, state, site, content.get_faction(state.players[site.owner].faction_id) if known else null)
+
+
+static func _add_share(shares: Dictionary[String, int], made: Dictionary[String, int], percent: int) -> void:
+	for resource_id: String in made:
+		shares[resource_id] = (shares[resource_id] if shares.has(resource_id) else 0) + made[resource_id] * percent
+
+
+static func _add_whole(total: Dictionary[String, int], shares: Dictionary[String, int]) -> void:
+	for resource_id: String in shares:
+		total[resource_id] = (total[resource_id] if total.has(resource_id) else 0) + floori(shares[resource_id] / 100.0)
 
 
 ## Pays every player their monthly income.
