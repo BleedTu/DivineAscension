@@ -20,8 +20,6 @@ var map_view: MapView
 var _status: Label
 ## The player's resources in the top bar: an icon, the stock and the monthly gain for each.
 var _treasury: HBoxContainer
-## Sites held and the Chaos level, after the resources.
-var _status_tail: Label
 var _world_bar: WorldBar
 var _world_info: WorldInfo
 var _tile_info: Label
@@ -164,13 +162,9 @@ func _build() -> void:
 	_status.mouse_filter = Control.MOUSE_FILTER_PASS
 	bar.add_child(_status)
 	_treasury = HBoxContainer.new()
-	_treasury.add_theme_constant_override("separation", 3)
+	_treasury.add_theme_constant_override("separation", 7)
+	_treasury.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(_treasury)
-	_status_tail = Label.new()
-	_status_tail.mouse_filter = Control.MOUSE_FILTER_PASS
-	_status_tail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_status_tail.clip_text = true
-	bar.add_child(_status_tail)
 	# Short names; each button's key is in its tooltip.
 	_recruit_button = _button(Lang.t("Recruit"), open_recruit, "B")
 	bar.add_child(_recruit_button)
@@ -315,6 +309,33 @@ func _outlined_label(font_size: int) -> Label:
 	return label
 
 
+## One resource in the top bar: its icon, the stock, and under it, small, the monthly gain.
+func _stock(resource_id: String, amount: int, gain: int) -> HBoxContainer:
+	var cell: HBoxContainer = HBoxContainer.new()
+	cell.add_theme_constant_override("separation", 2)
+	cell.mouse_filter = Control.MOUSE_FILTER_PASS
+	cell.tooltip_text = Lang.t("%s: %d, %+d each month") % [Economy.resource_name(resource_id).capitalize(), amount, gain] \
+		+ "\n" + Game.content.resources[resource_id].description
+	var icon: ResourceIcon = ResourceIcon.make(resource_id, 20.0)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.tooltip_text = cell.tooltip_text
+	cell.add_child(icon)
+	var numbers: VBoxContainer = VBoxContainer.new()
+	numbers.add_theme_constant_override("separation", -7)
+	numbers.alignment = BoxContainer.ALIGNMENT_CENTER
+	numbers.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for line: int in 2:
+		var number: Label = Label.new()
+		number.text = "%d" % amount if line == 0 else "%+d" % gain
+		number.add_theme_font_size_override("font_size", 14 if line == 0 else 10)
+		if line == 1:
+			number.add_theme_color_override("font_color", Color(0.6, 0.85, 0.55) if gain > 0 else (Color(0.95, 0.5, 0.45) if gain < 0 else Color(0.6, 0.6, 0.58)))
+		number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		numbers.add_child(number)
+	cell.add_child(numbers)
+	return cell
+
+
 func _button(text: String, action: Callable, key: String = "") -> Button:
 	var button: Button = Button.new()
 	button.text = text
@@ -336,17 +357,11 @@ func _refresh() -> void:
 	for child: Node in _treasury.get_children():
 		_treasury.remove_child(child)
 		child.queue_free()
-	for resource_id: String in player.resources:
-		var gain: int = income[resource_id] if income.has(resource_id) else 0
-		_treasury.add_child(ResourceIcon.make(resource_id, 20.0))
-		var amount: Label = Label.new()
-		amount.text = "%d (%+d) " % [player.resources[resource_id], gain]
-		amount.mouse_filter = Control.MOUSE_FILTER_PASS
-		amount.tooltip_text = Lang.t("%s: %d, %+d each month") % [Economy.resource_name(resource_id).capitalize(), player.resources[resource_id], gain]
-		_treasury.add_child(amount)
+	for resource_id: String in Economy.shown_to(Game.content, player):
+		_treasury.add_child(_stock(resource_id, player.resources[resource_id] if player.resources.has(resource_id) else 0,
+			income[resource_id] if income.has(resource_id) else 0))
 	_world_bar.refresh()
-	_status.text = Lang.t("  %s, Year %d  |  %s  | ") % [month.name, Game.content.year_for_turn(state.turn), player.name]
-	_status_tail.text = Lang.t("| Chaos %d") % state.chaos
+	_status.text = Lang.t("  %s, Year %d  | ") % [month.name, Game.content.year_for_turn(state.turn)]
 	_refresh_goal_banner()
 	_goals.refresh()
 	_relations.refresh()
@@ -364,7 +379,7 @@ func _refresh() -> void:
 			_imperial_button.text = Lang.t("Empire: %d gold owed") % player.owed
 		_imperial_button.tooltip_text = Imperium.rank_name(Game.content, state, player) + "\n" + Lang.t("Key: %s") % "P"
 	_status.tooltip_text = Lang.t("%s, %d sites") % [faction.name if faction != null else player.faction_id, state.sites_of(player.id).size()]
-	_status_tail.tooltip_text = Lang.t(
+	_status.tooltip_text += "\n" + Lang.t(
 		"Chaos %d of %d: each month you have a %.0f%% chance of a random event, and worse events become possible as it rises.") % [
 		state.chaos, Game.content.chaos_max, WorldEvents.event_chance(Game.content, state)]
 	_recruit_button.disabled = RecruitWindow.recruit_sites().is_empty()

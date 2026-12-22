@@ -48,7 +48,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 		player.name = seat.name
 		player.faction_id = faction.id
 		player.is_ai = seat.is_ai
-		player.resources.assign(faction.start_resources)
+		player.resources = Economy.starting_stock(game_content, faction)
 		initial.players.append(player)
 		var start: WorldPos = WorldPos.at(0, generated.starts[mini(seat_index, generated.starts.size() - 1)])
 		var start_site: String = faction.start_site if not faction.start_site.is_empty() else world_def.start_site

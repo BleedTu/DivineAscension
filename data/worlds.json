@@ -7,7 +7,7 @@
 			"description": "The world of mortals, where every faction vies for power. Rich in gold and iron, and the way to every other world. (placeholder)",
 			"look": { "sky": { "top": "#5d8fc4", "bottom": "#a9c9e6", "clouds": "#ffffff", "cloud_amount": 0.45 },
 				"light": { "tint": "#fff6e8", "brightness": 1.0, "saturation": 1.05, "contrast": 1.03, "shadows": 0.18, "glow": 0.15 } },
-			"width": 40,
+			"width": 52,
 			"height": 28,
 			"size": 1.0,
 			"generator": {
@@ -36,6 +36,11 @@
 					{ "site": "senator_villa", "count": 5, "scale": "fixed", "terrain": ["plains", "forest", "hills"], "near": "capitolum_palace", "within": 10 },
 					{ "site": "golden_roost", "count": 1, "scale": "fixed", "terrain": ["mountains", "stone", "hills"] },
 					{ "site": "mine", "count": 4, "terrain": ["hills", "stone", "mountains"] },
+					{"site": "quarry", "count": 2, "terrain": ["hills", "stone", "mountains"]},
+					{"site": "sapphire_grotto", "count": 1, "terrain": ["mountains", "stone", "hills"]},
+					{"site": "ruby_vein", "count": 1, "terrain": ["mountains", "stone", "desert", "hills"]},
+					{"site": "emerald_grove", "count": 1, "terrain": ["forest", "swamp"]},
+					{"site": "lumber_camp", "count": 3, "terrain": ["forest"]},
 					{ "site": "village", "count": 12, "terrain": ["plains", "forest", "hills", "desert"] },
 					{ "site": "town", "count": 3, "terrain": ["plains"] },
 					{ "site": "imperial_fortress", "count": 1, "scale": "fixed", "terrain": ["plains", "hills"] },
@@ -48,7 +53,7 @@
 				]
 			}
 		},
-		{"id": "cloud_realm", "name": "Cloud Realm (placeholder)", "description": "Open sky above the Mortal Realm, tile over tile. The cloud folk's halls stand on islands of lasting cloud; drifting clouds carry anyone on them with the wind. (placeholder)", "subworld": {"of": "mortal_realm", "layer": "above"}, "look": {"sky": {"top": "#3f78c0", "bottom": "#bcd8f2", "clouds": "#ffffff", "cloud_amount": 0.7, "haze": 0.46}, "light": {"tint": "#f6f9ff", "brightness": 1.03, "saturation": 1.0, "contrast": 1.02, "shadows": 0.0, "glow": 0.12}}, "generator": {"type": "clouds", "open": "open_air", "solid": "cloudbank", "drifting": "drifting_cloud", "islands": 7, "island_size": [10, 17], "island_spacing": 6, "drifts": 20, "drift_size": [3, 8], "drift_speed": 2, "site_spacing": 2, "sites": [{"site": "temple_of_winds", "count": 1, "scale": "fixed", "terrain": ["cloudbank"]}, {"site": "cloud_hall", "count": 2, "terrain": ["cloudbank"]}, {"site": "cloud_hamlet", "count": 4, "terrain": ["cloudbank"]}]}, "rules": {"income_percent": {"iron": 0}}},
+		{"id": "cloud_realm", "name": "Cloud Realm (placeholder)", "description": "Open sky above the Mortal Realm, tile over tile. The cloud folk's halls stand on islands of lasting cloud; drifting clouds carry anyone on them with the wind. (placeholder)", "subworld": {"of": "mortal_realm", "layer": "above"}, "look": {"sky": {"top": "#3f78c0", "bottom": "#bcd8f2", "clouds": "#ffffff", "cloud_amount": 0.7, "haze": 0.46}, "light": {"tint": "#f6f9ff", "brightness": 1.03, "saturation": 1.0, "contrast": 1.02, "shadows": 0.0, "glow": 0.12}}, "generator": {"type": "clouds", "open": "open_air", "solid": "cloudbank", "drifting": "drifting_cloud", "islands": 9, "island_size": [10, 17], "island_spacing": 6, "drifts": 26, "drift_size": [3, 8], "drift_speed": 2, "site_spacing": 2, "sites": [{"site": "temple_of_winds", "count": 1, "scale": "fixed", "terrain": ["cloudbank"]}, {"site": "cloud_hall", "count": 3, "terrain": ["cloudbank"]}, {"site": "cloud_hamlet", "count": 5, "terrain": ["cloudbank"]}]}, "rules": {"income_percent": {"iron": 0}}},
 		{
 			"id": "underworld",
 			"name": "Underworld (placeholder)",
@@ -74,7 +79,10 @@
 					{ "site": "mine", "count": 4, "terrain": ["crags", "cavern"] },
 					{ "site": "deep_hall", "count": 3, "terrain": ["cavern"] },
 					{ "site": "crawler_nest", "count": 3, "terrain": ["fungal_grove", "crags"] },
-					{ "site": "shrine", "count": 2, "terrain": ["cavern", "crags"] }
+					{ "site": "shrine", "count": 2, "terrain": ["cavern", "crags"] },
+					{"site": "quarry", "count": 2, "terrain": ["crags", "cavern"]},
+					{"site": "ruby_vein", "count": 1, "terrain": ["crags", "cavern"]},
+					{"site": "sapphire_grotto", "count": 1, "terrain": ["cavern", "crags"]}
 				]
 			},
 			"rules": {

@@ -90,8 +90,9 @@ func test_healing_rituals_treat_small_wounds_and_restoration_treats_lasting_ones
 	var army: ArmyState = _army(0, {"dawn_herald": 1, "militia": 2} as Dictionary[String, int])
 	Traits.grant_unit(core.content, army, army.units[1], "broken_bones", 2)
 	Traits.grant_unit(core.content, army, army.units[2], "lost_leg", Traits.FOREVER)
-	core.state.players[0].resources["radiance"] = 100
+	core.state.players[0].resources["white_gems"] = 100
 	core.state.players[0].resources["gold"] = 500
+	core.state.players[0].resources["green_gems"] = 10
 	assert_true(core.submit(CastRitualCommand.create(0, army.id, "hymn_of_mending")).ok)
 	assert_false(army.units[1].traits.has("broken_bones"), "a healing ritual sets bones")
 	assert_true(army.units[2].traits.has("lost_leg"), "but grows no leg")

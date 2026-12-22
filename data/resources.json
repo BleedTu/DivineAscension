@@ -1,0 +1,14 @@
+{
+	"_comment": "Every resource, in the order it is shown. shared (the default) = every faction has it from the start; a resource that is not shared belongs to the factions that start with it or gather it. value = how much one is worth to the AI beside one gold when it picks sites to take. description = its tooltip. Ids are part of saves and never change; the name shown is the id in words. Icons: assets/resources/<id>.png, else a drawn placeholder.",
+	"resources": [
+		{ "id": "gold", "value": 1.0, "description": "Pays for soldiers, mercenaries, trade and bribes." },
+		{ "id": "food", "value": 0.6, "description": "Feeds recruits. Farms, villages and hamlets grow it." },
+		{ "id": "wood", "value": 0.8, "description": "Bows, spears and, later, quick buildings and siege weapons. Lumber camps in the forests cut it." },
+		{ "id": "stone", "value": 0.8, "description": "Sling stones and, later, forts and walls. Quarries in the hills and mountains break it." },
+		{ "id": "iron", "value": 1.0, "description": "Arms good soldiers. Mines dig it." },
+		{ "id": "red_gems", "value": 5.0, "description": "War, fire and blood: weapons are forged with them." },
+		{ "id": "green_gems", "value": 5.0, "description": "Life and growth: lasting wounds are healed with them." },
+		{ "id": "blue_gems", "value": 5.0, "description": "The arcane: mages ask for them." },
+		{ "id": "white_gems", "value": 8.0, "description": "Holy and rare, found only on holy ground: the rituals of the light need them." }
+	]
+}

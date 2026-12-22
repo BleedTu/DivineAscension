@@ -42,6 +42,26 @@ static func heal_units(content: ContentDB, state: GameState) -> void:
 				unit.hp = mini(def.hp, unit.hp + maxi(ceili(def.hp * percent / 100.0), 1))
 
 
+## A new player's stock: what their faction starts with, and none yet of every other shared resource.
+static func starting_stock(content: ContentDB, faction: FactionDef) -> Dictionary[String, int]:
+	var stock: Dictionary[String, int] = {}
+	for resource_id: String in content.resource_order:
+		if faction.start_resources.has(resource_id):
+			stock[resource_id] = faction.start_resources[resource_id]
+		elif content.resources[resource_id].shared:
+			stock[resource_id] = 0
+	return stock
+
+
+## The resources to show for [param player], in order: the shared ones, and those the player has of others.
+static func shown_to(content: ContentDB, player: PlayerState) -> PackedStringArray:
+	var shown: PackedStringArray = PackedStringArray()
+	for resource_id: String in content.resource_order:
+		if content.resources[resource_id].shared or player.resources.has(resource_id):
+			shown.append(resource_id)
+	return shown
+
+
 static func can_afford(player: PlayerState, cost: Dictionary[String, int]) -> bool:
 	for resource_id: String in cost:
 		if (player.resources[resource_id] if player.resources.has(resource_id) else 0) < cost[resource_id]:

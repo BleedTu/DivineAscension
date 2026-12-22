@@ -41,7 +41,7 @@ static func add_seats(content: ContentDB, state: GameState, world_ids: PackedStr
 			seat.faction_id = faction.id
 			seat.is_ai = true
 			seat.npc = true
-			seat.resources.assign(faction.start_resources)
+			seat.resources = Economy.starting_stock(content, faction)
 			state.players.append(seat)
 
 

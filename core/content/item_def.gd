@@ -63,11 +63,11 @@ func value() -> float:
 				total += bonus[stat]
 	total += army_move * 5.0
 	for resource_id: String in income:
-		total += income[resource_id] * (2.0 if resource_id == "divinity" else 0.5)
+		total += income[resource_id] * (2.5 if resource_id.ends_with("_gems") else 0.5)
 	return total
 
 
-## "attack +3, armor +2, army +1 move, 3 divinity/month" for tooltips and panels.
+## "attack +3, armor +2, army +1 move, 3 gold/month" for tooltips and panels.
 func describe() -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for stat: String in bonus:

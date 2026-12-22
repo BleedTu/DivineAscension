@@ -7,11 +7,11 @@
 			"color": "#e8c66a",
 			"commander": "dawn_herald",
 			"start_units": [ { "unit": "dawn_spearman", "count": 6 }, { "unit": "dawn_archer", "count": 2 } ],
-			"start_resources": { "gold": 100, "iron": 10, "radiance": 20, "divinity": 0 },
+			"start_resources": { "gold": 100, "food": 40, "wood": 20, "stone": 10, "iron": 10, "white_gems": 4 },
 			"recruits": ["dawn_spearman", "dawn_swordsman", "dawn_archer", "imperial_legionarius", "chronomancer"],
 			"relations": { "dusk_conclave": "hostile" },
 			"gathers": {
-				"citadel": { "radiance": 4 }, "town": { "radiance": 3 }, "village": { "radiance": 1 }, "shrine": { "radiance": 2 }
+				"citadel": { "white_gems": 1 }, "shrine": { "white_gems": 1 }
 			}
 		},
 		{
@@ -20,17 +20,17 @@
 			"color": "#9a6bd6",
 			"commander": "dusk_seer",
 			"start_units": [ { "unit": "dusk_shade", "count": 6 }, { "unit": "dusk_slinger", "count": 2 } ],
-			"start_resources": { "gold": 100, "iron": 0, "umbra": 20, "divinity": 0 },
+			"start_resources": { "gold": 100, "food": 40, "wood": 10, "stone": 20, "iron": 0, "blue_gems": 4 },
 			"recruits": ["dusk_shade", "dusk_slinger", "dusk_seer"],
 			"gathers": {
-				"citadel": { "umbra": 4 }, "mine": { "umbra": 2 }, "ruins": { "umbra": 2 }, "deep_hall": { "umbra": 3 }, "shrine": { "umbra": 2 }
+				"citadel": { "blue_gems": 1 }, "shrine": { "blue_gems": 1 }
 			}
 		},
 		{
 			"id": "senator", "name": "Senator (placeholder)", "color": "#d9c9a3",
 			"commander": "senator", "start_site": "villa",
 			"start_units": [{ "unit": "legionary", "count": 6 }, { "unit": "sellsword", "count": 4 }, { "unit": "slave", "count": 50 }],
-			"start_resources": { "gold": 150 },
+			"start_resources": { "gold": 150, "food": 60, "wood": 20 },
 			"recruits": ["slave", "sellsword"],
 			"relations": { "empire": "allied" },
 			"subject": {

@@ -179,7 +179,8 @@ func test_area_shapes_hit_friend_and_foe() -> void:
 
 func test_poison_and_chill_take_hold_in_battle() -> void:
 	var kinds: Dictionary[String, int] = {}
-	for game_seed: int in 8:
+	# Many fights: an effect that wears off before its bearer falls is seen in about one of six.
+	for game_seed: int in 20:
 		var report: Battle.Report = _fight(game_seed, {"dawn_herald": 1, "militia": 8}, {"cave_crawler": 6, "dusk_shade": 4})
 		for kind: String in _kinds(report):
 			kinds[kind] = (kinds[kind] if kinds.has(kind) else 0) + _kinds(report)[kind]

@@ -10,7 +10,7 @@ Names, numbers and units marked *(placeholder)* are the engine side's stand-ins 
 
 1. **Identity:** who they are, in a line.
 2. **Start:** where they begin (world, site), with which units and resources.
-3. **Resources:** the shared ones it uses (gold, iron) and its own (radiance, umbra).
+3. **Resources:** the shared ones it leans on (gold, food, wood, stone, iron, four gems) and its own, if it has one.
 4. **Commanders and units:** its one unique hero (generic commanders come only as mercenaries), its recruits, what is special about them.
 5. **Magic:** rituals and battle spells.
 6. **Its own rules (its rulebook):** what works differently for it: taxes, population, sacrifices, no diplomacy.
@@ -42,12 +42,38 @@ Names, numbers and units marked *(placeholder)* are the engine side's stand-ins 
 ### Traits and wounds ✅
 - Units carry traits (flying, undead, regeneration …) by nature, from items, or for a time from rituals; wounds are bad traits from heavy blows. See README, "Adding content".
 
+### How each faction builds 📝
+From the building design (2026-12-21); all of these are ideas for the creative lead to choose from. The shared rules are in [ROADMAP.md](ROADMAP.md), steps 8c, 10 and 11. Each faction bends one part of them.
+
+| Faction | How it builds | How it bends land, people and control |
+| --- | --- | --- |
+| Senator | an estate around the villa: farms worked by slaves, slave quarters, a gladiator school, roads, aqueducts; rank is the building permit (forts from rank 5, nothing on Imperial land) | slaves are workers and future legionaries, so every regiment costs the estate output |
+| Noble faction | a keep grants land to vassal villages, which send levies; few, sturdy buildings | strong control |
+| Napoleon in exile | restores his old forts instead of building; each is a rallying point | |
+| Conquistadors (the Golden Order) | airships and a flying shipyard; four sites of power need a temple | buildings move |
+| Gnome supremacists | the strongest builders; machines are packed up and moved; tunnels join their Underworld sites | machines replace workers, only gnomes count as people |
+| Lunatic Dragon | the lair grows with the hoard and shrinks when gold is spent | control comes from fear and fades when he is not seen |
+| Imprisoned Darkness | roots spread corruption tile by tile; losing the trunk loses the game | each root is control |
+| Order of Violet Robes | few, hidden, very strong sanctums on ley lines | |
+| Mad Magi | binding pits and laboratories; experiments can go wrong | |
+| Godslayer | one building, the forge, fed with gods' corpses | |
+| Queen of Hearts | card castles: quick, cheap, fragile | executes people for power, spending her own workers |
+| Zeitgeist | factories, rails, steam | huge yields; pollution ruins growth and biomes |
+| Frost Queen | free ice buildings that melt outside winter and the north | |
+| Lord of Shadows | builds nothing: every mortal building has a shadow counterpart in its realm | |
+| Spirit Lunatic | cannot build; imagined shrines appear where he wanders | |
+| The Promised Child | cult altars and sacrifice sites that count toward the apocalypse | |
+| Dryad sisters | raze buildings and grow the forest back | gain control as buildings disappear, by how much of a region is forest |
+| Cultivator Sect | a sect mountain on a spirit vein: pill furnaces, meditation halls | |
+| Necromancer | graveyards raise the dead of battles nearby | needs no food or happiness; famine and war feed it |
+| Insects | hives | eat the population, then must move on |
+
 ## Playable factions
 
 ### Dawn Covenant ✅ *(placeholder faction)*
-1. **Identity:** a stand-in faction of light, to test the game until the creative lead's factions arrive.
-2. **Start:** a citadel in the Mortal Realm; the Dawn Herald with 6 spearmen and 2 archers; 100 gold, 10 iron, 20 radiance.
-3. **Resources:** gold, iron; its own **radiance** (from its citadel, towns, villages and shrines).
+1. **Identity:** a stand-in faction of light, to test the game until the creative lead's factions arrive. Its sprites will mostly go to the Noble faction.
+2. **Start:** a citadel in the Mortal Realm; the Dawn Herald with 6 spearmen and 2 archers; 100 gold, 40 food, 20 wood, 10 stone, 10 iron, 4 white gems.
+3. **Resources:** no resource of its own: its rituals take **white gems**, and it finds one a month at each of its citadels and shrines beside what they pay everyone.
 4. **Units:** the Dawn Herald (caster commander, keen-eyed as a test trait); spearmen, swordsmen, archers; the Imperial Legionarius and the Chronomancer as recruits for now (see their roadmap notes).
 5. **Magic:** Call the Sunguard, Summon a Lightbearer, Hymn of Mending, Dawn Prayer, Forge of Dawn, Dawnstride; light battle spells.
 6. **Own rules:** none yet.
@@ -56,9 +82,9 @@ Names, numbers and units marked *(placeholder)* are the engine side's stand-ins 
 9. **AI:** the shared conquest AI.
 
 ### Dusk Conclave ✅ *(placeholder faction)*
-1. **Identity:** a stand-in faction of shadow.
-2. **Start:** a citadel in the Mortal Realm; the Dusk Seer with 6 shades and 2 slingers; 100 gold, 20 umbra.
-3. **Resources:** gold; its own **umbra** (from its citadel, mines, ruins, deep halls and shrines).
+1. **Identity:** a stand-in faction of shadow. Its sprites will mostly go to the Noble faction.
+2. **Start:** a citadel in the Mortal Realm; the Dusk Seer with 6 shades and 2 slingers; 100 gold, 40 food, 10 wood, 20 stone, 4 blue gems.
+3. **Resources:** no resource of its own: its rituals take **blue gems**, and it finds one a month at each of its citadels and shrines beside what they pay everyone.
 4. **Units:** the Dusk Seer (caster commander); shades (fearless), slingers; nightmares by ritual.
 5. **Magic:** Weave Shades, Call a Nightmare, Dark Mending, Dusk Vigil, Shadowforge, Shroud of Dusk.
 6. **Own rules:** none yet.
