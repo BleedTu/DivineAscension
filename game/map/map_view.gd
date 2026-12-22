@@ -22,6 +22,7 @@ extends Node2D
 ## and the path or attack preview; selecting armies and sites and sending [MoveCommand]s through the Game
 ## autoload. Reach and paths span worlds: switch to another world ([method show_world]) and the tiles the
 ## selected army can reach there through gates light up.
+## In the fog of war ([Sight], [FogLayer]) only what the current player knows is drawn.
 ## Must never: change the game state itself. It reads [member GameCore.state] and submits commands.
 
 ## The selected army changed (-1 = none).
@@ -133,6 +134,8 @@ var _name_font: SystemFont
 var _puff: GradientTexture2D
 ## The world below the one shown, seen through its open sky ([member WorldDef.below]), and the clouds over it.
 var _clouds: CloudLayer
+## The fog of war over the land and the sites.
+var fog: FogLayer
 var _time: float = 0.0
 var _flash_pos: WorldPos = null
 var _flash_left: float = 0.0
@@ -156,6 +159,9 @@ func _ready() -> void:
 	_sites.show_behind_parent = true
 	add_child(_sites)
 	_sites.draw.connect(_draw_sites)
+	fog = FogLayer.new()
+	fog.show_behind_parent = true
+	add_child(fog)
 	_armies = Node2D.new()
 	add_child(_armies)
 	_armies.draw.connect(_draw_armies)
@@ -431,6 +437,7 @@ func _on_game_started() -> void:
 
 func _on_events(events: Array[GameEvent]) -> void:
 	_start_slides(events)
+	_show_fog(true)
 	# Sites built or lost light the map differently: each world's light map is made again if so.
 	for art: WorldArt in _arts.values():
 		art.refresh_light(Game.core.state)
@@ -650,8 +657,11 @@ func _draw_sites() -> void:
 	var state: GameState = Game.core.state
 	_site_cells.clear()
 	for site: SiteState in state.sites_on(world_index):
+		var held: int = Sight.known_owner(Game.content, state, state.current().id, site)
+		if held == Sight.UNKNOWN:
+			continue
 		if _drawn.has_point(site.pos.cell):
-			_draw_site(site)
+			_draw_site(site, held)
 		if not _site_cells.has(site.pos.cell):
 			_site_cells[site.pos.cell] = site
 
@@ -717,12 +727,15 @@ func _draw_armies() -> void:
 	# Ways to other worlds are marked over the cards, so the mark shows even with an army on it.
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
-		if site.link != null and site.pos.world == world_index and _drawn.has_point(site.pos.cell):
+		if site.link != null and site.pos.world == world_index and _drawn.has_point(site.pos.cell) \
+				and Sight.known_owner(Game.content, state, me, site) != Sight.UNKNOWN:
 			_draw_portal_mark(site)
 	_draw_attacks()
 	for army: ArmyState in sliding:
 		var slide: Dictionary = _slides[army.id]
-		if DictRead.get_int(slide, "world") == world_index:
+		# An enemy's card shows only where it is seen, not as it comes out of the fog.
+		var under: Vector2i = Vector2i((_slide_point(slide) / TILE).floor())
+		if DictRead.get_int(slide, "world") == world_index and (army.owner == me or _in_sight(under)):
 			var size_px: Vector2 = Vector2(TILE, TILE) - Vector2(INSET, INSET) * 2.0
 			_draw_army(army, Rect2(_slide_point(slide) - size_px * 0.5, size_px))
 
@@ -731,7 +744,8 @@ func _draw_armies() -> void:
 func _draw_attacks() -> void:
 	var marked: Dictionary[Vector2i, bool] = {}
 	for army: ArmyState in Game.core.state.attacking_armies():
-		if army.attack_target.world == world_index and not marked.has(army.attack_target.cell):
+		if army.attack_target.world == world_index and not marked.has(army.attack_target.cell) \
+				and (army.owner == Game.core.state.current().id or _in_sight(army.attack_target.cell)):
 			marked[army.attack_target.cell] = true
 			MiniIcon.draw_icon(_canvas, MiniIcon.Kind.SWORDS, _inner(army.attack_target.cell).grow(-2), SWORD_COLOR)
 
@@ -802,7 +816,19 @@ func _show_art() -> void:
 		art.z_index = -2 if index == _below_index else 0
 	_cloud_fades.erase(world_index)
 	_show_clouds(false)
+	_show_fog(false)
 	light_changed.emit()
+
+
+## Shows the fog of war of the current player ([param fade]: fading from what they saw before).
+func _show_fog(fade: bool) -> void:
+	fog.show_fog(Game.content, Game.core.state, Game.core.state.current().id, world_index, fade)
+
+
+## Whether the current player sees what is on tile [param cell] of the world shown.
+func _in_sight(cell: Vector2i) -> bool:
+	var state: GameState = Game.core.state
+	return not state.worlds[world_index].in_bounds(cell) or Sight.sees(Game.content, state, state.current().id, WorldPos.at(world_index, cell))
 
 
 ## Shows the clouds of the world shown, once made ([param fade]: fading from where they were).
@@ -874,17 +900,17 @@ func _exit_tree() -> void:
 
 
 ## A site fills its tile (inset by [constant INSET]) with its art, or a plaque in its colour with its letter;
-## an owned site has a border in its owner's colour.
-func _draw_site(site: SiteState) -> void:
+## an owned site has a border in its owner's colour ([param held]: the owner the player knows of).
+func _draw_site(site: SiteState, held: int) -> void:
 	var rect: Rect2 = _inner(site.pos.cell)
 	var def: SiteDef = Game.content.get_site(site.def_id)
 	var landmark: Texture2D = PlaceholderArt.texture("decor", def.landmark) if def != null and not def.landmark.is_empty() else null
 	if landmark != null:
-		_draw_landmark_site(site, def, landmark)
+		_draw_landmark_site(site, held, def, landmark)
 	else:
 		_draw_site_face(site.def_id, rect, 1.0)
-		var border: Color = owner_color(site.owner) if site.owner >= 0 else Color(0, 0, 0, 0.45)
-		_canvas.draw_rect(rect, border, false, 4.0 if site.owner >= 0 else 1.5)
+		var border: Color = owner_color(held) if held >= 0 else Color(0, 0, 0, 0.45)
+		_canvas.draw_rect(rect, border, false, 4.0 if held >= 0 else 1.5)
 	if site.id == selected_site and not _army_on(site.pos):
 		_draw_brackets(site.pos.cell)
 
@@ -892,7 +918,7 @@ func _draw_site(site: SiteState) -> void:
 ## A site drawn as a landmark ([member SiteDef.landmark]): its picture standing on the tile, grown, with its
 ## name floating above it like a landmark's. On a cloud only its top shows, rising out of a wreath of cloud
 ## (Skyreach Peak's summit in the Cloud Realm).
-func _draw_landmark_site(site: SiteState, def: SiteDef, art: Texture2D) -> void:
+func _draw_landmark_site(site: SiteState, held: int, def: SiteDef, art: Texture2D) -> void:
 	var stands: Vector2 = (Vector2(site.pos.cell) + Vector2(0.5, 0.95)) * TILE
 	var rect: Rect2 = DecorLayer.rect_of(art, stands, def.landmark_scale)
 	var top: Vector2 = DecorLayer.top_of(art, stands, def.landmark_scale)
@@ -909,8 +935,8 @@ func _draw_landmark_site(site: SiteState, def: SiteDef, art: Texture2D) -> void:
 		top.y += shift
 	else:
 		_canvas.draw_texture_rect(art, rect, false)
-	if site.owner >= 0:
-		_canvas.draw_rect(_inner(site.pos.cell), owner_color(site.owner), false, 3.0)
+	if held >= 0:
+		_canvas.draw_rect(_inner(site.pos.cell), owner_color(held), false, 3.0)
 	var spot: Vector2 = Vector2(top.x - NAME_WIDTH * 0.5, top.y - NAME_GAP)
 	_canvas.draw_string_outline(_landmark_font(), spot, def.name, HORIZONTAL_ALIGNMENT_CENTER, NAME_WIDTH, NAME_SIZE + 2,
 		NAME_OUTLINE, NAME_SHADE)
@@ -1018,6 +1044,11 @@ func _draw_brackets_around(tile: Rect2) -> void:
 		_canvas.draw_line(at, at - Vector2(0, out_y * arm), BRACKET_COLOR, width)
 
 
+## Whether the current player has explored [param place]: a fight there is no secret.
+func _known(place: Vector3i) -> bool:
+	return Sight.explored(Game.core.state, Game.core.state.current().id, Pathfinder.pos_of(place))
+
+
 ## Where the selected armies can go together (each tile must be in every one's reach).
 func _draw_reach() -> void:
 	if _reach == null:
@@ -1026,7 +1057,7 @@ func _draw_reach() -> void:
 		if place != _reach.start and place.z == world_index and _reach.can_reach(place) and _can_go(place):
 			draw_rect(Rect2(Vector2(place.x, place.y) * TILE, Vector2(TILE, TILE)), REACH_COLOR)
 	for place: Vector3i in _reach.attack_from:
-		if place.z == world_index and _can_go(place):
+		if place.z == world_index and _can_go(place) and _known(place):
 			draw_rect(Rect2(Vector2(place.x, place.y) * TILE, Vector2(TILE, TILE)).grow(-2), ATTACK_COLOR, false, 3.0)
 
 
@@ -1036,7 +1067,7 @@ func _draw_path() -> void:
 	var target: Vector3i = Vector3i(_hover.x, _hover.y, world_index)
 	if _reach == null or target == _reach.start or not _can_go(target):
 		return
-	var attacking: bool = _reach.can_attack(target)
+	var attacking: bool = _reach.can_attack(target) and _known(target)
 	var color: Color = ATTACK_COLOR if attacking else PATH_COLOR
 	var route: Array[Vector3i] = [_reach.start]
 	route.append_array(_reach.path_to(target))

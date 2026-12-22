@@ -60,3 +60,16 @@ func test_a_test_battle_goes_to_the_arena() -> void:
 	panel.arena.call(panel._attackers.text, panel._defenders.text, panel._picked(panel._terrain_pick), "", 1)
 	assert_eq(fights.size(), 1)
 	assert_eq(fights[0][2], "plains", "plains is chosen at first")
+
+
+func test_the_fog_of_war_goes_off_and_on() -> void:
+	Game.content.debug_tools = true
+	panel.open_tab("Cheats")
+	assert_true(panel._fog.button_pressed, "on in a new game")
+	assert_true(view.fog.visible)
+	panel._fog.button_pressed = false
+	assert_false(Game.core.state.fog)
+	assert_false(view.fog.visible)
+	panel._fog.button_pressed = true
+	assert_true(Game.core.state.fog)
+	assert_true(view.fog.visible)

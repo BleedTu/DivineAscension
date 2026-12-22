@@ -15,6 +15,7 @@ extends Node
 ##   --map-zoom=2         zoom the map (0.2 to 2), for screenshots of map art
 ##   --map-focus=X,Y      centre the map on tile X,Y (from the top left, counted from 0)
 ##   --faction=ID         play faction ID (from data/factions.json)
+##   --fog=off             no fog of war: the whole map shows, for screenshots of map art and measuring
 ##   --frost              the northern fjords freeze over (a debug cheat), for screenshots
 ##   --night              night has fallen (as a ritual will bring it), for screenshots of the night light
 ##   --debug-panel=Tab    open the debug panel (F12) at start on that tab (Cheats, Map, Time, Battle,
@@ -137,8 +138,10 @@ func _ready() -> void:
 
 	var options: Dictionary[String, String] = _user_options()
 	var game_seed: int = options["seed"].to_int() if options.has("seed") else randi()
-	Game.start_new_game(Game.default_setup(game_seed, options["faction"] if options.has("faction") else "",
-		options["map-size"].to_int() if options.has("map-size") else -1))
+	var setup: GameSetup = Game.default_setup(game_seed, options["faction"] if options.has("faction") else "",
+		options["map-size"].to_int() if options.has("map-size") else -1)
+	setup.fog = not options.has("fog") or options["fog"] != "off"
+	Game.start_new_game(setup)
 	if options.has("autoplay"):
 		autoplay(options["autoplay"].to_int())
 	if options.has("demo-battle"):

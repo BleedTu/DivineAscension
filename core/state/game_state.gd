@@ -35,6 +35,8 @@ var victory: String = ""
 var chaos: int = 0
 ## Whether random events happen (from [member GameSetup.random_events]).
 var random_events: bool = true
+## Whether the fog of war hides what human players have not explored or do not see (from [member GameSetup.fog]).
+var fog: bool = false
 ## Unique items (data/items.json) already found this game; they never appear again.
 var uniques_found: PackedStringArray = PackedStringArray()
 ## Cheats used from the debug panel ([DebugCommand]); 0 in a fair game.
@@ -263,6 +265,7 @@ func to_dict() -> Dictionary:
 		"victory": victory,
 		"chaos": chaos,
 		"random_events": random_events,
+		"fog": fog,
 		"uniques_found": Array(uniques_found),
 		"cheats": cheats,
 		"relations": relations.duplicate(),
@@ -289,6 +292,7 @@ static func from_dict(data: Dictionary) -> GameState:
 	state.victory = DictRead.get_string(data, "victory")
 	state.chaos = DictRead.get_int(data, "chaos")
 	state.random_events = DictRead.get_bool(data, "random_events", true)
+	state.fog = DictRead.get_bool(data, "fog", false)
 	state.uniques_found = DictRead.get_string_array(data, "uniques_found")
 	state.cheats = DictRead.get_int(data, "cheats")
 	var standings: Dictionary = DictRead.get_dict(data, "relations")

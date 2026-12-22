@@ -24,9 +24,13 @@ static func _concealing(content: ContentDB, state: GameState, pos: WorldPos) -> 
 	return terrain != null and terrain.conceals and state.site_at(pos) == null
 
 
-## Whether player [param viewer] does not see [param army].
+## Whether player [param viewer] does not see [param army]: out of sight in the fog of war ([Sight]) or hidden by the land.
 static func hidden_from(content: ContentDB, state: GameState, viewer: int, army: ArmyState) -> bool:
-	if army.owner == viewer or not concealed(content, state, army) or not Relations.can_attack(content, state, viewer, army.owner):
+	if army.owner == viewer:
+		return false
+	if not Sight.sees(content, state, viewer, army.pos):
+		return true
+	if not concealed(content, state, army) or not Relations.can_attack(content, state, viewer, army.owner):
 		return false
 	for dy: int in range(-SPOTTING_RANGE, SPOTTING_RANGE + 1):
 		for dx: int in range(-SPOTTING_RANGE, SPOTTING_RANGE + 1):

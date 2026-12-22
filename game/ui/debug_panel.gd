@@ -41,6 +41,7 @@ var _arena_count: SpinBox
 var _terrain_pick: OptionButton
 var _battle_seed: SpinBox
 var _last_battle: Dictionary = {}
+var _fog: CheckBox
 
 
 func _ready() -> void:
@@ -130,6 +131,12 @@ func _cheats_tab() -> Control:
 		"Every site you hold can recruit its full number again this month"))
 	row.add_child(_button("Frost / thaw", func() -> void: Game.submit(_cheat("frost")),
 		"The fjords in the north freeze over now, or thaw when they are frozen"))
+	_fog = _check("Fog of war", true)
+	_fog.tooltip_text = "Off: you see the whole map and every army. What you explored is kept"
+	_fog.toggled.connect(func(on: bool) -> void:
+		if Game.core != null and on != Game.core.state.fog and not Game.submit(_cheat("fog")):
+			_refresh())
+	tab.add_child(_fog)
 	tab.add_child(ModalPanel.header("Relations"))
 	var relation_row: HBoxContainer = HBoxContainer.new()
 	tab.add_child(relation_row)
@@ -342,6 +349,7 @@ func _refresh() -> void:
 	var leader_def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
 	_army_label.text = "Army: %s (%d units, %d moves)" % [leader_def.name if leader_def != null else "troops", army.units.size(), army.ap] \
 		if army != null else "Army: none selected"
+	_fog.set_pressed_no_signal(state.fog)
 	_cheat_label.text = "Cheats used this game: %d" % state.cheats
 	_owner_pick.clear()
 	for player: PlayerState in state.players:
