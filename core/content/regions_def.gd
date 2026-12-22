@@ -1,7 +1,7 @@
 class_name RegionsDef
 extends RefCounted
 ## Regions and control (data/regions.json, which explains every field): how a world is divided into regions
-## ([RegionMaker]), how a faction's control of one grows and what it brings ([RegionControl]), and their names.
+## ([RegionMaker]), how factions control its tiles and what that brings ([RegionControl]), and their names.
 
 ## How one world is divided.
 class Division:
@@ -15,11 +15,10 @@ class Division:
 	## How hard terrain is to cross for a growing region, by terrain id; missing: its move cost.
 	var cross: Dictionary[String, int] = {}
 
-## Control from [member from] on brings [member goods] percent of a site's income.
+## Control from [member from] on is called this.
 class Band:
 	var id: String = ""
 	var from: int = 0
-	var goods: int = 100
 
 ## Names for regions whose main terrain is one of [member terrain]: a word of each list, joined.
 class Names:
@@ -29,23 +28,23 @@ class Names:
 
 ## The most a region's border may cost to cross ([member Division.cross]).
 const MOST_CROSS: int = 30
+## The farthest a seat, a fort or an army may reach, in tiles.
+const MOST_REACH: int = 40
 
 var divisions: Dictionary[String, Division] = {}
 var bands: Array[Band] = []
 var names: Array[Names] = []
-## Points of control: see "control" in data/regions.json.
+## Points of strength: see "control" in data/regions.json.
 var change: int = 10
-var sites: int = 50
-var centre: int = 15
-var seat: int = 30
-var fort: int = 15
-var near: int = 25
-var per_step: int = 8
-var far: int = -25
-var troop: float = 1.0
-var troops_most: int = 30
-var enemy_troop: float = 1.0
-var enemy_troops_most: int = 30
+var centre: int = 40
+var held: int = 30
+var seat: int = 100
+var seat_reach: int = 8
+var fort: int = 70
+var fort_reach: int = 6
+var troop: int = 2
+var troops_most: int = 40
+var troop_reach: int = 3
 var weights: Dictionary[String, int] = {}
 var forts: PackedStringArray = PackedStringArray()
 
@@ -75,17 +74,17 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RegionsDef
 		errors.append("regions.json: no names")
 	var control: Dictionary = DictRead.get_dict(data, "control")
 	def.change = clampi(DictRead.get_int(control, "change", def.change), 1, 100)
-	def.sites = DictRead.get_int(control, "sites", def.sites)
-	def.centre = DictRead.get_int(control, "centre", def.centre)
-	def.seat = DictRead.get_int(control, "seat", def.seat)
-	def.fort = DictRead.get_int(control, "fort", def.fort)
-	def.near = DictRead.get_int(control, "near", def.near)
-	def.per_step = maxi(DictRead.get_int(control, "per_step", def.per_step), 0)
-	def.far = mini(DictRead.get_int(control, "far", def.far), def.near)
-	def.troop = maxf(DictRead.get_float(control, "troop", def.troop), 0.0)
-	def.troops_most = maxi(DictRead.get_int(control, "troops_most", def.troops_most), 0)
-	def.enemy_troop = maxf(DictRead.get_float(control, "enemy_troop", def.enemy_troop), 0.0)
-	def.enemy_troops_most = maxi(DictRead.get_int(control, "enemy_troops_most", def.enemy_troops_most), 0)
+	def.centre = clampi(DictRead.get_int(control, "centre", def.centre), 0, 100)
+	def.held = clampi(DictRead.get_int(control, "held", def.held), 0, 100)
+	var seat_given: Dictionary = DictRead.get_dict(control, "seat")
+	def.seat = clampi(DictRead.get_int(seat_given, "strength", def.seat), 0, 100)
+	def.seat_reach = clampi(DictRead.get_int(seat_given, "reach", def.seat_reach), 0, MOST_REACH)
+	var fort_given: Dictionary = DictRead.get_dict(control, "fort")
+	def.fort = clampi(DictRead.get_int(fort_given, "strength", def.fort), 0, 100)
+	def.fort_reach = clampi(DictRead.get_int(fort_given, "reach", def.fort_reach), 0, MOST_REACH)
+	def.troop = maxi(DictRead.get_int(control, "troop", def.troop), 0)
+	def.troops_most = clampi(DictRead.get_int(control, "troops_most", def.troops_most), 0, 100)
+	def.troop_reach = clampi(DictRead.get_int(control, "troop_reach", def.troop_reach), 0, MOST_REACH)
 	var weights_given: Dictionary = DictRead.get_dict(control, "weights")
 	for site_id: Variant in weights_given:
 		def.weights[str(site_id)] = maxi(DictRead.get_int(weights_given, str(site_id), 1), 0)
@@ -94,7 +93,6 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RegionsDef
 		var band: Band = Band.new()
 		band.id = DictRead.get_string(entry, "id")
 		band.from = DictRead.get_int(entry, "from")
-		band.goods = clampi(DictRead.get_int(entry, "goods", 100), 0, 100)
 		if not def.bands.is_empty() and band.from <= def.bands[-1].from:
 			errors.append("regions.json: band '%s' must start above the one before it" % band.id)
 		def.bands.append(band)
@@ -125,7 +123,7 @@ func band_of(control: int) -> Band:
 	return found
 
 
-## How much holding a site counts toward control of its region.
+## How much a site counts when main tiles are chosen; a site that counts nothing is no main tile.
 func weight_of(site: SiteDef) -> int:
 	if site == null:
 		return 0

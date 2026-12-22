@@ -3,7 +3,8 @@ extends PanelContainer
 ## The status bar at the bottom of the map: what is on the tile under the mouse and, where the land is divided into
 ## regions ([RegionControl]), the region's name, a bar split between everyone who controls it (players and NPC
 ## factions, each part as wide as its share of all control there, like a pie chart laid flat; grey: nobody's), who
-## they are, and the region's main tile. In a map view it also says what your control is made of.
+## they are, what is made there and what you get, the region's main tile, and who controls the tile under the mouse.
+## In a map view it also says what your strength on the tile is made of.
 
 ## Leaves room for the item panel beside it in a 1280 pixel wide window; longer lines wrap.
 const BAR_SIZE: Vector2 = Vector2(480, 20)
@@ -23,7 +24,9 @@ var _region: VBoxContainer
 var _title: Label
 var _bar: Control
 var _who: HFlowContainer
+var _goods: Label
 var _main_tile: Label
+var _here: Label
 var _why: Label
 var _slices: Array[Slice] = []
 
@@ -64,7 +67,10 @@ func _ready() -> void:
 	_who.add_theme_constant_override("h_separation", 14)
 	_who.add_theme_constant_override("v_separation", 0)
 	_region.add_child(_who)
-	_main_tile = _line(_region, 13)
+	_goods = _line(_region, SMALL)
+	_main_tile = _line(_region, SMALL)
+	_here = _line(_region, 13)
+	_here.add_theme_color_override("font_color", Color(1.0, 0.93, 0.74))
 	_why = _line(_region, SMALL)
 	_why.add_theme_color_override("font_color", Color(0.78, 0.78, 0.74))
 
@@ -80,19 +86,28 @@ func _line(into: Container, font_size: int) -> Label:
 	return label
 
 
-## Shows [param text] about the tile [param pos] and its region, [param why] the control there; null: no region.
+## Shows [param text] about the tile [param pos] and its region, [param why] the player is as strong as
+## they are there; null: no region.
 func show_tile(text: String, pos: WorldPos, why: bool) -> void:
 	visible = not text.is_empty()
 	_tile.text = text
 	var map: RegionMap = RegionControl.on(Game.core.state, pos.world) if pos != null else null
 	_region.visible = map != null
 	if map != null:
-		_show_region(pos.world, map.region_at(pos.cell), why)
+		_show_region(pos.world, map.region_at(pos.cell))
+		_fill(_goods, RegionInfo.goods(pos.world, map.region_at(pos.cell)))
+		_fill(_here, RegionInfo.tile(pos.world, pos.cell))
+		_fill(_why, RegionInfo.reasons(pos.world, pos.cell) if why else "")
 
 
-func _show_region(world: int, region: int, why: bool) -> void:
-	var parts: RegionControl.Parts = RegionInfo.goal(world, region)
-	_title.text = RegionInfo.title(world, region, parts)
+## [param text] in [param label], which takes no room without.
+func _fill(label: Label, text: String) -> void:
+	label.visible = not text.is_empty()
+	label.text = text
+
+
+func _show_region(world: int, region: int) -> void:
+	_title.text = RegionInfo.title(world, region)
 	_slices = slices_of(world, region)
 	_bar.queue_redraw()
 	for old: Node in _who.get_children():
@@ -117,12 +132,10 @@ func _show_region(world: int, region: int, why: bool) -> void:
 		entry.add_child(label)
 		_who.add_child(entry)
 	_main_tile.text = RegionInfo.main_tile(world, region)
-	_why.visible = why and parts.present
-	_why.text = RegionInfo.reasons(parts) if _why.visible else ""
 
 
 ## Everyone who controls [param region], as far as the current player knows, the strongest first; then what nobody
-## controls while all of them together have less than 100. Unknown: one part saying so (control -1).
+## controls. Unknown: one part saying so (control -1).
 static func slices_of(world: int, region: int) -> Array[Slice]:
 	var state: GameState = Game.core.state
 	var me: int = state.current().id
@@ -138,11 +151,12 @@ static func slices_of(world: int, region: int) -> Array[Slice]:
 		var slice: Slice = Slice.new()
 		slice.called = Lang.t("You") if player == me else state.players[player].name
 		slice.color = MapView.owner_color(player)
-		slice.control = state.worlds[world].regions.control_of(player, region)
+		slice.control = RegionControl.control_of(Game.content, state, player, world, region)
 		slice.mine = player == me
 		sum += slice.control
 		found.append(slice)
-	if sum < 100:
+	# Less than 2 is only what rounding leaves.
+	if sum < 99:
 		var rest: Slice = Slice.new()
 		rest.called = Lang.t("Nobody")
 		rest.control = 100 - sum

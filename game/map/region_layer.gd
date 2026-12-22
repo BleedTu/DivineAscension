@@ -301,10 +301,10 @@ func _draw_names() -> void:
 ## as the player knows); 0 for none.
 func _shown_control(state: GameState, index: int) -> int:
 	if vision == MapVision.MINE:
-		return _map.control_of(state.current().id, index)
+		return RegionControl.control_of(Game.content, state, state.current().id, _world, index)
 	if vision == MapVision.CONTROL:
 		var strongest: Array[int] = RegionControl.strongest(Game.content, state, state.current().id, _world, index)
-		return _map.control_of(strongest[0], index) if not strongest.is_empty() else 0
+		return RegionControl.control_of(Game.content, state, strongest[0], _world, index) if not strongest.is_empty() else 0
 	return 0
 
 

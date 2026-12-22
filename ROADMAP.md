@@ -183,23 +183,23 @@ Each is rich in one thing and poor in another (0 to 5; plains for comparison):
 **Done:** armies see 3 tiles and sites 2; unexplored land lies behind stars and nebulae, explored land out of sight in shadow, with sites as last seen. The AI plays without fog. **Later:** better sight for some units, from high ground or in the air; less in ash storms and at night; allies sharing what they see; the nebulae in the player's colour, once players can choose one.
 
 ### 8c. 🔶 Regions and control
-**Built as a trial** (new games can turn it off): regions of about 200 land tiles in the Mortal Realm only, control from 0 to 100, and its effect on income; outlines, names, a control bar, map views with control heat maps, and an AI that uses it. The creative lead tries it out and decides whether it stays. **Left if it stays:** what the bands allow to be built and recruited, goods lost to bandits and rivals, unrest and loyal people (with 11), orders.
+**Built as a trial** (new games can turn it off): regions of about 200 land tiles in the Mortal Realm only, control of every tile (everyone gets their share of the goods made there, whoever holds the site), summed up by region; outlines, names, a control bar, map views with control heat maps, and an AI that uses it. The creative lead tries it out and decides whether it stays. **Left if it stays:** what the bands allow to be built and recruited, goods lost to bandits, an AI that stations armies for control, unrest and loyal people (with 11), orders.
 
 **Later: regions for the oceans.** The oceans will become part of the playable area. For now they only belong to the regions on their coasts. They will need regions and control rules of their own, and since they also get an underwater world (step with the Underwater world below), how the surface and the deep share a region has to be designed first (*open*, creative lead) and then tuned.
 
 The game stays on tiles. **A region is a named group of neighbouring tiles**, like a county: about 200 tiles, irregular (*open: how big*).
 - **Made with the map:** each grows from a centre (a town, a village, an empty spot in the wilds) outward; mountains and water are costly to cross, so borders follow the land. Every tile has one region, and borders never move. Small and rich around the Capitolum, huge and empty in the north.
 - **A tile holds** terrain, armies, sites and buildings. **A region holds** its name and main biome, population and happiness, control per faction, one order, and how many buildings it can support.
-- **Control, 0 to 100 for each faction in a region:** the seat, forts, garrisons, armies and loyal people raise it, the centre most of all; distance, unrest and rivals lower it. Nobody owns a region outright, so a border can stay disputed for years.
+- **Control, 0 to 100 for each faction on every tile:** the region's main tile, the seat, forts, garrisons, armies and loyal people raise it; distance, unrest and rivals lower it. Sites and buildings that only produce count on their own tile alone, so building more of them does not bring control. A region's control sums up its tiles. Nobody owns a region outright, so a border can stay disputed for years.
 
 | Control | What it means |
 | --- | --- |
-| 0 to 19 Wild | nothing reaches you; only outposts can be built |
-| 20 to 49 Contested | part of the goods; basic buildings |
-| 50 to 79 Held | most goods; recruiting and forts |
-| 80 and more Core | everything; unique buildings and laws |
+| 0 to 19 Wild | only outposts can be built |
+| 20 to 49 Contested | basic buildings |
+| 50 to 79 Held | recruiting and forts |
+| 80 and more Core | unique buildings and laws |
 
-- **What you get = a building's yield × its workers × your control.** What does not reach you goes to whoever really runs the region: bandits, smugglers, a rival, a later rebel army. Neglected regions arm your enemies with your own iron.
+- **What you get = a building's yield × its workers × your control of its tile.** What does not reach you goes to whoever else controls the tile, and later what nobody controls to whoever really runs the region: bandits, smugglers, a rival, a later rebel army. Neglected regions arm your enemies with your own iron.
 - **Against snowballing:** distance lowers control, conquered people start disloyal, rich regions draw raids and decrees, and a smaller realm has shorter ways.
 - **Shown:** thin borders and names, a region summary on a tile, a map mode coloured by control. Unexplored regions stay unnamed.
 
@@ -211,7 +211,7 @@ The game stays on tiles. **A region is a named group of neighbouring tiles**, li
 Seasons change the land: in winter snow everywhere except dry lands, affecting movement, supply and some units.
 
 ### 10. Buildings
-- **Two layers:** the seat (citadel, villa, lair, tree) has slots and tiers for recruits, magic, crafting and defence; map buildings stand on tiles, produce, defend and spread control.
+- **Two layers:** the seat (citadel, villa, lair, tree) has slots and tiers for recruits, magic, crafting and defence; map buildings stand on tiles, produce or defend; only forts and towers spread control.
 - **Buildings are sites**, one entry in data with what they cost, how many months they take, on which terrain, and the control they need. Capturing, garrisons, saves and the AI's site values carry over.
 - **Building:** a commander on the tile builds basic ones; Engineers build faster and are needed for forts. A half-built one can be razed or taken over.
 - **Taken, damaged, razed or pillaged:** pillaging pays loot but costs relations and counts in the Senator's damage ledger.

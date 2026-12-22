@@ -4,7 +4,7 @@
 		{
 			"id": "dawn_covenant",
 			"name": "Dawn Covenant (placeholder)",
-			"color": "#e8c66a",
+			"color": "#4f9bf0",
 			"commander": "dawn_herald",
 			"start_units": [ { "unit": "dawn_spearman", "count": 6 }, { "unit": "dawn_archer", "count": 2 } ],
 			"start_resources": { "gold": 100, "food": 40, "wood": 20, "stone": 10, "iron": 10, "white_gems": 4 },
@@ -27,7 +27,7 @@
 			}
 		},
 		{
-			"id": "senator", "name": "Senator (placeholder)", "color": "#d9c9a3",
+			"id": "senator", "name": "Senator (placeholder)", "color": "#e8c66a",
 			"commander": "senator", "start_site": "villa",
 			"start_units": [{ "unit": "legionary", "count": 6 }, { "unit": "sellsword", "count": 4 }, { "unit": "slave", "count": 50 }],
 			"start_resources": { "gold": 150, "food": 60, "wood": 20 },

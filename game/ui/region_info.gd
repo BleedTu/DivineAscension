@@ -4,26 +4,61 @@ extends RefCounted
 ## entering another band.
 
 
-## What the current player's control of [param region] of world [param world] moves toward.
-static func goal(world: int, region: int) -> RegionControl.Parts:
+## The region's name and the current player's control of it: "Oakwood   |   your control 60, held".
+static func title(world: int, region: int) -> String:
 	var state: GameState = Game.core.state
-	return RegionControl.goal(Game.content, state, state.current().id, world, region, RegionControl.troops_on(state, world))
-
-
-## The region's name and the current player's control of it: "Oakwood   |   your control 60, held: ...".
-static func title(world: int, region: int, parts: RegionControl.Parts) -> String:
-	var state: GameState = Game.core.state
-	var map: RegionMap = state.worlds[world].regions
-	var control: int = map.control_of(state.current().id, region)
-	var mine: String = Lang.t("your control %d, %s: %d%% of its goods reach you") % [control, band_name(Game.content.regions.band_of(control).id),
-		Game.content.regions.band_of(control).goods]
-	if control == 0 and not parts.present:
+	var control: int = RegionControl.control_of(Game.content, state, state.current().id, world, region)
+	var mine: String = Lang.t("your control %d, %s") % [control, band_name(Game.content.regions.band_of(control).id)]
+	if control == 0:
 		mine = Lang.t("you have no control here")
-	elif parts.total() > control:
-		mine += Lang.t(", rising to %d") % parts.total()
-	elif parts.total() < control:
-		mine += Lang.t(", falling to %d") % parts.total()
-	return Game.content.regions.name_of(map.list[region].words) + "   |   " + mine
+	return Game.content.regions.name_of(state.worlds[world].regions.list[region].words) + "   |   " + mine
+
+
+## What the region's held sites make a month and how much of it the current player gets, as far as they know; empty
+## when nothing is made there.
+static func goods(world: int, region: int) -> String:
+	var state: GameState = Game.core.state
+	var me: int = state.current().id
+	var made: Dictionary[String, int] = {}
+	var shares: Dictionary[String, int] = {}
+	for site: SiteState in RegionControl.paying_sites(Game.content, state, world, region):
+		if Sight.known_owner(Game.content, state, me, site) < 0:
+			continue
+		var paid: Dictionary[String, int] = WorldRules.site_income(Game.content, state, site)
+		for resource_id: String in paid:
+			made[resource_id] = (made[resource_id] if made.has(resource_id) else 0) + paid[resource_id]
+			shares[resource_id] = (shares[resource_id] if shares.has(resource_id) else 0) + paid[resource_id] * RegionControl.goods_of(state, me, site)
+	if made.is_empty():
+		return ""
+	var got: Dictionary[String, int] = {}
+	for resource_id: String in shares:
+		if shares[resource_id] >= 100:
+			got[resource_id] = floori(shares[resource_id] / 100.0)
+	if got.is_empty():
+		return Lang.t("Made here each month: %s. You get none of it.") % Economy.describe(made)
+	return Lang.t("Made here each month: %s. You get %s.") % [Economy.describe(made), Economy.describe(got)]
+
+
+## Who controls tile [param cell], as far as the current player knows, and what each gets of the goods made on it:
+## "This tile: You 90 (36 iron), The Empire 10 (4 iron)"; empty when nobody does.
+static func tile(world: int, cell: Vector2i) -> String:
+	var state: GameState = Game.core.state
+	var me: int = state.current().id
+	var map: RegionMap = state.worlds[world].regions
+	var site: SiteState = state.site_at(WorldPos.at(world, cell))
+	var made: Dictionary[String, int] = {}
+	if site != null and Sight.known_owner(Game.content, state, me, site) >= 0:
+		made = WorldRules.site_income(Game.content, state, site)
+	var told: PackedStringArray = PackedStringArray()
+	for player: int in RegionControl.strongest_at(Game.content, state, me, world, cell):
+		var share: int = map.share_at(player, map.tile_of(cell))
+		var called: String = Lang.t("You") if player == me else state.players[player].name
+		var got: Dictionary[String, int] = {}
+		for resource_id: String in made:
+			if made[resource_id] * share >= 100:
+				got[resource_id] = floori(made[resource_id] * share / 100.0)
+		told.append(Lang.t("%s %d") % [called, share] if got.is_empty() else Lang.t("%s %d (%s)") % [called, share, Economy.describe(got)])
+	return Lang.t("This tile: %s") % ", ".join(told) if not told.is_empty() else ""
 
 
 ## The region's main tile, where it grew from, and the site on it, as far as the player knows.
@@ -48,19 +83,32 @@ static func main_tile(world: int, region: int) -> String:
 	return Lang.t("Main tile: %s (%d, %d), held by %s") % [called, cell.x, cell.y, state.players[known].name]
 
 
-## What a goal is made of: "Sites +25, centre +15, home +30, near your home or a fort +25, troops +8".
-static func reasons(parts: RegionControl.Parts) -> String:
-	var told: PackedStringArray = PackedStringArray([Lang.t("Sites %+d") % parts.sites])
+## The current player's strength on tile [param cell], where it is going and why: "Your strength here 50, rising to 70:
+## main tile +40, home or fort +30"; empty when they have none and get none.
+static func reasons(world: int, cell: Vector2i) -> String:
+	var state: GameState = Game.core.state
+	var me: int = state.current().id
+	var map: RegionMap = state.worlds[world].regions
+	var now: int = map.strength_at(me, map.tile_of(cell))
+	var parts: RegionControl.Parts = RegionControl.parts_at(Game.content, state, me, world, cell)
+	var goal: int = parts.total()
+	if now == 0 and goal == 0:
+		return ""
+	var text: String = Lang.t("Your strength here %d") % now
+	if goal > now:
+		text = Lang.t("Your strength here %d, rising to %d") % [now, goal]
+	elif goal < now:
+		text = Lang.t("Your strength here %d, falling to %d") % [now, goal]
+	var told: PackedStringArray = PackedStringArray()
 	if parts.centre > 0:
-		told.append(Lang.t("centre %+d") % parts.centre)
-	if parts.seat > 0:
-		told.append(Lang.t("home or fort here %+d") % parts.seat)
-	told.append((Lang.t("near your home or forts %+d") if parts.near >= 0 else Lang.t("far from your home and forts %+d")) % parts.near)
+		told.append(Lang.t("main tile %+d") % parts.centre)
+	if parts.fort > 0:
+		told.append(Lang.t("home or fort %+d") % parts.fort)
 	if parts.troops > 0:
 		told.append(Lang.t("troops %+d") % parts.troops)
-	if parts.enemies > 0:
-		told.append(Lang.t("enemy troops %+d") % -parts.enemies)
-	return ", ".join(told)
+	if parts.held > 0:
+		told.append(Lang.t("your site %+d") % parts.held)
+	return text if told.is_empty() else "%s: %s" % [text, ", ".join(told)]
 
 
 static func band_name(band: String) -> String:
@@ -81,9 +129,5 @@ static func news(event: GameEvent) -> String:
 	var map: RegionMap = Game.core.state.worlds[DictRead.get_int(event.data, "world")].regions
 	var called: String = Game.content.regions.name_of(map.list[DictRead.get_int(event.data, "region")].words)
 	var band: String = DictRead.get_string(event.data, "to")
-	var goods: int = 0
-	for known: RegionsDef.Band in Game.content.regions.bands:
-		if known.id == band:
-			goods = known.goods
-	return (Lang.t("Your control of %s grows: it is %s now, %d%% of its goods reach you.") if DictRead.get_bool(event.data, "up")
-		else Lang.t("Your control of %s slips: it is %s now, %d%% of its goods reach you.")) % [called, band_name(band), goods]
+	return (Lang.t("Your control of %s grows to %d: it is %s now.") if DictRead.get_bool(event.data, "up")
+		else Lang.t("Your control of %s slips to %d: it is %s now.")) % [called, DictRead.get_int(event.data, "control"), band_name(band)]
