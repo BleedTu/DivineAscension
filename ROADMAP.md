@@ -180,7 +180,7 @@ Each is rich in one thing and poor in another (0 to 5; plains for comparison):
 **New rules this needs:** monthly harm by terrain, sites that run dry or erupt, terrain that changes, hidden armies.
 
 ### ✅ Fog of war
-**Done:** armies see 3 tiles and sites 2; unexplored land lies behind stars and nebulae, explored land out of sight in shadow, with sites as last seen. The AI plays without fog. **Later:** better sight for some units, from high ground or in the air; less in ash storms and at night; allies sharing what they see.
+**Done:** armies see 3 tiles and sites 2; unexplored land lies behind stars and nebulae, explored land out of sight in shadow, with sites as last seen. The AI plays without fog. **Later:** better sight for some units, from high ground or in the air; less in ash storms and at night; allies sharing what they see; the nebulae in the player's colour, once players can choose one.
 
 ### 8c. Regions and control
 The game stays on tiles. **A region is a named group of neighbouring tiles**, like a county: about 200 tiles, irregular (*open: how big*).
