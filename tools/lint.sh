@@ -5,7 +5,7 @@
 # Usage (Git Bash, from anywhere): GODOT=/path/to/Godot_v4.7.2-stable_win64.exe tools/lint.sh
 set -euo pipefail
 
-GODOT="${GODOT:-godot}"
+GODOT="${GODOT:-/c/Users/Anwender/Desktop/Godot_v4.7.2-stable_win64.exe}"
 cd "$(dirname "$0")/.."
 
 trap 'rm -f override.cfg' EXIT
@@ -31,6 +31,12 @@ echo "$output" | grep "Linted" || true
 if [ -n "$errors" ]; then
 	echo "$errors"
 	echo "Lint failed: $(echo "$errors" | grep -c "SCRIPT ERROR") problem(s)."
+	exit 1
+fi
+# Without its closing line nothing was checked (Godot not found, or it stopped early).
+if ! echo "$output" | grep -q "Linted"; then
+	echo "Lint failed: Godot did not check the scripts ($GODOT)."
+	echo "$output" | tail -5
 	exit 1
 fi
 echo "Lint passed: no warnings."

@@ -260,10 +260,10 @@ func _build() -> void:
 	_tile_info = TileBar.new()
 	root.add_child(_tile_info)
 
-	_help = _outlined_label(14)
+	_help = _outlined_label(12)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	_help.text = Lang.t("Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect\nTab: next army   Q / T / I / E: rituals, troops, stats, through a portal   B: recruit   R: report   G: goals   O: relations   P: Empire   C: map view   L: chronicle   PgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom   F3: fps")
+	_help.text = Lang.t("Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect   WASD / arrows / middle drag: pan\nTab: next army   Q / T / I / E: rituals, troops, stats, through a portal   B: recruit   R: report   G: goals   O: relations   P: Empire   C: map view   L: chronicle   PgUp / PgDn: switch world   Wheel: zoom   F3: fps")
 	root.add_child(_help)
 	_help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 	_help_button = _button(Lang.t("Controls (F1)"), func() -> void: show_controls(not _help.visible))
@@ -524,6 +524,8 @@ func open_world_info(world: int) -> void:
 ## Shows or hides the key help along the bottom; [param remember]: kept for the next game.
 func show_controls(on: bool, remember: bool = true) -> void:
 	_help.visible = on
+	_tile_info.explained = on
+	_place_tile_info()
 	_help_button.text = Lang.t("Hide controls (F1)") if on else Lang.t("Controls (F1)")
 	# The button sits above the help when the help shows, in the bottom left corner when it does not.
 	_help_button.offset_top = -_help_button.get_combined_minimum_size().y - 8.0 - (48.0 if on else 0.0)
@@ -811,46 +813,11 @@ func _on_hover(cell: Vector2i) -> void:
 	if not map.in_bounds(cell):
 		_tile_info.visible = false
 		return
-	var pos: WorldPos = WorldPos.at(map_view.world_index, cell)
-	var me: int = state.current().id
-	if not Sight.explored(state, me, pos):
-		_show_tile_info(Lang.t("Unexplored"))
-		return
-	var terrain: TerrainDef = Game.content.get_terrain(map.terrain_at(cell))
-	var parts: PackedStringArray = PackedStringArray()
-	parts.append(Lang.t("%s (move %d)") % [terrain.name, terrain.move_cost] if terrain.passable else Lang.t("%s (impassable)") % terrain.name)
-	if terrain.harm_percent > 0:
-		parts.append((Lang.t("bitter cold: armies without a shelter lose %d%% a month") if terrain.harm_type == "cold"
-			else Lang.t("scorching heat: armies without a shelter lose %d%% a month")) % terrain.harm_percent)
-	if terrain.conceals:
-		parts.append(Lang.t("hides armies"))
-	var site: SiteState = state.site_at(pos)
-	var known: int = Sight.known_owner(Game.content, state, me, site) if site != null else Sight.UNKNOWN
-	if site != null and known != Sight.UNKNOWN:
-		var def: SiteDef = Game.content.get_site(site.def_id)
-		var held: String = _owner_name(known) if known >= 0 else "unclaimed"
-		if site.link != null:
-			parts.append(Lang.t("%s, leads to %s (%d, %d)") % [def.name, MapView.world_name(site.link.world), site.link.cell.x, site.link.cell.y])
-		else:
-			var paid: Dictionary[String, int] = WorldRules.site_income(Game.content, state, site)
-			var income: String = Economy.describe(paid) if not paid.is_empty() else Lang.t("no income")
-			parts.append(Lang.t("%s%s, %s, %s/month") % [def.name, Lang.t(" (holy)") if def.holy else "", held, income])
-		if site.rumbling:
-			parts.append(Lang.t("it rumbles: it erupts when the month ends"))
-		if def.dry_every > 0:
-			parts.append(Lang.t("run dry") if def.dry_after(site.worked) else Lang.t("running dry"))
-	if not Sight.sees(Game.content, state, me, pos):
-		parts.append(Lang.t("out of sight"))
-	for army: ArmyState in state.armies_at(pos):
-		if Stealth.hidden_from(Game.content, state, state.current().id, army):
-			continue
-		parts.append(Lang.t("%s: %d units, strength %d") % [_owner_name(army.owner), army.units.size(), roundi(ConquestBot.army_power(Game.content, army))])
-	_show_tile_info("   |   ".join(parts), pos)
+	_tile_info.show_tile(WorldPos.at(map_view.world_index, cell), map_view.regions.vision != MapVision.LAND)
+	_place_tile_info()
 
 
-## The status bar at the bottom: [param text], and the region of [param pos] (null: not told).
-func _show_tile_info(text: String, pos: WorldPos = null) -> void:
-	_tile_info.show_tile(text, pos, map_view.regions.vision != MapVision.LAND)
+func _place_tile_info() -> void:
 	# It grows upward from the bottom edge as its lines need, above the key help when that shows.
 	_tile_info.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	var bottom: float = -54.0 if _help.visible else -8.0
@@ -858,7 +825,7 @@ func _show_tile_info(text: String, pos: WorldPos = null) -> void:
 	_tile_info.offset_right = 0.0
 	_tile_info.offset_top = bottom
 	_tile_info.offset_bottom = bottom
-	if _message.visible:
+	if _message != null and _message.visible:
 		_place_message.call_deferred()
 
 

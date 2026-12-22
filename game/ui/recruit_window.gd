@@ -223,11 +223,12 @@ class SiteFace:
 
 	func _draw() -> void:
 		var rect: Rect2 = Rect2(Vector2.ZERO, size)
-		var art: Texture2D = PlaceholderArt.texture("sites", def_id)
+		var art: Texture2D = PlaceholderArt.picture("sites", def_id)
+		var def: SiteDef = Game.content.get_site(def_id)
+		if art == null or PlaceholderArt.is_placeholder("sites", def_id):
+			draw_rect(rect, MapView.site_ground(def))
 		if art != null:
 			draw_texture_rect(art, rect, false)
 			return
-		var def: SiteDef = Game.content.get_site(def_id)
-		draw_rect(rect, (def.color if def != null else Color.WHITE).darkened(0.1))
 		draw_string(ThemeDB.fallback_font, Vector2(0, rect.size.y * 0.68), def.symbol if def != null else "?",
 			HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, int(rect.size.y * 0.5), Color(0, 0, 0, 0.55))

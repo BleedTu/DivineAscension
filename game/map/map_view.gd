@@ -1015,15 +1015,21 @@ func _landmark_font() -> SystemFont:
 ## The site's art in [param rect], or its placeholder plaque, at [param alpha].
 func _draw_site_face(def_id: String, rect: Rect2, alpha: float) -> void:
 	var def: SiteDef = Game.content.get_site(def_id)
-	var art: Texture2D = PlaceholderArt.texture("sites", def_id)
+	var art: Texture2D = PlaceholderArt.picture("sites", def_id)
+	var plaque: Color = site_ground(def)
+	if art == null or PlaceholderArt.is_placeholder("sites", def_id):
+		_canvas.draw_rect(rect, Color(plaque, alpha))
 	if art != null:
 		_canvas.draw_texture_rect(art, rect, false, Color(1, 1, 1, alpha))
 		return
-	var plaque: Color = (def.color if def != null else Color.WHITE).darkened(0.1)
-	_canvas.draw_rect(rect, Color(plaque, alpha))
 	var symbol: String = def.symbol if def != null else "?"
 	_canvas.draw_string(ThemeDB.fallback_font, rect.position + Vector2(0, rect.size.y * 0.68), symbol, HORIZONTAL_ALIGNMENT_CENTER,
 		rect.size.x, int(rect.size.y * 0.5), Color(0, 0, 0, 0.55 * alpha))
+
+
+## The ground a site's placeholder drawing (or letter) stands on: its colour, softened so the drawing stands out.
+static func site_ground(def: SiteDef) -> Color:
+	return (def.color if def != null else Color.WHITE).lerp(Color(0.78, 0.72, 0.58), 0.6)
 
 
 ## The tile [param cell] less [constant INSET] on every side: where a site or an army card is drawn.

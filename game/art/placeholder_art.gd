@@ -2,8 +2,9 @@ class_name PlaceholderArt
 extends RefCounted
 ## Finds the art for a piece of content by its id, so final art can be dropped in without code changes.
 ##
-## Looks for res://assets/<kind>/<id>.png (kinds: terrain, sites, units, battle, items). When there is no
-## file yet, returns null and the caller draws a placeholder (a coloured tile, a lettered token).
+## Looks for res://assets/<kind>/<id>.png (kinds: terrain, sites, units, battle, items, ui, factions). When there
+## is no file yet, it takes the simple drawing in res://assets/placeholders/<kind>/<id>.svg; without that either it
+## returns null and the caller draws a coloured tile or a lettered token.
 ##
 ## Sizes follow Conquest of Elysium 5's sprite rules (see assets/README.md): units are 64x64 (128x128 for huge
 ## beings) with a human about 34 px tall and 2 px of free space under the feet; items are 32x32 or 64x64.
@@ -79,11 +80,16 @@ const MAX_DECOR: int = 16
 ## a strip of tiles (as wide as it is high times the number of tiles), tile (x, y) showing piece x mod count.
 const DENSE: String = "_dense"
 
+## Simple drawings shown until a picture of its own exists: by kind and id.
+const PLACEHOLDERS: String = "res://assets/placeholders/%s/%s.svg"
+
 static var _cache: Dictionary[String, Texture2D] = {}
 ## Whole-tile terrain pictures by terrain id ([method terrain_variants]).
 static var _variants: Dictionary[String, Array] = {}
 static var _missing: Dictionary[String, bool] = {}
 static var _smooth: Dictionary[String, CanvasTexture] = {}
+## Whether a picture is only a placeholder, by the path its own art would have ([method is_placeholder]).
+static var _unfinished: Dictionary[String, bool] = {}
 ## Highest drawn row of each unit's art by path (standing and attack poses together).
 static var _tops: Dictionary[String, int] = {}
 ## How far each unit's standing figure reaches from the middle of its canvas, by path.
@@ -103,6 +109,7 @@ static func use_mods(mods: Array[ModList.Mod]) -> void:
 	_cache.clear()
 	_missing.clear()
 	_smooth.clear()
+	_unfinished.clear()
 	AttackAnimation.clear_cache()
 
 
@@ -114,11 +121,27 @@ static func texture(kind: String, id: String) -> Texture2D:
 	if _missing.has(path):
 		return null
 	var loaded: Texture2D = _load_art(path)
+	if loaded == null:
+		loaded = _load_art(PLACEHOLDERS % [kind, id])
 	if loaded != null:
 		_cache[path] = loaded
 		return loaded
 	_missing[path] = true
 	return null
+
+
+## Whether [param id] of [param kind] has no art of its own yet, only a placeholder drawing or nothing.
+static func is_placeholder(kind: String, id: String) -> bool:
+	var path: String = path_of(kind, id)
+	if not _unfinished.has(path):
+		_unfinished[path] = not _art_exists(path)
+	return _unfinished[path]
+
+
+## [param id]'s picture for drawing at any size: final art as it is (pixel-sharp), a placeholder drawing smoothly
+## scaled; null when there is neither.
+static func picture(kind: String, id: String) -> Texture2D:
+	return smooth_texture(kind, id) if is_placeholder(kind, id) else texture(kind, id)
 
 
 ## The picture at [param path]: for a path under res://assets/, the last loaded mod's picture there when one
@@ -130,9 +153,9 @@ static func _load_art(path: String) -> Texture2D:
 	var image: Image = Image.load_from_file(found) if FileAccess.file_exists(found) else null
 	if image == null or image.is_empty():
 		return null
-	var picture: ImageTexture = ImageTexture.create_from_image(image)
-	picture.resource_path = found
-	return picture
+	var loaded: ImageTexture = ImageTexture.create_from_image(image)
+	loaded.resource_path = found
+	return loaded
 
 
 ## Whether a picture exists at [param path] (see [method _load_art]).
@@ -167,7 +190,8 @@ static func smooth_texture(kind: String, id: String) -> CanvasTexture:
 		return null
 	var wrapped: CanvasTexture = CanvasTexture.new()
 	wrapped.diffuse_texture = source
-	wrapped.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	# Placeholder drawings are imported with mipmaps: they are larger than they are shown.
+	wrapped.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if is_placeholder(kind, id) else CanvasItem.TEXTURE_FILTER_LINEAR
 	_smooth[path] = wrapped
 	return wrapped
 
@@ -394,9 +418,9 @@ static func token_rect(art_size: Vector2, feet: Vector2, width: float) -> Rect2:
 	return unit_rect(art_size, feet, width * UNIT_CANVAS / maxf(art_size.x, 1.0))
 
 
-## The size in pixels of [param kind]/[param id]'s art, or zero when there is none.
+## The size in pixels of [param kind]/[param id]'s art, or zero when there is none (a placeholder does not count).
 static func size_of(kind: String, id: String) -> Vector2:
-	var source: Texture2D = texture(kind, id)
+	var source: Texture2D = texture(kind, id) if not is_placeholder(kind, id) else null
 	return source.get_size() if source != null else Vector2.ZERO
 
 
@@ -405,6 +429,7 @@ static func clear_cache() -> void:
 	_cache.clear()
 	_missing.clear()
 	_smooth.clear()
+	_unfinished.clear()
 	_tops.clear()
 	AttackAnimation.clear_cache()
 	_reaches.clear()
