@@ -3,7 +3,7 @@ extends CanvasLayer
 ## The on-screen interface: month and player bar with income and the Chaos level, turn, save and window buttons;
 ## the worlds as planets under it ([WorldBar], right click: [WorldInfo]); the recruit window ([RecruitWindow]); the
 ## ritual and item panels for a selected army, the banner for players counting months toward a win, the ways to
-## win, the chronicle of events, tile info under the mouse, messages, the key help (F1, hidden at first), the new
+## win, the chronicle of events, the status bar about the tile under the mouse ([TileBar]), the map views ([MapVision]), messages, the key help (F1, hidden at first), the new
 ## game dialog and the end screen; the list of your armies on the selected tile; the report of the last month
 ## (battles first) and battle statistics.
 ## Built in code so it needs no hand-made scene while everything is placeholder.
@@ -22,7 +22,9 @@ var _status: Label
 var _treasury: HBoxContainer
 var _world_bar: WorldBar
 var _world_info: WorldInfo
-var _tile_info: Label
+var _tile_info: TileBar
+## The tile under the mouse, which it tells about.
+var _hovered: Vector2i = Vector2i(-1, -1)
 var _message: Label
 var _message_time: float = 0.0
 ## The frame rate, bottom right (F3 shows or hides it here and on the battle screen).
@@ -32,6 +34,11 @@ var _recruit_button: Button
 ## The key help along the bottom, and the button showing or hiding it (F1).
 var _help: Label
 var _help_button: Button
+## Picks the map view ([MapVision], C), and what its colours mean above it; shown only in games with regions.
+var _vision_button: MenuButton
+var _legend: PanelContainer
+var _legend_text: Label
+var _legend_scale: TextureRect
 ## The selected army's commander: buttons for its rituals, troops and stats (top right).
 var commander_panel: CommanderPanel
 var _item_panel: ItemPanel
@@ -75,7 +82,7 @@ func show_message(text: String) -> void:
 	_message.visible = true
 	_message_time = MESSAGE_SECONDS
 	_message.reset_size()
-	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 110)
+	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 210)
 
 
 func _process(delta: float) -> void:
@@ -108,6 +115,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_relations.toggle()
 		KEY_B:
 			open_recruit()
+		KEY_C:
+			var visions: PackedStringArray = MapVision.ids()
+			show_vision(visions[(visions.find(map_view.regions.vision) + 1) % visions.size()])
 		KEY_F1:
 			show_controls(not _help.visible)
 		KEY_P:
@@ -241,14 +251,13 @@ func _build() -> void:
 	_goal_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(_goal_banner)
 
-	_tile_info = _outlined_label(14)
-	_tile_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tile_info = TileBar.new()
 	root.add_child(_tile_info)
 
 	_help = _outlined_label(14)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	_help.text = Lang.t("Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect\nTab: next army   Q / T / I / E: rituals, troops, stats, through a portal   B: recruit   R: report   G: goals   O: relations   P: Empire   L: chronicle   PgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom   F3: fps")
+	_help.text = Lang.t("Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect\nTab: next army   Q / T / I / E: rituals, troops, stats, through a portal   B: recruit   R: report   G: goals   O: relations   P: Empire   C: map view   L: chronicle   PgUp / PgDn: switch world   WASD / arrows / middle drag: pan   Wheel: zoom   F3: fps")
 	root.add_child(_help)
 	_help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 	_help_button = _button(Lang.t("Controls (F1)"), func() -> void: show_controls(not _help.visible))
@@ -256,6 +265,7 @@ func _build() -> void:
 	root.add_child(_help_button)
 	_help_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_help_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
+	_build_visions(root)
 	show_controls(UserSettings.show_controls, false)
 
 	_fps = FpsLabel.add_to(root, 58)
@@ -290,6 +300,76 @@ func _build() -> void:
 	_end_screen.new_game_requested.connect(_new_game)
 
 
+## The map view button and its legend, bottom left.
+func _build_visions(root: Control) -> void:
+	_vision_button = MenuButton.new()
+	_vision_button.flat = false
+	_vision_button.focus_mode = Control.FOCUS_NONE
+	_vision_button.add_theme_font_size_override("font_size", 12)
+	_vision_button.tooltip_text = Lang.t("Shows data on the map, such as who controls which region. C: the next view")
+	var choices: PopupMenu = _vision_button.get_popup()
+	for id: String in MapVision.ids():
+		choices.add_radio_check_item(MapVision.name_of(id))
+	choices.index_pressed.connect(func(index: int) -> void: show_vision(MapVision.ids()[index]))
+	root.add_child(_vision_button)
+	_vision_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_vision_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
+	_legend = PanelContainer.new()
+	_legend.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.05, 0.05, 0.06, 0.72)
+	style.set_corner_radius_all(4)
+	style.set_content_margin_all(8)
+	_legend.add_theme_stylebox_override("panel", style)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_legend.add_child(column)
+	_legend_text = Label.new()
+	_legend_text.add_theme_font_size_override("font_size", 12)
+	_legend_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_legend_text.custom_minimum_size = Vector2(210, 0)
+	column.add_child(_legend_text)
+	var ramp: Gradient = Gradient.new()
+	ramp.offsets = PackedFloat32Array(range(MapVision.HEAT.size()).map(func(step: int) -> float: return step / (MapVision.HEAT.size() - 1.0)))
+	ramp.colors = MapVision.HEAT
+	var scale_art: GradientTexture2D = GradientTexture2D.new()
+	scale_art.gradient = ramp
+	scale_art.height = 10
+	_legend_scale = TextureRect.new()
+	_legend_scale.texture = scale_art
+	_legend_scale.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_legend_scale.custom_minimum_size = Vector2(210, 10)
+	column.add_child(_legend_scale)
+	root.add_child(_legend)
+	_legend.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_show_vision_choice()
+
+
+## The map view's name on its button, its mark in the menu and its legend.
+func _show_vision_choice() -> void:
+	var chosen: String = map_view.regions.vision if map_view.regions != null else MapVision.LAND
+	_vision_button.text = Lang.t("Map view (C): %s") % MapVision.name_of(chosen)
+	for index: int in MapVision.ids().size():
+		_vision_button.get_popup().set_item_checked(index, MapVision.ids()[index] == chosen)
+	_legend_text.text = MapVision.legend_of(chosen)
+	_legend_scale.visible = chosen == MapVision.MINE
+	_legend.visible = _vision_button.visible and chosen != MapVision.LAND
+	_place_visions()
+
+
+## Beside the key help's button; the legend above.
+func _place_visions() -> void:
+	_vision_button.offset_left = _help_button.offset_left + _help_button.get_combined_minimum_size().x + 6.0
+	_vision_button.offset_right = _vision_button.offset_left + _vision_button.get_combined_minimum_size().x
+	_vision_button.offset_top = _help_button.offset_top
+	_vision_button.offset_bottom = _help_button.offset_bottom
+	_legend.reset_size()
+	_legend.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
+	var height: float = _legend.size.y
+	_legend.offset_bottom = _help_button.offset_top - 6.0
+	_legend.offset_top = _legend.offset_bottom - height
+
+
 ## The Game menu in the top bar: 0 new game, 1 save, 2 load.
 func _on_game_menu(id: int) -> void:
 	if id == 0:
@@ -309,13 +389,16 @@ func _outlined_label(font_size: int) -> Label:
 	return label
 
 
-## One resource in the top bar: its icon, the stock, and under it, small, the monthly gain.
-func _stock(resource_id: String, amount: int, gain: int) -> HBoxContainer:
+## One resource in the top bar: its icon, the stock, and under it, small, the monthly gain. [param whole]: the gain
+## if everything reached you ([RegionControl]).
+func _stock(resource_id: String, amount: int, gain: int, whole: int) -> HBoxContainer:
 	var cell: HBoxContainer = HBoxContainer.new()
 	cell.add_theme_constant_override("separation", 2)
 	cell.mouse_filter = Control.MOUSE_FILTER_PASS
 	cell.tooltip_text = Lang.t("%s: %d, %+d each month") % [Economy.resource_name(resource_id).capitalize(), amount, gain] \
 		+ "\n" + Game.content.resources[resource_id].description
+	if whole > gain:
+		cell.tooltip_text += "\n" + Lang.t("%d more each month does not reach you: your control of its regions is too weak.") % (whole - gain)
 	var icon: ResourceIcon = ResourceIcon.make(resource_id, 20.0)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.tooltip_text = cell.tooltip_text
@@ -354,12 +437,15 @@ func _refresh() -> void:
 	var month: ContentDB.Month = Game.content.month_for_turn(state.turn)
 	var faction: FactionDef = Game.content.get_faction(player.faction_id)
 	var income: Dictionary[String, int] = Economy.income_of(Game.content, state, player.id)
+	var whole: Dictionary[String, int] = Economy.income_of(Game.content, state, player.id, true)
 	for child: Node in _treasury.get_children():
 		_treasury.remove_child(child)
 		child.queue_free()
 	for resource_id: String in Economy.shown_to(Game.content, player):
 		_treasury.add_child(_stock(resource_id, player.resources[resource_id] if player.resources.has(resource_id) else 0,
-			income[resource_id] if income.has(resource_id) else 0))
+			income[resource_id] if income.has(resource_id) else 0, whole[resource_id] if whole.has(resource_id) else 0))
+	_vision_button.visible = state.regions
+	_show_vision_choice()
 	_world_bar.refresh()
 	_status.text = Lang.t("  %s, Year %d  | ") % [month.name, Game.content.year_for_turn(state.turn)]
 	_refresh_goal_banner()
@@ -387,6 +473,7 @@ func _refresh() -> void:
 	if _recruit_window.visible:
 		_recruit_window.refresh()
 	_on_selection_changed(map_view.selected_army)
+	_on_hover(_hovered)
 
 
 ## The line about the wilds of world [param world] for its tooltip and window: how many wild armies and sites are
@@ -431,9 +518,19 @@ func show_controls(on: bool, remember: bool = true) -> void:
 	# The button sits above the help when the help shows, in the bottom left corner when it does not.
 	_help_button.offset_top = -_help_button.get_combined_minimum_size().y - 8.0 - (48.0 if on else 0.0)
 	_help_button.offset_bottom = -8.0 - (48.0 if on else 0.0)
+	_place_visions()
 	if remember:
 		UserSettings.show_controls = on
 		UserSettings.save_settings()
+
+
+## Shows map view [param id] ([MapVision]).
+func show_vision(id: String) -> void:
+	if Game.core == null or not Game.core.state.regions or not MapVision.ids().has(id):
+		return
+	map_view.regions.show_vision(id)
+	_show_vision_choice()
+	_on_hover(_hovered)
 
 
 ## Shows where [param pos] is on the map.
@@ -643,6 +740,10 @@ func _on_events(events: Array[GameEvent]) -> void:
 				told_ice = told_ice % MapView.world_name(DictRead.get_int(event.data, "world"))
 				_say(told_ice)
 				_chronicle.add(told_ice)
+			GameEvent.CONTROL_CHANGED:
+				if player_id == human:
+					_say(RegionInfo.news(event))
+					_chronicle.add(RegionInfo.news(event))
 			GameEvent.ARMY_HALTED:
 				if DictRead.get_int(event.data, "owner") == human:
 					_say(Lang.t("Enemies were hidden on the way (%s): your army stops in front of them.") % _owner_name(DictRead.get_int(event.data, "by")))
@@ -684,12 +785,13 @@ func _on_selection_changed(army_id: int) -> void:
 
 
 func _on_hover(cell: Vector2i) -> void:
+	_hovered = cell
 	if Game.core == null:
 		return
 	var state: GameState = Game.core.state
 	var map: WorldMap = state.worlds[map_view.world_index]
 	if not map.in_bounds(cell):
-		_tile_info.text = ""
+		_tile_info.visible = false
 		return
 	var pos: WorldPos = WorldPos.at(map_view.world_index, cell)
 	var me: int = state.current().id
@@ -725,13 +827,19 @@ func _on_hover(cell: Vector2i) -> void:
 		if Stealth.hidden_from(Game.content, state, state.current().id, army):
 			continue
 		parts.append(Lang.t("%s: %d units, strength %d") % [_owner_name(army.owner), army.units.size(), roundi(ConquestBot.army_power(Game.content, army))])
-	_show_tile_info("   |   ".join(parts))
+	_show_tile_info("   |   ".join(parts), pos)
 
 
-func _show_tile_info(text: String) -> void:
-	_tile_info.text = text
-	_tile_info.reset_size()
-	_tile_info.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 54)
+## The status bar at the bottom: [param text], and the region of [param pos] (null: not told).
+func _show_tile_info(text: String, pos: WorldPos = null) -> void:
+	_tile_info.show_tile(text, pos, map_view.regions.vision != MapVision.LAND)
+	# It grows upward from the bottom edge as its lines need, above the key help when that shows.
+	_tile_info.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	var bottom: float = -54.0 if _help.visible else -8.0
+	_tile_info.offset_left = 0.0
+	_tile_info.offset_right = 0.0
+	_tile_info.offset_top = bottom
+	_tile_info.offset_bottom = bottom
 
 
 func toggle_relations() -> void:

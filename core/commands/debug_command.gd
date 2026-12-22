@@ -23,11 +23,12 @@ extends Command
 ## - add_damage: [member amount] goes into the player's damage ledger ([Imperium]).
 ## - decree: the player's overlord issues a decree now ([Decrees]).
 ## - fog: the fog of war goes off, or on again ([Sight]); what was explored is kept.
+## - regions: regions and control go off, or on ([RegionControl]); a game without regions is divided into them now.
 ## - frost: the fjords of every world with frost freeze over now, or thaw when they are frozen ([Perils]).
 
 const TYPE: String = "debug"
 const ACTIONS: PackedStringArray = ["resources", "add_units", "heal", "kill", "refill", "teleport", "give_item", "take_site",
-	"spawn_group", "refill_slots", "give_trait", "level_up", "set_relation", "add_favor", "add_damage", "decree", "frost", "fog"]
+	"spawn_group", "refill_slots", "give_trait", "level_up", "set_relation", "add_favor", "add_damage", "decree", "frost", "fog", "regions"]
 ## Actions that act on an army.
 const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up"]
 ## Actions that act on a place.
@@ -148,6 +149,10 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			Independents.spawn_group(content, state, def_id, pos)
 		"fog":
 			state.fog = not state.fog
+		"regions":
+			state.regions = not state.regions
+			if state.regions:
+				RegionControl.start(content, state)
 		"refill_slots":
 			for site: SiteState in state.sites_of(player):
 				site.recruited_count = 0

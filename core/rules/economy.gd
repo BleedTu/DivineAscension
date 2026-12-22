@@ -4,14 +4,23 @@ extends RefCounted
 ## ([WorldRules]); each faction also gathers its own resources from the sites it holds.
 
 
-## What [param player_id] earns per month from the sites they hold and the items they wear, by resource id.
-static func income_of(content: ContentDB, state: GameState, player_id: int) -> Dictionary[String, int]:
+## What [param player_id] earns per month from the sites they hold (what reaches them of it, [RegionControl]) and the
+## items they wear, by resource id. [param all]: as if everything reached them.
+static func income_of(content: ContentDB, state: GameState, player_id: int, all: bool = false) -> Dictionary[String, int]:
 	var total: Dictionary[String, int] = {}
+	# Where only a share arrives: the amounts times their percent, rounded down once added up.
+	var shares: Dictionary[String, int] = {}
 	var faction: FactionDef = content.get_faction(state.players[player_id].faction_id) if player_id >= 0 and player_id < state.players.size() else null
 	for site: SiteState in state.sites_of(player_id):
 		var paid: Dictionary[String, int] = WorldRules.site_income(content, state, site, faction)
+		var percent: int = 100 if all else RegionControl.goods_of(content, state, player_id, site)
 		for resource_id: String in paid:
-			total[resource_id] = (total[resource_id] if total.has(resource_id) else 0) + paid[resource_id]
+			if percent < 100:
+				shares[resource_id] = (shares[resource_id] if shares.has(resource_id) else 0) + paid[resource_id] * percent
+			else:
+				total[resource_id] = (total[resource_id] if total.has(resource_id) else 0) + paid[resource_id]
+	for resource_id: String in shares:
+		total[resource_id] = (total[resource_id] if total.has(resource_id) else 0) + floori(shares[resource_id] / 100.0)
 	var worn: Dictionary[String, int] = Items.income_of(content, state, player_id)
 	for resource_id: String in worn:
 		total[resource_id] = (total[resource_id] if total.has(resource_id) else 0) + worn[resource_id]

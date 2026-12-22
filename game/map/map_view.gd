@@ -136,6 +136,8 @@ var _puff: GradientTexture2D
 var _clouds: CloudLayer
 ## The fog of war over the land and the sites.
 var fog: FogLayer
+## The regions' borders, names and control, under the fog.
+var regions: RegionLayer
 var _time: float = 0.0
 var _flash_pos: WorldPos = null
 var _flash_left: float = 0.0
@@ -155,16 +157,21 @@ func _ready() -> void:
 	_clouds.z_index = -1
 	_clouds.visible = false
 	add_child(_clouds)
+	regions = RegionLayer.new()
+	regions.show_behind_parent = true
+	add_child(regions)
 	_sites = Node2D.new()
 	_sites.show_behind_parent = true
 	add_child(_sites)
 	_sites.draw.connect(_draw_sites)
+	add_child(regions.over)
 	fog = FogLayer.new()
 	fog.show_behind_parent = true
 	add_child(fog)
 	_armies = Node2D.new()
 	add_child(_armies)
 	_armies.draw.connect(_draw_armies)
+	add_child(regions.badges)
 	_overlay = Node2D.new()
 	_overlay.z_index = 1
 	add_child(_overlay)
@@ -523,6 +530,7 @@ func _own_armies_at(here: WorldPos) -> Array[ArmyState]:
 func _set_hover(cell: Vector2i) -> void:
 	if cell != _hover:
 		_hover = cell
+		regions.hover(cell)
 		hover_changed.emit(cell)
 		queue_redraw()
 
@@ -820,9 +828,10 @@ func _show_art() -> void:
 	light_changed.emit()
 
 
-## Shows the fog of war of the current player ([param fade]: fading from what they saw before).
+## Shows the regions and the fog of war of the current player ([param fade]: fading from what they saw before).
 func _show_fog(fade: bool) -> void:
 	fog.show_fog(Game.content, Game.core.state, Game.core.state.current().id, world_index, fade)
+	regions.refresh(world_index, _landmark_font())
 
 
 ## Whether the current player sees what is on tile [param cell] of the world shown.

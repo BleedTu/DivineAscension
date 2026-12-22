@@ -1,9 +1,10 @@
 class_name NewGameDialog
 extends PanelContainer
 ## Starts a new game against the AI: pick the map's size and the faction to play; the rival plays another. The
-## map is random. Random events can be switched off.
+## map is random. Random events, and regions and control, can be switched off.
 
 var _events: CheckBox
+var _regions: CheckBox
 var _size: OptionButton
 
 
@@ -22,6 +23,12 @@ func _ready() -> void:
 	_events.focus_mode = Control.FOCUS_NONE
 	_events.tooltip_text = Lang.t("Harvests, plagues, revolts, relics... more often as Chaos rises.")
 	column.add_child(_events)
+	_regions = CheckBox.new()
+	_regions.text = Lang.t("Regions and control (trial)")
+	_regions.button_pressed = true
+	_regions.focus_mode = Control.FOCUS_NONE
+	_regions.tooltip_text = Lang.t("The Mortal Realm is divided into regions. How much of a site's goods reaches you depends on your control of its region.")
+	column.add_child(_regions)
 	var size_row: HBoxContainer = HBoxContainer.new()
 	var size_label: Label = Label.new()
 	size_label.text = Lang.t("Map size")
@@ -46,6 +53,7 @@ func _ready() -> void:
 			visible = false
 			var setup: GameSetup = Game.default_setup(randi(), faction_id, _size.get_selected_id())
 			setup.random_events = _events.button_pressed
+			setup.regions = _regions.button_pressed
 			Game.start_new_game(setup))
 		column.add_child(button)
 	var cancel: Button = Button.new()

@@ -105,6 +105,7 @@ func _process(delta: float) -> void:
 		return
 	_night = move_toward(_night, _night_goal, delta / DUSK_SECONDS)
 	_light_material.set_shader_parameter("night", _night)
+	_light_material.set_shader_parameter("shadows_shown", 1.0 if map_view.regions.vision == MapVision.LAND or not map_view.regions.visible else 0.0)
 	var view: Transform2D = get_viewport().get_canvas_transform()
 	var size: Vector2 = get_viewport().get_visible_rect().size
 	var origin: Vector2 = view.affine_inverse() * Vector2.ZERO

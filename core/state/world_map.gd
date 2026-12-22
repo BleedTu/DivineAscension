@@ -16,6 +16,8 @@ var palette: PackedStringArray = PackedStringArray()
 var tiles: PackedByteArray = PackedByteArray()
 ## Clouds that drift across this world every month ([CloudDrift]); empty on most worlds.
 var drifts: Array[Drift] = []
+## Its regions and who controls them ([RegionMap]); null for none.
+var regions: RegionMap = null
 
 
 ## A drifting cloud: the tiles it covers and where the wind takes it next month (one tile a month).
@@ -80,6 +82,8 @@ func to_dict() -> Dictionary:
 		for drift: Drift in drifts:
 			drift_list.append(drift.to_dict())
 		data["drifts"] = drift_list
+	if regions != null:
+		data["regions"] = regions.to_dict()
 	return data
 
 
@@ -92,6 +96,8 @@ static func from_dict(data: Dictionary) -> WorldMap:
 	map.tiles = Marshalls.base64_to_raw(DictRead.get_string(data, "tiles"))
 	for entry: Dictionary in DictRead.get_dict_array(data, "drifts"):
 		map.drifts.append(Drift.from_dict(entry))
+	if data.has("regions"):
+		map.regions = RegionMap.from_dict(DictRead.get_dict(data, "regions"), map.tiles.size())
 	return map
 
 

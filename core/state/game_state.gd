@@ -37,6 +37,8 @@ var chaos: int = 0
 var random_events: bool = true
 ## Whether the fog of war hides what human players have not explored or do not see (from [member GameSetup.fog]).
 var fog: bool = false
+## Whether control of regions counts ([RegionControl], from [member GameSetup.regions]).
+var regions: bool = false
 ## Unique items (data/items.json) already found this game; they never appear again.
 var uniques_found: PackedStringArray = PackedStringArray()
 ## Cheats used from the debug panel ([DebugCommand]); 0 in a fair game.
@@ -297,7 +299,7 @@ func to_dict() -> Dictionary:
 	var site_list: Array[Dictionary] = []
 	for site_id: int in site_ids_sorted():
 		site_list.append(sites[site_id].to_dict())
-	return {
+	var data: Dictionary = {
 		"format": FORMAT,
 		"turn": turn,
 		"current_player": current_player,
@@ -319,6 +321,9 @@ func to_dict() -> Dictionary:
 		"armies": army_list,
 		"sites": site_list,
 	}
+	if regions:
+		data["regions"] = true
+	return data
 
 
 ## Rebuilds a state from [method to_dict] output. Returns null when the data is not a usable state.
@@ -334,6 +339,7 @@ static func from_dict(data: Dictionary) -> GameState:
 	state.chaos = DictRead.get_int(data, "chaos")
 	state.random_events = DictRead.get_bool(data, "random_events", true)
 	state.fog = DictRead.get_bool(data, "fog", false)
+	state.regions = DictRead.get_bool(data, "regions", false)
 	state.uniques_found = DictRead.get_string_array(data, "uniques_found")
 	state.cheats = DictRead.get_int(data, "cheats")
 	var standings: Dictionary = DictRead.get_dict(data, "relations")

@@ -32,6 +32,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 	initial.chaos = game_content.chaos_start
 	initial.random_events = game_setup.random_events
 	initial.fog = game_setup.fog
+	initial.regions = game_setup.regions
 	var world_ids: PackedStringArray = game_content.worlds_linked_from(game_setup.world_id)
 	var results: Array[WorldGenerator.Result] = []
 	for world_index: int in world_ids.size():
@@ -83,6 +84,8 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 	Mercenaries.roll_offers(game_content, initial)
 	Relations.start(game_content, initial)
 	Coalitions.start(game_content, initial)
+	if initial.regions:
+		RegionControl.start(game_content, initial)
 	Sight.explore_all(game_content, initial)
 	return initial
 
