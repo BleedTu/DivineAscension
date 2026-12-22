@@ -13,6 +13,9 @@ rules (CoE5 modding manual).
 | `sites/` | `<site id>.png` from `data/sites.json` | `sites/citadel.png` | **56 × 56** (or 28 × 28, 84 × 84) |
 | `battle/` | `<object id>.png` from `data/battlefield.json` | `battle/tree.png` | **24 × 24** (or 48 × 48, 72 × 72) |
 | `ui/` | `portal.png`: the mark in the top left corner of a tile with a way to another world | `ui/portal.png` | **20 × 20** (or 40 × 40) |
+| `ui/` | the status bar's symbols: `crown`, `castle`, `swords`, `flag`, `boot`, `soldier`, `up`, `down`, `ocean`, `unknown` | `ui/crown.png` | **64 × 64**, light on transparent (`crown` and `soldier` are tinted in the owner's colour) |
+| `factions/` | `<faction id>.png` from `data/factions.json`: the faction's symbol in the control bar | `factions/empire.png` | **64 × 64**, light with a dark outline |
+| `placeholders/` | `<kind>/<id>.svg`: simple drawings shown until the picture above exists | `placeholders/sites/village.svg` | any square |
 
 ## Units
 

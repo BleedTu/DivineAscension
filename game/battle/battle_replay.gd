@@ -199,7 +199,8 @@ var _standing: Dictionary[String, Array] = {}
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# _layout() gives it the screen's size, now and whenever that changes.
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
@@ -1632,14 +1633,16 @@ func _draw_object(object: Dictionary) -> void:
 	var cell: Vector2 = object["cell"]
 	var def_id: String = DictRead.get_string(object, "def")
 	var rect: Rect2 = Rect2(_origin + cell * _cell, Vector2(_cell, _cell)).grow(-1)
-	var art: Texture2D = PlaceholderArt.texture("battle", def_id)
+	# It darkens as it is broken down.
+	var share: float = DictRead.get_float(object, "hp") / DictRead.get_float(object, "max_hp", 1.0)
+	var broken: float = 0.6 * (1.0 - clampf(share, 0.0, 1.0))
+	var art: Texture2D = PlaceholderArt.picture("battle", def_id)
 	if art != null:
-		_pen.draw_texture_rect(art, rect, false)
+		_pen.draw_texture_rect(art, rect, false, Color.WHITE.lerp(Color(0.25, 0.2, 0.15), broken))
 		return
 	var def: BattleObjectDef = Game.content.get_battle_object(def_id)
 	var color: Color = def.color if def != null else Color.GRAY
-	var share: float = DictRead.get_float(object, "hp") / DictRead.get_float(object, "max_hp", 1.0)
-	_pen.draw_rect(rect, color.lerp(Color(0.25, 0.2, 0.15), 0.6 * (1.0 - clampf(share, 0.0, 1.0))))
+	_pen.draw_rect(rect, color.lerp(Color(0.25, 0.2, 0.15), broken))
 	if _cell >= 12.0 and def != null:
 		_pen.draw_string(ThemeDB.fallback_font, rect.position + Vector2(0, rect.size.y * 0.75), def.symbol, HORIZONTAL_ALIGNMENT_CENTER,
 			rect.size.x, int(_cell * 0.6), Color(0, 0, 0, 0.6))

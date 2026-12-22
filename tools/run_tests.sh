@@ -3,7 +3,7 @@
 # Usage (Git Bash, from anywhere): GODOT=/path/to/Godot_v4.7.2-stable_win64.exe tools/run_tests.sh
 set -euo pipefail
 
-GODOT="${GODOT:-godot}"
+GODOT="${GODOT:-/c/Users/Anwender/Desktop/Godot_v4.7.2-stable_win64.exe}"
 cd "$(dirname "$0")/.."
 
 # Refresh the import cache and class names so new scripts are found.

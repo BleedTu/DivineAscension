@@ -177,7 +177,7 @@ func _table(rows: Array[Row]) -> GridContainer:
 		total.kills += row.kills
 		total.fallen += row.fallen
 		var def: UnitDef = Game.content.get_unit(row.def_id)
-		_add_row(grid, PlaceholderArt.texture("units", row.def_id), def.name if def != null else row.def_id, row,
+		_add_row(grid, PlaceholderArt.picture("units", row.def_id), def.name if def != null else row.def_id, row,
 			COMMANDER_COLOR if row.commander else Color(0.9, 0.88, 0.82))
 	_add_row(grid, null, Lang.t("Total"), total, TOTAL_COLOR)
 	return grid
