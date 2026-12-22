@@ -197,7 +197,7 @@ func test_healing_finds_the_wounded_and_buffs_only_friends() -> void:
 	assert_gt(hurt.hp, 2, "healed")
 	assert_lte(hurt.hp, hurt.def.hp)
 	var blessing: SpellDef = TestFixtures.content().spells["blessing"]
-	var friends: Array[Battle.Fighter] = Battle._spell_friends(strike, caster, hurt, blessing)
+	var friends: Array[Battle.Fighter] = Battle._spell_friends(strike, hurt, blessing)
 	assert_true(friends.has(hale) and friends.has(hurt))
 	assert_false(friends.has(foe), "blessings touch only friends")
 	var again: Battle.Strike = _strike_on([caster, hale, foe])

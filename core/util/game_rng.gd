@@ -26,6 +26,15 @@ func range_int(from: int, to: int) -> int:
 	return _rng.randi_range(from, to)
 
 
+## Puts [param list] in a random order (Fisher-Yates, one [method range_int] for every place but the first).
+func shuffle(list: Array) -> void:
+	for index: int in range(list.size() - 1, 0, -1):
+		var other: int = _rng.randi_range(0, index)
+		var swap: Variant = list[index]
+		list[index] = list[other]
+		list[other] = swap
+
+
 ## A number from 0.0 up to (not including) 1.0.
 func unit_float() -> float:
 	return _rng.randf()

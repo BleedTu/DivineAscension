@@ -79,7 +79,7 @@ static func take(battle: Ahead, attackers: Array[ArmyState], defenders: Array[Ar
 
 
 ## Notes the units' hit points and works out everything the content remembers about these units ([method
-## Experience.level_at], [method UnitDef.power]): while the battles run side by side nothing they share may change.
+## Experience.level_at], [method UnitDef.prepare]): while the battles run side by side nothing they share may change.
 static func _prepare(content: ContentDB, battle: Ahead) -> void:
 	for army: ArmyState in battle.attackers + battle.defenders:
 		for unit: UnitState in army.units:
@@ -88,7 +88,7 @@ static func _prepare(content: ContentDB, battle: Ahead) -> void:
 			Experience.level_at(content, content.get_unit(unit.def_id), 1)
 			var def: UnitDef = Items.fighting_def(content, army, unit)
 			if def != null:
-				def.power()
+				def.prepare()
 
 
 static func _fight_one(content: ContentDB, battle: Ahead) -> void:
