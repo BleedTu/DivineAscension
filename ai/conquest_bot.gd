@@ -92,9 +92,11 @@ static func play_turn(core: GameCore, player_id: int, attack_players: bool = fal
 	events.append_array(_equip_items(core, player_id))
 	events.append_array(_recruit(core, player_id))
 	events.append_array(_serve_overlord(core, player_id))
+	_remembering = true
 	for army: ArmyState in core.state.armies_of(player_id):
 		if core.state.get_army(army.id) != null:
 			events.append_array(_move_army(core, player_id, army, attack_players))
+	_forget()
 	events.append_array(_recruit(core, player_id))
 	events.append_array(core.submit(EndTurnCommand.create(player_id)).events)
 	return events
@@ -203,6 +205,38 @@ static func army_power(content: ContentDB, army: ArmyState) -> float:
 		if def != null:
 			total += def.power() * float(unit.hp) / float(def.hp)
 	return total
+
+
+# What the bot worked out while moving its armies, which only its own orders change then: every army's power and
+# whom it goes after. Each army it moves asks for the same ones again.
+static var _remembering: bool = false
+static var _powers: Dictionary[ArmyState, float] = {}
+static var _willing_to: Dictionary[int, bool] = {}
+
+
+static func _forget() -> void:
+	_remembering = false
+	_powers.clear()
+	_willing_to.clear()
+
+
+## Gives an order to move [param marching], forgetting what it can change: those armies (a site they take may
+## hold something to wear) and the player's relations.
+static func _march(core: GameCore, order: Command, marching: Array[ArmyState]) -> Array[GameEvent]:
+	var events: Array[GameEvent] = core.submit(order).events
+	for army: ArmyState in marching:
+		_powers.erase(army)
+	_willing_to.clear()
+	return events
+
+
+## [method army_power], remembered while the bot moves its armies.
+static func _power_of(core: GameCore, army: ArmyState) -> float:
+	if not _remembering:
+		return army_power(core.content, army)
+	if not _powers.has(army):
+		_powers[army] = army_power(core.content, army)
+	return _powers[army]
 
 
 ## Each army's leader puts on whatever in the baggage beats what it wears in that slot.
@@ -422,7 +456,7 @@ static func _move_army(core: GameCore, player_id: int, army: ArmyState, attack_p
 	var stack: Array[ArmyState] = _stack(core, player_id, army)
 	var stack_power: float = 0.0
 	for member: ArmyState in stack:
-		stack_power += army_power(core.content, member)
+		stack_power += _power_of(core, member)
 	var target: Vector3i = _senate_goal(core, player_id, army, far)
 	if target == NOWHERE:
 		target = _pick_target(core, player_id, army, far, attack_players, stack_power)
@@ -435,13 +469,13 @@ static func _move_army(core: GameCore, player_id: int, army: ArmyState, attack_p
 		return []
 	var marching: Array[ArmyState] = [army]
 	var needed: float = _needed_power(core, player_id, Pathfinder.pos_of(target))
-	var power: float = army_power(core.content, army)
+	var power: float = _power_of(core, army)
 	for member: ArmyState in stack:
 		if power >= needed:
 			break
 		if member != army:
 			marching.append(member)
-			power += army_power(core.content, member)
+			power += _power_of(core, member)
 	var reaches: Array[Pathfinder.Reach] = []
 	for member: ArmyState in marching:
 		reaches.append(core.reach_of(member.id))
@@ -457,11 +491,11 @@ static func _move_army(core: GameCore, player_id: int, army: ArmyState, attack_p
 	if goal == here:
 		return []
 	if marching.size() == 1:
-		return core.submit(MoveCommand.create(player_id, army.id, Pathfinder.pos_of(goal))).events
+		return _march(core, MoveCommand.create(player_id, army.id, Pathfinder.pos_of(goal)), marching)
 	var ids: Array[int] = []
 	for member: ArmyState in marching:
 		ids.append(member.id)
-	return core.submit(GroupMoveCommand.create(player_id, ids, Pathfinder.pos_of(goal))).events
+	return _march(core, GroupMoveCommand.create(player_id, ids, Pathfinder.pos_of(goal)), marching)
 
 
 ## [param army] and the player's other armies on its tile that can still move this month and have no attack
@@ -472,8 +506,8 @@ static func _stack(core: GameCore, player_id: int, army: ArmyState) -> Array[Arm
 		if other.owner == player_id and not other.leaderless() and other.ap > 0 and other.attack_target == null:
 			found.append(other)
 	found.sort_custom(func(a: ArmyState, b: ArmyState) -> bool:
-		var power_a: float = army_power(core.content, a)
-		var power_b: float = army_power(core.content, b)
+		var power_a: float = _power_of(core, a)
+		var power_b: float = _power_of(core, b)
 		return power_a > power_b or (power_a == power_b and a.id < b.id))
 	return found
 
@@ -486,7 +520,7 @@ static func _needed_power(core: GameCore, player_id: int, pos: WorldPos) -> floa
 	if site != null:
 		guard_power += ConquestRules.garrison_power(core.content, core.state, site, player_id)
 	for defender: ArmyState in ConquestRules.hostile_armies_at(core.content, core.state, pos, player_id):
-		guard_power += army_power(core.content, defender)
+		guard_power += _power_of(core, defender)
 	return maxf(guard_power * SAFETY - _joining_power(core, player_id, pos), 0.0)
 
 
@@ -504,7 +538,7 @@ static func _all_get_there(reaches: Array[Pathfinder.Reach], node: Vector3i, att
 static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: Pathfinder.Reach, attack_players: bool,
 		stack_power: float = -1.0) -> Vector3i:
 	var state: GameState = core.state
-	var power: float = stack_power if stack_power >= 0.0 else army_power(core.content, army)
+	var power: float = stack_power if stack_power >= 0.0 else _power_of(core, army)
 	var here: Vector3i = Pathfinder.node(army.pos)
 	var home: Vector3i = _home(core, player_id, army, far)
 	var best: Vector3i = here
@@ -520,7 +554,7 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 		var guard_power: float = ConquestRules.garrison_power(core.content, core.state, site, player_id)
 		var guarded_by_player: bool = guard_power > 0.0
 		for defender: ArmyState in defenders:
-			guard_power += army_power(core.content, defender)
+			guard_power += _power_of(core, defender)
 			guarded_by_player = guarded_by_player or defender.owner >= 0
 		if (guarded_by_player or site.owner >= 0) and not attack_players:
 			continue
@@ -686,7 +720,7 @@ static func _beatable(core: GameCore, player_id: int, site: SiteState, power: fl
 	for defender: ArmyState in ConquestRules.hostile_armies_at(core.content, core.state, site.pos, player_id):
 		if defender.owner >= 0:
 			return false
-		guard_power += army_power(core.content, defender)
+		guard_power += _power_of(core, defender)
 	var def: SiteDef = core.content.get_site(site.def_id)
 	return guard_power > 0.0 or (def != null and def.capturable and site.owner < 0) if guard_power * SAFETY <= power else false
 
@@ -697,7 +731,7 @@ static func _joining_power(core: GameCore, player_id: int, pos: WorldPos) -> flo
 	var total: float = 0.0
 	for army: ArmyState in core.state.armies_of(player_id):
 		if army.attack_target != null and army.attack_target.equals(pos):
-			total += army_power(core.content, army)
+			total += _power_of(core, army)
 	return total
 
 
@@ -713,7 +747,7 @@ static func _hunt(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 				or state.site_at(other.pos) != null or not _willing(core, player_id, other.owner) \
 				or Stealth.hidden_from(core.content, state, player_id, other):
 			continue
-		var other_power: float = army_power(core.content, other)
+		var other_power: float = _power_of(core, other)
 		if other_power * SAFETY > power:
 			continue
 		var score: float = _hunt_score(core, player_id, far, Pathfinder.node(other.pos))
@@ -726,6 +760,14 @@ static func _hunt(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 ## Whether the AI goes after what [param owner] holds: anyone it may attack, except an NPC faction (the Empire)
 ## it is not yet hostile to. Provoking one brings its patrols down on it.
 static func _willing(core: GameCore, player_id: int, owner_id: int) -> bool:
+	if not _remembering:
+		return _goes_after(core, player_id, owner_id)
+	if not _willing_to.has(owner_id):
+		_willing_to[owner_id] = _goes_after(core, player_id, owner_id)
+	return _willing_to[owner_id]
+
+
+static func _goes_after(core: GameCore, player_id: int, owner_id: int) -> bool:
 	if not Relations.can_attack(core.content, core.state, player_id, owner_id):
 		return false
 	if owner_id >= 0 and Decrees.at_peace_with(core.content, core.state, core.state.players[player_id], owner_id):
@@ -743,7 +785,7 @@ static func _hunt_score(core: GameCore, player_id: int, far: Pathfinder.Reach, p
 	var power: float = 0.0
 	for other: ArmyState in core.state.armies_at(Pathfinder.pos_of(place)):
 		if _willing(core, player_id, other.owner):
-			power += army_power(core.content, other)
+			power += _power_of(core, other)
 	var value: float = 20.0 + power / 10.0
 	if _near_own_citadel(core, player_id, Pathfinder.pos_of(place)):
 		value *= 4.0
@@ -757,7 +799,7 @@ static func _threatened_home(core: GameCore, player_id: int, power: float) -> bo
 		if other.owner >= 0 and Relations.can_attack(core.content, core.state, other.owner, player_id) \
 				and _near_own_citadel(core, player_id, other.pos) \
 				and not Stealth.hidden_from(core.content, core.state, player_id, other) \
-				and army_power(core.content, other) * SAFETY > power:
+				and _power_of(core, other) * SAFETY > power:
 			return true
 	return false
 

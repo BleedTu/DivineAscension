@@ -77,7 +77,13 @@ func test_nearest_enemies_match_looking_at_every_unit() -> void:
 				for reach: int in [1, 2, 5, 12, 40]:
 					assert_eq(crowd.nearest_enemies(fighter, reach), _by_hand(fighter, fighters, reach),
 						"seed %d, turn %d, reach %d" % [game_seed, turn, reach])
+				if fighter.size == 1:
+					var touching: Array[Battle.Fighter] = crowd.beside(fighter)
+					touching.sort_custom(func(a: Battle.Fighter, b: Battle.Fighter) -> bool: return a.order < b.order)
+					assert_eq(touching, _by_hand(fighter, fighters, 1), "seed %d, turn %d, touching" % [game_seed, turn])
 			# Some units step aside, a few fall or flee.
+			if turn % 2 == 1:
+				crowd.draw_boxes()
 			for fighter: Battle.Fighter in fighters:
 				if not fighter.on_field():
 					continue

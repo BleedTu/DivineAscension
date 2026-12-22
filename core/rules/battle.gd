@@ -316,6 +316,7 @@ static func _move_side(strike: Strike, side: int, wall: Array[Vector2i]) -> void
 	var round_number: int = strike.round_number
 	var report: Report = strike.report
 	var targets: Array[Vector2i] = []
+	crowd.draw_boxes()
 	for fighter: Fighter in fighters:
 		if fighter.side == side or not fighter.active():
 			continue
@@ -551,12 +552,23 @@ static func _step_toward_enemy(fighter: Fighter, field: Battlefield, dist: Packe
 	# The neighbouring positions nearest the enemy first (equally near ones in the order of NEIGHBOURS), as
 	# score * 8 + the neighbour's number in one sorted list: this runs for every unit every step.
 	var options: PackedInt32Array = PackedInt32Array()
-	for index: int in Battlefield.NEIGHBOURS.size():
-		var score: int = _footprint_distance(fighter, fighter.cell + Battlefield.NEIGHBOURS[index], field, dist)
-		if score < Battlefield.BLOCKED:
-			options.append(score * 8 + index)
-	options.sort()
 	var open_ground: bool = field.obstacles.is_empty() or fighter.flies
+	if fighter.size == 1:
+		for index: int in 8:
+			var x: int = fighter.cell.x + Battlefield.STEP_X[index]
+			var y: int = fighter.cell.y + Battlefield.STEP_Y[index]
+			if x < 0 or y < 0 or x >= field.width or y >= field.height:
+				continue
+			var score: int = dist[y * field.width + x]
+			# Over open ground only the squares nearer the enemy count.
+			if score < (here if open_ground else Battlefield.BLOCKED):
+				options.append(score * 8 + index)
+	else:
+		for index: int in Battlefield.NEIGHBOURS.size():
+			var score: int = _footprint_distance(fighter, fighter.cell + Battlefield.NEIGHBOURS[index], field, dist)
+			if score < Battlefield.BLOCKED:
+				options.append(score * 8 + index)
+	options.sort()
 	for option: int in options:
 		var next: Vector2i = fighter.cell + Battlefield.NEIGHBOURS[option % 8]
 		if not open_ground:
@@ -638,6 +650,7 @@ static func _attack_phase(strike: Strike) -> void:
 	var rng: GameRng = strike.rng
 	var round_number: int = strike.round_number
 	var report: Report = strike.report
+	crowd.draw_boxes()
 	for fighter: Fighter in _shuffled(strike.fighters, rng, -1):
 		if not fighter.active() or fighter.side == strike.surprised or not BattleEffects.can_act(fighter):
 			continue
@@ -656,8 +669,8 @@ static func _attack_phase(strike: Strike) -> void:
 			in_reach = crowd.nearest_enemies(fighter, ranged.reach)
 		if not in_reach.is_empty():
 			fighter.spend_shot(ranged)
-			for _shot: int in ranged.attacks:
-				var aim: Array[Fighter] = crowd.nearest_enemies(fighter, ranged.reach)
+			for shot: int in ranged.attacks:
+				var aim: Array[Fighter] = in_reach if shot == 0 else crowd.nearest_enemies(fighter, ranged.reach)
 				if aim.is_empty():
 					break
 				_attack(strike, fighter, _shot_at(strike, fighter, aim, ranged.reach), ranged)
@@ -718,6 +731,8 @@ static func _spell_target(strike: Strike, fighter: Fighter, spell: SpellDef) -> 
 	var best: Fighter = null
 	var best_score: float = 0.0
 	if spell.target == SpellDef.ENEMY:
+		if strike.crowd.out_of_reach(fighter, spell.reach):
+			return null
 		var first_effect: String = spell.strike.effects[0].effect if not spell.strike.effects.is_empty() else ""
 		for other: Fighter in strike.fighters:
 			if other.side == fighter.side or not other.active() or gap(fighter, other) > spell.reach:
@@ -1138,16 +1153,9 @@ static func _check_morale(content: ContentDB, fighters: Array[Fighter], crowd: B
 
 ## Fighting enemies touching any square [param fighter] covers (each once, in the order found).
 static func _adjacent_enemies(fighter: Fighter, crowd: BattleCrowd) -> Array[Fighter]:
-	var found: Array[Fighter] = []
 	if fighter.size == 1:
-		for step: Vector2i in Battlefield.NEIGHBOURS:
-			var square: Vector2i = fighter.cell + step
-			if not crowd.at.has(square):
-				continue
-			var near: Fighter = crowd.at[square]
-			if near.side != fighter.side and near.active() and not found.has(near):
-				found.append(near)
-		return found
+		return crowd.beside(fighter)
+	var found: Array[Fighter] = []
 	for own: Vector2i in fighter.cells():
 		for step: Vector2i in Battlefield.NEIGHBOURS:
 			var cell: Vector2i = own + step

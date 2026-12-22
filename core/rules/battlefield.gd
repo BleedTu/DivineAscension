@@ -499,64 +499,68 @@ func has_cover(cell: Vector2i, shooter: Vector2i) -> bool:
 ## a square with a unit on it (a key of [param occupied]) costs more, and one with an obstacle costs its hit
 ## points' worth, since the unit must break it first. Walls are impassable for the defender.
 func distances(targets: Array[Vector2i], side: int, occupied: Dictionary, over_obstacles: bool = false) -> PackedInt32Array:
-	# Plain integer arrays instead of Vector2i lookups: this runs twice every battle round and was most of a
-	# battle's cost.
+	# Plain integer arrays instead of Vector2i lookups: this runs twice every battle round and is most of a
+	# battle's cost. The arrays have a rim of one square around the field that is never entered, so no step
+	# needs a check whether it leaves the field.
+	var row: int = width + 2
 	var costs: PackedInt32Array = _step_costs(side, occupied, over_obstacles)
 	var dist: PackedInt32Array = PackedInt32Array()
-	dist.resize(width * height)
+	dist.resize(row * (height + 2))
 	dist.fill(BLOCKED)
+	for x: int in row:
+		dist[x] = -1
+		dist[row * (height + 1) + x] = -1
+	for y: int in range(1, height + 1):
+		dist[y * row] = -1
+		dist[y * row + row - 1] = -1
+	var beside: PackedInt32Array = PackedInt32Array([1, -1, row, -row, row + 1, 1 - row, row - 1, -row - 1])
 	var buckets: Array[PackedInt32Array] = [PackedInt32Array()]
 	for target: Vector2i in targets:
-		var index: int = target.y * width + target.x
+		var index: int = (target.y + 1) * row + target.x + 1
 		if dist[index] != 0:
 			dist[index] = 0
 			buckets[0].append(index)
 	var current: int = 0
 	while current < buckets.size():
-		var bucket: PackedInt32Array = buckets[current]
-		var i: int = 0
-		while i < bucket.size():
-			var index: int = bucket[i]
-			i += 1
+		# Every step costs at least 1, so nothing is added to this bucket any more, and a square known to be
+		# this near or one further cannot get nearer.
+		for index: int in buckets[current]:
 			if dist[index] != current:
 				continue
-			var x: int = index % width
-			@warning_ignore("integer_division")
-			var y: int = (index - x) / width
-			for step: int in 8:
-				var next_x: int = x + STEP_X[step]
-				var next_y: int = y + STEP_Y[step]
-				if next_x < 0 or next_y < 0 or next_x >= width or next_y >= height:
+			for step: int in beside:
+				var next: int = index + step
+				var known: int = dist[next]
+				if known <= current + 1:
 					continue
-				var next_index: int = next_y * width + next_x
-				var cost: int = costs[next_index]
-				if cost >= BLOCKED:
-					continue
-				var total: int = current + cost
-				if total < dist[next_index]:
-					dist[next_index] = total
+				var total: int = current + costs[next]
+				if total < known:
+					dist[next] = total
 					while buckets.size() <= total:
 						buckets.append(PackedInt32Array())
-					buckets[total].append(next_index)
+					buckets[total].append(next)
 		buckets[current] = PackedInt32Array()
 		current += 1
-	return dist
+	var found: PackedInt32Array = PackedInt32Array()
+	for y: int in range(1, height + 1):
+		found.append_array(dist.slice(y * row + 1, y * row + 1 + width))
+	return found
 
 
-## What entering each square costs a unit of [param side] ([method _entry_cost] for the whole field at once);
-## with [param over_obstacles] (flying units) obstacles cost nothing extra.
+## What entering each square costs a unit of [param side] ([method _entry_cost] for the whole field at once,
+## with a rim of one square around it); with [param over_obstacles] (flying units) obstacles cost nothing extra.
 func _step_costs(side: int, occupied: Dictionary, over_obstacles: bool = false) -> PackedInt32Array:
+	var row: int = width + 2
 	var costs: PackedInt32Array = PackedInt32Array()
-	costs.resize(width * height)
+	costs.resize(row * (height + 2))
 	costs.fill(1)
 	for cell: Vector2i in occupied:
 		if in_bounds(cell):
-			costs[cell.y * width + cell.x] = 1 + CROWD_COST
+			costs[(cell.y + 1) * row + cell.x + 1] = 1 + CROWD_COST
 	if over_obstacles:
 		return costs
 	for cell: Vector2i in obstacles:
 		if in_bounds(cell):
-			costs[cell.y * width + cell.x] = _entry_cost(cell, side, occupied)
+			costs[(cell.y + 1) * row + cell.x + 1] = _entry_cost(cell, side, occupied)
 	return costs
 
 

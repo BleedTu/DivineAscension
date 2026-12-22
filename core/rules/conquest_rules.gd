@@ -47,7 +47,9 @@ static func resolve_attacks(content: ContentDB, state: GameState) -> Array[GameE
 			wave_of[key] = waves.size()
 			waves.append([])
 		waves[wave_of[key]].append(army.id)
-	for wave: Array in waves:
+	var ahead: Dictionary[int, ParallelBattles.Ahead] = ParallelBattles.fight(content, state, waves)
+	for index: int in waves.size():
+		var wave: Array = waves[index]
 		var attackers: Array[ArmyState] = []
 		var target: WorldPos = null
 		for army_id: int in wave:
@@ -58,7 +60,7 @@ static func resolve_attacks(content: ContentDB, state: GameState) -> Array[GameE
 		if attackers.is_empty():
 			continue
 		var wild_before: int = wild_left(content, state, target.world)
-		events.append_array(attack(content, state, attackers, target))
+		events.append_array(attack(content, state, attackers, target, ahead[index] if ahead.has(index) else null))
 		if wild_before > 0 and wild_left(content, state, target.world) == 0:
 			events.append(GameEvent.make(GameEvent.WORLD_TAMED, {"world": target.world, "player": attackers[0].owner}))
 	for army_id: int in state.army_ids_sorted():
@@ -69,8 +71,10 @@ static func resolve_attacks(content: ContentDB, state: GameState) -> Array[GameE
 
 ## Fights the armies at [param target] with [param attackers] (one player's armies, already standing next to
 ## it). Returns the events; when the attackers win, the survivors have moved onto the tile and taken any site
-## there. With nobody hostile left on the tile, they just move in.
-static func attack(content: ContentDB, state: GameState, attackers: Array[ArmyState], target: WorldPos) -> Array[GameEvent]:
+## there. With nobody hostile left on the tile, they just move in. [param ahead]: this battle when it was already
+## fought beside others ([ParallelBattles]).
+static func attack(content: ContentDB, state: GameState, attackers: Array[ArmyState], target: WorldPos,
+		ahead: ParallelBattles.Ahead = null) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	var owner: int = attackers[0].owner
 	var defenders: Array[ArmyState] = hostile_armies_at(content, state, target, owner)
@@ -90,9 +94,15 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 			var turned: GameEvent = Relations.hostile_act(content, state, owner, defender.owner, content.relation_battle)
 			if turned != null:
 				events.append(turned)
-	var report: Battle.Report = Battle.fight(content, battle_rng(state, target, attackers[0].id), attackers, fighting,
-		Battle.Setting.at(content, state, target, attackers))
-	var data: Dictionary = report.to_dict()
+	var report: Battle.Report = null
+	var data: Dictionary = {}
+	if ahead != null and ParallelBattles.take(ahead, attackers, fighting):
+		report = ahead.report
+		data = ahead.data
+	else:
+		report = Battle.fight(content, battle_rng(state, target, attackers[0].id), attackers, fighting,
+			Battle.Setting.at(content, state, target, attackers))
+		data = report.to_dict()
 	data["pos"] = target.to_dict()
 	data["attacker"] = attackers[0].id
 	var attacker_ids: Array[int] = []
@@ -270,20 +280,18 @@ static func wild_left_everywhere(content: ContentDB, state: GameState) -> int:
 ## cleared (not capturable, like the Pit of the First Sinner) and whoever stands on them do not count.
 static func wild_left(content: ContentDB, state: GameState, world: int) -> int:
 	var total: int = 0
-	for army: ArmyState in state.armies_on(world):
-		if army.owner == GameState.NEUTRAL and not _on_eternal_lair(content, state, army.pos):
-			total += 1
+	var eternal: Dictionary[Vector2i, bool] = {}
 	for site: SiteState in state.sites_on(world):
 		var def: SiteDef = content.get_site(site.def_id)
-		if def != null and def.is_lair and def.capturable:
+		if def != null and def.is_lair:
+			if def.capturable:
+				total += 1
+			else:
+				eternal[site.pos.cell] = true
+	for army: ArmyState in state.armies_on(world):
+		if army.owner == GameState.NEUTRAL and (eternal.is_empty() or not eternal.has(army.pos.cell)):
 			total += 1
 	return total
-
-
-static func _on_eternal_lair(content: ContentDB, state: GameState, pos: WorldPos) -> bool:
-	var site: SiteState = state.site_at(pos)
-	var def: SiteDef = content.get_site(site.def_id) if site != null else null
-	return def != null and def.is_lair and not def.capturable
 
 
 ## [param to] takes what [param from] carried; an ITEM_FOUND event per item. The items' def ids are added to
@@ -301,7 +309,7 @@ static func _loot(content: ContentDB, from: ArmyState, to: ArmyState, spoils: Ar
 
 ## The random stream of the battle [param attacker_id] starts at [param target] this month: its own, seeded
 ## from the game's seed, the month, the place and the attacker, so a battle comes out the same however many
-## battles were fought before it or beside it, and battles could be fought in parallel.
+## battles were fought before it or beside it ([ParallelBattles]).
 static func battle_rng(state: GameState, target: WorldPos, attacker_id: int) -> GameRng:
 	return state.rng.derived(["battle", state.turn, target.world, target.cell.x, target.cell.y, attacker_id])
 

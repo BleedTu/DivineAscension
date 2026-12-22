@@ -28,7 +28,7 @@ static func _concealing(content: ContentDB, state: GameState, pos: WorldPos) -> 
 static func hidden_from(content: ContentDB, state: GameState, viewer: int, army: ArmyState) -> bool:
 	if army.owner == viewer:
 		return false
-	if not Sight.sees(content, state, viewer, army.pos):
+	if state.fog and not Sight.sees(content, state, viewer, army.pos):
 		return true
 	if not concealed(content, state, army) or not Relations.can_attack(content, state, viewer, army.owner):
 		return false
