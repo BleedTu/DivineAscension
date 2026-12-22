@@ -461,6 +461,7 @@ func _on_events(events: Array[GameEvent]) -> void:
 	var battles: Array[Dictionary] = []
 	var heading: String = Lang.t("Messages")
 	var healed: int = 0
+	var weathered: int = 0
 	for event: GameEvent in events:
 		var player_id: int = DictRead.get_int(event.data, "player", -99)
 		match event.type:
@@ -619,6 +620,32 @@ func _on_events(events: Array[GameEvent]) -> void:
 			GameEvent.GATE_CROSSED:
 				if DictRead.get_int(event.data, "owner") == human:
 					_say(Lang.t("Your army passes through the gate into %s.") % MapView.world_name(DictRead.get_int(event.data, "to")))
+			GameEvent.ARMY_WORN, GameEvent.ARMY_BURNED:
+				if DictRead.get_int(event.data, "owner") == human:
+					var dead: bool = DictRead.get_int(event.data, "lost") > 0
+					if not dead and DictRead.get_string(event.data, "why") in ["cold", "fire"]:
+						weathered += 1
+					else:
+						var worn: String = worn_text(event)
+						_say(worn)
+						if dead:
+							_chronicle.add(worn)
+			GameEvent.SITE_RUMBLES, GameEvent.SITE_ERUPTED, GameEvent.SITE_DRY:
+				var shaken: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
+				if shaken != null and _concerns(shaken, human):
+					var told_site: String = site_text(event, shaken)
+					_say(told_site)
+					_chronicle.add(told_site)
+			GameEvent.TERRAIN_CHANGED:
+				var frozen: bool = DictRead.get_string(event.data, "why") == "frozen"
+				var told_ice: String = Lang.t("The fjords of %s freeze over: armies can cross the ice until spring.") if frozen \
+					else Lang.t("The ice on the fjords of %s breaks up.")
+				told_ice = told_ice % MapView.world_name(DictRead.get_int(event.data, "world"))
+				_say(told_ice)
+				_chronicle.add(told_ice)
+			GameEvent.ARMY_HALTED:
+				if DictRead.get_int(event.data, "owner") == human:
+					_say(Lang.t("Enemies were hidden on the way (%s): your army stops in front of them.") % _owner_name(DictRead.get_int(event.data, "by")))
 			GameEvent.ARMY_LEADERLESS:
 				if DictRead.get_int(event.data, "owner") == human:
 					var where: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
@@ -640,6 +667,9 @@ func _on_events(events: Array[GameEvent]) -> void:
 					_say(Lang.t("%s wore off for the army of %s.") % [ended.name, lead_def.name if lead_def != null else Lang.t("your troops")])
 	if healed > 0:
 		_say(Lang.n("%d wound healed with rest in your armies.", "%d wounds healed with rest in your armies.", healed) % healed)
+	if weathered > 0:
+		_say(Lang.n("Cold or heat wears down %d of your armies: it needs a site of yours beside it.",
+			"Cold or heat wears down %d of your armies: they need a site of yours beside them.", weathered) % weathered)
 	_collecting = false
 	if not battles.is_empty() or not _news.is_empty():
 		_report.show_report(heading, battles, _news)
@@ -665,6 +695,11 @@ func _on_hover(cell: Vector2i) -> void:
 	var terrain: TerrainDef = Game.content.get_terrain(map.terrain_at(cell))
 	var parts: PackedStringArray = PackedStringArray()
 	parts.append(Lang.t("%s (move %d)") % [terrain.name, terrain.move_cost] if terrain.passable else Lang.t("%s (impassable)") % terrain.name)
+	if terrain.harm_percent > 0:
+		parts.append((Lang.t("bitter cold: armies without a shelter lose %d%% a month") if terrain.harm_type == "cold"
+			else Lang.t("scorching heat: armies without a shelter lose %d%% a month")) % terrain.harm_percent)
+	if terrain.conceals:
+		parts.append(Lang.t("hides armies"))
 	var site: SiteState = state.site_at(pos)
 	if site != null:
 		var def: SiteDef = Game.content.get_site(site.def_id)
@@ -675,7 +710,13 @@ func _on_hover(cell: Vector2i) -> void:
 			var paid: Dictionary[String, int] = WorldRules.site_income(Game.content, state, site)
 			var income: String = Economy.describe(paid) if not paid.is_empty() else Lang.t("no income")
 			parts.append(Lang.t("%s%s, %s, %s/month") % [def.name, Lang.t(" (holy)") if def.holy else "", held, income])
+		if site.rumbling:
+			parts.append(Lang.t("it rumbles: it erupts when the month ends"))
+		if def.dry_every > 0:
+			parts.append(Lang.t("run dry") if def.dry_after(site.worked) else Lang.t("running dry"))
 	for army: ArmyState in state.armies_at(pos):
+		if Stealth.hidden_from(Game.content, state, state.current().id, army):
+			continue
 		parts.append(Lang.t("%s: %d units, strength %d") % [_owner_name(army.owner), army.units.size(), roundi(ConquestBot.army_power(Game.content, army))])
 	_tile_info.text = "   |   ".join(parts)
 	_tile_info.reset_size()
@@ -684,6 +725,49 @@ func _on_hover(cell: Vector2i) -> void:
 
 func toggle_relations() -> void:
 	_relations.toggle()
+
+
+## Whether what happens at [param site] matters to player [param viewer]: it is theirs, or an army of theirs is near.
+func _concerns(site: SiteState, viewer: int) -> bool:
+	if site.owner == viewer:
+		return true
+	var reach: int = Game.content.get_site(site.def_id).erupt_range
+	for army: ArmyState in Game.core.state.armies_of(viewer, true):
+		var gap: Vector2i = (army.pos.cell - site.pos.cell).abs()
+		if army.pos.world == site.pos.world and maxi(gap.x, gap.y) <= reach:
+			return true
+	return false
+
+
+## The message for a site that rumbles, erupted or ran dry ([Perils]).
+func site_text(event: GameEvent, site: SiteState) -> String:
+	var called: String = Game.content.get_site(site.def_id).name
+	match event.type:
+		GameEvent.SITE_RUMBLES:
+			return Lang.t("%s (%d, %d) rumbles: it will erupt at the end of this month. Get your armies away.") % [called, site.pos.cell.x, site.pos.cell.y]
+		GameEvent.SITE_ERUPTED:
+			return Lang.t("%s (%d, %d) erupts and burns everything around it.") % [called, site.pos.cell.x, site.pos.cell.y]
+	return Lang.t("%s (%d, %d) has run dry.") % [called, site.pos.cell.x, site.pos.cell.y]
+
+
+## The message for an army the land hurt ([Perils], burning ground).
+func worn_text(event: GameEvent) -> String:
+	var place: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+	var told: String = Lang.t("Burning ground hurts your army at (%d, %d).")
+	match DictRead.get_string(event.data, "why"):
+		"cold":
+			told = Lang.t("The cold wears down your army at (%d, %d).")
+		"fire":
+			told = Lang.t("The heat wears down your army at (%d, %d).")
+		"eruption":
+			told = Lang.t("The eruption burns your army at (%d, %d).")
+		"thaw":
+			told = Lang.t("The ice breaks under your army: it struggles ashore at (%d, %d).")
+	told = told % [place.cell.x, place.cell.y]
+	var lost: int = DictRead.get_int(event.data, "lost")
+	if lost > 0:
+		told += " " + Lang.n("%d unit died.", "%d units died.", lost) % lost
+	return told
 
 
 ## The message for the Senate meeting soon or having met ([Senate]).

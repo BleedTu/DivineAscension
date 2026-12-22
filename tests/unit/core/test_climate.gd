@@ -26,7 +26,7 @@ func _count(map: WorldMap, kinds: PackedStringArray, from: float, to: float) -> 
 	for y: int in range(floori(map.height * from), floori(map.height * to)):
 		for x: int in map.width:
 			var terrain_id: String = map.terrain_at(Vector2i(x, y))
-			if terrain_id in ["sea", "deep_sea"]:
+			if terrain_id in ["sea", "deep_sea", "fjord"]:
 				continue
 			found += Vector2i(1 if kinds.has(terrain_id) else 0, 1)
 	return found

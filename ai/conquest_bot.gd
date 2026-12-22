@@ -30,6 +30,8 @@ const MOST_ARMIES: int = MAX_ARMIES * 2
 ## At most this many go up among the drifting clouds: they may not find a way down for years, and what is left on the
 ## ground needs armies too.
 const MAX_ALOFT: int = 3
+## Once nothing wild is left on the world an army stands on, this many may be up there: the rest would only wait.
+const MAX_ALOFT_TAMED: int = 6
 
 
 ## Ritual casts per army per turn, at most.
@@ -507,7 +509,7 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 	var home: Vector3i = _home(core, player_id, army, far)
 	var best: Vector3i = here
 	var best_score: float = 0.0
-	var grounded: bool = stays_grounded(state, player_id, army)
+	var grounded: bool = stays_grounded(core.content, state, player_id, army)
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
 		if grounded and not state.worlds[site.pos.world].drifts.is_empty():
@@ -708,7 +710,8 @@ static func _hunt(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 	for other_id: int in state.army_ids_sorted():
 		var other: ArmyState = state.armies[other_id]
 		if other.owner < 0 or other.owner == player_id or far.cost_to(Pathfinder.node(other.pos)) < 0 \
-				or state.site_at(other.pos) != null or not _willing(core, player_id, other.owner):
+				or state.site_at(other.pos) != null or not _willing(core, player_id, other.owner) \
+				or Stealth.hidden_from(core.content, state, player_id, other):
 			continue
 		var other_power: float = army_power(core.content, other)
 		if other_power * SAFETY > power:
@@ -753,6 +756,7 @@ static func _threatened_home(core: GameCore, player_id: int, power: float) -> bo
 		var other: ArmyState = core.state.armies[army_id]
 		if other.owner >= 0 and Relations.can_attack(core.content, core.state, other.owner, player_id) \
 				and _near_own_citadel(core, player_id, other.pos) \
+				and not Stealth.hidden_from(core.content, core.state, player_id, other) \
 				and army_power(core.content, other) * SAFETY > power:
 			return true
 	return false
@@ -770,15 +774,17 @@ static func _near_own_citadel(core: GameCore, player_id: int, pos: WorldPos) -> 
 
 
 ## Whether [param army] keeps off worlds of drifting clouds: it is not on one, and [constant MAX_ALOFT] of the
-## player's armies already are.
-static func stays_grounded(state: GameState, player_id: int, army: ArmyState) -> bool:
+## player's armies already are ([constant MAX_ALOFT_TAMED] when its own world is tamed).
+static func stays_grounded(content: ContentDB, state: GameState, player_id: int, army: ArmyState) -> bool:
 	if not state.worlds[army.pos.world].drifts.is_empty():
 		return false
 	var aloft: int = 0
 	for other: ArmyState in state.armies_of(player_id):
 		if not state.worlds[other.pos.world].drifts.is_empty():
 			aloft += 1
-	return aloft >= MAX_ALOFT
+	if aloft < MAX_ALOFT:
+		return false
+	return aloft >= MAX_ALOFT_TAMED or ConquestRules.wild_left(content, state, army.pos.world) > 0
 
 
 ## How many armies the bot wants with the sites it holds now.

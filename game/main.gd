@@ -15,6 +15,7 @@ extends Node
 ##   --map-zoom=2         zoom the map (0.2 to 2), for screenshots of map art
 ##   --map-focus=X,Y      centre the map on tile X,Y (from the top left, counted from 0)
 ##   --faction=ID         play faction ID (from data/factions.json)
+##   --frost              the northern fjords freeze over (a debug cheat), for screenshots
 ##   --night              night has fallen (as a ritual will bring it), for screenshots of the night light
 ##   --debug-panel=Tab    open the debug panel (F12) at start on that tab (Cheats, Map, Time, Battle,
 ##                        Display), for screenshots
@@ -144,6 +145,8 @@ func _ready() -> void:
 		_demo_battle()
 	if options.has("arena"):
 		_arena(options)
+	if options.has("frost"):
+		Game.submit(DebugCommand.create(Game.core.state.current().id, "frost"))
 	if options.has("night"):
 		_light.set_night(true, true)
 	if options.has("relations"):
@@ -281,7 +284,7 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = [], keep_
 				attackers.append(enemy)
 	# Its own random numbers, from the tile, so the same tile always looks the same and the game is untouched.
 	var rng: GameRng = GameRng.from_seed(hash([at.world, at.cell.x, at.cell.y]))
-	var muster: Dictionary = Battle.muster(Game.content, rng, attackers, defenders, Battle.Setting.at(Game.content, state, at)).to_dict()
+	var muster: Dictionary = Battle.muster(Game.content, rng, attackers, defenders, Battle.Setting.at(Game.content, state, at, attackers)).to_dict()
 	var dim: Array[int] = []
 	var loose: Array[int] = []
 	for army: ArmyState in armies:

@@ -18,7 +18,7 @@ static func graph_of(content: ContentDB, state: GameState) -> Pathfinder.Graph:
 
 
 ## Tiles holding armies [param owner] may attack, or a garrisoned site it may attack, on every world: friends' and
-## allies' armies and sites do not stand in its way ([Relations]). With [param near] ([method around]) only the
+## allies' armies and sites do not stand in its way ([Relations]), nor do armies it cannot see ([Stealth]). With [param near] ([method around]) only the
 ## tiles in it are looked at: a short search needs no more, and big maps hold thousands of armies.
 static func blocked_for(content: ContentDB, state: GameState, owner: int, near: Array[Area] = []) -> Dictionary[Vector3i, bool]:
 	var blocked: Dictionary[Vector3i, bool] = {}
@@ -33,7 +33,7 @@ static func blocked_for(content: ContentDB, state: GameState, owner: int, near: 
 	for other: ArmyState in armies:
 		if not may_attack.has(other.owner):
 			may_attack[other.owner] = Relations.can_attack(content, state, owner, other.owner)
-		if may_attack[other.owner]:
+		if may_attack[other.owner] and not Stealth.hidden_from(content, state, owner, other):
 			blocked[Pathfinder.node(other.pos)] = true
 	return blocked
 

@@ -128,6 +128,8 @@ func _cheats_tab() -> Control:
 			Game.submit(command)))
 	row.add_child(_button("Recruit again", func() -> void: Game.submit(_cheat("refill_slots")),
 		"Every site you hold can recruit its full number again this month"))
+	row.add_child(_button("Frost / thaw", func() -> void: Game.submit(_cheat("frost")),
+		"The fjords in the north freeze over now, or thaw when they are frozen"))
 	tab.add_child(ModalPanel.header("Relations"))
 	var relation_row: HBoxContainer = HBoxContainer.new()
 	tab.add_child(relation_row)

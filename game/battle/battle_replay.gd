@@ -728,6 +728,9 @@ func _begin(keep_view: bool) -> void:
 	_title.text = Lang.t("Battle: %s (attacking) vs %s   |   %s") % [_side_name(owners, Battle.ATTACKER),
 		_side_name(owners, Battle.DEFENDER), _place_name(DictRead.get_dict(_battle, "field"))]
 	_status.text = ""
+	var ambusher: int = DictRead.get_int(DictRead.get_dict(_battle, "field"), "ambusher", -1)
+	if ambusher >= 0:
+		_status.text = Lang.t("Ambush! %s strikes first.") % _side_name(owners, ambusher)
 	_skip_button.visible = true
 	_close_button.text = Lang.t("Close (Esc)")
 	visible = true

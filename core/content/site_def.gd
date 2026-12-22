@@ -35,6 +35,13 @@ var grow_every: int = 0
 var grow_unit: String = ""
 var max_units: int = 0
 var bounty: Dictionary[String, int] = {}
+## It erupts ([Perils]): each month with [member erupt_chance] percent it begins to rumble, and a month later burns
+## armies up to [member erupt_range] tiles away for [member erupt_percent] of their hit points. 0: never.
+var erupt_chance: int = 0
+var erupt_percent: int = 0
+var erupt_range: int = 1
+## It runs dry: every [member dry_every] months of being held it pays 1 less of each resource; 0: never.
+var dry_every: int = 0
 ## Site this lair turns into once cleared; "" removes it.
 var cleared_into: String = ""
 ## Drawn as a landmark instead of a plaque: this decoration picture (assets/decor/<landmark>.png, such as a
@@ -87,9 +94,31 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 		def.cleared_into = DictRead.get_string(lair, "cleared_into")
 		if def.grow_every < 1:
 			errors.append("site '%s': grow_every must be at least 1" % def.id)
+	var erupts: Dictionary = DictRead.get_dict(data, "erupts")
+	def.erupt_chance = clampi(DictRead.get_int(erupts, "chance"), 0, 100)
+	def.erupt_percent = clampi(DictRead.get_int(erupts, "percent"), 0, 100)
+	def.erupt_range = clampi(DictRead.get_int(erupts, "range", 1), 0, 5)
+	def.dry_every = maxi(DictRead.get_int(data, "dry_every"), 0)
 	if def.id.is_empty():
 		errors.append("site entry without an id")
 	return def
+
+
+## What it pays after [param worked] months of being held: less and less when it runs dry.
+func income_after(worked: int) -> Dictionary[String, int]:
+	if dry_every <= 0:
+		return income.duplicate()
+	var left: Dictionary[String, int] = {}
+	var spent: int = floori(worked / float(dry_every))
+	for resource_id: String in income:
+		if income[resource_id] > spent:
+			left[resource_id] = income[resource_id] - spent
+	return left
+
+
+## Whether it runs dry and has nothing left after [param worked] months.
+func dry_after(worked: int) -> bool:
+	return dry_every > 0 and income_after(worked).is_empty()
 
 
 static func _int_dict(source: Dictionary) -> Dictionary[String, int]:

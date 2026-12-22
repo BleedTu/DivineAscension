@@ -91,7 +91,7 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 			if turned != null:
 				events.append(turned)
 	var report: Battle.Report = Battle.fight(content, battle_rng(state, target, attackers[0].id), attackers, fighting,
-		Battle.Setting.at(content, state, target))
+		Battle.Setting.at(content, state, target, attackers))
 	var data: Dictionary = report.to_dict()
 	data["pos"] = target.to_dict()
 	data["attacker"] = attackers[0].id

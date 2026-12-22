@@ -47,7 +47,12 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		var single: MoveCommand = _single(army_id)
 		# The earlier armies' moves can change the way (a site taken, a gate crossed); skip any that no longer fit.
 		if state.get_army(army_id) != null and single.validate(content, state).ok:
-			events.append_array(single.apply(content, state))
+			var happened: Array[GameEvent] = single.apply(content, state)
+			events.append_array(happened)
+			# Walking into a hidden enemy stops them all: what to do about it is the player's choice.
+			for event: GameEvent in happened:
+				if event.type == GameEvent.ARMY_HALTED:
+					return events
 	return events
 
 
