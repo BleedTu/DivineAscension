@@ -11,6 +11,8 @@ extends RefCounted
 ## makes, every player gets their control of its tile in percent, whoever holds it; the rest is lost ([Economy]). Their
 ## control of a region ([method control_of]) only sums this up; no rule uses it.
 ##
+## Nobody has strength on the open ocean ([member RegionMap.Region.ocean]) until it gets rules of its own.
+##
 ## A trial: only while [member GameState.regions] is on. Off, or on a world without regions, everything reaches the
 ## owner as if there were none.
 
@@ -140,6 +142,7 @@ static func _goals(content: ContentDB, state: GameState, map: RegionMap, world: 
 	var goals: PackedByteArray = PackedByteArray()
 	goals.resize(map.tiles.size())
 	var size: Vector2i = Vector2i(state.worlds[world].width, state.worlds[world].height)
+	var ocean: PackedByteArray = map.ocean_tiles()
 	if map.forts.has(player):
 		for site: SiteState in map.forts[player]:
 			var seat: bool = site.id == state.players[player].home_site
@@ -148,18 +151,19 @@ static func _goals(content: ContentDB, state: GameState, map: RegionMap, world: 
 			for spot: Vector3i in _disc(rules.seat_reach if seat else rules.fort_reach):
 				var x: int = at.x + spot.x
 				var y: int = at.y + spot.y
-				if x >= 0 and y >= 0 and x < size.x and y < size.y:
+				if x >= 0 and y >= 0 and x < size.x and y < size.y and ocean[y * size.x + x] == 0:
 					var here: int = roundi(strength * spot.z / 1000.0)
 					if here > goals[y * size.x + x]:
 						goals[y * size.x + x] = here
 	for region: int in map.list.size():
-		if map.centre_owner[region] == player:
+		if map.centre_owner[region] == player and not map.list[region].ocean:
 			for tile: int in map.tiles_of(region):
 				goals[tile] = mini(goals[tile] + rules.centre, 100)
 	if map.held.has(player):
 		for site: SiteState in map.held[player]:
 			var tile: int = map.tile_of(site.pos.cell)
-			goals[tile] = mini(goals[tile] + rules.held, 100)
+			if ocean[tile] == 0:
+				goals[tile] = mini(goals[tile] + rules.held, 100)
 	var troops: Dictionary[int, int] = {}
 	for army: ArmyState in state.armies_of(player):
 		if army.pos.world != world or not _counts(content, state, map, army):
@@ -168,7 +172,7 @@ static func _goals(content: ContentDB, state: GameState, map: RegionMap, world: 
 		for spot: Vector3i in _disc(rules.troop_reach):
 			var x: int = army.pos.cell.x + spot.x
 			var y: int = army.pos.cell.y + spot.y
-			if x >= 0 and y >= 0 and x < size.x and y < size.y:
+			if x >= 0 and y >= 0 and x < size.x and y < size.y and ocean[y * size.x + x] == 0:
 				var tile: int = y * size.x + x
 				troops[tile] = (troops[tile] if troops.has(tile) else 0) + roundi(strength * spot.z / 1000.0)
 	for tile: int in troops:
@@ -185,6 +189,8 @@ static func parts_at(content: ContentDB, state: GameState, player: int, world: i
 	_index(content, state, map, world)
 	var parts: Parts = Parts.new()
 	var region: int = map.region_at(cell)
+	if map.list[region].ocean:
+		return parts
 	if map.centre_owner[region] == player or (with_site != null and with_site.pos.cell == map.list[region].centre):
 		parts.centre = rules.centre
 	if map.forts.has(player):

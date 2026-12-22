@@ -57,7 +57,7 @@ func _row(army: ArmyState, lit: bool) -> PanelContainer:
 	var label: Label = Label.new()
 	var leader: UnitState = army.commander()
 	var def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
-	var named: String = Lang.t("Leaderless") if army.leaderless() else (def.name if def != null else Lang.t("Army")).trim_suffix(" (placeholder)")
+	var named: String = _unled(army) if army.leaderless() else (def.name if def != null else Lang.t("Army")).trim_suffix(" (placeholder)")
 	label.text = named
 	if Leadership.limited(army):
 		# Troops (by the command points they take) of what the commanders can lead.
@@ -107,6 +107,12 @@ class ArmyCard:
 		if art != null:
 			PlaceholderArt.draw_in_card(self, art, card)
 		draw_rect(card, color.lightened(0.3), false, 1.5)
+
+
+## What troops without a commander are called: on a site of theirs they guard it.
+static func _unled(army: ArmyState) -> String:
+	var site: SiteState = Game.core.state.site_at(army.pos)
+	return Lang.t("Guard") if site != null and site.owner == army.owner else Lang.t("Leaderless")
 
 
 ## Movement left as diamonds (lit for points left, dim for those spent), and crossed swords when the army waits

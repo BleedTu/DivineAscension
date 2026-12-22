@@ -103,8 +103,12 @@ func test_mercenaries_are_hired_once_at_a_citadel_into_the_army_there() -> void:
 	var player: PlayerState = core.state.players[0]
 	player.offers = PackedStringArray(["silver_knight_2"])
 	player.resources["gold"] = 500
-	var hire: HireMercenaryCommand = HireMercenaryCommand.create(0, "silver_knight_2", citadel.id)
-	assert_false(core.submit(hire).ok, "nobody there to lead them")
+	assert_true(core.submit(HireMercenaryCommand.create(0, "silver_knight_2", citadel.id)).ok)
+	var guards: ArmyState = core.state.armies_at(citadel.pos)[0]
+	assert_true(guards.leaderless(), "nobody there to lead them: they stand guard")
+	assert_eq(_count(guards, "silver_knight"), 2)
+	player.offers = PackedStringArray(["silver_knight_2"])
+	player.resources["gold"] = 500
 	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 1), {"dawn_herald": 1})
 	var slots: int = citadel.slots_left(3, core.state.turn)
 	assert_true(core.submit(HireMercenaryCommand.create(0, "silver_knight_2", citadel.id)).ok)

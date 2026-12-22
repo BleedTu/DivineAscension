@@ -22,6 +22,9 @@ const LAIR_GREW: String = "lair_grew"
 const ARMY_DESTROYED: String = "army_destroyed"
 ## An army's commander fell in battle and its survivors stay on the tile, leaderless: army, owner, pos, count.
 const ARMY_LEADERLESS: String = "army_leaderless"
+## An army's commander fell in battle and others lead its survivors now: army, owner, pos, leader (the unit id of the
+## commander in the army who took over, or ""), joined (how many joined other armies instead).
+const ARMY_REGROUPED: String = "army_regrouped"
 ## An army stood on burning ground (lava) at the end of the month: army, owner, pos, terrain, lost (units
 ## that burned to death), hurt (units hurt).
 const ARMY_BURNED: String = "army_burned"

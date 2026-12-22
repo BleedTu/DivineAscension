@@ -6,8 +6,9 @@ extends RefCounted
 ##    land, each far enough from the others. Where sites stand close together the centres do too, where there are
 ##    few they are far apart: small rich regions around the Capitolum, wide empty ones in the wilds.
 ## 2. All regions grow from their centres at once, over cheap ground first, so they meet at mountains and shores.
-##    Every tile ends up in one, the sea too; a lake goes whole to the region that reaches it first.
-## 3. Regions left with little land join the neighbour they share the longest border with.
+##    A lake goes whole to the region that reaches it first, and the shallows go to the land near them.
+## 3. The open ocean is divided the same way for itself: no region has both land and ocean ([method _zones]).
+## 4. Regions left with little land (or little ocean) join the neighbour they share the longest border with.
 ##
 ## Uses random numbers of its own, made from the game's seed, so a game is the same with regions as without.
 
@@ -22,6 +23,9 @@ const CLOSEST: float = 0.65
 const FARTHEST: float = 1.45
 ## Sites are counted in blocks of this many tiles, each with the blocks around it.
 const BLOCK: int = 7
+## The zones regions never cross ([method _zones]).
+const LAND: int = 0
+const OCEAN: int = 1
 ## Regions with less than this share of the size in land join a neighbour; empty land that small is no centre.
 const SMALLEST: float = 0.3
 ## The weight of a player's home among the candidates for centres.
@@ -41,11 +45,23 @@ static func make(content: ContentDB, state: GameState, world: int) -> RegionMap:
 	var centres: Array[Vector2i] = _centres(content, state, world, division, land, rng)
 	if centres.is_empty():
 		return null
+	var lakes: Array[PackedInt32Array] = _lakes(map, land, division.lake)
+	var zones: PackedByteArray = _zones(content, state, world, division, land, lakes, centres)
+	var of_land: int = centres.size()
+	centres.append_array(_ocean_centres(map, division, zones, rng))
 	var made: RegionMap = RegionMap.new()
 	made.width = map.width
-	made.tiles = _grow(content, map, division, land, centres, rng.next_seed())
-	_join_small(made, land, centres, maxi(roundi(division.size * SMALLEST), 1), _home_cells(state, world))
-	_describe(content, made, state, world, land, centres, rng)
+	made.tiles = _grow(content, map, division, lakes, zones, centres, rng.next_seed())
+	# What counts of each region: its land, or for the ocean's its water.
+	var counted: PackedByteArray = land.duplicate()
+	for tile: int in zones.size():
+		if zones[tile] == OCEAN:
+			counted[tile] = 1 - land[tile]
+	var smallest: PackedInt32Array = PackedInt32Array()
+	for index: int in centres.size():
+		smallest.append(maxi(roundi((division.size if index < of_land else division.ocean) * SMALLEST), 1))
+	_join_small(made, counted, zones, centres, smallest, _home_cells(state, world))
+	_describe(content, made, state, world, counted, zones, centres, rng)
 	return made
 
 
@@ -118,6 +134,103 @@ static func _home_cells(state: GameState, world: int) -> Dictionary[Vector2i, bo
 		if home != null and home.pos.world == world and not player.npc:
 			homes[home.pos.cell] = true
 	return homes
+
+
+## Which part of the world each tile is in: [constant OCEAN] for deep water, but small patches of it and lakes;
+## [constant LAND] for land and the shallows. Land the ocean cuts off from every centre gets one of its own (added to
+## [param centres]) or, too small for that, counts as ocean, as do shallows without land.
+static func _zones(content: ContentDB, state: GameState, world: int, division: RegionsDef.Division, land: PackedByteArray,
+		lakes: Array[PackedInt32Array], centres: Array[Vector2i]) -> PackedByteArray:
+	var map: WorldMap = state.worlds[world]
+	var is_deep: PackedByteArray = PackedByteArray()
+	for terrain_id: String in map.palette:
+		is_deep.append(1 if division.deep.has(terrain_id) else 0)
+	var zones: PackedByteArray = PackedByteArray()
+	zones.resize(land.size())
+	for tile: int in land.size():
+		zones[tile] = OCEAN if is_deep[map.tiles[tile]] == 1 else LAND
+	for lake: PackedInt32Array in lakes:
+		for tile: int in lake:
+			zones[tile] = LAND
+	for patch: PackedInt32Array in _pieces(zones, OCEAN, map.width):
+		if patch.size() < division.pocket:
+			for tile: int in patch:
+				zones[tile] = LAND
+	var has_centre: Dictionary[int, bool] = {}
+	for centre: Vector2i in centres:
+		has_centre[centre.y * map.width + centre.x] = true
+	var sites: Dictionary[int, int] = {}
+	for site: SiteState in state.sites_on(world):
+		sites[site.pos.cell.y * map.width + site.pos.cell.x] = content.regions.weight_of(content.get_site(site.def_id))
+	for piece: PackedInt32Array in _pieces(zones, LAND, map.width):
+		var ground: PackedInt32Array = PackedInt32Array()
+		var reached: bool = false
+		var sum: Vector2 = Vector2.ZERO
+		for tile: int in piece:
+			reached = reached or has_centre.has(tile)
+			if land[tile] == 1:
+				ground.append(tile)
+				sum += Vector2(tile % map.width, floorf(float(tile) / map.width))
+		if reached:
+			continue
+		if ground.size() < division.isle:
+			for tile: int in piece:
+				zones[tile] = OCEAN
+			continue
+		# The weightiest site, else the tile nearest the isle's middle.
+		var best: int = ground[0]
+		var best_score: float = -INF
+		for tile: int in ground:
+			var cell: Vector2 = Vector2(tile % map.width, floorf(float(tile) / map.width))
+			var score: float = (sites[tile] if sites.has(tile) else 0) * 10000.0 - cell.distance_to(sum / ground.size())
+			if score > best_score:
+				best_score = score
+				best = tile
+		centres.append(Vector2i(best % map.width, floori(float(best) / map.width)))
+	return zones
+
+
+## The connected pieces of the tiles in zone [param zone], each as its tiles.
+static func _pieces(zones: PackedByteArray, zone: int, width: int) -> Array[PackedInt32Array]:
+	var pieces: Array[PackedInt32Array] = []
+	var seen: PackedByteArray = PackedByteArray()
+	seen.resize(zones.size())
+	for start: int in zones.size():
+		if seen[start] == 1 or zones[start] != zone:
+			continue
+		var piece: PackedInt32Array = PackedInt32Array([start])
+		seen[start] = 1
+		var at: int = 0
+		while at < piece.size():
+			for next: int in _beside(piece[at], width, zones.size()):
+				if seen[next] == 0 and zones[next] == zone:
+					seen[next] = 1
+					piece.append(next)
+			at += 1
+		pieces.append(piece)
+	return pieces
+
+
+## Random spots of the ocean, far enough apart, at least one in each piece of it.
+static func _ocean_centres(map: WorldMap, division: RegionsDef.Division, zones: PackedByteArray, rng: GameRng) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	var apart: float = SPACING * sqrt(division.ocean)
+	for piece: PackedInt32Array in _pieces(zones, OCEAN, map.width):
+		var spots: Array[int] = []
+		spots.assign(piece)
+		rng.shuffle(spots)
+		var here: Array[Vector2i] = []
+		for tile: int in spots:
+			var cell: Vector2i = Vector2i(tile % map.width, floori(float(tile) / map.width))
+			var free: bool = true
+			for other: Vector2i in here:
+				if Vector2(other).distance_to(cell) < apart:
+					free = false
+					break
+			if free:
+				here.append(cell)
+		found.append_array(here)
+	return found
 
 
 ## How far apart centres stand in each block of the map, as a share of the usual distance: near where the land has
@@ -217,9 +330,9 @@ static func _beside(tile: int, width: int, count: int) -> PackedInt32Array:
 	return found
 
 
-## The centre (its index) whose region reaches each tile first.
-static func _grow(content: ContentDB, map: WorldMap, division: RegionsDef.Division, land: PackedByteArray,
-		centres: Array[Vector2i], noise_seed: int) -> PackedInt32Array:
+## The centre (its index) whose region reaches each tile first, without crossing into another of [param zones].
+static func _grow(content: ContentDB, map: WorldMap, division: RegionsDef.Division, lakes: Array[PackedInt32Array],
+		zones: PackedByteArray, centres: Array[Vector2i], noise_seed: int) -> PackedInt32Array:
 	var count: int = map.tiles.size()
 	var by_terrain: PackedInt32Array = PackedInt32Array()
 	for terrain_id: String in map.palette:
@@ -235,7 +348,6 @@ static func _grow(content: ContentDB, map: WorldMap, division: RegionsDef.Divisi
 		var wobble: float = noise.get_noise_2d(tile % map.width, floorf(float(tile) / map.width)) * 0.5 + 0.5
 		costs[tile] = by_terrain[map.tiles[tile]] + clampi(floori(wobble * WOBBLE), 0, WOBBLE)
 	# The lake each tile is part of (-1: none), and the region each lake belongs to once one has reached it.
-	var lakes: Array[PackedInt32Array] = _lakes(map, land, division.lake)
 	var lake_at: PackedInt32Array = PackedInt32Array()
 	lake_at.resize(count)
 	lake_at.fill(-1)
@@ -279,6 +391,8 @@ static func _grow(content: ContentDB, map: WorldMap, division: RegionsDef.Divisi
 						regions[wet] = -1
 						reached[wet] = FAR
 			for next: int in _beside(tile, map.width, count):
+				if zones[next] != zones[tile]:
+					continue
 				if lake_at[next] >= 0 and lake_of[lake_at[next]] >= 0 and lake_of[lake_at[next]] != region:
 					continue
 				var there: int = distance + costs[next]
@@ -291,9 +405,10 @@ static func _grow(content: ContentDB, map: WorldMap, division: RegionsDef.Divisi
 	return regions
 
 
-## Joins regions with less than [param smallest] land tiles to the neighbour with the longest shared border, and
-## numbers those left again; [param centres] keeps only theirs. The regions of [param homes] always stay.
-static func _join_small(made: RegionMap, land: PackedByteArray, centres: Array[Vector2i], smallest: int,
+## Joins regions with less than [param smallest] (by region) of the tiles that count ([param land]) to the neighbour
+## in their zone with the longest shared border, and numbers those left again; [param centres] keeps only theirs.
+## The regions of [param homes], and isles without such a neighbour, always stay.
+static func _join_small(made: RegionMap, land: PackedByteArray, zones: PackedByteArray, centres: Array[Vector2i], smallest: PackedInt32Array,
 		homes: Dictionary[Vector2i, bool]) -> void:
 	var tiles: PackedInt32Array = made.tiles
 	var sizes: PackedInt32Array = PackedInt32Array()
@@ -305,10 +420,10 @@ static func _join_small(made: RegionMap, land: PackedByteArray, centres: Array[V
 		var borders: Dictionary[int, Dictionary] = {}
 		for tile: int in tiles.size():
 			for next: int in [tile + 1 if tile % made.width < made.width - 1 else -1, tile + made.width]:
-				if next < 0 or next >= tiles.size() or tiles[next] == tiles[tile]:
+				if next < 0 or next >= tiles.size() or tiles[next] == tiles[tile] or zones[next] != zones[tile]:
 					continue
 				for pair: Vector2i in [Vector2i(tiles[tile], tiles[next]), Vector2i(tiles[next], tiles[tile])]:
-					if sizes[pair.x] >= smallest or homes.has(centres[pair.x]):
+					if sizes[pair.x] >= smallest[pair.x] or homes.has(centres[pair.x]):
 						continue
 					if not borders.has(pair.x):
 						borders[pair.x] = {}
@@ -344,8 +459,9 @@ static func _join_small(made: RegionMap, land: PackedByteArray, centres: Array[V
 	centres.assign(kept)
 
 
-## Gives every region its centre, middle, main terrain and a name no other has (while names last).
-static func _describe(content: ContentDB, made: RegionMap, state: GameState, world: int, land: PackedByteArray, centres: Array[Vector2i],
+## Gives every region its centre, middle, main terrain and a name no other has (while names last). [param land]: the
+## tiles that count, of the ocean's regions their water.
+static func _describe(content: ContentDB, made: RegionMap, state: GameState, world: int, land: PackedByteArray, zones: PackedByteArray, centres: Array[Vector2i],
 		rng: GameRng) -> void:
 	var map: WorldMap = state.worlds[world]
 	var sums: PackedVector2Array = PackedVector2Array()
@@ -355,6 +471,7 @@ static func _describe(content: ContentDB, made: RegionMap, state: GameState, wor
 		var region: RegionMap.Region = RegionMap.Region.new()
 		region.centre = centre
 		region.middle = centre
+		region.ocean = zones[centre.y * map.width + centre.x] == OCEAN
 		made.list.append(region)
 		ground.append({})
 	for tile: int in made.tiles.size():

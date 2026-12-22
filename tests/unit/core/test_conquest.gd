@@ -87,9 +87,10 @@ func test_a_beaten_attacker_stays_where_it_attacked_from() -> void:
 	assert_true(survivor == null or survivor.pos.cell != Vector2i(2, 0), "a beaten attacker never takes the tile")
 
 
-func test_an_army_whose_commander_falls_stays_leaderless() -> void:
+func test_an_army_whose_commander_falls_holds_the_tile_it_won() -> void:
 	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), {"dawn_herald": 1, "dawn_spearman": 10})
 	TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(1, 0), {"militia": 1})
+	var village: SiteState = TestFixtures.add_site(core, "village", Vector2i(1, 0))
 	var target: WorldPos = WorldPos.at(0, Vector2i(1, 0))
 	assert_true(core.submit(MoveCommand.create(0, army.id, target)).ok)
 	# The commander is struck down before the battle: the troops win without it.
@@ -102,7 +103,8 @@ func test_an_army_whose_commander_falls_stays_leaderless() -> void:
 	var band: ArmyState = core.state.get_army(army.id)
 	assert_not_null(band, "the survivors stay")
 	assert_true(band.leaderless())
-	assert_true(band.pos.equals(WorldPos.at(0, Vector2i(0, 0))), "where they stood, not on the tile they won")
+	assert_true(band.pos.equals(target), "where the battle was")
+	assert_eq(village.owner, 0, "and take the site")
 
 
 func test_clearing_a_lair_pays_its_bounty_and_tames_the_world() -> void:
@@ -142,11 +144,22 @@ func test_recruit_troops_into_the_army_on_the_citadel() -> void:
 	assert_eq(core.state.players[0].resources["gold"], gold - core.content.get_unit("dawn_archer").cost["gold"])
 
 
-func test_troops_need_a_commander_on_the_site() -> void:
+func test_troops_without_a_commander_stand_guard() -> void:
 	var citadel: SiteState = TestFixtures.add_site(core, "citadel", Vector2i(0, 0), 0)
 	var result: CommandResult = core.submit(RecruitCommand.create(0, citadel.id, "dawn_archer"))
-	assert_false(result.ok)
-	assert_string_contains(result.reason, "commander")
+	assert_true(result.ok, result.reason)
+	assert_true(core.submit(RecruitCommand.create(0, citadel.id, "dawn_archer")).ok)
+	var guards: Array[ArmyState] = core.state.armies_at(citadel.pos)
+	assert_eq(guards.size(), 1, "one guard, however often they come")
+	assert_true(guards[0].leaderless())
+	assert_eq(guards[0].units.size(), 2 * core.content.get_unit("dawn_archer").recruit_count)
+	assert_true(core.state.armies_of(0).is_empty(), "no army, though")
+	var herald: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), {"dawn_herald": 1})
+	var ids: Array[int] = []
+	for unit: UnitState in guards[0].units:
+		ids.append(unit.id)
+	assert_true(core.submit(TransferUnitsCommand.create(0, guards[0].id, herald.id, ids)).ok)
+	assert_eq(herald.ap, herald.max_ap(core.content), "taking them in costs no movement")
 
 
 func test_recruiting_a_commander_starts_a_new_army_that_waits_a_month() -> void:
