@@ -98,9 +98,42 @@ static func _make_terrain(def: WorldDef, rng: GameRng, size: Vector2i, base_widt
 				height_value *= 1.0 - pow(edge, 6.0)
 			var terrain_id: String = _band_terrain(def.elevation_bands, height_value)
 			if terrain_id == WorldDef.LOWLAND:
-				terrain_id = _band_terrain(def.lowland_bands, (moisture.get_noise_2d(x, y) + 1.0) * 0.5)
+				var wet: float = (moisture.get_noise_2d(x, y) + 1.0) * 0.5
+				if def.climate != null:
+					wet -= def.climate.drying * maxf(y / (size.y - 1.0) - 0.5, 0.0)
+				terrain_id = _band_terrain(def.lowland_bands, wet)
 			map.set_terrain(Vector2i(x, y), terrain_id)
+	if def.climate != null:
+		_apply_climate(map, def, rng, stretch)
 	return map
+
+
+## Turns parts of [param map] into its climate's biomes ([ClimateDef]). Every tile has a heat: 0 at the northern
+## edge, 1 at the southern, pushed up or down by noise as strong as the climate allows there. A biome takes its
+## share of the land in its heat band, in a few big patches, and changes each terrain into its own kind.
+static func _apply_climate(map: WorldMap, def: WorldDef, rng: GameRng, stretch: float) -> void:
+	var climate: ClimateDef = def.climate
+	var frequency: float = def.noise_frequency / maxf(stretch, 1.0)
+	var weather: FastNoiseLite = _noise(rng, frequency)
+	var taken: Dictionary[Vector2i, bool] = {}
+	for biome: ClimateDef.Biome in climate.biomes:
+		var patches: FastNoiseLite = _noise(rng, frequency)
+		var fitting: Array[Vector2i] = []
+		var rank: Dictionary[Vector2i, float] = {}
+		for y: int in map.height:
+			for x: int in map.width:
+				var cell: Vector2i = Vector2i(x, y)
+				if taken.has(cell) or not biome.turns.has(map.terrain_at(cell)):
+					continue
+				var heat: float = climate.heat_at(y / maxf(map.height - 1.0, 1.0), weather.get_noise_2d(x, y))
+				if heat >= biome.coldest and heat < biome.hottest:
+					fitting.append(cell)
+					rank[cell] = patches.get_noise_2d(x, y)
+		fitting.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			return rank[a] > rank[b] or (rank[a] == rank[b] and a < b))
+		for cell: Vector2i in fitting.slice(0, ceili(fitting.size() * biome.share)):
+			taken[cell] = true
+			map.set_terrain(cell, biome.turns[map.terrain_at(cell)])
 
 
 static func _noise(rng: GameRng, frequency: float) -> FastNoiseLite:
@@ -216,6 +249,10 @@ static func _place_sites(map: WorldMap, result: Result, def: WorldDef, regions: 
 						and (anchors.is_empty() or not _far_from(cell, anchors, rule.within)):
 					pool.append(cell)
 		pool.sort()
+		if not rule.clear_of.is_empty():
+			var roomy: Array[Vector2i] = pool.filter(func(at: Vector2i) -> bool:
+				return _clear(result.taken, at, def.site_spacing + reach))
+			pool = _clearest(map, roomy, rule)
 		for _n: int in WorldDef.scaled(rule.count, rule.scale, result.ratio):
 			var cell: Vector2i = _draw(pool, func(at: Vector2i) -> bool: return _clear(result.taken, at, def.site_spacing + reach), rng)
 			if cell == NONE:
@@ -255,6 +292,27 @@ static func _clear(taken: Dictionary[Vector2i, bool], cell: Vector2i, spacing: i
 	for dy: int in range(-spacing, spacing + 1):
 		for dx: int in range(-spacing, spacing + 1):
 			if taken.has(cell + Vector2i(dx, dy)):
+				return false
+	return true
+
+
+## The tiles of [param pool] that keep [param rule]'s distance from the terrain it stays clear of; where none
+## does, those that keep the greatest distance any tile can.
+static func _clearest(map: WorldMap, pool: Array[Vector2i], rule: WorldDef.SiteRule) -> Array[Vector2i]:
+	for distance: int in range(rule.clear, 0, -1):
+		var clear_pool: Array[Vector2i] = pool.filter(func(at: Vector2i) -> bool:
+			return _terrain_clear(map, at, rule.clear_of, distance))
+		if not clear_pool.is_empty():
+			return clear_pool
+	return pool
+
+
+## Whether none of the terrains [param avoided] lies within [param distance] tiles of [param cell].
+static func _terrain_clear(map: WorldMap, cell: Vector2i, avoided: PackedStringArray, distance: int) -> bool:
+	for dy: int in range(-distance, distance + 1):
+		for dx: int in range(-distance, distance + 1):
+			var near: Vector2i = cell + Vector2i(dx, dy)
+			if map.in_bounds(near) and avoided.has(map.terrain_at(near)):
 				return false
 	return true
 

@@ -25,6 +25,11 @@ const SEARCH_MONTHS: int = 10
 const BASE_ARMIES: int = 2
 const SITES_PER_ARMY: int = 5
 const MAX_ARMIES: int = 6
+## With this many armies full commanders at home are no reason to raise yet another one.
+const MOST_ARMIES: int = MAX_ARMIES * 2
+## At most this many go up among the drifting clouds: they may not find a way down for years, and what is left on the
+## ground needs armies too.
+const MAX_ALOFT: int = 3
 
 
 ## Ritual casts per army per turn, at most.
@@ -333,9 +338,11 @@ static func _recruit(core: GameCore, player_id: int) -> Array[GameEvent]:
 	return events
 
 
-## Whether the player's commanders on [param site] have no room left for the troops it would recruit next.
+## Whether the player's commanders on [param site] have no room left for the troops it would recruit next, and
+## another may be raised for them ([constant MOST_ARMIES]).
 static func _full_here(core: GameCore, faction: FactionDef, player: PlayerState, site: SiteState) -> bool:
-	if RecruitCommand.army_here(core.state, site, player.id) == null:
+	if RecruitCommand.army_here(core.state, site, player.id) == null \
+			or core.state.armies_of(player.id).size() >= MOST_ARMIES:
 		return false
 	var troop: UnitDef = core.content.get_unit(_best_troop(core, faction, player))
 	var points: int = Leadership.points_of(troop) * troop.recruit_count if troop != null else 1
@@ -500,8 +507,11 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 	var home: Vector3i = _home(core, player_id, army, far)
 	var best: Vector3i = here
 	var best_score: float = 0.0
+	var grounded: bool = stays_grounded(state, player_id, army)
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
+		if grounded and not state.worlds[site.pos.world].drifts.is_empty():
+			continue
 		if far.cost_to(Pathfinder.node(site.pos)) < 0 or not _willing(core, player_id, site.owner):
 			continue
 		var defenders: Array[ArmyState] = ConquestRules.hostile_armies_at(core.content, state, site.pos, player_id)
@@ -547,7 +557,7 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 			return home
 	if best == here and best_score > 0.0:
 		return here
-	if best == here:
+	if best == here and not grounded:
 		# Stranded where home cannot be reached on foot (on an island in the sky): ride toward a way back too.
 		var stranded: bool = home == here and not _home_site(core, player_id, army.pos)
 		var ride: Vector3i = _ride(core, player_id, far, power, stranded)
@@ -757,6 +767,18 @@ static func _near_own_citadel(core: GameCore, player_id: int, pos: WorldPos) -> 
 		if maxi(gap.x, gap.y) <= THREAT_RANGE:
 			return true
 	return false
+
+
+## Whether [param army] keeps off worlds of drifting clouds: it is not on one, and [constant MAX_ALOFT] of the
+## player's armies already are.
+static func stays_grounded(state: GameState, player_id: int, army: ArmyState) -> bool:
+	if not state.worlds[army.pos.world].drifts.is_empty():
+		return false
+	var aloft: int = 0
+	for other: ArmyState in state.armies_of(player_id):
+		if not state.worlds[other.pos.world].drifts.is_empty():
+			aloft += 1
+	return aloft >= MAX_ALOFT
 
 
 ## How many armies the bot wants with the sites it holds now.

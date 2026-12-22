@@ -1,5 +1,5 @@
 {
-	"_comment": "Worlds (map layers). The game starts on the first world and also makes its subworlds, every world joined to it by gates, every sealed world, and every world joined to those. sealed = no gate leads there at the start; it is reached by a ritual that opens the way (data/rituals.json). hidden_until = a secret (data/secrets.json) the player must learn before the world shows in their world list. Names are placeholders for the creative lead's worlds. description = a few lines shown when the world's icon is right-clicked in the world bar; bar_side = left or right of the first world in the world bar (a subworld stands beside its parent: above on the left, beneath on the right). look = the sky behind the map and the light on it (core/content/world_look.gd explains every field): sky {top, bottom, clouds, cloud_amount, sparks, spark_color}, light {tint, brightness, saturation, contrast, shadows, glow} and optional night (the same fields, while a ritual brings night; the default is always day). Drawing only, placeholders. width and height = the base size: the size in a game without a map size (tests and tools) and the size every count below (sites, gates, islands, clouds, patches) is written for. A game's map size (data/rules.json map) makes a world size times as wide and tall, square, and grows its counts with it: a site rule's or gate's scale says how (area = with the map's area, the default for sites; side = with its width, the default for gates; fixed = never). subworld {of, layer}: a world that belongs to another (the Cloud Realm above the Mortal Realm, the Underworld beneath it). It is made with its parent in every game, is always its size, tile over tile (its own width, height and size are not used), and its gates to the parent are stacked; layer above also shows the parent far below through its open sky. generator: every world has its own. type noise (the default): noise bands pick the terrain; edge_sea pushes the map's border into the lowest elevation band (sea above ground, solid rock below). type regions (Hell): a fixed composition with random shapes. fill = terrain everywhere else; border = terrain, width and ragged (up to that many tiles more) around the map; regions = id, terrain, at (centre as shares of width and height) and size (half-width and half-height as shares), moved up to jitter and with edges as ragged as ragged; a region with passages is a wall (impassable terrain) crossed by count one-tile passages of their terrain; links = winding passages of terrain, width [min, max] tiles, wander 0..1, joining the regions in pairs plus extra random joins; patches = wider spots along the passages (count, size [min, max] radius). Sites on a regions world may name regions (region ids, or passages for the passages and patches outside the regions). rules: what is different on this world, resolved for every world each month. A site rule with ring places a site on all 8 tiles around each one it places (one site id, or a list of 8 taken row by row from the top left), making a 3 x 3 block on land (the Capitolum: the palace with its districts around it). A site rule with near (a site id) and within (tiles) is placed that close to a site of that kind placed before it (the NPC senators' villas around the Capitolum). income_percent scales what its sites pay, by resource. heal_percent replaces the monthly healing (data/rules.json combat). lair_speed is how many months of growth lairs gain each month. gates: pairs of gate sites joining two worlds; count pairs are made, each end at least spacing tiles from the other gates on its world and min_start_distance from any start. guards names an independent group (data/independents.json) waiting at the gate end on that world. type clouds (the Cloud Realm): open, solid and drifting = the terrain of open sky, lasting cloud (islands, where sites and gate ends go) and drifting cloud; islands with island_size [min, max] tiles at least island_spacing apart; drifts drifting clouds of drift_size [min, max] tiles, moved drift_speed tiles with their wind every month (bouncing off the edge, now and then turning), carrying armies on them. A cloud world above its parent shows it far below through open sky, veiled by look.sky.haze (0..1). A stacked gate joins a world and its subworld with both ends on the same tile, the first on one of its terrain (raised there if none fits); on a cloud world an island of lasting cloud rises under the second end, on other worlds the second end stands on its land.",
+	"_comment": "Worlds (map layers). The game starts on the first world and also makes its subworlds, every world joined to it by gates, every sealed world, and every world joined to those. sealed = no gate leads there at the start; it is reached by a ritual that opens the way (data/rituals.json). hidden_until = a secret (data/secrets.json) the player must learn before the world shows in their world list. Names are placeholders for the creative lead's worlds. description = a few lines shown when the world's icon is right-clicked in the world bar; bar_side = left or right of the first world in the world bar (a subworld stands beside its parent: above on the left, beneath on the right). look = the sky behind the map and the light on it (core/content/world_look.gd explains every field): sky {top, bottom, clouds, cloud_amount, sparks, spark_color}, light {tint, brightness, saturation, contrast, shadows, glow} and optional night (the same fields, while a ritual brings night; the default is always day). Drawing only, placeholders. width and height = the base size: the size in a game without a map size (tests and tools) and the size every count below (sites, gates, islands, clouds, patches) is written for. A game's map size (data/rules.json map) makes a world size times as wide and tall, square, and grows its counts with it: a site rule's or gate's scale says how (area = with the map's area, the default for sites; side = with its width, the default for gates; fixed = never). subworld {of, layer}: a world that belongs to another (the Cloud Realm above the Mortal Realm, the Underworld beneath it). It is made with its parent in every game, is always its size, tile over tile (its own width, height and size are not used), and its gates to the parent are stacked; layer above also shows the parent far below through its open sky. generator: every world has its own. type noise (the default): noise bands pick the terrain; edge_sea pushes the map's border into the lowest elevation band (sea above ground, solid rock below). climate (noise worlds, optional; core/content/climate_def.gd): every tile has a heat, 0 at the northern edge to 1 at the southern, moved by chance by up to vary_north there and vary_south here; drying makes the lowland drier toward the south; biomes = id, heat [coldest, hottest], share (0..1) of the land in that heat it takes in a few big patches, and turns (terrain: what it becomes), in the order they take their land. type regions (Hell): a fixed composition with random shapes. fill = terrain everywhere else; border = terrain, width and ragged (up to that many tiles more) around the map; regions = id, terrain, at (centre as shares of width and height) and size (half-width and half-height as shares), moved up to jitter and with edges as ragged as ragged; a region with passages is a wall (impassable terrain) crossed by count one-tile passages of their terrain; links = winding passages of terrain, width [min, max] tiles, wander 0..1, joining the regions in pairs plus extra random joins; patches = wider spots along the passages (count, size [min, max] radius). Sites on a regions world may name regions (region ids, or passages for the passages and patches outside the regions). rules: what is different on this world, resolved for every world each month. A site rule with ring places a site on all 8 tiles around each one it places (one site id, or a list of 8 taken row by row from the top left), making a 3 x 3 block on land (the Capitolum: the palace with its districts around it). A site rule with clear_of (terrains) and clear (tiles, 3 if not given) keeps that far from them, or as far as the map allows. A site rule with near (a site id) and within (tiles) is placed that close to a site of that kind placed before it (the NPC senators' villas around the Capitolum). income_percent scales what its sites pay, by resource. heal_percent replaces the monthly healing (data/rules.json combat). lair_speed is how many months of growth lairs gain each month. gates: pairs of gate sites joining two worlds; count pairs are made, each end at least spacing tiles from the other gates on its world and min_start_distance from any start. guards names an independent group (data/independents.json) waiting at the gate end on that world. type clouds (the Cloud Realm): open, solid and drifting = the terrain of open sky, lasting cloud (islands, where sites and gate ends go) and drifting cloud; islands with island_size [min, max] tiles at least island_spacing apart; drifts drifting clouds of drift_size [min, max] tiles, moved drift_speed tiles with their wind every month (bouncing off the edge, now and then turning), carrying armies on them. A cloud world above its parent shows it far below through open sky, veiled by look.sky.haze (0..1). A stacked gate joins a world and its subworld with both ends on the same tile, the first on one of its terrain (raised there if none fits); on a cloud world an island of lasting cloud rises under the second end, on other worlds the second end stands on its land.",
 	"worlds": [
 		{
 			"id": "mortal_realm",
@@ -7,7 +7,7 @@
 			"description": "The world of mortals, where every faction vies for power. Rich in gold and iron, and the way to every other world. (placeholder)",
 			"look": { "sky": { "top": "#5d8fc4", "bottom": "#a9c9e6", "clouds": "#ffffff", "cloud_amount": 0.45 },
 				"light": { "tint": "#fff6e8", "brightness": 1.0, "saturation": 1.05, "contrast": 1.03, "shadows": 0.18, "glow": 0.15 } },
-			"width": 52,
+			"width": 56,
 			"height": 28,
 			"size": 1.0,
 			"generator": {
@@ -27,29 +27,50 @@
 					{ "max": 0.68, "terrain": "forest" },
 					{ "max": 9.0, "terrain": "swamp" }
 				],
+				"climate": {
+					"vary_north": 0.1, "vary_south": 0.4, "drying": 0.45,
+					"biomes": [
+						{ "id": "frostfjords", "heat": [-9, 0.24], "share": 1.0,
+						  "turns": { "plains": "tundra", "desert": "tundra", "forest": "snow_pine", "swamp": "snow_pine", "hills": "glacier" } },
+						{ "id": "ember_badlands", "heat": [0.72, 9], "share": 0.55,
+						  "turns": { "plains": "badlands", "forest": "badlands", "swamp": "badlands", "desert": "ash_flat", "hills": "canyon_wall", "stone": "canyon_wall", "mountains": "canyon_wall" } },
+						{ "id": "old_weald", "heat": [0.3, 0.6], "share": 0.3,
+						  "turns": { "plains": "weald_clearing", "desert": "weald_clearing", "forest": "weald", "swamp": "weald", "hills": "weald" } }
+					]
+				},
 				"start_terrain": "plains",
 				"start_site": "citadel",
 				"min_land_share": 0.35,
 				"site_spacing": 2,
 				"sites": [
-					{"site": "capitolum_palace", "count": 1, "scale": "fixed", "terrain": ["plains"], "ring": ["capitolum_district", "capitolum_garrison", "capitolum_district", "capitolum_garrison", "capitolum_garrison", "capitolum_district", "capitolum_garrison", "capitolum_district"]}, { "site": "dragon_roost", "count": 1, "scale": "fixed", "terrain": ["mountains", "stone", "hills"] },
-					{ "site": "senator_villa", "count": 5, "scale": "fixed", "terrain": ["plains", "forest", "hills"], "near": "capitolum_palace", "within": 10 },
-					{ "site": "golden_roost", "count": 1, "scale": "fixed", "terrain": ["mountains", "stone", "hills"] },
-					{ "site": "mine", "count": 4, "terrain": ["hills", "stone", "mountains"] },
-					{"site": "quarry", "count": 2, "terrain": ["hills", "stone", "mountains"]},
-					{"site": "sapphire_grotto", "count": 1, "terrain": ["mountains", "stone", "hills"]},
-					{"site": "ruby_vein", "count": 1, "terrain": ["mountains", "stone", "desert", "hills"]},
-					{"site": "emerald_grove", "count": 1, "terrain": ["forest", "swamp"]},
-					{"site": "lumber_camp", "count": 3, "terrain": ["forest"]},
-					{ "site": "village", "count": 12, "terrain": ["plains", "forest", "hills", "desert"] },
-					{ "site": "town", "count": 3, "terrain": ["plains"] },
-					{ "site": "imperial_fortress", "count": 1, "scale": "fixed", "terrain": ["plains", "hills"] },
-					{ "site": "imperial_castle", "count": 2, "scale": "side", "terrain": ["plains", "hills"] },
-					{ "site": "imperial_camp", "count": 3, "scale": "side", "terrain": ["plains", "forest", "hills", "desert"] },
-					{ "site": "hamlet", "count": 3, "terrain": ["plains", "forest", "hills", "desert"] },
-					{ "site": "farm", "count": 3, "terrain": ["plains"] },
-					{ "site": "lair", "count": 4, "terrain": ["forest", "swamp", "hills", "stone", "mountains", "desert"] },
-					{ "site": "shrine", "count": 4, "terrain": ["plains", "hills", "forest", "desert"] }
+					{"site": "capitolum_palace", "count": 1, "scale": "fixed", "terrain": ["plains"], "ring": ["capitolum_district", "capitolum_garrison", "capitolum_district", "capitolum_garrison", "capitolum_garrison", "capitolum_district", "capitolum_garrison", "capitolum_district"], "clear_of": ["weald", "weald_clearing", "badlands", "canyon_wall", "ash_flat", "glacier", "tundra", "snow_pine"], "clear": 6},
+					{"site": "dragon_roost", "count": 1, "scale": "fixed", "terrain": ["mountains", "stone", "hills", "badlands"]},
+					{"site": "senator_villa", "count": 5, "scale": "fixed", "terrain": ["plains", "forest", "hills"], "near": "capitolum_palace", "within": 10},
+					{"site": "golden_roost", "count": 1, "scale": "fixed", "terrain": ["mountains", "stone", "hills", "glacier"]},
+					{"site": "frozen_vault", "count": 1, "terrain": ["glacier", "tundra"]},
+					{"site": "starfall_crater", "count": 1, "terrain": ["tundra", "glacier"], "scale": "fixed"},
+					{"site": "gold_wash", "count": 1, "terrain": ["tundra", "snow_pine"]},
+					{"site": "fishing_village", "count": 1, "terrain": ["tundra", "snow_pine"]},
+					{"site": "deep_ironworks", "count": 1, "terrain": ["badlands"]},
+					{"site": "outlaw_hold", "count": 1, "terrain": ["badlands", "ash_flat"]},
+					{"site": "wyrm_bones", "count": 1, "terrain": ["ash_flat", "badlands"]},
+					{"site": "druid_circle", "count": 1, "terrain": ["weald", "weald_clearing"]},
+					{"site": "hunters_lodge", "count": 1, "terrain": ["weald_clearing", "weald"]},
+					{"site": "emerald_grove", "count": 1, "terrain": ["weald"]},
+					{"site": "ruby_vein", "count": 1, "terrain": ["badlands"]},
+					{"site": "sapphire_grotto", "count": 1, "terrain": ["glacier", "tundra"]},
+					{"site": "mine", "count": 3, "terrain": ["hills", "stone", "mountains", "badlands", "glacier"]},
+					{"site": "quarry", "count": 2, "terrain": ["hills", "stone", "mountains", "glacier", "tundra"]},
+					{"site": "lumber_camp", "count": 3, "terrain": ["forest", "weald", "snow_pine"]},
+					{"site": "farm", "count": 3, "terrain": ["plains", "weald_clearing"]},
+					{"site": "village", "count": 11, "terrain": ["plains", "forest", "hills", "desert", "weald_clearing"]},
+					{"site": "town", "count": 3, "terrain": ["plains"]},
+					{"site": "imperial_fortress", "count": 1, "scale": "fixed", "terrain": ["plains", "hills"]},
+					{"site": "imperial_castle", "count": 2, "scale": "side", "terrain": ["plains", "hills"]},
+					{"site": "imperial_camp", "count": 3, "scale": "side", "terrain": ["plains", "forest", "hills", "desert"]},
+					{"site": "hamlet", "count": 2, "terrain": ["plains", "forest", "hills", "desert", "weald_clearing", "tundra"]},
+					{"site": "lair", "count": 3, "terrain": ["forest", "swamp", "hills", "stone", "mountains", "desert", "weald", "snow_pine", "badlands"]},
+					{"site": "shrine", "count": 3, "terrain": ["plains", "hills", "forest", "desert", "weald_clearing", "tundra", "ash_flat"]}
 				]
 			}
 		},

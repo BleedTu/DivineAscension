@@ -10,3 +10,17 @@ func test_the_bot_plays_a_legal_replayable_game() -> void:
 			ConquestBot.play_turn(core, core.state.current().id)
 	var replayed: GameCore = GameCore.replay(core.content, core.setup, core.command_log)
 	assert_eq(replayed.state.checksum(), core.state.checksum())
+
+
+func test_only_a_few_armies_go_up_among_the_clouds() -> void:
+	var core: GameCore = TestFixtures.new_core(1)
+	var army: ArmyState = core.state.armies_of(0)[0]
+	var sky: int = core.state.world_index_of("cloud_realm")
+	for number: int in ConquestBot.MAX_ALOFT:
+		assert_false(ConquestBot.stays_grounded(core.state, 0, army), "%d are up there" % number)
+		var other: ArmyState = ArmyState.from_dict(army.to_dict())
+		other.id = 9000 + number
+		other.pos = WorldPos.at(sky, army.pos.cell)
+		core.state.armies[other.id] = other
+	assert_true(ConquestBot.stays_grounded(core.state, 0, army), "enough are up there")
+	assert_false(ConquestBot.stays_grounded(core.state, 0, core.state.armies[9000]), "one that is there goes on")
