@@ -29,6 +29,9 @@ class SiteRule:
 	## around the Capitolum); anywhere when none was placed.
 	var near: String = ""
 	var within: int = 0
+	## Terrains it keeps [member clear] tiles away from, where the map has room.
+	var clear_of: PackedStringArray = PackedStringArray()
+	var clear: int = 3
 	## How [member count] grows on a bigger map ([method WorldDef.scaled]): [constant AREA], [constant SIDE] or
 	## [constant FIXED].
 	var scale: String = AREA
@@ -117,6 +120,8 @@ var noise_frequency: float = 0.09
 var edge_sea: bool = true
 var elevation_bands: Array[Band] = []
 var lowland_bands: Array[Band] = []
+## Heat from north to south and the biomes it brings; null for none.
+var climate: ClimateDef = null
 ## Terrain players prefer to start on.
 var start_terrain: String = ""
 ## No gate leads here when the game starts: the world is made in every game and reached through a ritual
@@ -170,6 +175,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 	def.edge_sea = DictRead.get_bool(generator, "edge_sea", true)
 	def.elevation_bands = _read_bands(generator, "elevation_bands")
 	def.lowland_bands = _read_bands(generator, "lowland_bands")
+	if generator.has("climate"):
+		def.climate = ClimateDef.from_dict(DictRead.get_dict(generator, "climate"), def.id, errors)
 	def.start_terrain = DictRead.get_string(generator, "start_terrain")
 	def.min_land_share = DictRead.get_float(generator, "min_land_share", 0.35)
 	def.start_site = DictRead.get_string(generator, "start_site")
@@ -188,6 +195,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 			rule.ring = PackedStringArray([DictRead.get_string(entry, "ring")])
 		rule.near = DictRead.get_string(entry, "near")
 		rule.within = maxi(DictRead.get_int(entry, "within"), 0)
+		rule.clear_of = DictRead.get_string_array(entry, "clear_of")
+		rule.clear = clampi(DictRead.get_int(entry, "clear", 3), 1, 12)
 		rule.scale = DictRead.get_string(entry, "scale", AREA)
 		if not [AREA, SIDE, FIXED].has(rule.scale):
 			errors.append("world '%s': site '%s' scales by '%s' (area, side or fixed)" % [def.id, rule.site, rule.scale])
@@ -252,6 +261,9 @@ func referenced_terrain() -> PackedStringArray:
 		ids.append(start_terrain)
 	for rule: SiteRule in site_rules:
 		ids.append_array(rule.terrain)
+		ids.append_array(rule.clear_of)
+	if climate != null:
+		ids.append_array(climate.referenced_terrain())
 	if clouds != null:
 		ids.append_array([clouds.open, clouds.solid, clouds.drifting])
 	if layout != null:

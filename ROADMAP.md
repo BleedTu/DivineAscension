@@ -1,6 +1,6 @@
 # Divine Ascension: roadmap
 
-Last updated 2026-12-21. This is the plan from here to the full game. The creative lead owns the lore, the factions, the beings and the art, and is designing the building, control, crafting, alchemy and magic systems. The engine side builds the systems. Each step below is one or a few branches, each playable and tested on its own.
+Last updated 2026-12-22. This is the plan from here to the full game. The creative lead owns the lore, the factions, the beings and the art, and is designing the building, control, crafting, alchemy and magic systems. The engine side builds the systems. Each step below is one or a few branches, each playable and tested on its own.
 
 **Status marks:** ✅ done · 🔶 started (what is left is said) · no mark: not started.
 
@@ -146,7 +146,11 @@ Designed in the creative lead's design chats on 2026-12-21: biomes, resources, r
 
 **Done:** the resources in `data/resources.json` with icons; lumber camps, quarries, a ruby vein, an emerald grove and a sapphire grotto on the map; food from farms, villages and hamlets; white gems from holy ground; first costs in recruits, mercenaries and rituals. **Left:** armies eating food (with regions and population, so it can be planned for); building costs (10).
 
-### 8b. Three new biomes for the Mortal Realm
+### 8b. 🔶 Three new biomes for the Mortal Realm
+**Decided:** they follow a cold to hot climate: Frostfjords always in the north, Ember Badlands in the south with more left to chance, the Old Weald in between, away from the Capitolum.
+
+**Done:** the climate, the terrain with its costs and battle obstacles (recoloured placeholder art), and the sites with their income, guards and loot: Frozen Vault, Starfall Crater, Gold Wash, Fjord Fishing Village, Sapphire Grotto, Deep Ironworks, Outlaw Hold, Wyrm Bones, Ruby Vent, Elder Tree, Druid Circle, Hunters' Lodge. **Left:** every rule below under "Rules" and in the sites' brackets (cold, heat, ambushes, eruptions, gold running dry, freezing fjords, fire and corruption), Witch's Hut, Beast Den, Ancient Slag Forge and Salamander Nest, own monsters and art.
+
 Each is rich in one thing and poor in another (0 to 5; plains for comparison):
 
 | | Plains | Old Weald | Ember Badlands | Frostfjords |

@@ -39,7 +39,12 @@ func test_sites_follow_each_worlds_rules() -> void:
 					if rule.site == site.def_id and not rule.terrain.is_empty():
 						assert_has(rule.terrain, map.terrain_at(site.pos.cell), "seed %d: %s on wrong terrain" % [game_seed, site.def_id])
 			for rule: WorldDef.SiteRule in world.site_rules:
-				assert_eq(counts[rule.site] if counts.has(rule.site) else 0, rule.count, "seed %d %s: %s" % [game_seed, world.id, rule.site])
+				var placed: int = counts[rule.site] if counts.has(rule.site) else 0
+				if _biome_only(world, rule):
+					# On this small map a biome can be too small for its sites (test_climate.gd looks at a full map).
+					assert_true(placed <= rule.count, "seed %d %s: %s" % [game_seed, world.id, rule.site])
+				else:
+					assert_eq(placed, rule.count, "seed %d %s: %s" % [game_seed, world.id, rule.site])
 			for i: int in cells.size():
 				for j: int in range(i + 1, cells.size()):
 					var gap: Vector2i = (cells[i] - cells[j]).abs()
@@ -103,3 +108,16 @@ func test_content_links_sites_groups_and_recruits() -> void:
 			assert_not_null(db.get_unit(site.grow_unit))
 			if not site.cleared_into.is_empty():
 				assert_not_null(db.get_site(site.cleared_into))
+
+
+## Whether [param rule]'s site stands only on land its world's climate makes.
+func _biome_only(world: WorldDef, rule: WorldDef.SiteRule) -> bool:
+	if world.climate == null or rule.terrain.is_empty():
+		return false
+	var made: PackedStringArray = PackedStringArray()
+	for biome: ClimateDef.Biome in world.climate.biomes:
+		made.append_array(PackedStringArray(biome.turns.values()))
+	for terrain_id: String in rule.terrain:
+		if not made.has(terrain_id):
+			return false
+	return true

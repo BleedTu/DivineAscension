@@ -184,5 +184,5 @@ func test_the_stats_window_lists_every_effect_of_a_trait() -> void:
 	var db: ContentDB = TestFixtures.content()
 	assert_eq(db.get_trait("undead").effect_lines(db).size(), 4, "three resistances and fearless")
 	assert_string_contains(db.get_trait("regeneration").effect_lines(db)[0], "2")
-	assert_eq(db.get_trait("forest_stride").effect_lines(db).size(), 3, "one line a terrain")
+	assert_eq(db.get_trait("forest_stride").effect_lines(db).size(), 5, "one line a terrain")
 	assert_eq(db.get_trait("flying").icon, "flying", "the icon is named after the trait")

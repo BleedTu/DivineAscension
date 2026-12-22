@@ -5,6 +5,7 @@
 		{ "id": "bush", "name": "Bush", "symbol": "b", "color": "#6b8f3d", "hp": 5, "armor": 0, "cover": true },
 		{ "id": "reeds", "name": "Reeds", "symbol": "r", "color": "#7d8a4f", "hp": 4, "armor": 0, "cover": true },
 		{ "id": "rock", "name": "Rock", "symbol": "R", "color": "#6f6a64", "hp": 40, "armor": 6, "cover": true },
+		{ "id": "ice_block", "name": "Ice Block", "symbol": "I", "color": "#a9d3ea", "hp": 25, "armor": 3, "cover": true },
 		{ "id": "house", "name": "House", "symbol": "H", "color": "#a0764a", "hp": 30, "armor": 3, "cover": true },
 		{ "id": "palisade", "name": "Palisade", "symbol": "|", "color": "#7a5a34", "hp": 30, "armor": 2, "cover": true, "wall": true },
 		{ "id": "wooden_gate", "name": "Wooden Gate", "symbol": "G", "color": "#9a7444", "hp": 20, "armor": 2, "cover": true, "wall": true },
