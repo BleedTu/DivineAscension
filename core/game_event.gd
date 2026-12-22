@@ -25,6 +25,18 @@ const ARMY_LEADERLESS: String = "army_leaderless"
 ## An army stood on burning ground (lava) at the end of the month: army, owner, pos, terrain, lost (units
 ## that burned to death), hurt (units hurt).
 const ARMY_BURNED: String = "army_burned"
+## Cold, heat, an eruption or breaking ice hurt an army ([Perils]): army, owner, pos, lost (units that died), why
+## ("cold", "fire", "eruption", "thaw"), and terrain or site.
+const ARMY_WORN: String = "army_worn"
+## A site began to rumble (it erupts when the month ends), erupted, or has run dry: site, owner, pos.
+const SITE_RUMBLES: String = "site_rumbles"
+const SITE_ERUPTED: String = "site_erupted"
+const SITE_DRY: String = "site_dry"
+## Many tiles of a world changed their terrain: world, why ("frozen", "thawed"), tiles (how many).
+const TERRAIN_CHANGED: String = "terrain_changed"
+## An army walked into an enemy it had not seen ([Stealth]) and stopped in front of it: army, owner, by (the
+## enemy's owner), pos (the enemy's tile).
+const ARMY_HALTED: String = "army_halted"
 const INCOME: String = "income"
 const RECRUITED: String = "recruited"
 ## Mercenaries turned up for a player at the start of the month: player, offers (data/mercenaries.json ids).

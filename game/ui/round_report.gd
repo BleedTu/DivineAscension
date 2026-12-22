@@ -110,6 +110,17 @@ static func levels_text(battle: Dictionary, viewer: int) -> String:
 	return Lang.n("%d of your troops rose a level: %s.", "%d of your troops rose a level: %s.", total) % [total, ", ".join(parts)]
 
 
+## "Your army walked into an ambush." or the like; "" when nobody was ambushed.
+static func ambush_text(battle: Dictionary, viewer: int) -> String:
+	var side: int = DictRead.get_int(DictRead.get_dict(battle, "field"), "ambusher", -1)
+	var owners: Array = DictRead.get_array(battle, "owners")
+	if side < 0 or side >= owners.size():
+		return ""
+	if roundi(DictRead.to_float(owners[side], -9.0)) == viewer:
+		return Lang.t("You struck from ambush.")
+	return Lang.t("The enemy struck from ambush.")
+
+
 func _battle_entry(battle: Dictionary, viewer: int) -> PanelContainer:
 	var entry: PanelContainer = PanelContainer.new()
 	var style: StyleBoxFlat = StyleBoxFlat.new()
@@ -128,6 +139,9 @@ func _battle_entry(battle: Dictionary, viewer: int) -> PanelContainer:
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(text)
+	var ambush: String = ambush_text(battle, viewer)
+	if not ambush.is_empty():
+		text.text += " " + ambush
 	var wounds: String = wounds_text(battle, viewer)
 	if not wounds.is_empty():
 		var hurt: Label = Label.new()

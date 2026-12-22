@@ -22,10 +22,11 @@ extends Command
 ## - add_favor: the player gains [member amount] favor with its overlord ([Imperium]; less when negative).
 ## - add_damage: [member amount] goes into the player's damage ledger ([Imperium]).
 ## - decree: the player's overlord issues a decree now ([Decrees]).
+## - frost: the fjords of every world with frost freeze over now, or thaw when they are frozen ([Perils]).
 
 const TYPE: String = "debug"
 const ACTIONS: PackedStringArray = ["resources", "add_units", "heal", "kill", "refill", "teleport", "give_item", "take_site",
-	"spawn_group", "refill_slots", "give_trait", "level_up", "set_relation", "add_favor", "add_damage", "decree"]
+	"spawn_group", "refill_slots", "give_trait", "level_up", "set_relation", "add_favor", "add_damage", "decree", "frost"]
 ## Actions that act on an army.
 const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up"]
 ## Actions that act on a place.
@@ -158,6 +159,14 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		var issued: DecreeState = Decrees.issue(content, state, lord, rules) if rules != null else null
 		if issued != null:
 			events.append(GameEvent.make(GameEvent.DECREE_ISSUED, {"by": lord.id, "decree": issued.to_dict()}))
+	if action == "frost":
+		for world: int in state.worlds.size():
+			var world_def: WorldDef = content.get_world(state.worlds[world].def_id)
+			var climate: ClimateDef = world_def.climate if world_def != null else null
+			if climate == null or climate.freeze_into.is_empty():
+				continue
+			var frozen: Array[GameEvent] = Perils.freeze(state, world, climate)
+			events.append_array(frozen if not frozen.is_empty() else Perils.thaw(content, state, world, climate))
 	if action == "set_relation":
 		var before: String = Relations.level(content, state, player, owner)
 		Relations.set_level(content, state, player, owner, def_id)

@@ -4,7 +4,7 @@ extends RefCounted
 ## last one, the month is resolved for every world.
 ##
 ## Responsible for: passing the turn on and running the end-of-month steps in a fixed order: the battles
-## ordered this month ([method ConquestRules.resolve_attacks]), income, healing,
+## ordered this month ([method ConquestRules.resolve_attacks]), income, healing, the land's dangers ([Perils]),
 ## lair growth, Chaos and random events, months counted toward the ways to win, then fresh action points and the
 ## new month's mercenary offers. Every step covers ALL worlds, including ones no player is looking at,
 ## and applies each world's own rules there ([WorldRules]).
@@ -41,6 +41,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	events.append_array(income)
 	events.append_array(Imperium.collect_taxes(content, state, income))
 	events.append_array(Coalitions.collect_tribute(content, state, income))
+	events.append_array(Perils.work_sites(content, state))
 	Economy.heal_units(content, state)
 	clock = _lap("income and healing", clock)
 	events.append_array(NpcSenators.month_passed(content, state))
@@ -52,6 +53,9 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	Coalitions.month_passed(content, state)
 	clock = _lap("the Empire", clock)
 	events.append_array(WorldRules.burn(content, state))
+	events.append_array(Perils.wear_down(content, state))
+	events.append_array(Perils.erupt(content, state))
+	events.append_array(Perils.frost(content, state))
 	events.append_array(Independents.grow_lairs(content, state))
 	events.append_array(CloudDrift.drift(content, state))
 	clock = _lap("world rules, lairs, clouds", clock)

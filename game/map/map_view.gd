@@ -439,6 +439,8 @@ func _on_events(events: Array[GameEvent]) -> void:
 		if event.type == GameEvent.CLOUDS_DRIFTED and _arts.has(drifted):
 			_arts[drifted].terrain_changed(Game.core.state)
 			_cloud_fades[drifted] = true
+		elif event.type == GameEvent.TERRAIN_CHANGED and _arts.has(drifted):
+			_arts[drifted].terrain_changed(Game.core.state)
 	_redraw()
 	var state: GameState = Game.core.state
 	var me: int = state.current().id
@@ -670,7 +672,7 @@ func _draw_armies() -> void:
 	var sliding: Array[ArmyState] = []
 	for army_id: int in _slides:
 		var slider: ArmyState = state.get_army(army_id)
-		if slider != null:
+		if slider != null and not Stealth.hidden_from(Game.content, state, state.current().id, slider):
 			sliding.append(slider)
 	# The armies on this world, and those of other worlds attacking into it (they wait on the tile they attack).
 	var candidates: Array[ArmyState] = state.armies_on(world_index)
@@ -681,7 +683,7 @@ func _draw_armies() -> void:
 		if _slides.has(army.id):
 			continue
 		var at: WorldPos = shown_pos(army)
-		if at.world == world_index and _drawn.has_point(at.cell):
+		if at.world == world_index and _drawn.has_point(at.cell) and not Stealth.hidden_from(Game.content, state, state.current().id, army):
 			if not by_tile.has(at.cell):
 				by_tile[at.cell] = []
 			by_tile[at.cell].append(army)

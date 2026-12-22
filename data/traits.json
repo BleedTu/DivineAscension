@@ -15,6 +15,8 @@
 		{"id": "swift", "name": "Swift", "description": "Faster on the map and in battle.", "stats": {"move": 1, "battle_move": 1}},
 		{"id": "keen_eyed", "name": "Keen-eyed", "description": "Strikes truer.", "stats": {"attack": 2}},
 		{"id": "fire_born", "name": "Fire-born", "description": "Fire barely touches it; cold bites deep.", "resist": {"fire": 75, "cold": -50}},
+		{"id": "northborn", "name": "Northborn", "description": "At home in ice and snow.", "rules": ["cold_hardy"]},
+		{"id": "ashwalker", "name": "Ashwalker", "description": "At home in heat and ash.", "rules": ["heat_hardy"]},
 		{"id": "cowardly", "name": "Cowardly", "description": "Loses heart quickly.", "good": false, "stats": {"morale": -3}},
 		{"id": "frail", "name": "Frail", "description": "Easily hurt.", "good": false, "stats": {"hp": -2, "defense": -1}},
 		{"id": "slow", "name": "Slow", "description": "Slower on the map and in battle.", "good": false, "stats": {"move": -1, "battle_move": -1}},

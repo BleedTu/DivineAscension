@@ -159,6 +159,10 @@ class SpellTimer:
 class Setting:
 	var terrain_id: String = "plains"
 	var layout_id: String = ""
+	## The side that ambushes the other ([method Stealth.ambusher]), or -1: the armies start only
+	## [member ContentDB.ambush_gap] columns apart and the other side does nothing in the first
+	## [member ContentDB.ambush_rounds] rounds.
+	var ambusher: int = -1
 
 	static func of(terrain: String, layout: String = "") -> Setting:
 		var setting: Setting = Setting.new()
@@ -166,13 +170,15 @@ class Setting:
 		setting.layout_id = layout
 		return setting
 
-	## The setting of a battle at [param pos]: the tile's terrain and the layout of the site there, if any.
-	static func at(content: ContentDB, state: GameState, pos: WorldPos) -> Setting:
+	## The setting of a battle at [param pos]: the tile's terrain and the layout of the site there, if any, and
+	## whether [param attackers] ambush the defenders there or walk into an ambush.
+	static func at(content: ContentDB, state: GameState, pos: WorldPos, attackers: Array[ArmyState] = []) -> Setting:
 		var setting: Setting = Setting.new()
 		setting.terrain_id = state.worlds[pos.world].terrain_at(pos.cell)
 		var site: SiteState = state.site_at(pos)
 		var site_def: SiteDef = content.get_site(site.def_id) if site != null else null
 		setting.layout_id = site_def.battle_layout if site_def != null else ""
+		setting.ambusher = Stealth.ambusher(content, state, attackers, pos)
 		return setting
 
 ## The outcome and the full log, for the rules and for the replay.
@@ -182,7 +188,8 @@ class Report:
 	var rounds: int = 0
 	## Owner id of each side.
 	var owners: Array[int] = [0, 0]
-	## The field at the start: width, height, terrain, layout, wall_x, objects [{oid, def, x, y, hp}].
+	## The field at the start: width, height, terrain, layout, wall_x, objects [{oid, def, x, y, hp}], and the
+	## ambusher's side when there was an ambush.
 	var field: Dictionary = {}
 	## Every unit at the start: uid, def, side, army, rank, hp, max_hp, x, y (top-left square), size.
 	var units: Array[Dictionary] = []
@@ -259,8 +266,10 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		strike.round_number = round_number
 		strike.report = report
 		_sally(content, fighters, round_number)
+		strike.surprised = 1 - where.ambusher if where.ambusher >= 0 and round_number <= content.ambush_rounds else -1
 		for side: int in 2:
-			_move_side(strike, side, wall)
+			if side != strike.surprised:
+				_move_side(strike, side, wall)
 		_attack_phase(strike)
 		_check_morale(content, fighters, crowd, start_counts, led, rng, round_number, report)
 		_wear_off(fighters, rng, round_number, report)
@@ -630,7 +639,7 @@ static func _attack_phase(strike: Strike) -> void:
 	var round_number: int = strike.round_number
 	var report: Report = strike.report
 	for fighter: Fighter in _shuffled(strike.fighters, rng, -1):
-		if not fighter.active() or not BattleEffects.can_act(fighter):
+		if not fighter.active() or fighter.side == strike.surprised or not BattleEffects.can_act(fighter):
 			continue
 		if crowd.fighting[1 - fighter.side] == 0:
 			return
@@ -794,6 +803,8 @@ class Strike:
 	var crowd: BattleCrowd
 	var rng: GameRng
 	var round_number: int = 0
+	## The side caught in an ambush, which does nothing this round; -1 for none.
+	var surprised: int = -1
 	var report: Report
 
 
@@ -1340,7 +1351,7 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 				army_ranks[fighter.def.rank] = ids
 	var field: Battlefield = Battlefield.build_bands(content, rng, where.terrain_id, where.layout_id,
 		_bands_of(content, attackers, ranks), _bands_of(content, defenders, ranks), sizes,
-		_placing(content, attackers, defenders))
+		_placing(content, attackers, defenders), content.ambush_gap if where.ambusher >= 0 else -1)
 	for fighter: Fighter in fighters:
 		fighter.cell = field.deployment[fighter.unit.id]
 		# Defenders hold when ordered to, or on Auto behind a wall.
@@ -1357,6 +1368,8 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 			shown["level"] = level
 		report.units.append(shown)
 	report.field = field.to_dict()
+	if where.ambusher >= 0:
+		report.field["ambusher"] = where.ambusher
 	var lineup: Lineup = Lineup.new()
 	lineup.field = field
 	lineup.fighters = fighters

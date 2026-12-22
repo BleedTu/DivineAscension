@@ -123,7 +123,7 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
   `game/map/map_view.gd`). The names are placeholders.
 - **Art still to draw for the three biomes** (now other terrain's pictures in new colours, made by
   `tools/recolour_art.gd`; a file saved under the same name replaces them): ground sheets `terrain/weald.png`,
-  `weald_clearing.png`, `badlands.png`, `ash_flat.png`, `tundra.png`, `glacier.png`; decorations `weald` (old, huge
+  `weald_clearing.png`, `badlands.png`, `ash_flat.png`, `tundra.png`, `glacier.png`, `fjord_ice.png` (shows the glacier now); decorations `weald` (old, huge
   trees), `snow_pine` (snowy pines), `canyon_wall` (red cliffs), `glacier` (ice ridges).
 - A terrain without art of its own shows its `ground` terrain's art (data/terrain.json: forests, hills and
   mountains stand on the plains' grass). Once a terrain has decorations, its placeholder mark (the triangle on forests) is not drawn.

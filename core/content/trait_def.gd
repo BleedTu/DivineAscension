@@ -14,14 +14,17 @@ const STATS: PackedStringArray = ["hp", "attack", "defense", "strength", "armor"
 ## point a step, and in battle flies over walls, trees and rocks. swimming: crosses terrain marked "crossed_by"
 ## swimming (seas). ethereal: physical blows pass through it 3 times in 4. fearless: never routs. regenerate (a
 ## number): heals that much at the end of every battle round. unhealable: healing spells and draining do not heal
-## it. An army uses a map rule only when every unit in it has it.
-const RULES: PackedStringArray = ["flying", "swimming", "ethereal", "fearless", "regenerate", "unhealable"]
+## it. cold_hardy, heat_hardy: spared by the monthly harm of cold or hot land ([Perils]). An army uses a map rule only when every unit in it has it.
+const RULES: PackedStringArray = ["flying", "swimming", "ethereal", "fearless", "regenerate", "unhealable",
+	"cold_hardy", "heat_hardy"]
 const FLYING: String = "flying"
 const SWIMMING: String = "swimming"
 const ETHEREAL: String = "ethereal"
 const FEARLESS: String = "fearless"
 const REGENERATE: String = "regenerate"
 const UNHEALABLE: String = "unhealable"
+const COLD_HARDY: String = "cold_hardy"
+const HEAT_HARDY: String = "heat_hardy"
 
 var id: String = ""
 var name: String = ""
@@ -119,6 +122,10 @@ func effect_lines(content: ContentDB) -> PackedStringArray:
 			REGENERATE:
 				lines.append(Lang.n("Regenerates %d hit point every battle round.", "Regenerates %d hit points every battle round.",
 					rules[rule_id]) % rules[rule_id])
+			COLD_HARDY:
+				lines.append(Lang.t("Used to the cold: icy land does not wear it down."))
+			HEAT_HARDY:
+				lines.append(Lang.t("Used to the heat: burning land does not wear it down."))
 			UNHEALABLE:
 				lines.append(Lang.t("Unhealable: healing spells and draining do not heal it."))
 	for terrain_id: String in terrain_cost:

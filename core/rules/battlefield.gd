@@ -118,10 +118,12 @@ static func build(content: ContentDB, rng: GameRng, on_terrain: String, with_lay
 
 ## As [method build], each side standing in [param attacker_bands] / [param defender_bands], listed from the top,
 ## and units their players placed where [param placing] says (none: every unit where its band puts it).
+## [param gap]: the empty columns between the sides (-1: [member ContentDB.middle_gap]).
 static func build_bands(content: ContentDB, rng: GameRng, on_terrain: String, with_layout: String,
 		attacker_bands: Array[Band], defender_bands: Array[Band], unit_sizes: Dictionary[int, int] = {},
-		placing: Placing = null) -> Battlefield:
+		placing: Placing = null, gap: int = -1) -> Battlefield:
 	var field: Battlefield = Battlefield.new()
+	var middle_gap: int = gap if gap >= 0 else content.middle_gap
 	field.sizes = unit_sizes
 	field.terrain_id = on_terrain
 	field.layout_id = with_layout
@@ -135,8 +137,8 @@ static func build_bands(content: ContentDB, rng: GameRng, on_terrain: String, wi
 	var deepest: int = maxi(field._depth(Battlefield._all_ranks(attacker_bands), field.height),
 		field._depth(Battlefield._all_ranks(defender_bands), field.height))
 	var zone: int = deepest + maxi(ZONE_ROOM_MIN, ceili(deepest * ZONE_ROOM))
-	zone = maxi(zone, ceili((content.min_field_width - content.middle_gap - 2) / 2.0))
-	field.width = zone * 2 + content.middle_gap + 2 + field.margin * 2
+	zone = maxi(zone, ceili((content.min_field_width - middle_gap - 2) / 2.0))
+	field.width = zone * 2 + middle_gap + 2 + field.margin * 2
 	field.zones = [Vector2i(1 + field.margin, field.margin + zone),
 		Vector2i(field.width - 1 - field.margin - zone, field.width - 2 - field.margin)]
 	var layout: BattleLayoutDef = content.get_battle_layout(with_layout)

@@ -20,7 +20,7 @@ static func site_income(content: ContentDB, state: GameState, site: SiteState, f
 	if def == null:
 		return paid
 	var world: WorldDef = def_of(content, state, site.pos.world)
-	var amounts: Dictionary[String, int] = def.income.duplicate()
+	var amounts: Dictionary[String, int] = def.income_after(site.worked)
 	if faction != null:
 		var gathered: Dictionary[String, int] = faction.gathered_at(site.def_id)
 		for resource_id: String in gathered:

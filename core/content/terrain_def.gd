@@ -24,6 +24,12 @@ var glow: Color = Color(0, 0, 0, 0)
 var battle: Array[BattleLayoutDef.Scatter] = []
 ## Units standing here at the end of a month lose this share of their maximum hit points (lava); 0 for none.
 var burn_percent: int = 0
+## Cold or heat: a player's army standing here at the end of a month without a shelter does not heal and loses
+## [member harm_percent] of its hit points to [member harm_type] ("cold" or "fire", see [Perils]); 0 for none.
+var harm_type: String = ""
+var harm_percent: int = 0
+## Armies standing here are hidden from their enemies and ambush them ([Stealth]).
+var conceals: bool = false
 ## Another terrain whose art this one's tiles show as their ground when this one has none of its own (forests
 ## stand on the plains' grass); empty for none.
 var ground: String = ""
@@ -67,6 +73,13 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef
 	def.glow = Color.from_string(DictRead.get_string(data, "glow"), Color(0, 0, 0, 0))
 	def.battle = BattleLayoutDef.Scatter.list_from(DictRead.get_dict_array(data, "battle"))
 	def.burn_percent = clampi(DictRead.get_int(data, "burn_percent"), 0, 100)
+	var harm: Dictionary = DictRead.get_dict(data, "harm")
+	if not harm.is_empty():
+		def.harm_type = DictRead.get_string(harm, "type")
+		def.harm_percent = clampi(DictRead.get_int(harm, "percent"), 0, 100)
+		if not Perils.SPARED_BY.has(def.harm_type):
+			errors.append("terrain '%s': harm type must be one of %s" % [def.id, ", ".join(Perils.SPARED_BY.keys())])
+	def.conceals = DictRead.get_bool(data, "conceals")
 	def.ground = DictRead.get_string(data, "ground")
 	def.wind = DictRead.get_bool(data, "wind")
 	def.decor_scale = clampf(DictRead.get_float(data, "decor_scale", 1.3), 0.5, 3.0)

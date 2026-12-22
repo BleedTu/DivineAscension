@@ -1,0 +1,54 @@
+class_name Stealth
+extends RefCounted
+## Armies hidden by the land they stand on ([member TerrainDef.conceals], the Old Weald) and the ambushes they lay.
+##
+## - An army on such terrain, not on a site, is seen only by its owner, by players it may not be attacked by
+##   (friends and allies), and by anyone with an army or a site next to it.
+## - Nobody knows of an army they cannot see: it does not block the way shown to them. An army walking into one
+##   stops in front of it ([MoveCommand]).
+## - A hidden army fighting one that stands (or comes from) outside such terrain ambushes it: the battle starts at
+##   close quarters and the surprised side does nothing in the first rounds ([member Battle.Setting.ambusher]).
+##   Whoever holds a site keeps watch and is never surprised.
+
+## An army or site this near (tiles) sees who hides.
+const SPOTTING_RANGE: int = 1
+
+
+## Whether [param army] stands where the land hides it.
+static func concealed(content: ContentDB, state: GameState, army: ArmyState) -> bool:
+	return _concealing(content, state, army.pos)
+
+
+static func _concealing(content: ContentDB, state: GameState, pos: WorldPos) -> bool:
+	var terrain: TerrainDef = content.get_terrain(state.worlds[pos.world].terrain_at(pos.cell))
+	return terrain != null and terrain.conceals and state.site_at(pos) == null
+
+
+## Whether player [param viewer] does not see [param army].
+static func hidden_from(content: ContentDB, state: GameState, viewer: int, army: ArmyState) -> bool:
+	if army.owner == viewer or not concealed(content, state, army) or not Relations.can_attack(content, state, viewer, army.owner):
+		return false
+	for dy: int in range(-SPOTTING_RANGE, SPOTTING_RANGE + 1):
+		for dx: int in range(-SPOTTING_RANGE, SPOTTING_RANGE + 1):
+			var near: WorldPos = WorldPos.at(army.pos.world, army.pos.cell + Vector2i(dx, dy))
+			var site: SiteState = state.site_at(near)
+			if site != null and site.owner == viewer:
+				return false
+			for other: ArmyState in state.armies_at(near):
+				if other.owner == viewer:
+					return false
+	return true
+
+
+## Which side ambushes the other when [param attackers] attack [param target]: [constant Battle.ATTACKER],
+## [constant Battle.DEFENDER], or -1 for neither.
+static func ambusher(content: ContentDB, state: GameState, attackers: Array[ArmyState], target: WorldPos) -> int:
+	if attackers.is_empty() or state.site_at(target) != null:
+		return -1
+	var attackers_hide: bool = true
+	for army: ArmyState in attackers:
+		attackers_hide = attackers_hide and concealed(content, state, army)
+	var defenders_hide: bool = _concealing(content, state, target)
+	if attackers_hide == defenders_hide:
+		return -1
+	return Battle.ATTACKER if attackers_hide else Battle.DEFENDER

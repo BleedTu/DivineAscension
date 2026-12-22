@@ -124,6 +124,9 @@ var field_tallness: float = 2.0
 var field_margin: int = 8
 ## Empty columns between the armies when a battle starts.
 var middle_gap: int = 14
+## An ambush ([Stealth]): the empty columns between the armies, and the rounds the surprised side does nothing.
+var ambush_gap: int = 2
+var ambush_rounds: int = 2
 ## How much less often ranged attacks hit a unit in cover.
 var cover_penalty: float = 0.2
 ## Share of an army lost before its units start to flee, without commanders ([method Battle.break_point]).
@@ -618,6 +621,8 @@ func _read_rules(dir: String) -> void:
 	field_height_max = clampi(DictRead.get_int(combat, "field_height_max", 120), field_height, 200)
 	field_tallness = clampf(DictRead.get_float(combat, "field_tallness", 2.0), 0.0, 10.0)
 	field_margin = clampi(DictRead.get_int(combat, "field_margin", 8), 0, 100)
+	ambush_gap = clampi(DictRead.get_int(combat, "ambush_gap", 2), 2, 100)
+	ambush_rounds = clampi(DictRead.get_int(combat, "ambush_rounds", 2), 0, 10)
 	middle_gap = clampi(DictRead.get_int(combat, "middle_gap", 14), 2, 100)
 	cover_penalty = clampf(DictRead.get_float(combat, "cover_penalty", 0.2), 0.0, 1.0)
 	rout_losses = clampf(DictRead.get_float(combat, "rout_losses", 0.5), 0.0, 1.0)

@@ -3,7 +3,8 @@ extends Command
 ## Moves an army along the cheapest path to a tile, if it has the action points. The path may pass through
 ## gates to other worlds. When the target holds hostile armies, the army moves next to it (or to the other end
 ## of its gate), stops there for the month and is ordered to attack: the battle is fought at the end of the
-## month (see [method ConquestRules.resolve_attacks]). Entering a site takes it. Clearing the last wild guard
+## month (see [method ConquestRules.resolve_attacks]). An enemy hidden on the way ([Stealth]) stops the army in
+## front of it. Entering a site takes it. Clearing the last wild guard
 ## or lair of a world tames it.
 
 const TYPE: String = "move"
@@ -67,9 +68,20 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var goal: Vector3i = Pathfinder.node(target)
 	var attacking: bool = reach.can_attack(goal)
 	var path: Array[Vector3i] = reach.path_to(goal)
+	var lurking: ArmyState = null
+	for index: int in path.size():
+		if attacking and path[index] == goal:
+			break
+		var hostile: Array[ArmyState] = ConquestRules.hostile_armies_at(content, state, Pathfinder.pos_of(path[index]), army.owner)
+		if not hostile.is_empty():
+			lurking = hostile[0]
+			attacking = false
+			goal = path[index - 1] if index > 0 else Pathfinder.node(army.pos)
+			path = path.slice(0, index)
+			break
 	var wild_before: int = ConquestRules.wild_left(content, state, target.world)
 	var events: Array[GameEvent] = []
-	army.ap -= reach.cost_to(goal)
+	army.ap -= maxi(reach.cost_to(goal), 0)
 	var stop: Vector3i = reach.attack_from[goal] if attacking else goal
 	if stop != Pathfinder.node(army.pos):
 		var from: WorldPos = army.pos.duplicate_pos()
@@ -89,6 +101,9 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		events.append(GameEvent.make(GameEvent.ATTACK_ORDERED, {"army": army_id, "owner": army.owner, "target": target.to_dict(),
 			"from": army.pos.to_dict()}))
 		return events
+	if lurking != null:
+		events.append(GameEvent.make(GameEvent.ARMY_HALTED, {"army": army_id, "owner": army.owner, "by": lurking.owner,
+			"pos": lurking.pos.to_dict()}))
 	events.append_array(ConquestRules.enter(content, state, army))
 	if wild_before > 0 and ConquestRules.wild_left(content, state, target.world) == 0:
 		events.append(GameEvent.make(GameEvent.WORLD_TAMED, {"world": target.world, "player": player}))
