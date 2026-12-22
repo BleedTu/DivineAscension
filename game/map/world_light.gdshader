@@ -20,6 +20,8 @@ uniform float brightness = 1.0;
 uniform float saturation = 1.0;
 uniform float contrast = 1.0;
 uniform float shadows = 0.0;
+// How much of the cloud shadows shows: none in a map view, whose colours they would change.
+uniform float shadows_shown = 1.0;
 uniform float glow = 0.0;
 uniform vec4 night_tint : source_color = vec4(0.62, 0.7, 0.95, 1.0);
 uniform float night_brightness = 0.55;
@@ -41,7 +43,7 @@ void fragment() {
 	// Shadows of clouds drifting over the land, the same way the sky's clouds drift.
 	vec2 uv = world / 1400.0 + vec2(TIME * 0.006, TIME * 0.0025);
 	float c = texture(noise, uv).r * 0.65 + texture(noise, uv * 2.7 + vec2(0.31, 0.17)).r * 0.35;
-	col *= 1.0 - smoothstep(0.52, 0.68, c) * mix(shadows, night_shadows, night) * inside;
+	col *= 1.0 - smoothstep(0.52, 0.68, c) * mix(shadows, night_shadows, night) * shadows_shown * inside;
 	// Colour grading.
 	float luma = dot(col, vec3(0.299, 0.587, 0.114));
 	col = mix(vec3(luma), col, mix(saturation, night_saturation, night));

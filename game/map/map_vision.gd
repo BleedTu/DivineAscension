@@ -3,8 +3,13 @@ extends RefCounted
 ## The map views: ways to colour the map by some data instead of only showing the land (the "Map view" button, C).
 ## [RegionLayer] draws the chosen one between the land and the army cards.
 ##
-## Adding a view: an id here, in [method ids] with its name and legend, and its picture in [method picture_job] (a
-## pixel a tile, made on another thread from data gathered before).
+## Adding a view: an id here, in [method ids] with its name and legend, and its [Picture] in [method picture_job]
+## (a colour and a number a tile, made on another thread from data gathered before).
+
+## What a view shows: a pixel a tile, and the number written on each land tile (0: none).
+class Picture:
+	var colors: Image
+	var numbers: PackedByteArray = PackedByteArray()
 
 ## The land as it is.
 const LAND: String = "land"
@@ -14,13 +19,13 @@ const CONTROL: String = "control"
 const MINE: String = "my_control"
 
 ## The heat scale, evenly spaced from no control to 100.
-const HEAT: PackedColorArray = [Color(0.06, 0.07, 0.2, 0.5), Color(0.13, 0.27, 0.78, 0.55), Color(0.1, 0.62, 0.5, 0.55),
-	Color(0.93, 0.84, 0.25, 0.58), Color(0.95, 0.48, 0.1, 0.62), Color(0.84, 0.1, 0.07, 0.68)]
+const HEAT: PackedColorArray = [Color(0.06, 0.07, 0.2, 0.0), Color(0.13, 0.27, 0.78, 0.66), Color(0.1, 0.62, 0.5, 0.68),
+	Color(0.93, 0.84, 0.25, 0.7), Color(0.95, 0.48, 0.1, 0.74), Color(0.84, 0.1, 0.07, 0.8)]
 ## How much of a region's control shows everywhere in it; the rest only close to where it comes from: the sites and
 ## armies of whoever holds it.
 const SPREAD: float = 0.55
 ## The strongest colour of a faction, where its control is 100.
-const DENSEST: float = 0.78
+const DENSEST: float = 0.85
 
 
 ## The views in the order C steps through them.
@@ -40,14 +45,14 @@ static func name_of(id: String) -> String:
 static func legend_of(id: String) -> String:
 	match id:
 		CONTROL:
-			return Lang.t("Each faction's control in its colour: the stronger the colour, the more control, strongest around its sites and armies.")
+			return Lang.t("The strongest faction's colour. On each tile: how strong it is there, up to 100; it fades away from its sites and armies. By the region's name: its control, which counts for the goods.")
 		MINE:
-			return Lang.t("Your control of each region, from none (dark) to 100 (red).")
+			return Lang.t("From weak (blue) to strong (red). On each tile: how strong you are there, up to 100; it fades away from your sites and armies. By the region's name: your control, which counts for the goods.")
 	return ""
 
 
-## Gathers what view [param id] of world [param world] shows and returns the work that paints it, an [Image] with a
-## pixel a tile, to be called on any thread; an invalid Callable when there is nothing to show. Only what the current
+## Gathers what view [param id] of world [param world] shows and returns the work that paints it, giving a
+## [Picture], to be called on any thread; an invalid Callable when there is nothing to show. Only what the current
 ## player knows goes in.
 static func picture_job(id: String, world: int) -> Callable:
 	var state: GameState = Game.core.state
@@ -81,21 +86,26 @@ static func picture_job(id: String, world: int) -> Callable:
 			if army.pos.world == world and not Stealth.hidden_from(Game.content, state, me, army):
 				from.append(Vector3i(army.pos.cell.x, army.pos.cell.y, 4))
 		sources.append(from)
-	return _paint.bind(id, map.tiles, map.width, colors, control, sources)
+	return _paint.bind(id, map.tiles, map.width, RegionMaker.land_of(Game.content, state.worlds[world]), colors, control, sources)
 
 
-static func _paint(id: String, tiles: PackedInt32Array, width: int, colors: PackedColorArray, control: Array[PackedFloat32Array],
-		sources: Array[Array]) -> Image:
+static func _paint(id: String, tiles: PackedInt32Array, width: int, land: PackedByteArray, colors: PackedColorArray,
+		control: Array[PackedFloat32Array],
+		sources: Array[Array]) -> Picture:
 	var height: int = floori(float(tiles.size()) / width)
 	var glows: Array[PackedFloat32Array] = []
 	for shown: int in colors.size():
 		glows.append(_glow(tiles.size(), width, height, sources[shown]))
+	var picture: Picture = Picture.new()
+	picture.numbers.resize(tiles.size())
 	var pixels: PackedByteArray = PackedByteArray()
 	pixels.resize(tiles.size() * 4)
 	for tile: int in tiles.size():
 		var color: Color = Color(0.0, 0.0, 0.0, 0.0)
 		if id == MINE:
-			color = heat_color(control[0][tiles[tile]] * (SPREAD + (1.0 - SPREAD) * glows[0][tile]))
+			var strength: float = control[0][tiles[tile]] * (SPREAD + (1.0 - SPREAD) * glows[0][tile])
+			color = heat_color(strength)
+			picture.numbers[tile] = roundi(strength * 100.0)
 		else:
 			var most: float = 0.0
 			var sum: float = 0.0
@@ -112,12 +122,18 @@ static func _paint(id: String, tiles: PackedInt32Array, width: int, colors: Pack
 				color.g += colors[shown].g * part
 				color.b += colors[shown].b * part
 			if sum > 0.0:
-				color = Color(color.r / sum, color.g / sum, color.b / sum, most * DENSEST)
+				color = Color(color.r / sum, color.g / sum, color.b / sum, 0.25 + most * (DENSEST - 0.25))
+			picture.numbers[tile] = roundi(most * 100.0)
+		if land[tile] == 0:
+			# The sea belongs to its region, but nobody holds anything there: paler, and no number.
+			color.a *= 0.55
+			picture.numbers[tile] = 0
 		pixels[tile * 4] = color.r8
 		pixels[tile * 4 + 1] = color.g8
 		pixels[tile * 4 + 2] = color.b8
 		pixels[tile * 4 + 3] = color.a8
-	return Image.create_from_data(width, height, false, Image.FORMAT_RGBA8, pixels)
+	picture.colors = Image.create_from_data(width, height, false, Image.FORMAT_RGBA8, pixels)
+	return picture
 
 
 ## How close each tile is to the nearest of [param sources]: 1 on it, 0 past its reach.

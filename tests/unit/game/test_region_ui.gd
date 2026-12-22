@@ -52,11 +52,16 @@ func test_the_views_colour_what_they_show() -> void:
 	var home: Vector2i = _home().pos.cell
 	assert_false(MapVision.picture_job(MapVision.LAND, 0).is_valid(), "nothing to paint")
 	assert_false(MapVision.picture_job(MapVision.CONTROL, 1).is_valid(), "no regions there")
-	var mine: Image = MapVision.picture_job(MapVision.MINE, 0).call()
-	assert_eq(mine.get_size(), Vector2i(map.width, map.width))
-	var hot: Color = mine.get_pixelv(home)
+	var mine: MapVision.Picture = MapVision.picture_job(MapVision.MINE, 0).call()
+	assert_eq(mine.colors.get_size(), Vector2i(map.width, map.width))
+	assert_eq(mine.numbers[home.y * map.width + home.x], map.control_of(0, _region()), "at its source, all of the control")
+	for tile: int in map.tiles.size():
+		if map.control_of(0, map.tiles[tile]) == 0 and mine.numbers[tile] != 0:
+			fail_test("a number where the player has no control")
+	var hot: Color = mine.colors.get_pixelv(home)
 	assert_gt(hot.r, hot.b, "hot at home")
-	var all: Image = MapVision.picture_job(MapVision.CONTROL, 0).call()
+	var everyone: MapVision.Picture = MapVision.picture_job(MapVision.CONTROL, 0).call()
+	var all: Image = everyone.colors
 	assert_gt(all.get_pixelv(home).a, 0.5)
 	for region: int in map.list.size():
 		var held: bool = Game.core.state.players.any(func(player: PlayerState) -> bool: return map.control_of(player.id, region) > 0)

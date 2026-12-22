@@ -157,19 +157,21 @@ func _ready() -> void:
 	_clouds.z_index = -1
 	_clouds.visible = false
 	add_child(_clouds)
+	regions = RegionLayer.new()
+	regions.show_behind_parent = true
+	add_child(regions)
 	_sites = Node2D.new()
 	_sites.show_behind_parent = true
 	add_child(_sites)
 	_sites.draw.connect(_draw_sites)
-	regions = RegionLayer.new()
-	regions.show_behind_parent = true
-	add_child(regions)
+	add_child(regions.over)
 	fog = FogLayer.new()
 	fog.show_behind_parent = true
 	add_child(fog)
 	_armies = Node2D.new()
 	add_child(_armies)
 	_armies.draw.connect(_draw_armies)
+	add_child(regions.badges)
 	_overlay = Node2D.new()
 	_overlay.z_index = 1
 	add_child(_overlay)
@@ -528,6 +530,7 @@ func _own_armies_at(here: WorldPos) -> Array[ArmyState]:
 func _set_hover(cell: Vector2i) -> void:
 	if cell != _hover:
 		_hover = cell
+		regions.hover(cell)
 		hover_changed.emit(cell)
 		queue_redraw()
 

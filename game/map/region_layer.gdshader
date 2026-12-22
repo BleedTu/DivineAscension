@@ -7,8 +7,9 @@ render_mode unshaded;
 uniform sampler2D regions : filter_nearest;
 // One pixel a region: its outline's colour; see-through: nobody controls it.
 uniform sampler2D outlines : filter_nearest;
-// One pixel a tile: the map view's colours, as strong as their alpha.
-uniform sampler2D picture : filter_linear;
+// One pixel a tile: the map view's colours, as strong as their alpha, over land darkened by dim.
+uniform sampler2D picture : filter_nearest;
+uniform float dim = 0.45;
 uniform float picture_shown = 0.0;
 uniform float tile = 64.0;
 
@@ -31,8 +32,12 @@ void fragment() {
 	float pixel = max(fwidth(spot.x), 0.0001);
 	COLOR = vec4(0.0);
 	if (picture_shown > 0.0) {
-		COLOR = textureLod(picture, spot / (tile * vec2(textureSize(picture, 0))), 0.0);
-		COLOR.a *= picture_shown;
+		vec4 heat = texelFetch(picture, clamp(cell, ivec2(0), textureSize(picture, 0) - 1), 0);
+		// A thin gap between the tiles, so each is a field of its own.
+		vec2 edge = min(inside, tile - inside);
+		heat.a *= mix(0.55, 1.0, smoothstep(0.5 * pixel, 1.5 * pixel, min(edge.x, edge.y)));
+		float cover = heat.a + dim * (1.0 - heat.a);
+		COLOR = vec4((heat.rgb * heat.a + vec3(0.05, 0.05, 0.08) * dim * (1.0 - heat.a)) / cover, cover);
 	}
 	// How far the nearest border is: the sides, and the corners where only the tile across differs.
 	float away = 1e6;
