@@ -73,13 +73,13 @@ vec3 stars(vec2 pixel, float cell, float share, float radius, float glow, float 
 	return tint * light * lit * mix(0.45, 1.0, rank);
 }
 
-// The universe at [pixel] (steps of a 900-pixel-high screen); [shift] moves the nebulae against the stars.
-vec3 universe(vec2 pixel, vec2 shift) {
+// The universe at [pixel] (steps of a 900-pixel-high screen).
+vec3 universe(vec2 pixel) {
 	// The slanted band, bent and torn by noise, so no side of the screen mirrors another.
 	float across = (pixel.y - 420.0 + pixel.x * 0.38 - 260.0) / 330.0 + (textureLod(noise, pixel / 2600.0, 0.0).r - 0.5) * 2.2;
 	float band = exp(-across * across) * mix(0.4, 1.0, textureLod(noise, pixel / 900.0 + 0.3, 0.0).r);
 	// The nebulae: two slow, smooth currents (blurred readings) bend a cloud, finer ones fray it.
-	vec2 at = (pixel + shift) / 1500.0;
+	vec2 at = pixel / 1500.0;
 	float t = TIME * flow * 0.0045;
 	vec2 bend = vec2(textureLod(noise, at * 0.8 + vec2(t, -t * 0.6), 4.0).r, textureLod(noise, at.yx * 0.8 + vec2(-t * 0.7, t) + 0.37, 4.0).r) - 0.5;
 	vec2 bent = at + bend * 0.42;

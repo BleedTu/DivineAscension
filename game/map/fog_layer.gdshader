@@ -13,8 +13,6 @@ uniform float change = 1.0;
 uniform vec2 map_size = vec2(8192.0);
 uniform float tile = 64.0;
 uniform float shade = 0.5;
-// How far the view has moved, in pixels: the nebulae follow the map a little, the far stars do not.
-uniform vec2 moved = vec2(0.0);
 uniform vec3 mist : source_color = vec3(0.36, 0.33, 0.52);
 
 varying vec2 spot;
@@ -37,7 +35,8 @@ void fragment() {
 		// Most of the screen in a long game: no stars to work out.
 		COLOR = vec4(0.0, 0.0, 0.0, dim);
 	} else {
-		vec3 sky = universe(FRAGCOORD.xy / max(1.0 / SCREEN_PIXEL_SIZE.y / 900.0, 0.8), moved);
+		// Fixed to the screen: it stays as it is when the map moves or zooms.
+		vec3 sky = universe(FRAGCOORD.xy / max(1.0 / SCREEN_PIXEL_SIZE.y / 900.0, 0.8));
 		// A pale mist where the known land ends.
 		sky += mist * dark * (1.0 - dark) * 1.1;
 		float cover = dark + dim * (1.0 - dark);

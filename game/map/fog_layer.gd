@@ -12,8 +12,6 @@ const SHADER: Shader = preload("res://game/map/fog_layer.gdshader")
 const CHANGE_SECONDS: float = 0.5
 ## Tiles covered past the map's edges: more than any screen shows there.
 const MARGIN: int = 220
-## How much the nebulae follow the map as the view moves.
-const PARALLAX: float = 0.12
 
 var _size: Vector2 = Vector2.ZERO
 var _explored_mask: PackedByteArray = PackedByteArray()
@@ -80,10 +78,7 @@ static func _picture(mask: PackedByteArray, map: WorldMap) -> ImageTexture:
 
 
 func _process(delta: float) -> void:
-	if not visible:
-		return
-	_look.set_shader_parameter("moved", -get_viewport().get_canvas_transform().origin * PARALLAX)
-	if _change < 1.0:
+	if visible and _change < 1.0:
 		_change = minf(_change + delta / CHANGE_SECONDS, 1.0)
 		_look.set_shader_parameter("change", _change)
 
