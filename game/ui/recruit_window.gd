@@ -2,7 +2,7 @@ class_name RecruitWindow
 extends ModalPanel
 ## Recruiting, in a window of its own (B, or the Recruit button in the top bar). Recruit Location: an icon for each
 ## of the player's sites that recruit (click one to recruit there), which one is chosen, and who is there to take
-## the recruits. Treasury: what the player has and gains each month, by resource ([ResourceIcon]). Recruits: each
+## the recruits (without a commander they stand guard). Treasury: what the player has and gains each month, by resource ([ResourceIcon]). Recruits: each
 ## unit the faction can recruit there with its picture, how many come, its name and its cost; then this month's
 ## mercenaries. A row that cannot be bought now is greyed out, the reason in its tooltip; clicking one recruits.
 
@@ -96,7 +96,7 @@ func _location(state: GameState, site: SiteState, sites: Array[SiteState]) -> VB
 		var leader: UnitDef = Game.content.get_unit(army.commander().def_id)
 		here.append(Lang.t("%s (%d / %d)") % [leader.name if leader != null else "?", Leadership.used(Game.content, army), Leadership.of(Game.content, army)])
 	var who: Label = Parchment.label(Lang.t("Here: %s.") % ", ".join(here) if not here.is_empty() \
-		else Lang.t("No commander here: only new commanders can be recruited."), Parchment.FADED_INK, 14)
+		else Lang.t("No commander here: troops stand guard until one takes them in."), Parchment.FADED_INK, 14)
 	who.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(who)
 	return column
@@ -152,7 +152,7 @@ func _list_recruits(list: VBoxContainer, state: GameState, player: PlayerState, 
 		if unit == null:
 			continue
 		var command: RecruitCommand = RecruitCommand.create(player.id, site.id, unit_id)
-		# The command's own check: slots, money, a commander here with leadership to spare.
+		# The command's own check: slots and money.
 		var check: CommandResult = command.validate(Game.content, state)
 		var count: String = "#%d" % unit.recruit_count if not unit.commander else Lang.t("new army")
 		list.add_child(_row(unit_id, count, unit.name, unit.cost, check, func() -> void: Game.submit(command)))
@@ -170,7 +170,7 @@ func _list_mercenaries(list: VBoxContainer, state: GameState, player: PlayerStat
 		var hired: UnitDef = Game.content.get_unit(offer.unit)
 		var row: Button = _row(offer.unit, Lang.t("hire"), Mercenaries.describe(Game.content, offer), {}, check,
 			func() -> void: Game.submit(command))
-		var joins: String = Lang.t("Leads a new army on this site.") if hired != null and hired.commander else Lang.t("Joins the army on this site.")
+		var joins: String = Lang.t("Leads a new army on this site.") if hired != null and hired.commander else Lang.t("Joins a commander here who can lead them, or stands guard.")
 		row.tooltip_text = joins + Lang.t(" Gone once hired, or when the month ends.") if check.ok else check.reason
 		list.add_child(row)
 

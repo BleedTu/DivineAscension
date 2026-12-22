@@ -10,9 +10,11 @@ class Region:
 	var centre: Vector2i = Vector2i.ZERO
 	## The land tile nearest its middle with no site close by, where its name is written.
 	var middle: Vector2i = Vector2i.ZERO
-	## Its most common land terrain, and how many land tiles it has.
+	## Its most common land terrain, and how many land tiles it has (a region of the ocean: its water, all its tiles).
 	var terrain: String = ""
 	var land: int = 0
+	## A region of the open ocean: no land belongs to it but the smallest isles, and nobody controls it.
+	var ocean: bool = false
 
 var width: int = 0
 ## The region of every tile, row by row.
@@ -26,6 +28,8 @@ var strength: Array[PackedByteArray] = []
 var cells: Array[PackedInt32Array] = []
 ## In which regions each player has any strength, by player id, then region (0 or 1).
 var present: Array[PackedByteArray] = []
+## Which tiles are part of an ocean region (1).
+var open_sea: PackedByteArray = PackedByteArray()
 ## Counts the changes of [member strength].
 var version: int = 0
 var index_key: Vector2i = Vector2i(-1, -1)
@@ -99,6 +103,15 @@ func tiles_of(region: int) -> PackedInt32Array:
 	return cells[region]
 
 
+## Which tiles nobody can have strength on.
+func ocean_tiles() -> PackedByteArray:
+	if open_sea.is_empty():
+		open_sea.resize(tiles.size())
+		for tile: int in tiles.size():
+			open_sea[tile] = 1 if list[tiles[tile]].ocean else 0
+	return open_sea
+
+
 ## Makes room for the strength of [param players] players.
 func fit(players: int) -> void:
 	while strength.size() < players:
@@ -113,7 +126,7 @@ func to_dict() -> Dictionary:
 	var regions: Array[Array] = []
 	for region: Region in list:
 		regions.append([region.words.x, region.words.y, region.words.z, region.centre.x, region.centre.y,
-			region.middle.x, region.middle.y, region.terrain, region.land])
+			region.middle.x, region.middle.y, region.terrain, region.land, 1 if region.ocean else 0])
 	# Runs of tiles of the same region: how many, which.
 	var runs: PackedInt32Array = PackedInt32Array()
 	for tile: int in tiles:
@@ -150,6 +163,8 @@ static func from_dict(data: Dictionary, tile_count: int) -> RegionMap:
 		region.middle = Vector2i(numbers[5], numbers[6])
 		region.terrain = str(raw[7])
 		region.land = numbers[8]
+		# Saves from before the ocean had regions say nothing.
+		region.ocean = numbers.size() > 9 and numbers[9] == 1
 		made.list.append(region)
 	var runs: PackedInt32Array = _numbers(DictRead.get_array(data, "runs"))
 	for at: int in range(0, runs.size() - 1, 2):

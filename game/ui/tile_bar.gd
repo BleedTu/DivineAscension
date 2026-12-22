@@ -108,6 +108,10 @@ func _fill(label: Label, text: String) -> void:
 
 func _show_region(world: int, region: int) -> void:
 	_title.text = RegionInfo.title(world, region)
+	var land: bool = not Game.core.state.worlds[world].regions.list[region].ocean
+	_bar.visible = land
+	_who.visible = land
+	_main_tile.visible = land
 	_slices = slices_of(world, region)
 	_bar.queue_redraw()
 	for old: Node in _who.get_children():

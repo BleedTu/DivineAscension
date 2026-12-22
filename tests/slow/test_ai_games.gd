@@ -7,10 +7,10 @@ extends GutTest
 const MATCH_SEEDS: Array[int] = [3, 8]
 const MATCH_MONTHS: int = 200
 ## One faction alone tames every world it can reach (from test_tame_gate). How long it takes depends mostly on
-## where the dice send it and how the clouds drift (about 170 to 310 months on
-## seeds 1 to 3), so this limit only catches a world that cannot be tamed at all. Random events are off: revolts, beasts and rifts would keep bringing the wild back.
+## where the dice send it and how the clouds drift (about 200 to 390 months on
+## seeds 1 to 5), so this limit only catches a world that cannot be tamed at all. Random events are off: revolts, beasts and rifts would keep bringing the wild back.
 const TAME_SEEDS: Array[int] = [1, 3]
-const TAME_MONTHS: int = 325
+const TAME_MONTHS: int = 400
 
 
 ## Dawn against Dusk (the Senator has its own game below: in a three-way game its AI can take far longer than

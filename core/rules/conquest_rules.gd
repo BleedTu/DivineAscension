@@ -17,7 +17,9 @@ extends RefCounted
 ## - Dead units are removed from their armies.
 ## - The beaten defenders are wiped out: their survivors scatter.
 ## - A beaten attacker keeps its survivors (routed ones included) on the tile it attacked from.
-## - A player army whose commander died scatters, win or lose. Neutral armies need no commander.
+## - When an army's commander died, another commander in it takes over. Without one its survivors join the
+##   commanders of their player who fought beside them and live, as far as those can lead them; the rest stand on
+##   the battle's tile without a commander (where they attacked from, when they were beaten). Neutral armies need none.
 ## - Capturing a lair clears it: its owner-to-be gets the bounty and the lair becomes its cleared site.
 ## - Some sites (gates) cannot be held: entering them takes nothing.
 ## - A site with loot rolls its loot table the first time it is taken from the wild (see [Items]).
@@ -123,6 +125,9 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 	_remove_dead(state, report)
 	Wounds.apply(content, state, report.wounds)
 	Experience.apply(content, state, report.experience)
+	events.append_array(_regroup(content, state, attackers))
+	if report.winner == Battle.DEFENDER:
+		events.append_array(_regroup(content, state, defenders))
 	if report.winner == Battle.ATTACKER:
 		var taker: ArmyState = _first_standing(state, attackers)
 		for defender: ArmyState in defenders:
@@ -131,21 +136,83 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 			events.append(_destroy(state, defender, "defeated"))
 	else:
 		for defender: ArmyState in defenders:
-			if state.get_army(defender.id) != null and _lost_commander(defender):
+			if state.get_army(defender.id) != null and _lost_commander(defender) and (defender.leader_id != 0 or defender.units.is_empty()):
 				events.append(leave_behind(state, defender))
 	for army: ArmyState in attackers:
-		if not _lost_commander(army):
+		if state.get_army(army.id) == null or not _lost_commander(army):
 			continue
 		if army.units.is_empty() and report.winner == Battle.DEFENDER:
 			# Wiped out: the defenders take what the army carried.
 			var holder: ArmyState = _first_standing(state, defenders)
 			if holder != null:
 				events.append_array(_loot(content, army, holder, spoils))
-		events.append(leave_behind(state, army))
+		var left: GameEvent = leave_behind(state, army)
+		if report.winner == Battle.ATTACKER and left.type == GameEvent.ARMY_LEADERLESS:
+			left.data["pos"] = target.to_dict()
+		events.append(left)
 	if report.winner == Battle.ATTACKER:
-		for army: ArmyState in attackers:
-			if state.get_army(army.id) != null and not army.leaderless():
-				events.append_array(_move_in(content, state, army, target))
+		# Those with a commander first: they take the site and what is found there.
+		for led: bool in [true, false]:
+			for army: ArmyState in attackers:
+				if state.get_army(army.id) != null and army.leaderless() != led:
+					events.append_array(_move_in(content, state, army, target))
+	return events
+
+
+## What becomes of those of [param armies] (one side of a battle) whose commander died in it: the best other commander
+## in the army takes over, else its survivors join the living commanders of their player among [param armies], as many
+## as those can lead, with the army's baggage. An army all of whose survivors joined is gone.
+static func _regroup(content: ContentDB, state: GameState, armies: Array[ArmyState]) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	for army: ArmyState in armies:
+		if army.owner < 0 or army.leader_id == 0 or army.units.is_empty() or not _lost_commander(army):
+			continue
+		var told: Dictionary = {"army": army.id, "owner": army.owner, "pos": army.pos.to_dict(), "joined": 0, "leader": ""}
+		var next: UnitDef = null
+		for unit: UnitState in army.units:
+			var def: UnitDef = content.get_unit(unit.def_id)
+			if def != null and def.commander and (next == null or def.leadership > next.leadership):
+				next = def
+				army.leader_id = unit.id
+		if next != null:
+			told["leader"] = next.id
+			events.append(GameEvent.make(GameEvent.ARMY_REGROUPED, told))
+			continue
+		var joined: int = 0
+		var first: ArmyState = null
+		for friend: ArmyState in armies:
+			if friend == army or friend.owner != army.owner or friend.leaderless() or army.units.is_empty():
+				continue
+			var room: int = Leadership.room(content, friend)
+			var staying: Array[UnitState] = []
+			var moved: Dictionary[int, bool] = {}
+			for unit: UnitState in army.units:
+				var points: int = Leadership.points_of(content.get_unit(unit.def_id))
+				if points > room:
+					staying.append(unit)
+					continue
+				room -= points
+				moved[unit.id] = true
+				friend.units.append(unit)
+			if moved.is_empty():
+				continue
+			first = friend if first == null else first
+			joined += moved.size()
+			army.units = staying
+			var kept: Array[ItemState] = []
+			for item: ItemState in army.items:
+				(friend.items if moved.has(item.bearer) else kept).append(item)
+			army.items = kept
+		if joined == 0:
+			continue
+		var worn: Array[ItemState] = army.items.filter(func(item: ItemState) -> bool: return item.bearer != ItemState.BAGGAGE)
+		army.items = army.items.filter(func(item: ItemState) -> bool: return item.bearer == ItemState.BAGGAGE)
+		Items.loot(content, army, first)
+		army.items = worn
+		told["joined"] = joined
+		events.append(GameEvent.make(GameEvent.ARMY_REGROUPED, told))
+		if army.units.is_empty():
+			state.remove_army(army.id)
 	return events
 
 
@@ -317,6 +384,9 @@ static func battle_rng(state: GameState, target: WorldPos, attacker_id: int) -> 
 static func _first_standing(state: GameState, armies: Array[ArmyState]) -> ArmyState:
 	for candidate: ArmyState in armies:
 		if state.get_army(candidate.id) != null and not _lost_commander(candidate):
+			return candidate
+	for candidate: ArmyState in armies:
+		if state.get_army(candidate.id) != null and not candidate.units.is_empty():
 			return candidate
 	return null
 

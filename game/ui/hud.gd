@@ -757,10 +757,18 @@ func _on_events(events: Array[GameEvent]) -> void:
 			GameEvent.ARMY_HALTED:
 				if DictRead.get_int(event.data, "owner") == human:
 					_say(Lang.t("Enemies were hidden on the way (%s): your army stops in front of them.") % _owner_name(DictRead.get_int(event.data, "by")))
+			GameEvent.ARMY_REGROUPED:
+				if DictRead.get_int(event.data, "owner") == human:
+					var heir: UnitDef = Game.content.get_unit(DictRead.get_string(event.data, "leader"))
+					var led_on: String = Lang.t("A commander fell: %s takes over the army.") % heir.name if heir != null \
+						else Lang.n("A commander fell: %d survivor joins another commander.", "A commander fell: %d survivors join other commanders.",
+						DictRead.get_int(event.data, "joined")) % DictRead.get_int(event.data, "joined")
+					_say(led_on)
+					_chronicle.add(led_on)
 			GameEvent.ARMY_LEADERLESS:
 				if DictRead.get_int(event.data, "owner") == human:
 					var where: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
-					var told: String = Lang.t("A commander fell: %d troops wait leaderless at (%d, %d) for another commander.") % [
+					var told: String = Lang.t("A commander fell: %d troops stand guard at (%d, %d) until another commander takes them in.") % [
 						DictRead.get_int(event.data, "count"), where.cell.x, where.cell.y]
 					_say(told)
 					_chronicle.add(told)

@@ -3,7 +3,8 @@ extends RefCounted
 ## How many troops an army's commanders can lead. Every commander has leadership points
 ## ([member UnitDef.leadership]); every other unit takes up command points ([member UnitDef.command_points], 1
 ## for most, 2 for a knight). A player's army may hold troops worth as many points as its commanders' leadership
-## together. Recruits, hired mercenaries, summons and transferred troops join only where there is room; troops a
+## together. Summons and transferred troops join only where there is room; recruits and hired mercenaries
+## nobody there can lead stand guard on the tile instead ([method station]); troops a
 ## world event brings to a full army are left on its tile as leaderless troops. An army over its limit (a
 ## second commander in it fell) keeps its troops but takes in no more. Neutral armies and leaderless troops
 ## have no limit.
@@ -48,6 +49,36 @@ static func army_with_room(content: ContentDB, state: GameState, pos: WorldPos, 
 		if army.owner == player_id and not army.leaderless() and room(content, army) >= points:
 			return army
 	return null
+
+
+## [param player_id]'s troops without a commander on [param pos], made when there are none: they stand guard until a
+## commander takes them in ([method ArmyState.leaderless]).
+static func guard_on(state: GameState, pos: WorldPos, player_id: int) -> ArmyState:
+	for army: ArmyState in state.armies_at(pos):
+		if army.owner == player_id and army.leaderless():
+			return army
+	var band: ArmyState = ArmyState.new()
+	band.id = state.new_id()
+	band.owner = player_id
+	band.pos = pos.duplicate_pos()
+	state.armies[band.id] = band
+	return band
+
+
+## Puts [param count] new [param unit] on [param pos]: into the player's first army there that can lead them, else
+## they stand guard. Returns the army they are in.
+static func station(content: ContentDB, state: GameState, pos: WorldPos, player_id: int, unit: UnitDef, count: int) -> ArmyState:
+	var army: ArmyState = army_with_room(content, state, pos, player_id, points_of(unit) * count)
+	var fresh: bool = false
+	if army == null:
+		army = guard_on(state, pos, player_id)
+		fresh = army.units.is_empty()
+	for _i: int in count:
+		army.units.append(UnitState.create(state.new_id(), unit))
+	if fresh:
+		# They have not walked: whoever takes them in this month is not slowed by it.
+		army.ap = army.max_ap(content)
+	return army
 
 
 ## How far over its limit [param army] would be with [param gained] units added and [param lost] ones gone

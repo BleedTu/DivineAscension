@@ -12,6 +12,12 @@ class Division:
 	## whole to one region.
 	var water: PackedStringArray = PackedStringArray()
 	var lake: int = 150
+	## Water of the open ocean and about how many tiles its regions have; patches smaller than [member pocket] stay
+	## with the land. Land the ocean cuts off is a region of its own from [member isle] land tiles on.
+	var deep: PackedStringArray = PackedStringArray()
+	var ocean: int = 500
+	var pocket: int = 60
+	var isle: int = 12
 	## How hard terrain is to cross for a growing region, by terrain id; missing: its move cost.
 	var cross: Dictionary[String, int] = {}
 
@@ -57,6 +63,13 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RegionsDef
 		division.size = clampi(DictRead.get_int(entry, "size", 200), 20, 10000)
 		division.water = DictRead.get_string_array(entry, "water")
 		division.lake = maxi(DictRead.get_int(entry, "lake", 150), 0)
+		division.deep = DictRead.get_string_array(entry, "deep")
+		division.ocean = clampi(DictRead.get_int(entry, "ocean", 500), 20, 100000)
+		division.pocket = maxi(DictRead.get_int(entry, "pocket", 60), 1)
+		division.isle = maxi(DictRead.get_int(entry, "isle", 12), 1)
+		for terrain_id: String in division.deep:
+			if not division.water.has(terrain_id):
+				errors.append("regions.json: deep terrain '%s' must be water too" % terrain_id)
 		var cross: Dictionary = DictRead.get_dict(entry, "cross")
 		for terrain_id: Variant in cross:
 			division.cross[str(terrain_id)] = clampi(DictRead.get_int(cross, str(terrain_id), 1), 1, MOST_CROSS)

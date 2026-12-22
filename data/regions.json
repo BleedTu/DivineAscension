@@ -1,10 +1,14 @@
 {
-	"_comment": "Regions and control (a trial; new games turn it off or on, README). worlds = the worlds divided into regions, and how: size = about how many land tiles a region has; water = terrain that does not count as land: it belongs to the region that reaches it first, borders run on through it, and a lake of up to lake tiles belongs whole to one region (the sea at the map's edge is never a lake); cross = how hard terrain is to cross for a growing region, so borders follow mountains and shores (missing: the terrain's move_cost). names = made-up names by a region's main terrain: a word of first with one of last (the first entry is for every terrain not named). All names are placeholders for the creative lead's.",
+	"_comment": "Regions and control (a trial; new games turn it off or on, README). worlds = the worlds divided into regions, and how: size = about how many land tiles a region has; water = terrain that does not count as land: it belongs to the region that reaches it first, borders run on through it, and a lake of up to lake tiles belongs whole to one region (the sea at the map's edge is never a lake); deep = the water of the open ocean, which has regions of its own of about ocean tiles, never one with land (a patch of it smaller than pocket tiles, or in a lake, stays with the land around it; nobody controls the ocean yet); isle = land cut off by the ocean is a region of its own from this many land tiles, less belongs to the ocean around it; cross = how hard terrain is to cross for a growing region, so borders follow mountains and shores (missing: the terrain's move_cost). names = made-up names by a region's main terrain: a word of first with one of last (the first entry is for every terrain not named). All names are placeholders for the creative lead's.",
 	"worlds": [
 		{
 			"id": "mortal_realm",
 			"size": 200,
 			"lake": 150,
+			"deep": ["deep_sea"],
+			"ocean": 500,
+			"pocket": 60,
+			"isle": 12,
 			"water": ["sea", "deep_sea", "fjord", "fjord_ice"],
 			"cross": { "sea": 7, "deep_sea": 10, "fjord": 7, "fjord_ice": 7, "mountains": 9, "canyon_wall": 9, "glacier": 5, "stone": 4, "hills": 3, "swamp": 3 }
 		}
@@ -49,6 +53,9 @@
 		  "last": ["fall", "gulch", "jaw", "maw", "mesa", "reach", "rift", "scar", "spire", "waste"] },
 		{ "terrain": ["tundra", "snow_pine", "glacier"],
 		  "first": ["Bear", "Bitter", "Blue", "Drift", "Elk", "Frost", "Hoar", "Ice", "Long", "North", "Pale", "Rime", "Seal", "Snow", "Still", "White", "Winter", "Wolf"],
-		  "last": ["barren", "fell", "gard", "heim", "holm", "mark", "ness", "reach", "sund", "vik", "waste", "wold"] }
+		  "last": ["barren", "fell", "gard", "heim", "holm", "mark", "ness", "reach", "sund", "vik", "waste", "wold"] },
+		{ "terrain": ["deep_sea"],
+		  "first": ["Abyss", "Anchor", "Black", "Blind", "Cold", "Drown", "Grey", "Hollow", "Kraken", "Leviathan", "Lost", "Moon", "Pearl", "Salt", "Silent", "Siren", "Storm", "Whale"],
+		  "last": ["current", "deep", "drift", "gulf", "main", "reach", "sound", "swell", "tide", "trench", "waste", "water"] }
 	]
 }

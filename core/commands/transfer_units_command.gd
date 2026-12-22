@@ -102,15 +102,9 @@ func apply(_content: ContentDB, state: GameState) -> Array[GameEvent]:
 
 ## The player's leaderless troops on [param giver]'s tile, made when there are none.
 static func left_behind(state: GameState, giver: ArmyState) -> ArmyState:
-	for army: ArmyState in state.armies_at(giver.pos):
-		if army.owner == giver.owner and army.leaderless():
-			return army
-	var band: ArmyState = ArmyState.new()
-	band.id = state.new_id()
-	band.owner = giver.owner
-	band.pos = giver.pos.duplicate_pos()
-	band.ap = giver.ap
-	state.armies[band.id] = band
+	var band: ArmyState = Leadership.guard_on(state, giver.pos, giver.owner)
+	if band.units.is_empty():
+		band.ap = giver.ap
 	return band
 
 

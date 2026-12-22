@@ -202,20 +202,52 @@ func test_a_muster_shows_the_armies_without_fighting() -> void:
 	assert_eq(core.state.checksum(), with_site)
 
 
-func test_winners_who_lost_a_commander_stay_behind_leaderless_and_the_rest_move_in() -> void:
+func test_survivors_without_a_commander_join_one_with_room_and_the_rest_take_the_tile() -> void:
 	var a: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 0), STRONG)
-	var b: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 0), {"dawn_herald": 1, "dawn_spearman": 2})
+	var b: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 0), {"dawn_herald": 1, "dawn_spearman": 6})
+	# Room for 4 of the 6.
+	while Leadership.room(core.content, a) > 4:
+		a.units.append(UnitState.create(core.state.new_id(), core.content.get_unit("dawn_spearman")))
+	var sword: ItemState = Items.give(core.content, core.state, b, "gilded_idol")
+	var before: int = a.units.size()
 	b.units = b.units.filter(func(unit: UnitState) -> bool: return unit.id != b.leader_id)
 	TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(2, 0), {"militia": 1})
 	var target: WorldPos = WorldPos.at(0, Vector2i(2, 0))
 	var events: Array[GameEvent] = ConquestRules.attack(core.content, core.state, [a, b] as Array[ArmyState], target)
 	assert_eq(_battles(events).size(), 1)
+	assert_true(_types(events).has(GameEvent.ARMY_REGROUPED))
 	assert_true(_types(events).has(GameEvent.ARMY_LEADERLESS))
+	assert_eq(Leadership.room(core.content, a), 0, "as many as the living commander can lead")
+	assert_eq(a.units.size(), before + 4)
+	assert_true(a.items.has(sword), "the baggage goes with them")
 	var band: ArmyState = core.state.get_army(b.id)
-	assert_not_null(band, "the survivors stay")
+	assert_eq(band.units.size(), 2, "the rest stay together")
 	assert_true(band.leaderless())
-	assert_true(band.pos.equals(WorldPos.at(0, Vector2i(1, 0))), "where they last stood")
-	assert_true(core.state.get_army(a.id).pos.equals(target), "the winners still move in")
+	assert_true(band.pos.equals(target), "where the battle was")
+	assert_true(core.state.get_army(a.id).pos.equals(target), "as the winners do")
+
+
+func test_another_commander_in_the_army_takes_over() -> void:
+	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 0), {"dawn_herald": 1, "captain": 1, "dawn_spearman": 12})
+	army.units = army.units.filter(func(unit: UnitState) -> bool: return unit.id != army.leader_id)
+	TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(2, 0), {"militia": 1})
+	var target: WorldPos = WorldPos.at(0, Vector2i(2, 0))
+	var events: Array[GameEvent] = ConquestRules.attack(core.content, core.state, [army] as Array[ArmyState], target)
+	assert_false(_types(events).has(GameEvent.ARMY_LEADERLESS))
+	assert_false(army.leaderless())
+	assert_eq(army.commander().def_id, "captain")
+	assert_true(army.pos.equals(target))
+
+
+func test_survivors_of_a_beaten_attack_join_the_commander_who_lives() -> void:
+	var far: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 0), {"captain": 1})
+	var fallen: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 0), {"dawn_herald": 1, "dawn_spearman": 3})
+	var other: ArmyState = TestFixtures.add_army(core, 1, Vector2i(1, 0), {"dusk_seer": 1})
+	fallen.units = fallen.units.filter(func(unit: UnitState) -> bool: return unit.id != fallen.leader_id)
+	ConquestRules._regroup(core.content, core.state, [fallen, other, far] as Array[ArmyState])
+	assert_null(core.state.get_army(fallen.id), "nobody is left behind")
+	assert_eq(far.units.size(), 4)
+	assert_eq(other.units.size(), 1, "never someone else's commander")
 
 
 func test_defenders_who_lost_their_commander_but_held_stay_leaderless() -> void:
@@ -224,5 +256,10 @@ func test_defenders_who_lost_their_commander_but_held_stay_leaderless() -> void:
 	var raider: ArmyState = TestFixtures.add_army(core, 1, Vector2i(1, 0), {"dusk_seer": 1})
 	var events: Array[GameEvent] = ConquestRules.attack(core.content, core.state, [raider] as Array[ArmyState], WorldPos.at(0, Vector2i(2, 0)))
 	assert_eq(_battles(events).size(), 1)
+	assert_true(_types(events).has(GameEvent.ARMY_LEADERLESS))
+	home.leader_id = 0
+	raider = TestFixtures.add_army(core, 1, Vector2i(1, 0), {"dusk_seer": 1})
+	events = ConquestRules.attack(core.content, core.state, [raider] as Array[ArmyState], WorldPos.at(0, Vector2i(2, 0)))
+	assert_false(_types(events).has(GameEvent.ARMY_LEADERLESS), "guards who win lost no commander")
 	assert_not_null(core.state.get_army(home.id), "they defend themselves and stay")
 	assert_true(core.state.get_army(home.id).leaderless())

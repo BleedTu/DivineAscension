@@ -272,7 +272,7 @@ func _draw_names() -> void:
 	var me: int = state.current().id
 	for index: int in _map.list.size():
 		var region: RegionMap.Region = _map.list[index]
-		if vision != MapVision.LAND and Sight.explored(state, me, WorldPos.at(_world, region.centre)):
+		if vision != MapVision.LAND and not region.ocean and Sight.explored(state, me, WorldPos.at(_world, region.centre)):
 			_names.draw_set_transform(Vector2.ZERO)
 			_draw_box(_names, region.centre, NAME_COLOR)
 			_names.draw_set_transform((Vector2(region.centre) + Vector2(0.5, 0.0)) * MapView.TILE, 0.0, Vector2.ONE / _zoom)

@@ -367,6 +367,11 @@ static func _recruit(core: GameCore, player_id: int) -> Array[GameEvent]:
 				# Commanders here full: a new commander first, who then leads the next troops.
 				var full: bool = _full_here(core, faction, player, site)
 				choice = _commander_choice(core, faction, player, true) if full else _best_troop(core, faction, player)
+				var troop: UnitDef = core.content.get_unit(choice)
+				if troop != null and not troop.commander \
+						and Leadership.army_with_room(core.content, state, site.pos, player_id, Leadership.points_of(troop) * troop.recruit_count) == null:
+					# It keeps its money rather than raise guards nobody leads.
+					break
 			if choice.is_empty():
 				break
 			var result: CommandResult = core.submit(RecruitCommand.create(player_id, site.id, choice))

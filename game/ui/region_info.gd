@@ -9,7 +9,9 @@ static func title(world: int, region: int) -> String:
 	var state: GameState = Game.core.state
 	var control: int = RegionControl.control_of(Game.content, state, state.current().id, world, region)
 	var mine: String = Lang.t("your control %d, %s") % [control, band_name(Game.content.regions.band_of(control).id)]
-	if control == 0:
+	if state.worlds[world].regions.list[region].ocean:
+		mine = Lang.t("open ocean: nobody controls it")
+	elif control == 0:
 		mine = Lang.t("you have no control here")
 	return Game.content.regions.name_of(state.worlds[world].regions.list[region].words) + "   |   " + mine
 

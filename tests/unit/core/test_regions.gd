@@ -48,8 +48,11 @@ func test_every_tile_is_in_one_region_in_one_piece() -> void:
 	assert_eq(regions.tiles.size(), map.tiles.size())
 	assert_between(regions.list.size(), 8, 40)
 	var land: PackedByteArray = RegionMaker.land_of(core.content, map)
-	var land_tiles: int = land.count(1)
-	assert_between(float(land_tiles) / regions.list.size(), 110.0, 290.0, "about 200 land tiles each")
+	var of_land: int = 0
+	for region: RegionMap.Region in regions.list:
+		of_land += 0 if region.ocean else 1
+	assert_gt(regions.list.size(), of_land, "the ocean has regions too")
+	assert_between(float(land.count(1)) / of_land, 110.0, 290.0, "about 200 land tiles each")
 	var seen: PackedByteArray = PackedByteArray()
 	seen.resize(regions.tiles.size())
 	var pieces: PackedInt32Array = PackedInt32Array()
@@ -89,6 +92,35 @@ func test_a_lake_belongs_whole_to_one_region() -> void:
 			for tile: int in lake:
 				owners[map.regions.tiles[tile]] = true
 			assert_eq(owners.size(), 1)
+
+
+func test_the_ocean_has_regions_of_its_own() -> void:
+	var core: GameCore = GameCore.new_game(TestFixtures.content(), _setup(7))
+	var map: WorldMap = core.state.worlds[0]
+	var regions: RegionMap = map.regions
+	var division: RegionsDef.Division = core.content.regions.divisions[map.def_id]
+	var land: PackedByteArray = RegionMaker.land_of(core.content, map)
+	var isles: int = 0
+	for tile: int in regions.tiles.size():
+		if regions.list[regions.tiles[tile]].ocean:
+			isles += land[tile]
+	assert_lt(isles, division.isle * 4, "no land but the smallest isles")
+	for region: int in regions.list.size():
+		var deep: int = 0
+		for tile: int in regions.tiles_of(region):
+			deep += 1 if division.deep.has(map.terrain_at(Vector2i(tile % map.width, floori(float(tile) / map.width)))) else 0
+		if regions.list[region].ocean:
+			assert_eq(regions.list[region].terrain, "deep_sea")
+			assert_gt(deep, 0)
+			for player: PlayerState in core.state.players:
+				assert_false(regions.is_present(player.id, region), "nobody controls it")
+		else:
+			assert_lt(deep, division.pocket + division.lake, "land regions end at the shallows")
+	var text: String = JSON.stringify(regions.to_dict())
+	var parsed: Dictionary = JSON.parse_string(text)
+	var loaded: RegionMap = RegionMap.from_dict(parsed, regions.tiles.size())
+	assert_eq(loaded.list.map(func(region: RegionMap.Region) -> bool: return region.ocean),
+		regions.list.map(func(region: RegionMap.Region) -> bool: return region.ocean))
 
 
 func test_the_same_seed_makes_the_same_regions_and_leaves_the_game_as_it_was() -> void:

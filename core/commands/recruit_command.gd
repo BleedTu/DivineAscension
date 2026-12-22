@@ -1,7 +1,8 @@
 class_name RecruitCommand
 extends Command
 ## Recruits one group of a unit at a site the player holds. Each site has a few recruitment slots a month.
-## Troops join the player's first army on the site whose commanders can lead them ([Leadership]); a recruited
+## Troops join the player's first army on the site whose commanders can lead them ([Leadership]); without one they
+## stand guard on the site until a commander takes them in; a recruited
 ## commander leads a new army there, which cannot move until next month. A unit tagged "unique" (a deity) is recruited only while the player has none.
 
 const TYPE: String = "recruit"
@@ -40,13 +41,8 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused(Lang.t("There is only one %s, and it already serves you.") % unit.name)
 	if not Economy.can_afford(state.players[player], unit.cost):
 		return CommandResult.refused(Lang.t("Not enough resources (%s).") % Economy.describe(unit.cost))
-	if not unit.commander and army_here(state, site, player) == null:
-		return CommandResult.refused(Lang.t("Troops need a commander on the site to lead them."))
 	if not Imperium.can_take(content, state, state.players[player], unit.recruit_count):
 		return CommandResult.refused(Lang.t("A noble may have at most %d troops.") % Imperium.subject_def(content, state.players[player]).noble_army_cap)
-	var points: int = Leadership.points_of(unit) * unit.recruit_count
-	if not unit.commander and Leadership.army_with_room(content, state, site.pos, player, points) == null:
-		return CommandResult.refused(Lang.t("Your commanders here cannot lead %d more command points.") % points)
 	return CommandResult.accepted()
 
 
@@ -85,9 +81,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		army.ap = 0
 		state.armies[army.id] = army
 	else:
-		army = Leadership.army_with_room(content, state, site.pos, player, Leadership.points_of(unit) * unit.recruit_count)
-		for _i: int in unit.recruit_count:
-			army.units.append(UnitState.create(state.new_id(), unit))
+		army = Leadership.station(content, state, site.pos, player, unit, unit.recruit_count)
 	return [GameEvent.make(GameEvent.RECRUITED, {"player": player, "site": site_id, "unit": unit_id, "count": unit.recruit_count, "army": army.id})]
 
 
