@@ -10,7 +10,7 @@ extends RefCounted
 ## 3. The open ocean is divided the same way for itself: no region has both land and ocean ([method _zones]).
 ## 4. Regions left with little land (or little ocean) join the neighbour they share the longest border with.
 ##
-## Uses random numbers of its own, made from the game's seed, so a game is the same with regions as without.
+## Uses random numbers of its own, made from the game's seed, so the land is the same with regions as without.
 
 ## A tile's cost is its terrain's times this, plus up to [constant WOBBLE] so borders wander.
 const COST: int = 4

@@ -32,6 +32,15 @@
 			{ "id": "core", "from": 80 }
 		]
 	},
+	"population": {
+		"_comment": "The people of the regions. A region starts with start people and those of its settlements (data/sites.json people), all of race race, and holds at most most percent of that. Each month growth percent of its free people of a race are born (parts of a person are kept for later); whoever works in a site or marches with an army adds none. Workers and recruits come from the free people. A unit is of the race one of its tags names; units with a tag of outside (slaves are bought elsewhere), and those of no race (spirits, gods), are not taken from the people. obey = the people obey the faction with the most control of their region, if it has at least this much; where nobody has, the one with the most control of the tile, if it is as much.",
+		"start": 40,
+		"most": 200,
+		"race": "human",
+		"races": { "human": { "growth": 2 } },
+		"outside": ["slave"],
+		"obey": 25
+	},
 	"names": [
 		{ "terrain": ["plains", "weald_clearing"],
 		  "first": ["Amber", "Barley", "Bright", "Crow", "Ever", "Fair", "Gold", "Harrow", "Hart", "High", "Lark", "Long", "Mill", "Oat", "Raven", "Rye", "Summer", "Swan", "Thorn", "West", "White", "Wind", "Wolf", "Wych"],

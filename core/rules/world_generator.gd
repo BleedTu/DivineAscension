@@ -40,11 +40,17 @@ class Result:
 	var taken: Dictionary[Vector2i, bool] = {}
 	## How many times the base size's area the map has: what the world's counts grow by.
 	var ratio: float = 1.0
+	## The content, when the world will be divided into regions with a population; else null.
+	var peopled: ContentDB = null
 
 
 ## Makes [param def]'s world for a game of [param map_size] (0: its base size; see [method ContentDB.world_size]).
-static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_count: int, map_size: int = 0) -> Result:
+## [param regions_on]: the game is played with regions; a world divided into them gets fewer of the sites players can
+## build themselves or do without ([member WorldDef.SiteRule.regions_percent]), and those stand on the ground they are built on.
+static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_count: int, map_size: int = 0, regions_on: bool = false) -> Result:
 	var result: Result = Result.new()
+	if regions_on and content.regions.divisions.has(def.id):
+		result.peopled = content
 	var size: Vector2i = content.world_size(def.id, map_size)
 	var base: WorldDef = content.get_world(content.parent_of(def.id))
 	result.ratio = content.area_ratio(def.id, map_size)
@@ -240,8 +246,15 @@ static func _place_sites(map: WorldMap, result: Result, def: WorldDef, regions: 
 			if placed.site == rule.near:
 				anchors.append(placed.cell)
 		var pool: Array[Vector2i] = []
+		var ground: PackedStringArray = rule.terrain
+		var count: int = WorldDef.scaled(rule.count, rule.scale, result.ratio)
+		if result.peopled != null:
+			count = roundi(count * rule.regions_percent / 100.0)
+			var site_def: SiteDef = result.peopled.get_site(rule.site)
+			if site_def != null and site_def.build != null:
+				ground = site_def.build.terrain
 		for terrain_id: String in by_terrain:
-			if not rule.terrain.is_empty() and not rule.terrain.has(terrain_id):
+			if not ground.is_empty() and not ground.has(terrain_id):
 				continue
 			for cell: Vector2i in by_terrain[terrain_id]:
 				if (rule.regions.is_empty() or rule.regions.has(regions[cell] if regions.has(cell) else "")) \
@@ -253,7 +266,7 @@ static func _place_sites(map: WorldMap, result: Result, def: WorldDef, regions: 
 			var roomy: Array[Vector2i] = pool.filter(func(at: Vector2i) -> bool:
 				return _clear(result.taken, at, def.site_spacing + reach))
 			pool = _clearest(map, roomy, rule)
-		for _n: int in WorldDef.scaled(rule.count, rule.scale, result.ratio):
+		for _n: int in count:
 			var cell: Vector2i = _draw(pool, func(at: Vector2i) -> bool: return _clear(result.taken, at, def.site_spacing + reach), rng)
 			if cell == NONE:
 				break

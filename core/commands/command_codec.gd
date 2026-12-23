@@ -35,6 +35,10 @@ static func from_dict(data: Dictionary) -> Command:
 			return SetBattleOrderCommand.from_fields(data)
 		PlaceUnitsCommand.TYPE:
 			return PlaceUnitsCommand.from_fields(data)
+		BuildCommand.TYPE:
+			return BuildCommand.from_fields(data)
+		WorkCommand.TYPE:
+			return WorkCommand.from_fields(data)
 		DebugCommand.TYPE:
 			return DebugCommand.from_fields(data)
 		DeclareWarCommand.TYPE:

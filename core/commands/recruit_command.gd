@@ -1,6 +1,8 @@
 class_name RecruitCommand
 extends Command
-## Recruits one group of a unit at a site the player holds. Each site has a few recruitment slots a month.
+## Recruits one group of a unit at a site the player holds. Each site has a few recruitment slots a month: homes
+## recruit everyone, towns troops only, and only in regions with a population ([method slots_at]). There the recruits
+## come from the region's free people ([Population]).
 ## Troops join the player's first army on the site whose commanders can lead them ([Leadership]); without one they
 ## stand guard on the site until a commander takes them in; a recruited
 ## commander leads a new army there, which cannot move until next month. A unit tagged "unique" (a deity) is recruited only while the player has none.
@@ -28,22 +30,35 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var site: SiteState = state.get_site(site_id)
 	if site == null or site.owner != player:
 		return CommandResult.refused(Lang.t("You do not hold that site."))
-	var site_def: SiteDef = content.get_site(site.def_id)
-	if site_def == null or not site_def.recruit:
+	var slots: int = slots_at(content, state, site)
+	if slots <= 0:
 		return CommandResult.refused(Lang.t("Nobody can be recruited here."))
-	if site.slots_left(site_def.recruit_slots, state.turn) <= 0:
+	if site.slots_left(slots, state.turn) <= 0:
 		return CommandResult.refused(Lang.t("This site has recruited all it can this month."))
 	var faction: FactionDef = content.get_faction(state.players[player].faction_id)
 	var unit: UnitDef = content.get_unit(unit_id)
 	if unit == null or faction == null or not (faction.recruits.has(unit_id) or debug_recruit(content, state, player, unit)):
 		return CommandResult.refused(Lang.t("Your faction cannot recruit that."))
+	if unit.commander and not content.get_site(site.def_id).recruit:
+		return CommandResult.refused(Lang.t("Commanders are recruited at your home only."))
 	if unique_taken(state, player, unit):
 		return CommandResult.refused(Lang.t("There is only one %s, and it already serves you.") % unit.name)
 	if not Economy.can_afford(state.players[player], unit.cost):
 		return CommandResult.refused(Lang.t("Not enough resources (%s).") % Economy.describe(unit.cost))
 	if not Imperium.can_take(content, state, state.players[player], unit.recruit_count):
 		return CommandResult.refused(Lang.t("A noble may have at most %d troops.") % Imperium.subject_def(content, state.players[player]).noble_army_cap)
-	return CommandResult.accepted()
+	var refusal: String = Population.refusal(content, state, player, site.pos, unit, unit.recruit_count)
+	return CommandResult.accepted() if refusal.is_empty() else CommandResult.refused(refusal)
+
+
+## How many groups can be recruited at [param site] each month; 0 where nobody can.
+static func slots_at(content: ContentDB, state: GameState, site: SiteState) -> int:
+	var def: SiteDef = content.get_site(site.def_id)
+	if def == null:
+		return 0
+	if def.recruit:
+		return def.recruit_slots
+	return def.levy_slots if Population.on(state, site.pos.world) != null else 0
 
 
 ## Whether [param unit] is unique and [param player_id] already has it in one of their armies.
@@ -67,6 +82,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var site: SiteState = state.get_site(site_id)
 	var unit: UnitDef = content.get_unit(unit_id)
 	Economy.pay(state.players[player], unit.cost)
+	Population.enlist(content, state, site.pos, unit, unit.recruit_count)
 	site.recruited_count = (site.recruited_count if site.recruited_turn == state.turn else 0) + 1
 	site.recruited_turn = state.turn
 	var army: ArmyState

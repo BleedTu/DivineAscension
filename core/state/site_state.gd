@@ -33,6 +33,10 @@ var looted: bool = false
 var worked: int = 0
 ## It rumbles: it erupts when this month ends ([Perils]).
 var rumbling: bool = false
+## Months until it is built; 0 when it stands ([BuildCommand]).
+var building: int = 0
+## The people working there, by race ([Population]).
+var workers: Dictionary[String, int] = {}
 ## For a gate: the tile at its other end, on another world. Null for every other site.
 var link: WorldPos = null
 
@@ -50,6 +54,13 @@ func slots_left(slots: int, turn: int) -> int:
 	return slots - (recruited_count if recruited_turn == turn else 0)
 
 
+func worker_count() -> int:
+	var count: int = 0
+	for race: String in workers:
+		count += workers[race]
+	return count
+
+
 func to_dict() -> Dictionary:
 	var data: Dictionary = {"id": id, "def": def_id, "pos": pos.to_dict(), "owner": owner, "recruited": recruited_turn, "recruited_count": recruited_count, "lair_age": lair_age}
 	if looted:
@@ -58,6 +69,10 @@ func to_dict() -> Dictionary:
 		data["worked"] = worked
 	if rumbling:
 		data["rumbling"] = true
+	if building > 0:
+		data["building"] = building
+	if not workers.is_empty():
+		data["workers"] = workers.duplicate()
 	if link != null:
 		data["link"] = link.to_dict()
 	return data
@@ -75,6 +90,8 @@ static func from_dict(data: Dictionary) -> SiteState:
 	site.looted = DictRead.get_bool(data, "looted", false)
 	site.worked = maxi(DictRead.get_int(data, "worked"), 0)
 	site.rumbling = DictRead.get_bool(data, "rumbling", false)
+	site.building = maxi(DictRead.get_int(data, "building"), 0)
+	site.workers = RegionMap.people_from(DictRead.get_dict(data, "workers"))
 	if data.has("link"):
 		site.link = WorldPos.from_dict(DictRead.get_dict(data, "link"))
 	return site

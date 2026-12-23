@@ -9,7 +9,7 @@ extends RefCounted
 ##
 ## Their control of a tile is their share of all strength there ([method RegionMap.share_at]). Of what a held site
 ## makes, every player gets their control of its tile in percent, whoever holds it; the rest is lost ([Economy]). Their
-## control of a region ([method control_of]) only sums this up; no rule uses it.
+## control of a region ([method control_of]) sums this up; it decides whom the people there obey ([Population]).
 ##
 ## Nobody has strength on the open ocean ([member RegionMap.Region.ocean]) until it gets rules of its own.
 ##
@@ -272,6 +272,15 @@ static func paying_sites(content: ContentDB, state: GameState, world: int, regio
 	return found
 
 
+## All sites of [param region] of world [param world].
+static func sites_in(content: ContentDB, state: GameState, world: int, region: int) -> Array[SiteState]:
+	var map: RegionMap = state.worlds[world].regions
+	_index(content, state, map, world)
+	var found: Array[SiteState] = []
+	found.assign(map.sites[region])
+	return found
+
+
 ## An army is a guest in a region whose main tile belongs to someone its owner is not at war with: there it brings no
 ## strength, so nobody lives off a friend's land by standing on it.
 static func _counts(content: ContentDB, state: GameState, map: RegionMap, army: ArmyState) -> bool:
@@ -311,6 +320,7 @@ static func _index(content: ContentDB, state: GameState, map: RegionMap, world: 
 	if key == map.index_key:
 		return
 	map.index_key = key
+	map.sites.clear()
 	map.paying.clear()
 	map.worth.clear()
 	map.forts.clear()
@@ -318,10 +328,12 @@ static func _index(content: ContentDB, state: GameState, map: RegionMap, world: 
 	map.centre_owner.resize(map.list.size())
 	map.centre_owner.fill(RegionMap.NO_CENTRE)
 	for _region: int in map.list.size():
+		map.sites.append([])
 		map.paying.append([])
 		map.worth.append(PackedFloat32Array())
 	for site: SiteState in state.sites_on(world):
 		var region: int = map.region_at(site.pos.cell)
+		map.sites[region].append(site)
 		var def: SiteDef = content.get_site(site.def_id)
 		if def == null:
 			continue

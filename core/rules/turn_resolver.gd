@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## Responsible for: passing the turn on and running the end-of-month steps in a fixed order: the battles
 ## ordered this month ([method ConquestRules.resolve_attacks]), income, healing, the land's dangers ([Perils]),
-## lair growth, Chaos and random events, control of regions ([RegionControl]), months counted toward the ways to
+## lair growth, Chaos and random events, control of regions ([RegionControl]), their people and what they build
+## ([Population]), months counted toward the ways to
 ## win, then fresh action points and the new month's mercenary offers. Every step covers ALL worlds, including
 ## ones no player is looking at, and applies each world's own rules there ([WorldRules]).
 
@@ -62,6 +63,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	events.append_array(WorldEvents.resolve_month(content, state))
 	clock = _lap("events", clock)
 	events.append_array(RegionControl.month_passed(content, state))
+	events.append_array(Population.month_passed(content, state))
 	clock = _lap("regions", clock)
 	events.append_array(VictoryRules.advance_goals(content, state))
 	events.append_array(Traits.month_passed(content, state))

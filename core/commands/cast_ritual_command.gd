@@ -69,6 +69,11 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 			return CommandResult.refused(Lang.t("Your commanders cannot lead %d more command points.") % points)
 		if not Imperium.can_take(content, state, owner, ritual.count_at(site_here.def_id if site_here != null else "")):
 			return CommandResult.refused(Lang.t("A noble may have at most %d troops.") % Imperium.subject_def(content, owner).noble_army_cap)
+		if ritual.from_people:
+			var refusal: String = Population.refusal(content, state, player, army.pos, content.get_unit(ritual.unit),
+				ritual.count_at(site_here.def_id if site_here != null else ""))
+			if not refusal.is_empty():
+				return CommandResult.refused(refusal)
 	if ritual.kind == RitualDef.OPEN_WAY:
 		var world_index: int = state.world_index_of(ritual.world)
 		if world_index < 0 or world_index == army.pos.world:
@@ -101,6 +106,8 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			var unit: UnitDef = content.get_unit(ritual.unit)
 			var site: SiteState = state.site_at(army.pos)
 			var count: int = ritual.count_at(site.def_id if site != null else "")
+			if ritual.from_people:
+				Population.enlist(content, state, army.pos, unit, count)
 			var summoned: Array[int] = []
 			for _i: int in count:
 				var fresh: UnitState = UnitState.create(state.new_id(), unit)

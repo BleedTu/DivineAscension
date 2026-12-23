@@ -56,6 +56,8 @@ var unit: String = ""
 var count: int = 1
 ## summoning: how many by the kind of site the army stands on (site id -> count); [member count] elsewhere.
 var counts: Dictionary[String, int] = {}
+## summoning: they are people of the region the army stands in ([Population]), like recruits (levies).
+var from_people: bool = false
 ## blessing: resources added.
 var gain: Dictionary[String, int] = {}
 ## forging: the item given to the casting army.
@@ -101,6 +103,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	def.item = DictRead.get_string(effect, "item")
 	def.count = maxi(DictRead.get_int(effect, "count", 1), 1)
 	def.counts = _int_dict(DictRead.get_dict(effect, "counts"))
+	def.from_people = DictRead.get_bool(effect, "from_people", false)
 	def.gain = _int_dict(DictRead.get_dict(effect, "resources"))
 	def.world = DictRead.get_string(effect, "world")
 	def.site = DictRead.get_string(effect, "site")

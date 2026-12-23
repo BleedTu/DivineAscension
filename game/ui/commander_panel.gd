@@ -3,12 +3,13 @@ extends PanelContainer
 ## The top-right panel for the selected army: its commander's name, the command points its troops take up of its
 ## commanders' leadership ([Leadership]), and what it can do: open the ritual menu
 ## (Q), see and swap its troops (T) and see the commander's stats (I). For leaderless troops only the troops.
-## On a tile with a way to another world (a gate, Skyreach Peak), also go through it (E).
+## In a region with people, also build there (V). On a tile with a way to another world (a gate, Skyreach Peak), also go through it (E).
 
 signal rituals_requested(army_id: int)
 signal troops_requested(army_id: int)
 signal stats_requested(army_id: int)
 signal portal_requested(army_id: int)
+signal build_requested(army_id: int)
 
 var army_id: int = -1
 var _title: Label
@@ -17,6 +18,7 @@ var _rituals: Button
 var _troops: Button
 var _stats: Button
 var _portal: Button
+var _build: Button
 
 
 func _ready() -> void:
@@ -40,6 +42,8 @@ func _ready() -> void:
 	column.add_child(_troops)
 	_stats = _button(Lang.t("Stats (I)"), func() -> void: stats_requested.emit(army_id))
 	column.add_child(_stats)
+	_build = _button(Lang.t("Build (V)"), func() -> void: build_requested.emit(army_id))
+	column.add_child(_build)
 	_portal = _button("", func() -> void: portal_requested.emit(army_id))
 	column.add_child(_portal)
 	visible = false
@@ -67,6 +71,7 @@ func show_for(army: int) -> void:
 	_stats.visible = led
 	_rituals.disabled = not led or not has_rituals(state, shown)
 	_rituals.tooltip_text = "" if not _rituals.disabled else Lang.t("This commander knows no rituals.")
+	_build.visible = led and Population.region_at(state, shown.pos) != null
 	var way: WorldPos = way_out(state, shown)
 	_portal.visible = way != null
 	if way != null:

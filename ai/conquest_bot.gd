@@ -10,6 +10,8 @@ extends RefCounted
 ## It never targets the armies or sites of a player it is friendly or allied with ([Relations]), and only armies
 ## of players who may attack it threaten its citadels; it does not declare war yet.
 ##
+## In games with regions it also puts their people to work and sends armies to build ([LandPlanner]).
+##
 ## Responsible for: playing a whole turn for one player through ordinary commands (no special access).
 ## It is the rival in a game against a human, and drives the tame and match balance checks.
 
@@ -89,6 +91,10 @@ static func play_turn(core: GameCore, player_id: int, attack_players: bool = fal
 	if core.state.is_over():
 		return events
 	events.append_array(_gather_leaderless(core, player_id))
+	if core.state.regions:
+		events.append_array(LandPlanner.open_sites(core, player_id, _threatened_home(core, player_id, _strongest_home(core, player_id))))
+		_wanted = LandPlanner.spots(core, player_id)
+		_plan_building(core, player_id)
 	events.append_array(_equip_items(core, player_id))
 	events.append_array(_cast_rituals(core, player_id, attack_players))
 	events.append_array(_equip_items(core, player_id))
@@ -100,8 +106,54 @@ static func play_turn(core: GameCore, player_id: int, attack_players: bool = fal
 			events.append_array(_move_army(core, player_id, army, attack_players))
 	_forget()
 	events.append_array(_recruit(core, player_id))
+	_wanted.clear()
+	_building.clear()
+	_claimed.clear()
+	_taken.clear()
 	events.append_array(core.submit(EndTurnCommand.create(player_id)).events)
 	return events
+
+
+# What could be built this turn ([LandPlanner]); what of it can be paid for; the prices and regions of what armies are
+# on their way to build.
+static var _wanted: Array[LandPlanner.Spot] = []
+static var _building: Array[LandPlanner.Spot] = []
+static var _claimed: Dictionary[String, int] = {}
+static var _taken: PackedInt32Array = PackedInt32Array()
+
+
+static func _plan_building(core: GameCore, player_id: int) -> void:
+	_building = LandPlanner.affordable(core, player_id, _wanted, _claimed, _taken)
+
+
+## [param army] heads for [param target]: when that is a place to build, nobody else goes there, and when it stands there
+## it builds, or waits for the next month if it has moved.
+static func _build(core: GameCore, player_id: int, army: ArmyState, target: Vector3i) -> Array[GameEvent]:
+	for spot: LandPlanner.Spot in _building:
+		if Pathfinder.node(spot.pos) != target:
+			continue
+		var events: Array[GameEvent] = []
+		var order: BuildCommand = BuildCommand.create(player_id, army.id, spot.building.id)
+		if order.validate(core.content, core.state).ok:
+			events = core.submit(order).events
+		else:
+			for resource_id: String in spot.building.build.cost:
+				_claimed[resource_id] = (_claimed[resource_id] if _claimed.has(resource_id) else 0) + spot.building.build.cost[resource_id]
+		_taken.append(spot.region)
+		_plan_building(core, player_id)
+		return events
+	return []
+
+
+## The power of the player's strongest army at its home.
+static func _strongest_home(core: GameCore, player_id: int) -> float:
+	var home: SiteState = core.state.get_site(core.state.players[player_id].home_site)
+	var most: float = 0.0
+	if home != null:
+		for army: ArmyState in core.state.armies_at(home.pos):
+			if army.owner == player_id:
+				most = maxf(most, army_power(core.content, army))
+	return most
 
 
 ## Months of slack an AI senator leaves on its way to the Senate.
@@ -357,10 +409,14 @@ static func _recruit(core: GameCore, player_id: int) -> Array[GameEvent]:
 	var faction: FactionDef = core.content.get_faction(player.faction_id)
 	for site: SiteState in state.sites_of(player_id):
 		var site_def: SiteDef = core.content.get_site(site.def_id)
-		if site_def == null or not site_def.recruit:
+		var slots: int = RecruitCommand.slots_at(core.content, state, site)
+		if slots <= 0:
+			continue
+		if not site_def.recruit:
+			events.append_array(_recruit_in_town(core, faction, player, site, slots))
 			continue
 		events.append_array(_hire_commander(core, player, site, _full_here(core, faction, player, site)))
-		while site.slots_left(site_def.recruit_slots, state.turn) > 0:
+		while site.slots_left(slots, state.turn) > 0:
 			var leaderless: bool = state.armies_of(player_id).is_empty()
 			var choice: String = _commander_choice(core, faction, player, leaderless)
 			if choice.is_empty() and RecruitCommand.army_here(state, site, player_id) != null:
@@ -372,13 +428,34 @@ static func _recruit(core: GameCore, player_id: int) -> Array[GameEvent]:
 						and Leadership.army_with_room(core.content, state, site.pos, player_id, Leadership.points_of(troop) * troop.recruit_count) == null:
 					# It keeps its money rather than raise guards nobody leads.
 					break
-			if choice.is_empty():
+			if choice.is_empty() or not _people_for(core, player, site, core.content.get_unit(choice)):
 				break
 			var result: CommandResult = core.submit(RecruitCommand.create(player_id, site.id, choice))
 			if not result.ok:
 				break
 			events.append_array(result.events)
 	return events
+
+
+## Troops from a town, for a commander there who can lead them.
+static func _recruit_in_town(core: GameCore, faction: FactionDef, player: PlayerState, site: SiteState, slots: int) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	while site.slots_left(slots, core.state.turn) > 0:
+		var troop: UnitDef = core.content.get_unit(_best_troop(core, faction, player))
+		if troop == null or not _people_for(core, player, site, troop) \
+				or Leadership.army_with_room(core.content, core.state, site.pos, player.id, Leadership.points_of(troop) * troop.recruit_count) == null:
+			break
+		var result: CommandResult = core.submit(RecruitCommand.create(player.id, site.id, troop.id))
+		if not result.ok:
+			break
+		events.append_array(result.events)
+	return events
+
+
+## Whether the region of [param site] can spare the people for a group of [param unit]; in danger all of them.
+static func _people_for(core: GameCore, player: PlayerState, site: SiteState, unit: UnitDef) -> bool:
+	return Population.race_of(core.content, unit).is_empty() or LandPlanner.can_spare(core, site.pos, unit.recruit_count) \
+		or _threatened_home(core, player.id, _strongest_home(core, player.id))
 
 
 ## Whether the player's commanders on [param site] have no room left for the troops it would recruit next, and
@@ -435,15 +512,25 @@ static func _commander_choice(core: GameCore, faction: FactionDef, player: Playe
 static func _best_troop(core: GameCore, faction: FactionDef, player: PlayerState) -> String:
 	var best: String = ""
 	var best_power: float = 0.0
+	var saved: Dictionary[String, int] = LandPlanner.saving(core, player.id, _wanted)
 	for unit_id: String in faction.recruits:
 		var def: UnitDef = core.content.get_unit(unit_id)
-		if def == null or def.commander or not Economy.can_afford(player, def.cost):
+		if def == null or def.commander or not _affords(player, def.cost, saved):
 			continue
 		var group_power: float = def.power() * def.recruit_count
 		if group_power > best_power:
 			best_power = group_power
 			best = unit_id
 	return best
+
+
+## Whether [param player] can pay [param cost] and still have [param saved].
+static func _affords(player: PlayerState, cost: Dictionary[String, int], saved: Dictionary[String, int]) -> bool:
+	for resource_id: String in cost:
+		if (player.resources[resource_id] if player.resources.has(resource_id) else 0) \
+				< cost[resource_id] + (saved[resource_id] if saved.has(resource_id) else 0):
+			return false
+	return true
 
 
 ## Moves [param army] toward the target it picks. Its stack (the player's other armies on its tile that can still
@@ -472,8 +559,9 @@ static func _move_army(core: GameCore, player_id: int, army: ArmyState, attack_p
 		# target would otherwise turn back every time).
 		far = Pathfinder.reachable(graph, here, WHOLE_MAP, MovementRules.blocked_for(core.content, state, player_id))
 		target = _pick_target(core, player_id, army, far, attack_players, stack_power)
+	var built: Array[GameEvent] = _build(core, player_id, army, target)
 	if target == here:
-		return []
+		return built
 	var marching: Array[ArmyState] = [army]
 	var needed: float = _needed_power(core, player_id, Pathfinder.pos_of(target))
 	var power: float = _power_of(core, army)
@@ -589,6 +677,14 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 		if score > best_score:
 			best_score = score
 			best = goal
+	for spot: LandPlanner.Spot in _building:
+		var distance: int = far.cost_to(Pathfinder.node(spot.pos))
+		if distance < 0 or not ConquestRules.hostile_armies_at(core.content, state, spot.pos, player_id).is_empty():
+			continue
+		var score: float = (spot.value + 5.0) / (1.0 + distance)
+		if score > best_score:
+			best_score = score
+			best = Pathfinder.node(spot.pos)
 	if attack_players:
 		var prey: Vector3i = _hunt(core, player_id, far, power)
 		if prey != here:
@@ -850,9 +946,12 @@ static func _site_value(content: ContentDB, state: GameState, site: SiteState, p
 	if def == null:
 		return 0.0
 	var value: float = 0.0
-	var paid: Dictionary[String, int] = WorldRules.site_income(content, state, site)
+	# A closed site can be opened: worth half.
+	var paid: Dictionary[String, int] = WorldRules.full_income(content, state, site)
 	for resource_id: String in paid:
 		value += paid[resource_id] * 3.0 * content.resource_value(resource_id)
+	if not Population.works(content, state, site):
+		value *= 0.5
 	value = _value_in_region(content, state, site, player_id, value)
 	if def.recruit and site.owner >= 0:
 		value += CITADEL_VALUE

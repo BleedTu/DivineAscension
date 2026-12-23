@@ -2,7 +2,8 @@ class_name DismissUnitsCommand
 extends Command
 ## Sends troops of a player's army home for good: crippled ones that only slow it down, or any others. The
 ## army's leading commander cannot be dismissed (it is the army), nor can troops of an army waiting to attack.
-## Items a dismissed unit wore go to the army's baggage.
+## Items a dismissed unit wore go to the army's baggage. The units join the people of the region they stand in
+## ([method Population.settle]).
 
 const TYPE: String = "dismiss_units"
 
@@ -38,16 +39,20 @@ func validate(_content: ContentDB, state: GameState) -> CommandResult:
 	return CommandResult.accepted()
 
 
-func apply(_content: ContentDB, state: GameState) -> Array[GameEvent]:
+func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var army: ArmyState = state.get_army(army_id)
 	var gone: Dictionary[int, bool] = {}
 	for unit_id: int in unit_ids:
 		gone[unit_id] = true
 	var kept: Array[UnitState] = []
+	var sent: Array[UnitState] = []
 	for unit: UnitState in army.units:
 		if not gone.has(unit.id):
 			kept.append(unit)
+		else:
+			sent.append(unit)
 	army.units = kept
+	Population.settle(content, state, army.pos, sent)
 	for item: ItemState in army.items:
 		if gone.has(item.bearer):
 			item.bearer = ItemState.BAGGAGE

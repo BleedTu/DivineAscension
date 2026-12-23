@@ -12,9 +12,17 @@ static func def_of(content: ContentDB, state: GameState, world: int) -> WorldDef
 	return content.get_world(state.worlds[world].def_id)
 
 
-## What [param site] pays its owner each month, by resource, after its world's income rule. With
-## [param faction], what that faction gathers there is added.
+## What [param site] pays its owner each month, by resource: nothing while it is being built or has no workers
+## ([method Population.works]), else [method full_income].
 static func site_income(content: ContentDB, state: GameState, site: SiteState, faction: FactionDef = null) -> Dictionary[String, int]:
+	if not Population.works(content, state, site):
+		return {}
+	return full_income(content, state, site, faction)
+
+
+## What [param site] pays each month when it works, by resource, after its world's income rule. With
+## [param faction], what that faction gathers there is added.
+static func full_income(content: ContentDB, state: GameState, site: SiteState, faction: FactionDef = null) -> Dictionary[String, int]:
 	var paid: Dictionary[String, int] = {}
 	var def: SiteDef = content.get_site(site.def_id)
 	if def == null:

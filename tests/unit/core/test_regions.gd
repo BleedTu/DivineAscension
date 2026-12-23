@@ -123,7 +123,7 @@ func test_the_ocean_has_regions_of_its_own() -> void:
 		regions.list.map(func(region: RegionMap.Region) -> bool: return region.ocean))
 
 
-func test_the_same_seed_makes_the_same_regions_and_leaves_the_game_as_it_was() -> void:
+func test_the_same_seed_makes_the_same_regions_on_the_same_land() -> void:
 	var core: GameCore = GameCore.new_game(TestFixtures.content(), _setup(5))
 	var twin: GameCore = GameCore.new_game(TestFixtures.content(), _setup(5))
 	assert_eq(core.state.checksum(), twin.state.checksum())
@@ -131,9 +131,14 @@ func test_the_same_seed_makes_the_same_regions_and_leaves_the_game_as_it_was() -
 	plain_setup.regions = false
 	var plain: GameCore = GameCore.new_game(TestFixtures.content(), plain_setup)
 	assert_null(plain.state.worlds[0].regions)
-	twin.state.regions = false
-	twin.state.worlds[0].regions = null
-	assert_eq(twin.state.checksum(), plain.state.checksum(), "but for its regions, the same game")
+	var land: WorldMap = core.state.worlds[0]
+	for tile: int in land.width * land.height:
+		var cell: Vector2i = Vector2i(tile % land.width, floori(float(tile) / land.width))
+		if land.terrain_at(cell) != plain.state.worlds[0].terrain_at(cell):
+			var gate: SiteState = core.state.site_at(WorldPos.at(0, cell))
+			var other: SiteState = plain.state.site_at(WorldPos.at(0, cell))
+			assert_true((gate != null and gate.link != null) or (other != null and other.link != null), "the same land but for the ground gates raise")
+	assert_eq(core.state.sites[core.state.players[1].home_site].pos.cell, plain.state.sites[plain.state.players[1].home_site].pos.cell, "and homes")
 
 
 func test_a_home_starts_as_strong_as_can_be() -> void:

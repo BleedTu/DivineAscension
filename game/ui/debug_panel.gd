@@ -130,6 +130,8 @@ func _cheats_tab() -> Control:
 			Game.submit(command)))
 	row.add_child(_button("Recruit again", func() -> void: Game.submit(_cheat("refill_slots")),
 		"Every site you hold can recruit its full number again this month"))
+	row.add_child(_button("Finish buildings", func() -> void: Game.submit(_cheat("finish_buildings")),
+		"Everything you build is finished when this month ends"))
 	row.add_child(_button("Frost / thaw", func() -> void: Game.submit(_cheat("frost")),
 		"The fjords in the north freeze over now, or thaw when they are frozen"))
 	_fog = _check("Fog of war", true)
@@ -196,6 +198,10 @@ func _cheats_tab() -> Control:
 			command.pos = pos
 			Game.submit(command))))
 	actions.add_child(_button("Kill", func() -> void: Game.submit(_army_cheat("kill"))))
+	actions.add_child(_button("People +100", func() -> void:
+		var command: DebugCommand = _army_cheat("people")
+		command.amount = 100
+		Game.submit(command), "100 more free people in the region where the army stands"))
 	actions.add_child(_button("Next level", func() -> void: Game.submit(_army_cheat("level_up"))))
 	var items: HBoxContainer = HBoxContainer.new()
 	tab.add_child(items)
