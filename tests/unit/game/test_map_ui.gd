@@ -126,3 +126,7 @@ func _labels(node: Node) -> Array[Label]:
 			found.append(child)
 		found.append_array(_labels(child))
 	return found
+
+
+func test_the_game_fills_a_window_of_any_shape() -> void:
+	assert_eq(str(ProjectSettings.get_setting("display/window/stretch/aspect")), "expand", "no black bars at the sides")

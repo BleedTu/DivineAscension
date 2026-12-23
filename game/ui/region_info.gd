@@ -19,6 +19,20 @@ class People:
 	var commander: int = GameState.NOBODY
 
 
+## Something to look out for on a tile: a symbol of the interface, a number (0: none) and what it means.
+class Note:
+	var symbol: String = ""
+	var number: int = 0
+	var text: String = ""
+
+	static func make(sign_of: String, words: String, count: int = 0) -> Note:
+		var note: Note = Note.new()
+		note.symbol = sign_of
+		note.text = words
+		note.number = count
+		return note
+
+
 static func people(world: int, region: int) -> People:
 	var state: GameState = Game.core.state
 	var lives: RegionMap.Region = state.worlds[world].regions.list[region]
@@ -33,6 +47,109 @@ static func people(world: int, region: int) -> People:
 	return found
 
 
+## Whether the current player knows how the people of [param region] live: where they know who controls it.
+static func knows_people(world: int, region: int) -> bool:
+	var state: GameState = Game.core.state
+	return Population.on(state, world) != null and not state.worlds[world].regions.list[region].ocean \
+		and RegionControl.known_to(Game.content, state, state.current().id, world, region)
+
+
+## The regions (world, region) where the current player holds a site or whose people obey them, their home's first.
+static func own_regions() -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	var state: GameState = Game.core.state
+	var me: PlayerState = state.current()
+	var home: SiteState = state.get_site(me.home_site)
+	var sites: Array[SiteState] = state.sites_of(me.id)
+	if home != null and home.owner == me.id:
+		sites.push_front(home)
+	for site: SiteState in sites:
+		if Population.region_at(state, site.pos) == null:
+			continue
+		var place: Vector2i = Vector2i(site.pos.world, state.worlds[site.pos.world].regions.region_at(site.pos.cell))
+		if not found.has(place):
+			found.append(place)
+	for world: int in state.worlds.size():
+		var map: RegionMap = Population.on(state, world)
+		for region: int in map.list.size() if map != null else 0:
+			if map.is_present(me.id, region) and not found.has(Vector2i(world, region)) \
+					and Population.commander_of(Game.content, state, world, region) == me.id:
+				found.append(Vector2i(world, region))
+	return found
+
+
+## Who [param owner_id] is: a player's name, or that nobody rules them.
+static func owner_name(owner_id: int) -> String:
+	var players: Array[PlayerState] = Game.core.state.players
+	return players[owner_id].name if owner_id >= 0 and owner_id < players.size() else Lang.t("the wild")
+
+
+static func race_name(race: String) -> String:
+	return Lang.t("Human") if race == "human" else race.capitalize()
+
+
+## Whom the people of a region obey ([method Population.commander_of]).
+static func obeyed(commander: int) -> String:
+	if commander == Game.core.state.current().id:
+		return Lang.t("They obey you")
+	return Lang.t("They obey %s") % owner_name(commander) if commander >= 0 else Lang.t("They obey nobody")
+
+
+## What the crown of a region says: who holds its main tile ([method main_holder]).
+static func crown_text(holder: int) -> String:
+	if holder == Game.core.state.current().id:
+		return Lang.t("You hold the main tile of this region")
+	if holder == Sight.UNKNOWN:
+		return Lang.t("You do not know who holds the main tile of this region")
+	return Lang.t("%s holds the main tile of this region") % owner_name(holder) if holder >= 0 else Lang.t("Nobody holds the main tile of this region")
+
+
+## The recruitments left this month at [param site] and how many there are: none for sites that are not yours.
+static func recruits_left(site: SiteState) -> Vector2i:
+	var state: GameState = Game.core.state
+	if site.owner != state.current().id:
+		return Vector2i.ZERO
+	var all: int = RecruitCommand.slots_at(Game.content, state, site)
+	return Vector2i(site.slots_left(all, state.turn), all)
+
+
+## What a player's strength on a tile is made of: for each part a symbol, how much, and what it is.
+static func reasons(parts: RegionControl.Parts) -> Array[Array]:
+	return [["crown", parts.centre, Lang.t("From holding the main tile of the region")],
+		["castle", parts.fort, Lang.t("From your home or a fort nearby")],
+		["swords", parts.troops, Lang.t("From your troops nearby")],
+		["flag", parts.held, Lang.t("From holding the site here")]]
+
+
+## What to look out for on a tile; [param site]: the site there, as far as the current player knows.
+static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[Note]:
+	var state: GameState = Game.core.state
+	var found: Array[Note] = []
+	if terrain.harm_percent > 0:
+		var cold: bool = terrain.harm_type == "cold"
+		found.append(Note.make("cold" if cold else "heat", (Lang.t("Bitter cold: armies without a shelter lose %d%% a month") if cold
+			else Lang.t("Scorching heat: armies without a shelter lose %d%% a month")) % terrain.harm_percent))
+	if terrain.conceals:
+		found.append(Note.make("hidden", Lang.t("Hides armies")))
+	if site != null:
+		var def: SiteDef = Game.content.get_site(site.def_id)
+		var status: String = site_status(site)
+		if not status.is_empty():
+			var closed: bool = Population.is_closed(Game.content, state, site)
+			found.append(Note.make("lock" if closed else "hammer", status, 0 if closed else site.building))
+		if site.link != null:
+			found.append(Note.make("portal", Lang.t("Leads to %s (%d, %d)") % [MapView.world_name(site.link.world), site.link.cell.x, site.link.cell.y]))
+		if def.holy:
+			found.append(Note.make("holy", Lang.t("Holy")))
+		if site.rumbling:
+			found.append(Note.make("rumble", Lang.t("It rumbles: it erupts when the month ends")))
+		if def.dry_every > 0:
+			found.append(Note.make("dry", Lang.t("Run dry") if def.dry_after(site.worked) else Lang.t("Running dry")))
+	if not Sight.sees(Game.content, state, state.current().id, pos):
+		found.append(Note.make("unseen", Lang.t("Out of sight")))
+	return found
+
+
 ## Why [param site] makes nothing now; "" when it works.
 static func site_status(site: SiteState) -> String:
 	if Population.is_closed(Game.content, Game.core.state, site):
@@ -42,17 +159,17 @@ static func site_status(site: SiteState) -> String:
 	return ""
 
 
-## What can be built on the land of tile [param cell], by name; empty where a site stands or nobody lives.
-static func building_ground(world: int, cell: Vector2i) -> PackedStringArray:
+## What can be built on the land of tile [param cell]; empty where a site stands or nobody lives.
+static func building_ground(world: int, cell: Vector2i) -> Array[SiteDef]:
 	var state: GameState = Game.core.state
-	var names: PackedStringArray = PackedStringArray()
+	var found: Array[SiteDef] = []
 	var pos: WorldPos = WorldPos.at(world, cell)
 	if Population.region_at(state, pos) == null or state.site_at(pos) != null:
-		return names
+		return found
 	for building: SiteDef in Game.content.sites.values():
 		if building.build != null and building.build.terrain.has(state.worlds[world].terrain_at(cell)):
-			names.append(building.name)
-	return names
+			found.append(building)
+	return found
 
 
 static func name_of(world: int, region: int) -> String:

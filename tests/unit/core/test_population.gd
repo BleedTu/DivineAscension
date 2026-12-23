@@ -235,6 +235,25 @@ func test_levies_are_people_and_slaves_are_not() -> void:
 	assert_eq(Population.race_of(core.content, core.content.get_unit("sellsword")), "human")
 
 
+func test_a_region_remembers_how_many_lived_there() -> void:
+	var core: GameCore = _new_game(5)
+	var home: SiteState = core.state.get_site(core.state.players[0].home_site)
+	var region: RegionMap.Region = Population.region_at(core.state, home.pos)
+	var index: int = core.state.worlds[0].regions.region_at(home.pos.cell)
+	assert_eq(region.history.size(), 1, "from the start")
+	assert_eq(region.history[0], region.free_people() + Population.workers_in(core.content, core.state, 0, index))
+	Population.month_passed(core.content, core.state)
+	assert_eq(region.history.size(), 2)
+	assert_eq(region.history[1], region.free_people() + Population.workers_in(core.content, core.state, 0, index))
+	var parsed: Dictionary = JSON.parse_string(JSON.stringify(core.to_save_dict()))
+	var loaded: GameCore = GameCore.from_save_dict(core.content, parsed)
+	assert_eq(loaded.state.worlds[0].regions.list[index].history, region.history)
+	for _month: int in RegionMap.HISTORY:
+		region.remember(7)
+	assert_eq(region.history.size(), RegionMap.HISTORY, "the oldest months are forgotten")
+	assert_eq(region.history[0], 7)
+
+
 func test_a_save_keeps_the_people_and_their_work() -> void:
 	var core: GameCore = _new_game(5)
 	var army: ArmyState = core.state.armies_of(0)[0]

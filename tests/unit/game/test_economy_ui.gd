@@ -1,0 +1,168 @@
+extends GutTest
+## The focused tile and the economy on the screen: the status bar's two halves ([TileBar]), the windows about a tile
+## ([TileWindow]), a region ([RegionWindow], [RegionPicture], [PopulationGraph]) and the economy ([EconomyWindow]).
+
+
+func before_each() -> void:
+	var setup: GameSetup = Game.default_setup(7, "", 64)
+	setup.fog = false
+	Game.start_new_game(setup)
+
+
+func after_all() -> void:
+	Game.start_new_game(Game.default_setup(1, "", 64))
+
+
+func _home() -> SiteState:
+	return Game.core.state.get_site(Game.core.state.players[0].home_site)
+
+
+func _region() -> int:
+	return Game.core.state.worlds[0].regions.region_at(_home().pos.cell)
+
+
+func _buttons(under: Node, text: String) -> Array[Button]:
+	var found: Array[Button] = []
+	for child: Node in under.get_children():
+		if child is Button and (child as Button).text == text:
+			found.append(child as Button)
+		found.append_array(_buttons(child, text))
+	return found
+
+
+func _click(on: Control, at: Vector2 = Vector2(2, 2)) -> void:
+	var click: InputEventMouseButton = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = at
+	on.gui_input.emit(click)
+
+
+func test_the_halves_of_the_bar_stand_in_line_and_explain_themselves() -> void:
+	var bar: TileBar = TileBar.new()
+	add_child_autofree(bar)
+	bar.show_tile(_home().pos, true)
+	await wait_process_frames(2)
+	var grids: Array[GridContainer] = [bar._facts, bar._goods, bar._people, bar._region_goods, bar._reasons]
+	for grid: GridContainer in grids:
+		assert_eq(grid.get_child_count() % TileBar.COLUMNS, 0)
+		for column: int in TileBar.COLUMNS:
+			var cell: Control = grid.get_child(column)
+			assert_almost_eq(cell.global_position.x, (bar._goods.get_child(column) as Control).global_position.x, 1.0, "column %d of %s" % [column, grid.name])
+			if cell is HBoxContainer:
+				assert_ne(cell.tooltip_text, "", "every symbol says what it means")
+	assert_string_contains(bar._ring.tooltip_text, "You")
+
+
+func test_the_halves_open_their_windows() -> void:
+	var bar: TileBar = TileBar.new()
+	add_child_autofree(bar)
+	bar.show_tile(_home().pos, false)
+	watch_signals(bar)
+	_click(bar._region)
+	assert_signal_emitted_with_parameters(bar, "region_pressed", [0, _region()])
+	_click(bar._region.get_parent().get_child(0) as Control)
+	assert_signal_emit_count(bar, "tile_pressed", 1)
+
+
+func test_the_tile_window_shows_every_kind_of_tile_and_sends_workers_home() -> void:
+	var window: TileWindow = TileWindow.new()
+	add_child_autofree(window)
+	var state: GameState = Game.core.state
+	for site: SiteState in state.sites.values():
+		window.open(site.pos)
+	for cell: int in range(0, 64, 5):
+		window.open(WorldPos.at(0, Vector2i(cell, cell)))
+		window.open(WorldPos.at(1, Vector2i(cell, cell)))
+	var worked: Array = state.sites.values().filter(func(site: SiteState) -> bool: return site.worker_count() > 0 and site.pos.world == 0)
+	assert_gt(worked.size(), 0)
+	var mine: SiteState = worked[0]
+	mine.owner = 0
+	window.open(mine.pos)
+	assert_eq(_buttons(window, "Close").size(), 1)
+	_buttons(window, "Close")[0].pressed.emit()
+	assert_eq(mine.worker_count(), 0)
+	state.fog = true
+	for player: PlayerState in state.players:
+		player.explored.clear()
+	window.open(mine.pos)
+	assert_eq(window._title.text, "Unexplored")
+	assert_eq(_buttons(window, "Region").size(), 0, "nothing is told of unexplored land")
+
+
+func test_the_region_window_shows_every_region() -> void:
+	var window: RegionWindow = RegionWindow.new()
+	add_child_autofree(window)
+	var map: RegionMap = Game.core.state.worlds[0].regions
+	for region: int in map.list.size():
+		window.open(0, region)
+	Game.core.state.fog = true
+	window.open(0, _region())
+	assert_eq(window._title.text, RegionInfo.name_of(0, _region()))
+	assert_true(window.visible)
+	window.close()
+	window.open(1, 0)
+	assert_false(window.visible, "no regions below ground")
+
+
+func test_a_click_on_the_small_map_finds_the_tile() -> void:
+	var picture: RegionPicture = RegionPicture.new()
+	picture.size = Vector2(420, 330)
+	add_child_autofree(picture)
+	picture.show_region(0, _region())
+	var home: Vector2i = _home().pos.cell
+	assert_eq(picture.cell_at(picture._rect_of(home).get_center()), home)
+	assert_eq(picture.cell_at(Vector2(-5, 3)), Vector2i(-1, -1))
+	assert_eq(picture._get_tooltip(picture._rect_of(home).get_center()), Game.content.get_site(_home().def_id).name)
+
+
+func test_the_graph_points_at_months() -> void:
+	var graph: PopulationGraph = PopulationGraph.new()
+	graph.size = Vector2(400, 150)
+	add_child_autofree(graph)
+	assert_eq(graph.index_at(100.0), -1, "nothing to point at")
+	Game.core.state.turn = 2
+	graph.numbers = PackedInt32Array([290, 296, 301])
+	assert_eq(graph.index_at(PopulationGraph.LEFT), 0)
+	assert_eq(graph.index_at(400.0), 2)
+	var now: String = Lang.t("%s, Year %d") % [Game.content.month_for_turn(2).name, Game.content.year_for_turn(2)]
+	assert_eq(graph.month_of(2), now)
+	var span: Vector2i = graph.span()
+	assert_true(span.x < 290 and span.y > 301)
+
+
+func test_the_economy_lists_your_regions_and_sorts_them() -> void:
+	var state: GameState = Game.core.state
+	var map: RegionMap = state.worlds[0].regions
+	for site: SiteState in state.sites_on(0):
+		if map.region_at(site.pos.cell) != _region() and not map.list[map.region_at(site.pos.cell)].ocean:
+			site.owner = 0
+	var window: EconomyWindow = EconomyWindow.new()
+	add_child_autofree(window)
+	window.open()
+	assert_eq(window.lines()[0].place, Vector2i(0, _region()), "home comes first")
+	assert_gt(window.lines().size(), 2)
+	window.sort_by(2)
+	var free: Array[int] = []
+	for line: EconomyWindow.Line in window.lines():
+		free.append(line.numbers[1])
+	var ordered: Array[int] = free.duplicate()
+	ordered.sort()
+	ordered.reverse()
+	assert_eq(free, ordered, "the most people first")
+	window.sort_by(2)
+	assert_eq(window.lines()[0].numbers[1], ordered[-1], "again: the other way round")
+	window.sort_by(0)
+	assert_lte(window.lines()[0].named, window.lines()[1].named)
+
+
+func test_a_region_whose_people_obey_you_is_yours_without_a_site() -> void:
+	var state: GameState = Game.core.state
+	var map: RegionMap = state.worlds[0].regions
+	_home().owner = GameState.NOBODY
+	var levels: PackedByteArray = PackedByteArray()
+	levels.resize(map.tiles.size())
+	for tile: int in map.tiles_of(_region()):
+		levels[tile] = 100
+	map.set_strength(0, levels)
+	assert_true(RegionInfo.own_regions().has(Vector2i(0, _region())))

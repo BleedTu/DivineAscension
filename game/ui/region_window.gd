@@ -1,0 +1,149 @@
+class_name RegionWindow
+extends ModalPanel
+## Everything about one region ([RegionMap.Region]), as far as the current player knows: a click on the region in the
+## status bar ([TileBar]) or in the economy window ([EconomyWindow]). A small map of it ([RegionPicture], a click on a
+## tile opens its [TileWindow]), its people over the last months ([PopulationGraph]) and by race, its goods, who controls
+## it, and its sites.
+
+## The player asked for the window of a tile ([TileWindow]).
+signal tile_requested(pos: WorldPos)
+signal goto_requested(pos: WorldPos)
+
+const LEFT: float = 420.0
+const RIGHT: float = 440.0
+
+var world: int = 0
+var region: int = -1
+
+
+func open(of_world: int, of_region: int) -> void:
+	if Game.core == null or RegionControl.on(Game.core.state, of_world) == null:
+		return
+	world = of_world
+	region = of_region
+	refresh()
+	visible = true
+	move_to_front()
+
+
+func refresh() -> void:
+	clear_body()
+	var state: GameState = Game.core.state
+	var lives: RegionMap.Region = state.worlds[world].regions.list[region]
+	set_title(RegionInfo.name_of(world, region))
+	var columns: HBoxContainer = HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 12)
+	var left: VBoxContainer = _column(columns, LEFT)
+	var picture: RegionPicture = RegionPicture.new()
+	picture.custom_minimum_size = Vector2(LEFT, 330)
+	picture.show_region(world, region)
+	picture.tile_pressed.connect(func(cell: Vector2i) -> void: tile_requested.emit(WorldPos.at(world, cell)))
+	left.add_child(picture)
+	var right: VBoxContainer = _column(columns, RIGHT)
+	var peopled: bool = RegionInfo.knows_people(world, region)
+	if peopled:
+		var graph: PopulationGraph = PopulationGraph.new()
+		graph.custom_minimum_size = Vector2(0, 150)
+		graph.numbers = lives.history
+		_add(left, Lang.t("People over the last months"), graph)
+		_add(right, Lang.t("People"), _people())
+	elif not lives.ocean:
+		right.add_child(Parchment.box(Parchment.label(Lang.t("Out of your sight: you do not know how its people live."), Parchment.FADED_INK)))
+	if not lives.ocean:
+		_add(right, Lang.t("Control of the region"), _control())
+	var goods: RegionInfo.Goods = RegionInfo.goods(world, region)
+	if not goods.made.is_empty():
+		_add(right, Lang.t("Goods each month"), _goods(goods))
+	_add(right, Lang.t("Sites"), _sites(state))
+	add_scrolled(columns, LEFT + RIGHT + 12.0)
+	var buttons: HBoxContainer = HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 12)
+	buttons.add_child(ModalPanel.button(Lang.t("Show on the map"), func() -> void: goto_requested.emit(WorldPos.at(world, lives.centre))))
+	buttons.add_child(ModalPanel.button(Lang.t("Exit (Esc)"), close))
+	body.add_child(buttons)
+
+
+static func _column(into: HBoxContainer, wide: float) -> VBoxContainer:
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	column.custom_minimum_size = Vector2(wide, 0)
+	into.add_child(column)
+	return column
+
+
+static func _add(into: VBoxContainer, heading: String, content: Control) -> void:
+	into.add_child(ModalPanel.header(heading))
+	into.add_child(Parchment.box(content))
+
+
+## The people by race, free and at work; then how many there are, how they grow and whom they obey.
+func _people() -> VBoxContainer:
+	var state: GameState = Game.core.state
+	var lives: RegionMap.Region = state.worlds[world].regions.list[region]
+	var people: RegionInfo.People = RegionInfo.people(world, region)
+	var working: Dictionary[String, int] = {}
+	for site: SiteState in RegionControl.sites_in(Game.content, state, world, region):
+		for race: String in site.workers:
+			working[race] = (working[race] if working.has(race) else 0) + site.workers[race]
+	var born: Dictionary[String, int] = Population.births(Game.content, lives, people.working)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	var table: GridContainer = TileWindow._table(PackedStringArray([Lang.t("free"), Lang.t("at work"), Lang.t("born a month")]))
+	var races: PackedStringArray = PackedStringArray(lives.free.keys())
+	for race: String in working:
+		if not races.has(race):
+			races.append(race)
+	for race: String in races:
+		TileWindow._line(table, TileBar.icon("people", 18.0), RegionInfo.race_name(race), PackedStringArray(["%d" % (lives.free[race] if lives.free.has(race) else 0),
+			"%d" % (working[race] if working.has(race) else 0), "%+d" % (born[race] if born.has(race) else 0)]))
+	column.add_child(table)
+	column.add_child(TileWindow.told("limit", Lang.t("%d people live here, the region holds %d at most") % [people.free + people.working, people.most]))
+	column.add_child(TileWindow.told("flag", RegionInfo.obeyed(people.commander)))
+	return column
+
+
+func _control() -> VBoxContainer:
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_child(TileWindow.owners(TileBar.slices_of(world, region)))
+	column.add_child(TileWindow.told("crown", RegionInfo.crown_text(RegionInfo.main_holder(world, region))))
+	return column
+
+
+static func _goods(goods: RegionInfo.Goods) -> GridContainer:
+	var table: GridContainer = TileWindow._table(PackedStringArray([Lang.t("made"), Lang.t("you get")]))
+	for resource_id: String in goods.made:
+		TileWindow._line(table, ResourceIcon.make(resource_id, 20.0), Economy.resource_name(resource_id).capitalize(),
+			PackedStringArray(["%d" % goods.made[resource_id], "%d" % (goods.got[resource_id] if goods.got.has(resource_id) else 0)]))
+	return table
+
+
+## The sites the player knows of in the region; a click opens the window about one.
+func _sites(state: GameState) -> VBoxContainer:
+	var list: VBoxContainer = VBoxContainer.new()
+	list.add_theme_constant_override("separation", 2)
+	for site: SiteState in RegionControl.sites_in(Game.content, state, world, region):
+		var holder: int = Sight.known_owner(Game.content, state, state.current().id, site)
+		if holder == Sight.UNKNOWN:
+			continue
+		var row: Button = Button.new()
+		row.flat = true
+		row.focus_mode = Control.FOCUS_NONE
+		row.custom_minimum_size = Vector2(0, 34)
+		row.pressed.connect(func() -> void: tile_requested.emit(site.pos))
+		var line: HBoxContainer = HBoxContainer.new()
+		line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		line.add_theme_constant_override("separation", 10)
+		line.add_child(LandWindow.face(site.def_id, 30.0, true))
+		var named: Label = Parchment.label(Game.content.get_site(site.def_id).name)
+		named.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(named)
+		var status: String = RegionInfo.site_status(site)
+		line.add_child(Parchment.label(status if not status.is_empty() else (RegionInfo.owner_name(holder) if holder >= 0 else Lang.t("nobody's")),
+			Parchment.FADED_INK, 14))
+		LandWindow.ignore_mouse(line)
+		row.add_child(line)
+		list.add_child(row)
+	if list.get_child_count() == 0:
+		list.add_child(Parchment.label(Lang.t("None that you know of."), Parchment.FADED_INK))
+	return list

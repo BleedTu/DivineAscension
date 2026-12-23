@@ -1,9 +1,10 @@
 class_name Hud
 extends CanvasLayer
 ## The on-screen interface: month and player bar with income and the Chaos level, turn, save and window buttons;
-## the land and its people ([LandWindow]); the worlds as planets under it ([WorldBar], right click: [WorldInfo]); the recruit window ([RecruitWindow]); the
+## the economy ([EconomyWindow]), the land and its people ([LandWindow]), one region ([RegionWindow]) and one tile
+## ([TileWindow]); the worlds as planets under it ([WorldBar], right click: [WorldInfo]); the recruit window ([RecruitWindow]); the
 ## ritual and item panels for a selected army, the banner for players counting months toward a win, the ways to
-## win, the chronicle of events, the status bar about the tile under the mouse ([TileBar]), the map views ([MapVision]), messages, the key help (F1, hidden at first), the new
+## win, the chronicle of events, the status bar about the focused tile or the one under the mouse ([TileBar]), the map views ([MapVision]), messages, the key help (F1, hidden at first), the new
 ## game dialog and the end screen; the list of your armies on the selected tile; the report of the last month
 ## (battles first) and battle statistics.
 ## Built in code so it needs no hand-made scene while everything is placeholder.
@@ -23,7 +24,7 @@ var _treasury: HBoxContainer
 var _world_bar: WorldBar
 var _world_info: WorldInfo
 var _tile_info: TileBar
-## The tile under the mouse, which it tells about.
+## The tile under the mouse, which it tells about while none is focused ([member MapView.focused]).
 var _hovered: Vector2i = Vector2i(-1, -1)
 var _message: Label
 var _message_time: float = 0.0
@@ -32,7 +33,10 @@ var _fps: FpsLabel
 var _recruit_window: RecruitWindow
 var _recruit_button: Button
 var _land_window: LandWindow
-var _land_button: Button
+var _economy_window: EconomyWindow
+var _economy_button: Button
+var _region_window: RegionWindow
+var _tile_window: TileWindow
 ## The key help along the bottom, and the button showing or hiding it (F1).
 var _help: Label
 var _help_button: Button
@@ -69,10 +73,14 @@ func _ready() -> void:
 	Game.command_refused.connect(show_message)
 	map_view.selection_changed.connect(_on_selection_changed)
 	map_view.hover_changed.connect(_on_hover)
+	map_view.focus_changed.connect(func() -> void: _on_hover(_hovered))
+	map_view.tile_requested.connect(_tile_window.open)
 	map_view.routes_changed.connect(func() -> void: _on_selection_changed(map_view.selected_army))
 	commander_panel.move_requested.connect(func(_army: int) -> void: map_view.advance())
-	# Only the world bar changes with the world shown.
-	map_view.world_changed.connect(func(_world: int) -> void: _world_bar.refresh())
+	# Only the world bar and the status bar change with the world shown.
+	map_view.world_changed.connect(func(_world: int) -> void:
+		_world_bar.refresh()
+		_on_hover(_hovered))
 
 
 func _on_game_started() -> void:
@@ -129,6 +137,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			open_recruit()
 		KEY_V:
 			open_land()
+		KEY_K:
+			open_economy()
 		KEY_C:
 			var visions: PackedStringArray = MapVision.ids()
 			show_vision(visions[(visions.find(map_view.regions.vision) + 1) % visions.size()])
@@ -142,7 +152,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_T:
 			_ask_commander(commander_panel.troops_requested, true)
 		KEY_I:
-			_ask_commander(commander_panel.stats_requested, commander_panel.has_leader_now())
+			if commander_panel.visible and commander_panel.has_leader_now():
+				commander_panel.stats_requested.emit(commander_panel.army_id)
+			elif map_view.focused != null:
+				_tile_window.open(map_view.focused)
 		KEY_M:
 			_ask_commander(commander_panel.move_requested, commander_panel.has_move_now())
 		KEY_E:
@@ -194,8 +207,8 @@ func _build() -> void:
 	# Short names; each button's key is in its tooltip.
 	_recruit_button = _button(Lang.t("Recruit"), open_recruit, "B")
 	bar.add_child(_recruit_button)
-	_land_button = _button(Lang.t("Build"), open_land, "V")
-	bar.add_child(_land_button)
+	_economy_button = _button(Lang.t("Economy"), open_economy, "K")
+	bar.add_child(_economy_button)
 	bar.add_child(_button(Lang.t("Relations"), func() -> void: _relations.toggle(), "O"))
 	_imperial_button = _button(Lang.t("Empire"), func() -> void: _imperial.toggle(), "P")
 	bar.add_child(_imperial_button)
@@ -271,11 +284,13 @@ func _build() -> void:
 
 	_tile_info = TileBar.new()
 	root.add_child(_tile_info)
+	_tile_info.tile_pressed.connect(func(pos: WorldPos) -> void: _tile_window.open(pos))
+	_tile_info.region_pressed.connect(func(world: int, region: int) -> void: _region_window.open(world, region))
 
 	_help = _outlined_label(12)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	_help.text = Lang.t("Right click: select an army, again: its troops, on the ground: drop the way or the selection   Left click: draw the way there, again: go   Shift+click: select more armies   WASD / arrows / middle drag: pan\nTab: next army   M: move on   Q / T / I / E: rituals, troops, stats, through a portal   B: recruit   V: build   R: report   G: goals   O: relations   P: Empire   C: map view   L: chronicle   PgUp / PgDn: switch world   Wheel: zoom   F3: fps")
+	_help.text = Lang.t("Right click: select an army, again: its troops, a site: all about it, on the ground: drop the way or the selection   Left click: look at a tile, or draw the way there, again: go   Shift+click: select more armies   WASD / arrows / middle drag: pan\nTab: next army   M: move on   Q / T / I / E: rituals, troops, stats, through a portal   B: recruit   V: build   K: economy   R: report   G: goals   O: relations   P: Empire   C: map view   L: chronicle   PgUp / PgDn: switch world   Wheel: zoom   F3: fps")
 	root.add_child(_help)
 	_help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 	_help_button = _button(Lang.t("Controls (F1)"), func() -> void: show_controls(not _help.visible))
@@ -312,6 +327,20 @@ func _build() -> void:
 	root.add_child(_recruit_window)
 	_land_window = LandWindow.new()
 	root.add_child(_land_window)
+	_economy_window = EconomyWindow.new()
+	root.add_child(_economy_window)
+	_region_window = RegionWindow.new()
+	root.add_child(_region_window)
+	_tile_window = TileWindow.new()
+	root.add_child(_tile_window)
+	_economy_window.region_requested.connect(_region_window.open)
+	_region_window.tile_requested.connect(_tile_window.open)
+	_region_window.goto_requested.connect(_go_to)
+	_tile_window.region_requested.connect(_region_window.open)
+	_tile_window.goto_requested.connect(_go_to)
+	_tile_window.recruit_requested.connect(func(site_id: int) -> void:
+		_close_land_windows()
+		_recruit_window.open(site_id, map_view.selected_army))
 	commander_panel.build_requested.connect(func(_army: int) -> void: open_land())
 
 	_new_game_dialog = NewGameDialog.new()
@@ -514,9 +543,15 @@ func _refresh() -> void:
 	_recruit_button.tooltip_text = Lang.t("You hold no site that recruits.") if _recruit_button.disabled else ""
 	if _recruit_window.visible:
 		_recruit_window.refresh()
-	_land_button.visible = LandWindow.has_people()
+	_economy_button.visible = LandWindow.has_people()
 	if _land_window.visible:
 		_land_window.refresh()
+	if _economy_window.visible:
+		_economy_window.refresh()
+	if _region_window.visible:
+		_region_window.refresh()
+	if _tile_window.visible:
+		_tile_window.refresh()
 	_on_selection_changed(map_view.selected_army)
 	_on_hover(_hovered)
 
@@ -557,6 +592,26 @@ func open_land() -> void:
 		_land_window.open(map_view.selected_army, map_view.selected_site)
 
 
+## Opens the economy window.
+func open_economy() -> void:
+	if LandWindow.has_people() and not Game.core.state.is_over():
+		_economy_window.open()
+
+
+## Opens the window about the region of [param pos], or with [param tile] the one about the tile itself.
+func open_place(pos: WorldPos, tile: bool) -> void:
+	if tile:
+		_tile_window.open(pos)
+	elif RegionControl.on(Game.core.state, pos.world) != null:
+		_region_window.open(pos.world, Game.core.state.worlds[pos.world].regions.region_at(pos.cell))
+
+
+func _close_land_windows() -> void:
+	_economy_window.close()
+	_region_window.close()
+	_tile_window.close()
+
+
 ## Opens the window about world [param world] (an index), as a right click on its planet does.
 func open_world_info(world: int) -> void:
 	_world_info.open(world)
@@ -565,7 +620,6 @@ func open_world_info(world: int) -> void:
 ## Shows or hides the key help along the bottom; [param remember]: kept for the next game.
 func show_controls(on: bool, remember: bool = true) -> void:
 	_help.visible = on
-	_tile_info.explained = on
 	_place_tile_info()
 	_help_button.text = Lang.t("Hide controls (F1)") if on else Lang.t("Controls (F1)")
 	# The button sits above the help when the help shows, in the bottom left corner when it does not.
@@ -588,6 +642,7 @@ func show_vision(id: String) -> void:
 
 ## Shows where [param pos] is on the map.
 func _go_to(pos: WorldPos) -> void:
+	_close_land_windows()
 	_report.close()
 	_stats.close()
 	map_view.go_to(pos)
@@ -851,12 +906,15 @@ func _on_selection_changed(army_id: int) -> void:
 	_item_panel.show_for(army_id)
 
 
+## The mouse is on [param cell]: the status bar tells about it, unless a tile is focused.
 func _on_hover(cell: Vector2i) -> void:
 	_hovered = cell
 	if Game.core == null:
 		return
 	var state: GameState = Game.core.state
 	var map: WorldMap = state.worlds[map_view.world_index]
+	if map_view.focused != null and map_view.focused.world == map_view.world_index:
+		cell = map_view.focused.cell
 	if not map.in_bounds(cell):
 		_tile_info.visible = false
 		return

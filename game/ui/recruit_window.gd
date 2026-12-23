@@ -96,7 +96,7 @@ func _location(state: GameState, site: SiteState, sites: Array[SiteState]) -> VB
 	column.add_child(Parchment.label(Lang.n("%d recruitment left this month, of %d.", "%d recruitments left this month, of %d.", slots) % [slots, all]))
 	var region: RegionMap.Region = Population.region_at(state, site.pos)
 	if region != null:
-		column.add_child(Parchment.label(Lang.t("Free people here: %d. Every recruit is one of them.") % region.free_people()))
+		column.add_child(Parchment.label(Lang.t("Free people here: %d. Soldiers you recruit are taken from them, mercenaries are not.") % region.free_people()))
 	var here: PackedStringArray = PackedStringArray()
 	for army: ArmyState in state.armies_at(site.pos):
 		if army.owner != state.current().id or army.leaderless():

@@ -1,22 +1,33 @@
 class_name TileBar
 extends PanelContainer
-## The status bar at the bottom of the map, about the tile under the mouse, in symbols rather than sentences:
+## The status bar at the bottom of the map, about the focused tile ([member MapView.focused]) or else the one under the
+## mouse, in symbols rather than sentences; each says what it means when the mouse rests on it. Two halves in the same
+## columns, so everything stands in line:
 ##
-## - the tile: a picture of its site (or land) framed in its holder's colour, its name, the goods made there as
-##   "you get / made", the armies on it, and a ring split between everyone who controls it with your part as number;
+## - the location: a picture of its site (or land) framed in its holder's colour, its name, the way cost and what to look
+##   out for ([method RegionInfo.notes]); the armies on it, the recruits left, the workers, the people it brought; the
+##   goods made there as "you get/made"; what can be built there; and a ring split between everyone who controls it with
+##   your part as number. A click opens the [TileWindow];
 ## - its region ([RegionControl]), where the land is divided: a crown in the colour of whoever holds the main tile, the
-##   name, a bar split between everyone who controls it with their faction's symbol, the region's goods, and its people
-##   ([Population]): the free ones, in the colour of whom they obey, those at work, and how many are born each month;
+##   name, a bar split between everyone who controls it with their faction's symbol, its people ([Population]) and its
+##   goods. A click opens the [RegionWindow];
 ## - in a map view: what your strength on the tile is made of (main tile, home or fort, troops, your site) and where
-##   it is going;
-## - with the key help (F1): what the symbols mean ([member explained]).
+##   it is going.
 
-## Leaves room for the item panel beside it in a 1280 pixel wide window.
-const WIDTH: float = 460.0
+## The location half was clicked.
+signal tile_pressed(pos: WorldPos)
+## The region half was clicked.
+signal region_pressed(world: int, region: int)
+
+const WIDTH: float = 520.0
 const FACE: Vector2 = Vector2(46, 46)
 const RING: Vector2 = Vector2(50, 50)
+## Between the picture, the columns and the ring.
+const GAP: int = 10
+const COLUMNS: int = 5
 const BAR_HEIGHT: float = 22.0
 const SYMBOL: float = 15.0
+const CELL_ICON: float = 17.0
 const NOBODY_COLOR: Color = Color(0.29, 0.29, 0.32)
 const INK: Color = Color(0.95, 0.92, 0.85)
 const DIM: Color = Color(0.66, 0.63, 0.56)
@@ -26,43 +37,39 @@ const WARNING: Color = Color(0.95, 0.72, 0.42)
 class Slice:
 	## The faction whose symbol it shows; "" for nobody.
 	var faction: String = ""
+	var named: String = ""
 	var color: Color = NOBODY_COLOR
 	## -1: unknown.
 	var control: int = 0
 	var mine: bool = false
 
-## Whether it says what its symbols mean.
-var explained: bool = false:
-	set(value):
-		explained = value
-		if _legend != null:
-			_legend.visible = value
-
+## The tile it tells about.
+var _pos: WorldPos
 var _face: Face
 var _name: Label
 var _land: Label
 var _move: HBoxContainer
-var _goods: HFlowContainer
-var _armies: HFlowContainer
-var _notes: Label
+var _notes: HBoxContainer
+## The armies, recruits, workers and people of the tile.
+var _facts: GridContainer
+var _goods: GridContainer
+## What could be built on a free tile.
+var _ground: GridContainer
 var _ring: Control
-var _region: VBoxContainer
+var _region: PanelContainer
 var _crown: TextureRect
 var _region_name: Label
 var _bar: Control
-var _region_goods: HFlowContainer
-var _people: HBoxContainer
-## What could be built on a free tile.
-var _ground: HBoxContainer
+var _people: GridContainer
+var _region_goods: GridContainer
 var _why: VBoxContainer
-var _reasons: HBoxContainer
-var _legend: VBoxContainer
+var _reasons: GridContainer
 var _ring_slices: Array[Slice] = []
 var _bar_slices: Array[Slice] = []
 
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -71,71 +78,104 @@ func _ready() -> void:
 	style.border_color = Color(0.42, 0.35, 0.22)
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(6)
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	style.content_margin_top = 7
-	style.content_margin_bottom = 7
+	style.set_content_margin_all(3)
 	add_theme_stylebox_override("panel", style)
-	var column: VBoxContainer = _column(self, 6)
+	var column: VBoxContainer = _column(self, 2)
 	column.custom_minimum_size = Vector2(WIDTH, 0)
-	_build_tile(column)
-	_region = _column(column, 5)
-	_region.add_child(_rule())
-	var head: HBoxContainer = _row(_region, 6)
-	_crown = icon("crown", 18.0)
-	head.add_child(_crown)
-	_region_name = _label(head, 15, INK)
-	_bar = Control.new()
-	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bar.custom_minimum_size = Vector2(160, BAR_HEIGHT)
-	_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bar.draw.connect(_draw_bar)
-	head.add_child(_bar)
-	_people = _row(_region, 5)
-	_region_goods = _flow(_region)
+	_build_tile(_half(column, func() -> void: tile_pressed.emit(_pos)))
+	_region = _half(column, func() -> void:
+		region_pressed.emit(_pos.world, Game.core.state.worlds[_pos.world].regions.region_at(_pos.cell)))
+	_build_region(_region)
 	_why = _column(column, 5)
 	_why.add_child(_rule())
-	_reasons = _row(_why, 14)
-	_legend = _column(column, 5)
-	_legend.visible = explained
-	_legend.add_child(_rule())
-	var meanings: HFlowContainer = _flow(_legend)
-	for meaning: PackedStringArray in [PackedStringArray(["crown", Lang.t("main tile")]), PackedStringArray(["castle", Lang.t("home or fort")]),
-			PackedStringArray(["swords", Lang.t("troops, their strength")]), PackedStringArray(["flag", Lang.t("your site")]),
-			PackedStringArray(["boot", Lang.t("movement cost")]), PackedStringArray(["soldier", Lang.t("units")]),
-			PackedStringArray(["people", Lang.t("free people, in the colour of whom they obey")]), PackedStringArray(["hammer", Lang.t("workers")])]:
-		var entry: HBoxContainer = _row(meanings, 4)
-		entry.add_child(icon(meaning[0], 15.0))
-		_label(entry, 12, DIM).text = meaning[1]
-	var numbers: Label = _label(_legend, 12, DIM)
-	numbers.text = Lang.t("3 / 4: goods you get / made each month.   Ring: who controls the tile, your percent inside.   Bar: who controls the region.")
-	numbers.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_reasons = _grid(_beside(_why))
 
 
-func _build_tile(column: VBoxContainer) -> void:
-	var tile: HBoxContainer = _row(column, 10)
+## One half of the bar, lighter under the mouse; [param action] when clicked.
+static func _half(into: Container, action: Callable) -> PanelContainer:
+	var half: PanelContainer = PanelContainer.new()
+	var calm: StyleBoxFlat = StyleBoxFlat.new()
+	calm.bg_color = Color(1, 1, 1, 0.0)
+	calm.set_corner_radius_all(4)
+	calm.content_margin_left = 8
+	calm.content_margin_right = 8
+	calm.content_margin_top = 5
+	calm.content_margin_bottom = 5
+	var lit: StyleBoxFlat = calm.duplicate()
+	lit.bg_color = Color(1, 1, 1, 0.06)
+	half.add_theme_stylebox_override("panel", calm)
+	half.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	half.mouse_entered.connect(func() -> void: half.add_theme_stylebox_override("panel", lit))
+	half.mouse_exited.connect(func() -> void: half.add_theme_stylebox_override("panel", calm))
+	half.gui_input.connect(func(event: InputEvent) -> void:
+		var click: InputEventMouseButton = event as InputEventMouseButton
+		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+			half.accept_event()
+			action.call())
+	into.add_child(half)
+	return half
+
+
+func _build_tile(half: PanelContainer) -> void:
+	var tile: HBoxContainer = _row(half, GAP)
 	_face = Face.new()
 	_face.custom_minimum_size = FACE
 	_face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tile.add_child(_face)
-	var middle: VBoxContainer = _column(tile, 1)
+	var middle: VBoxContainer = _column(tile, 2)
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	middle.alignment = BoxContainer.ALIGNMENT_CENTER
 	var title: HBoxContainer = _row(middle, 8)
 	_name = _label(title, 16, INK)
 	_land = _label(title, 13, DIM)
 	_move = _row(title, 2)
-	_goods = _flow(middle)
-	_ground = _row(middle, 4)
-	_armies = _flow(middle)
-	_notes = _label(middle, 12, WARNING)
-	_notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notes = _row(title, 8)
+	_facts = _grid(middle)
+	_goods = _grid(middle)
+	_ground = _grid(middle)
 	_ring = Control.new()
-	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ring.mouse_filter = Control.MOUSE_FILTER_PASS
 	_ring.custom_minimum_size = RING
 	_ring.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_ring.draw.connect(_draw_ring)
 	tile.add_child(_ring)
+
+
+func _build_region(half: PanelContainer) -> void:
+	var line: HBoxContainer = _row(half, GAP)
+	_crown = icon("crown", 30.0)
+	_crown.custom_minimum_size.x = FACE.x
+	_crown.mouse_filter = Control.MOUSE_FILTER_PASS
+	line.add_child(_crown)
+	var middle: VBoxContainer = _column(line, 4)
+	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var head: HBoxContainer = _row(middle, 8)
+	_region_name = _label(head, 16, INK)
+	_bar = Control.new()
+	_bar.mouse_filter = Control.MOUSE_FILTER_PASS
+	_bar.custom_minimum_size = Vector2(160, BAR_HEIGHT)
+	_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bar.draw.connect(_draw_bar)
+	head.add_child(_bar)
+	# As wide as the columns of the location, which has its ring beside them.
+	var columns: MarginContainer = MarginContainer.new()
+	columns.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	columns.add_theme_constant_override("margin_right", int(RING.x) + GAP)
+	middle.add_child(columns)
+	var rows: VBoxContainer = _column(columns, 2)
+	_people = _grid(rows)
+	_region_goods = _grid(rows)
+
+
+## A place in [param into] as wide as the columns of the halves.
+static func _beside(into: Container) -> MarginContainer:
+	var room: MarginContainer = MarginContainer.new()
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	room.add_theme_constant_override("margin_left", 8 + int(FACE.x) + GAP)
+	room.add_theme_constant_override("margin_right", 8 + int(RING.x) + GAP)
+	room.add_theme_constant_override("margin_bottom", 4)
+	into.add_child(room)
+	return room
 
 
 ## One of the interface's symbols (assets/ui/<name>.png, or its placeholder), [param side] pixels wide.
@@ -155,6 +195,7 @@ static func icon(symbol: String, side: float, tint: Color = Color.WHITE) -> Text
 ## made of.
 func show_tile(pos: WorldPos, why: bool) -> void:
 	visible = true
+	_pos = pos.duplicate_pos()
 	var state: GameState = Game.core.state
 	var me: int = state.current().id
 	var explored: bool = Sight.explored(state, me, pos)
@@ -167,7 +208,7 @@ func show_tile(pos: WorldPos, why: bool) -> void:
 		site = null
 	_show_place(pos, site, known, explored, RegionInfo.name_of(pos.world, region) if ocean else "")
 	_fill_goods(_goods, RegionInfo.tile_goods(pos.world, pos.cell) if site != null else RegionInfo.Goods.new(), map != null)
-	_show_armies(pos, explored)
+	_show_facts(pos, explored, site)
 	_show_ground(pos, explored)
 	_ring.visible = map != null and not ocean
 	_region.visible = map != null and (not ocean or site != null)
@@ -175,13 +216,16 @@ func show_tile(pos: WorldPos, why: bool) -> void:
 	if map == null:
 		return
 	_ring_slices = tile_slices(pos.world, pos.cell)
+	_ring.tooltip_text = told(Lang.t("Control of this tile"), _ring_slices)
 	_ring.queue_redraw()
 	var holder: int = RegionInfo.main_holder(pos.world, region)
 	_crown.visible = not ocean
 	_crown.modulate = MapView.owner_color(holder) if holder >= 0 else DIM
+	_crown.tooltip_text = RegionInfo.crown_text(holder)
 	_region_name.text = RegionInfo.name_of(pos.world, region)
 	_bar.visible = not ocean
 	_bar_slices = slices_of(pos.world, region)
+	_bar.tooltip_text = told(Lang.t("Control of the region"), _bar_slices)
 	_bar.queue_redraw()
 	_fill_goods(_region_goods, RegionInfo.goods(pos.world, region), true)
 	_show_people(pos.world, region)
@@ -212,101 +256,86 @@ func _show_place(pos: WorldPos, site: SiteState, known: int, explored: bool, oce
 		_name.text = ocean
 		_land.text = Lang.t("Open ocean")
 	_clear(_move)
-	_move.add_child(icon("boot", 14.0, DIM))
-	_label(_move, 13, DIM).text = "%d" % terrain.move_cost if terrain.passable else "-"
-	var notes: PackedStringArray = _notes_on(pos, terrain, site)
-	_notes.visible = not notes.is_empty()
-	_notes.text = "   ".join(notes)
+	_cell(_move, icon("boot", 15.0, DIM), "%d" % terrain.move_cost if terrain.passable else "-",
+		Lang.t("Movement it takes to enter") if terrain.passable else Lang.t("Nobody can enter"), DIM)
+	_clear(_notes)
+	for note: RegionInfo.Note in RegionInfo.notes(pos, terrain, site):
+		_cell(_notes, icon(note.symbol, CELL_ICON), "%d" % note.number if note.number > 0 else "", note.text, WARNING)
+	_notes.visible = _notes.get_child_count() > 0
 
 
-## What to look out for on a tile, in words: rare and worth reading.
-static func _notes_on(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> PackedStringArray:
+## The armies in sight, a soldier in their owner's colour with the number of units and crossed swords with their
+## strength; then of [param site] the recruits left, the workers and the people it brought.
+func _show_facts(pos: WorldPos, explored: bool, site: SiteState) -> void:
+	_clear(_facts)
 	var state: GameState = Game.core.state
-	var notes: PackedStringArray = PackedStringArray()
-	if terrain.harm_percent > 0:
-		notes.append((Lang.t("Bitter cold: armies without a shelter lose %d%% a month") if terrain.harm_type == "cold"
-			else Lang.t("Scorching heat: armies without a shelter lose %d%% a month")) % terrain.harm_percent)
-	if terrain.conceals:
-		notes.append(Lang.t("Hides armies"))
-	if site != null:
-		var def: SiteDef = Game.content.get_site(site.def_id)
-		var status: String = RegionInfo.site_status(site)
-		if not status.is_empty():
-			notes.append(status)
-		if site.link != null:
-			notes.append(Lang.t("Leads to %s (%d, %d)") % [MapView.world_name(site.link.world), site.link.cell.x, site.link.cell.y])
-		if def.holy:
-			notes.append(Lang.t("Holy"))
-		if site.rumbling:
-			notes.append(Lang.t("It rumbles: it erupts when the month ends"))
-		if def.dry_every > 0:
-			notes.append(Lang.t("Run dry") if def.dry_after(site.worked) else Lang.t("Running dry"))
-	if not Sight.sees(Game.content, state, state.current().id, pos):
-		notes.append(Lang.t("Out of sight"))
-	return notes
-
-
-## Each army in sight: a soldier in its owner's colour with the number of units, and crossed swords with its strength.
-func _show_armies(pos: WorldPos, explored: bool) -> void:
-	_clear(_armies)
-	var state: GameState = Game.core.state
+	var units: Dictionary[int, int] = {}
+	var power: Dictionary[int, float] = {}
 	if explored:
 		for army: ArmyState in state.armies_at(pos):
 			if Stealth.hidden_from(Game.content, state, state.current().id, army):
 				continue
-			var entry: HBoxContainer = _row(_armies, 3)
-			entry.add_child(icon("soldier", 16.0, MapView.owner_color(army.owner)))
-			_label(entry, 13, INK).text = "%d" % army.units.size()
-			entry.add_child(icon("swords", 16.0))
-			_label(entry, 13, INK).text = "%d" % roundi(ConquestBot.army_power(Game.content, army))
-	_armies.visible = _armies.get_child_count() > 0
+			units[army.owner] = (units[army.owner] if units.has(army.owner) else 0) + army.units.size()
+			power[army.owner] = (power[army.owner] if power.has(army.owner) else 0.0) + ConquestBot.army_power(Game.content, army)
+	for owner_id: int in units:
+		_cell(_facts, icon("soldier", CELL_ICON, MapView.owner_color(owner_id)), "%d" % units[owner_id],
+			Lang.t("Soldiers here: %s") % RegionInfo.owner_name(owner_id))
+		_cell(_facts, icon("swords", CELL_ICON), "%d" % roundi(power[owner_id]), Lang.t("Their fighting strength"))
+	if site != null:
+		var def: SiteDef = Game.content.get_site(site.def_id)
+		var recruits: Vector2i = RegionInfo.recruits_left(site)
+		if recruits.y > 0:
+			_cell(_facts, icon("recruits", CELL_ICON), "%d/%d" % [recruits.x, recruits.y], Lang.t("Recruitments left here this month"))
+		if def.workers > 0 and Population.region_at(state, pos) != null:
+			_cell(_facts, icon("hammer", CELL_ICON), "%d/%d" % [site.worker_count(), def.workers], Lang.t("Workers: it makes nothing without them"))
+		if def.people > 0 and Population.region_at(state, pos) != null:
+			_cell(_facts, icon("people", CELL_ICON), "+%d" % def.people, Lang.t("People it brought to the region at the start"))
+	_pad(_facts)
 
 
 ## The people of the region, where the current player knows who controls it.
 func _show_people(world: int, region: int) -> void:
 	_clear(_people)
-	var state: GameState = Game.core.state
-	_people.visible = Population.on(state, world) != null and not state.worlds[world].regions.list[region].ocean \
-		and RegionControl.known_to(Game.content, state, state.current().id, world, region)
-	if not _people.visible:
-		return
-	var people: RegionInfo.People = RegionInfo.people(world, region)
-	_people.add_child(icon("people", 18.0, MapView.owner_color(people.commander) if people.commander >= 0 else DIM))
-	_label(_people, 14, INK).text = "%d" % people.free
-	_people.add_child(icon("hammer", 15.0))
-	_label(_people, 14, INK).text = "%d" % people.working
-	_label(_people, 13, DIM).text = Lang.t("%+d a month, at most %d") % [people.born, people.most]
+	if RegionInfo.knows_people(world, region):
+		var people: RegionInfo.People = RegionInfo.people(world, region)
+		_cell(_people, icon("people", CELL_ICON, MapView.owner_color(people.commander) if people.commander >= 0 else DIM), "%d" % people.free,
+			Lang.t("Free people: they can work or become soldiers") + "\n" + RegionInfo.obeyed(people.commander))
+		_cell(_people, icon("hammer", CELL_ICON), "%d" % people.working, Lang.t("People at work"))
+		_cell(_people, icon("growth", CELL_ICON), "%+d" % people.born, Lang.t("Growth each month"))
+		_cell(_people, icon("limit", CELL_ICON), "%d" % people.most, Lang.t("The most people the region can hold"))
+	_pad(_people)
 
 
 ## What could be built on the tile.
 func _show_ground(pos: WorldPos, explored: bool) -> void:
 	_clear(_ground)
-	var names: PackedStringArray = RegionInfo.building_ground(pos.world, pos.cell) if explored else PackedStringArray()
-	_ground.visible = not names.is_empty()
-	if _ground.visible:
-		_ground.add_child(icon("hammer", 14.0, DIM))
-		_label(_ground, 13, DIM).text = Lang.t("Ground for: %s") % ", ".join(names)
+	if explored:
+		for building: SiteDef in RegionInfo.building_ground(pos.world, pos.cell):
+			var face: RecruitWindow.SiteFace = RecruitWindow.SiteFace.new()
+			face.def_id = building.id
+			face.custom_minimum_size = Vector2(20, 20)
+			_cell(_ground, face, "", Lang.t("Can be built here: %s") % building.name)
+	_pad(_ground)
 
 
-## Fills [param into] with each resource's icon and "you get / made"; only what is made when [param shared] is off (a
+## Fills [param into] with each resource's icon and "you get/made"; only what is made when [param shared] is off (a
 ## world without regions, where the holder gets everything).
-static func _fill_goods(into: HFlowContainer, goods: RegionInfo.Goods, shared: bool) -> void:
+static func _fill_goods(into: GridContainer, goods: RegionInfo.Goods, shared: bool) -> void:
 	_clear(into)
 	for resource_id: String in goods.made:
 		if goods.made[resource_id] == 0:
 			continue
-		var entry: HBoxContainer = _row(into, 3)
-		var sign_of: ResourceIcon = ResourceIcon.make(resource_id, 16.0)
-		sign_of.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sign_of.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		entry.add_child(sign_of)
+		var made: int = goods.made[resource_id]
 		var got: int = goods.got[resource_id] if goods.got.has(resource_id) else 0
-		if shared:
-			_label(entry, 14, INK if got > 0 else DIM).text = "%d" % got
-			_label(entry, 13, DIM).text = "/ %d" % goods.made[resource_id]
-		else:
-			_label(entry, 14, INK).text = "%d" % goods.made[resource_id]
-	into.visible = into.get_child_count() > 0
+		var named: String = Economy.resource_name(resource_id).capitalize()
+		var sign_of: ResourceIcon = ResourceIcon.make(resource_id, CELL_ICON)
+		if not shared:
+			_cell(into, sign_of, "%d" % made, Lang.t("%s made each month: %d") % [named, made])
+			continue
+		var cell: HBoxContainer = _cell(into, sign_of, "%d" % got, Lang.t("%s: you get %d of the %d made each month") % [named, got, made], INK if got > 0 else DIM)
+		cell.add_theme_constant_override("separation", 2)
+		_label(cell, 13, DIM).text = "/%d" % made
+	_pad(into)
 
 
 ## What the current player's strength on the tile is made of, and where it is going ("50 -> 69").
@@ -319,20 +348,13 @@ func _show_reasons(pos: WorldPos) -> void:
 	var goal: int = parts.total()
 	_why.visible = now > 0 or goal > 0
 	_clear(_reasons)
-	for part: Array in [["crown", parts.centre], ["castle", parts.fort], ["swords", parts.troops], ["flag", parts.held]]:
-		var amount: int = part[1]
+	for part: Array in RegionInfo.reasons(parts):
 		var symbol: String = part[0]
-		var entry: HBoxContainer = _row(_reasons, 4)
-		entry.modulate.a = 1.0 if amount > 0 else 0.4
-		entry.add_child(icon(symbol, 16.0))
-		_label(entry, 13, INK).text = "%+d" % amount if amount > 0 else "0"
-	var space: Control = Control.new()
-	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_reasons.add_child(space)
-	if goal != now:
-		_reasons.add_child(icon("up" if goal > now else "down", 14.0))
-	_label(_reasons, 14, INK).text = "%d" % now if goal == now else "%d → %d" % [now, goal]
+		var amount: int = part[1]
+		var tip: String = part[2]
+		_cell(_reasons, icon(symbol, CELL_ICON), "%+d" % amount if amount > 0 else "0", tip).modulate.a = 1.0 if amount > 0 else 0.4
+	_cell(_reasons, icon("strength" if goal == now else ("up" if goal > now else "down"), CELL_ICON), "%d" % now if goal == now else "%d → %d" % [now, goal],
+		Lang.t("Your strength here now, and what it moves toward") if goal != now else Lang.t("Your strength here"))
 
 
 ## Everyone who controls [param region], as far as the current player knows, the strongest first; then what nobody
@@ -364,6 +386,7 @@ static func tile_slices(world: int, cell: Vector2i) -> Array[Slice]:
 static func _slice(player: int, control: int) -> Slice:
 	var made: Slice = Slice.new()
 	made.faction = Game.core.state.players[player].faction_id
+	made.named = RegionInfo.owner_name(player)
 	made.color = MapView.owner_color(player)
 	made.control = control
 	made.mine = player == Game.core.state.current().id
@@ -380,6 +403,17 @@ static func _with_rest(found: Array[Slice], known: bool) -> Array[Slice]:
 		rest.control = 100 - sum if known else -1
 		found.append(rest)
 	return found
+
+
+## [param heading] and who has how much of it, for a tooltip.
+static func told(heading: String, slices: Array[Slice]) -> String:
+	var lines: PackedStringArray = PackedStringArray([heading])
+	for slice: Slice in slices:
+		if slice.control < 0:
+			lines.append(Lang.t("Unknown: out of your sight"))
+		else:
+			lines.append("%s: %d%%" % [slice.named if not slice.named.is_empty() else Lang.t("Nobody"), slice.control])
+	return "\n".join(lines)
 
 
 ## The bar: each part as wide as its control, with the faction's symbol and its number where they fit; a light frame
@@ -480,13 +514,40 @@ static func _column(into: Container, gap: int) -> VBoxContainer:
 	return column
 
 
-static func _flow(into: Container) -> HFlowContainer:
-	var flow: HFlowContainer = HFlowContainer.new()
-	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	flow.add_theme_constant_override("h_separation", 14)
-	flow.add_theme_constant_override("v_separation", 1)
-	into.add_child(flow)
-	return flow
+## A grid of [constant COLUMNS] columns of the same width.
+static func _grid(into: Container) -> GridContainer:
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = COLUMNS
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 2)
+	into.add_child(grid)
+	return grid
+
+
+## A symbol and its number; [param tip] says what it means when the mouse rests on it.
+static func _cell(into: Container, symbol: Control, number: String, tip: String, ink: Color = INK) -> HBoxContainer:
+	var cell: HBoxContainer = _row(into, 4)
+	cell.mouse_filter = Control.MOUSE_FILTER_PASS
+	cell.tooltip_text = tip
+	if into is GridContainer:
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	symbol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	symbol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cell.add_child(symbol)
+	if not number.is_empty():
+		_label(cell, 14, ink).text = number
+	return cell
+
+
+## Fills the last row of [param grid], so its columns keep their width; hides it when it is empty.
+static func _pad(grid: GridContainer) -> void:
+	grid.visible = grid.get_child_count() > 0
+	while grid.visible and grid.get_child_count() % COLUMNS != 0:
+		var gap: Control = Control.new()
+		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(gap)
 
 
 ## A thin line between two parts of the bar.
