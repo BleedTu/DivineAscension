@@ -1,8 +1,8 @@
 class_name ArmyList
 extends VBoxContainer
-## The commanders on the selected army's tile (armies waiting to attack count as on the tile they attack), top left: each with its portrait card, name, movement left (one
-## diamond per point) and crossed swords when it waits to attack. Click one to select it; Shift+click to add
-## it to (or take it out of) the armies that move together. The selected ones are lit.
+## The commanders on the selected army's tile (troops without one show only on the map; armies waiting to attack count as on the tile they attack), top left: each with its portrait card, name, movement left (one
+## diamond per point) and crossed swords when it waits to attack. Click one to select it, double click to look at its tile,
+## right click to see its troops; Shift+click to add it to (or take it out of) the armies that move together. The selected ones are lit.
 
 const ROW_SIZE: Vector2 = Vector2(230, 50)
 
@@ -28,7 +28,7 @@ func refresh() -> void:
 	var at: WorldPos = MapView.shown_pos(lead)
 	for army_id: int in state.army_ids_sorted():
 		var army: ArmyState = state.armies[army_id]
-		if army.owner == lead.owner and MapView.shown_pos(army).equals(at):
+		if army.owner == lead.owner and not army.leaderless() and MapView.shown_pos(army).equals(at):
 			add_child(_row(army, chosen.has(army.id)))
 
 
@@ -41,7 +41,7 @@ func _row(army: ArmyState, lit: bool) -> PanelContainer:
 	style.set_border_width_all(2)
 	style.set_content_margin_all(3)
 	row.add_theme_stylebox_override("panel", style)
-	row.tooltip_text = Lang.t("Click: select.  Shift+click: move together with the other lit armies.")
+	row.tooltip_text = Lang.t("Click: select.  Double click: show it on the map.  Right click: its troops.  Shift+click: move together with the other lit armies.")
 	var line: HBoxContainer = HBoxContainer.new()
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_theme_constant_override("separation", 8)
@@ -57,7 +57,7 @@ func _row(army: ArmyState, lit: bool) -> PanelContainer:
 	var label: Label = Label.new()
 	var leader: UnitState = army.commander()
 	var def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
-	var named: String = _unled(army) if army.leaderless() else (def.name if def != null else Lang.t("Army")).trim_suffix(" (placeholder)")
+	var named: String = (def.name if def != null else Lang.t("Army")).trim_suffix(" (placeholder)")
 	label.text = named
 	if Leadership.limited(army):
 		# Troops (by the command points they take) of what the commanders can lead.
@@ -74,11 +74,18 @@ func _row(army: ArmyState, lit: bool) -> PanelContainer:
 	row.gui_input.connect(func(event: InputEvent) -> void:
 		var click: InputEventMouseButton = event as InputEventMouseButton
 		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+			row.accept_event()
 			if click.shift_pressed:
 				map_view.toggle_in_group(army_id)
+			elif click.double_click:
+				map_view.go_to(MapView.shown_pos(Game.core.state.get_army(army_id)))
 			else:
 				map_view.select_army(army_id)
-			row.accept_event())
+		elif click != null and click.pressed and click.button_index == MOUSE_BUTTON_RIGHT:
+			row.accept_event()
+			if not map_view.selected_armies().has(army_id):
+				map_view.select_army(army_id)
+			map_view.troops_requested.emit(army_id))
 	return row
 
 
@@ -107,12 +114,6 @@ class ArmyCard:
 		if art != null:
 			PlaceholderArt.draw_in_card(self, art, card)
 		draw_rect(card, color.lightened(0.3), false, 1.5)
-
-
-## What troops without a commander are called: on a site of theirs they guard it.
-static func _unled(army: ArmyState) -> String:
-	var site: SiteState = Game.core.state.site_at(army.pos)
-	return Lang.t("Guard") if site != null and site.owner == army.owner else Lang.t("Leaderless")
 
 
 ## Movement left as diamonds (lit for points left, dim for those spent), and crossed swords when the army waits

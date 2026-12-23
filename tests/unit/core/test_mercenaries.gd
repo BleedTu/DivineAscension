@@ -137,7 +137,7 @@ func test_a_hired_commander_leads_a_new_army_and_needs_nobody_on_the_site() -> v
 	var army: ArmyState = core.state.get_army(DictRead.get_int(result.events[0].data, "army"))
 	assert_eq(army.units.size(), 1)
 	assert_eq(army.commander().def_id, "captain")
-	assert_eq(army.ap, 0, "a new army waits until next month")
+	assert_eq(army.ap, army.max_ap(core.content), "it can move at once")
 	assert_true(army.pos.equals(citadel.pos))
 
 

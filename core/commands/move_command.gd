@@ -45,23 +45,32 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	_checked_key = _key_of(state, army)
 	var goal: Vector3i = Pathfinder.node(target)
 	if not reach.can_reach(goal) and not reach.can_attack(goal):
-		var spot: MovementRules.Area = MovementRules.Area.new()
-		spot.world = target.world
-		spot.tiles = Rect2i(target.cell, Vector2i.ONE)
-		if MovementRules.closed_for(content, state, army, [spot]).has(goal):
-			var site_def: SiteDef = content.get_site(state.site_at(target).def_id)
-			if site_def.forbidden and site_def.open_from_rank > 0 and not Imperium.may_enter(content, state, player, site_def):
-				return CommandResult.refused(Lang.t("%s is open only to senators of rank %d or higher.") % [site_def.name, site_def.open_from_rank])
-			if site_def.forbidden and not Imperium.may_enter(content, state, player, site_def):
-				return CommandResult.refused(Lang.t("%s is forbidden to you.") % site_def.name)
-			return CommandResult.refused(Lang.t("Only a small escort may enter %s: at most %d units.") % [site_def.name, site_def.escort])
-		var terrain: TerrainDef = content.get_terrain(map.terrain_at(target.cell))
-		if terrain != null and not terrain.passable:
-			return CommandResult.refused(Lang.t("%s cannot be entered.") % terrain.name)
+		var barred: String = barred_from(content, state, army, target)
+		if not barred.is_empty():
+			return CommandResult.refused(barred)
 		if target.world != army.pos.world and not reach.costs.has(goal):
 			return CommandResult.refused(Lang.t("No gate leads there within this month's movement."))
 		return CommandResult.refused(Lang.t("Not enough movement points to get there this month."))
 	return CommandResult.accepted()
+
+
+## Why [param army] may never enter [param to] ("" when nothing on that tile itself keeps it out): a site closed to it
+## or ground nobody walks on.
+static func barred_from(content: ContentDB, state: GameState, army: ArmyState, to: WorldPos) -> String:
+	var spot: MovementRules.Area = MovementRules.Area.new()
+	spot.world = to.world
+	spot.tiles = Rect2i(to.cell, Vector2i.ONE)
+	if MovementRules.closed_for(content, state, army, [spot]).has(Pathfinder.node(to)):
+		var site_def: SiteDef = content.get_site(state.site_at(to).def_id)
+		if site_def.forbidden and site_def.open_from_rank > 0 and not Imperium.may_enter(content, state, army.owner, site_def):
+			return Lang.t("%s is open only to senators of rank %d or higher.") % [site_def.name, site_def.open_from_rank]
+		if site_def.forbidden and not Imperium.may_enter(content, state, army.owner, site_def):
+			return Lang.t("%s is forbidden to you.") % site_def.name
+		return Lang.t("Only a small escort may enter %s: at most %d units.") % [site_def.name, site_def.escort]
+	var terrain: TerrainDef = content.get_terrain(state.worlds[to.world].terrain_at(to.cell))
+	if terrain != null and not terrain.passable:
+		return Lang.t("%s cannot be entered.") % terrain.name
+	return ""
 
 
 func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:

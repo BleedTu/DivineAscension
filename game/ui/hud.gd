@@ -69,6 +69,8 @@ func _ready() -> void:
 	Game.command_refused.connect(show_message)
 	map_view.selection_changed.connect(_on_selection_changed)
 	map_view.hover_changed.connect(_on_hover)
+	map_view.routes_changed.connect(func() -> void: _on_selection_changed(map_view.selected_army))
+	commander_panel.move_requested.connect(func(_army: int) -> void: map_view.advance())
 	# Only the world bar changes with the world shown.
 	map_view.world_changed.connect(func(_world: int) -> void: _world_bar.refresh())
 
@@ -141,6 +143,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_ask_commander(commander_panel.troops_requested, true)
 		KEY_I:
 			_ask_commander(commander_panel.stats_requested, commander_panel.has_leader_now())
+		KEY_M:
+			_ask_commander(commander_panel.move_requested, commander_panel.has_move_now())
 		KEY_E:
 			_ask_commander(commander_panel.portal_requested, commander_panel.has_portal_now())
 		KEY_F3:
@@ -271,7 +275,7 @@ func _build() -> void:
 	_help = _outlined_label(12)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	_help.text = Lang.t("Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect   WASD / arrows / middle drag: pan\nTab: next army   Q / T / I / E: rituals, troops, stats, through a portal   B: recruit   V: build   R: report   G: goals   O: relations   P: Empire   C: map view   L: chronicle   PgUp / PgDn: switch world   Wheel: zoom   F3: fps")
+	_help.text = Lang.t("Right click: select an army, again: its troops, on the ground: drop the way or the selection   Left click: draw the way there, again: go   Shift+click: select more armies   WASD / arrows / middle drag: pan\nTab: next army   M: move on   Q / T / I / E: rituals, troops, stats, through a portal   B: recruit   V: build   R: report   G: goals   O: relations   P: Empire   C: map view   L: chronicle   PgUp / PgDn: switch world   Wheel: zoom   F3: fps")
 	root.add_child(_help)
 	_help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 	_help_button = _button(Lang.t("Controls (F1)"), func() -> void: show_controls(not _help.visible))
@@ -544,7 +548,7 @@ func open_recruit() -> void:
 	if site_id < 0 and army != null:
 		var site: SiteState = Game.core.state.site_at(army.pos)
 		site_id = site.id if site != null else -1
-	_recruit_window.open(site_id)
+	_recruit_window.open(site_id, map_view.selected_army)
 
 
 ## Opens the window about the land and its people: at the selected army's region, else at the selected site's or home.
@@ -842,6 +846,7 @@ func _on_selection_changed(army_id: int) -> void:
 	_imperial.selected_army = army_id
 	_imperial.refresh()
 	_army_list.refresh()
+	commander_panel.planned = map_view.has_route()
 	commander_panel.show_for(army_id)
 	_item_panel.show_for(army_id)
 

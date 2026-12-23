@@ -113,6 +113,11 @@ func test_hit_and_run_archers_keep_their_distance() -> void:
 	assert_gt(back, 0, "archers stepped back from the enemy")
 
 
+func after_all() -> void:
+	# The content is shared with the other tests: the made-up unit goes again.
+	TestFixtures.content().units.erase("test_lancer")
+
+
 func test_hit_and_run_chargers_fall_back_and_charge_again() -> void:
 	var core: GameCore = TestFixtures.arena(PackedStringArray(["ppp"]), 1)
 	if not core.content.units.has("test_lancer"):

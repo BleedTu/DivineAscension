@@ -51,6 +51,15 @@ static func army_with_room(content: ContentDB, state: GameState, pos: WorldPos, 
 	return null
 
 
+## The army new troops of [param points] command points join on [param pos]: [param chosen] when it is the player's,
+## stands there and has room, else their first army there with room; null: none, they stand guard.
+static func takes(content: ContentDB, state: GameState, pos: WorldPos, player_id: int, points: int, chosen: int) -> ArmyState:
+	var army: ArmyState = state.get_army(chosen)
+	if army != null and army.owner == player_id and army.pos.equals(pos) and not army.leaderless() and room(content, army) >= points:
+		return army
+	return army_with_room(content, state, pos, player_id, points)
+
+
 ## [param player_id]'s troops without a commander on [param pos], made when there are none: they stand guard until a
 ## commander takes them in ([method ArmyState.leaderless]).
 static func guard_on(state: GameState, pos: WorldPos, player_id: int) -> ArmyState:
@@ -65,10 +74,10 @@ static func guard_on(state: GameState, pos: WorldPos, player_id: int) -> ArmySta
 	return band
 
 
-## Puts [param count] new [param unit] on [param pos]: into the player's first army there that can lead them, else
-## they stand guard. Returns the army they are in.
-static func station(content: ContentDB, state: GameState, pos: WorldPos, player_id: int, unit: UnitDef, count: int) -> ArmyState:
-	var army: ArmyState = army_with_room(content, state, pos, player_id, points_of(unit) * count)
+## Puts [param count] new [param unit] on [param pos]: into the army [param chosen] when it stands there and can lead
+## them, else into the player's first army there that can, else they stand guard. Returns the army they are in.
+static func station(content: ContentDB, state: GameState, pos: WorldPos, player_id: int, unit: UnitDef, count: int, chosen: int = -1) -> ArmyState:
+	var army: ArmyState = takes(content, state, pos, player_id, points_of(unit) * count, chosen)
 	var fresh: bool = false
 	if army == null:
 		army = guard_on(state, pos, player_id)

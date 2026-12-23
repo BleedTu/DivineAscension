@@ -3,15 +3,18 @@ extends PanelContainer
 ## The top-right panel for the selected army: its commander's name, the command points its troops take up of its
 ## commanders' leadership ([Leadership]), and what it can do: open the ritual menu
 ## (Q), see and swap its troops (T) and see the commander's stats (I). For leaderless troops only the troops.
-## In a region with people, also build there (V). On a tile with a way to another world (a gate, Skyreach Peak), also go through it (E).
+## With a way planned on the map ([member planned]), also go on along it (M). In a region with people, also build there (V). On a tile with a way to another world (a gate, Skyreach Peak), also go through it (E).
 
 signal rituals_requested(army_id: int)
 signal troops_requested(army_id: int)
 signal stats_requested(army_id: int)
 signal portal_requested(army_id: int)
 signal build_requested(army_id: int)
+signal move_requested(army_id: int)
 
 var army_id: int = -1
+## Whether a way is planned for the selected armies ([method MapView.has_route]); set before [method show_for].
+var planned: bool = false
 var _title: Label
 var _leadership: Label
 var _rituals: Button
@@ -19,6 +22,7 @@ var _troops: Button
 var _stats: Button
 var _portal: Button
 var _build: Button
+var _move: Button
 
 
 func _ready() -> void:
@@ -36,6 +40,9 @@ func _ready() -> void:
 	_leadership.tooltip_text = Lang.t("Command points the troops take up, of what the commanders can lead.")
 	column.add_child(_leadership)
 	column.add_child(HSeparator.new())
+	_move = _button(Lang.t("Move (M)"), func() -> void: move_requested.emit(army_id))
+	_move.tooltip_text = Lang.t("Go on along the way drawn on the map, as far as this month's movement goes. A second click on the target does the same.")
+	column.add_child(_move)
 	_rituals = _button(Lang.t("Rituals (Q)"), func() -> void: rituals_requested.emit(army_id))
 	column.add_child(_rituals)
 	_troops = _button(Lang.t("Transfer units (T)"), func() -> void: troops_requested.emit(army_id))
@@ -67,6 +74,7 @@ func show_for(army: int) -> void:
 	var lead: int = Leadership.of(Game.content, shown)
 	_leadership.text = Lang.t("Leadership %d / %d") % [used, lead]
 	_leadership.add_theme_color_override("font_color", Color(0.95, 0.55, 0.45) if used > lead else Color(0.8, 0.8, 0.78))
+	_move.visible = led and planned
 	_rituals.visible = led
 	_stats.visible = led
 	_rituals.disabled = not led or not has_rituals(state, shown)
@@ -90,6 +98,11 @@ static func way_out(state: GameState, army: ArmyState) -> WorldPos:
 ## Whether the shown army stands on a way to another world and can still move (for the E key).
 func has_portal_now() -> bool:
 	return visible and _portal.visible and not _portal.disabled
+
+
+## Whether there is a way to go on along (for the M key).
+func has_move_now() -> bool:
+	return visible and _move.visible
 
 
 ## Whether the shown army's commander has rituals to open (for the Q key).
