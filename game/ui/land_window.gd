@@ -4,7 +4,7 @@ extends ModalPanel
 ## the regions the player has something in (click one to look at it); how many people live there, free and at work, how
 ## many are born each month and whom they obey; what the commander standing there can build ([BuildCommand]), each with
 ## its price, ground and what it makes, greyed out with the reason below it; the settlements that can grow ([GrowCommand]); and the player's sites that need workers,
-## to close or open ([WorkCommand]).
+## to close or open ([WorkCommand]) or enlarge.
 
 const WIDTH: float = 600.0
 ## Of the columns of what a building makes and costs.
@@ -94,8 +94,8 @@ func _region_box() -> VBoxContainer:
 		column.add_child(names)
 	column.add_child(Parchment.label(RegionInfo.name_of(_world, _region), Parchment.INK, 18))
 	var people: RegionInfo.People = RegionInfo.people(_world, _region)
-	var told: Label = Parchment.label(Lang.t("People: %d (%d free, %d working), %+d a month.") % [
-		people.free + people.working + people.elites, people.free, people.working, people.born] + "\n" + RegionInfo.room_text(people.places, people.taken))
+	var told: Label = Parchment.label(Lang.t("People: %d (%d free, %d working, %d Elites), %+d a month.") % [
+		people.free + people.working + people.elites, people.free, people.working, people.elites, people.born] + "\n" + RegionInfo.room_text(people.places, people.taken))
 	told.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(told)
 	var obeyed: Label = Parchment.label(_obeyed(people), Parchment.FADED_INK, 14)
@@ -189,7 +189,7 @@ func _settlements(state: GameState) -> VBoxContainer:
 	list.add_theme_constant_override("separation", 6)
 	for site: SiteState in RegionControl.sites_in(Game.content, state, _world, _region):
 		var def: SiteDef = Game.content.get_site(site.def_id)
-		if site.owner != state.current().id or def == null or def.grows == null:
+		if site.owner != state.current().id or def == null or def.grows == null or def.housing <= 0:
 			continue
 		list.add_child(Parchment.label("%s (%d, %d)" % [def.name, site.pos.cell.x, site.pos.cell.y], Parchment.FADED_INK, 14))
 		list.add_child(TileWindow.grow_row(site, def))
@@ -217,6 +217,11 @@ func _sites(state: GameState) -> VBoxContainer:
 		row.add_child(Parchment.label(status if not status.is_empty() else Lang.t("%d working") % site.worker_count(), Parchment.FADED_INK, 14))
 		row.add_child(TileWindow.work_button(site, def))
 		list.add_child(row)
+		if Population.works(Game.content, state, site):
+			list.add_child(TileWindow.told("elite", RegionInfo.supervised_text(site)))
+		if def.grows != null:
+			list.add_child(TileWindow.grow_row(site, def))
+		list.add_child(HSeparator.new())
 	if list.get_child_count() == 0:
 		list.add_child(Parchment.label(Lang.t("None in this region.")))
 	return list

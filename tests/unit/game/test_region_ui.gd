@@ -57,6 +57,7 @@ func test_goods_say_what_is_made_and_what_you_get() -> void:
 	_hold(0, 50)
 	# So that its people keep none of the gold.
 	Game.core.state.players[0].taxes["commoners"] = 100
+	Game.core.state.players[0].taxes["elites"] = 100
 	var goods: RegionInfo.Goods = RegionInfo.tile_goods(0, _home().pos.cell)
 	assert_gt(goods.made["gold"], 1)
 	assert_eq(goods.got["gold"], floori(goods.made["gold"] * 0.5), "half the control, half the goods")

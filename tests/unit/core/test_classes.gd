@@ -172,6 +172,7 @@ func test_unhappy_people_work_and_multiply_less() -> void:
 	assert_eq([Classes.will_percent(core.content, region), Classes.growth_percent(core.content, region)], [50, 0])
 	var farm: SiteState = TestFixtures.add_site(core, "farm", Vector2i(4, 1), 0)
 	Population.hire(core.content, core.state, farm)
+	region.elites["human"] = 1
 	assert_eq(WorldRules.site_income(core.content, core.state, farm)["food"], 4, "half of 8")
 
 

@@ -4,7 +4,7 @@
 		{ "id": "ruler", "name": "Ruler", "description": "There is only one: the hero who leads the faction. If the ruler dies, everyone is unhappy until a leader takes the throne." },
 		{ "id": "leaders", "name": "Leaders", "description": "Your commanders. They keep a large part of your gold and hate high taxes. How loyal each of them is decides how likely they are to rebel.",
 		  "share": 10, "tax": 50, "fair": 50, "anger": 8, "change": 5, "ample": 1500 },
-		{ "id": "elites", "name": "Elites", "description": "Specialists, who make more in any work. They rise from prosperous commoners in regions with a town or a citadel.",
+		{ "id": "elites", "name": "Elites", "description": "Specialists, who make more in any work and supervise the farms, mines and other buildings. They rise from prosperous commoners in regions with a town or a citadel.",
 		  "share": 10, "tax": 50, "fair": 50, "anger": 6, "change": 4, "needs": ["food", "room"], "ample": 100 },
 		{ "id": "soldiers", "name": "Soldiers", "description": "Your troops. They want their wages and nothing else, and anger quickly when they are taxed or not paid.",
 		  "tax": 0, "fair": 0, "anger": 15, "change": 10, "needs": ["pay"], "ample": 200 },
@@ -29,8 +29,8 @@
 		"none": ["slave", "spirit", "mindless", "damned", "demon", "angel", "celestial", "summoned", "deity", "beast"]
 	},
 	"wealth": {
-		"_comment": "spend = percent of what they own that people use up each month. Commoners rise to elites where prosperity is at least rise_from and one of rise_sites stands: rise percent of the free ones a month (at least one), until most percent of a region's people are elites.",
-		"spend": 10, "rise_from": 60, "rise": 1, "most": 25, "rise_sites": ["town", "citadel", "villa"]
+		"_comment": "spend = percent of what they own that people use up each month. Commoners rise to elites where prosperity is at least rise_from and one of rise_sites stands: rise percent of the free ones a month (at least one), until most percent of a region's people are elites. start = how many elites live around each player's home when a game starts, at least and at most.",
+		"spend": 10, "rise_from": 60, "rise": 1, "most": 25, "rise_sites": ["town", "citadel", "villa"], "start": [3, 5]
 	},
 	"housing": {
 		"_comment": "Where people live (core/rules/housing.gd). land = places every region has beside those of its settlements (housing in data/sites.json). elite, commoner, slave = hundredths of a place each of them takes; elites are housed first, slaves last. Those who need room lose crowd points of happiness for every 10 percent of people too many, crowd_most at most. Births fall by as many percent as there are people too many, down to births percent. Rebellion grows slaves_outside times as fast among slaves without a place.",
@@ -38,8 +38,8 @@
 		"crowd": 5, "crowd_most": 40, "births": 50, "slaves_outside": 5
 	},
 	"work": {
-		"_comment": "Percent of what a site makes: elite = added when all people of the region were elites (half of that when half are), slave = what a slave makes where another worker makes 100.",
-		"elite": 50, "slave": 80
+		"_comment": "Percent of what a site makes: elite = added when all people of the region were elites (half of that when half are), slave = what a slave makes where another worker makes 100. unsupervised = what a building makes without the elites who should supervise it (supervisors in data/sites.json).",
+		"elite": 50, "slave": 80, "unsupervised": 30
 	},
 	"starving": {
 		"_comment": "After more than months months fed below percent, die percent of the unfed die each month: those of a region the land does not feed, and soldiers. Commanders do not starve.",
