@@ -233,6 +233,7 @@ Seasons change the land: in winter snow everywhere except dry lands, affecting m
 - **Choices:** taxes and terror.
 - **Rebels:** each class that rises up brings its own kind of rebel army.
 - **Rebel battles** can be negotiated in the battle preview (pay, a new law, a demanded resource), or fought.
+- **Option for later: religion.** Each class could have a faith, shown in the population tab, once the religion design is ready.
 - **Faction rulebooks** change all of this: undead, insects, races that accept only their own kind.
 
 ### 12. Laws and civics
