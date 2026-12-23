@@ -156,6 +156,8 @@ func _ready() -> void:
 		_light.set_night(true, true)
 	if options.has("map-view"):
 		_hud.show_vision(options["map-view"])
+	if options.has("hud"):
+		_hud.set_layout(options["hud"], false)
 	if options.has("relations"):
 		_hud.toggle_relations()
 	if options.has("empire"):

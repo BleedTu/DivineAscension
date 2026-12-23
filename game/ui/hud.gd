@@ -26,6 +26,8 @@ var _world_info: WorldInfo
 var _rebellion_bar: RebellionBar
 var _rebellion_window: RebellionWindow
 var _tile_info: TileBar
+## Where the inspector and the rebellion bar stand.
+var _layout: HudLayout
 ## The tile under the mouse, which it tells about while none is focused ([member MapView.focused]).
 var _hovered: Vector2i = Vector2i(-1, -1)
 var _message: Label
@@ -94,10 +96,7 @@ func _on_game_started() -> void:
 
 
 func _place_message() -> void:
-	_message.reset_size()
-	# Above the status bar, however many lines that has now.
-	var above: int = maxi(210, ceili(_tile_info.size.y) + 70) if _tile_info != null and _tile_info.visible else 210
-	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, above)
+	_layout.place_message()
 
 
 func show_message(text: String) -> void:
@@ -191,6 +190,15 @@ func _build() -> void:
 	var root: Control = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Tooltips are solid, to be read over other panels.
+	var solid: StyleBoxFlat = StyleBoxFlat.new()
+	solid.bg_color = Color(0.07, 0.07, 0.085)
+	solid.border_color = Color(0.42, 0.35, 0.22)
+	solid.set_border_width_all(1)
+	solid.set_corner_radius_all(4)
+	solid.set_content_margin_all(6)
+	root.theme = Theme.new()
+	root.theme.set_stylebox("panel", "TooltipPanel", solid)
 	add_child(root)
 
 	var top: PanelContainer = PanelContainer.new()
@@ -314,6 +322,8 @@ func _build() -> void:
 	_message.visible = false
 	root.add_child(_message)
 
+	_build_layout(root, side)
+
 	_stats = BattleStats.new()
 	root.add_child(_stats)
 	_stats.view_requested.connect(func(battle: Dictionary) -> void: battle_view_requested.emit(battle))
@@ -359,6 +369,48 @@ func _build() -> void:
 	_end_screen = EndScreen.new()
 	root.add_child(_end_screen)
 	_end_screen.new_game_requested.connect(_new_game)
+
+
+## Everything [HudLayout] places, now and whenever one of them changes its size.
+func _build_layout(root: Control, side: Control) -> void:
+	_layout = HudLayout.new()
+	_layout.id = UserSettings.hud_layout
+	_layout.root = root
+	_layout.worlds = _world_bar
+	_layout.rebellion = _rebellion_bar
+	_layout.inspector = _tile_info
+	_layout.items = side
+	_layout.fps = _fps
+	_layout.goals = _goal_banner
+	_layout.help = _help
+	_layout.buttons = _help_button
+	_layout.legend = _legend
+	_layout.message = _message
+	for moved: Control in [root, side, _world_bar, _rebellion_bar, _tile_info]:
+		moved.resized.connect(_place_soon)
+	_tile_info.visibility_changed.connect(_place_soon)
+	_layout.place()
+
+
+## Places everything once when the next frame begins, however much changed its size until then.
+func _place_soon() -> void:
+	if not _layout.placing and is_inside_tree() and not get_tree().process_frame.is_connected(_layout.place):
+		get_tree().process_frame.connect(_layout.place, CONNECT_ONE_SHOT)
+
+
+## The arrangement of the screen ([HudLayout]).
+func layout() -> String:
+	return _layout.id
+
+
+func set_layout(id: String, remember: bool = true) -> void:
+	if not HudLayout.IDS.has(id):
+		return
+	_layout.id = id
+	_place_soon()
+	if remember:
+		UserSettings.hud_layout = id
+		UserSettings.save_settings()
 
 
 ## The map view button and its legend, bottom left.
@@ -653,12 +705,13 @@ func open_world_info(world: int) -> void:
 ## Shows or hides the key help along the bottom; [param remember]: kept for the next game.
 func show_controls(on: bool, remember: bool = true) -> void:
 	_help.visible = on
-	_place_tile_info()
 	_help_button.text = Lang.t("Hide controls (F1)") if on else Lang.t("Controls (F1)")
 	# The button sits above the help when the help shows, in the bottom left corner when it does not.
 	_help_button.offset_top = -_help_button.get_combined_minimum_size().y - 8.0 - (48.0 if on else 0.0)
 	_help_button.offset_bottom = -8.0 - (48.0 if on else 0.0)
 	_place_visions()
+	if _layout != null:
+		_layout.place()
 	if remember:
 		UserSettings.show_controls = on
 		UserSettings.save_settings()
@@ -1011,19 +1064,8 @@ func _on_hover(cell: Vector2i) -> void:
 		_tile_info.visible = false
 		return
 	_tile_info.show_tile(WorldPos.at(map_view.world_index, cell), map_view.regions.vision != MapVision.LAND)
-	_place_tile_info()
-
-
-func _place_tile_info() -> void:
-	# It grows upward from the bottom edge as its lines need, above the key help when that shows.
-	_tile_info.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	var bottom: float = -54.0 if _help.visible else -8.0
-	_tile_info.offset_left = 0.0
-	_tile_info.offset_right = 0.0
-	_tile_info.offset_top = bottom
-	_tile_info.offset_bottom = bottom
-	if _message != null and _message.visible:
-		_place_message.call_deferred()
+	_layout.place()
+	_place_soon()
 
 
 func toggle_relations() -> void:
@@ -1318,9 +1360,7 @@ func _refresh_goal_banner() -> void:
 				lines.append(Lang.t("%s holds %s: %d of %d months. Take one of its sites to stop them!") % [player.name, goal.name, held, goal.months])
 	_goal_banner.text = "\n".join(lines)
 	_goal_banner.visible = not lines.is_empty()
-	_goal_banner.reset_size()
-	# Under the world bar, and the bar of a rebellion.
-	_goal_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 184 if _rebellion_bar.visible else 124)
+	_layout.place()
 
 
 func _save() -> void:
