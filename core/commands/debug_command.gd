@@ -27,15 +27,16 @@ extends Command
 ## - fog: the fog of war goes off, or on again ([Sight]); what was explored is kept.
 ## - regions: regions and control go off, or on ([RegionControl]); a game without regions is divided into them now.
 ## - people: [member amount] more free people in the region where army [member army_id] stands ([Population]).
+## - rebellion: the commoners of the region where army [member army_id] stands rise up when this month ends ([Rebellions]).
 ## - finish_buildings: everything the player builds is finished when this month ends.
 ## - frost: the fjords of every world with frost freeze over now, or thaw when they are frozen ([Perils]).
 
 const TYPE: String = "debug"
 const ACTIONS: PackedStringArray = ["resources", "add_units", "spawn_units", "heal", "kill", "refill", "teleport", "give_item", "take_site",
 	"spawn_group", "refill_slots", "give_trait", "level_up", "set_relation", "add_favor", "add_damage", "decree", "frost", "fog", "regions",
-	"people", "finish_buildings"]
+	"people", "finish_buildings", "rebellion"]
 ## Actions that act on an army.
-const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up", "people"]
+const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up", "people", "rebellion"]
 ## Actions that act on a place.
 const ON_PLACE: PackedStringArray = ["teleport", "take_site", "spawn_group", "spawn_units"]
 
@@ -186,6 +187,16 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			var region: RegionMap.Region = Population.region_at(state, army.pos)
 			if region != null:
 				region.free[content.regions.people_race] = maxi((region.free[content.regions.people_race] if region.free.has(content.regions.people_race) else 0) + amount, 0)
+		"rebellion":
+			var place: RegionMap.Region = Population.region_at(state, army.pos)
+			if place != null:
+				if not place.moods.has(ClassesDef.COMMONERS):
+					place.moods[ClassesDef.COMMONERS] = Classes.fresh(content, state.players[player].faction_id, ClassesDef.COMMONERS)
+				var mood: ClassMood = place.moods[ClassesDef.COMMONERS]
+				mood.happiness = 5
+				mood.loyalty = 0
+				mood.rebellion = Classes.FULL_REBELLION
+				state.players[player].calm_until = 0
 		"finish_buildings":
 			for site: SiteState in state.sites_of(player):
 				site.building = mini(site.building, 1)

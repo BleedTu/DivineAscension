@@ -67,7 +67,7 @@ func refresh() -> void:
 	var state: GameState = Game.core.state
 	var me: int = state.current().id
 	for other: PlayerState in state.players:
-		if other.id == me:
+		if other.id == me or (other.eliminated and other.faction_id == Game.content.rebellions.faction):
 			continue
 		var row: HBoxContainer = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)

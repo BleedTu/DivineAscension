@@ -11,7 +11,7 @@ extends RefCounted
 ## - prosperity: what each of them owns, from what they kept ([method prosperity]). Rich commoners become elites, who add to
 ##   all work in their region;
 ## - happiness: moves each month toward what taxes, needs and blows make of it ([method reasons]). Unhappy people work and
-##   multiply less, and their rebellion percent rises month after month ([method unrest]). Nobody rebels yet;
+##   multiply less, and their rebellion percent rises month after month ([method unrest]). When it is complete they rise up ([Rebellions]), so far only the commoners;
 ## - slaves have no happiness: rebellion grows among them by itself, faster the more they are and the fewer have
 ##   a place to live ([Housing]);
 ## - each leader has a loyalty ([method loyalty_of]), which makes them more or less likely to rebel than the others;
@@ -465,19 +465,28 @@ static func month_passed(content: ContentDB, state: GameState, fought: Array[Gam
 				var mood: ClassMood = mood_of(content, state, ruler, class_id, place)
 				region.moods[class_id] = mood
 				if conquered:
-					_strike(mood, CONQUERED, content.classes.conquered)
 					# They were angry with their old master.
 					mood.rebellion = 0
-					mood.loyalty = content.classes.loyalty_back if again else content.classes.loyalty_conquered
+					mood.promised = 0
+					if ruler.rebellion != null:
+						# Their own people rule them now.
+						mood.loyalty = content.classes.loyalty_start
+					else:
+						_strike(mood, CONQUERED, content.classes.conquered)
+						mood.loyalty = content.classes.loyalty_back if again else content.classes.loyalty_conquered
 				if bereft.has(master):
 					_strike(mood, RULER_DEAD, content.classes.ruler_dead)
 				if master >= 0 or earned != Vector2i.ZERO:
 					_earn(content, mood, earned.x if class_id == ClassesDef.COMMONERS else earned.y, heads)
 				var kind: ClassesDef.Kind = content.classes.of(ruler.faction_id if ruler != null else "", class_id)
 				var before: int = mood.rebellion
-				_feel(content, kind, mood, sum(reasons(content, state, ruler, class_id, place, threats_now)), mood.loyalty)
+				var bold: int = Rebellions.boldness(state, ruler)
+				_feel(content, kind, mood, sum(reasons(content, state, ruler, class_id, place, threats_now)), mood.loyalty, bold)
+				if class_id == ClassesDef.COMMONERS and before >= FULL_REBELLION and Rebellions.burns(state, place):
+					# Until it is over.
+					mood.rebellion = FULL_REBELLION
 				if master >= 0:
-					_warn(content, events, master, class_id, place, before, mood.rebellion, unrest(content, mood.happiness, mood.loyalty))
+					_warn(content, events, master, class_id, place, before, mood.rebellion, unrest(content, mood.happiness, mood.loyalty, bold))
 				if master >= 0 and not conquered:
 					for reason: Reason in loyalty_reasons(content, state, kind, mood, place):
 						mood.loyalty = clampi(mood.loyalty + reason.points, 0, 100)
@@ -519,12 +528,12 @@ static func _earn(content: ContentDB, mood: ClassMood, kept: int, heads: int) ->
 
 ## How many hundredths of a percent rebellion moves in a month among people this happy: up while they are unhappy, the
 ## faster the unhappier, else down. With [param loyalty] (percent; 50: as usual) it grows twice as fast without any, and not
-## at all with all of it.
-static func unrest(content: ContentDB, happiness: int, loyalty: int = 50) -> int:
+## at all with all of it; [param bold] percent faster among people whose ruler gave in to rebels.
+static func unrest(content: ContentDB, happiness: int, loyalty: int = 50, bold: int = 0) -> int:
 	var rules: ClassesDef = content.classes
 	if happiness >= rules.calm:
 		return -rules.settle * 100
-	return floori((rules.calm - happiness) * rules.rise * (100 - loyalty) * 2 / 100.0)
+	return floori((rules.calm - happiness) * rules.rise * (100 - loyalty) * 2 * (100 + bold) / 10000.0)
 
 
 ## In how many months rebellion that stands at [param rebellion] hundredths of a percent and grows by [param pace] a month
@@ -534,10 +543,10 @@ static func months_left(rebellion: int, pace: int) -> int:
 
 
 ## Moves happiness toward [param goal] and rebellion as [method unrest] says; the blows fade.
-static func _feel(content: ContentDB, kind: ClassesDef.Kind, mood: ClassMood, goal: int, loyalty: int = 50) -> void:
+static func _feel(content: ContentDB, kind: ClassesDef.Kind, mood: ClassMood, goal: int, loyalty: int = 50, bold: int = 0) -> void:
 	var rules: ClassesDef = content.classes
 	mood.happiness = Provision.toward(mood.happiness, goal, kind.change)
-	mood.rebellion = clampi(mood.rebellion + unrest(content, mood.happiness, loyalty), 0, FULL_REBELLION)
+	mood.rebellion = clampi(mood.rebellion + unrest(content, mood.happiness, loyalty, bold), 0, FULL_REBELLION)
 	for cause: String in mood.blows.keys():
 		mood.blows[cause] -= rules.fade
 		if mood.blows[cause] <= 0:
@@ -555,7 +564,7 @@ static func _leaders_feel(content: ContentDB, state: GameState, player: PlayerSt
 	if not leaders.is_empty():
 		_earn(content, mood, kept, leaders.size())
 	_feel(content, content.classes.of(player.faction_id, ClassesDef.LEADERS), mood,
-		sum(reasons(content, state, player, ClassesDef.LEADERS, ALL, threats_now)))
+		sum(reasons(content, state, player, ClassesDef.LEADERS, ALL, threats_now)), 50, Rebellions.boldness(state, player))
 	for leader: UnitState in leaders:
 		leader.loyalty = Provision.toward(loyalty_of(content, leader), mood.happiness, 1)
 	var now: int = worst_leader(content, mood, leaders)
@@ -593,16 +602,17 @@ static func _soldiers_feel(content: ContentDB, state: GameState, player: PlayerS
 	if bereft:
 		_strike(mood, RULER_DEAD, content.classes.ruler_dead)
 	_earn(content, mood, player.wages * FINE, soldiers)
+	var bold: int = Rebellions.boldness(state, player)
 	var before: int = mood.rebellion
 	_feel(content, content.classes.of(player.faction_id, ClassesDef.SOLDIERS), mood,
-		sum(reasons(content, state, player, ClassesDef.SOLDIERS, ALL, threats_now)))
-	_warn(content, events, player.id, ClassesDef.SOLDIERS, ALL, before, mood.rebellion, unrest(content, mood.happiness))
+		sum(reasons(content, state, player, ClassesDef.SOLDIERS, ALL, threats_now)), 50, bold)
+	_warn(content, events, player.id, ClassesDef.SOLDIERS, ALL, before, mood.rebellion, unrest(content, mood.happiness, 50, bold))
 
 
 ## Hundredths of a percent rebellion grows among slaves in a month who are [param share] percent of all people, when
 ## [param homeless] percent of them have no place to live.
-static func stir(content: ContentDB, share: int, homeless: int) -> int:
-	return roundi((10 + share * 2) * (1.0 + (content.classes.slaves_outside - 1) * homeless / 100.0))
+static func stir(content: ContentDB, share: int, homeless: int, bold: int = 0) -> int:
+	return roundi((10 + share * 2) * (1.0 + (content.classes.slaves_outside - 1) * homeless / 100.0) * (100 + bold) / 100.0)
 
 
 ## How many slaves of region [param place] have no place to live ([Housing]).
@@ -621,7 +631,7 @@ static func _slaves_stir(content: ContentDB, state: GameState, player: PlayerSta
 	player.moods[ClassesDef.SLAVES] = mood
 	mood.wealth = 0
 	var before: int = mood.rebellion
-	var pace: int = stir(content, slave_share(in_regions, in_armies, people), floori(outside * 100.0 / (in_regions + in_armies)))
+	var pace: int = stir(content, slave_share(in_regions, in_armies, people), floori(outside * 100.0 / (in_regions + in_armies)), Rebellions.boldness(state, player))
 	mood.rebellion = mini(mood.rebellion + pace, FULL_REBELLION)
 	_warn(content, events, player.id, ClassesDef.SLAVES, ALL, before, mood.rebellion, pace)
 

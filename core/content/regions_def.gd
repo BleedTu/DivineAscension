@@ -54,6 +54,8 @@ var troops_most: int = 40
 var troop_reach: int = 3
 var weights: Dictionary[String, int] = {}
 var forts: PackedStringArray = PackedStringArray()
+## Sites that reach out with a strength of their own: site id -> (strength, tiles).
+var towers: Dictionary[String, Vector2i] = {}
 ## The people: see "population" in data/regions.json.
 var people_start: int = 40
 var people_race: String = "human"
@@ -120,6 +122,10 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RegionsDef
 	for site_id: Variant in weights_given:
 		def.weights[str(site_id)] = maxi(DictRead.get_int(weights_given, str(site_id), 1), 0)
 	def.forts = DictRead.get_string_array(control, "forts")
+	var towers_given: Dictionary = DictRead.get_dict(control, "towers")
+	for site_id: Variant in towers_given:
+		var tower: Dictionary = DictRead.get_dict(towers_given, str(site_id))
+		def.towers[str(site_id)] = Vector2i(clampi(DictRead.get_int(tower, "strength"), 0, 100), clampi(DictRead.get_int(tower, "reach"), 0, MOST_REACH))
 	for entry: Dictionary in DictRead.get_dict_array(control, "bands"):
 		var band: Band = Band.new()
 		band.id = DictRead.get_string(entry, "id")
@@ -161,9 +167,16 @@ func check(content: ContentDB) -> void:
 		for terrain_id: String in division.water + PackedStringArray(division.cross.keys()):
 			if content.get_terrain(terrain_id) == null:
 				content.errors.append("regions.json names unknown terrain '%s'" % terrain_id)
-	for site_id: String in forts + PackedStringArray(weights.keys()):
+	for site_id: String in forts + PackedStringArray(weights.keys()) + PackedStringArray(towers.keys()):
 		if content.get_site(site_id) == null:
 			content.errors.append("regions.json names unknown site '%s'" % site_id)
+
+
+## The strength a site of [param site_id] gives its holder on its tile, and how many tiles it reaches; nothing for most.
+func force_of(site_id: String) -> Vector2i:
+	if forts.has(site_id):
+		return Vector2i(fort, fort_reach)
+	return towers[site_id] if towers.has(site_id) else Vector2i.ZERO
 
 
 ## The band [param control] falls in.

@@ -47,6 +47,8 @@ static func from_dict(data: Dictionary) -> Command:
 			return SetTaxCommand.from_fields(data)
 		ChooseRulerCommand.TYPE:
 			return ChooseRulerCommand.from_fields(data)
+		GiveInCommand.TYPE:
+			return GiveInCommand.from_fields(data)
 		DebugCommand.TYPE:
 			return DebugCommand.from_fields(data)
 		DeclareWarCommand.TYPE:

@@ -14,7 +14,7 @@
 		}
 	],
 	"control": {
-		"_comment": "Every faction has a strength from 0 to 100 on every tile. It moves by change points a month toward what it has there, added up: centre = everywhere in a region whose main tile it holds; seat (its home) or fort (a site of forts) = strength on that tile, fading to nothing past reach tiles (of several the strongest counts, they do not add up); troop = points per unit of an army, at most troops_most, fading past troop_reach tiles (an army in a region whose main tile belongs to someone it is not at war with is a guest and does not count); held = on the tile of a site it holds, only there. A faction's control of a tile is its share: its strength out of 100, or out of everyone's strength together when that is more. Of what a held site makes each faction gets its control of that tile in percent, whoever holds the site; the rest is lost. A faction's control of a region is its control at the region's paying sites, counted by what they pay (without such sites: over all its land). bands = names for control. weights = how much a site counts when the main tiles are chosen (missing: 1 for a site that pays or a lair, else 0).",
+		"_comment": "Every faction has a strength from 0 to 100 on every tile. It moves by change points a month toward what it has there, added up: centre = everywhere in a region whose main tile it holds; seat (its home) or fort (a site of forts) = strength on that tile, fading to nothing past reach tiles (of several the strongest counts, they do not add up); towers = other sites that do the same, each with its own strength and reach; troop = points per unit of an army, at most troops_most, fading past troop_reach tiles (an army in a region whose main tile belongs to someone it is not at war with is a guest and does not count); held = on the tile of a site it holds, only there. A faction's control of a tile is its share: its strength out of 100, or out of everyone's strength together when that is more. Of what a held site makes each faction gets its control of that tile in percent, whoever holds the site; the rest is lost. A faction's control of a region is its control at the region's paying sites, counted by what they pay (without such sites: over all its land). bands = names for control. weights = how much a site counts when the main tiles are chosen (missing: 1 for a site that pays or a lair, else 0).",
 		"change": 10,
 		"centre": 40,
 		"held": 30,
@@ -25,6 +25,7 @@
 		"troop_reach": 3,
 		"weights": { "citadel": 4, "villa": 4, "senator_villa": 4, "capitolum_palace": 5, "imperial_fortress": 4, "imperial_castle": 3, "imperial_camp": 2, "town": 3, "deep_ironworks": 2 },
 		"forts": ["citadel", "villa", "senator_villa", "capitolum_palace", "imperial_fortress", "imperial_castle"],
+		"towers": { "rebel_camp": { "strength": 50, "reach": 5 } },
 		"bands": [
 			{ "id": "wild", "from": 0 },
 			{ "id": "contested", "from": 20 },

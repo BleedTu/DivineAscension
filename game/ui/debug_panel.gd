@@ -210,6 +210,9 @@ func _cheats_tab() -> Control:
 		command.amount = 100
 		Game.submit(command), "100 more free people in the region where the army stands"))
 	actions.add_child(_button("Next level", func() -> void: Game.submit(_army_cheat("level_up"))))
+	var people_row: HBoxContainer = HBoxContainer.new()
+	tab.add_child(people_row)
+	people_row.add_child(_button("Rebellion", func() -> void: Game.submit(_army_cheat("rebellion")), "The commoners of the region where the army stands rise up when this month ends"))
 	var items: HBoxContainer = HBoxContainer.new()
 	tab.add_child(items)
 	_item_pick = _picker(Game.content.items.keys(), func(id: String) -> String: return Game.content.get_item(id).name)

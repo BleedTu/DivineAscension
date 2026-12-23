@@ -62,6 +62,9 @@ const HEAL_SCORE: float = 1000.0
 const RAZE_SCORE: float = 1000.0
 ## What a site with a trait (an inn, hot springs) is worth besides its income.
 const TRAIT_VALUE: float = 8.0
+## What taking back a site from rebels who fight the bot is worth besides, and destroying their camp.
+const REBEL_VALUE: float = 40.0
+const REBEL_CAMP_VALUE: float = 250.0
 
 
 ## Plays [param player_id]'s turn (items, rituals, recruiting and moving) and ends it. Returns everything that
@@ -640,7 +643,7 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 		for defender: ArmyState in defenders:
 			guard_power += _power_of(core, defender)
 			guarded_by_player = guarded_by_player or defender.owner >= 0
-		if (guarded_by_player or site.owner >= 0) and not attack_players:
+		if (guarded_by_player or site.owner >= 0) and not attack_players and not _our_rebels(core.state, player_id, site.owner):
 			continue
 		var joining: float = _joining_power(core, player_id, site.pos)
 		if guard_power * SAFETY > power + joining:
@@ -829,7 +832,7 @@ static func _hunt(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 	for other_id: int in state.army_ids_sorted():
 		var other: ArmyState = state.armies[other_id]
 		if other.owner == player_id or (other.owner < 0 and (other.band == null or not _raids_us(core, player_id, other))) \
-				or (other.owner >= 0 and not attack_players) or far.cost_to(Pathfinder.node(other.pos)) < 0 \
+				or (other.owner >= 0 and not attack_players and not _our_rebels(state, player_id, other.owner)) or far.cost_to(Pathfinder.node(other.pos)) < 0 \
 				or state.site_at(other.pos) != null or not _willing(core, player_id, other.owner) \
 				or Stealth.hidden_from(core.content, state, player_id, other):
 			continue
@@ -841,6 +844,12 @@ static func _hunt(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 			best_score = score
 			found = Pathfinder.node(other.pos)
 	return found
+
+
+## Whether [param owner] are rebels who fight [param player_id] ([Rebellions]).
+static func _our_rebels(state: GameState, player_id: int, owner: int) -> bool:
+	return owner >= 0 and state.players[owner].rebellion != null and not state.players[owner].rebellion.free \
+		and state.players[owner].rebellion.against == player_id
 
 
 ## Whether the independents in [param army] are raiders within [constant THREAT_RANGE] tiles of one of the player's sites.
@@ -966,6 +975,8 @@ static func _site_value(content: ContentDB, state: GameState, site: SiteState, p
 		value += def.bounty[resource_id] if not site.cleared else 0
 	if not def.traits.is_empty() and not def.is_camp():
 		value += TRAIT_VALUE
+	if _our_rebels(state, player_id, site.owner):
+		value += REBEL_CAMP_VALUE if def.id == content.rebellions.camp else REBEL_VALUE
 	return value
 
 
@@ -980,7 +991,7 @@ static func _value_in_region(content: ContentDB, state: GameState, site: SiteSta
 	var worth: float = value * _control_worth(RegionControl.share_with(content, state, player_id, world, site.pos.cell, site))
 	var here: int = map.region_at(site.pos.cell)
 	var is_centre: bool = map.list[here].centre == site.pos.cell
-	if not is_centre and not content.regions.forts.has(site.def_id):
+	if not is_centre and content.regions.force_of(site.def_id).x == 0:
 		return worth
 	for near: SiteState in RegionControl.paying_sites(content, state, world, here):
 		if near == site:

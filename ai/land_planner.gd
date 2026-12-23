@@ -58,6 +58,8 @@ const MOST_TAX: int = 70
 const RESTLESS: int = 15
 ## With this much gold it needs no higher taxes.
 const RICH: int = 1500
+## Rebels this strong, in percent of what they started with, get what they want.
+const TOO_STRONG: int = 150
 
 
 ## Taxes its classes as high as they bear, and lower where rebellion grows, but never its soldiers, and gives its people a ruler when theirs is dead: the
@@ -74,6 +76,7 @@ static func rule_people(core: GameCore, player_id: int) -> Array[GameEvent]:
 				best = leader
 		if best != null:
 			events.append_array(core.submit(ChooseRulerCommand.create(player_id, best.id)).events)
+	events.append_array(_answer_rebels(core, player_id))
 	var regions: Array[Vector2i] = Classes.regions_of(core.content, state, player_id)
 	for class_id: String in [ClassesDef.LEADERS, ClassesDef.ELITES, ClassesDef.COMMONERS]:
 		var places: Array[Vector2i] = regions
@@ -106,12 +109,27 @@ static func rule_people(core: GameCore, player_id: int) -> Array[GameEvent]:
 static var _home_cost: Dictionary[String, int] = {}
 
 
-## Lets a settlement grow in every region that is nearly full, the cheapest one it can.
+## Gives in to rebels who have grown to [constant TOO_STRONG] percent, when it can pay without emptying its stores.
+static func _answer_rebels(core: GameCore, player_id: int) -> Array[GameEvent]:
+	var seat: PlayerState = Rebellions.against(core.state, player_id)
+	if seat == null or seat.rebellion.strength < TOO_STRONG:
+		return []
+	var twice: Dictionary[String, int] = Rebellions.price_of(core.content, core.state, seat)
+	for good: String in twice:
+		twice[good] *= 2
+	if not Economy.can_afford(core.state.players[player_id], twice):
+		return []
+	return core.submit(GiveInCommand.create(player_id, seat.id)).events
+
+
+## Lets a settlement grow in every region that is nearly full or was promised it, the cheapest one it can.
 static func make_room(core: GameCore, player_id: int) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	_home_cost = {}
 	for place: Vector2i in Classes.regions_of(core.content, core.state, player_id):
-		if Housing.of(core.content, core.state, place).percent_later() < FULL:
+		var moods: Dictionary[String, ClassMood] = core.state.worlds[place.x].regions.list[place.y].moods
+		var promised: bool = moods.has(ClassesDef.COMMONERS) and moods[ClassesDef.COMMONERS].promised > 0
+		if Housing.of(core.content, core.state, place).percent_later() < FULL and not promised:
 			continue
 		var best: GrowCommand = null
 		var least: int = 0
