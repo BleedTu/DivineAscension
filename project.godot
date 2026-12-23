@@ -33,11 +33,11 @@ gdscript/warnings/unsafe_call_argument=1
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 
 [gui]
 
 timers/tooltip_delay_sec=0.25
-window/stretch/aspect="expand"
 
 [editor_plugins]
 
