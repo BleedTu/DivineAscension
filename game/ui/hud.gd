@@ -1098,7 +1098,7 @@ func rebellion_text(event: GameEvent) -> String:
 		GameEvent.REBELLION_STARTED:
 			var class_named: String = Game.content.classes.of(Game.core.state.players[DictRead.get_int(event.data, "player")].faction_id, DictRead.get_string(event.data, "class")).name
 			var seized: int = DictRead.get_int(event.data, "sites")
-			var told: String = Lang.t("Rebellion in %s! %d %s take up arms against you in %d bands.") % [called, count, class_named, DictRead.get_int(event.data, "bands")]
+			var told: String = Lang.n("Rebellion in %s! %d %s take up arms against you in %d band.", "Rebellion in %s! %d %s take up arms against you in %d bands.", DictRead.get_int(event.data, "bands")) % [called, count, class_named, DictRead.get_int(event.data, "bands")]
 			if seized > 0:
 				told += " " + Lang.n("They seize %d of your sites.", "They seize %d of your sites.", seized) % seized
 			if DictRead.get_int(event.data, "camp", -1) >= 0:
@@ -1107,6 +1107,14 @@ func rebellion_text(event: GameEvent) -> String:
 		GameEvent.REBELLION_ENDED:
 			if DictRead.get_bool(event.data, "free"):
 				return Lang.t("The people who had made %s their own are beaten.") % called
+			if DictRead.get_string(event.data, "class") == ClassesDef.SLAVES:
+				match DictRead.get_string(event.data, "outcome"):
+					Rebellions.BEATEN:
+						return Lang.t("The rebellion of the slaves is beaten. The last %d are slaves again.") % DictRead.get_int(event.data, "returned")
+					Rebellions.APPEASED:
+						return Lang.t("The slaves are free: %d become commoners, and %d of them move away.") % [DictRead.get_int(event.data, "freed"), DictRead.get_int(event.data, "left")]
+					Rebellions.WON:
+						return Lang.t("The slaves have won: they are free, and %s belongs to them. They will defend it.") % called
 			match DictRead.get_string(event.data, "outcome"):
 				Rebellions.BEATEN:
 					return Lang.t("The rebellion in %s is beaten. The last %d rebels go home.") % [called, DictRead.get_int(event.data, "returned")]

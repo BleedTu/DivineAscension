@@ -214,6 +214,10 @@ func _cheats_tab() -> Control:
 	var people_row: HBoxContainer = HBoxContainer.new()
 	tab.add_child(people_row)
 	people_row.add_child(_button("Rebellion", func() -> void: Game.submit(_army_cheat("rebellion")), "The commoners of the region where the army stands rise up when this month ends"))
+	people_row.add_child(_button("Slave rebellion", func() -> void:
+		var command: DebugCommand = _army_cheat("rebellion")
+		command.def_id = ClassesDef.SLAVES
+		Game.submit(command), "Your slaves (at least 10, in regions and armies) rise up when this month ends"))
 	var items: HBoxContainer = HBoxContainer.new()
 	tab.add_child(items)
 	_item_pick = _picker(Game.content.items.keys(), func(id: String) -> String: return Game.content.get_item(id).name)

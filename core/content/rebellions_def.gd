@@ -17,6 +17,10 @@ class Kind:
 	var grows: int = 4
 	## What giving in costs for every 100 of the people, by resource, at the strength they started with.
 	var price: Dictionary[String, int] = {}
+	## Whether they make a camp.
+	var camp: bool = true
+	## Percent of the slaves set free who go away.
+	var leaves: int = 0
 
 	## What the [param index]th of them fights as.
 	func troop_at(index: int) -> String:
@@ -93,6 +97,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> Rebellions
 		kind.grows = clampi(DictRead.get_int(entry, "grows", kind.grows), 0, 100)
 		kind.troops = _numbers(DictRead.get_dict(entry, "troops"))
 		kind.price = _numbers(DictRead.get_dict(entry, "price"))
+		kind.camp = DictRead.get_bool(entry, "camp", true)
+		kind.leaves = clampi(DictRead.get_int(entry, "leaves"), 0, 100)
 		if kind.troops.is_empty():
 			errors.append("rebellions.json: '%s' fight as nothing (troops)" % kind.class_id)
 		def.kinds[kind.class_id] = kind

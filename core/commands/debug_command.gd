@@ -27,7 +27,8 @@ extends Command
 ## - fog: the fog of war goes off, or on again ([Sight]); what was explored is kept.
 ## - regions: regions and control go off, or on ([RegionControl]); a game without regions is divided into them now.
 ## - people: [member amount] more free people in the region where army [member army_id] stands ([Population]).
-## - rebellion: the commoners of the region where army [member army_id] stands rise up when this month ends ([Rebellions]).
+## - rebellion: the commoners of the region where army [member army_id] stands rise up when this month ends ([Rebellions]);
+##   with [member def_id] "slaves" all the player's slaves.
 ## - finish_buildings: everything the player builds is finished when this month ends.
 ## - frost: the fjords of every world with frost freeze over now, or thaw when they are frozen ([Perils]).
 
@@ -187,6 +188,10 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			var region: RegionMap.Region = Population.region_at(state, army.pos)
 			if region != null:
 				region.free[content.regions.people_race] = maxi((region.free[content.regions.people_race] if region.free.has(content.regions.people_race) else 0) + amount, 0)
+		"rebellion" when def_id == ClassesDef.SLAVES:
+			state.players[player].moods[ClassesDef.SLAVES] = Classes.mood_of(content, state, state.players[player], ClassesDef.SLAVES, Classes.ALL)
+			state.players[player].moods[ClassesDef.SLAVES].rebellion = Classes.FULL_REBELLION
+			state.players[player].calm_until = 0
 		"rebellion":
 			var place: RegionMap.Region = Population.region_at(state, army.pos)
 			if place != null:
