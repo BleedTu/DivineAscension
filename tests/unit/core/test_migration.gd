@@ -100,7 +100,7 @@ func test_the_loyal_rebel_more_slowly() -> void:
 		_region(core, 0).moods["commoners"].happiness = 5
 		_month(core)
 		rebellion[loyalty] = _mood(core, 0).rebellion
-	assert_eq(rebellion, {0: 800, 50: 400, 100: 0} as Dictionary[int, int])
+	assert_eq(rebellion, {0: 1680, 50: 840, 100: 0} as Dictionary[int, int])
 
 
 func test_a_new_master_starts_low_and_an_old_one_higher() -> void:

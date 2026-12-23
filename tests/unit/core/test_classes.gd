@@ -134,7 +134,7 @@ func test_unpaid_and_taxed_soldiers_turn_quickly() -> void:
 	assert_eq(_mood(core, "soldiers").happiness, 50)
 	_month(core)
 	assert_eq(_mood(core, "soldiers").happiness, 40)
-	assert_eq(_mood(core, "soldiers").rebellion, 400, "4 percent a month, toward 20")
+	assert_eq(_mood(core, "soldiers").rebellion, 200, "0.2 percent for each of the 10 points missing")
 	core.state.players[0].paid = 100
 	_tax(core, "soldiers", 20)
 	for _count: int in 5:
@@ -241,6 +241,43 @@ func test_when_the_ruler_dies_the_player_crowns_a_leader() -> void:
 	ChooseRulerCommand.create(0, other.leader_id).apply(core.content, core.state)
 	assert_eq(Classes.ruler_of(core.state, 0).def_id, "captain")
 	assert_false(_reasons(core, "commoners").has("no_ruler"))
+
+
+func test_rebellion_grows_to_the_end_and_warns_twice() -> void:
+	var core: GameCore = _land()
+	_army(core, "", {"militia": 20})
+	core.state.players[0].paid = 0
+	var warned: Array[int] = []
+	var months: int = 0
+	while months < 60 and (months == 0 or _mood(core, "soldiers").rebellion < Classes.FULL_REBELLION):
+		months += 1
+		for event: GameEvent in _month(core):
+			if event.type == GameEvent.UNREST:
+				assert_eq([event.data["player"], event.data["class"], event.data["region"]], [0, "soldiers", -1])
+				warned.append(event.data["percent"])
+	assert_eq(warned.size(), 2)
+	assert_between(warned[0], 50, 60)
+	assert_between(warned[1], 80, 90)
+	assert_between(months, 10, 16, "unpaid soldiers rise up within about a year")
+	core.state.players[0].paid = 100
+	for _count: int in 12:
+		_month(core)
+	assert_lt(_mood(core, "soldiers").rebellion, Classes.FULL_REBELLION, "it falls once they are content")
+
+
+func test_when_a_rebellion_is_complete() -> void:
+	var core: GameCore = _land()
+	assert_eq([Classes.unrest(core.content, 50), Classes.unrest(core.content, 20), Classes.unrest(core.content, 20, 0), Classes.unrest(core.content, 20, 100)], [-400, 600, 1200, 0])
+	assert_eq([Classes.months_left(4000, 600), Classes.months_left(4000, -400), Classes.months_left(10000, 600)], [10, -1, 0])
+
+
+func test_a_new_master_does_not_inherit_the_rebellion() -> void:
+	var core: GameCore = _land()
+	_month(core)
+	_mood(core, "commoners").rebellion = 9000
+	_obey(core, 1)
+	_month(core)
+	assert_lt(_region(core).moods["commoners"].rebellion, 1000)
 
 
 func test_loyal_leaders_are_less_likely_to_rebel() -> void:

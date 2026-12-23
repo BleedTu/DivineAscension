@@ -896,6 +896,11 @@ func _on_events(events: Array[GameEvent]) -> void:
 					var fled: String = fled_text(event, player_id == human)
 					_say(fled)
 					_chronicle.add(fled)
+			GameEvent.UNREST:
+				if player_id == human:
+					var restless: String = unrest_text(event)
+					_say(restless)
+					_chronicle.add(restless)
 			GameEvent.STARVED:
 				if player_id == human:
 					var starved: String = Lang.t("Hunger kills %d of your people and %d of your soldiers.") % [DictRead.get_int(event.data, "people"), DictRead.get_int(event.data, "soldiers")]
@@ -1017,6 +1022,19 @@ func building_text(event: GameEvent) -> String:
 		return Lang.t("%s (%d, %d) is finished.") % [called, cell.x, cell.y]
 	var months: int = DictRead.get_int(event.data, "months")
 	return Lang.n("%s (%d, %d): finished in %d month.", "%s (%d, %d): finished in %d months.", months) % [called, cell.x, cell.y, months]
+
+
+## The warning that a class is about to rise up ([constant GameEvent.UNREST]).
+func unrest_text(event: GameEvent) -> String:
+	var kind: ClassesDef.Kind = Game.content.classes.of(Game.core.state.players[DictRead.get_int(event.data, "player")].faction_id, DictRead.get_string(event.data, "class"))
+	var region: int = DictRead.get_int(event.data, "region", -1)
+	var percent: int = DictRead.get_int(event.data, "percent")
+	var months: int = DictRead.get_int(event.data, "months", -1)
+	var told: String = Lang.t("Unrest in %s: rebellion among the %s is at %d%%.") % [RegionInfo.name_of(DictRead.get_int(event.data, "world"), region), kind.name, percent] if region >= 0 \
+		else Lang.t("Unrest: rebellion among your %s is at %d%%.") % [kind.name, percent]
+	if months > 0:
+		told += " " + Lang.n("At this pace it is complete in %d month.", "At this pace it is complete in %d months.", months) % months
+	return told
 
 
 ## The message for people who left a region that has a new master ([method Migration.flee]); [param mine]: to the player.

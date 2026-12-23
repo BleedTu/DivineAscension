@@ -162,6 +162,9 @@ const STARVED: String = "starved"
 ## A "region" of "world" obeys "to" instead of "player" now, and so many "people" (commoners) and "elites" loyal to
 ## "player" fled to their other regions ([method Migration.flee]).
 const PEOPLE_FLED: String = "people_fled"
+## Rebellion among "class" of "player" passed a percent worth a warning ([member ClassesDef.warn]): "percent" now, complete
+## in "months" at this pace (-1: it does not grow), in "region" of "world" (-1, -1: everywhere).
+const UNREST: String = "unrest"
 ## The soldiers of "player" got only "percent" of their wages ([Provision]).
 const WAGES_SHORT: String = "wages_short"
 

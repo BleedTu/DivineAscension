@@ -29,8 +29,9 @@ class Row:
 	var prosperity: int = 0
 	## Percent; -1 for those who have none.
 	var loyalty: int = -1
-	## Hundredths of a percent; -1 for those who never rebel.
+	## Hundredths of a percent, of several regions the worst; -1 for those who never rebel. And how much it moves a month.
 	var rebellion: int = -1
+	var pace: int = 0
 	var reasons: Array[Classes.Reason] = []
 
 ## A bar as long as a value out of 100, with its number.
@@ -101,6 +102,7 @@ func look() -> Array[Row]:
 			continue
 		if id == ClassesDef.SLAVES:
 			row.rebellion = Classes.mood_of(Game.content, state, player, id, Classes.ALL).rebellion
+			row.pace = _slaves_pace()
 			continue
 		row.feels = true
 		if id == ClassesDef.LEADERS or id == ClassesDef.SOLDIERS:
@@ -108,10 +110,14 @@ func look() -> Array[Row]:
 			row.happiness = mood.happiness
 			row.prosperity = Classes.prosperity(row.kind, mood)
 			row.rebellion = mood.rebellion
+			row.pace = Classes.unrest(Game.content, mood.happiness)
 			row.reasons = Classes.reasons(Game.content, state, player, id, Classes.ALL, threats)
 			var loyal: int = 0
 			for leader: UnitState in Classes.leaders_of(Game.content, state, player.id) if id == ClassesDef.LEADERS else ([] as Array[UnitState]):
-				row.rebellion = maxi(row.rebellion, Classes.risk_of(Game.content, mood, leader))
+				var risk: int = Classes.risk_of(Game.content, mood, leader)
+				if risk > row.rebellion:
+					row.rebellion = risk
+					row.pace = Classes.unrest(Game.content, mood.happiness, Classes.loyalty_of(Game.content, leader))
 				loyal += Classes.loyalty_of(Game.content, leader)
 			if id == ClassesDef.LEADERS:
 				row.loyalty = roundi(loyal / float(row.people))
@@ -129,7 +135,7 @@ func _average(row: Row, player: PlayerState, id: String, threats: Dictionary[Vec
 	var happiness: int = 0
 	var prosperity: int = 0
 	var loyalty: int = 0
-	var rebellion: int = 0
+	var rebellion: int = -1
 	var shown: Array[Vector2i] = regions
 	if place != Classes.ALL:
 		shown = [place]
@@ -141,7 +147,9 @@ func _average(row: Row, player: PlayerState, id: String, threats: Dictionary[Vec
 		happiness += mood.happiness * heads
 		prosperity += Classes.prosperity(row.kind, mood) * heads
 		loyalty += mood.loyalty * heads
-		rebellion += mood.rebellion * heads
+		if mood.rebellion > rebellion:
+			rebellion = mood.rebellion
+			row.pace = Classes.unrest(Game.content, mood.happiness, mood.loyalty)
 		for reason: Classes.Reason in Classes.reasons(Game.content, state, player, id, at, threats):
 			if not weights.has(reason.cause):
 				weights[reason.cause] = 0
@@ -150,7 +158,7 @@ func _average(row: Row, player: PlayerState, id: String, threats: Dictionary[Vec
 	row.happiness = roundi(happiness / float(row.people))
 	row.prosperity = roundi(prosperity / float(row.people))
 	row.loyalty = roundi(loyalty / float(row.people))
-	row.rebellion = roundi(rebellion / float(row.people))
+	row.rebellion = rebellion
 	for cause: String in causes:
 		var points: int = roundi(weights[cause] / float(row.people))
 		if points != 0:
@@ -220,7 +228,7 @@ func _captions() -> HBoxContainer:
 	var tips: PackedStringArray = ["", "", Lang.t("From taxes and needs. Below %d they work and multiply less, and may rebel.") % Game.content.classes.calm,
 		Lang.t("How much they own, from the gold they keep each month."), Lang.t("Grows slowly while they live well. The more loyal, the slower rebellion grows."),
 		Lang.t("The part of their share of the gold you take, or of the soldiers' wages."), "",
-		Lang.t("How likely they are to rebel. Rebellions do not break out yet.")]
+		Lang.t("It rises while they are unhappy. At 100% they rise up; rebellions do not break out yet.")]
 	for index: int in words.size():
 		var word: Label = Parchment.label(words[index], Parchment.FADED_INK, 13)
 		word.tooltip_text = tips[index]
@@ -246,6 +254,18 @@ static func mood_color(happiness: int) -> Color:
 	if happiness < Game.content.classes.calm:
 		return BAD
 	return FAIR if happiness < Game.content.classes.start else GOOD
+
+
+## How the rebellion of [param row] moves, and when it is complete at this pace.
+static func pace_text(row: Row) -> String:
+	if row.rebellion == 0 and row.pace <= 0:
+		return Lang.t("Nobody thinks of rebellion")
+	if row.rebellion >= Classes.FULL_REBELLION:
+		return Lang.t("They are ready to rise up")
+	if row.pace <= 0:
+		return Lang.t("Rebellion falls by %s%% a month") % String.num(-row.pace / 100.0, 1)
+	var months: int = Classes.months_left(row.rebellion, row.pace)
+	return Lang.n("Rebellion grows by %s%% a month: complete in %d month", "Rebellion grows by %s%% a month: complete in %d months", months) % [String.num(row.pace / 100.0, 1), months]
 
 
 static func loyal_color(loyalty: int) -> Color:
@@ -294,7 +314,7 @@ func _line(row: Row) -> PanelContainer:
 		_put(line, Control.new(), 4)
 	_add_tax(line, row)
 	if row.rebellion >= 0:
-		_put(line, Meter.make(ceili(row.rebellion / 100.0), "%s%%" % String.num(row.rebellion / 100.0, 1), BAD, Lang.t("How likely they are to rebel. Rebellions do not break out yet.")), 7)
+		_put(line, Meter.make(ceili(row.rebellion / 100.0), "%s%%" % String.num(row.rebellion / 100.0, 1), BAD, pace_text(row) + "\n" + Lang.t("It rises while they are unhappy. At 100% they rise up; rebellions do not break out yet.")), 7)
 	else:
 		_put(line, Control.new(), 7)
 	frame.add_child(line)
@@ -349,6 +369,8 @@ func _about(row: Row) -> VBoxContainer:
 			_add_slaves(facts, row)
 		_:
 			_add_people(facts, row)
+	if row.feels:
+		_fact(facts, "rebellion", pace_text(row))
 	halves.add_child(facts)
 	column.add_child(halves)
 	return column
@@ -506,6 +528,20 @@ func _add_soldiers(facts: VBoxContainer, row: Row) -> void:
 		String.num(rules.wage_soldier / 10.0, 1), String.num(rules.wage_mercenary / 10.0, 1)])
 
 
+## How much rebellion grows a month among the player's slaves, in hundredths of a percent.
+func _slaves_pace() -> int:
+	var state: GameState = Game.core.state
+	var in_regions: int = 0
+	var outside: int = 0
+	var people: int = 0
+	for at: Vector2i in regions:
+		in_regions += Classes.slaves_in(Game.content, state, at)
+		outside += Classes.slaves_outside(Game.content, state, at)
+		people += Housing.people_in(Game.content, state, at)
+	var in_armies: int = Classes.count(Game.content, state, state.current().id, ClassesDef.SLAVES, Classes.ALL, [])
+	return Classes.stir(Game.content, Classes.slave_share(in_regions, in_armies, people), floori(outside * 100.0 / maxi(in_regions + in_armies, 1)))
+
+
 func _add_slaves(facts: VBoxContainer, row: Row) -> void:
 	if row.people == 0:
 		facts.add_child(Parchment.label(Lang.t("You have none."), Parchment.FADED_INK))
@@ -520,10 +556,9 @@ func _add_slaves(facts: VBoxContainer, row: Row) -> void:
 		outside += Classes.slaves_outside(Game.content, state, at)
 		people += state.worlds[at.x].regions.list[at.y].residents() + Population.workers_in(Game.content, state, at.x, at.y)
 	var in_armies: int = Classes.count(Game.content, state, player.id, ClassesDef.SLAVES, Classes.ALL, [])
-	var row_slaves: int = maxi(in_regions + in_armies, 1)
 	var share: int = Classes.slave_share(in_regions, in_armies, people)
 	_fact(facts, "slave", Lang.t("%d%% of your people are slaves: %d in your regions, %d in your armies") % [share, in_regions, in_armies])
-	_fact(facts, "rebellion", Lang.t("Rebellion grows by %s%% a month") % String.num(Classes.stir(Game.content, share, floori(outside * 100.0 / row_slaves)) / 100.0, 2))
+	_fact(facts, "rebellion", pace_text(row))
 	if outside > 0:
 		_fact(facts, "house", Lang.n("%d slave has no place to live: rebellion grows faster", "%d slaves have no place to live: rebellion grows faster", outside) % outside)
 	_fact(facts, "hammer", Lang.t("At work they make %d%% of what others make. Slaves you dismiss from an army can work where they stand.") % Game.content.classes.slave_work)
@@ -568,9 +603,11 @@ func _add_loyalty(facts: VBoxContainer, row: Row) -> void:
 	var mood: ClassMood = Classes.mood_of(Game.content, state, player, row.kind.id, place)
 	var why: Array[Classes.Reason] = Classes.loyalty_reasons(Game.content, state, row.kind, mood, place)
 	var causes: PackedStringArray = PackedStringArray()
+	var moves: int = 0
 	for reason: Classes.Reason in why:
 		causes.append(loyalty_text(reason))
-	_fact(facts, "loyal", Lang.t("Loyalty %+d a month: %s") % [Classes.sum(why), ", ".join(causes)] if not why.is_empty() else Lang.t("Their loyalty stays as it is"))
+		moves += reason.points
+	_fact(facts, "loyal", Lang.t("Loyalty %+d a month: %s") % [moves, ", ".join(causes)] if not why.is_empty() else Lang.t("Their loyalty stays as it is"))
 	var share: int = Migration.flight_percent(Game.content, mood.loyalty)
 	if regions.size() > 1:
 		_fact(facts, "flag", Lang.t("If you lose this region, %d%% of them flee to your others") % share if share > 0
