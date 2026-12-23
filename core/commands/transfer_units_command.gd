@@ -91,6 +91,8 @@ func apply(_content: ContentDB, state: GameState) -> Array[GameEvent]:
 			kept_items.append(item)
 	giver.items = kept_items
 	# Troops that moved this month slow down the army that takes them, also when they were left on the way.
+	# The commander can still use what that takes from it for rituals and building ([method ArmyState.restricted]).
+	taker.acts = taker.points_left()
 	taker.ap = mini(taker.ap, giver.ap)
 	if giver.units.is_empty():
 		# The last of the leaderless troops: their baggage goes along and the band is gone.
@@ -105,6 +107,7 @@ static func left_behind(state: GameState, giver: ArmyState) -> ArmyState:
 	var band: ArmyState = Leadership.guard_on(state, giver.pos, giver.owner)
 	if band.units.is_empty():
 		band.ap = giver.ap
+		band.acts = giver.ap
 	return band
 
 

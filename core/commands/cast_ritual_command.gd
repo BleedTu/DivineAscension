@@ -2,7 +2,7 @@ class_name CastRitualCommand
 extends Command
 ## Casts a ritual (data/rituals.json) with an army whose commander is a caster (some rituals, like raising
 ## levies, any commander can cast, and some only on certain sites the player holds). The player pays its cost and
-## the army spends its action points. Summons join the casting army. Some rituals are hidden until a secret is
+## the army spends its action points, those it cannot walk with first ([method ArmyState.act]). Summons join the casting army. Some rituals are hidden until a secret is
 ## learned, need conditions met ([RequirementDef]) or can be cast only once. Opening the way places a passage
 ## from the caster's tile (or the nearest free tile) to another world ([Passages]). Travel takes the army to
 ## another world ([member target] when the ritual lets the caster choose): to the same spot, or the nearest
@@ -51,7 +51,7 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		var site: SiteState = state.site_at(army.pos)
 		if site == null or site.owner != player or not ritual.sites.has(site.def_id):
 			return CommandResult.refused(Lang.t("The army must stand on a %s of yours.") % _site_names(content, ritual.sites))
-	if army.ap < ritual.ap:
+	if army.points_left() < ritual.ap:
 		return CommandResult.refused(Lang.t("The army needs %d movement points to cast that.") % ritual.ap)
 	if ritual.kind == RitualDef.TRAIN and ritual.trainees(army).size() < ritual.at_least:
 		var raw: UnitDef = content.get_unit(ritual.from)
@@ -96,7 +96,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var ritual: RitualDef = content.get_ritual(ritual_id)
 	var owner: PlayerState = state.players[player]
 	Economy.pay(owner, ritual.cost_with(army))
-	army.ap -= ritual.ap
+	army.act(ritual.ap)
 	if ritual.once:
 		owner.rituals_done.append(ritual.id)
 	var data: Dictionary = {"player": player, "army": army_id, "ritual": ritual_id}

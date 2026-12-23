@@ -2,8 +2,8 @@ class_name BuildCommand
 extends Command
 ## An army's commander has a building put up on the free tile it stands on ([member SiteDef.build]): farms, woodcutters'
 ## huts, quarries and mines, each on its own ground. The price is paid and the workers leave the region's free people at
-## once ([Population]); they build first and work there afterwards. It takes the army's whole month of movement; then it
-## can leave. The building is a site like any other, taken by whoever stands on it, finished or not.
+## once ([Population]); they build first and work there afterwards. It takes the army's whole month of movement (points it
+## cannot walk with count, [method ArmyState.restricted]); then it can leave. The building is a site like any other, taken by whoever stands on it, finished or not.
 
 const TYPE: String = "build"
 
@@ -34,7 +34,7 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused(refusal)
 	if army.attack_target != null:
 		return CommandResult.refused(Lang.t("An army waiting to attack cannot build."))
-	if army.ap < army.max_ap(content):
+	if army.points_left() < army.own_ap(content):
 		return CommandResult.refused(Lang.t("Building takes the whole month: the army needs all its movement."))
 	return CommandResult.accepted()
 
@@ -76,7 +76,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	site.building = building.build.months
 	state.sites[site.id] = site
 	Population.hire(content, state, site)
-	army.ap = 0
+	army.spend_all()
 	return [GameEvent.make(GameEvent.BUILDING_STARTED, {"player": player, "site": site.id, "army": army_id, "months": site.building})]
 
 

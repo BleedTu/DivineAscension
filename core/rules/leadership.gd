@@ -86,7 +86,7 @@ static func station(content: ContentDB, state: GameState, pos: WorldPos, player_
 		army.units.append(UnitState.create(state.new_id(), unit))
 	if fresh:
 		# They have not walked: whoever takes them in this month is not slowed by it.
-		army.ap = army.max_ap(content)
+		army.rest(content)
 	return army
 
 

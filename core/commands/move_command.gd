@@ -94,7 +94,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			path = path.slice(0, index)
 			break
 	var events: Array[GameEvent] = []
-	army.ap -= maxi(reach.cost_to(goal), 0)
+	army.walk(maxi(reach.cost_to(goal), 0))
 	var stop: Vector3i = reach.attack_from[goal] if attacking else goal
 	if stop != Pathfinder.node(army.pos):
 		var from: WorldPos = army.pos.duplicate_pos()
@@ -110,7 +110,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	if attacking:
 		army.attack_target = target.duplicate_pos()
 		army.attack_order = state.new_id()
-		army.ap = 0
+		army.spend_all()
 		events.append(GameEvent.make(GameEvent.ATTACK_ORDERED, {"army": army_id, "owner": army.owner, "target": target.to_dict(),
 			"from": army.pos.to_dict()}))
 		return events

@@ -121,13 +121,13 @@ func test_a_site_without_workers_pays_nothing() -> void:
 func test_building_takes_the_price_the_people_the_month_and_three_months() -> void:
 	var core: GameCore = _strip()
 	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(7, 1), {"captain": 1, "militia": 2})
-	army.ap = army.max_ap(core.content)
+	army.rest(core.content)
 	_rich(core)
 	assert_string_contains(_reason(core, BuildCommand.create(0, army.id, "farm")), "Only on")
 	assert_eq(_reason(core, BuildCommand.create(0, army.id, "village")), "That cannot be built.")
-	army.ap -= 1
+	army.walk(1)
 	assert_string_contains(_reason(core, BuildCommand.create(0, army.id, "quarry")), "whole month")
-	army.ap += 1
+	army.rest(core.content)
 	assert_true(core.submit(BuildCommand.create(0, army.id, "quarry")).ok)
 	var quarry: SiteState = core.state.site_at(army.pos)
 	assert_eq(quarry.owner, 0)
@@ -147,7 +147,7 @@ func test_building_takes_the_price_the_people_the_month_and_three_months() -> vo
 func test_a_building_site_without_workers_stands_still_and_an_enemy_finishes_it() -> void:
 	var core: GameCore = _strip()
 	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 1), {"captain": 1})
-	army.ap = army.max_ap(core.content)
+	army.rest(core.content)
 	_rich(core)
 	assert_true(core.submit(BuildCommand.create(0, army.id, "farm")).ok)
 	var farm: SiteState = core.state.site_at(army.pos)
@@ -225,10 +225,10 @@ func test_levies_are_people_and_slaves_are_not() -> void:
 	_rich(core)
 	TestFixtures.add_site(core, "hamlet", Vector2i(2, 1), 0)
 	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(2, 1), {"captain": 1})
-	army.ap = army.max_ap(core.content)
+	army.rest(core.content)
 	assert_true(core.submit(CastRitualCommand.create(0, army.id, "raise_levies")).ok)
 	assert_eq(_region(core).free["human"], 196)
-	army.ap = army.max_ap(core.content)
+	army.rest(core.content)
 	_region(core).free["human"] = 3
 	assert_string_contains(_reason(core, CastRitualCommand.create(0, army.id, "raise_levies")), "only 3 free people")
 	assert_eq(Population.race_of(core.content, core.content.get_unit("slave")), "")

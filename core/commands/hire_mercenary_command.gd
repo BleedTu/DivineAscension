@@ -67,7 +67,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		for _i: int in offer.count:
 			army.units.append(UnitState.create(state.new_id(), unit))
 		army.leader_id = army.units[0].id
-		army.ap = army.max_ap(content)
+		army.rest(content)
 	return [GameEvent.make(GameEvent.MERCENARY_HIRED, {"player": player, "offer": offer_id, "site": site_id,
 		"unit": offer.unit, "count": offer.count, "army": army.id})]
 

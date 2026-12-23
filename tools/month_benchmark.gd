@@ -115,7 +115,7 @@ func _crowd(core: GameCore, rng: GameRng, armies: int, troops: int, groups: int)
 				if soldiers.is_empty():
 					break
 				army.units.append(UnitState.create(state.new_id(), content.get_unit(soldiers[rng.range_int(0, soldiers.size() - 1)])))
-			army.ap = army.max_ap(content)
+			army.rest(content)
 			state.armies[army.id] = army
 	var group_ids: PackedStringArray = PackedStringArray(content.groups.keys())
 	if group_ids.is_empty():

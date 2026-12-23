@@ -117,7 +117,7 @@ static func add_army(core: GameCore, owner_id: int, cell: Vector2i, units: Dicti
 			army.units.append(unit)
 			if def.commander and army.leader_id == 0 and owner_id >= 0:
 				army.leader_id = unit.id
-	army.ap = army.max_ap(core.content)
+	army.rest(core.content)
 	core.state.armies[army.id] = army
 	return army
 

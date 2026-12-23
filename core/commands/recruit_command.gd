@@ -98,7 +98,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		var leader: UnitState = UnitState.create(state.new_id(), unit)
 		army.units.append(leader)
 		army.leader_id = leader.id
-		army.ap = army.max_ap(content)
+		army.rest(content)
 		state.armies[army.id] = army
 	else:
 		army = Leadership.station(content, state, site.pos, player, unit, unit.recruit_count, army_id)

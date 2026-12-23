@@ -23,8 +23,12 @@ var pos: WorldPos = WorldPos.new():
 var units: Array[UnitState] = []
 ## Unit id of the commander leading the army; 0 for neutral armies and leaderless troops.
 var leader_id: int = 0
-## Action points left this month.
+## Action points left this month to walk with, at the pace of the whole army ([method max_ap]).
 var ap: int = 0
+## Points its commander has left this month, walked or not ([method own_ap]): what is more than [member ap] is
+## restricted movement ([method restricted]), good for rituals and building only. Changed by [method rest], [method walk],
+## [method act] and [method spend_all].
+var acts: int = 0
 ## Items it carries, worn or in its baggage (see [Items]).
 var items: Array[ItemState] = []
 ## The tile it will attack at the end of this month, or null. An army with an attack order waits where it is.
@@ -95,6 +99,58 @@ func max_ap(content: ContentDB) -> int:
 	return maxi(slowest, 1) if not units.is_empty() else 0
 
 
+## Points the army's commander would have each month alone and in good health: its kind's movement (more with what
+## speeds it up), and items that add to the army's. More than [method max_ap] when slower units, wounds or traits hold it
+## back.
+func own_ap(content: ContentDB) -> int:
+	var pace: int = max_ap(content)
+	if owner < 0 or leaderless():
+		return pace
+	var leader: UnitState = commander()
+	var base: UnitDef = content.get_unit(leader.def_id)
+	var now: UnitDef = Traits.fighting_def(content, self, leader)
+	var own: int = maxi(base.move if base != null else 1, now.move if now != null else 1)
+	for item: ItemState in items:
+		var item_def: ItemDef = content.get_item(item.def_id)
+		if item.bearer != ItemState.BAGGAGE and item_def != null:
+			own += item_def.army_move
+	return maxi(own, pace)
+
+
+## Points left this month for rituals and building: those to walk with and the restricted ones.
+func points_left() -> int:
+	return maxi(acts, ap)
+
+
+## Points left that the army cannot walk with.
+func restricted() -> int:
+	return points_left() - ap
+
+
+## A new month (or a new army): all its points are there.
+func rest(content: ContentDB) -> void:
+	ap = max_ap(content)
+	acts = own_ap(content)
+
+
+## Spends [param cost] points walking.
+func walk(cost: int) -> void:
+	acts = points_left() - cost
+	ap -= cost
+
+
+## Spends [param cost] points without walking (a ritual): the restricted ones first.
+func act(cost: int) -> void:
+	acts = points_left() - cost
+	ap = mini(ap, acts)
+
+
+## Spends the rest of the month (building, waiting to attack).
+func spend_all() -> void:
+	ap = 0
+	acts = 0
+
+
 func get_item(item_id: int) -> ItemState:
 	for item: ItemState in items:
 		if item.id == item_id:
@@ -116,7 +172,7 @@ func to_dict() -> Dictionary:
 	var item_list: Array[Dictionary] = []
 	for item: ItemState in items:
 		item_list.append(item.to_dict())
-	var data: Dictionary = {"id": id, "owner": owner, "pos": pos.to_dict(), "ap": ap, "leader": leader_id, "units": unit_list,
+	var data: Dictionary = {"id": id, "owner": owner, "pos": pos.to_dict(), "ap": ap, "acts": acts, "leader": leader_id, "units": unit_list,
 		"items": item_list}
 	if attack_target != null:
 		data["attack"] = attack_target.to_dict()
@@ -142,6 +198,7 @@ static func from_dict(data: Dictionary) -> ArmyState:
 	army.owner = DictRead.get_int(data, "owner")
 	army.pos = WorldPos.from_dict(DictRead.get_dict(data, "pos"))
 	army.ap = DictRead.get_int(data, "ap")
+	army.acts = DictRead.get_int(data, "acts", army.ap)
 	army.leader_id = DictRead.get_int(data, "leader")
 	for entry: Dictionary in DictRead.get_dict_array(data, "units"):
 		army.units.append(UnitState.from_dict(entry))
