@@ -64,7 +64,10 @@ const ORDER_AUTO: String = "auto"
 const ORDER_ADVANCE: String = "advance"
 const ORDER_HIT_AND_RUN: String = "hit_and_run"
 const ORDER_HOLD: String = "hold"
-const ORDERS: PackedStringArray = [ORDER_AUTO, ORDER_ADVANCE, ORDER_HIT_AND_RUN, ORDER_HOLD]
+## Holds behind a wall, but the melee units charge out of the gate when enemies come near ([Sortie]). Without a wall as
+## [constant ORDER_AUTO].
+const ORDER_SORTIE: String = "sortie"
+const ORDERS: PackedStringArray = [ORDER_AUTO, ORDER_ADVANCE, ORDER_HIT_AND_RUN, ORDER_HOLD, ORDER_SORTIE]
 const FOCUSES: PackedStringArray = ["", UnitDef.FRONT, UnitDef.MID, UnitDef.BACK]
 
 

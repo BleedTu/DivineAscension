@@ -114,11 +114,57 @@ static func play_turn(core: GameCore, player_id: int, attack_players: bool = fal
 	for army: ArmyState in _fighting(core, player_id):
 		if core.state.get_army(army.id) != null:
 			events.append_array(_move_army(core, player_id, army, attack_players))
+	events.append_array(_man_walls(core, player_id))
 	_forget()
 	events.append_array(_recruit(core, player_id))
 	_wanted.clear()
 	events.append_array(core.submit(EndTurnCommand.create(player_id)).events)
 	return events
+
+
+## How near (tiles) an enemy army makes the bot think about its walls, and the share of an army's power that must be melee
+## troops for a sortie, and of the enemy's that must be archers.
+const WALL_WATCH: int = 6
+const SORTIE_MELEE: float = 0.5
+const SORTIE_ARCHERS: float = 0.5
+
+
+## Armies behind their own walls charge out of the gate ([constant ArmyState.ORDER_SORTIE]) when they have the melee troops for it
+## and the strongest enemy near is not stronger and mostly shoots; against others holding the wall is better.
+static func _man_walls(core: GameCore, player_id: int) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	for army: ArmyState in core.state.armies_of(player_id, true):
+		var site: SiteState = core.state.site_at(army.pos)
+		var order: String = ArmyState.ORDER_AUTO
+		if site != null and site.owner == player_id and ConquestRules.wall_factor(core.content, site) > 1.0:
+			var threat: float = 0.0
+			var shooting: float = 0.0
+			for foe: ArmyState in core.state.armies_within(army.pos.world, Rect2i(army.pos.cell - Vector2i.ONE * WALL_WATCH, Vector2i.ONE * (WALL_WATCH * 2 + 1))):
+				if foe.owner != player_id and Relations.can_attack(core.content, core.state, foe.owner, player_id):
+					if _power_of(core, foe) > threat:
+						threat = _power_of(core, foe)
+						shooting = _part(core, foe, true)
+			var own: float = _power_of(core, army)
+			if _part(core, army, false) >= SORTIE_MELEE and shooting >= SORTIE_ARCHERS and threat <= own:
+				order = ArmyState.ORDER_SORTIE
+		if army.battle_order != order and (army.battle_order == ArmyState.ORDER_SORTIE or order == ArmyState.ORDER_SORTIE):
+			var command: SetBattleOrderCommand = SetBattleOrderCommand.create(player_id, army.id, order, army.battle_focus)
+			if command.validate(core.content, core.state).ok:
+				events.append_array(core.submit(command).events)
+	return events
+
+
+## The share of [param army]'s troops, by power and without its commanders, who shoot, or ([param archers] false) who do not.
+static func _part(core: GameCore, army: ArmyState, archers: bool) -> float:
+	var all: float = 0.0
+	var counted: float = 0.0
+	for unit: UnitState in army.units:
+		var def: UnitDef = core.content.get_unit(unit.def_id)
+		if def == null or def.commander:
+			continue
+		all += def.power()
+		counted += def.power() if def.shoots() == archers else 0.0
+	return counted / maxf(all, 0.001)
 
 
 # What could be built this turn ([LandPlanner]).
@@ -608,6 +654,7 @@ static func _needed_power(core: GameCore, player_id: int, pos: WorldPos) -> floa
 		guard_power += ConquestRules.garrison_power(core.content, core.state, site, player_id)
 	for defender: ArmyState in ConquestRules.hostile_armies_at(core.content, core.state, pos, player_id):
 		guard_power += _power_of(core, defender)
+	guard_power *= ConquestRules.wall_factor(core.content, site)
 	return maxf(guard_power * SAFETY - _joining_power(core, player_id, pos), 0.0)
 
 
@@ -643,6 +690,7 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 		for defender: ArmyState in defenders:
 			guard_power += _power_of(core, defender)
 			guarded_by_player = guarded_by_player or defender.owner >= 0
+		guard_power *= ConquestRules.wall_factor(core.content, site)
 		if (guarded_by_player or site.owner >= 0) and not attack_players and not _our_rebels(core.state, player_id, site.owner):
 			continue
 		var joining: float = _joining_power(core, player_id, site.pos)
@@ -808,6 +856,7 @@ static func _beatable(core: GameCore, player_id: int, site: SiteState, power: fl
 		if defender.owner >= 0:
 			return false
 		guard_power += _power_of(core, defender)
+	guard_power *= ConquestRules.wall_factor(core.content, site)
 	var def: SiteDef = core.content.get_site(site.def_id)
 	return guard_power > 0.0 or (def != null and def.capturable and site.owner < 0) if guard_power * SAFETY <= power else false
 

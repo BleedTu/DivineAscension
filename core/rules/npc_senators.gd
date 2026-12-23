@@ -79,7 +79,8 @@ static func feud_target(content: ContentDB, state: GameState, player: PlayerStat
 		if site == null or site.owner != other.id or site.pos.world != home.pos.world:
 			continue
 		var gap: int = maxi(absi(site.pos.cell.x - home.pos.cell.x), absi(site.pos.cell.y - home.pos.cell.y))
-		var held: float = NpcFactions.power_of(content, state.armies_at(site.pos)) + ConquestRules.garrison_power(content, state, site, player.id)
+		var held: float = (NpcFactions.power_of(content, state.armies_at(site.pos)) + ConquestRules.garrison_power(content, state, site, player.id)) \
+			* ConquestRules.wall_factor(content, site)
 		if gap > faction.feud_within or own < faction.feud_odds * held:
 			continue
 		if best == null or gap < best_gap:

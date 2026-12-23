@@ -323,6 +323,11 @@ func enemies_within(fighter: Battle.Fighter, reach: int, rank: String) -> Array[
 	return _within(fighter, reach, 1 - fighter.side).filter(func(other: Battle.Fighter) -> bool: return other.def.rank == rank)
 
 
+## All fighting enemies of [param fighter] within [param reach] squares, in the order of [member Battle.Fighter.order].
+func foes_within(fighter: Battle.Fighter, reach: int) -> Array[Battle.Fighter]:
+	return _within(fighter, reach, 1 - fighter.side)
+
+
 ## The other units of [param fighter]'s side fighting within [param reach] squares, in the order of
 ## [member Battle.Fighter.order].
 func friends_within(fighter: Battle.Fighter, reach: int) -> Array[Battle.Fighter]:

@@ -28,7 +28,7 @@
 		  "income": { "gold": 2, "food": 8 }, "guard": "hamlet_folk", "battle_layout": "farm_barns" },
 		{"id": "farm_2", "name": "Large Farm", "symbol": "f", "color": "#c8b45a", "upkeep": {"wood": 3}, "workers": 60, "grows": {"into": "farm_3", "cost": {"gold": 500, "wood": 150, "stone": 100, "iron": 40}, "months": 6}, "income": {"gold": 5, "food": 20}, "battle_layout": "farm_barns"},
 		{"id": "farm_3", "name": "Great Farm", "symbol": "f", "color": "#c8b45a", "upkeep": {"wood": 6}, "workers": 100, "supervisors": 2, "income": {"gold": 10, "food": 40}, "battle_layout": "farm_barns"},
-		{ "id": "town", "name": "Town", "people": 250, "housing": 400, "levy_slots": 1, "symbol": "T", "color": "#e0c48a", "glow": "#ffb45caa",
+		{ "id": "town", "name": "Town", "people": 250, "housing": 400, "levy_slots": 2, "symbol": "T", "color": "#e0c48a", "glow": "#ffb45caa",
 		  "income": { "gold": 12 }, "guard": "town_guard", "battle_layout": "town_palisade" },
 		{ "id": "mine", "name": "Mine", "symbol": "M", "color": "#9e9e9e",
 		  "upkeep": { "wood": 2 }, "workers": 30, "grows": {"into": "mine_2", "cost": {"gold": 180, "wood": 80, "stone": 40}, "months": 4}, "build": { "terrain": ["mountains", "stone", "badlands"], "cost": { "gold": 60, "wood": 20 }, "months": 3 },

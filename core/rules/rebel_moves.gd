@@ -129,8 +129,8 @@ static func _preys(content: ContentDB, state: GameState, seat: PlayerState) -> A
 			continue
 		var prey: Prey = Prey.new()
 		prey.pos = site.pos
-		prey.power = NpcFactions.power_of(content, ConquestRules.hostile_armies_at(content, state, site.pos, seat.id)) \
-			+ ConquestRules.garrison_power(content, state, site, seat.id)
+		prey.power = (NpcFactions.power_of(content, ConquestRules.hostile_armies_at(content, state, site.pos, seat.id)) \
+			+ ConquestRules.garrison_power(content, state, site, seat.id)) * ConquestRules.wall_factor(content, site)
 		prey.worth = 5.0 + Rebellions.worth_of(content, def) + (20.0 if site.pos.cell == map.list[place.y].centre else 0.0)
 		found.append(prey)
 	for army: ArmyState in state.armies_on(place.x):
