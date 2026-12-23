@@ -1,17 +1,23 @@
 class_name RebellionBar
 extends PanelContainer
-## The rebellion the player fights ([Rebellions]), under the worlds: who rose up where, and a bar with how strong they are in
+## The rebellion the player fights ([Rebellions]), where [HudLayout] puts it: who rose up where, and a bar with how strong they are in
 ## percent of what they started with, marked at 100. A click goes to their camp; the button shows what they want
 ## ([RebellionWindow]). Hidden in calm times.
 
 signal goto_requested(pos: WorldPos)
 signal window_requested
 
-const WIDE: float = 300.0
+## Its shapes: a wide bar with the button beside it, a smaller one, and one standing upright, with little text.
+const WIDE: String = "wide"
+const BADGE: String = "badge"
+const UPRIGHT: String = "upright"
 
-## Pixels from the top of the screen.
-var top: int = 122
+const TITLE: Color = Color(1.0, 0.86, 0.76)
+
+var _shape: String = ""
 var _title: Label
+## The strength as a number, under the upright bar.
+var _percent: Label
 var _bar: Strength
 
 
@@ -26,25 +32,7 @@ func _ready() -> void:
 	style.set_corner_radius_all(4)
 	style.set_content_margin_all(6)
 	add_theme_stylebox_override("panel", style)
-	var line: HBoxContainer = HBoxContainer.new()
-	line.add_theme_constant_override("separation", 8)
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(line)
-	line.add_child(TileBar.icon("rebellion", 26.0))
-	var column: VBoxContainer = VBoxContainer.new()
-	column.add_theme_constant_override("separation", 2)
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_child(column)
-	_title = Parchment.label("", Color(1.0, 0.86, 0.76), 14)
-	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(_title)
-	_bar = Strength.new()
-	_bar.custom_minimum_size = Vector2(WIDE, 16)
-	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(_bar)
-	var wants: Button = ModalPanel.button(Lang.t("Demands"), func() -> void: window_requested.emit())
-	wants.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.add_child(wants)
+	arrange(WIDE)
 	gui_input.connect(func(event: InputEvent) -> void:
 		var click: InputEventMouseButton = event as InputEventMouseButton
 		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
@@ -54,19 +42,75 @@ func _ready() -> void:
 			accept_event())
 
 
+## Builds it anew in [param shape] ([constant WIDE], [constant BADGE], [constant UPRIGHT]), unless it has it already.
+func arrange(shape: String) -> void:
+	if shape == _shape:
+		return
+	_shape = shape
+	for old: Node in get_children():
+		remove_child(old)
+		old.queue_free()
+	_title = Parchment.label("", TITLE, 14 if shape == WIDE else 12)
+	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_percent = Parchment.label("", TITLE, 13)
+	_percent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar = Strength.new()
+	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar.upright = shape == UPRIGHT
+	var wants: Button = ModalPanel.button(Lang.t("Demands"), func() -> void: window_requested.emit())
+	if shape != WIDE:
+		wants.add_theme_font_size_override("font_size", 12)
+	if shape == UPRIGHT:
+		_title.queue_free()
+		var column: VBoxContainer = VBoxContainer.new()
+		column.add_theme_constant_override("separation", 3)
+		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(column)
+		column.add_child(TileBar.icon("rebellion", 24.0))
+		_bar.custom_minimum_size = Vector2(20, 0)
+		_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_bar.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		column.add_child(_bar)
+		_percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(_percent)
+		column.add_child(wants)
+	else:
+		_percent.queue_free()
+		var line: HBoxContainer = HBoxContainer.new()
+		line.add_theme_constant_override("separation", 8)
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(line)
+		line.add_child(TileBar.icon("rebellion", 26.0 if shape == WIDE else 20.0))
+		var column: VBoxContainer = VBoxContainer.new()
+		column.add_theme_constant_override("separation", 2)
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_child(column)
+		column.add_child(_title)
+		_bar.custom_minimum_size = Vector2(300, 16) if shape == WIDE else Vector2(150, 14)
+		column.add_child(_bar)
+		wants.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(wants)
+	if visible:
+		refresh()
+
+
 func refresh() -> void:
 	var state: GameState = Game.core.state
 	var seat: PlayerState = Rebellions.against(state, state.current().id)
 	visible = seat != null
 	if seat == null:
 		return
-	_title.text = title_of(seat)
+	var region: String = RegionInfo.name_of(seat.rebellion.place.x, seat.rebellion.place.y)
 	_bar.strength = Rebellions.percent_of(Game.content, state, seat)
 	_bar.most = Game.content.rebellions.most
 	_bar.queue_redraw()
-	tooltip_text = Lang.t("How strong the rebels are, in percent of what they started with. It grows while people join them; it falls when you beat their bands, destroy their camp and take back the land. At %d%% the rest give up.\nClick: go to their camp.") % Game.content.rebellions.give_up
-	reset_size()
-	set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, top)
+	var faction: String = state.players[seat.rebellion.against].faction_id
+	tooltip_text = Lang.t("The %s of %s rebel against you. Click: go to their camp.") % [Game.content.classes.of(faction, seat.rebellion.class_id).name, region]
+	if _shape == UPRIGHT:
+		_percent.text = "%d%%" % _bar.strength
+		return
+	_title.text = title_of(seat) if _shape == WIDE else Lang.t("Rebellion in %s") % region
 
 
 ## "Rebellion in Swanbury: Commoners".
@@ -91,18 +135,24 @@ static func heart_of(seat: PlayerState) -> WorldPos:
 	return null
 
 
-## The bar: from nothing to the most they can grow to, with a mark where they started.
+## The bar: from nothing to the most they can grow to, with a mark where they started. [member upright]: it fills from below
+## and leaves its number to a label.
 class Strength:
 	extends Control
 	var strength: int = 100
 	var most: int = 300
+	var upright: bool = false
 
 	func _draw() -> void:
 		var frame: Rect2 = Rect2(Vector2.ZERO, size)
+		var part: float = clampf(strength / float(most), 0.0, 1.0)
+		var filled: Rect2 = Rect2(0, size.y * (1.0 - part), size.x, size.y * part) if upright else Rect2(0, 0, size.x * part, size.y)
 		draw_rect(frame, Color(0, 0, 0, 0.55))
-		draw_rect(Rect2(Vector2.ZERO, Vector2(size.x * clampf(strength / float(most), 0.0, 1.0), size.y)), Color(0.76, 0.24, 0.15))
-		var began: float = roundf(size.x * 100.0 / most)
-		draw_line(Vector2(began, 0), Vector2(began, size.y), Color(1.0, 0.9, 0.7, 0.9), 2.0)
+		draw_rect(filled, Color(0.76, 0.24, 0.15))
+		var began: float = roundf(size.y * (1.0 - 100.0 / most)) if upright else roundf(size.x * 100.0 / most)
+		draw_line(Vector2(0, began) if upright else Vector2(began, 0), Vector2(size.x, began) if upright else Vector2(began, size.y), Color(1.0, 0.9, 0.7, 0.9), 2.0)
 		draw_rect(frame, Color(0.85, 0.7, 0.55, 0.8), false, 1.0)
+		if upright:
+			return
 		draw_string_outline(get_theme_default_font(), Vector2(0, size.y - 3), "%d%%" % strength, HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, 4, Color.BLACK)
 		draw_string(get_theme_default_font(), Vector2(0, size.y - 3), "%d%%" % strength, HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Color(1, 0.96, 0.88))
