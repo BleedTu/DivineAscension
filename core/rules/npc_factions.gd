@@ -410,4 +410,4 @@ static func _enlist(content: ContentDB, state: GameState, army: ArmyState, def: 
 	army.units.append(unit)
 	if def.commander and army.leaderless():
 		army.leader_id = unit.id
-	army.ap = army.max_ap(content)
+	army.rest(content)

@@ -96,7 +96,7 @@ func test_opening_the_way_puts_a_rift_from_the_caster_to_the_heavenly_origin() -
 	var far: Pathfinder.Reach = Pathfinder.reachable(MovementRules.graph_of(core.content, core.state), Pathfinder.node(army.pos), 100000, {})
 	assert_gte(far.cost_to(Pathfinder.node(far_end.pos)), 0, "armies can walk through")
 	core.state.players[0].resources["gold"] = 1000
-	army.ap = army.max_ap(core.content)
+	army.rest(core.content)
 	assert_false(core.submit(CastRitualCommand.create(0, army.id, "seek_heavenly_origin")).ok, "it can be cast only once")
 
 

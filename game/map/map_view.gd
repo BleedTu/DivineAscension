@@ -12,11 +12,11 @@ extends Node2D
 ## the tile as it is, the most common kind among them ([method _draw_loose]), under any commander's card there. Sites fill their tile; owned ones have a border in the owner's
 ## colour.
 ##
-## Controls: left click selects your army (again on the same tile: the next army there) or moves the selection
-## to a tile; Shift+left click adds your armies on a tile to the selection (they move together, see
-## [GroupMoveCommand]); right click on the selected army's tile (or on your army when none is selected) opens
-## its troops on the battlefield ([signal troops_requested]); elsewhere it moves the selection there, onto your
-## own armies too, or deselects when it cannot go there.
+## Controls: right click selects your army; on a selected army it opens its troops on the battlefield ([signal
+## troops_requested]); Shift+click adds your armies on a tile to the selection (they move together, see
+## [GroupMoveCommand]). With an army selected, left click on a tile draws its way there ([Route]) and a second click
+## on the same tile sends it off ([method advance]), as far as it gets this month: every army keeps its way until it
+## arrives. Right click on the ground drops the way, once more the selection.
 ##
 ## Responsible for: terrain, sites, gates, armies (players' and neutral), the selected army's reachable tiles
 ## and the path or attack preview; selecting armies and sites and sending [MoveCommand]s through the Game
@@ -37,6 +37,8 @@ signal world_changed(world: int)
 signal light_changed
 ## The camera should look at [param point] (map pixels), e.g. after [method go_to].
 signal look_requested(point: Vector2)
+## The way planned for a selected army was set, dropped or changed.
+signal routes_changed
 ## The player asked to see the troops of [param army_id] and of your other armies with it.
 signal troops_requested(army_id: int)
 
@@ -54,7 +56,9 @@ const NAME_OUTLINE: int = 4
 const NAME_GAP: float = 4.0
 const NAME_WIDTH: float = 240.0
 const REACH_COLOR: Color = Color(1, 1, 1, 0.22)
-const PATH_COLOR: Color = Color(1, 0.95, 0.6, 0.95)
+## A planned way: what is walked this month, and in later ones.
+const NOW_COLOR: Color = Color(0.62, 1.0, 0.5)
+const LATER_COLOR: Color = Color(1.0, 0.76, 0.32)
 const ATTACK_COLOR: Color = Color(1, 0.35, 0.3, 0.95)
 const SELECT_COLOR: Color = Color(1, 1, 1)
 const NEUTRAL_COLOR: Color = Color(0.55, 0.55, 0.55)
@@ -103,9 +107,13 @@ const VIEW_MARGIN: int = 8
 ## otherwise (the rest of the world shown, then the other worlds, in the background).
 const FRONT_BUDGET_USEC: int = 12000
 const BUILD_BUDGET_USEC: int = 3000
-## The lead army's reach, and every selected army's.
+## The lead army's reach (null: it cannot move), and that of every selected army that can move, by army id.
 var _reach: Pathfinder.Reach
-var _reaches: Array[Pathfinder.Reach] = []
+var _reaches: Dictionary[int, Pathfinder.Reach] = {}
+## Where armies are headed, by army id: set by a click, kept until they arrive. Not saved with the game.
+var _plans: Dictionary[int, WorldPos] = {}
+## The ways of the selected armies there, worked out when first asked for ([method route_of]).
+var _routes: Dictionary[int, Route] = {}
 ## Drawn above everything and redrawn every frame: the blinking and the flash after [method go_to].
 var _overlay: Node2D
 ## Drawn behind everything else, in this order: the terrain; moving water ([WaterLayer]); its soft edges ([BlendLayer]); the tile grid; the
@@ -435,6 +443,7 @@ func select_next_army() -> void:
 
 func _on_game_started() -> void:
 	world_index = 0
+	_plans.clear()
 	_make_worlds()
 	world_changed.emit(world_index)
 	_redraw()
@@ -444,6 +453,7 @@ func _on_game_started() -> void:
 
 func _on_events(events: Array[GameEvent]) -> void:
 	_start_slides(events)
+	_prune_plans()
 	_show_fog(true)
 	# Sites built or lost light the map differently: each world's light map is made again if so.
 	for art: WorldArt in _arts.values():
@@ -472,27 +482,128 @@ func _on_events(events: Array[GameEvent]) -> void:
 	_selection_updated()
 
 
+## The selected armies that can be sent somewhere: led by a commander and not waiting to attack.
+func movers() -> Array[int]:
+	var able: Array[int] = []
+	for army_id: int in selected_armies():
+		var army: ArmyState = Game.core.state.get_army(army_id) if Game.core != null else null
+		if army != null and not army.leaderless() and army.attack_target == null:
+			able.append(army_id)
+	return able
+
+
 func _refresh_reach() -> void:
 	_reach = null
 	_reaches.clear()
-	if Game.core == null:
-		return
-	for army_id: int in selected_armies():
-		var reach: Pathfinder.Reach = Game.core.reach_of(army_id)
-		if reach != null:
-			_reaches.append(reach)
-	if Game.core.state.get_army(selected_army) != null:
-		_reach = Game.core.reach_of(selected_army)
+	_routes.clear()
+	for army_id: int in movers():
+		_reaches[army_id] = Game.core.reach_of(army_id)
+	if _reaches.has(selected_army):
+		_reach = _reaches[selected_army]
 
 
-## Whether every selected army can get to [param place] this month (or attack it).
-func _can_go(place: Vector3i) -> bool:
-	if _reaches.is_empty():
-		return false
-	for reach: Pathfinder.Reach in _reaches:
-		if not reach.can_reach(place) and not reach.can_attack(place):
+## Whether every one of [param armies] can get to [param place] this month, or, with [param fight], attack it.
+func _can_go(place: Vector3i, armies: Array[int], fight: bool = true) -> bool:
+	for army_id: int in armies:
+		if not _reaches.has(army_id) or not (_reaches[army_id].can_reach(place) or (fight and _reaches[army_id].can_attack(place))):
 			return false
-	return true
+	return not armies.is_empty()
+
+
+## The way planned for the selected army [param army_id], or null.
+func route_of(army_id: int) -> Route:
+	if not _plans.has(army_id) or not _reaches.has(army_id):
+		return null
+	if not _routes.has(army_id):
+		_routes[army_id] = Route.find(Game.content, Game.core.state, Game.core.state.get_army(army_id), _plans[army_id])
+	return _routes[army_id]
+
+
+## Whether a selected army has a way to go on ([method advance]).
+func has_route() -> bool:
+	for army_id: int in movers():
+		if route_of(army_id) != null:
+			return true
+	return false
+
+
+## Plans the way of every selected army to [param here]. Nothing changes when one of them has no way there.
+func plan(here: WorldPos) -> void:
+	var armies: Array[int] = movers()
+	var found: Dictionary[int, Route] = {}
+	for army_id: int in armies:
+		var army: ArmyState = Game.core.state.get_army(army_id)
+		if army.pos.equals(here):
+			continue
+		var route: Route = Route.find(Game.content, Game.core.state, army, here)
+		if route == null:
+			Game.command_refused.emit(_no_way(army, here))
+			return
+		found[army_id] = route
+	for army_id: int in armies:
+		_plans.erase(army_id)
+		_routes.erase(army_id)
+	for army_id: int in found:
+		_plans[army_id] = here.duplicate_pos()
+		_routes[army_id] = found[army_id]
+	_overlay.queue_redraw()
+	routes_changed.emit()
+
+
+## Why [param army] has no way to [param here].
+func _no_way(army: ArmyState, here: WorldPos) -> String:
+	if not Sight.explored(Game.core.state, army.owner, here):
+		return Lang.t("That land is unexplored: a way there can only be planned within this month's movement.")
+	var barred: String = MoveCommand.barred_from(Game.content, Game.core.state, army, here)
+	return barred if not barred.is_empty() else Lang.t("No way there is known.")
+
+
+## Drops the ways of the selected armies. Returns whether there were any.
+func drop_routes() -> bool:
+	var dropped: bool = false
+	for army_id: int in selected_armies():
+		dropped = _plans.erase(army_id) or dropped
+		_routes.erase(army_id)
+	if dropped:
+		_overlay.queue_redraw()
+		routes_changed.emit()
+	return dropped
+
+
+## Sends the selected armies along their ways, as far as they get this month; those with the same target go together.
+func advance() -> void:
+	var parties: Dictionary[Vector3i, Array] = {}
+	for army_id: int in movers():
+		if route_of(army_id) != null:
+			var goal: Vector3i = route_of(army_id).target
+			if not parties.has(goal):
+				parties[goal] = []
+			parties[goal].append(army_id)
+	for goal: Vector3i in parties:
+		var party: Array[int] = []
+		party.assign(parties[goal])
+		if _can_go(goal, party):
+			_send(party, Pathfinder.pos_of(goal))
+			continue
+		# Not there this month: the farthest tile of the first one's way that all of them reach.
+		var route: Route = route_of(party[0])
+		var stop: int = route.steps.size() - 1 if route != null else -1
+		while stop >= 0 and (route.months[stop] > 1 or route.steps[stop] == goal or not _can_go(route.steps[stop], party, false)):
+			stop -= 1
+		if stop >= 0:
+			_send(party, Pathfinder.pos_of(route.steps[stop]))
+		else:
+			Game.command_refused.emit(Lang.t("Not enough movement left this month. The way stays planned for the next."))
+
+
+## Forgets the ways of armies that arrived, attack, are gone or are no longer the player's.
+func _prune_plans() -> void:
+	var state: GameState = Game.core.state
+	for army_id: int in _plans.keys():
+		var army: ArmyState = state.get_army(army_id)
+		if army == null or army.owner != state.current().id or army.attack_target != null or army.leaderless() \
+				or army.pos.equals(_plans[army_id]):
+			_plans.erase(army_id)
 
 
 ## Sends [param army_id] (with the armies selected with it) through the way to another world on its tile: to
@@ -504,12 +615,11 @@ func go_through(army_id: int) -> void:
 		return
 	if not selected_armies().has(army_id):
 		select_army(army_id)
-	_send_to(way)
+	_send(selected_armies(), way)
 
 
-## Sends the selected armies to [param here]: one [MoveCommand], or a [GroupMoveCommand] for several.
-func _send_to(here: WorldPos) -> void:
-	var chosen: Array[int] = selected_armies()
+## Sends [param chosen] to [param here]: one [MoveCommand], or a [GroupMoveCommand] for several.
+func _send(chosen: Array[int], here: WorldPos) -> void:
 	var me: int = Game.core.state.current().id
 	if chosen.size() == 1:
 		Game.submit(MoveCommand.create(me, chosen[0], here))
@@ -517,14 +627,16 @@ func _send_to(here: WorldPos) -> void:
 		Game.submit(GroupMoveCommand.create(me, chosen, here))
 
 
-## Your armies shown on [param here] (see [method shown_pos]), in id order.
+## Your armies shown on [param here] (see [method shown_pos]), in id order, those with a commander first.
 func _own_armies_at(here: WorldPos) -> Array[ArmyState]:
-	var own: Array[ArmyState] = []
+	var led: Array[ArmyState] = []
+	var loose: Array[ArmyState] = []
 	for army_id: int in Game.core.state.army_ids_sorted():
 		var army: ArmyState = Game.core.state.armies[army_id]
 		if army.owner == Game.core.state.current().id and shown_pos(army).equals(here):
-			own.append(army)
-	return own
+			(loose if army.leaderless() else led).append(army)
+	led.append_array(loose)
+	return led
 
 
 func _set_hover(cell: Vector2i) -> void:
@@ -532,7 +644,6 @@ func _set_hover(cell: Vector2i) -> void:
 		_hover = cell
 		regions.hover(cell)
 		hover_changed.emit(cell)
-		queue_redraw()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -558,30 +669,40 @@ func _unhandled_input(event: InputEvent) -> void:
 				_click(_mouse_cell())
 			get_viewport().set_input_as_handled()
 		elif button.button_index == MOUSE_BUTTON_RIGHT:
-			_right_click(_mouse_cell())
+			if button.shift_pressed:
+				_shift_click(_mouse_cell())
+			else:
+				_right_click(_mouse_cell())
 			get_viewport().set_input_as_handled()
 
 
+## Left click: with an army selected, its way to the tile, or off it goes when that way is drawn already. With none that
+## can move it selects your army or your site there.
 func _click(cell: Vector2i) -> void:
 	var state: GameState = Game.core.state
-	var map: WorldMap = state.worlds[world_index]
-	if not map.in_bounds(cell):
+	if not state.worlds[world_index].in_bounds(cell):
 		return
 	var here: WorldPos = WorldPos.at(world_index, cell)
+	var armies: Array[int] = movers()
+	if not armies.is_empty():
+		var there: bool = true
+		var planned: bool = true
+		for army_id: int in armies:
+			var at_goal: bool = state.get_army(army_id).pos.equals(here)
+			there = there and at_goal
+			planned = planned and (at_goal or (_plans.has(army_id) and _plans[army_id].equals(here) and route_of(army_id) != null))
+		if there:
+			drop_routes()
+		elif planned:
+			advance()
+		else:
+			plan(here)
+		return
 	var own: Array[ArmyState] = _own_armies_at(here)
-	if not own.is_empty():
-		# Select an army here; clicking the selected army's tile again picks the next army on it.
-		var next_index: int = 0
-		for i: int in own.size():
-			if own[i].id == selected_army:
-				next_index = (i + 1) % own.size()
-		select_army(own[next_index].id)
-		return
-	if _can_go(Pathfinder.node(here)):
-		_send_to(here)
-		return
 	var site: SiteState = state.site_at(here)
-	if site != null and site.owner == state.current().id:
+	if not own.is_empty():
+		select_army(own[0].id)
+	elif site != null and site.owner == state.current().id:
 		select_site(site.id)
 
 
@@ -599,28 +720,21 @@ func _shift_click(cell: Vector2i) -> void:
 			toggle_in_group(army.id)
 
 
-## Right click: on the selected army's tile (or on your army when none is selected) it shows the troops;
-## elsewhere the selected armies go there, onto your own armies too; anywhere they cannot go deselects.
+## Right click: selects your army there, or shows its troops when it is selected already. On other ground it drops the
+## way planned, and without one the selection.
 func _right_click(cell: Vector2i) -> void:
-	var here: WorldPos = WorldPos.at(world_index, cell)
-	var own: Array[ArmyState] = _own_armies_at(here)
-	var lead: ArmyState = Game.core.state.get_army(selected_army)
-	if lead != null and shown_pos(lead).equals(here):
-		troops_requested.emit(lead.id)
+	var own: Array[ArmyState] = _own_armies_at(WorldPos.at(world_index, cell))
+	if own.is_empty():
+		if not drop_routes():
+			select_army(-1)
+			select_site(-1)
 		return
-	if lead == null and not own.is_empty():
-		select_army(own[0].id)
-		troops_requested.emit(own[0].id)
-		return
-	var already_there: bool = true
 	for army_id: int in selected_armies():
-		var army: ArmyState = Game.core.state.get_army(army_id)
-		already_there = already_there and army != null and army.pos.equals(here)
-	if Game.core.state.worlds[world_index].in_bounds(cell) and not already_there and _can_go(Pathfinder.node(here)):
-		_send_to(here)
-		return
-	select_army(-1)
-	select_site(-1)
+		for army: ArmyState in own:
+			if army.id == army_id:
+				troops_requested.emit(army_id)
+				return
+	select_army(own[0].id)
 
 
 func _mouse_cell() -> Vector2i:
@@ -628,13 +742,12 @@ func _mouse_cell() -> Vector2i:
 	return Vector2i(floori(local.x / TILE), floori(local.y / TILE))
 
 
-## The selected army's reach and the path to the tile under the mouse: the only part redrawn as the mouse moves.
+## The selected army's reach.
 func _draw() -> void:
 	if Game.core == null:
 		return
 	_canvas = self
 	_draw_reach()
-	_draw_path()
 
 
 ## The tiles on screen (a little more where the view is not a whole number of tiles).
@@ -758,10 +871,11 @@ func _draw_attacks() -> void:
 			MiniIcon.draw_icon(_canvas, MiniIcon.Kind.SWORDS, _inner(army.attack_target.cell).grow(-2), SWORD_COLOR)
 
 
-## The blinking of the selected armies' cards and the flash of the tile [method go_to] went to.
+## The blinking of the selected armies' cards, their ways and the flash of the tile [method go_to] went to.
 func _draw_overlay() -> void:
 	if Game.core == null:
 		return
+	_draw_routes()
 	var glow: float = BLINK_STRENGTH * (0.5 + 0.5 * sin(_time * BLINK_SPEED))
 	var lit: Dictionary[Vector2i, bool] = {}
 	for army_id: int in selected_armies():
@@ -783,6 +897,7 @@ func _draw_overlay() -> void:
 func _redraw() -> void:
 	_drawn = _view_tiles().grow(VIEW_MARGIN)
 	queue_redraw()
+	_overlay.queue_redraw()
 	_sites.queue_redraw()
 	_armies.queue_redraw()
 
@@ -1085,45 +1200,106 @@ func _known(place: Vector3i) -> bool:
 func _draw_reach() -> void:
 	if _reach == null:
 		return
+	var armies: Array[int] = movers()
 	for place: Vector3i in _reach.costs:
-		if place != _reach.start and place.z == world_index and _reach.can_reach(place) and _can_go(place):
+		if place != _reach.start and place.z == world_index and _reach.can_reach(place) and _can_go(place, armies):
 			draw_rect(Rect2(Vector2(place.x, place.y) * TILE, Vector2(TILE, TILE)), REACH_COLOR)
 	for place: Vector3i in _reach.attack_from:
-		if place.z == world_index and _can_go(place) and _known(place):
+		if place.z == world_index and _can_go(place, armies) and _known(place):
 			draw_rect(Rect2(Vector2(place.x, place.y) * TILE, Vector2(TILE, TILE)).grow(-2), ATTACK_COLOR, false, 3.0)
 
 
-## The route to the hovered tile. Only the stretches on this world are drawn; a ring marks where the route
-## comes out of a gate.
-func _draw_path() -> void:
-	var target: Vector3i = Vector3i(_hover.x, _hover.y, world_index)
-	if _reach == null or target == _reach.start or not _can_go(target):
-		return
-	var attacking: bool = _reach.can_attack(target) and _known(target)
-	var color: Color = ATTACK_COLOR if attacking else PATH_COLOR
-	var route: Array[Vector3i] = [_reach.start]
-	route.append_array(_reach.path_to(target))
-	var points: PackedVector2Array = PackedVector2Array()
-	for index: int in route.size():
-		var step: Vector3i = route[index]
-		if step.z != world_index:
-			if points.size() > 1:
-				draw_polyline(points, color, 3.0, true)
-			points.clear()
+## The ways planned for the selected armies: a mark in the middle of every tile and between two, filled for what is
+## walked this month and hollow for later ones, and a frame around the target with what the longest of them costs.
+func _draw_routes() -> void:
+	var ends: Dictionary[Vector3i, Route] = {}
+	for army_id: int in _reaches:
+		var route: Route = route_of(army_id)
+		if route == null:
 			continue
+		if not ends.has(route.target) or [ends[route.target].length(), ends[route.target].cost] < [route.length(), route.cost]:
+			ends[route.target] = route
+		_draw_steps(route)
+	for target: Vector3i in ends:
+		if target.z == world_index:
+			_draw_route_end(ends[target])
+
+
+## The colour of [param route] in its month [param month]: red when it ends in an attack the player knows of.
+func _route_color(route: Route, month: int) -> Color:
+	if route.attacking and _known(route.target):
+		return ATTACK_COLOR
+	return NOW_COLOR if month == 1 else LATER_COLOR
+
+
+func _draw_steps(route: Route) -> void:
+	var before: Vector3i = route.start
+	for index: int in route.steps.size():
+		var step: Vector3i = route.steps[index]
+		var color: Color = _route_color(route, route.months[index])
 		var at: Vector2 = cell_center(Vector2i(step.x, step.y))
-		if index > 0 and route[index - 1].z != world_index:
-			draw_arc(at, 18.0, 0, TAU, 28, GATE_COLOR, 3.5, true)
-		points.append(at)
-	if points.size() > 1:
-		draw_polyline(points, color, 3.0, true)
-	var end: Vector2 = cell_center(_hover)
-	if attacking:
-		# Crossed swords: the move ends in a battle.
-		draw_line(end + Vector2(-14, -14), end + Vector2(14, 14), color, 4.0)
-		draw_line(end + Vector2(14, -14), end + Vector2(-14, 14), color, 4.0)
-	draw_circle(end + Vector2(0, -22), 12.0, Color(0, 0, 0, 0.7))
-	draw_string(ThemeDB.fallback_font, end + Vector2(-12, -16), str(_reach.cost_to(target)), HORIZONTAL_ALIGNMENT_CENTER, 24, 17, color)
+		if step.z == world_index:
+			if before.z == step.z:
+				_draw_mark((at + cell_center(Vector2i(before.x, before.y))) * 0.5, 4.5, color, route.months[index] == 1)
+			else:
+				# It comes out of a gate here.
+				_overlay.draw_arc(at, 18.0, 0, TAU, 28, GATE_COLOR, 3.5, true)
+			_draw_mark(at, 7.0, color, route.months[index] == 1)
+		before = step
+
+
+## How much larger the marks of a way are drawn when the map is zoomed out, at most [param most] times.
+func _zoomed_out(most: float) -> float:
+	var camera: Camera2D = get_viewport().get_camera_2d()
+	return clampf(1.0 / camera.zoom.x, 1.0, most) if camera != null else 1.0
+
+
+func _draw_mark(at: Vector2, radius: float, color: Color, filled: bool) -> void:
+	radius *= _zoomed_out(1.8)
+	var points: PackedVector2Array = PackedVector2Array()
+	for corner: Vector2 in [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:
+		points.append(at + corner * (radius + 2.0))
+	_overlay.draw_colored_polygon(points, Color(0, 0, 0, 0.75))
+	for index: int in points.size():
+		points[index] = at + (points[index] - at) * radius / (radius + 2.0)
+	if filled:
+		_overlay.draw_colored_polygon(points, color)
+	else:
+		points.append(points[0])
+		_overlay.draw_polyline(points, color, 2.0, true)
+
+
+## A thin frame around the target and, above it, the boot of the status bar with the movement the way costs, on a
+## see-through label that leaves the map visible.
+func _draw_route_end(route: Route) -> void:
+	var color: Color = _route_color(route, route.length())
+	var tile: Rect2 = Rect2(Vector2(route.target.x, route.target.y) * TILE, Vector2(TILE, TILE)).grow(-1.0)
+	_overlay.draw_rect(tile, Color(color, 0.55), false, 2.0)
+	if route.attacking and _known(route.target):
+		MiniIcon.draw_icon(_overlay, MiniIcon.Kind.SWORDS, _inner(Vector2i(route.target.x, route.target.y)).grow(-10), color)
+	var text: String = str(route.cost)
+	# Zoomed out it keeps its size on the screen.
+	var scaled: float = _zoomed_out(4.0)
+	var font: Font = ThemeDB.fallback_font
+	var wide: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 34.0
+	_overlay.draw_set_transform(Vector2(tile.get_center().x, tile.position.y - 3.0), 0.0, Vector2(scaled, scaled))
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = Color(0.05, 0.05, 0.05, 0.28)
+	box.border_color = Color(color, 0.25)
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(5)
+	_overlay.draw_style_box(box, Rect2(-wide * 0.5, -24.0, wide, 23.0))
+	# A dark edge keeps the symbol and the number readable on any ground.
+	var boot: CanvasTexture = PlaceholderArt.smooth_texture("ui", "boot")
+	if boot != null:
+		var place: Rect2 = Rect2(-wide * 0.5 + 6.0, -20.5, 16.0, 16.0)
+		for shift: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
+			_overlay.draw_texture_rect(boot, Rect2(place.position + shift * 1.5, place.size), false, Color(0, 0, 0, 0.8))
+		_overlay.draw_texture_rect(boot, place, false, color)
+	var at: Vector2 = Vector2(-wide * 0.5 + 25.0, -6.0)
+	_overlay.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0, 0, 0, 0.8))
+	_overlay.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, color)
+	_overlay.draw_set_transform(Vector2.ZERO)
 
 
 func _selected_among(armies: Array[ArmyState]) -> bool:

@@ -19,6 +19,8 @@ class Graph:
 	var costs: Dictionary[String, int] = {}
 	## Nodes the army moving may not enter at all (a friend's site closed to it, [method MovementRules.closed_for]).
 	var closed: Dictionary[Vector3i, bool] = {}
+	## The tiles of each world the search may use, row by row (0: not); empty: all of them ([Route]).
+	var known: Array[PackedByteArray] = []
 
 	## A graph of one map (world 0) with no gates, for tools and tests.
 	static func single(db: ContentDB, map: WorldMap) -> Graph:
@@ -253,6 +255,12 @@ static func _blank(graph: Graph, start: Vector3i, blocked: Dictionary[Vector3i, 
 	reach._dist.resize(total)
 	reach._dist.fill(FAR)
 	reach._from.resize(total)
+	for world: int in graph.known.size():
+		var tiles: PackedByteArray = graph.known[world]
+		var first: int = reach._first[world]
+		for tile: int in tiles.size():
+			if tiles[tile] == 0:
+				reach._dist[first + tile] = CLOSED
 	for nodes: Dictionary[Vector3i, bool] in [blocked, graph.closed]:
 		for at: Vector3i in nodes:
 			var index: int = reach._index(at)

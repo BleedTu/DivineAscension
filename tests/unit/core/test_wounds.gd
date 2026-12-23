@@ -96,7 +96,7 @@ func test_healing_rituals_treat_small_wounds_and_restoration_treats_lasting_ones
 	assert_true(core.submit(CastRitualCommand.create(0, army.id, "hymn_of_mending")).ok)
 	assert_false(army.units[1].traits.has("broken_bones"), "a healing ritual sets bones")
 	assert_true(army.units[2].traits.has("lost_leg"), "but grows no leg")
-	army.ap = army.max_ap(core.content)
+	army.rest(core.content)
 	var result: CommandResult = core.submit(CastRitualCommand.create(0, army.id, "rite_of_restoration"))
 	assert_true(result.ok, result.reason)
 	assert_false(army.units[2].traits.has("lost_leg"), "restoration does")

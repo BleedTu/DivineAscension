@@ -72,7 +72,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	state.turn += 1
 	for army_id: int in state.army_ids_sorted():
 		var army: ArmyState = state.armies[army_id]
-		army.ap = army.max_ap(content)
+		army.rest(content)
 	events.append_array(Mercenaries.roll_offers(content, state))
 	_lap("movement and mercenaries", clock)
 	events.append(GameEvent.make(GameEvent.MONTH_STARTED, {"turn": state.turn}))

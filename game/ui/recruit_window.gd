@@ -10,11 +10,14 @@ extends ModalPanel
 const WIDTH: float = 560.0
 
 var site_id: int = -1
+## The commander's army selected on the map: it takes the recruits in when it stands at the site ([method Leadership.takes]).
+var army_id: int = -1
 
 
 ## Opens at [param site] when it is one of the player's recruiting sites, else at their first one.
-func open(site: int) -> void:
+func open(site: int, army: int = -1) -> void:
 	site_id = site
+	army_id = army
 	refresh()
 	visible = true
 
@@ -60,8 +63,8 @@ func refresh() -> void:
 		_list_mercenaries(list, state, player, site)
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	# The list scrolls when it would not fit the window (everything else takes about 530 px).
-	var room: float = maxf(get_viewport_rect().size.y - 530.0, 140.0)
+	# The list scrolls when it would not fit the window (everything else takes about 552 px).
+	var room: float = maxf(get_viewport_rect().size.y - 552.0, 140.0)
 	scroll.custom_minimum_size = Vector2(WIDTH + 20.0, minf(list.get_combined_minimum_size().y + 6.0, room))
 	scroll.add_child(list)
 	body.add_child(Parchment.box(scroll))
@@ -104,6 +107,12 @@ func _location(state: GameState, site: SiteState, sites: Array[SiteState]) -> VB
 		else Lang.t("No commander here: troops stand guard until one takes them in."), Parchment.FADED_INK, 14)
 	who.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(who)
+	var chosen: ArmyState = state.get_army(army_id)
+	if chosen != null and not chosen.leaderless() and chosen.pos.equals(site.pos) and chosen.owner == state.current().id:
+		var leader: UnitDef = Game.content.get_unit(chosen.commander().def_id)
+		var free: int = Leadership.room(Game.content, chosen)
+		var said: String = Lang.t("Recruits join %s, who has room for %d more.") if free > 0 else Lang.t("%s, whom you selected, has no room left (%d): recruits join another commander here or stand guard.")
+		column.add_child(Parchment.label(said % [leader.name if leader != null else "?", free], Parchment.INK, 14))
 	return column
 
 
@@ -156,7 +165,7 @@ func _list_recruits(list: VBoxContainer, state: GameState, player: PlayerState, 
 		var unit: UnitDef = Game.content.get_unit(unit_id)
 		if unit == null or (unit.commander and not Game.content.get_site(site.def_id).recruit):
 			continue
-		var command: RecruitCommand = RecruitCommand.create(player.id, site.id, unit_id)
+		var command: RecruitCommand = RecruitCommand.create(player.id, site.id, unit_id, army_id)
 		# The command's own check: slots and money.
 		var check: CommandResult = command.validate(Game.content, state)
 		var count: String = "#%d" % unit.recruit_count if not unit.commander else Lang.t("new army")
@@ -170,7 +179,7 @@ func _list_mercenaries(list: VBoxContainer, state: GameState, player: PlayerStat
 		var offer: MercenaryDef = Game.content.get_mercenary(offer_id)
 		if offer == null:
 			continue
-		var command: HireMercenaryCommand = HireMercenaryCommand.create(player.id, offer_id, site.id)
+		var command: HireMercenaryCommand = HireMercenaryCommand.create(player.id, offer_id, site.id, army_id)
 		var check: CommandResult = command.validate(Game.content, state)
 		var hired: UnitDef = Game.content.get_unit(offer.unit)
 		var row: Button = _row(offer.unit, Lang.t("hire"), Mercenaries.describe(Game.content, offer), {}, check,

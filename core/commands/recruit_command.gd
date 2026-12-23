@@ -3,22 +3,26 @@ extends Command
 ## Recruits one group of a unit at a site the player holds. Each site has a few recruitment slots a month: homes
 ## recruit everyone, towns troops only, and only in regions with a population ([method slots_at]). There the recruits
 ## come from the region's free people ([Population]).
-## Troops join the player's first army on the site whose commanders can lead them ([Leadership]); without one they
+## Troops join the army [member army_id] when it stands there and has room, else the player's first army on the site
+## whose commanders can lead them ([method Leadership.takes]); without one they
 ## stand guard on the site until a commander takes them in; a recruited
-## commander leads a new army there, which cannot move until next month. A unit tagged "unique" (a deity) is recruited only while the player has none.
+## commander leads a new army there, which can move at once. A unit tagged "unique" (a deity) is recruited only while the player has none.
 
 const TYPE: String = "recruit"
 const UNIQUE_TAG: String = "unique"
 
 var site_id: int = 0
 var unit_id: String = ""
+## The army meant to take the troops in (-1: any).
+var army_id: int = -1
 
 
-static func create(player_id: int, site: int, unit: String) -> RecruitCommand:
+static func create(player_id: int, site: int, unit: String, army: int = -1) -> RecruitCommand:
 	var command: RecruitCommand = RecruitCommand.new()
 	command.player = player_id
 	command.site_id = site
 	command.unit_id = unit
+	command.army_id = army
 	return command
 
 
@@ -94,10 +98,10 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		var leader: UnitState = UnitState.create(state.new_id(), unit)
 		army.units.append(leader)
 		army.leader_id = leader.id
-		army.ap = 0
+		army.rest(content)
 		state.armies[army.id] = army
 	else:
-		army = Leadership.station(content, state, site.pos, player, unit, unit.recruit_count)
+		army = Leadership.station(content, state, site.pos, player, unit, unit.recruit_count, army_id)
 	return [GameEvent.make(GameEvent.RECRUITED, {"player": player, "site": site_id, "unit": unit_id, "count": unit.recruit_count, "army": army.id})]
 
 
@@ -110,8 +114,9 @@ static func army_here(state: GameState, site: SiteState, player_id: int) -> Army
 
 
 func _fields() -> Dictionary:
-	return {"site": site_id, "unit": unit_id}
+	return {"site": site_id, "unit": unit_id, "army": army_id}
 
 
 static func from_fields(data: Dictionary) -> RecruitCommand:
-	return RecruitCommand.create(DictRead.get_int(data, "player"), DictRead.get_int(data, "site"), DictRead.get_string(data, "unit"))
+	return RecruitCommand.create(DictRead.get_int(data, "player"), DictRead.get_int(data, "site"), DictRead.get_string(data, "unit"),
+		DictRead.get_int(data, "army", -1))

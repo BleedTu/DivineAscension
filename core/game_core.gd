@@ -69,7 +69,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 		for unit_id: String in faction.start_units:
 			for _i: int in faction.start_units[unit_id]:
 				army.units.append(UnitState.create(initial.new_id(), game_content.get_unit(unit_id)))
-		army.ap = army.max_ap(game_content)
+		army.rest(game_content)
 		initial.armies[army.id] = army
 	for world_index: int in results.size():
 		for placement: WorldGenerator.Placement in results[world_index].placements:

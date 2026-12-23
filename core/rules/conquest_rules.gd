@@ -423,7 +423,7 @@ static func leave_behind(state: GameState, army: ArmyState) -> GameEvent:
 	if army.units.is_empty() or army.owner < 0:
 		return _destroy(state, army, "leaderless")
 	army.leader_id = 0
-	army.ap = 0
+	army.spend_all()
 	army.attack_target = null
 	army.attack_order = 0
 	return GameEvent.make(GameEvent.ARMY_LEADERLESS, {"army": army.id, "owner": army.owner, "pos": army.pos.to_dict(),

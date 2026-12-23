@@ -44,9 +44,9 @@ func test_levies_need_a_farmland_site_you_hold() -> void:
 	assert_false(_cast(army, "raise_levies").ok, "someone else's farm")
 	TestFixtures.add_site(core, "hamlet", Vector2i(2, 1), 0)
 	var walker: ArmyState = TestFixtures.add_army(core, 0, Vector2i(2, 1), {"dawn_herald": 1})
-	walker.ap = 2
+	walker.walk(1)
 	assert_false(_cast(walker, "raise_levies").ok, "it takes the whole month's movement")
-	walker.ap = 3
+	walker.rest(core.content)
 	assert_true(_cast(walker, "raise_levies").ok)
 	assert_eq(_count(walker, "levy"), 4, "a hamlet gives fewer")
 
@@ -137,7 +137,7 @@ func test_a_hired_commander_leads_a_new_army_and_needs_nobody_on_the_site() -> v
 	var army: ArmyState = core.state.get_army(DictRead.get_int(result.events[0].data, "army"))
 	assert_eq(army.units.size(), 1)
 	assert_eq(army.commander().def_id, "captain")
-	assert_eq(army.ap, 0, "a new army waits until next month")
+	assert_eq(army.ap, army.max_ap(core.content), "it can move at once")
 	assert_true(army.pos.equals(citadel.pos))
 
 

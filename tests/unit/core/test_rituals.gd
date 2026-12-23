@@ -59,7 +59,7 @@ func test_rituals_need_the_right_faction_a_caster_resources_and_movement() -> vo
 	core.state.players[0].resources["white_gems"] = 0
 	assert_false(_cast(army, "call_sunguard").ok, "too poor")
 	core.state.players[0].resources["white_gems"] = 100
-	army.ap = 0
+	army.spend_all()
 	assert_false(_cast(army, "call_sunguard").ok, "no movement left")
 	var troops: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 0), {"dawn_spearman": 2})
 	troops.leader_id = troops.units[0].id

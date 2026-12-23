@@ -1,5 +1,5 @@
 extends GutTest
-## The map view turns clicks into commands: select your army, click a reachable tile, the army moves.
+## The map view turns clicks into commands: right click selects, left click draws the way, a second one goes it.
 
 var view: MapView
 
@@ -16,7 +16,18 @@ func test_new_game_selects_the_players_army() -> void:
 	assert_eq(army.owner, Game.core.state.current().id)
 
 
-func test_clicking_a_reachable_tile_moves_the_army() -> void:
+## The tiles of the world shown [param army] can walk to this month, in order.
+func _reachable(army: ArmyState) -> Array[Vector2i]:
+	var reach: Pathfinder.Reach = Game.core.reach_of(army.id)
+	var found: Array[Vector2i] = []
+	for place: Vector3i in reach.costs:
+		if reach.can_reach(place) and place.z == view.world_index and Game.core.state.site_at(Pathfinder.pos_of(place)) == null:
+			found.append(Vector2i(place.x, place.y))
+	found.sort()
+	return found
+
+
+func test_the_first_click_draws_the_way_and_the_second_goes_it() -> void:
 	var army: ArmyState = Game.core.state.get_army(view.selected_army)
 	var reach: Pathfinder.Reach = Game.core.reach_of(army.id)
 	var targets: Array[Vector2i] = []
@@ -24,17 +35,26 @@ func test_clicking_a_reachable_tile_moves_the_army() -> void:
 		if reach.can_reach(place) and place.z == view.world_index:
 			targets.append(Vector2i(place.x, place.y))
 	targets.sort()
+	var home: Vector2i = army.pos.cell
+	watch_signals(view)
+	view._click(targets[0])
+	assert_eq(army.pos.cell, home, "one click only shows the way")
+	assert_signal_emitted(view, "routes_changed")
+	assert_true(view.has_route())
+	assert_eq(view.route_of(army.id).cost, reach.cost_to(Vector3i(targets[0].x, targets[0].y, 0)))
 	view._click(targets[0])
 	assert_eq(army.pos.cell, targets[0])
+	assert_false(view.has_route(), "it arrived")
 	assert_eq(view.selected_army, army.id, "the army stays selected after moving")
 
 
-func test_clicking_an_unreachable_tile_does_nothing() -> void:
+func test_clicking_an_unreachable_tile_does_not_move_there() -> void:
 	var army: ArmyState = Game.core.state.get_army(view.selected_army)
 	var start: Vector2i = army.pos.cell
 	var enemy: ArmyState = Game.core.state.armies_of(1)[0]
 	view._click(enemy.pos.cell)
 	assert_eq(army.pos.cell, start)
+	assert_false(view.has_route(), "nobody knows the way through unexplored land")
 
 
 func test_right_click_style_deselect() -> void:
@@ -56,7 +76,8 @@ func test_clicking_a_guarded_site_in_range_attacks_it() -> void:
 			targets.sort()
 			var before: int = Game.core.command_log.size()
 			view._click(targets[0])
-			assert_eq(Game.core.command_log.size(), before + 1, "the click sent a command")
+			view._click(targets[0])
+			assert_eq(Game.core.command_log.size(), before + 1, "the second click sent a command")
 			var move: MoveCommand = Game.core.command_log[before] as MoveCommand
 			assert_not_null(move)
 			assert_eq(move.target.cell, targets[0])
@@ -74,33 +95,108 @@ func test_owner_colors_are_grey_for_neutrals() -> void:
 	assert_ne(MapView.owner_color(0), MapView.NEUTRAL_COLOR)
 
 
-func test_right_click_stacks_armies_and_shift_click_selects_them_together() -> void:
+func test_right_click_selects_and_left_click_goes_onto_your_own_army() -> void:
 	var army: ArmyState = Game.core.state.get_army(view.selected_army)
-	var reach: Pathfinder.Reach = Game.core.reach_of(army.id)
-	var targets: Array[Vector2i] = []
-	for place: Vector3i in reach.costs:
-		if reach.can_reach(place) and place.z == view.world_index and Game.core.state.site_at(Pathfinder.pos_of(place)) == null:
-			targets.append(Vector2i(place.x, place.y))
-	targets.sort()
-	var other: ArmyState = TestFixtures.add_army(Game.core, army.owner, targets[0], {"dawn_herald": 1})
-	view.select_army(army.id)
-	view._click(targets[0])
-	assert_eq(view.selected_army, other.id, "a left click on your own army selects it")
-	view.select_army(army.id)
-	view._right_click(targets[0])
-	assert_eq(army.pos.cell, targets[0], "a right click moves onto your own army")
-	view._click(targets[0])
-	assert_eq(view.selected_army, other.id, "clicking the tile again picks the next army on it")
-	view._shift_click(targets[0])
+	var target: Vector2i = _reachable(army)[0]
+	var other: ArmyState = TestFixtures.add_army(Game.core, army.owner, target, {"dawn_herald": 1})
+	watch_signals(view)
+	view._right_click(target)
+	assert_eq(view.selected_army, other.id, "a right click selects another army")
+	assert_signal_not_emitted(view, "troops_requested")
+	view._right_click(target)
+	assert_signal_emitted_with_parameters(view, "troops_requested", [other.id])
+	view._right_click(army.pos.cell)
+	view._click(target)
+	view._click(target)
+	assert_eq(army.pos.cell, target, "it joins the other one")
+	view._shift_click(target)
 	var chosen: Array[int] = view.selected_armies()
 	chosen.sort()
 	assert_eq(chosen, [army.id, other.id] if army.id < other.id else [other.id, army.id], "Shift+click selects both")
 
 
-func test_right_click_on_the_selected_army_asks_for_its_troops() -> void:
+func test_right_click_on_the_ground_drops_the_way_then_the_selection() -> void:
 	var army: ArmyState = Game.core.state.get_army(view.selected_army)
+	var targets: Array[Vector2i] = _reachable(army)
+	view._click(targets[0])
+	view._right_click(targets[1])
+	assert_false(view.has_route())
+	assert_eq(view.selected_army, army.id)
+	view._right_click(targets[1])
+	assert_eq(view.selected_army, -1)
+
+
+func test_a_long_way_is_walked_month_by_month() -> void:
+	Game.core.state.fog = false
+	var army: ArmyState = Game.core.state.get_army(view.selected_army)
+	var target: WorldPos = null
+	var route: Route = null
+	for x: int in 12:
+		target = WorldPos.at(0, army.pos.cell + Vector2i(x - 6, 6))
+		if Game.core.state.worlds[0].in_bounds(target.cell) and Game.core.state.site_at(target) == null and Game.core.state.armies_at(target).is_empty():
+			route = Route.find(Game.content, Game.core.state, army, target)
+		if route != null and route.length() > 1:
+			break
+	assert_not_null(route)
+	view._click(target.cell)
+	view._click(target.cell)
+	var stop: Vector3i = route.start
+	for index: int in route.steps.size():
+		if route.months[index] == 1:
+			stop = route.steps[index]
+	assert_eq(Pathfinder.node(army.pos), stop, "as far as this month goes")
+	assert_true(view.has_route(), "the rest stays planned")
+	watch_signals(Game)
+	army.ap = 0
+	view._refresh_reach()
+	view.advance()
+	assert_signal_emitted(Game, "command_refused")
+	assert_true(view.has_route())
+	army.ap = 1000
+	view._refresh_reach()
+	view.advance()
+	assert_true(army.pos.equals(target))
+	assert_false(view.has_route())
+
+
+func test_troops_without_a_commander_are_not_in_the_list_and_plan_no_way() -> void:
+	var army: ArmyState = Game.core.state.get_army(view.selected_army)
+	var guard: ArmyState = TestFixtures.add_army(Game.core, army.owner, army.pos.cell, {"dawn_archer": 4})
+	var list: ArmyList = ArmyList.new()
+	list.map_view = view
+	add_child_autofree(list)
+	list.refresh()
+	assert_eq(list.get_child_count(), 1, "the commander only")
+	var target: Vector2i = _reachable(army)[0]
+	guard.pos = WorldPos.at(0, target)
+	view._right_click(target)
+	assert_eq(view.selected_army, guard.id, "they can still be picked on the map")
+	list.refresh()
+	assert_eq(list.get_child_count(), 0)
+	view._click(target + Vector2i(1, 0))
+	assert_false(view.has_route())
+
+
+func _press(row: Control, button: MouseButton, twice: bool = false) -> void:
+	var click: InputEventMouseButton = InputEventMouseButton.new()
+	click.button_index = button
+	click.pressed = true
+	click.double_click = twice
+	row.gui_input.emit(click)
+
+
+func test_double_click_in_the_list_shows_the_army_wherever_it_is_and_right_click_its_troops() -> void:
+	var army: ArmyState = Game.core.state.get_army(view.selected_army)
+	var list: ArmyList = ArmyList.new()
+	list.map_view = view
+	add_child_autofree(list)
+	list.refresh()
+	view.show_world(1)
 	watch_signals(view)
-	view._right_click(army.pos.cell)
+	_press(list.get_child(0) as Control, MOUSE_BUTTON_LEFT, true)
+	assert_eq(view.world_index, army.pos.world)
+	assert_signal_emitted_with_parameters(view, "look_requested", [view.cell_center(army.pos.cell)])
+	_press(list.get_child(0) as Control, MOUSE_BUTTON_RIGHT)
 	assert_signal_emitted_with_parameters(view, "troops_requested", [army.id])
 
 
@@ -112,6 +208,7 @@ func test_a_moving_army_slides_and_an_attacker_is_shown_on_its_target() -> void:
 		if reach.can_reach(place) and place.z == view.world_index and Vector2i(place.x, place.y) != army.pos.cell:
 			targets.append(Vector2i(place.x, place.y))
 	targets.sort()
+	view._click(targets[0])
 	view._click(targets[0])
 	assert_true(view._slides.has(army.id), "the card slides to its new tile")
 	army.attack_target = WorldPos.at(0, Vector2i(1, 1))

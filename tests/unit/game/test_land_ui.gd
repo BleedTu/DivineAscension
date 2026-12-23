@@ -49,7 +49,7 @@ func test_building_and_closing_from_the_window() -> void:
 	var state: GameState = Game.core.state
 	var army: ArmyState = state.armies_of(0)[0]
 	army.pos = _ground_for("farm")
-	army.ap = army.max_ap(Game.content)
+	army.rest(Game.content)
 	state.players[0].resources["gold"] = 500
 	state.players[0].resources["wood"] = 500
 	var window: LandWindow = LandWindow.new()

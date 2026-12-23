@@ -162,7 +162,7 @@ func test_troops_without_a_commander_stand_guard() -> void:
 	assert_eq(herald.ap, herald.max_ap(core.content), "taking them in costs no movement")
 
 
-func test_recruiting_a_commander_starts_a_new_army_that_waits_a_month() -> void:
+func test_recruiting_a_commander_starts_a_new_army_that_can_move_at_once() -> void:
 	# The Dusk Conclave recruits its seers (the Dawn Covenant hires its commanders as mercenaries).
 	var citadel: SiteState = TestFixtures.add_site(core, "citadel", Vector2i(0, 0), 1)
 	core.state.current_player = 1
@@ -170,7 +170,8 @@ func test_recruiting_a_commander_starts_a_new_army_that_waits_a_month() -> void:
 	assert_true(result.ok, result.reason)
 	var armies: Array[ArmyState] = core.state.armies_of(1)
 	assert_eq(armies.size(), 1)
-	assert_eq(armies[0].ap, 0)
+	assert_gt(armies[0].ap, 0)
+	assert_eq(armies[0].ap, armies[0].max_ap(core.content))
 	assert_eq(armies[0].commander().def_id, "dusk_seer")
 
 

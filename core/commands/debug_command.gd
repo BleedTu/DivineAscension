@@ -121,7 +121,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		"kill":
 			state.remove_army(army.id)
 		"refill":
-			army.ap = army.max_ap(content)
+			army.rest(content)
 		"teleport":
 			army.pos = pos.duplicate_pos()
 			army.attack_target = null
