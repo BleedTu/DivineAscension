@@ -89,14 +89,28 @@ class Kind:
 	var regions: Array[Rect2] = []
 
 
+## Faded pieces made together on another thread: all those of one set of edges, which fade alike.
+class Batch:
+	var task: int = -1
+	var edges: int = 0
+	var keys: PackedStringArray = PackedStringArray()
+	## For each key, the unpacked strip and which piece of it; then the pictures made.
+	var strips: Array[Image] = []
+	var pieces: PackedInt32Array = PackedInt32Array()
+	var made: Array[Image] = []
+
+
 # Made once and shared by every world's layer.
 static var _groves: Dictionary[String, Array] = {}
 static var _grids: Dictionary[String, Vector2i] = {}
 static var _dense: Dictionary[String, Texture2D] = {}
 ## Dense pieces with faded edges, by terrain, piece and edges.
 static var _faded: Dictionary[String, Texture2D] = {}
-## Faded pieces being made on other threads: key -> [task id, [picture made]].
-static var _making: Dictionary[String, Array] = {}
+## The dense strips, unpacked for making faded pieces, by terrain.
+static var _strips: Dictionary[String, Image] = {}
+## Faded pieces being made on other threads, and the keys of all of them.
+static var _batches: Array[Batch] = []
+static var _making: Dictionary[String, bool] = {}
 
 
 func _ready() -> void:
@@ -150,23 +164,24 @@ static func faded_ready(rows: Rows, piece: Vector2i) -> bool:
 
 ## Takes in the faded pieces other threads have finished.
 static func poll() -> void:
-	for key: String in _making.keys():
-		var task: int = _making[key][0]
-		if WorkerThreadPool.is_task_completed(task):
-			WorkerThreadPool.wait_for_task_completion(task)
-			var made: Array = _making[key][1]
-			var image: Image = made[0]
-			_faded[key] = ImageTexture.create_from_image(image)
-			_making.erase(key)
+	for batch: Batch in _batches.duplicate():
+		if not WorkerThreadPool.is_task_completed(batch.task):
+			continue
+		WorkerThreadPool.wait_for_task_completion(batch.task)
+		_batches.erase(batch)
+		for index: int in batch.keys.size():
+			_faded[batch.keys[index]] = ImageTexture.create_from_image(batch.made[index])
+			_making.erase(batch.keys[index])
 
 
 ## Waits for the faded pieces still being made (before the game closes) and forgets every picture made (art
 ## read anew).
 static func forget() -> void:
-	for key: String in _making:
-		var task: int = _making[key][0]
-		WorkerThreadPool.wait_for_task_completion(task)
+	for batch: Batch in _batches:
+		WorkerThreadPool.wait_for_task_completion(batch.task)
+	_batches.clear()
 	_making.clear()
+	_strips.clear()
 	_faded.clear()
 	_groves.clear()
 	_grids.clear()
@@ -205,6 +220,7 @@ static func prepare(content: ContentDB, map: WorldMap, world: int) -> Rows:
 
 ## Starts making the faded pieces [param rows] needs that are not made yet (on other threads: [method poll]).
 static func make_faded(rows: Rows) -> void:
+	var by_edges: Dictionary[int, Batch] = {}
 	for key: String in rows.needed:
 		if _faded.has(key) or _making.has(key):
 			continue
@@ -212,11 +228,18 @@ static func make_faded(rows: Rows) -> void:
 		var terrain_id: String = need[0]
 		var piece: int = need[1]
 		var edges: int = need[2]
-		var strip: Image = _dense_of(terrain_id).get_image()
-		var made: Array[Image] = [null]
+		if not by_edges.has(edges):
+			by_edges[edges] = Batch.new()
+			by_edges[edges].edges = edges
+		var batch: Batch = by_edges[edges]
+		batch.keys.append(key)
+		batch.strips.append(_strip_of(terrain_id))
+		batch.pieces.append(piece)
+		_making[key] = true
+	for batch: Batch in by_edges.values():
+		_batches.append(batch)
 		# Before other work on other threads: trees in view may be waiting for it.
-		var task: int = WorkerThreadPool.add_task(func() -> void: made[0] = _fade_piece(strip, piece, edges), true)
-		_making[key] = [task, made]
+		batch.task = WorkerThreadPool.add_task(_fade_batch.bind(batch), true)
 
 
 static func fill_row(rows: Rows) -> void:
@@ -392,16 +415,57 @@ static func _dense_of(terrain_id: String) -> Texture2D:
 	return _dense[terrain_id]
 
 
-## Piece [param piece] of [param strip], fading out towards [param edges]. Touches nothing else, so it can be made
-## on another thread.
-static func _fade_piece(strip: Image, piece: int, edges: int) -> Image:
-	if strip.is_compressed():
-		strip.decompress()
-	strip.clear_mipmaps()
-	strip.convert(Image.FORMAT_RGBA8)
-	var side: int = strip.get_height()
-	var image: Image = strip.get_region(Rect2i(piece * side, 0, side, side))
-	# How much of each pixel is kept: only the bands along the fading edges are worked out.
+## Terrain [param terrain_id]'s dense strip, unpacked once for all its faded pieces.
+static func _strip_of(terrain_id: String) -> Image:
+	if not _strips.has(terrain_id):
+		var strip: Image = _dense_of(terrain_id).get_image()
+		if strip.is_compressed():
+			strip.decompress()
+		strip.clear_mipmaps()
+		strip.convert(Image.FORMAT_RGBA8)
+		_strips[terrain_id] = strip
+	return _strips[terrain_id]
+
+
+## Makes the pictures of [param batch]: each piece of a strip, fading out towards the batch's edges. How much of a
+## pixel is kept is the same for all of them, so it is worked out once, and only the pixels that fade are touched.
+## Changes nothing but the batch, so it runs on another thread.
+static func _fade_batch(batch: Batch) -> void:
+	var side: int = batch.strips[0].get_height()
+	var keep: PackedFloat32Array = _keep_of(side, batch.edges)
+	# The alpha bytes to change, and what to keep of them.
+	var places: PackedInt32Array = PackedInt32Array()
+	var shares: PackedFloat32Array = PackedFloat32Array()
+	for index: int in side * side:
+		if keep[index] < 1.0:
+			places.append(index * 4 + 3)
+			shares.append(keep[index])
+	for number: int in batch.keys.size():
+		if batch.strips[number].get_height() != side:
+			# Art of another size (a mod's): its own pattern.
+			var other: Batch = Batch.new()
+			other.edges = batch.edges
+			other.keys = PackedStringArray([batch.keys[number]])
+			other.strips = [batch.strips[number]]
+			other.pieces = PackedInt32Array([batch.pieces[number]])
+			_fade_batch(other)
+			batch.made.append(other.made[0])
+			continue
+		var image: Image = batch.strips[number].get_region(Rect2i(batch.pieces[number] * side, 0, side, side))
+		var data: PackedByteArray = image.get_data()
+		for index: int in places.size():
+			var place: int = places[index]
+			var alpha: int = data[place]
+			if alpha > 0:
+				data[place] = roundi(alpha * shares[index])
+		image.set_data(side, side, false, Image.FORMAT_RGBA8, data)
+		image.generate_mipmaps()
+		batch.made.append(image)
+
+
+## How much of each pixel of a piece [param side] pixels wide is kept when it fades out towards [param edges]: only the
+## bands along those edges are worked out.
+static func _keep_of(side: int, edges: int) -> PackedFloat32Array:
 	var keep: PackedFloat32Array = PackedFloat32Array()
 	keep.resize(side * side)
 	keep.fill(1.0)
@@ -416,13 +480,7 @@ static func _fade_piece(strip: Image, piece: int, edges: int) -> Image:
 				_keep_less(keep, along * side + inside, _fade(inside, along + 31))
 			if edges & Edge.RIGHT:
 				_keep_less(keep, along * side + side - 1 - inside, _fade(inside, along + 211))
-	var data: PackedByteArray = image.get_data()
-	for index: int in side * side:
-		if keep[index] < 1.0:
-			data[index * 4 + 3] = roundi(data[index * 4 + 3] * keep[index])
-	image.set_data(side, side, false, Image.FORMAT_RGBA8, data)
-	image.generate_mipmaps()
-	return image
+	return keep
 
 
 static func _keep_less(keep: PackedFloat32Array, index: int, share: float) -> void:

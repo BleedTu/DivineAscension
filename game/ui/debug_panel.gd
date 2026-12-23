@@ -441,6 +441,8 @@ func _display_tab() -> Control:
 	grid.toggled.connect(map_view.show_grid)
 	var fps: CheckBox = _check("Frame rate (F3)", hud.fps_shown())
 	fps.toggled.connect(hud.show_fps)
+	var calm: CheckBox = _check("Fewer frames while nothing moves", FrameLimit.on)
+	calm.toggled.connect(FrameLimit.use)
 	var light: CheckBox = _check("Sky and light", true)
 	light.toggled.connect(func(on: bool) -> void:
 		if world_light != null:
@@ -449,7 +451,7 @@ func _display_tab() -> Control:
 	night.toggled.connect(func(on: bool) -> void:
 		if world_light != null:
 			world_light.set_night(on))
-	for box: CheckBox in [wind, water, grid, fps, light, night]:
+	for box: CheckBox in [wind, water, grid, fps, calm, light, night]:
 		tab.add_child(box)
 	tab.add_child(_button("Reload art", func() -> void:
 		PlaceholderArt.clear_cache()

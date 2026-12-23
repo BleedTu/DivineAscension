@@ -210,6 +210,11 @@ func _process(delta: float) -> void:
 		_redraw()
 
 
+## Whether armies are walking on the screen now.
+func is_moving() -> bool:
+	return not _slides.is_empty()
+
+
 ## Where [param army] is shown: on the tile it attacks while it waits for the battle, else where it stands.
 static func shown_pos(army: ArmyState) -> WorldPos:
 	return army.attack_target if army.attack_target != null else army.pos

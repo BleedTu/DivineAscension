@@ -92,6 +92,10 @@ func _ready() -> void:
 	_replay.add_child(_formation)
 	_summary = TroopSummary.new()
 	_replay.add_child(_summary)
+	var limit: FrameLimit = FrameLimit.new()
+	limit.map_view = _map_view
+	limit.replay = _replay
+	add_child(limit)
 	# The commander windows open over the map and over the troop view.
 	var windows: CanvasLayer = CanvasLayer.new()
 	windows.layer = 20
@@ -137,6 +141,8 @@ func _ready() -> void:
 	_formation.undo_requested.connect(_placement.undo)
 
 	var options: Dictionary[String, String] = _user_options()
+	if options.has("screenshot") or options.has("benchmark"):
+		FrameLimit.use(false)
 	var game_seed: int = options["seed"].to_int() if options.has("seed") else randi()
 	var setup: GameSetup = Game.default_setup(game_seed, options["faction"] if options.has("faction") else "",
 		options["map-size"].to_int() if options.has("map-size") else -1)
