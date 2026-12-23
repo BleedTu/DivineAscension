@@ -521,6 +521,7 @@ func _add_people(facts: VBoxContainer, row: Row) -> void:
 			_add_least_happy(facts)
 	elif place != Classes.ALL and row.people > 0:
 		_fact(facts, "hammer", Lang.t("All work in the region makes %d%% more through them") % Classes.elite_bonus(Game.content, state, place.x, state.worlds[place.x].regions.list[place.y]))
+		_fact(facts, "elite", Lang.t("%d supervise buildings; the region needs %d") % [row.people - Supervisors.idle(Game.content, state, place), Supervisors.wanted(Game.content, state, place)])
 
 
 ## How many places to live there are and how many are taken.

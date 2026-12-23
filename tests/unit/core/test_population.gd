@@ -24,6 +24,8 @@ func _strip() -> GameCore:
 	for region: RegionMap.Region in map.list:
 		region.free["human"] = 200
 		region.start = 200
+		# Enough to supervise what the tests build.
+		region.elites["human"] = 1
 	_hold(core, 0, 60)
 	return core
 
@@ -72,7 +74,7 @@ func test_a_new_game_settles_every_region_and_staffs_its_sites() -> void:
 		if map.list[region].ocean:
 			assert_eq(map.list[region].free_people(), 0)
 			continue
-		assert_eq(map.list[region].free_people() + working[region], people[region], "nobody lost or counted twice")
+		assert_eq(map.list[region].residents() + working[region], people[region], "nobody lost or counted twice")
 		assert_eq(map.list[region].start, people[region])
 	var home: SiteState = core.state.get_site(core.state.players[0].home_site)
 	assert_gt(Population.region_at(core.state, home.pos).start, 289, "a home has 250 people and its land 40")
@@ -238,10 +240,10 @@ func test_a_region_remembers_how_many_lived_there() -> void:
 	var region: RegionMap.Region = Population.region_at(core.state, home.pos)
 	var index: int = core.state.worlds[0].regions.region_at(home.pos.cell)
 	assert_eq(region.history.size(), 1, "from the start")
-	assert_eq(region.history[0], region.free_people() + Population.workers_in(core.content, core.state, 0, index))
+	assert_eq(region.history[0], region.residents() + Population.workers_in(core.content, core.state, 0, index))
 	Population.month_passed(core.content, core.state)
 	assert_eq(region.history.size(), 2)
-	assert_eq(region.history[1], region.free_people() + Population.workers_in(core.content, core.state, 0, index))
+	assert_eq(region.history[1], region.residents() + Population.workers_in(core.content, core.state, 0, index))
 	var parsed: Dictionary = JSON.parse_string(JSON.stringify(core.to_save_dict()))
 	var loaded: GameCore = GameCore.from_save_dict(core.content, parsed)
 	assert_eq(loaded.state.worlds[0].regions.list[index].history, region.history)

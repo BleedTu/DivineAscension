@@ -185,8 +185,13 @@ func _workers(site: SiteState, def: SiteDef) -> VBoxContainer:
 	if site.owner == Game.core.state.current().id:
 		line.add_child(work_button(site, def))
 	column.add_child(line)
+	if def.supervisors > 0:
+		column.add_child(told("elite", RegionInfo.supervised_text(site)))
 	if not def.upkeep.is_empty():
 		column.add_child(told("upkeep", Lang.t("Upkeep each month: %s") % Economy.describe(def.upkeep)))
+	if def.grows != null and site.owner == Game.core.state.current().id:
+		column.add_child(HSeparator.new())
+		column.add_child(grow_row(site, def))
 	return column
 
 
@@ -205,7 +210,7 @@ func _housing(site: SiteState, def: SiteDef) -> VBoxContainer:
 	return column
 
 
-## What settlement [param site] can grow into: its picture, what changes, the price, and the button ([GrowCommand]).
+## What settlement or building [param site] can grow into: its picture, what changes, the price, and the button ([GrowCommand]).
 static func grow_row(site: SiteState, def: SiteDef) -> HBoxContainer:
 	var larger: SiteDef = Game.content.get_site(def.grows.into)
 	var command: GrowCommand = GrowCommand.create(site.owner, site.id)
@@ -216,9 +221,15 @@ static func grow_row(site: SiteState, def: SiteDef) -> HBoxContainer:
 	var words: VBoxContainer = VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.add_theme_constant_override("separation", -2)
-	words.add_child(Parchment.label(Lang.t("%s: houses %d") % [larger.name, larger.housing]))
+	var at_work: bool = larger.workers > 0
+	words.add_child(Parchment.label(larger.name if at_work else Lang.t("%s: houses %d") % [larger.name, larger.housing]))
+	if at_work:
+		words.add_child(ResourceIcon.amounts(larger.income, Parchment.INK if check.ok else Parchment.FADED_INK, 14, 16.0))
 	var says: String = check.reason
-	if check.ok:
+	if check.ok and at_work:
+		says = Lang.t("%d workers and %d supervisors, ready in %d months") % [larger.workers, larger.supervisors, def.grows.months] if larger.supervisors != 1 \
+			else Lang.t("%d workers and a supervisor, ready in %d months") % [larger.workers, def.grows.months]
+	elif check.ok:
 		says = Lang.t("ready in %d months, needs %d people in the region") % [def.grows.months, def.grows.people]
 	elif site.growing > 0:
 		says = RegionInfo.site_status(site)
@@ -227,7 +238,7 @@ static func grow_row(site: SiteState, def: SiteDef) -> HBoxContainer:
 	words.add_child(small)
 	line.add_child(words)
 	line.add_child(ResourceIcon.amounts(def.grows.cost, Parchment.INK if check.ok else Parchment.FADED_INK, 15, 18.0))
-	var grow: Button = ModalPanel.button(Lang.t("Grow"), func() -> void: Game.submit(command))
+	var grow: Button = ModalPanel.button(Lang.t("Enlarge") if at_work else Lang.t("Grow"), func() -> void: Game.submit(command))
 	grow.disabled = not check.ok
 	grow.custom_minimum_size = Vector2(80, 0)
 	grow.size_flags_vertical = Control.SIZE_SHRINK_CENTER

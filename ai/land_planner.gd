@@ -22,6 +22,8 @@ const SHORTAGE: float = 4.0
 const TROOPS_FIRST: int = 20
 ## Fewer free people than this at a threatened home: its sites close.
 const TOO_FEW: int = 15
+## Gold it keeps when it enlarges a building.
+const PURSE: int = 30
 
 ## It makes room for its people where a region is this full, in percent of its places ([Housing]); a new hamlet there is
 ## worth this much more for every percent above, up to a limit.
@@ -94,7 +96,7 @@ static func make_room(core: GameCore, player_id: int) -> Array[GameEvent]:
 		var least: int = 0
 		for site: SiteState in RegionControl.sites_in(core.content, core.state, place.x, place.y):
 			var def: SiteDef = core.content.get_site(site.def_id)
-			if site.owner != player_id or def == null or def.grows == null:
+			if site.owner != player_id or def == null or def.grows == null or def.housing <= 0:
 				continue
 			if site.growing > 0:
 				continue
@@ -106,6 +108,76 @@ static func make_room(core: GameCore, player_id: int) -> Array[GameEvent]:
 		if best != null:
 			events.append_array(core.submit(best).events)
 	return events
+
+
+## What the larger building it wants most costs, while it cannot pay for it, and how much a gold piece spent on it is
+## worth: [method saving] keeps that back unless something new is worth more.
+static var _larger_cost: Dictionary[String, int] = {}
+static var _larger_rate: float = 0.0
+
+
+## Enlarges the one of its buildings that gains most for its price, once it has troops: only where enough people stay
+## free and the region has elites left to supervise it, and some gold stays in the purse.
+static func enlarge(core: GameCore, player_id: int) -> Array[GameEvent]:
+	_larger_cost = {}
+	_larger_rate = 0.0
+	if _troops(core, player_id) < TROOPS_FIRST:
+		return []
+	var state: GameState = core.state
+	var income: Dictionary[String, int] = {}
+	var best: GrowCommand = null
+	for place: Vector2i in Classes.regions_of(core.content, state, player_id):
+		var idle: int = Supervisors.idle(core.content, state, place)
+		for site: SiteState in RegionControl.sites_in(core.content, state, place.x, place.y):
+			var def: SiteDef = core.content.get_site(site.def_id)
+			if site.owner != player_id or def == null or def.grows == null or def.workers <= 0 or site.growing > 0 or site.building > 0:
+				continue
+			var larger: SiteDef = core.content.get_site(def.grows.into)
+			if not can_spare(core, site.pos, larger.workers - site.worker_count()) or idle + Supervisors.at(core.content, state, site) < larger.supervisors:
+				continue
+			var more: Dictionary[String, int] = larger.income.duplicate()
+			for resource_id: String in def.income:
+				more[resource_id] -= def.income[resource_id]
+			if income.is_empty():
+				income = left_over(core, player_id)
+			var rate: float = _worth_of(core, player_id, more, income) * RegionControl.goods_of(state, player_id, site) / 100.0 / _gold_of(def.grows.cost)
+			if rate > _larger_rate:
+				_larger_rate = rate
+				_larger_cost = def.grows.cost.duplicate()
+				best = GrowCommand.create(player_id, site.id)
+	if best == null:
+		return []
+	_larger_cost["gold"] = (_larger_cost["gold"] if _larger_cost.has("gold") else 0) + PURSE
+	if not Economy.can_afford(state.players[player_id], _larger_cost) or not best.validate(core.content, state).ok:
+		return []
+	_larger_cost = {}
+	_larger_rate = 0.0
+	return core.submit(best).events
+
+
+## The gold in [param price], at least 1.
+static func _gold_of(price: Dictionary[String, int]) -> float:
+	return maxf(price["gold"] if price.has("gold") else 0, 1.0)
+
+
+## How much [param goods] every month are worth to [param player_id]: more what it earns and has little of.
+static func _worth_of(core: GameCore, player_id: int, goods: Dictionary[String, int], income: Dictionary[String, int]) -> float:
+	var worth: float = 0.0
+	var stock: Dictionary[String, int] = core.state.players[player_id].resources
+	for resource_id: String in goods:
+		var earned: int = income[resource_id] if income.has(resource_id) else 0
+		var needed: float = (1.0 + LACK * 10.0 / (10.0 + maxi(earned, 0))) * PLENTY / (PLENTY + maxi(stock[resource_id] if stock.has(resource_id) else 0, 0))
+		if runs_out(stock, income, resource_id):
+			needed *= SHORTAGE
+		worth += goods[resource_id] * 3.0 * core.content.resource_value(resource_id) * needed
+	return worth
+
+
+static func _troops(core: GameCore, player_id: int) -> int:
+	var troops: int = 0
+	for army: ArmyState in core.state.armies_of(player_id, true):
+		troops += army.units.size()
+	return troops
 
 
 ## Its armies eat before its people.
@@ -203,20 +275,19 @@ static func _add_best_tiles(core: GameCore, player_id: int, world: int, region: 
 		best.reverse()
 		if best.size() > TILES_EACH:
 			best.pop_back()
-	var worth: float = 0.0
 	var stock: Dictionary[String, int] = state.players[player_id].resources
-	for resource_id: String in building.income:
-		var earned: int = income[resource_id] if income.has(resource_id) else 0
-		var needed: float = (1.0 + LACK * 10.0 / (10.0 + maxi(earned, 0))) * PLENTY / (PLENTY + maxi(stock[resource_id] if stock.has(resource_id) else 0, 0))
-		if runs_out(stock, income, resource_id):
-			needed *= SHORTAGE
-		worth += building.income[resource_id] * 3.0 * core.content.resource_value(resource_id) * needed
+	var worth: float = _worth_of(core, player_id, building.income, income)
 	if building.housing > 0:
 		worth += clampf((Housing.of(core.content, state, Vector2i(world, region)).percent_later() - FULL) * ROOM_WORTH, 0.0, MOST_ROOM_WORTH)
+	if building.supervisors > 0 and Supervisors.idle(core.content, state, Vector2i(world, region)) < building.supervisors:
+		worth *= core.content.classes.unsupervised / 100.0
 	for resource_id: String in building.upkeep:
 		# A building it cannot keep up makes half.
 		if runs_out(stock, income, resource_id):
 			worth *= 0.5
+	worth -= _worth_of(core, player_id, building.upkeep, income)
+	if worth <= 0.0:
+		return
 	for rated: Vector2i in best:
 		var spot: Spot = Spot.new()
 		spot.pos = WorldPos.at(world, Vector2i(-rated.y % map.width, floori(float(-rated.y) / map.width)))
@@ -232,19 +303,17 @@ static func runs_out(stock: Dictionary[String, int], income: Dictionary[String, 
 	return (stock[resource_id] if stock.has(resource_id) else 0) + (income[resource_id] if income.has(resource_id) else 0) * FORESIGHT < 0
 
 
-## What [param player_id] keeps back when it recruits: the price of the building it wants most, once it has troops.
+## What [param player_id] keeps back when it recruits, once it has troops: the price of the building it wants most, or
+## of enlarging one when that brings more for its gold.
 static func saving(core: GameCore, player_id: int, wanted: Array[Spot]) -> Dictionary[String, int]:
-	if wanted.is_empty():
-		return {}
-	var troops: int = 0
-	for army: ArmyState in core.state.armies_of(player_id, true):
-		troops += army.units.size()
 	var best: Spot = null
 	for spot: Spot in wanted:
 		if best == null or spot.value > best.value:
 			best = spot
-	if best == null or troops < TROOPS_FIRST:
+	if (best == null and _larger_cost.is_empty()) or _troops(core, player_id) < TROOPS_FIRST:
 		return {}
+	if best == null or best.value / _gold_of(best.building.build.cost) < _larger_rate:
+		return _larger_cost
 	return best.building.build.cost
 
 

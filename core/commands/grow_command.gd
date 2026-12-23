@@ -4,6 +4,9 @@ extends Command
 ## village into a town. Its people do it themselves, no commander is needed: they must obey the player, be enough in the
 ## region, and the price is paid at once. Until it is done the settlement goes on as it was; whoever takes it meanwhile
 ## gets the larger one.
+##
+## Buildings are enlarged the same way: a farm, mine, quarry or lumber camp into the next larger one. It takes the
+## workers the larger one needs beside its own at once ([method Population.needed]); it stands still while they are missing.
 
 const TYPE: String = "grow"
 
@@ -37,6 +40,10 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var people: int = Housing.people_in(content, state, Vector2i(site.pos.world, state.worlds[site.pos.world].regions.region_at(site.pos.cell)))
 	if people < def.grows.people:
 		return CommandResult.refused(Lang.t("It takes %d people living in the region; there are %d.") % [def.grows.people, people])
+	var more: int = content.get_site(def.grows.into).workers - site.worker_count()
+	var free: int = Population.region_at(state, site.pos).free_people()
+	if def.workers > 0 and free < more:
+		return CommandResult.refused(Lang.t("It takes %d more free people; the region has %d.") % [more, free])
 	if not Economy.can_afford(state.players[player], def.grows.cost):
 		return CommandResult.refused(Lang.t("Not enough resources (%s).") % Economy.describe(def.grows.cost))
 	return CommandResult.accepted()
@@ -47,6 +54,8 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var grows: SiteDef.Grows = content.get_site(site.def_id).grows
 	Economy.pay(state.players[player], grows.cost)
 	site.growing = grows.months
+	if content.get_site(site.def_id).workers > 0:
+		Population.hire(content, state, site)
 	return [GameEvent.make(GameEvent.SITE_GROWS, {"player": player, "site": site_id, "to": grows.into, "months": grows.months})]
 
 

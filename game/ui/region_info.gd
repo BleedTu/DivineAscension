@@ -18,7 +18,7 @@ class People:
 	## How many the land feeds, and how well fed the others are ([Provision]).
 	var start: int = 0
 	var fed: int = 100
-	## The specialists among them, and how happy the commoners are ([Classes]).
+	## The elites among them, and how happy the commoners are ([Classes]).
 	var elites: int = 0
 	var happiness: int = 0
 	## The places there are to live, and how many are taken ([Housing]).
@@ -134,6 +134,16 @@ static func unpaid_text(site: SiteState) -> String:
 	return Lang.t("Its upkeep was not paid: it makes only %d%%") % (50 + floori(site.kept / 2.0))
 
 
+## Who supervises [param site], and what comes of it when elites are missing ([Supervisors]).
+static func supervised_text(site: SiteState) -> String:
+	var needed: int = Game.content.get_site(site.def_id).supervisors
+	var there: int = Supervisors.at(Game.content, Game.core.state, site)
+	var text: String = Lang.n("%d of %d supervisor", "%d of %d supervisors", needed) % [there, needed]
+	if there >= needed or not Population.works(Game.content, Game.core.state, site):
+		return text
+	return Lang.t("%s: it makes only %d%%. Elites of its region supervise it.") % [text, Supervisors.percent(Game.content, Game.core.state, site)]
+
+
 ## The same for soldiers.
 static func fed_army_text(fed: int) -> String:
 	var text: String = Lang.t("Well fed: %d%%") % fed
@@ -194,6 +204,8 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 			found.append(Note.make("lock" if closed else ("house" if site.growing > 0 else "hammer"), status, 0 if closed else maxi(site.building, site.growing)))
 		if site.kept < 100 and not def.upkeep.is_empty() and site.owner == state.current().id and Population.works(Game.content, state, site):
 			found.append(Note.make("upkeep", unpaid_text(site)))
+		if site.owner == state.current().id and Population.works(Game.content, state, site) and Supervisors.percent(Game.content, state, site) < 100:
+			found.append(Note.make("elite", supervised_text(site)))
 		if site.link != null:
 			found.append(Note.make("portal", Lang.t("Leads to %s (%d, %d)") % [MapView.world_name(site.link.world), site.link.cell.x, site.link.cell.y]))
 		for trait_id: String in def.traits:

@@ -296,6 +296,9 @@ func _show_facts(pos: WorldPos, explored: bool, site: SiteState) -> void:
 			_cell(_facts, icon("recruits", CELL_ICON), "%d/%d" % [recruits.x, recruits.y], Lang.t("Recruitments left here this month"))
 		if def.workers > 0 and Population.region_at(state, pos) != null:
 			_cell(_facts, icon("hammer", CELL_ICON), "%d/%d" % [site.worker_count(), def.workers], Lang.t("Workers: it makes nothing without them"))
+			if def.supervisors > 0:
+				var there: int = Supervisors.at(Game.content, state, site)
+				_cell(_facts, icon("elite", CELL_ICON), "%d/%d" % [there, def.supervisors], RegionInfo.supervised_text(site), INK if there >= def.supervisors else WARNING)
 			for good: String in def.upkeep:
 				var paid: bool = site.kept >= 100
 				var cell: HBoxContainer = _cell(_facts, icon("upkeep", CELL_ICON), "%d" % def.upkeep[good],

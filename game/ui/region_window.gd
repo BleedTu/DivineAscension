@@ -110,7 +110,9 @@ func _people() -> VBoxContainer:
 	column.add_child(TileWindow.told("house", RegionInfo.room_text(people.places, people.taken).replace("\n", ". ")))
 	column.add_child(TileWindow.told("happy" if people.happiness >= Game.content.classes.calm else "unhappy", RegionInfo.happy_text(people.happiness).replace("\n", ". ")))
 	if people.elites > 0:
-		column.add_child(TileWindow.told("elite", Lang.n("%d of them is a specialist", "%d of them are specialists", people.elites) % people.elites))
+		column.add_child(TileWindow.told("elite", Lang.n("%d of them is an Elite", "%d of them are Elites", people.elites) % people.elites))
+	column.add_child(TileWindow.told("elite", Lang.t("Supervisors at work: %d of the %d its buildings need") % [people.elites - Supervisors.idle(Game.content, state, Vector2i(world, region)),
+		Supervisors.wanted(Game.content, state, Vector2i(world, region))]))
 	column.add_child(TileWindow.told("flag", RegionInfo.obeyed(people.commander)))
 	return column
 

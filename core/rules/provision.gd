@@ -367,7 +367,7 @@ static func damage_percent(fed: int) -> int:
 
 
 ## How many percent of what it makes [param site] makes now: hungry or unhappy workers make less, elites more
-## ([Classes]), and one without its upkeep half.
+## ([Classes]), one without its supervisors ([Supervisors]) or its upkeep much less.
 static func output_percent(content: ContentDB, state: GameState, site: SiteState) -> int:
 	var def: SiteDef = content.get_site(site.def_id)
 	if def == null or def.workers <= 0:
@@ -375,7 +375,8 @@ static func output_percent(content: ContentDB, state: GameState, site: SiteState
 	var region: RegionMap.Region = Population.region_at(state, site.pos)
 	if region == null:
 		return 100
-	return floori(work_percent(region.fed) * (50 + floori(site.kept / 2.0)) * Classes.work_percent(content, state, site, region) / 10000.0)
+	return floori(work_percent(region.fed) * (50 + floori(site.kept / 2.0)) * Classes.work_percent(content, state, site, region)
+		* Supervisors.percent(content, state, site) / 1000000.0)
 
 
 ## How well fed the soldiers of [param army] are on average; 100 for those who need no food.

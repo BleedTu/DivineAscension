@@ -48,9 +48,25 @@ static func start(content: ContentDB, state: GameState) -> void:
 			region.start = region.free_people()
 			region.history.clear()
 			region.remember(region.free_people())
+		_first_elites(content, state, world)
 		for site: SiteState in sites:
 			site.workers.clear()
 			hire(content, state, site)
+
+
+## Some of the people around each player's home on [param world] are elites from the start ([member ClassesDef.elite_start]).
+static func _first_elites(content: ContentDB, state: GameState, world: int) -> void:
+	var race: String = content.regions.people_race
+	for player: PlayerState in state.players:
+		var home: SiteState = state.get_site(player.home_site)
+		var region: RegionMap.Region = region_at(state, home.pos) if home != null and home.pos.world == world and not player.npc else null
+		if region == null:
+			continue
+		var count: int = state.rng.derived(["elites", player.id]).range_int(content.classes.elite_start.x, content.classes.elite_start.y)
+		count = mini(count, region.free[race] if region.free.has(race) else 0)
+		if count > 0:
+			region.free[race] -= count
+			region.elites[race] = (region.elites[race] if region.elites.has(race) else 0) + count
 
 
 ## The region of [param pos], or null where nobody lives (no regions there, or the open ocean).
@@ -92,6 +108,14 @@ static func works(content: ContentDB, state: GameState, site: SiteState) -> bool
 static func is_closed(content: ContentDB, state: GameState, site: SiteState) -> bool:
 	var def: SiteDef = content.get_site(site.def_id)
 	return def != null and site.worker_count() < def.workers and on(state, site.pos.world) != null
+
+
+## How many workers [param site] is to have: those of the larger building while it is being enlarged, who help to build it.
+static func needed(content: ContentDB, site: SiteState) -> int:
+	var def: SiteDef = content.get_site(site.def_id)
+	if def == null:
+		return 0
+	return content.get_site(def.grows.into).workers if site.growing > 0 and def.grows != null else def.workers
 
 
 ## Whom the people of [param region] obey: the player with the most control of it, from [member RegionsDef.people_obey]
@@ -184,25 +208,28 @@ static func settle(content: ContentDB, state: GameState, pos: WorldPos, units: A
 		region.free[race] = (region.free[race] if region.free.has(race) else 0) + 1
 
 
-## Gives [param site] the workers it needs, of the most numerous people first. False, and nothing done, when it has them,
-## needs none or too few people are free.
+## Gives [param site] the workers it needs, of the most numerous people first; while it is being enlarged those of the
+## larger building, or at least enough to go on working as it is. False, and nothing done, when it has them, needs none or
+## too few people are free.
 static func hire(content: ContentDB, state: GameState, site: SiteState) -> bool:
 	var region: RegionMap.Region = region_at(state, site.pos)
 	var def: SiteDef = content.get_site(site.def_id)
 	if region == null or def == null:
 		return false
-	var needed: int = def.workers - site.worker_count()
-	if needed <= 0 or region.free_people() < needed:
+	var missing: int = needed(content, site) - site.worker_count()
+	if region.free_people() < missing:
+		missing = def.workers - site.worker_count()
+	if missing <= 0 or region.free_people() < missing:
 		return false
-	while needed > 0:
+	while missing > 0:
 		var most: String = ""
 		for race: String in region.free:
 			if most.is_empty() or region.free[race] > region.free[most]:
 				most = race
-		var taken: int = mini(needed, region.free[most])
+		var taken: int = mini(missing, region.free[most])
 		region.free[most] -= taken
 		site.workers[most] = (site.workers[most] if site.workers.has(most) else 0) + taken
-		needed -= taken
+		missing -= taken
 	return true
 
 
@@ -232,7 +259,8 @@ static func _grown(content: ContentDB, region: RegionMap.Region, race: String, r
 		+ floori(region.free[race] * growth * Provision.growth_percent(region.fed) / 100.0 * Classes.growth_percent(content, region) / 100.0 * room_percent / 100.0)
 
 
-## The people multiply, then every growing settlement and every building site with its workers moves on a month.
+## The people multiply, then every growing settlement and every building that is put up or enlarged and has its workers
+## moves on a month.
 static func month_passed(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for world: int in state.worlds.size():
@@ -252,7 +280,7 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 			region.remember(region.residents() + working[index])
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
-		if site.growing > 0:
+		if site.growing > 0 and _can_grow(content, state, site):
 			site.growing -= 1
 			var small: SiteDef = content.get_site(site.def_id)
 			if site.growing == 0 and small != null and small.grows != null:
@@ -264,3 +292,13 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 		if site.building == 0:
 			events.append(GameEvent.make(GameEvent.BUILDING_DONE, {"player": site.owner, "site": site.id}))
 	return events
+
+
+## Whether [param site] grows this month: a building only with all workers of the larger one, who come as soon as enough
+## people are free, unless it is closed.
+static func _can_grow(content: ContentDB, state: GameState, site: SiteState) -> bool:
+	if site.worker_count() >= needed(content, site) or on(state, site.pos.world) == null:
+		return true
+	if not is_closed(content, state, site):
+		hire(content, state, site)
+	return site.worker_count() >= needed(content, site)

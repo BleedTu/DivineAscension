@@ -189,6 +189,8 @@ func test_nobody_feeds_those_who_obey_nobody() -> void:
 	_month(core)
 	assert_eq(_food(core), 1000)
 	assert_eq(_region(core).fed, 65)
+	_region(core).elites["human"] = 1
+	_region(core).free["human"] -= 1
 	var farm: SiteState = TestFixtures.add_site(core, "farm", Vector2i(3, 1), 0)
 	assert_true(Population.hire(core.content, core.state, farm))
 	assert_eq(Provision.own_food(core.content, core.state, 0, 0), 80, "the farm feeds 160 of the 200")
@@ -198,6 +200,8 @@ func test_nobody_feeds_those_who_obey_nobody() -> void:
 
 func test_a_building_without_its_upkeep_makes_half() -> void:
 	var core: GameCore = _land()
+	_region(core).elites["human"] = 2
+	_region(core).free["human"] -= 2
 	for column: int in 2:
 		assert_true(Population.hire(core.content, core.state, TestFixtures.add_site(core, "farm", Vector2i(3 + column, 1), 0)))
 	var farm: SiteState = core.state.site_at(WorldPos.at(0, Vector2i(3, 1)))

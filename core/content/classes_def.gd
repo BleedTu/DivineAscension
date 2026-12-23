@@ -62,6 +62,8 @@ var elite_from: int = 60
 var elite_rise: int = 1
 var elite_most: int = 25
 var elite_sites: PackedStringArray = PackedStringArray()
+## How many elites live around each player's home when a game starts: (at least, at most).
+var elite_start: Vector2i = Vector2i.ZERO
 # "housing"
 var land_housing: int = 50
 var place_elite: int = 300
@@ -74,6 +76,8 @@ var slaves_outside: int = 5
 # "work"
 var elite_work: int = 50
 var slave_work: int = 80
+## Percent of what a building makes that it makes without supervisors ([Supervisors]).
+var unsupervised: int = 30
 # "starving"
 var starve_below: int = 25
 var starve_months: int = 3
@@ -138,6 +142,10 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> ClassesDef
 	def.elite_rise = _percent(wealth, "rise", def.elite_rise)
 	def.elite_most = _percent(wealth, "most", def.elite_most)
 	def.elite_sites = DictRead.get_string_array(wealth, "rise_sites")
+	var first: Array = DictRead.get_array(wealth, "start")
+	if first.size() == 2:
+		def.elite_start.x = maxi(roundi(DictRead.to_float(first[0])), 0)
+		def.elite_start.y = maxi(roundi(DictRead.to_float(first[1])), def.elite_start.x)
 	var housing: Dictionary = DictRead.get_dict(data, "housing")
 	def.land_housing = maxi(DictRead.get_int(housing, "land", def.land_housing), 0)
 	def.place_elite = maxi(DictRead.get_int(housing, "elite", def.place_elite), 0)
@@ -150,6 +158,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> ClassesDef
 	var work: Dictionary = DictRead.get_dict(data, "work")
 	def.elite_work = maxi(DictRead.get_int(work, "elite", def.elite_work), 0)
 	def.slave_work = maxi(DictRead.get_int(work, "slave", def.slave_work), 0)
+	def.unsupervised = _percent(work, "unsupervised", def.unsupervised)
 	var starving: Dictionary = DictRead.get_dict(data, "starving")
 	def.starve_below = _percent(starving, "below", def.starve_below)
 	def.starve_months = maxi(DictRead.get_int(starving, "months", def.starve_months), 0)
