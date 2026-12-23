@@ -1,0 +1,42 @@
+class_name RebellionState
+extends RefCounted
+## The rebellion a seat of rebels fights ([member PlayerState.rebellion], [Rebellions]).
+
+## Whom they rose against, which class they are, and the region (world, region) they want.
+var against: int = -1
+var class_id: String = ""
+var place: Vector2i = Vector2i(-1, -1)
+## The site id of their camp; it may be gone.
+var camp: int = -1
+## The month it broke out.
+var began: int = 0
+## Their strength when it broke out, in points, and now, in percent of that.
+var start: int = 1
+var strength: int = 100
+## For how many months in a row they have controlled enough of the region.
+var holding: int = 0
+## They won: the region is theirs, and they only defend it.
+var free: bool = false
+## The armies (ids) that fled from a lost battle: beaten again, they give up.
+var fleeing: Array[int] = []
+
+
+func to_dict() -> Dictionary:
+	return {"against": against, "class": class_id, "world": place.x, "region": place.y, "camp": camp, "began": began,
+		"start": start, "strength": strength, "holding": holding, "free": free, "fleeing": fleeing.duplicate()}
+
+
+static func from_dict(data: Dictionary) -> RebellionState:
+	var made: RebellionState = RebellionState.new()
+	made.against = DictRead.get_int(data, "against", -1)
+	made.class_id = DictRead.get_string(data, "class")
+	made.place = Vector2i(DictRead.get_int(data, "world", -1), DictRead.get_int(data, "region", -1))
+	made.camp = DictRead.get_int(data, "camp", -1)
+	made.began = DictRead.get_int(data, "began")
+	made.start = maxi(DictRead.get_int(data, "start", 1), 1)
+	made.strength = maxi(DictRead.get_int(data, "strength", 100), 0)
+	made.holding = maxi(DictRead.get_int(data, "holding"), 0)
+	made.free = DictRead.get_bool(data, "free", false)
+	for army_id: Variant in DictRead.get_array(data, "fleeing"):
+		made.fleeing.append(roundi(DictRead.to_float(army_id)))
+	return made

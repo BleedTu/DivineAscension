@@ -146,13 +146,13 @@ static func _goals(content: ContentDB, state: GameState, map: RegionMap, world: 
 	if map.forts.has(player):
 		for site: SiteState in map.forts[player]:
 			var seat: bool = site.id == state.players[player].home_site
-			var strength: int = rules.seat if seat else rules.fort
+			var force: Vector2i = Vector2i(rules.seat, rules.seat_reach) if seat else rules.force_of(site.def_id)
 			var at: Vector2i = site.pos.cell
-			for spot: Vector3i in _disc(rules.seat_reach if seat else rules.fort_reach):
+			for spot: Vector3i in _disc(force.y):
 				var x: int = at.x + spot.x
 				var y: int = at.y + spot.y
 				if x >= 0 and y >= 0 and x < size.x and y < size.y and ocean[y * size.x + x] == 0:
-					var here: int = roundi(strength * spot.z / 1000.0)
+					var here: int = roundi(force.x * spot.z / 1000.0)
 					if here > goals[y * size.x + x]:
 						goals[y * size.x + x] = here
 	for region: int in map.list.size():
@@ -196,9 +196,11 @@ static func parts_at(content: ContentDB, state: GameState, player: int, world: i
 	if map.forts.has(player):
 		for site: SiteState in map.forts[player]:
 			var seat: bool = site.id == state.players[player].home_site
-			parts.fort = maxi(parts.fort, _faded(rules.seat if seat else rules.fort, rules.seat_reach if seat else rules.fort_reach, cell - site.pos.cell))
-	if with_site != null and rules.forts.has(with_site.def_id):
-		parts.fort = maxi(parts.fort, _faded(rules.fort, rules.fort_reach, cell - with_site.pos.cell))
+			var force: Vector2i = Vector2i(rules.seat, rules.seat_reach) if seat else rules.force_of(site.def_id)
+			parts.fort = maxi(parts.fort, _faded(force.x, force.y, cell - site.pos.cell))
+	var gained: Vector2i = rules.force_of(with_site.def_id) if with_site != null else Vector2i.ZERO
+	if gained.x > 0:
+		parts.fort = maxi(parts.fort, _faded(gained.x, gained.y, cell - with_site.pos.cell))
 	if with_site != null and with_site.pos.cell == cell:
 		parts.held = rules.held
 	elif map.held.has(player):
@@ -351,7 +353,7 @@ static func _index(content: ContentDB, state: GameState, map: RegionMap, world: 
 			map.held[site.owner] = []
 			map.forts[site.owner] = []
 		map.held[site.owner].append(site)
-		if content.regions.forts.has(site.def_id):
+		if content.regions.force_of(site.def_id).x > 0:
 			map.forts[site.owner].append(site)
 
 

@@ -111,6 +111,9 @@ func _people() -> VBoxContainer:
 	column.add_child(TileWindow.told("happy" if people.happiness >= Game.content.classes.calm else "unhappy", RegionInfo.happy_text(people.happiness).replace("\n", ". ")))
 	if people.commander >= 0:
 		column.add_child(TileWindow.told("loyal", Lang.t("Loyalty of the commoners: %d%%") % people.loyalty))
+	var mood: ClassMood = lives.moods[ClassesDef.COMMONERS] if lives.moods.has(ClassesDef.COMMONERS) and people.commander == state.current().id else null
+	if mood != null and mood.promised > 0:
+		column.add_child(TileWindow.told("hammer", PopulationPage.promise_text(mood)))
 	if people.moved != 0:
 		column.add_child(TileWindow.told("moving", RegionInfo.moved_text(people.moved)))
 	if people.elites > 0:

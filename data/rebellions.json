@@ -1,0 +1,22 @@
+{
+	"_comment": "Rebellions (core/rules/rebellions.gd). A class whose rebellion is complete rises up: always, never by chance, but only one rebellion at a time for each player, and none for calm months after one is over (all others wait at 100 percent). So far only the classes in kinds do. The rebels are a faction of their own (faction, in data/factions.json) with a camp and leaders. Their strength is counted in points: 1 for each fighter, and points for each site, for the camp and for controlling the whole region; the bar shows it in percent of what they started with. They grow up to most percent, only while they hold a site or their camp, and the rest give up at give_up percent. They win when they control win.control percent of the region for win.months months. least = the fewest who rise up. most_bands = leaders at most. odds = how many times as strong they must be to attack. give_in = after giving in, all rebellion grows bold percent faster for bold_months months (each time more), and a promise must be kept within promise_months.",
+	"calm": 6,
+	"most": 300,
+	"give_up": 20,
+	"least": 10,
+	"win": { "control": 60, "months": 3 },
+	"points": { "site": 4, "camp": 12, "control": 30 },
+	"most_bands": 8,
+	"odds": 1.3,
+	"faction": "rebels",
+	"camp": "rebel_camp",
+	"leader": "rebel_leader",
+	"give_in": { "bold": 10, "bold_months": 24, "promise_months": 24 },
+	"kinds": [
+		{
+			"_comment": "joins = percent of the class who take up arms; takes = percent of the region they control at once, and of the ruler's sites there by worth; band = about how many follow one leader, bands = how many leaders at the start; troops = what they fight as, in parts; grows = percent of the others who join each month (more with control and anger); price = what giving in costs for every 100 of the people.",
+			"class": "commoners", "joins": [10, 30], "takes": [30, 40], "band": 40, "bands": [2, 5],
+			"troops": { "militia": 3, "slinger": 1 }, "grows": 4, "price": { "gold": 20, "food": 15 }
+		}
+	]
+}
