@@ -165,6 +165,20 @@ const PEOPLE_FLED: String = "people_fled"
 ## Rebellion among "class" of "player" passed a percent worth a warning ([member ClassesDef.warn]): "percent" now, complete
 ## in "months" at this pace (-1: it does not grow), in "region" of "world" (-1, -1: everywhere).
 const UNREST: String = "unrest"
+## A "class" of "player" rose up in "region" of "world" ([Rebellions]): "count" people with so many "bands", who hold so many
+## "sites" and a "camp" (its site id) at "pos"; "by" is the seat of the rebels.
+const REBELLION_STARTED: String = "rebellion_started"
+## The rebellion of "by" against "player" is over; "outcome": "beaten", "appeased" (they were given what they want), "won" (the region is theirs)
+## or "lost" (the region obeys somebody else). So many went home ("returned").
+const REBELLION_ENDED: String = "rebellion_ended"
+## Rebels ("by") beaten at "pos": "count" survivors fled to the others, or gave up and went home.
+const REBELS_FLED: String = "rebels_fled"
+const REBELS_GAVE_UP: String = "rebels_gave_up"
+## "player" destroyed the camp of the rebels "by" at "pos".
+const REBEL_CAMP_DESTROYED: String = "rebel_camp_destroyed"
+## What "player" promised the people of "region" of "world" was done, or not in time.
+const PROMISE_KEPT: String = "promise_kept"
+const PROMISE_BROKEN: String = "promise_broken"
 ## The soldiers of "player" got only "percent" of their wages ([Provision]).
 const WAGES_SHORT: String = "wages_short"
 

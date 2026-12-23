@@ -15,7 +15,7 @@ extends RefCounted
 ##
 ## Rules after a battle:
 ## - Dead units are removed from their armies.
-## - The beaten defenders are wiped out: their survivors scatter.
+## - The beaten defenders are wiped out: their survivors scatter. Rebels flee to the others or go home ([method Rebellions.scatter]).
 ## - A beaten attacker keeps its survivors (routed ones included) on the tile it attacked from.
 ## - When an army's commander died, another commander in it takes over. Without one its survivors join the
 ##   commanders of their player who fought beside them and live, as far as those can lead them; the rest stand on
@@ -135,6 +135,7 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 		for defender: ArmyState in defenders:
 			if taker != null:
 				events.append_array(_loot(content, defender, taker, spoils))
+			events.append_array(Rebellions.scatter(content, state, defender))
 			events.append(_destroy(state, defender, "defeated"))
 	else:
 		for defender: ArmyState in defenders:
@@ -268,7 +269,7 @@ static func garrison_power(content: ContentDB, state: GameState, site: SiteState
 	return total
 
 
-## Takes the site under [param army], if any and not already its owner's. Clears lairs. For independents: what a band does
+## Takes the site under [param army], if any and not already its owner's. Clears lairs, destroys the camps of rebels. For independents: what a band does
 ## there ([Bands]). Builders take nothing.
 static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
@@ -286,6 +287,10 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	var turned: GameEvent = Relations.hostile_act(content, state, army.owner, previous, content.relation_site_taken)
 	if turned != null:
 		events.append(turned)
+	if def != null and def.id == content.rebellions.camp and state.players[army.owner].faction_id != content.rebellions.faction:
+		state.sites.erase(site.id)
+		events.append(GameEvent.make(GameEvent.REBEL_CAMP_DESTROYED, {"player": army.owner, "by": previous, "pos": army.pos.to_dict()}))
+		return events
 	var loot_event: GameEvent = null
 	if def != null and previous == GameState.NOBODY and not def.loot.is_empty() and not site.looted:
 		site.looted = true

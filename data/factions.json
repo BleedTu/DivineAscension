@@ -96,6 +96,10 @@
 					"fade": { "percent": 1, "least": 1 },
 					"ledger": { "months": 12, "tolerated": 400, "pay_months": 6, "site_months": 12 }
 				}
+		},
+		{
+			"id": "rebels", "name": "Rebels", "color": "#8f5b3a", "npc": true, "worlds": [],
+			"commander": "rebel_leader", "start_resources": {}, "recruits": []
 		}
 	]
 }

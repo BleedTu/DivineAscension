@@ -38,6 +38,7 @@
 		{ "id": "lair", "name": "Beast Lair", "symbol": "L", "color": "#7a2e2e",
 		  "guard": "beast_lair", "loot": "lair_treasure", "loot_chance": 60, "traits": ["monster_den"],
 		  "lair": { "grow_every": 3, "grow_unit": "wolf", "rare": { "unit": "brute", "percent": 15 }, "max_units": 12, "bounty": { "gold": 40 } } },
+		{ "id": "rebel_camp", "name": "Rebel Camp (placeholder)", "symbol": "R", "color": "#8a3a2a", "glow": "#ff9a4c88", "battle_layout": "village_houses" },
 		{ "id": "bandit_camp", "name": "Bandit Camp", "symbol": "B", "color": "#7a4a2a", "glow": "#ff9a4c88", "traits": ["bandit_gathering"],
 		  "guard": "bandit_camp", "loot": "lair_treasure", "loot_chance": 40, "battle_layout": "village_houses",
 		  "lair": { "grow_every": 3, "grow_unit": "bandit", "rare": { "unit": "guard_archer", "percent": 20 }, "max_units": 14, "bounty": { "gold": 40 } } },

@@ -205,11 +205,11 @@ static func _walk(content: ContentDB, state: GameState, player: PlayerState, fac
 					and state.armies_at(lost.pos).is_empty():
 				return MoveCommand.create(player.id, army.id, lost.pos).apply(content, state)
 		if hunt != null:
-			return _approach(content, state, player, army, reach, nodes, hunt)
+			return approach(content, state, player, army, reach, nodes, hunt)
 		goal = _goal(state, player, army)
 	if goal == null:
 		return []
-	return _approach(content, state, player, army, reach, nodes, goal.pos)
+	return approach(content, state, player, army, reach, nodes, goal.pos)
 
 
 ## The site [param army] walks to: the one it was going to, or a new one once there or when it was lost.
@@ -242,7 +242,7 @@ static func _quiet(content: ContentDB, state: GameState, player: PlayerState, fa
 
 
 ## Moves [param army] as near to [param goal] as it gets this month, past nobody else's sites or armies.
-static func _approach(content: ContentDB, state: GameState, player: PlayerState, army: ArmyState, reach: Pathfinder.Reach,
+static func approach(content: ContentDB, state: GameState, player: PlayerState, army: ArmyState, reach: Pathfinder.Reach,
 		nodes: Array[Vector3i], goal: WorldPos) -> Array[GameEvent]:
 	var best: Vector3i = NO_NODE
 	var best_gap: int = _gap(army.pos, goal)

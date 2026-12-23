@@ -2,7 +2,7 @@ class_name Hud
 extends CanvasLayer
 ## The on-screen interface: month and player bar with income and the Chaos level, turn, save and window buttons;
 ## the economy ([EconomyWindow]), the land and its people ([LandWindow]), one region ([RegionWindow]) and one tile
-## ([TileWindow]); the worlds as planets under it ([WorldBar], right click: [WorldInfo]); the recruit window ([RecruitWindow]); the
+## ([TileWindow]); the worlds as planets under it ([WorldBar], right click: [WorldInfo]) and a rebellion under those ([RebellionBar]); the recruit window ([RecruitWindow]); the
 ## ritual and item panels for a selected army, the banner for players counting months toward a win, the ways to
 ## win, the chronicle of events, the status bar about the focused tile or the one under the mouse ([TileBar]), the map views ([MapVision]), messages, the key help (F1, hidden at first), the new
 ## game dialog and the end screen; the list of your armies on the selected tile; the report of the last month
@@ -23,6 +23,8 @@ var _status: Label
 var _treasury: HBoxContainer
 var _world_bar: WorldBar
 var _world_info: WorldInfo
+var _rebellion_bar: RebellionBar
+var _rebellion_window: RebellionWindow
 var _tile_info: TileBar
 ## The tile under the mouse, which it tells about while none is focused ([member MapView.focused]).
 var _hovered: Vector2i = Vector2i(-1, -1)
@@ -231,6 +233,10 @@ func _build() -> void:
 	_world_bar.map_view = map_view
 	_world_bar.describe = wilds_line
 	root.add_child(_world_bar)
+	_rebellion_bar = RebellionBar.new()
+	root.add_child(_rebellion_bar)
+	_rebellion_bar.goto_requested.connect(_go_to)
+	_rebellion_bar.window_requested.connect(open_rebellion)
 
 	commander_panel = CommanderPanel.new()
 	root.add_child(commander_panel)
@@ -324,6 +330,9 @@ func _build() -> void:
 	_world_info.describe = wilds_line
 	root.add_child(_world_info)
 	_world_bar.info_requested.connect(_world_info.open)
+	_rebellion_window = RebellionWindow.new()
+	root.add_child(_rebellion_window)
+	_rebellion_window.goto_requested.connect(_go_to)
 	_recruit_window = RecruitWindow.new()
 	root.add_child(_recruit_window)
 	_land_window = LandWindow.new()
@@ -531,6 +540,9 @@ func _refresh() -> void:
 	_vision_button.visible = state.regions
 	_show_vision_choice()
 	_world_bar.refresh()
+	_rebellion_bar.refresh()
+	if _rebellion_window.visible:
+		_rebellion_window.refresh()
 	_status.text = Lang.t("  %s, Year %d  | ") % [month.name, Game.content.year_for_turn(state.turn)]
 	_refresh_goal_banner()
 	_goals.refresh()
@@ -619,7 +631,14 @@ func open_place(pos: WorldPos, tile: bool) -> void:
 		_region_window.open(pos.world, Game.core.state.worlds[pos.world].regions.region_at(pos.cell))
 
 
+## Opens the window about the rebellion the player fights.
+func open_rebellion() -> void:
+	if Game.core != null and not Game.core.state.is_over():
+		_rebellion_window.open()
+
+
 func _close_land_windows() -> void:
+	_rebellion_window.close()
 	_economy_window.close()
 	_region_window.close()
 	_tile_window.close()
@@ -696,7 +715,7 @@ func _on_events(events: Array[GameEvent]) -> void:
 			GameEvent.ATTACK_ORDERED:
 				if DictRead.get_int(event.data, "owner") == human:
 					show_message(Lang.t("Attack ordered: the battle is fought when the month ends."))
-				elif DictRead.get_int(event.data, "owner") == GameState.NEUTRAL:
+				elif DictRead.get_int(event.data, "owner") == GameState.NEUTRAL or _are_rebels(DictRead.get_int(event.data, "owner")):
 					var warning: String = _threat_text(event.data, human)
 					if not warning.is_empty():
 						_say(warning)
@@ -712,6 +731,8 @@ func _on_events(events: Array[GameEvent]) -> void:
 					_say(Lang.t("%s taken.") % (def.name if def != null else Lang.t("Site")))
 				elif DictRead.get_int(event.data, "from", -99) == human:
 					_chronicle.add(Lang.t("Your %s was lost to %s.") % [def.name if def != null else "site", _owner_name(player_id) if player_id >= 0 else "rebels"])
+					if _are_rebels(player_id):
+						_say(Lang.t("%s took your %s (%d, %d).") % [_owner_name(player_id), def.name if def != null else "", site.pos.cell.x, site.pos.cell.y])
 			GameEvent.LAIR_CLEARED:
 				if player_id == human:
 					_say(Lang.t("Lair cleared! Bounty: %s") % Economy.describe(_int_dict(DictRead.get_dict(event.data, "bounty"))))
@@ -901,6 +922,13 @@ func _on_events(events: Array[GameEvent]) -> void:
 					var restless: String = unrest_text(event)
 					_say(restless)
 					_chronicle.add(restless)
+			GameEvent.REBELLION_STARTED, GameEvent.REBELLION_ENDED, GameEvent.REBELS_FLED, GameEvent.REBELS_GAVE_UP, GameEvent.REBEL_CAMP_DESTROYED, \
+					GameEvent.PROMISE_KEPT, GameEvent.PROMISE_BROKEN:
+				var uproar: String = rebellion_text(event) if player_id == human else ""
+				if not uproar.is_empty():
+					_say(uproar)
+					if event.type != GameEvent.REBELS_FLED and event.type != GameEvent.REBELS_GAVE_UP:
+						_chronicle.add(uproar)
 			GameEvent.STARVED:
 				if player_id == human:
 					var starved: String = Lang.t("Hunger kills %d of your people and %d of your soldiers.") % [DictRead.get_int(event.data, "people"), DictRead.get_int(event.data, "soldiers")]
@@ -1037,6 +1065,49 @@ func unrest_text(event: GameEvent) -> String:
 	return told
 
 
+## The message for the player about a rebellion against them ([Rebellions]).
+func rebellion_text(event: GameEvent) -> String:
+	var place: Vector2i = Vector2i(DictRead.get_int(event.data, "world"), DictRead.get_int(event.data, "region", -1))
+	var called: String = RegionInfo.name_of(place.x, place.y) if place.y >= 0 else ""
+	var at: Vector2i = WorldPos.from_dict(DictRead.get_dict(event.data, "pos")).cell if event.data.has("pos") else Vector2i.ZERO
+	var count: int = DictRead.get_int(event.data, "count")
+	match event.type:
+		GameEvent.REBELLION_STARTED:
+			var class_named: String = Game.content.classes.of(Game.core.state.players[DictRead.get_int(event.data, "player")].faction_id, DictRead.get_string(event.data, "class")).name
+			var seized: int = DictRead.get_int(event.data, "sites")
+			var told: String = Lang.t("Rebellion in %s! %d %s take up arms against you in %d bands.") % [called, count, class_named, DictRead.get_int(event.data, "bands")]
+			if seized > 0:
+				told += " " + Lang.n("They seize %d of your sites.", "They seize %d of your sites.", seized) % seized
+			if DictRead.get_int(event.data, "camp", -1) >= 0:
+				told += " " + Lang.t("Their camp is at (%d, %d).") % [at.x, at.y]
+			return told
+		GameEvent.REBELLION_ENDED:
+			if DictRead.get_bool(event.data, "free"):
+				return Lang.t("The people who had made %s their own are beaten.") % called
+			match DictRead.get_string(event.data, "outcome"):
+				Rebellions.BEATEN:
+					return Lang.t("The rebellion in %s is beaten. The last %d rebels go home.") % [called, DictRead.get_int(event.data, "returned")]
+				Rebellions.APPEASED:
+					return Lang.t("The rebels of %s have what they want: %d of them go home.") % [called, DictRead.get_int(event.data, "returned")]
+				Rebellions.WON:
+					return Lang.t("The rebels have won: %s belongs to its people now, and they will defend it.") % called
+			return Lang.t("The rebels of %s no longer fight you: you do not rule there any more.") % called
+		GameEvent.REBELS_FLED:
+			return Lang.n("%d beaten rebel flees to the others.", "%d beaten rebels flee to the others.", count) % count
+		GameEvent.REBELS_GAVE_UP:
+			return Lang.n("%d rebel gives up and goes home.", "%d rebels give up and go home.", count) % count
+		GameEvent.REBEL_CAMP_DESTROYED:
+			return Lang.t("You destroyed the rebels' camp at (%d, %d).") % [at.x, at.y]
+		GameEvent.PROMISE_KEPT:
+			return Lang.t("The people of %s see that you kept your promise.") % called
+	return Lang.t("You broke your promise to the people of %s: they are ready to rise up again.") % called
+
+
+## Whether player [param id] is a seat of rebels.
+static func _are_rebels(id: int) -> bool:
+	return id >= 0 and id < Game.core.state.players.size() and Game.core.state.players[id].rebellion != null
+
+
 ## The message for people who left a region that has a new master ([method Migration.flee]); [param mine]: to the player.
 func fled_text(event: GameEvent, mine: bool) -> String:
 	var called: String = RegionInfo.name_of(DictRead.get_int(event.data, "world"), DictRead.get_int(event.data, "region"))
@@ -1160,16 +1231,17 @@ static func relation_text(data: Dictionary, viewer: int) -> String:
 func _threat_text(data: Dictionary, viewer: int) -> String:
 	var army: ArmyState = Game.core.state.get_army(DictRead.get_int(data, "army"))
 	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(data, "target"))
-	if army == null or army.band == null:
+	if army == null or (army.band == null and not _are_rebels(army.owner)):
 		return ""
+	var who: String = Bands.name_of(Game.content, army) if army.band != null else _owner_name(army.owner)
 	var site: SiteState = Game.core.state.site_at(at)
 	if site != null and site.owner == viewer:
 		return Lang.t("%s are about to attack your %s (%d, %d): the battle is fought when this month ends.") % [
-			Bands.name_of(Game.content, army), Game.content.get_site(site.def_id).name, at.cell.x, at.cell.y]
+			who, Game.content.get_site(site.def_id).name, at.cell.x, at.cell.y]
 	for other: ArmyState in Game.core.state.armies_at(at):
 		if other.owner == viewer:
 			return Lang.t("%s are about to attack your army at (%d, %d): the battle is fought when this month ends.") % [
-				Bands.name_of(Game.content, army), at.cell.x, at.cell.y]
+				who, at.cell.x, at.cell.y]
 	return ""
 
 
@@ -1246,8 +1318,8 @@ func _refresh_goal_banner() -> void:
 	_goal_banner.text = "\n".join(lines)
 	_goal_banner.visible = not lines.is_empty()
 	_goal_banner.reset_size()
-	# Under the world bar.
-	_goal_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 124)
+	# Under the world bar, and the bar of a rebellion.
+	_goal_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 184 if _rebellion_bar.visible else 124)
 
 
 func _save() -> void:

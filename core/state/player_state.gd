@@ -74,6 +74,13 @@ var taxes: Dictionary[String, int] = {}
 var moods: Dictionary[String, ClassMood] = {}
 var paid: int = 100
 var wages: int = 0
+## The rebellion this seat of rebels fights ([Rebellions]); null for everyone else.
+var rebellion: RebellionState = null
+## No rebellion breaks out against it before month [member calm_until]; its people rebel [member bold] percent faster until
+## month [member bold_until], since it gave in to rebels.
+var calm_until: int = 0
+var bold: int = 0
+var bold_until: int = 0
 ## The tiles in sight, worked out by [Sight] and not saved, and what they were worked out for.
 var in_sight: Array[PackedByteArray] = []
 var sight_key: Vector4i = Vector4i(-1, -1, -1, -1)
@@ -82,7 +89,7 @@ const UNKNOWN_RULER: int = -1
 
 
 func to_dict() -> Dictionary:
-	return {"id": id, "name": name, "faction": faction_id, "ai": is_ai, "resources": resources.duplicate(),
+	var data: Dictionary = {"id": id, "name": name, "faction": faction_id, "ai": is_ai, "resources": resources.duplicate(),
 		"eliminated": eliminated, "secrets": secrets.duplicate(), "rituals_done": rituals_done.duplicate(),
 		"goal_months": goal_months.duplicate(), "offers": offers.duplicate(), "npc": npc,
 		"patrols": _pairs(patrols), "favor": favor, "noble": noble, "ready_at": ready_at.duplicate(), "loans": _pairs(loans),
@@ -93,6 +100,14 @@ func to_dict() -> Dictionary:
 		"feud_against": feud_against, "feud_began": feud_began,
 		"explored": explored.map(_packed_mask), "known_sites": _pairs(known_sites), "shares": _shares_told(),
 		"ruler": ruler, "taxes": taxes.duplicate(), "moods": ClassMood.told(moods), "paid": paid, "wages": wages}
+	if rebellion != null:
+		data["rebellion"] = rebellion.to_dict()
+	if calm_until > 0:
+		data["calm_until"] = calm_until
+	if bold > 0:
+		data["bold"] = bold
+		data["bold_until"] = bold_until
+	return data
 
 
 ## A mask of tiles as short text for saves, and back (empty when damaged).
@@ -173,6 +188,11 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	player.moods = ClassMood.read(DictRead.get_dict(data, "moods"))
 	player.paid = DictRead.get_int(data, "paid", 100)
 	player.wages = DictRead.get_int(data, "wages")
+	if data.has("rebellion"):
+		player.rebellion = RebellionState.from_dict(DictRead.get_dict(data, "rebellion"))
+	player.calm_until = DictRead.get_int(data, "calm_until")
+	player.bold = DictRead.get_int(data, "bold")
+	player.bold_until = DictRead.get_int(data, "bold_until")
 	var set_taxes: Dictionary = DictRead.get_dict(data, "taxes")
 	for key: Variant in set_taxes:
 		player.taxes[str(key)] = clampi(DictRead.get_int(set_taxes, str(key)), 0, 100)

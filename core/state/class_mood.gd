@@ -9,6 +9,8 @@ var happiness: int = 60
 var loyalty: int = 50
 ## Hundredths of a percent: how likely the class is to rebel.
 var rebellion: int = 0
+## The month by which their ruler promised to enlarge something for them ([Rebellions]); 0 for nothing.
+var promised: int = 0
 ## What each of them owns, in hundred thousandths of a gold piece (a commoner earns very little).
 var wealth: int = 0
 ## What they kept of last month's gold together, in the same.
@@ -21,6 +23,8 @@ var blows: Dictionary[String, int] = {}
 
 func to_dict() -> Dictionary:
 	var data: Dictionary = {"happiness": happiness, "rebellion": rebellion, "wealth": wealth, "kept": kept, "loyalty": loyalty}
+	if promised > 0:
+		data["promised"] = promised
 	if richer:
 		data["richer"] = true
 	if not blows.is_empty():
@@ -32,6 +36,7 @@ static func from_dict(data: Dictionary) -> ClassMood:
 	var mood: ClassMood = ClassMood.new()
 	mood.happiness = clampi(DictRead.get_int(data, "happiness", 60), 0, 100)
 	mood.rebellion = clampi(DictRead.get_int(data, "rebellion"), 0, 10000)
+	mood.promised = maxi(DictRead.get_int(data, "promised"), 0)
 	mood.wealth = maxi(DictRead.get_int(data, "wealth"), 0)
 	mood.kept = maxi(DictRead.get_int(data, "kept"), 0)
 	mood.loyalty = clampi(DictRead.get_int(data, "loyalty", 50), 0, 100)
