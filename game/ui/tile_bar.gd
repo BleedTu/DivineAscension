@@ -18,6 +18,8 @@ extends PanelContainer
 signal tile_pressed(pos: WorldPos)
 ## The region half was clicked.
 signal region_pressed(world: int, region: int)
+## A symbol of food or upkeep was clicked: the page of the [EconomyWindow] about it.
+signal economy_pressed(page: String)
 
 const WIDTH: float = 520.0
 const FACE: Vector2 = Vector2(46, 46)
@@ -271,16 +273,22 @@ func _show_facts(pos: WorldPos, explored: bool, site: SiteState) -> void:
 	var state: GameState = Game.core.state
 	var units: Dictionary[int, int] = {}
 	var power: Dictionary[int, float] = {}
+	# The hungriest army of the current player.
+	var hunger: int = 100
 	if explored:
 		for army: ArmyState in state.armies_at(pos):
 			if Stealth.hidden_from(Game.content, state, state.current().id, army):
 				continue
+			if army.owner == state.current().id:
+				hunger = mini(hunger, Provision.fed_of(Game.content, army))
 			units[army.owner] = (units[army.owner] if units.has(army.owner) else 0) + army.units.size()
 			power[army.owner] = (power[army.owner] if power.has(army.owner) else 0.0) + ConquestBot.army_power(Game.content, army)
 	for owner_id: int in units:
 		_cell(_facts, icon("soldier", CELL_ICON, MapView.owner_color(owner_id)), "%d" % units[owner_id],
 			Lang.t("Soldiers here: %s") % RegionInfo.owner_name(owner_id))
 		_cell(_facts, icon("swords", CELL_ICON), "%d" % roundi(power[owner_id]), Lang.t("Their fighting strength"))
+		if owner_id == state.current().id and hunger < 100:
+			_opens(_cell(_facts, icon("hunger", CELL_ICON), "%d%%" % hunger, RegionInfo.fed_army_text(hunger), WARNING), EconomyWindow.FOOD)
 	if site != null:
 		var def: SiteDef = Game.content.get_site(site.def_id)
 		var recruits: Vector2i = RegionInfo.recruits_left(site)
@@ -288,6 +296,15 @@ func _show_facts(pos: WorldPos, explored: bool, site: SiteState) -> void:
 			_cell(_facts, icon("recruits", CELL_ICON), "%d/%d" % [recruits.x, recruits.y], Lang.t("Recruitments left here this month"))
 		if def.workers > 0 and Population.region_at(state, pos) != null:
 			_cell(_facts, icon("hammer", CELL_ICON), "%d/%d" % [site.worker_count(), def.workers], Lang.t("Workers: it makes nothing without them"))
+			for good: String in def.upkeep:
+				var paid: bool = site.kept >= 100
+				var cell: HBoxContainer = _cell(_facts, icon("upkeep", CELL_ICON), "%d" % def.upkeep[good],
+					Lang.t("Upkeep each month: %s") % Economy.describe(def.upkeep) + ("" if paid else "\n" + RegionInfo.unpaid_text(site)), INK if paid else WARNING)
+				var sign_of: ResourceIcon = ResourceIcon.make(good, 14.0)
+				sign_of.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				sign_of.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				cell.add_child(sign_of)
+				_opens(cell, EconomyWindow.UPKEEP)
 		if def.people > 0 and Population.region_at(state, pos) != null:
 			_cell(_facts, icon("people", CELL_ICON), "+%d" % def.people, Lang.t("People it brought to the region at the start"))
 	_pad(_facts)
@@ -302,7 +319,8 @@ func _show_people(world: int, region: int) -> void:
 			Lang.t("Free people: they can work or become soldiers") + "\n" + RegionInfo.obeyed(people.commander))
 		_cell(_people, icon("hammer", CELL_ICON), "%d" % people.working, Lang.t("People at work"))
 		_cell(_people, icon("growth", CELL_ICON), "%+d" % people.born, Lang.t("Growth each month"))
-		_cell(_people, icon("limit", CELL_ICON), "%d" % people.most, Lang.t("The most people the region can hold"))
+		_opens(_cell(_people, icon("ration" if people.fed >= 100 else "hunger", CELL_ICON), "%d%%" % people.fed, RegionInfo.fed_text(people.fed),
+			INK if people.fed >= 100 else WARNING), EconomyWindow.FOOD)
 	_pad(_people)
 
 
@@ -538,6 +556,15 @@ static func _cell(into: Container, symbol: Control, number: String, tip: String,
 	if not number.is_empty():
 		_label(cell, 14, ink).text = number
 	return cell
+
+
+## A click on [param cell] asks for [param page] of the [EconomyWindow].
+func _opens(cell: HBoxContainer, page: String) -> void:
+	cell.gui_input.connect(func(event: InputEvent) -> void:
+		var click: InputEventMouseButton = event as InputEventMouseButton
+		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+			cell.accept_event()
+			economy_pressed.emit(page))
 
 
 ## Fills the last row of [param grid], so its columns keep their width; hides it when it is empty.

@@ -15,7 +15,9 @@ class People:
 	var free: int = 0
 	var working: int = 0
 	var born: int = 0
-	var most: int = 0
+	## How many the land feeds, and how well fed the others are ([Provision]).
+	var start: int = 0
+	var fed: int = 100
 	var commander: int = GameState.NOBODY
 
 
@@ -39,10 +41,11 @@ static func people(world: int, region: int) -> People:
 	var found: People = People.new()
 	found.free = lives.free_people()
 	found.working = Population.workers_in(Game.content, state, world, region)
-	var born: Dictionary[String, int] = Population.births(Game.content, lives, found.working)
+	var born: Dictionary[String, int] = Population.births(Game.content, lives)
 	for race: String in born:
 		found.born += born[race]
-	found.most = lives.most
+	found.start = lives.start
+	found.fed = lives.fed
 	found.commander = Population.commander_of(Game.content, state, world, region)
 	return found
 
@@ -88,11 +91,38 @@ static func race_name(race: String) -> String:
 	return Lang.t("Human") if race == "human" else race.capitalize()
 
 
+## How well fed the people of a region are and what comes of it ([Provision]).
+static func fed_text(fed: int) -> String:
+	var text: String = Lang.t("Well fed: %d%%") % fed
+	if fed > 100:
+		return text + "\n" + Lang.t("More are born than usual")
+	if fed == 100:
+		return text
+	text += "\n" + (Lang.t("Hungry: fewer are born") if fed > 50 else Lang.t("Hungry: nobody is born"))
+	if Provision.work_percent(fed) < 100:
+		text += "\n" + Lang.t("Their work makes only %d%%") % Provision.work_percent(fed)
+	return text
+
+
+## What comes of the upkeep of [param site] that was not paid ([member SiteState.kept]).
+static func unpaid_text(site: SiteState) -> String:
+	return Lang.t("Its upkeep was not paid: it makes only %d%%") % (50 + floori(site.kept / 2.0))
+
+
+## The same for soldiers.
+static func fed_army_text(fed: int) -> String:
+	var text: String = Lang.t("Well fed: %d%%") % fed
+	if fed == 100:
+		return text
+	text += "\n" + Lang.t("They deal %d%% of their usual damage") % Provision.damage_percent(fed)
+	return text + ("\n" + Lang.t("They do not heal") if fed < 100 else "")
+
+
 ## Whom the people of a region obey ([method Population.commander_of]).
 static func obeyed(commander: int) -> String:
 	if commander == Game.core.state.current().id:
 		return Lang.t("They obey you")
-	return Lang.t("They obey %s") % owner_name(commander) if commander >= 0 else Lang.t("They obey nobody")
+	return Lang.t("They obey %s") % owner_name(commander) if commander >= 0 else Lang.t("Independent: they obey nobody")
 
 
 ## What the crown of a region says: who holds its main tile ([method main_holder]).
@@ -137,6 +167,8 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 		if not status.is_empty():
 			var closed: bool = Population.is_closed(Game.content, state, site)
 			found.append(Note.make("lock" if closed else "hammer", status, 0 if closed else site.building))
+		if site.kept < 100 and not def.upkeep.is_empty() and site.owner == state.current().id and Population.works(Game.content, state, site):
+			found.append(Note.make("upkeep", unpaid_text(site)))
 		if site.link != null:
 			found.append(Note.make("portal", Lang.t("Leads to %s (%d, %d)") % [MapView.world_name(site.link.world), site.link.cell.x, site.link.cell.y]))
 		if def.holy:

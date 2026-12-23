@@ -39,6 +39,8 @@ static func from_dict(data: Dictionary) -> Command:
 			return BuildCommand.from_fields(data)
 		WorkCommand.TYPE:
 			return WorkCommand.from_fields(data)
+		SetShareCommand.TYPE:
+			return SetShareCommand.from_fields(data)
 		DebugCommand.TYPE:
 			return DebugCommand.from_fields(data)
 		DeclareWarCommand.TYPE:

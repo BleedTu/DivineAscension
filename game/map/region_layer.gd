@@ -1,6 +1,6 @@
 class_name RegionLayer
 extends Node2D
-## The regions of the world shown ([RegionMap]): each outlined in the colour of whoever controls it most, their names, and the map view chosen ([MapVision],
+## The regions of the world shown ([RegionMap]): each outlined in the colour of whom its people obey, grey when that is nobody (independent) or unknown, their names, and the map view chosen ([MapVision],
 ## [method show_vision]), whose picture is made on another thread. In a map view every tile has its number (not from far
 ## away), every region's name its control, its main tile a frame with a diamond, and the tile under the mouse a frame.
 ## In three layers the map view puts in their places: this node over the land, under the sites; [member over] (numbers,
@@ -253,9 +253,11 @@ func _region_picture(world: WorldMap) -> ImageTexture:
 func _outline_picture(state: GameState) -> ImageTexture:
 	var picture: Image = Image.create_empty(_map.list.size(), 1, false, Image.FORMAT_RGBA8)
 	for region: int in _map.list.size():
-		var strongest: Array[int] = RegionControl.strongest(Game.content, state, state.current().id, _world, region)
-		if not strongest.is_empty():
-			picture.set_pixel(region, 0, Color(MapView.owner_color(strongest[0]), 1.0))
+		if _map.list[region].ocean or not RegionControl.known_to(Game.content, state, state.current().id, _world, region):
+			continue
+		var commander: int = Population.commander_of(Game.content, state, _world, region)
+		if commander >= 0:
+			picture.set_pixel(region, 0, Color(MapView.owner_color(commander), 1.0))
 	return ImageTexture.create_from_image(picture)
 
 

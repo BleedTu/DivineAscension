@@ -100,6 +100,8 @@ class Fighter:
 	## Hit and run: rounds fought in melee since its last charge, and squares still to fall back.
 	var melee_rounds: int = 0
 	var falling_back: int = 0
+	## How many percent of its usual damage it deals ([method Provision.damage_percent]).
+	var vigor: int = 100
 	## Flies over obstacles ([constant TraitDef.FLYING]).
 	var flies: bool = false
 	## The damage type of each heavy blow it took ([Wounds]), in order.
@@ -971,6 +973,10 @@ static func _strike(strike: Strike, fighter: Fighter, target: Fighter, weapon: W
 		damage += BattleEffects.strength_of(fighter)
 		if fighter.moved and not fighter.engaged:
 			damage += weapon.charge
+	if fighter.vigor != 100:
+		# Hungry or very well fed: the parts of a point count as the chance of one more.
+		var parts: int = damage * fighter.vigor
+		damage = floori(parts / 100.0) + (1 if strike.rng.range_int(0, 99) < parts % 100 else 0)
 	_deal(strike, fighter, target, weapon, damage - penalty, {"crit": rolled[1] == 1, "area": area_hit, "spell": weapon.magic})
 
 
@@ -1393,6 +1399,7 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 				fighter.hp = unit.hp
 				fighter.hit_and_run = army.battle_order == ArmyState.ORDER_HIT_AND_RUN
 				fighter.focus = army.battle_focus
+				fighter.vigor = Provision.damage_percent(unit.fed)
 				for weapon: WeaponDef in fighter.def.melee_weapons():
 					fighter.charger = fighter.charger or weapon.charge > 0
 				fighter.size = clampi(fighter.def.size, 1, UnitDef.MAX_SIZE)

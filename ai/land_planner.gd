@@ -4,7 +4,8 @@ extends RefCounted
 ## builds where, and how many it leaves to multiply rather than train.
 ##
 ## It keeps [constant KEPT_FREE] percent of a region's people free, builds what it earns least of, and in danger
-## closes the sites around its home to recruit their workers. Everything goes through ordinary commands.
+## closes the sites around its home to recruit their workers. Its armies eat first, and a good its stores will run out of
+## ([Provision]) is worth more to it. Everything goes through ordinary commands.
 
 ## Percent of a region's people it leaves free when it builds, opens a site or recruits.
 const KEPT_FREE: int = 50
@@ -14,6 +15,9 @@ const TILES_EACH: int = 3
 const LACK: float = 2.0
 ## With this much of a resource in stock, more of it is worth half.
 const PLENTY: float = 200.0
+## A good its store will run out of within this many months is worth this many times more.
+const FORESIGHT: int = 12
+const SHORTAGE: float = 4.0
 ## With fewer troops than this it recruits before it saves for a building.
 const TROOPS_FIRST: int = 20
 ## Fewer free people than this at a threatened home: its sites close.
@@ -25,6 +29,22 @@ class Spot:
 	var building: SiteDef
 	var region: int = -1
 	var value: float = 0.0
+
+
+## Its armies eat before its people.
+static func feed_armies_first(core: GameCore, player_id: int) -> Array[GameEvent]:
+	if core.state.players[player_id].shares.has(Provision.ARMIES):
+		return []
+	return core.submit(SetShareCommand.create(player_id, Provision.ARMIES, 100, Provision.FIRST)).events
+
+
+## What [param player_id] earns each month after what its people, armies and buildings take.
+static func left_over(core: GameCore, player_id: int) -> Dictionary[String, int]:
+	var left: Dictionary[String, int] = Economy.income_of(core.content, core.state, player_id)
+	var asked: Dictionary[String, int] = Provision.forecast(core.content, core.state, core.state.players[player_id]).asked()
+	for resource_id: String in asked:
+		left[resource_id] = (left[resource_id] if left.has(resource_id) else 0) - asked[resource_id]
+	return left
 
 
 ## Opens the closed sites it has people for; at a home in danger it closes them all instead.
@@ -74,7 +94,7 @@ static func spots(core: GameCore, player_id: int) -> Array[Spot]:
 		if map == null:
 			continue
 		if income.is_empty():
-			income = Economy.income_of(content, state, player_id)
+			income = left_over(core, player_id)
 		for region: int in map.list.size():
 			if not map.is_present(player_id, region) or map.list[region].ocean \
 					or Population.commander_of(content, state, world, region) != player_id:
@@ -110,7 +130,13 @@ static func _add_best_tiles(core: GameCore, player_id: int, world: int, region: 
 	for resource_id: String in building.income:
 		var earned: int = income[resource_id] if income.has(resource_id) else 0
 		var needed: float = (1.0 + LACK * 10.0 / (10.0 + maxi(earned, 0))) * PLENTY / (PLENTY + maxi(stock[resource_id] if stock.has(resource_id) else 0, 0))
+		if runs_out(stock, income, resource_id):
+			needed *= SHORTAGE
 		worth += building.income[resource_id] * 3.0 * core.content.resource_value(resource_id) * needed
+	for resource_id: String in building.upkeep:
+		# A building it cannot keep up makes half.
+		if runs_out(stock, income, resource_id):
+			worth *= 0.5
 	for rated: Vector2i in best:
 		var spot: Spot = Spot.new()
 		spot.pos = WorldPos.at(world, Vector2i(-rated.y % map.width, floori(float(-rated.y) / map.width)))
@@ -119,6 +145,11 @@ static func _add_best_tiles(core: GameCore, player_id: int, world: int, region: 
 		# Its own site adds to its control of the tile.
 		spot.value = worth * mini(rated.x + core.content.regions.held, 100) / 100.0
 		found.append(spot)
+
+
+## Whether [param stock] of [param resource_id] will be gone within [constant FORESIGHT] months with [param income].
+static func runs_out(stock: Dictionary[String, int], income: Dictionary[String, int], resource_id: String) -> bool:
+	return (stock[resource_id] if stock.has(resource_id) else 0) + (income[resource_id] if income.has(resource_id) else 0) * FORESIGHT < 0
 
 
 ## What [param player_id] keeps back when it recruits: the price of the building it wants most, once it has troops.

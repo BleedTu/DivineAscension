@@ -17,10 +17,12 @@ class Region:
 	## A region of the open ocean: no land belongs to it but the smallest isles, and nobody controls it.
 	var ocean: bool = false
 	## The people who are free, by race (the others work in its sites, [member SiteState.workers]), hundredths of a
-	## person born so far, and how many the region holds at most, workers too.
+	## person born so far, and how many lived there when the game started, workers too: so many the land feeds.
 	var free: Dictionary[String, int] = {}
 	var grown: Dictionary[String, int] = {}
-	var most: int = 0
+	var start: int = 0
+	## How well fed the others are, in percent ([Provision]).
+	var fed: int = 100
 	## How many people lived there at the start of each of the last months ([constant HISTORY]), this month's last.
 	var history: PackedInt32Array = PackedInt32Array()
 
@@ -175,7 +177,7 @@ func to_dict() -> Dictionary:
 	if peopled:
 		var people: Array[Array] = []
 		for region: Region in list:
-			people.append([region.free.duplicate(), region.grown.duplicate(), region.most, Array(region.history)])
+			people.append([region.free.duplicate(), region.grown.duplicate(), 0, Array(region.history), region.start, region.fed])
 		data["people"] = people
 	return data
 
@@ -243,7 +245,11 @@ static func from_dict(data: Dictionary, tile_count: int) -> RegionMap:
 			var grown: Dictionary = told[1] if told[1] is Dictionary else {}
 			made.list[index].free = people_from(free)
 			made.list[index].grown = people_from(grown)
-			made.list[index].most = roundi(DictRead.to_float(told[2]))
+			# Saves from before food have twice the number at the start: the most a region could hold.
+			made.list[index].start = floori(DictRead.to_float(told[2]) / 2.0)
+			if told.size() > 5:
+				made.list[index].start = roundi(DictRead.to_float(told[4]))
+				made.list[index].fed = roundi(DictRead.to_float(told[5], 100.0))
 			# Saves from before the numbers were remembered have none.
 			if told.size() > 3 and told[3] is Array:
 				var before: Array = told[3]

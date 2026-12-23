@@ -118,7 +118,7 @@ func clear_body() -> void:
 
 
 ## Adds [param inside], [param wide] pixels wide, which scrolls when the window would not fit the screen.
-func add_scrolled(inside: Control, wide: float) -> void:
+func add_scrolled(inside: Control, wide: float) -> ScrollContainer:
 	inside.custom_minimum_size = Vector2(wide, 0)
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -127,6 +127,7 @@ func add_scrolled(inside: Control, wide: float) -> void:
 	_fit_scroll(scroll, inside, wide)
 	# Texts of several lines know their height only once laid out.
 	inside.minimum_size_changed.connect(_fit_scroll.bind(scroll, inside, wide))
+	return scroll
 
 
 ## The title and the buttons take about 140 px.

@@ -1,11 +1,11 @@
 shader_type canvas_item;
 render_mode unshaded;
-// The regions of the world shown ([RegionLayer]): each outlined in the colour of whoever controls it most, over land
+// The regions of the world shown ([RegionLayer]): each outlined in the colour of whom its people obey, over land
 // and water alike, and the colours of the map view chosen ([MapVision]).
 
 // One pixel a tile: the region's number (red + 256 * green).
 uniform sampler2D regions : filter_nearest;
-// One pixel a region: its outline's colour; see-through: nobody controls it.
+// One pixel a region: its outline's colour; see-through: it obeys nobody.
 uniform sampler2D outlines : filter_nearest;
 // One pixel a tile: the map view's colours, as strong as their alpha, over land darkened by dim.
 uniform sampler2D picture : filter_nearest;
@@ -54,7 +54,7 @@ void fragment() {
 	float seam = max(0.7 * pixel, 0.8);
 	float band = seam + max(2.4 * pixel, 3.0);
 	vec4 owner = texelFetch(outlines, ivec2(here, 0), 0);
-	vec4 colour = owner.a > 0.0 ? vec4(owner.rgb, 0.92) : vec4(0.86, 0.8, 0.66, 0.42);
+	vec4 colour = owner.a > 0.0 ? vec4(owner.rgb, 0.92) : vec4(0.66, 0.66, 0.68, 0.7);
 	float in_band = 1.0 - smoothstep(band, band + pixel, away);
 	float in_seam = 1.0 - smoothstep(seam, seam + pixel, away);
 	vec4 line = mix(colour, vec4(0.08, 0.05, 0.03, 0.85), in_seam);

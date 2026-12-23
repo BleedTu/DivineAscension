@@ -207,7 +207,7 @@ func _build() -> void:
 	# Short names; each button's key is in its tooltip.
 	_recruit_button = _button(Lang.t("Recruit"), open_recruit, "B")
 	bar.add_child(_recruit_button)
-	_economy_button = _button(Lang.t("Economy"), open_economy, "K")
+	_economy_button = _button(Lang.t("Economy"), func() -> void: open_economy(), "K")
 	bar.add_child(_economy_button)
 	bar.add_child(_button(Lang.t("Relations"), func() -> void: _relations.toggle(), "O"))
 	_imperial_button = _button(Lang.t("Empire"), func() -> void: _imperial.toggle(), "P")
@@ -286,6 +286,7 @@ func _build() -> void:
 	root.add_child(_tile_info)
 	_tile_info.tile_pressed.connect(func(pos: WorldPos) -> void: _tile_window.open(pos))
 	_tile_info.region_pressed.connect(func(world: int, region: int) -> void: _region_window.open(world, region))
+	_tile_info.economy_pressed.connect(open_economy)
 
 	_help = _outlined_label(12)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -336,6 +337,7 @@ func _build() -> void:
 	_economy_window.region_requested.connect(_region_window.open)
 	_region_window.tile_requested.connect(_tile_window.open)
 	_region_window.goto_requested.connect(_go_to)
+	_region_window.food_requested.connect(func() -> void: open_economy(EconomyWindow.FOOD))
 	_tile_window.region_requested.connect(_region_window.open)
 	_tile_window.goto_requested.connect(_go_to)
 	_tile_window.recruit_requested.connect(func(site_id: int) -> void:
@@ -457,13 +459,18 @@ func _outlined_label(font_size: int) -> Label:
 
 
 ## One resource in the top bar: its icon, the stock, and under it, small, the monthly gain. [param missed]: what your
-## sites make that does not reach you, [param tapped]: what you get from others' sites ([RegionControl]).
-func _stock(resource_id: String, amount: int, gain: int, missed: int, tapped: int) -> HBoxContainer:
+## sites make that does not reach you, [param tapped]: what you get from others' sites ([RegionControl]), [param used]:
+## what is eaten or goes into upkeep ([Provision]).
+func _stock(resource_id: String, amount: int, made: int, missed: int, tapped: int, used: int) -> HBoxContainer:
+	var gain: int = made - used
 	var cell: HBoxContainer = HBoxContainer.new()
 	cell.add_theme_constant_override("separation", 2)
 	cell.mouse_filter = Control.MOUSE_FILTER_PASS
 	cell.tooltip_text = Lang.t("%s: %d, %+d each month") % [Economy.resource_name(resource_id).capitalize(), amount, gain] \
 		+ "\n" + Game.content.resources[resource_id].description
+	if used > 0:
+		cell.tooltip_text += "\n" + (Lang.t("%d made, %d eaten by your people and soldiers.") if resource_id == "food"
+			else Lang.t("%d made, %d used for the upkeep of your buildings.")) % [made, used]
 	if missed > 0:
 		cell.tooltip_text += "\n" + Lang.t("Your sites make %d more each month that does not reach you: your control there is too weak.") % missed
 	if tapped > 0:
@@ -508,13 +515,15 @@ func _refresh() -> void:
 	var income: Dictionary[String, int] = Economy.income_of(Game.content, state, player.id)
 	var missed: Dictionary[String, int] = Economy.missed_of(Game.content, state, player.id)
 	var tapped: Dictionary[String, int] = Economy.tapped_of(Game.content, state, player.id)
+	var used: Dictionary[String, int] = Provision.forecast(Game.content, state, player).taken
 	for child: Node in _treasury.get_children():
 		_treasury.remove_child(child)
 		child.queue_free()
 	for resource_id: String in Economy.shown_to(Game.content, player):
 		_treasury.add_child(_stock(resource_id, player.resources[resource_id] if player.resources.has(resource_id) else 0,
 			income[resource_id] if income.has(resource_id) else 0,
-			missed[resource_id] if missed.has(resource_id) else 0, tapped[resource_id] if tapped.has(resource_id) else 0))
+			missed[resource_id] if missed.has(resource_id) else 0, tapped[resource_id] if tapped.has(resource_id) else 0,
+			used[resource_id] if used.has(resource_id) else 0))
 	_vision_button.visible = state.regions
 	_show_vision_choice()
 	_world_bar.refresh()
@@ -592,10 +601,10 @@ func open_land() -> void:
 		_land_window.open(map_view.selected_army, map_view.selected_site)
 
 
-## Opens the economy window.
-func open_economy() -> void:
+## Opens the economy window at [param page] ([constant EconomyWindow.PAGES]); "": where it was.
+func open_economy(page: String = "") -> void:
 	if LandWindow.has_people() and not Game.core.state.is_over():
-		_economy_window.open()
+		_economy_window.open(page)
 
 
 ## Opens the window about the region of [param pos], or with [param tile] the one about the tile itself.
@@ -853,6 +862,14 @@ func _on_events(events: Array[GameEvent]) -> void:
 					var built: String = building_text(event)
 					_say(built)
 					_chronicle.add(built)
+			GameEvent.FOOD_SHORT:
+				if player_id == human:
+					_say(Lang.t("Too little food: %d of your armies and %d of your regions go hungry.") % [
+						DictRead.get_int(event.data, "armies"), DictRead.get_int(event.data, "regions")])
+			GameEvent.UPKEEP_SHORT:
+				if player_id == human:
+					_say(Lang.t("Too little %s for the upkeep: %d of your buildings make less.") % [
+						Economy.resource_name(DictRead.get_string(event.data, "good")), DictRead.get_int(event.data, "sites")])
 			GameEvent.CONTROL_CHANGED:
 				if player_id == human:
 					_say(RegionInfo.news(event))

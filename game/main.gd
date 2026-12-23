@@ -164,7 +164,7 @@ func _ready() -> void:
 	if options.has("land"):
 		_hud.open_land()
 	if options.has("economy"):
-		_hud.open_economy()
+		_hud.open_economy(options["economy"])
 	for place: String in ["region-info", "tile-info"]:
 		if options.has(place):
 			_hud.open_place(Game.core.state.get_site(Game.core.state.current().home_site).pos, place == "tile-info")

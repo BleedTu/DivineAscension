@@ -57,13 +57,20 @@ var forts: PackedStringArray = PackedStringArray()
 ## The people: see "population" in data/regions.json.
 var people_start: int = 40
 var people_race: String = "human"
-## In percent of the people a region starts with.
-var people_most: int = 200
 ## By race: how many percent of the free people are born each month. Units with such a tag are of that race.
 var people_growth: Dictionary[String, int] = {"human": 2}
 ## Units with one of these tags do not come from a region's people.
 var people_outside: PackedStringArray = PackedStringArray()
 var people_obey: int = 25
+## Food ([Provision]): see "food" in data/regions.json.
+var food_people: int = 20
+var food_soldiers: int = 10
+var food_people_most: int = 130
+var food_people_extra: int = 100
+var food_army_most: int = 105
+var food_army_extra: int = 50
+var food_change: int = 35
+var food_fasting: PackedStringArray = PackedStringArray()
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> RegionsDef:
@@ -122,10 +129,18 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RegionsDef
 		def.bands.append(band)
 	var people: Dictionary = DictRead.get_dict(data, "population")
 	def.people_start = maxi(DictRead.get_int(people, "start", def.people_start), 0)
-	def.people_most = maxi(DictRead.get_int(people, "most", def.people_most), 100)
 	def.people_race = DictRead.get_string(people, "race", def.people_race)
 	def.people_outside = DictRead.get_string_array(people, "outside")
 	def.people_obey = clampi(DictRead.get_int(people, "obey", def.people_obey), 1, 100)
+	var food: Dictionary = DictRead.get_dict(data, "food")
+	def.food_people = maxi(DictRead.get_int(food, "people", def.food_people), 1)
+	def.food_soldiers = maxi(DictRead.get_int(food, "soldiers", def.food_soldiers), 1)
+	def.food_people_most = maxi(DictRead.get_int(food, "people_most", def.food_people_most), 100)
+	def.food_people_extra = maxi(DictRead.get_int(food, "people_extra", def.food_people_extra), 1)
+	def.food_army_most = maxi(DictRead.get_int(food, "army_most", def.food_army_most), 100)
+	def.food_army_extra = maxi(DictRead.get_int(food, "army_extra", def.food_army_extra), 0)
+	def.food_change = clampi(DictRead.get_int(food, "change", def.food_change), 1, 100)
+	def.food_fasting = DictRead.get_string_array(food, "fasting")
 	var races: Dictionary = DictRead.get_dict(people, "races")
 	if not races.is_empty():
 		def.people_growth.clear()

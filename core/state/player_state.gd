@@ -63,6 +63,9 @@ var feud_began: int = 0
 ## -> the owner it had when last seen.
 var explored: Array[PackedByteArray] = []
 var known_sites: Dictionary[int, int] = {}
+## How much of the stores armies, regions and buildings get each month and who comes first: (percent, rank) by key
+## ([method Provision.setting]).
+var shares: Dictionary[String, Vector2i] = {}
 ## The tiles in sight, worked out by [Sight] and not saved, and what they were worked out for.
 var in_sight: Array[PackedByteArray] = []
 var sight_key: Vector4i = Vector4i(-1, -1, -1, -1)
@@ -78,7 +81,7 @@ func to_dict() -> Dictionary:
 		"home_site": home_site, "missed_senate": missed_senate, "vote": vote, "senate_at": senate_at, "proposal": proposal,
 		"relief": relief, "relief_until": relief_until, "feud": feud, "feud_until": feud_until,
 		"feud_against": feud_against, "feud_began": feud_began,
-		"explored": explored.map(_packed_mask), "known_sites": _pairs(known_sites)}
+		"explored": explored.map(_packed_mask), "known_sites": _pairs(known_sites), "shares": _shares_told()}
 
 
 ## A mask of tiles as short text for saves, and back (empty when damaged).
@@ -88,6 +91,13 @@ static func _packed_mask(mask: PackedByteArray) -> String:
 
 static func _unpacked_mask(text: String) -> PackedByteArray:
 	return Marshalls.base64_to_raw(text).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP) if not text.is_empty() else PackedByteArray()
+
+
+func _shares_told() -> Dictionary:
+	var told: Dictionary = {}
+	for key: String in shares:
+		told[key] = [shares[key].x, shares[key].y]
+	return told
 
 
 static func _pairs(source: Dictionary[int, int]) -> Array:
@@ -143,6 +153,11 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	for mask: String in DictRead.get_string_array(data, "explored"):
 		player.explored.append(_unpacked_mask(mask))
 	player.known_sites = _read_pairs(data, "known_sites")
+	var told: Dictionary = DictRead.get_dict(data, "shares")
+	for key: Variant in told:
+		var both: Array = DictRead.get_array(told, str(key))
+		if both.size() == 2:
+			player.shares[str(key)] = Vector2i(roundi(DictRead.to_float(both[0])), roundi(DictRead.to_float(both[1])))
 	var ready: Dictionary = DictRead.get_dict(data, "ready_at")
 	for key: Variant in ready.keys():
 		player.ready_at[str(key)] = DictRead.get_int(ready, str(key))

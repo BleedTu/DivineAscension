@@ -134,6 +134,12 @@ const BUILDING_STARTED: String = "building_started"
 const BUILDING_DONE: String = "building_done"
 ## A player closed a site or opened it again ([WorkCommand]): {player, site, open}.
 const WORK_CHANGED: String = "work_changed"
+## The store of "player" did not reach for so many of their "armies" and "regions" ([Provision]).
+const FOOD_SHORT: String = "food_short"
+## There was too little of "good" for the upkeep of "sites" of "player"'s sites ([Provision]).
+const UPKEEP_SHORT: String = "upkeep_short"
+## "player" set how much "key" gets of their stores ([SetShareCommand]).
+const SHARE_SET: String = "share_set"
 
 var type: String = ""
 var data: Dictionary = {}

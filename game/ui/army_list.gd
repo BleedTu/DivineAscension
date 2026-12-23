@@ -168,5 +168,10 @@ class ArmyStatus:
 				diamond.append(diamond[0])
 				draw_polyline(diamond, USED_COLOR, 1.5, true)
 			x += 15.0
+		var fed: int = Provision.fed_of(Game.content, army)
+		if fed < 100:
+			draw_texture_rect(PlaceholderArt.smooth_texture("ui", "hunger"), Rect2(Vector2(x, 0), Vector2(size.y, size.y)), false)
+			draw_string(ThemeDB.fallback_font, Vector2(x + size.y + 3.0, size.y * 0.5 + 5), "%d%%" % fed, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.95, 0.72, 0.42))
+			x += 52.0
 		if army.attack_target != null:
 			MiniIcon.draw_icon(self, MiniIcon.Kind.SWORDS, Rect2(Vector2(x + 6, 0), Vector2(size.y, size.y)), Color(0.95, 0.95, 0.97))

@@ -92,8 +92,8 @@ func _region_box() -> VBoxContainer:
 		column.add_child(names)
 	column.add_child(Parchment.label(RegionInfo.name_of(_world, _region), Parchment.INK, 18))
 	var people: RegionInfo.People = RegionInfo.people(_world, _region)
-	var told: Label = Parchment.label(Lang.t("People: %d (%d free, %d working), %+d a month. The region holds %d at most.") % [
-		people.free + people.working, people.free, people.working, people.born, people.most])
+	var told: Label = Parchment.label(Lang.t("People: %d (%d free, %d working), %+d a month.") % [
+		people.free + people.working, people.free, people.working, people.born])
 	told.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(told)
 	var obeyed: Label = Parchment.label(_obeyed(people), Parchment.FADED_INK, 14)

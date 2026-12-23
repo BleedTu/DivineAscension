@@ -93,6 +93,7 @@ static func play_turn(core: GameCore, player_id: int, attack_players: bool = fal
 	events.append_array(_gather_leaderless(core, player_id))
 	if core.state.regions:
 		events.append_array(LandPlanner.open_sites(core, player_id, _threatened_home(core, player_id, _strongest_home(core, player_id))))
+		events.append_array(LandPlanner.feed_armies_first(core, player_id))
 		_wanted = LandPlanner.spots(core, player_id)
 		_plan_building(core, player_id)
 	events.append_array(_equip_items(core, player_id))
@@ -257,7 +258,7 @@ static func army_power(content: ContentDB, army: ArmyState) -> float:
 	for unit: UnitState in army.units:
 		var def: UnitDef = Items.fighting_def(content, army, unit)
 		if def != null:
-			total += def.power() * float(unit.hp) / float(def.hp)
+			total += def.power() * float(unit.hp) / float(def.hp) * Provision.damage_percent(unit.fed) / 100.0
 	return total
 
 
