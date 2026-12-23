@@ -60,6 +60,23 @@ func test_resources_are_gained_and_never_lost_below_zero() -> void:
 	assert_eq(army.units.size(), size + _event("sellswords").effects[0].count)
 
 
+func test_sellswords_join_only_who_can_lead_them() -> void:
+	core.state.players[0].resources["gold"] = 100
+	var builder: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), {"builder": 1})
+	var full: ArmyState = TestFixtures.add_army(core, 0, Vector2i(2, 0), {"dawn_herald": 1})
+	while Leadership.room(core.content, full) > 2:
+		full.units.append(UnitState.create(core.state.new_id(), core.content.get_unit("dawn_spearman")))
+	assert_true(WorldEvents.happen(core.content, core.state, _event("sellswords"), 0).is_empty(), "a builder and a full army")
+	assert_eq(core.state.players[0].resources["gold"], 100, "nothing is paid")
+	assert_eq(core.state.armies_of(0, true).size(), 2, "nobody is left on the tile")
+	var free: ArmyState = TestFixtures.add_army(core, 0, Vector2i(4, 0), {"dawn_herald": 1})
+	for _count: int in 5:
+		WorldEvents.happen(core.content, core.state, _event("sellswords"), 0)
+	assert_eq([builder.units.size(), free.units.size()], [1, 16])
+	assert_eq(free.units[15].def_id, "sellsword", "no bandits")
+	assert_eq(core.state.armies_of(0, true).size(), 3)
+
+
 func test_plague_hurts_but_never_kills_and_a_spring_heals() -> void:
 	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), {"dawn_herald": 1, "dawn_spearman": 4})
 	army.units[1].hp = 1

@@ -47,7 +47,7 @@ static func happen(content: ContentDB, state: GameState, event_def: EventDef, pl
 	var wild: WorldPos = null
 	match event_def.target:
 		EventDef.ARMY:
-			var armies: Array[ArmyState] = state.armies_of(player_id)
+			var armies: Array[ArmyState] = _target_armies(content, state, event_def, player_id)
 			if armies.is_empty():
 				return events
 			army = armies[state.rng.range_int(0, armies.size() - 1)]
@@ -82,13 +82,8 @@ static func happen(content: ContentDB, state: GameState, event_def: EventDef, pl
 					if def != null:
 						unit.hp = def.hp
 			EventDef.UNITS:
-				# Those the army's commanders cannot lead stay on the tile as leaderless troops.
-				var unit_def: UnitDef = content.get_unit(effect.unit)
 				for _i: int in effect.count:
-					var joins: ArmyState = army
-					if Leadership.limited(army) and Leadership.room(content, army) < Leadership.points_of(unit_def):
-						joins = TransferUnitsCommand.left_behind(state, army)
-					joins.units.append(UnitState.create(state.new_id(), unit_def))
+					army.units.append(UnitState.create(state.new_id(), content.get_unit(effect.unit)))
 			EventDef.ITEM:
 				var found: GameEvent = Items.find(content, state, army, effect.table, "event")
 				if found != null:
@@ -137,12 +132,26 @@ static func _pick(content: ContentDB, state: GameState, player_id: int) -> Event
 static func _has_target(content: ContentDB, state: GameState, event_def: EventDef, player_id: int) -> bool:
 	match event_def.target:
 		EventDef.ARMY:
-			return not state.armies_of(player_id).is_empty()
+			return not _target_armies(content, state, event_def, player_id).is_empty()
 		EventDef.SITE:
 			return not _target_sites(content, state, event_def, player_id).is_empty()
 		EventDef.WILD:
 			return not state.sites_of(player_id).is_empty()
 	return true
+
+
+## The player's armies an event can happen to: units join only one whose commander can lead all of them (never a builder's),
+## so that nobody is left standing on the tile.
+static func _target_armies(content: ContentDB, state: GameState, event_def: EventDef, player_id: int) -> Array[ArmyState]:
+	var points: int = 0
+	for effect: EventDef.Effect in event_def.effects:
+		if effect.kind == EventDef.UNITS:
+			points += Leadership.points_of(content.get_unit(effect.unit)) * effect.count
+	var found: Array[ArmyState] = []
+	for army: ArmyState in state.armies_of(player_id):
+		if points == 0 or Leadership.room(content, army) >= points:
+			found.append(army)
+	return found
 
 
 ## The player's sites an event can strike: of its site_types (any when empty), never a recruit site, and for
