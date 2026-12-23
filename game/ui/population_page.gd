@@ -363,6 +363,8 @@ static func cause_text(reason: Classes.Reason) -> String:
 			return Lang.t("Hunger")
 		Classes.PLENTY:
 			return Lang.t("Plenty to eat")
+		Classes.CROWDED:
+			return Lang.t("Too crowded")
 		Classes.UNPAID:
 			return Lang.t("Wages not paid")
 		Classes.ENEMIES:
@@ -476,14 +478,19 @@ func _add_slaves(facts: VBoxContainer, row: Row) -> void:
 	var state: GameState = Game.core.state
 	var player: PlayerState = state.current()
 	var in_regions: int = 0
+	var outside: int = 0
 	var people: int = 0
 	for at: Vector2i in regions:
 		in_regions += Classes.slaves_in(Game.content, state, at)
+		outside += Classes.slaves_outside(Game.content, state, at)
 		people += state.worlds[at.x].regions.list[at.y].residents() + Population.workers_in(Game.content, state, at.x, at.y)
 	var in_armies: int = Classes.count(Game.content, state, player.id, ClassesDef.SLAVES, Classes.ALL, [])
+	var row_slaves: int = maxi(in_regions + in_armies, 1)
 	var share: int = Classes.slave_share(in_regions, in_armies, people)
 	_fact(facts, "slave", Lang.t("%d%% of your people are slaves: %d in your regions, %d in your armies") % [share, in_regions, in_armies])
-	_fact(facts, "rebellion", Lang.t("Rebellion grows by %s%% a month") % String.num(Classes.stir(share) / 100.0, 2))
+	_fact(facts, "rebellion", Lang.t("Rebellion grows by %s%% a month") % String.num(Classes.stir(Game.content, share, floori(outside * 100.0 / row_slaves)) / 100.0, 2))
+	if outside > 0:
+		_fact(facts, "house", Lang.n("%d slave has no place to live: rebellion grows faster", "%d slaves have no place to live: rebellion grows faster", outside) % outside)
 	_fact(facts, "hammer", Lang.t("At work they make %d%% of what others make. Slaves you dismiss from an army can work where they stand.") % Game.content.classes.slave_work)
 
 
@@ -500,17 +507,32 @@ func _add_people(facts: VBoxContainer, row: Row) -> void:
 			var here: Vector2i = purse.regions[place] if purse.regions.has(place) else Vector2i.ZERO
 			kept = here.x if row.kind.id == ClassesDef.COMMONERS else here.y
 		facts.add_child(_with_gold(Lang.t("They keep %s gold a month together") % gold(kept)))
+	if not regions.is_empty():
+		_add_room(facts)
 	if row.kind.id == ClassesDef.COMMONERS:
 		if place != Classes.ALL:
 			var region: RegionMap.Region = state.worlds[place.x].regions.list[place.y]
 			_fact(facts, "ration" if region.fed >= 100 else "hunger", RegionInfo.fed_text(region.fed).get_slice("\n", 0))
 			_fact(facts, "hammer", Lang.t("They do %d%% of their work") % Classes.will_percent(Game.content, region))
-			_fact(facts, "growth", Lang.t("%d%% of the usual births") % floori(Classes.growth_percent(Game.content, region) * Provision.growth_percent(region.fed) / 100.0))
+			_fact(facts, "growth", Lang.t("%d%% of the usual births") % floori(Classes.growth_percent(Game.content, region) * Provision.growth_percent(region.fed) / 100.0
+				* Housing.births_percent(Game.content, Housing.of(Game.content, state, place)) / 100.0))
 		_fact(facts, "elite", Lang.t("From %d%% prosperity on they rise to elites, where a town or citadel stands") % rules.elite_from)
 		if place == Classes.ALL:
 			_add_least_happy(facts)
 	elif place != Classes.ALL and row.people > 0:
 		_fact(facts, "hammer", Lang.t("All work in the region makes %d%% more through them") % Classes.elite_bonus(Game.content, state, place.x, state.worlds[place.x].regions.list[place.y]))
+
+
+## How many places to live there are and how many are taken.
+func _add_room(facts: VBoxContainer) -> void:
+	var places: int = 0
+	var taken: int = 0
+	for at: Vector2i in regions:
+		if place == Classes.ALL or place == at:
+			var room: Housing.Room = Housing.of(Game.content, Game.core.state, at)
+			places += room.places
+			taken += room.needed()
+	_fact(facts, "house", Lang.t("%d of %d places to live are taken") % [ceili(taken / 100.0), floori(places / 100.0)])
 
 
 ## The region whose commoners are the least happy, to look at with a click.

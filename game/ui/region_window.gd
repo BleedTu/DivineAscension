@@ -90,7 +90,7 @@ func _people() -> VBoxContainer:
 	for site: SiteState in RegionControl.sites_in(Game.content, state, world, region):
 		for race: String in site.workers:
 			working[race] = (working[race] if working.has(race) else 0) + site.workers[race]
-	var born: Dictionary[String, int] = Population.births(Game.content, lives)
+	var born: Dictionary[String, int] = Population.births(Game.content, lives, Housing.births_percent(Game.content, Housing.of(Game.content, state, Vector2i(world, region))))
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
 	var table: GridContainer = TileWindow._table(PackedStringArray([Lang.t("free"), Lang.t("at work"), Lang.t("born a month")]))
@@ -107,6 +107,7 @@ func _people() -> VBoxContainer:
 	if people.commander == state.current().id:
 		var need: int = Provision.need_of(Game.content, lives, people.free + people.working + people.elites)
 		column.add_child(TileWindow.told("growth", Lang.t("The others need %s food a month from your store") % String.num(need / 100.0, 1)))
+	column.add_child(TileWindow.told("house", RegionInfo.room_text(people.places, people.taken).replace("\n", ". ")))
 	column.add_child(TileWindow.told("happy" if people.happiness >= Game.content.classes.calm else "unhappy", RegionInfo.happy_text(people.happiness).replace("\n", ". ")))
 	if people.elites > 0:
 		column.add_child(TileWindow.told("elite", Lang.n("%d of them is a specialist", "%d of them are specialists", people.elites) % people.elites))

@@ -3,7 +3,7 @@ extends ModalPanel
 ## The land and its people, in a window of its own (V, or Build in the commander's panel), in games with regions ([Population]):
 ## the regions the player has something in (click one to look at it); how many people live there, free and at work, how
 ## many are born each month and whom they obey; what the commander standing there can build ([BuildCommand]), each with
-## its price, ground and what it makes, greyed out with the reason below it; and the player's sites that need workers,
+## its price, ground and what it makes, greyed out with the reason below it; the settlements that can grow ([GrowCommand]); and the player's sites that need workers,
 ## to close or open ([WorkCommand]).
 
 const WIDTH: float = 600.0
@@ -59,6 +59,8 @@ func refresh() -> void:
 	inside.add_child(Parchment.box(_region_box()))
 	inside.add_child(ModalPanel.header(Lang.t("Build here")))
 	inside.add_child(Parchment.box(_buildings(state)))
+	inside.add_child(ModalPanel.header(Lang.t("Your settlements")))
+	inside.add_child(Parchment.box(_settlements(state)))
 	inside.add_child(ModalPanel.header(Lang.t("Your sites that need workers")))
 	inside.add_child(Parchment.box(_sites(state)))
 	add_scrolled(inside, WIDTH)
@@ -93,7 +95,7 @@ func _region_box() -> VBoxContainer:
 	column.add_child(Parchment.label(RegionInfo.name_of(_world, _region), Parchment.INK, 18))
 	var people: RegionInfo.People = RegionInfo.people(_world, _region)
 	var told: Label = Parchment.label(Lang.t("People: %d (%d free, %d working), %+d a month.") % [
-		people.free + people.working, people.free, people.working, people.born])
+		people.free + people.working + people.elites, people.free, people.working, people.born] + "\n" + RegionInfo.room_text(people.places, people.taken))
 	told.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(told)
 	var obeyed: Label = Parchment.label(_obeyed(people), Parchment.FADED_INK, 14)
@@ -158,7 +160,7 @@ func _building_row(state: GameState, army: ArmyState, building: SiteDef) -> Butt
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.add_child(Parchment.label(building.name, ink))
-	var line: Label = Parchment.label(Lang.t("%d workers, ready in %d months") % [building.workers, building.build.months] if check.ok else check.reason, Parchment.FADED_INK, 12)
+	var line: Label = Parchment.label(_told_of(building) if check.ok else check.reason, Parchment.FADED_INK, 12)
 	line.clip_text = true
 	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	words.add_child(line)
@@ -173,6 +175,27 @@ func _building_row(state: GameState, army: ArmyState, building: SiteDef) -> Butt
 	row.add_child(columns)
 	row.pressed.connect(func() -> void: Game.submit(command))
 	return row
+
+
+static func _told_of(building: SiteDef) -> String:
+	if building.housing > 0:
+		return Lang.t("houses %d people, ready in %d months") % [building.housing, building.build.months]
+	return Lang.t("%d workers, ready in %d months") % [building.workers, building.build.months]
+
+
+## The player's settlements in the region that can grow.
+func _settlements(state: GameState) -> VBoxContainer:
+	var list: VBoxContainer = VBoxContainer.new()
+	list.add_theme_constant_override("separation", 6)
+	for site: SiteState in RegionControl.sites_in(Game.content, state, _world, _region):
+		var def: SiteDef = Game.content.get_site(site.def_id)
+		if site.owner != state.current().id or def == null or def.grows == null:
+			continue
+		list.add_child(Parchment.label("%s (%d, %d)" % [def.name, site.pos.cell.x, site.pos.cell.y], Parchment.FADED_INK, 14))
+		list.add_child(TileWindow.grow_row(site, def))
+	if list.get_child_count() == 0:
+		list.add_child(Parchment.label(Lang.t("None here that can grow.")))
+	return list
 
 
 ## The player's sites in the region that need workers, each with a button to close or open it.

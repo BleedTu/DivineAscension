@@ -1,16 +1,16 @@
 {
-	"_comment": "The classes of a faction's people (core/rules/classes.gd), in games whose regions have people. The ruler is one unit, leaders are the commanders, soldiers the paid troops, elites and commoners the people of the regions, slaves the troops and people tagged so. share = percent of the gold that reaches a player which belongs to the class: of all of it for leaders, of what the region's sites make for elites and commoners (nobody of a class: nothing). tax = percent of that share the player takes, at first (soldiers: percent of their wages). fair = the tax the class accepts: happiness changes by anger for every 10 percent of tax above it (rises by at most thanks when it is lower). needs = what makes the class unhappy when it lacks: food, pay. change = points happiness moves a month at most. ample = hundredths of a gold piece each needs to own to count as rich (prosperity 100). factions = the same fields for a class where one faction's differs: { \"<faction>\": { \"<class>\": { ... } } }.",
+	"_comment": "The classes of a faction's people (core/rules/classes.gd), in games whose regions have people. The ruler is one unit, leaders are the commanders, soldiers the paid troops, elites and commoners the people of the regions, slaves the troops and people tagged so. share = percent of the gold that reaches a player which belongs to the class: of all of it for leaders, of what the region's sites make for elites and commoners (nobody of a class: nothing). tax = percent of that share the player takes, at first (soldiers: percent of their wages). fair = the tax the class accepts: happiness changes by anger for every 10 percent of tax above it (rises by at most thanks when it is lower). needs = what makes the class unhappy when it lacks: food, room (housing), pay. change = points happiness moves a month at most. ample = hundredths of a gold piece each needs to own to count as rich (prosperity 100). factions = the same fields for a class where one faction's differs: { \"<faction>\": { \"<class>\": { ... } } }.",
 	"classes": [
 		{ "id": "ruler", "name": "Ruler", "description": "There is only one: the hero who leads the faction. If the ruler dies, everyone is unhappy until a leader takes the throne." },
 		{ "id": "leaders", "name": "Leaders", "description": "Your commanders. They keep a large part of your gold and hate high taxes. How loyal each of them is decides how likely they are to rebel.",
 		  "share": 10, "tax": 50, "fair": 50, "anger": 8, "change": 5, "ample": 1500 },
 		{ "id": "elites", "name": "Elites", "description": "Specialists, who make more in any work. They rise from prosperous commoners in regions with a town or a citadel.",
-		  "share": 10, "tax": 50, "fair": 50, "anger": 6, "change": 4, "needs": ["food"], "ample": 100 },
+		  "share": 10, "tax": 50, "fair": 50, "anger": 6, "change": 4, "needs": ["food", "room"], "ample": 100 },
 		{ "id": "soldiers", "name": "Soldiers", "description": "Your troops. They want their wages and nothing else, and anger quickly when they are taxed or not paid.",
 		  "tax": 0, "fair": 0, "anger": 15, "change": 10, "needs": ["pay"], "ample": 200 },
-		{ "id": "commoners", "name": "Commoners", "description": "The free people and the workers of your regions. They keep little for how many they are, but bear taxes better than others.",
-		  "share": 10, "tax": 50, "fair": 50, "anger": 4, "change": 3, "needs": ["food"], "ample": 6 },
-		{ "id": "slaves", "name": "Slaves", "description": "They get nothing and nobody asks what they need. They work a little worse than commoners, and rebellion grows among them slowly by itself, faster the more of them there are." }
+		{ "id": "commoners", "name": "Commoners", "description": "The free people and the workers of your regions. They keep little for how many they are, but are used to high taxes.",
+		  "share": 10, "tax": 70, "fair": 70, "anger": 4, "change": 3, "needs": ["food", "room"], "ample": 4 },
+		{ "id": "slaves", "name": "Slaves", "description": "They get nothing and nobody asks what they need. They work a little worse than commoners, and rebellion grows among them slowly by itself, faster the more of them there are and the fewer have a place to live." }
 	],
 	"factions": {},
 	"happiness": {
@@ -31,6 +31,11 @@
 	"wealth": {
 		"_comment": "spend = percent of what they own that people use up each month. Commoners rise to elites where prosperity is at least rise_from and one of rise_sites stands: rise percent of the free ones a month (at least one), until most percent of a region's people are elites.",
 		"spend": 10, "rise_from": 60, "rise": 1, "most": 25, "rise_sites": ["town", "citadel", "villa"]
+	},
+	"housing": {
+		"_comment": "Where people live (core/rules/housing.gd). land = places every region has beside those of its settlements (housing in data/sites.json). elite, commoner, slave = hundredths of a place each of them takes; elites are housed first, slaves last. Those who need room lose crowd points of happiness for every 10 percent of people too many, crowd_most at most. Births fall by as many percent as there are people too many, down to births percent. Rebellion grows slaves_outside times as fast among slaves without a place.",
+		"land": 50, "elite": 300, "commoner": 100, "slave": 25,
+		"crowd": 5, "crowd_most": 40, "births": 50, "slaves_outside": 5
 	},
 	"work": {
 		"_comment": "Percent of what a site makes: elite = added when all people of the region were elites (half of that when half are), slave = what a slave makes where another worker makes 100.",

@@ -216,22 +216,23 @@ static func release(state: GameState, site: SiteState) -> void:
 
 
 ## How many people are born in [param region] this month, by race: a share of the free ones, parts of a person kept for
-## later; fewer or none when they are hungry ([method Provision.growth_percent]).
-static func births(content: ContentDB, region: RegionMap.Region) -> Dictionary[String, int]:
+## later; fewer or none when they are hungry ([method Provision.growth_percent]) or
+## unhappy. [param room_percent]: [method Housing.births_percent] there.
+static func births(content: ContentDB, region: RegionMap.Region, room_percent: int = 100) -> Dictionary[String, int]:
 	var born: Dictionary[String, int] = {}
 	for race: String in region.free:
-		born[race] = floori(_grown(content, region, race) / 100.0)
+		born[race] = floori(_grown(content, region, race, room_percent) / 100.0)
 	return born
 
 
 ## Hundredths of people of [param race] born in [param region] by the end of this month, with those left from before.
-static func _grown(content: ContentDB, region: RegionMap.Region, race: String) -> int:
+static func _grown(content: ContentDB, region: RegionMap.Region, race: String, room_percent: int) -> int:
 	var growth: int = content.regions.people_growth[race] if content.regions.people_growth.has(race) else 0
 	return (region.grown[race] if region.grown.has(race) else 0) \
-		+ floori(region.free[race] * growth * Provision.growth_percent(region.fed) / 100.0 * Classes.growth_percent(content, region) / 100.0)
+		+ floori(region.free[race] * growth * Provision.growth_percent(region.fed) / 100.0 * Classes.growth_percent(content, region) / 100.0 * room_percent / 100.0)
 
 
-## The people multiply, then every building site with its workers moves on a month.
+## The people multiply, then every growing settlement and every building site with its workers moves on a month.
 static func month_passed(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for world: int in state.worlds.size():
@@ -243,13 +244,20 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 			var region: RegionMap.Region = map.list[index]
 			if region.ocean:
 				continue
+			var room_percent: int = Housing.births_percent(content, Housing.of(content, state, Vector2i(world, index)))
 			for race: String in region.free.keys():
-				var parts: int = _grown(content, region, race)
+				var parts: int = _grown(content, region, race, room_percent)
 				region.grown[race] = parts % 100
 				region.free[race] += floori(parts / 100.0)
 			region.remember(region.residents() + working[index])
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
+		if site.growing > 0:
+			site.growing -= 1
+			var small: SiteDef = content.get_site(site.def_id)
+			if site.growing == 0 and small != null and small.grows != null:
+				site.def_id = small.grows.into
+				events.append(GameEvent.make(GameEvent.SITE_GREW, {"player": site.owner, "site": site.id, "from": small.id}))
 		if site.building <= 0 or is_closed(content, state, site):
 			continue
 		site.building -= 1

@@ -12,7 +12,8 @@ extends RefCounted
 ##   all work in their region;
 ## - happiness: moves each month toward what taxes, needs and blows make of it ([method reasons]). Unhappy people work and
 ##   multiply less, and their rebellion percent rises. Nobody rebels yet;
-## - slaves have no happiness: rebellion grows among them by itself, faster the more they are;
+## - slaves have no happiness: rebellion grows among them by itself, faster the more they are and the fewer have
+##   a place to live ([Housing]);
 ## - each leader has a loyalty ([method loyalty_of]), which makes them more or less likely to rebel than the others.
 
 # Why a class is as happy as it is ([Reason]); those from CONQUERED on are blows that fade.
@@ -21,6 +22,7 @@ const TAX: String = "tax"
 const HUNGER: String = "hunger"
 const PLENTY: String = "plenty"
 const UNPAID: String = "unpaid"
+const CROWDED: String = "crowded"
 const ENEMIES: String = "enemies"
 const NO_RULER: String = "no_ruler"
 const CONQUERED: String = "conquered"
@@ -259,6 +261,8 @@ static func reasons(content: ContentDB, state: GameState, player: PlayerState, c
 		var fed: int = state.worlds[place.x].regions.list[place.y].fed
 		_add(found, HUNGER, -roundi(maxi(100 - fed, 0) * rules.hunger / 100.0))
 		_add(found, PLENTY, roundi(maxi(fed - 100, 0) * rules.plenty / 10.0))
+	if kind.needs.has(ClassesDef.ROOM) and place != ALL:
+		_add(found, CROWDED, -Housing.crowding(content, Housing.of(content, state, place), class_id))
 	if kind.needs.has(ClassesDef.PAY) and ruled:
 		_add(found, UNPAID, -roundi((100 - player.paid) * rules.unpaid / 100.0))
 	if place != ALL and ruled and threats_now.has(place):
@@ -398,6 +402,7 @@ static func month_passed(content: ContentDB, state: GameState, fought: Array[Gam
 		_leaders_feel(content, state, player, purse.leaders, bereft.has(player.id), threats_now)
 		_soldiers_feel(content, state, player, beaten.has(player.id), bereft.has(player.id), threats_now)
 	var slaves: Dictionary[int, int] = {}
+	var outside: Dictionary[int, int] = {}
 	var people: Dictionary[int, int] = {}
 	for world: int in state.worlds.size():
 		var map: RegionMap = Population.on(state, world)
@@ -412,6 +417,7 @@ static func month_passed(content: ContentDB, state: GameState, fought: Array[Gam
 				region.obeys = master
 				var enslaved: int = slaves_in(content, state, place)
 				slaves[master] = (slaves[master] if slaves.has(master) else 0) + enslaved
+				outside[master] = (outside[master] if outside.has(master) else 0) + slaves_outside(content, state, place)
 				people[master] = (people[master] if people.has(master) else 0) + region.residents() + Population.workers_in(content, state, world, index)
 			var ruler: PlayerState = state.players[master] if master >= 0 else null
 			var earned: Vector2i = kept[place] if kept.has(place) else Vector2i.ZERO
@@ -433,7 +439,7 @@ static func month_passed(content: ContentDB, state: GameState, fought: Array[Gam
 			_rise(content, state, place, ruler)
 	for player: PlayerState in state.players:
 		if Provision.active(state, player):
-			_slaves_stir(content, state, player, slaves[player.id] if slaves.has(player.id) else 0, people[player.id] if people.has(player.id) else 0)
+			_slaves_stir(content, state, player, slaves[player.id] if slaves.has(player.id) else 0, outside[player.id] if outside.has(player.id) else 0, people[player.id] if people.has(player.id) else 0)
 	return events
 
 
@@ -507,12 +513,19 @@ static func _soldiers_feel(content: ContentDB, state: GameState, player: PlayerS
 		sum(reasons(content, state, player, ClassesDef.SOLDIERS, ALL, threats_now)))
 
 
-## Hundredths of a percent rebellion grows among slaves in a month who are [param share] percent of all people.
-static func stir(share: int) -> int:
-	return 10 + share * 2
+## Hundredths of a percent rebellion grows among slaves in a month who are [param share] percent of all people, when
+## [param homeless] percent of them have no place to live.
+static func stir(content: ContentDB, share: int, homeless: int) -> int:
+	return roundi((10 + share * 2) * (1.0 + (content.classes.slaves_outside - 1) * homeless / 100.0))
 
 
-static func _slaves_stir(content: ContentDB, state: GameState, player: PlayerState, in_regions: int, people: int) -> void:
+## How many slaves of region [param place] have no place to live ([Housing]).
+static func slaves_outside(content: ContentDB, state: GameState, place: Vector2i) -> int:
+	var enslaved: int = slaves_in(content, state, place)
+	return roundi(enslaved * Housing.of(content, state, place).slaves_outside() / 100.0) if enslaved > 0 else 0
+
+
+static func _slaves_stir(content: ContentDB, state: GameState, player: PlayerState, in_regions: int, outside: int, people: int) -> void:
 	var in_armies: int = count(content, state, player.id, ClassesDef.SLAVES, ALL, [])
 	if in_regions + in_armies == 0:
 		player.moods.erase(ClassesDef.SLAVES)
@@ -520,7 +533,7 @@ static func _slaves_stir(content: ContentDB, state: GameState, player: PlayerSta
 	var mood: ClassMood = mood_of(content, state, player, ClassesDef.SLAVES, ALL)
 	player.moods[ClassesDef.SLAVES] = mood
 	mood.wealth = 0
-	mood.rebellion = mini(mood.rebellion + stir(slave_share(in_regions, in_armies, people)), 10000)
+	mood.rebellion = mini(mood.rebellion + stir(content, slave_share(in_regions, in_armies, people), floori(outside * 100.0 / (in_regions + in_armies))), 10000)
 
 
 ## Percent of a player's people who are slaves: [param in_regions] of the [param people] there, and those in armies.

@@ -854,6 +854,10 @@ func _check_references() -> void:
 		if site.is_lair and not site.cleared_into.is_empty() and not sites.has(site.cleared_into):
 			errors.append("site '%s' clears into unknown site '%s'" % [site.id, site.cleared_into])
 	for site: SiteDef in sites.values():
+		if site.grows != null:
+			_check_resources(site.grows.cost, "site '%s'" % site.id)
+			if not sites.has(site.grows.into):
+				errors.append("site '%s' grows into unknown site '%s'" % [site.id, site.grows.into])
 		if site.build != null:
 			_check_resources(site.build.cost, "site '%s'" % site.id)
 			for terrain_id: String in site.build.terrain:

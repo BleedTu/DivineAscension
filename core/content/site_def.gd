@@ -9,6 +9,17 @@ class Build:
 	var terrain: PackedStringArray = PackedStringArray()
 	var cost: Dictionary[String, int] = {}
 	var months: int = 1
+	## How full the region must be, in percent of its places ([Housing]), before its people found this.
+	var full: int = 0
+
+## What a settlement can grow into ([GrowCommand]).
+class Grows:
+	## The id of the larger site.
+	var into: String = ""
+	var cost: Dictionary[String, int] = {}
+	var months: int = 1
+	## How many people must live in the region.
+	var people: int = 0
 
 var id: String = ""
 var name: String = ""
@@ -28,6 +39,9 @@ var recruit_slots: int = 1
 ## make anything, and how many groups of troops (no commanders) are recruited there each month though it is no home.
 var people: int = 0
 var workers: int = 0
+## How many commoners it houses ([Housing]), and what it can grow into; null for nothing.
+var housing: int = 0
+var grows: Grows = null
 ## Goods its holder pays for it each month there, by resource; unpaid it makes half ([Provision]).
 var upkeep: Dictionary[String, int] = {}
 var levy_slots: int = 0
@@ -89,6 +103,14 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 	def.recruit_slots = maxi(DictRead.get_int(data, "recruit_slots", 1), 1)
 	def.people = maxi(DictRead.get_int(data, "people"), 0)
 	def.workers = maxi(DictRead.get_int(data, "workers"), 0)
+	def.housing = maxi(DictRead.get_int(data, "housing"), 0)
+	if data.has("grows"):
+		var larger: Dictionary = DictRead.get_dict(data, "grows")
+		def.grows = Grows.new()
+		def.grows.into = DictRead.get_string(larger, "into")
+		def.grows.cost = _int_dict(DictRead.get_dict(larger, "cost"))
+		def.grows.months = maxi(DictRead.get_int(larger, "months", 1), 1)
+		def.grows.people = maxi(DictRead.get_int(larger, "people"), 0)
 	def.upkeep = _int_dict(DictRead.get_dict(data, "upkeep"))
 	if not def.upkeep.is_empty() and def.workers <= 0:
 		errors.append("site '%s': upkeep needs workers, who make less without it" % def.id)
@@ -99,6 +121,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 		def.build.terrain = DictRead.get_string_array(given, "terrain")
 		def.build.cost = _int_dict(DictRead.get_dict(given, "cost"))
 		def.build.months = maxi(DictRead.get_int(given, "months", 1), 1)
+		def.build.full = maxi(DictRead.get_int(given, "full"), 0)
 		if def.build.terrain.is_empty():
 			errors.append("site '%s': build needs terrain to stand on" % def.id)
 	def.guard = DictRead.get_string(data, "guard")

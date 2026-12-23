@@ -80,6 +80,8 @@ func test_a_new_game_settles_every_region_and_staffs_its_sites() -> void:
 
 func test_free_people_multiply_and_parts_of_a_person_are_kept() -> void:
 	var core: GameCore = _strip()
+	for region: int in 2:
+		TestFixtures.add_site(core, "town", core.state.worlds[0].regions.list[region].centre)
 	_region(core).free["human"] = 110
 	Population.month_passed(core.content, core.state)
 	assert_eq(_region(core).free["human"], 112, "2.2 born")

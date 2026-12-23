@@ -305,8 +305,8 @@ func _show_facts(pos: WorldPos, explored: bool, site: SiteState) -> void:
 				sign_of.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				cell.add_child(sign_of)
 				_opens(cell, EconomyWindow.UPKEEP)
-		if def.people > 0 and Population.region_at(state, pos) != null:
-			_cell(_facts, icon("people", CELL_ICON), "+%d" % def.people, Lang.t("People it brought to the region at the start"))
+		if def.housing > 0 and Population.region_at(state, pos) != null:
+			_cell(_facts, icon("house", CELL_ICON), "%d" % def.housing, Lang.t("%d people can live here") % def.housing)
 	_pad(_facts)
 
 

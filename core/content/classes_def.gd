@@ -15,6 +15,7 @@ const ORDER: PackedStringArray = [RULER, LEADERS, ELITES, SOLDIERS, COMMONERS, S
 const TAXED: PackedStringArray = [LEADERS, ELITES, SOLDIERS, COMMONERS]
 const FOOD: String = "food"
 const PAY: String = "pay"
+const ROOM: String = "room"
 
 ## One class, as it is for one faction.
 class Kind:
@@ -61,6 +62,15 @@ var elite_from: int = 60
 var elite_rise: int = 1
 var elite_most: int = 25
 var elite_sites: PackedStringArray = PackedStringArray()
+# "housing"
+var land_housing: int = 50
+var place_elite: int = 300
+var place_commoner: int = 100
+var place_slave: int = 25
+var crowd: int = 5
+var crowd_most: int = 40
+var crowd_births: int = 50
+var slaves_outside: int = 5
 # "work"
 var elite_work: int = 50
 var slave_work: int = 80
@@ -128,6 +138,15 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> ClassesDef
 	def.elite_rise = _percent(wealth, "rise", def.elite_rise)
 	def.elite_most = _percent(wealth, "most", def.elite_most)
 	def.elite_sites = DictRead.get_string_array(wealth, "rise_sites")
+	var housing: Dictionary = DictRead.get_dict(data, "housing")
+	def.land_housing = maxi(DictRead.get_int(housing, "land", def.land_housing), 0)
+	def.place_elite = maxi(DictRead.get_int(housing, "elite", def.place_elite), 0)
+	def.place_commoner = maxi(DictRead.get_int(housing, "commoner", def.place_commoner), 0)
+	def.place_slave = maxi(DictRead.get_int(housing, "slave", def.place_slave), 0)
+	def.crowd = _percent(housing, "crowd", def.crowd)
+	def.crowd_most = _percent(housing, "crowd_most", def.crowd_most)
+	def.crowd_births = _percent(housing, "births", def.crowd_births)
+	def.slaves_outside = maxi(DictRead.get_int(housing, "slaves_outside", def.slaves_outside), 1)
 	var work: Dictionary = DictRead.get_dict(data, "work")
 	def.elite_work = maxi(DictRead.get_int(work, "elite", def.elite_work), 0)
 	def.slave_work = maxi(DictRead.get_int(work, "slave", def.slave_work), 0)
