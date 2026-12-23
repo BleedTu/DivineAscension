@@ -1269,39 +1269,36 @@ func _draw_mark(at: Vector2, radius: float, color: Color, filled: bool) -> void:
 		_overlay.draw_polyline(points, color, 2.0, true)
 
 
-## The frame around the target and, above it, the boot of the status bar with the movement the way costs: of what the
-## army has left when it gets there this month, else with the months it takes.
+## A thin frame around the target and, above it, the boot of the status bar with the movement the way costs, on a
+## see-through label that leaves the map visible.
 func _draw_route_end(route: Route) -> void:
 	var color: Color = _route_color(route, route.length())
 	var tile: Rect2 = Rect2(Vector2(route.target.x, route.target.y) * TILE, Vector2(TILE, TILE)).grow(-1.0)
-	_overlay.draw_rect(tile.grow(1.5), Color(0, 0, 0, 0.6), false, 6.0)
-	_overlay.draw_rect(tile, color, false, 3.0)
+	_overlay.draw_rect(tile, Color(color, 0.55), false, 2.0)
 	if route.attacking and _known(route.target):
 		MiniIcon.draw_icon(_overlay, MiniIcon.Kind.SWORDS, _inner(Vector2i(route.target.x, route.target.y)).grow(-10), color)
 	var text: String = str(route.cost)
-	if route.length() > 1:
-		text = Lang.n("%d, %d month", "%d, %d months", route.length()) % [route.cost, route.length()]
-	else:
-		var left: int = 0
-		for army_id: int in _reaches:
-			if route_of(army_id) == route:
-				left = Game.core.state.get_army(army_id).ap
-		text = "%d / %d" % [route.cost, left]
 	# Zoomed out it keeps its size on the screen.
 	var scaled: float = _zoomed_out(4.0)
 	var font: Font = ThemeDB.fallback_font
-	var wide: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 40.0
-	_overlay.draw_set_transform(Vector2(tile.get_center().x, tile.position.y - 5.0), 0.0, Vector2(scaled, scaled))
+	var wide: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 34.0
+	_overlay.draw_set_transform(Vector2(tile.get_center().x, tile.position.y - 3.0), 0.0, Vector2(scaled, scaled))
 	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = Color(0.06, 0.055, 0.05, 0.92)
-	box.border_color = color
+	box.bg_color = Color(0.05, 0.05, 0.05, 0.28)
+	box.border_color = Color(color, 0.25)
 	box.set_border_width_all(1)
 	box.set_corner_radius_all(5)
-	_overlay.draw_style_box(box, Rect2(-wide * 0.5, -26.0, wide, 25.0))
+	_overlay.draw_style_box(box, Rect2(-wide * 0.5, -24.0, wide, 23.0))
+	# A dark edge keeps the symbol and the number readable on any ground.
 	var boot: CanvasTexture = PlaceholderArt.smooth_texture("ui", "boot")
 	if boot != null:
-		_overlay.draw_texture_rect(boot, Rect2(-wide * 0.5 + 7.0, -22.0, 17.0, 17.0), false, color)
-	_overlay.draw_string(font, Vector2(-wide * 0.5 + 30.0, -7.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, color)
+		var place: Rect2 = Rect2(-wide * 0.5 + 6.0, -20.5, 16.0, 16.0)
+		for shift: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
+			_overlay.draw_texture_rect(boot, Rect2(place.position + shift * 1.5, place.size), false, Color(0, 0, 0, 0.8))
+		_overlay.draw_texture_rect(boot, place, false, color)
+	var at: Vector2 = Vector2(-wide * 0.5 + 25.0, -6.0)
+	_overlay.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0, 0, 0, 0.8))
+	_overlay.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, color)
 	_overlay.draw_set_transform(Vector2.ZERO)
 
 
