@@ -1,7 +1,9 @@
 extends GutTest
-## The arrangements of the map screen ([HudLayout]): in each, nothing covers anything else, with a rebellion and items.
+## The map screen ([HudLayout]): nothing covers anything else, with a rebellion and items, on wide and narrow screens.
 
 var _layout: HudLayout
+## The buttons in the lower left corner.
+var _buttons: Control
 
 
 func before_each() -> void:
@@ -17,25 +19,17 @@ func before_each() -> void:
 	_layout.root = Control.new()
 	add_child_autofree(_layout.root)
 	_layout.root.size = Vector2(1388, 720)
-	_layout.worlds = WorldBar.new()
 	_layout.rebellion = RebellionBar.new()
 	_layout.inspector = TileBar.new()
 	_layout.items = _box(Vector2(360, 60))
-	_layout.fps = _box(Vector2.ZERO)
 	_layout.goals = Label.new()
 	_layout.help = _box(Vector2.ZERO)
 	_layout.help.visible = false
-	_layout.buttons = _box(Vector2(180, 28))
-	_layout.legend = _box(Vector2(210, 80))
 	_layout.message = Label.new()
-	for part: Control in [_layout.worlds, _layout.rebellion, _layout.inspector, _layout.items, _layout.fps, _layout.goals, _layout.help,
-			_layout.buttons, _layout.legend, _layout.message]:
+	_buttons = _box(Vector2(180, 28))
+	for part: Control in [_layout.rebellion, _layout.inspector, _layout.items, _layout.goals, _layout.help, _layout.message, _buttons]:
 		_layout.root.add_child(part)
-	_layout.fps.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_layout.legend.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
-	_stand(_layout.buttons, Control.PRESET_BOTTOM_LEFT, Rect2(8, -36, 180, 28))
-	_layout.worlds.custom_minimum_size = Vector2(218, 74)
-	_stand(_layout.worlds, Control.PRESET_CENTER_TOP, Rect2(-109, 44, 218, 74))
+	_stand(_buttons, Control.PRESET_BOTTOM_LEFT, Rect2(8, -36, 180, 28))
 	_layout.message.text = "A message"
 	_layout.inspector.show_tile(home, false)
 	_layout.rebellion.refresh()
@@ -60,39 +54,23 @@ func _stand(what: Control, preset: Control.LayoutPreset, at: Rect2) -> void:
 
 
 func test_nothing_covers_anything_else() -> void:
-	for id: String in HudLayout.IDS + HudLayout.IDS:
-		_layout.id = id
+	for wide: int in [1280, 1388, 1720]:
+		_layout.root.size.x = wide
 		for _frame: int in 3:
 			_layout.place()
 			await wait_process_frames(1)
-		var parts: Dictionary[String, Control] = {"worlds": _layout.worlds, "rebellion": _layout.rebellion, "inspector": _layout.inspector,
-			"items": _layout.items, "buttons": _layout.buttons, "legend": _layout.legend, "message": _layout.message}
+		var parts: Dictionary[String, Control] = {"rebellion": _layout.rebellion, "inspector": _layout.inspector, "items": _layout.items,
+			"message": _layout.message, "buttons": _buttons}
 		for one: String in parts:
-			assert_true(Rect2(Vector2.ZERO, _layout.root.size).encloses(parts[one].get_rect()), "%s: %s is on the screen %s" % [id, one, parts[one].get_rect()])
+			assert_true(Rect2(Vector2.ZERO, _layout.root.size).encloses(parts[one].get_rect()), "%d: %s is on the screen %s" % [wide, one, parts[one].get_rect()])
 			for other: String in parts:
 				if one < other:
-					assert_false(parts[one].get_rect().intersects(parts[other].get_rect()), "%s: %s and %s" % [id, one, other])
+					assert_false(parts[one].get_rect().intersects(parts[other].get_rect()), "%d: %s and %s" % [wide, one, other])
 
 
-func test_the_bottom_centre_is_free_on_the_sides() -> void:
-	for id: String in [HudLayout.RIGHT, HudLayout.LEFT]:
-		_layout.id = id
-		_layout.place()
-		await wait_process_frames(1)
-		_layout.place()
-		for part: Control in [_layout.inspector, _layout.rebellion]:
-			assert_false(part.get_rect().intersects(Rect2(594, 150, 200, 570)), id)
-
-
-func test_every_shape_leads_to_the_camp_and_the_demands() -> void:
-	for shape: String in [RebellionBar.UPRIGHT, RebellionBar.BADGE, RebellionBar.WIDE]:
-		_layout.rebellion.arrange(shape)
-		assert_eq(_layout.rebellion._bar.strength, 100, shape)
-		watch_signals(_layout.rebellion)
-		var button: Button = _layout.rebellion.find_children("*", "Button", true, false)[0]
-		button.pressed.emit()
-		assert_signal_emitted(_layout.rebellion, "window_requested", shape)
-		if shape == RebellionBar.UPRIGHT:
-			assert_eq(_layout.rebellion._percent.text, "100%")
-			assert_string_contains(_layout.rebellion.tooltip_text, "rebel against you")
-			assert_lt(_layout.rebellion.tooltip_text.length(), 90, "a short sentence")
+func test_the_bar_of_a_rebellion_tells_in_few_words() -> void:
+	var bar: RebellionBar = _layout.rebellion
+	assert_eq(bar._bar.strength, 100)
+	assert_eq(bar._percent.text, "100%")
+	assert_string_contains(bar.tooltip_text, "rebel against you")
+	assert_lt(bar.tooltip_text.length(), 90, "a short sentence")

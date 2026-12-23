@@ -7,16 +7,9 @@ extends PanelContainer
 signal goto_requested(pos: WorldPos)
 signal window_requested
 
-## Its shapes: a wide bar with the button beside it, a smaller one, and one standing upright, with little text.
-const WIDE: String = "wide"
-const BADGE: String = "badge"
-const UPRIGHT: String = "upright"
-
 const TITLE: Color = Color(1.0, 0.86, 0.76)
 
-var _shape: String = ""
-var _title: Label
-## The strength as a number, under the upright bar.
+## The strength as a number, under the bar.
 var _percent: Label
 var _bar: Strength
 
@@ -32,7 +25,7 @@ func _ready() -> void:
 	style.set_corner_radius_all(4)
 	style.set_content_margin_all(6)
 	add_theme_stylebox_override("panel", style)
-	arrange(WIDE)
+	_build()
 	gui_input.connect(func(event: InputEvent) -> void:
 		var click: InputEventMouseButton = event as InputEventMouseButton
 		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
@@ -42,57 +35,26 @@ func _ready() -> void:
 			accept_event())
 
 
-## Builds it anew in [param shape] ([constant WIDE], [constant BADGE], [constant UPRIGHT]), unless it has it already.
-func arrange(shape: String) -> void:
-	if shape == _shape:
-		return
-	_shape = shape
-	for old: Node in get_children():
-		remove_child(old)
-		old.queue_free()
-	_title = Parchment.label("", TITLE, 14 if shape == WIDE else 12)
-	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_percent = Parchment.label("", TITLE, 13)
-	_percent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+func _build() -> void:
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 3)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(column)
+	column.add_child(TileBar.icon("rebellion", 24.0))
 	_bar = Strength.new()
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bar.upright = shape == UPRIGHT
+	_bar.upright = true
+	_bar.custom_minimum_size = Vector2(20, 0)
+	_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_bar.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(_bar)
+	_percent = Parchment.label("", TITLE, 13)
+	_percent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_percent)
 	var wants: Button = ModalPanel.button(Lang.t("Demands"), func() -> void: window_requested.emit())
-	if shape != WIDE:
-		wants.add_theme_font_size_override("font_size", 12)
-	if shape == UPRIGHT:
-		_title.queue_free()
-		var column: VBoxContainer = VBoxContainer.new()
-		column.add_theme_constant_override("separation", 3)
-		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(column)
-		column.add_child(TileBar.icon("rebellion", 24.0))
-		_bar.custom_minimum_size = Vector2(20, 0)
-		_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		_bar.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		column.add_child(_bar)
-		_percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		column.add_child(_percent)
-		column.add_child(wants)
-	else:
-		_percent.queue_free()
-		var line: HBoxContainer = HBoxContainer.new()
-		line.add_theme_constant_override("separation", 8)
-		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(line)
-		line.add_child(TileBar.icon("rebellion", 26.0 if shape == WIDE else 20.0))
-		var column: VBoxContainer = VBoxContainer.new()
-		column.add_theme_constant_override("separation", 2)
-		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		line.add_child(column)
-		column.add_child(_title)
-		_bar.custom_minimum_size = Vector2(300, 16) if shape == WIDE else Vector2(150, 14)
-		column.add_child(_bar)
-		wants.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(wants)
-	if visible:
-		refresh()
+	wants.add_theme_font_size_override("font_size", 12)
+	column.add_child(wants)
 
 
 func refresh() -> void:
@@ -107,10 +69,7 @@ func refresh() -> void:
 	_bar.queue_redraw()
 	var faction: String = state.players[seat.rebellion.against].faction_id
 	tooltip_text = Lang.t("The %s of %s rebel against you. Click: go to their camp.") % [Game.content.classes.of(faction, seat.rebellion.class_id).name, region]
-	if _shape == UPRIGHT:
-		_percent.text = "%d%%" % _bar.strength
-		return
-	_title.text = title_of(seat) if _shape == WIDE else Lang.t("Rebellion in %s") % region
+	_percent.text = "%d%%" % _bar.strength
 
 
 ## "Rebellion in Swanbury: Commoners".

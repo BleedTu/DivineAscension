@@ -49,7 +49,7 @@ func test_the_bar_shows_the_rebels_and_leads_to_their_camp() -> void:
 	add_child_autofree(bar)
 	bar.refresh()
 	assert_true(bar.visible)
-	assert_string_contains(_texts(bar), "Commoners")
+	assert_string_contains(bar.tooltip_text, "Commoners")
 	assert_eq(bar._bar.strength, 100)
 	watch_signals(bar)
 	var click: InputEventMouseButton = InputEventMouseButton.new()
