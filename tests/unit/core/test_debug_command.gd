@@ -58,6 +58,28 @@ func test_army_cheats() -> void:
 	assert_null(core.state.get_army(army.id))
 
 
+func test_units_appear_on_a_tile_as_an_army_of_yours() -> void:
+	var spawn: DebugCommand = _cheat("spawn_units")
+	spawn.def_id = "immunis"
+	spawn.count = 5
+	assert_false(core.submit(spawn).ok, "no tile picked")
+	spawn.pos = WorldPos.at(0, Vector2i(3, 1))
+	assert_true(core.submit(spawn).ok)
+	var made: ArmyState = core.state.armies_at(spawn.pos)[0]
+	assert_eq([made.owner, made.units.size(), made.leaderless()], [0, 6, false], "five, and one to lead them")
+	assert_gt(made.ap, 0, "ready to move")
+	spawn.def_id = "void_regent"
+	spawn.count = 1
+	spawn.pos = WorldPos.at(0, Vector2i(3, 2))
+	assert_true(core.submit(spawn).ok)
+	assert_eq(core.state.armies_at(spawn.pos)[0].units.size(), 1, "a commander leads himself")
+	TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(4, 0), {"militia": 1})
+	spawn.pos = WorldPos.at(0, Vector2i(4, 0))
+	assert_false(core.submit(spawn).ok, "not among enemies")
+	var again: DebugCommand = CommandCodec.from_dict(spawn.to_dict())
+	assert_eq(again.to_dict(), spawn.to_dict())
+
+
 func test_map_cheats() -> void:
 	var village: SiteState = TestFixtures.add_site(core, "village", Vector2i(2, 1))
 	var spawn: DebugCommand = _cheat("spawn_group")

@@ -31,7 +31,7 @@ func before_each() -> void:
 
 
 func test_every_tab_opens() -> void:
-	for title: String in ["Cheats", "Map", "Time", "Battle", "Display"]:
+	for title: String in ["Cheats", "Units", "Map", "Time", "Battle", "Display"]:
 		panel.open_tab(title)
 		assert_eq(panel._tabs.get_tab_title(panel._tabs.current_tab), title)
 	assert_true(panel.visible)
@@ -49,6 +49,26 @@ func test_a_picked_tile_teleports_the_selected_army() -> void:
 	view.picking.call(WorldPos.at(0, Vector2i(2, 3)))
 	assert_eq(army.pos.cell, Vector2i(2, 3))
 	assert_gt(Game.core.state.cheats, 0)
+
+
+func test_a_unit_from_the_list_goes_onto_the_map() -> void:
+	Game.content.debug_tools = true
+	panel.open_tab("Units")
+	assert_eq(panel._unit_rows.size(), Game.content.units.size(), "every unit")
+	panel._spawn_on_map()
+	assert_false(view.picking.is_valid(), "none chosen yet")
+	panel._unit_search.text = "starm"
+	panel._filter_units()
+	var shown: Array[DebugPanel.UnitRow] = panel._unit_rows.filter(func(row: DebugPanel.UnitRow) -> bool: return row.visible)
+	assert_eq(shown.size(), 1)
+	shown[0].pressed.emit()
+	panel._spawn_count.value = 3
+	panel._spawn_on_map()
+	var before: int = Game.core.state.armies_of(0).size()
+	var home: WorldPos = Game.core.state.get_army(view.selected_army).pos
+	view.picking.call(home)
+	assert_eq(Game.core.state.armies_of(0).size(), before + 1)
+	assert_eq(Game.core.state.armies_at(home)[-1].units.filter(func(unit: UnitState) -> bool: return unit.def_id == "starmaw").size(), 3)
 
 
 func test_a_test_battle_goes_to_the_arena() -> void:
