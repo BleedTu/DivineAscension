@@ -381,16 +381,13 @@ static func _open(state: GameState, pos: WorldPos, taken: Dictionary[Vector3i, b
 	return not taken.has(Pathfinder.node(pos)) and state.site_at(pos) == null and state.armies_at(pos).is_empty()
 
 
-## Action points a step for [param army] by terrain id; -1 for what it cannot enter, or not within a month.
+## Action points a step for [param army] by terrain id, all of them; -1 for what it cannot enter.
 static func _costs(content: ContentDB, army: ArmyState) -> Dictionary[String, int]:
-	var costs: Dictionary[String, int] = Traits.move_costs(content, army)
-	var most: int = army.max_ap(content)
+	var costs: Dictionary[String, int] = Traits.walk_costs(content, army)
 	for terrain_id: String in content.terrain_order:
 		if not costs.has(terrain_id):
 			var terrain: TerrainDef = content.terrain[terrain_id]
 			costs[terrain_id] = terrain.move_cost if terrain.passable else -1
-		if costs[terrain_id] > most:
-			costs[terrain_id] = -1
 	return costs
 
 

@@ -74,6 +74,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	clock = _lap("regions", clock)
 	events.append_array(VictoryRules.advance_goals(content, state))
 	events.append_array(Traits.month_passed(content, state))
+	Traits.grant_at_sites(content, state)
 	events.append_array(Relations.month_passed(content, state))
 	clock = _lap("goals and traits", clock)
 	state.turn += 1

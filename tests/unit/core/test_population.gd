@@ -66,7 +66,7 @@ func test_a_new_game_settles_every_region_and_staffs_its_sites() -> void:
 	for site: SiteState in core.state.sites_on(0):
 		var def: SiteDef = core.content.get_site(site.def_id)
 		people[map.region_at(site.pos.cell)] += def.people
-		if def.workers > 0:
+		if def.workers > 0 and def.build != null:
 			assert_true(def.build.terrain.has(core.state.worlds[0].terrain_at(site.pos.cell)), "%s on its own ground" % def.id)
 	for region: int in map.list.size():
 		if map.list[region].ocean:

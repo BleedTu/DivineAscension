@@ -32,6 +32,8 @@ class SiteRule:
 	## Terrains it keeps [member clear] tiles away from, where the map has room.
 	var clear_of: PackedStringArray = PackedStringArray()
 	var clear: int = 3
+	## It stands beside one of these terrains (salt works by the sea); empty for anywhere.
+	var beside: PackedStringArray = PackedStringArray()
 	## How [member count] grows on a bigger map ([method WorldDef.scaled]): [constant AREA], [constant SIDE] or
 	## [constant FIXED].
 	var scale: String = AREA
@@ -199,6 +201,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 		rule.within = maxi(DictRead.get_int(entry, "within"), 0)
 		rule.clear_of = DictRead.get_string_array(entry, "clear_of")
 		rule.clear = clampi(DictRead.get_int(entry, "clear", 3), 1, 12)
+		rule.beside = DictRead.get_string_array(entry, "beside")
 		rule.scale = DictRead.get_string(entry, "scale", AREA)
 		rule.regions_percent = clampi(DictRead.get_int(entry, "regions_percent", 100), 0, 100)
 		if not [AREA, SIDE, FIXED].has(rule.scale):
@@ -260,6 +263,8 @@ func referenced_terrain() -> PackedStringArray:
 	for band: Band in elevation_bands + lowland_bands:
 		if band.terrain != LOWLAND:
 			ids.append(band.terrain)
+	for rule: SiteRule in site_rules:
+		ids.append_array(rule.beside)
 	if not start_terrain.is_empty():
 		ids.append(start_terrain)
 	for rule: SiteRule in site_rules:

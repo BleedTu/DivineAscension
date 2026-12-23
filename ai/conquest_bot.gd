@@ -60,6 +60,8 @@ const OPEN_WAY_SCORE: float = 3000.0
 const HEAL_SCORE: float = 1000.0
 ## Destroying a camp for good, before anything else: left behind, its independents would only come back.
 const RAZE_SCORE: float = 1000.0
+## What a site with a trait (an inn, hot springs) is worth besides its income.
+const TRAIT_VALUE: float = 8.0
 
 
 ## Plays [param player_id]'s turn (items, rituals, recruiting and moving) and ends it. Returns everything that
@@ -550,7 +552,7 @@ static func _move_army(core: GameCore, player_id: int, army: ArmyState, attack_p
 	var state: GameState = core.state
 	var here: Vector3i = Pathfinder.node(army.pos)
 	var graph: Pathfinder.Graph = MovementRules.graph_of(core.content, state)
-	graph.costs = Traits.move_costs(core.content, army)
+	graph.costs = Traits.walk_costs(core.content, army)
 	var horizon: int = maxi(army.max_ap(core.content), 1) * SEARCH_MONTHS
 	var far: Pathfinder.Reach = Pathfinder.reachable(graph, here, horizon,
 		MovementRules.blocked_for(core.content, state, player_id, MovementRules.around(graph, here, horizon)))
@@ -989,7 +991,9 @@ static func _site_value(content: ContentDB, state: GameState, site: SiteState, p
 			if site.owner >= 0 and site.owner != player_id and state.players[site.owner].goal_months.get(victory.id, 0) > 0:
 				value += BREAK_GOAL_VALUE
 	for resource_id: String in def.bounty:
-		value += def.bounty[resource_id]
+		value += def.bounty[resource_id] if not site.cleared else 0
+	if not def.traits.is_empty() and not def.is_camp():
+		value += TRAIT_VALUE
 	return value
 
 

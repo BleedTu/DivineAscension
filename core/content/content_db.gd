@@ -446,6 +446,16 @@ func get_trait(id: String) -> TraitDef:
 	return traits[id]
 
 
+## The traits of the sites of kind [param site_id].
+func traits_of_site(site_id: String) -> Array[SiteTraitDef]:
+	var found: Array[SiteTraitDef] = []
+	if sites.has(site_id):
+		for trait_id: String in sites[site_id].traits:
+			if site_traits.has(trait_id):
+				found.append(site_traits[trait_id])
+	return found
+
+
 ## The traits named in [param ids] that exist.
 func traits_of(ids: PackedStringArray) -> Array[TraitDef]:
 	var found: Array[TraitDef] = []
@@ -746,6 +756,11 @@ func _read_rules(dir: String) -> void:
 
 ## The names in data/bands.json and data/site_traits.json, and the camps of the sites that have such traits.
 func _check_bands() -> void:
+	for site_trait: SiteTraitDef in site_traits.values():
+		if not site_trait.grants.is_empty() and not traits.has(site_trait.grants):
+			errors.append("site trait '%s' grants unknown trait '%s'" % [site_trait.id, site_trait.grants])
+		if not site_trait.offer.is_empty() and not mercenaries.has(site_trait.offer):
+			errors.append("site trait '%s' names unknown mercenary offer '%s'" % [site_trait.id, site_trait.offer])
 	for site: SiteDef in sites.values():
 		for trait_id: String in site.traits:
 			if not site_traits.has(trait_id):
@@ -940,7 +955,7 @@ func _check_references() -> void:
 			if not battle_objects.has(scatter.object):
 				errors.append("terrain '%s' names unknown battle object '%s'" % [terrain_def.id, scatter.object])
 	for offer: MercenaryDef in mercenaries.values():
-		if not factions.has(offer.faction):
+		if not offer.faction.is_empty() and not factions.has(offer.faction):
 			errors.append("mercenary offer '%s' names unknown faction '%s'" % [offer.id, offer.faction])
 		if not units.has(offer.unit):
 			errors.append("mercenary offer '%s' names unknown unit '%s'" % [offer.id, offer.unit])

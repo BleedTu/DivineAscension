@@ -4,7 +4,7 @@ extends RefCounted
 ## it turns up at the start of a month.
 
 var id: String = ""
-## The faction whose players may get it.
+## The faction whose players may get it; "" when only a site brings it ([member SiteTraitDef.offer]).
 var faction: String = ""
 var unit: String = ""
 var count: int = 1

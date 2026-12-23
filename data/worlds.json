@@ -70,10 +70,17 @@
 					{"site": "imperial_castle", "count": 2, "scale": "side", "terrain": ["plains", "hills"]},
 					{"site": "imperial_camp", "count": 3, "scale": "side", "terrain": ["plains", "forest", "hills", "desert"]},
 					{"site": "hamlet", "count": 2, "regions_percent": 25, "terrain": ["plains", "forest", "hills", "desert", "weald_clearing", "tundra"]},
-					{"site": "bandit_camp", "count": 1, "terrain": ["plains", "forest", "hills", "desert", "weald_clearing", "snow_pine"]},
-					{"site": "ant_nest", "count": 1, "terrain": ["desert", "badlands", "plains"]},
 					{"site": "lair", "count": 3, "terrain": ["forest", "swamp", "hills", "stone", "mountains", "desert", "weald", "snow_pine", "badlands"]},
-					{"site": "shrine", "count": 3, "terrain": ["plains", "hills", "forest", "desert", "weald_clearing", "tundra", "ash_flat"]}
+					{"site": "shrine", "count": 3, "terrain": ["plains", "hills", "forest", "desert", "weald_clearing", "tundra", "ash_flat"]},
+					{"site": "salt_works", "count": 1, "terrain": ["plains", "desert", "tundra", "forest", "hills", "weald_clearing", "snow_pine"], "beside": ["sea", "deep_sea", "fjord"]},
+					{"site": "roadside_inn", "count": 1, "terrain": ["plains", "forest", "hills", "desert", "weald_clearing"]},
+					{"site": "watchtower", "count": 1, "terrain": ["hills", "plains", "badlands", "tundra"]},
+					{"site": "horse_pasture", "count": 2, "scale": "side", "terrain": ["plains", "weald_clearing"]},
+					{"site": "hot_springs", "count": 1, "scale": "side", "terrain": ["hills", "stone", "mountains", "tundra", "glacier"]},
+					{"site": "hermits_tower", "count": 1, "scale": "side", "terrain": ["mountains", "stone", "hills", "swamp", "weald", "snow_pine"]},
+					{"site": "old_battlefield", "count": 1, "scale": "side", "terrain": ["plains", "hills", "badlands", "tundra", "desert"]},
+					{"site": "bandit_camp", "count": 1, "terrain": ["plains", "forest", "hills", "desert", "weald_clearing", "snow_pine"]},
+					{"site": "ant_nest", "count": 1, "terrain": ["desert", "badlands", "plains"]}
 				]
 			}
 		},

@@ -259,6 +259,7 @@ static func _place_sites(map: WorldMap, result: Result, def: WorldDef, regions: 
 			for cell: Vector2i in by_terrain[terrain_id]:
 				if (rule.regions.is_empty() or rule.regions.has(regions[cell] if regions.has(cell) else "")) \
 						and (reach == 0 or _block_on_land(cell, on_land)) \
+						and (rule.beside.is_empty() or not _terrain_clear(map, cell, rule.beside, 1)) \
 						and (anchors.is_empty() or not _far_from(cell, anchors, rule.within)):
 					pool.append(cell)
 		pool.sort()
@@ -349,20 +350,21 @@ static func _block_on_land(center: Vector2i, on_land: Dictionary[Vector2i, bool]
 
 ## Picks a land tile for a gate end on [param result]'s world: away from other sites by the world's
 ## [member WorldDef.site_spacing], from other gate ends by [param gate_spacing] and from starts by
-## [param start_distance]. Gate spacing is relaxed when the map is too crowded. Returns [constant NONE] when no
+## [param start_distance]. Gate spacing is relaxed when the map is too crowded, then the room to other sites. Returns [constant NONE] when no
 ## tile fits.
 static func place_gate(result: Result, def: WorldDef, gate_spacing: int, start_distance: int, rng: GameRng) -> Vector2i:
-	var spacing: int = gate_spacing
-	while spacing >= 0:
-		var pool: Array[Vector2i] = result.land.duplicate()
-		var cell: Vector2i = _draw(pool, func(at: Vector2i) -> bool:
-			return _clear(result.taken, at, def.site_spacing) and _far_from(at, result.gates, spacing) \
-				and _far_from(at, result.starts, start_distance), rng)
-		if cell != NONE:
-			result.gates.append(cell)
-			result.taken[cell] = true
-			return cell
-		spacing -= 2
+	for room: int in range(def.site_spacing, -1, -1):
+		var spacing: int = gate_spacing
+		while spacing >= 0:
+			var pool: Array[Vector2i] = result.land.duplicate()
+			var cell: Vector2i = _draw(pool, func(at: Vector2i) -> bool:
+				return _clear(result.taken, at, room) and _far_from(at, result.gates, spacing) \
+					and _far_from(at, result.starts, start_distance), rng)
+			if cell != NONE:
+				result.gates.append(cell)
+				result.taken[cell] = true
+				return cell
+			spacing -= 2
 	return NONE
 
 
@@ -392,20 +394,22 @@ static func _stacked_cell(lower: Result, lower_def: WorldDef, upper: Result, upp
 	if upper_def.clouds == null:
 		for cell: Vector2i in upper.land:
 			upper_land[cell] = true
-	var spacing: int = link.spacing
-	while spacing >= 0:
-		var pool: Array[Vector2i] = []
-		for cell: Vector2i in lower.land:
-			if (terrain.is_empty() or terrain.has(lower.map.terrain_at(cell))) \
-					and (upper_def.clouds != null or upper_land.has(cell)) \
-					and _far_from(cell, lower.starts, link.min_start_distance):
-				pool.append(cell)
-		var cell: Vector2i = _draw(pool, func(at: Vector2i) -> bool:
-			return _clear(lower.taken, at, lower_def.site_spacing) and _far_from(at, lower.gates, spacing) \
-				and _clear(upper.taken, at, upper_def.site_spacing + 1) and _far_from(at, upper.gates, spacing), rng)
-		if cell != NONE:
-			return cell
-		spacing -= 2
+	# On a crowded map closer to other sites too.
+	for room: int in range(maxi(lower_def.site_spacing, upper_def.site_spacing), -1, -1):
+		var spacing: int = link.spacing
+		while spacing >= 0:
+			var pool: Array[Vector2i] = []
+			for cell: Vector2i in lower.land:
+				if (terrain.is_empty() or terrain.has(lower.map.terrain_at(cell))) \
+						and (upper_def.clouds != null or upper_land.has(cell)) \
+						and _far_from(cell, lower.starts, link.min_start_distance):
+					pool.append(cell)
+			var cell: Vector2i = _draw(pool, func(at: Vector2i) -> bool:
+				return _clear(lower.taken, at, mini(room, lower_def.site_spacing)) and _far_from(at, lower.gates, spacing) \
+					and _clear(upper.taken, at, mini(room, upper_def.site_spacing) + 1) and _far_from(at, upper.gates, spacing), rng)
+			if cell != NONE:
+				return cell
+			spacing -= 2
 	return NONE
 
 

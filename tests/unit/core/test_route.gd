@@ -71,3 +71,13 @@ func test_recruits_join_the_chosen_commander() -> void:
 	second.pos = WorldPos.at(0, Vector2i(2, 0))
 	assert_true(core.submit(RecruitCommand.create(0, citadel.id, "dawn_archer", second.id)).ok)
 	assert_gt(first.units.size(), 1, "the chosen one is elsewhere: another commander here takes them")
+
+
+func test_a_slow_army_goes_around_ground_it_can_never_enter() -> void:
+	var core: GameCore = TestFixtures.arena(PackedStringArray(["ppmpp", "ppmpp", "ppmpp", "ppppp"]))
+	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 0), {"dawn_herald": 1, "brute": 1})
+	assert_lt(army.max_ap(core.content), core.content.get_terrain("mountains").move_cost)
+	var route: Route = Route.find(core.content, core.state, army, WorldPos.at(0, Vector2i(3, 0)))
+	for step: Vector3i in route.steps:
+		assert_ne(core.state.worlds[0].terrain_at(Vector2i(step.x, step.y)), "mountains")
+	assert_null(Route.find(core.content, core.state, army, WorldPos.at(0, Vector2i(2, 1))), "nor can it be sent there")

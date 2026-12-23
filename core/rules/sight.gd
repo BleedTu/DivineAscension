@@ -121,7 +121,10 @@ static func _spots(content: ContentDB, state: GameState, player: PlayerState) ->
 		if gate != null and gate.link != null:
 			spots.append(Vector4i(gate.link.cell.x, gate.link.cell.y, gate.link.world, THROUGH_GATE))
 	for site: SiteState in state.sites_of(player.id):
-		spots.append(Vector4i(site.pos.cell.x, site.pos.cell.y, site.pos.world, content.sight_site))
+		var far: int = content.sight_site
+		for site_trait: SiteTraitDef in content.traits_of_site(site.def_id):
+			far = maxi(far, site_trait.sight)
+		spots.append(Vector4i(site.pos.cell.x, site.pos.cell.y, site.pos.world, far))
 	return spots
 
 

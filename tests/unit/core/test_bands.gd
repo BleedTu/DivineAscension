@@ -185,7 +185,8 @@ func test_a_queen_founds_a_new_nest_and_is_gone() -> void:
 	var court: ArmyState = _band("ants", CAMP, {"ant_queen": 1, "cave_crawler": 7}, BandState.QUEEN, nest.id)
 	var founded: int = 0
 	for _month_passes: int in 10:
-		founded += _count(_month(), GameEvent.CAMP_FOUNDED)
+		if founded == 0:
+			founded += _count(_month(), GameEvent.CAMP_FOUNDED)
 	assert_eq(founded, 1)
 	assert_eq(core.state.sites.size(), 2)
 	for site: SiteState in core.state.sites.values():

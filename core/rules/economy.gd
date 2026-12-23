@@ -78,6 +78,10 @@ static func heal_units(content: ContentDB, state: GameState) -> void:
 	for army_id: int in state.army_ids_sorted():
 		var army: ArmyState = state.armies[army_id]
 		var percent: int = WorldRules.heal_percent(content, state, army.pos.world)
+		var site: SiteState = state.site_at(army.pos)
+		if site != null and site.owner == army.owner and army.owner >= 0:
+			for site_trait: SiteTraitDef in content.traits_of_site(site.def_id):
+				percent = maxi(percent, site_trait.heal)
 		if percent <= 0:
 			continue
 		var harsh: TerrainDef = Perils.exposed_to(content, state, army)
