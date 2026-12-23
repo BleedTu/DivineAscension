@@ -874,6 +874,11 @@ func _on_events(events: Array[GameEvent]) -> void:
 				if player_id == human:
 					_say(Lang.t("Too little %s for the upkeep: %d of your buildings make less.") % [
 						Economy.resource_name(DictRead.get_string(event.data, "good")), DictRead.get_int(event.data, "sites")])
+			GameEvent.SITE_GROWS, GameEvent.SITE_GREW:
+				if player_id == human:
+					var grown: String = growing_text(event)
+					_say(grown)
+					_chronicle.add(grown)
 			GameEvent.WAGES_SHORT:
 				if player_id == human:
 					_say(Lang.t("Too little gold: your soldiers get only %d%% of their wages.") % DictRead.get_int(event.data, "percent"))
@@ -998,6 +1003,18 @@ func building_text(event: GameEvent) -> String:
 		return Lang.t("%s (%d, %d) is finished.") % [called, cell.x, cell.y]
 	var months: int = DictRead.get_int(event.data, "months")
 	return Lang.n("%s (%d, %d): finished in %d month.", "%s (%d, %d): finished in %d months.", months) % [called, cell.x, cell.y, months]
+
+
+## The message for a settlement that begins to grow or has grown ([GrowCommand]).
+func growing_text(event: GameEvent) -> String:
+	var site: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
+	var cell: Vector2i = site.pos.cell if site != null else Vector2i.ZERO
+	if event.type == GameEvent.SITE_GREW:
+		return Lang.t("%s (%d, %d) has grown: it is a %s now.") % [Game.content.get_site(DictRead.get_string(event.data, "from")).name, cell.x, cell.y,
+			Game.content.get_site(site.def_id).name if site != null else ""]
+	var months: int = DictRead.get_int(event.data, "months")
+	return Lang.n("%s (%d, %d) will be a %s in %d month.", "%s (%d, %d) will be a %s in %d months.", months) % [
+		Game.content.get_site(site.def_id).name if site != null else "", cell.x, cell.y, Game.content.get_site(DictRead.get_string(event.data, "to")).name, months]
 
 
 ## The message for a site that rumbles, erupted or ran dry ([Perils]).

@@ -286,8 +286,9 @@ func test_slaves_work_worse_and_stir_by_themselves() -> void:
 	assert_eq(Classes.work_percent(core.content, core.state, farm, _region(core)), 80)
 	assert_eq(Population.births(core.content, _region(core))["slave"], 0)
 	_month(core)
-	assert_eq(core.state.players[0].moods["slaves"].rebellion, Classes.stir(100))
-	assert_gt(Classes.stir(100), Classes.stir(10))
+	assert_eq(core.state.players[0].moods["slaves"].rebellion, Classes.stir(core.content, 100, 0))
+	assert_gt(Classes.stir(core.content, 100, 0), Classes.stir(core.content, 10, 0))
+	assert_eq(Classes.stir(core.content, 10, 100), Classes.stir(core.content, 10, 0) * 5, "without a place to live")
 	assert_eq(Classes.commoners_in(core.content, core.state, Vector2i.ZERO), 0)
 
 

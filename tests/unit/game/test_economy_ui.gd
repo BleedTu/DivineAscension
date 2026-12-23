@@ -270,3 +270,34 @@ func test_every_class_can_be_looked_at_and_an_empty_throne_is_filled() -> void:
 	assert_eq(crowns.size(), 2)
 	crowns[1].pressed.emit()
 	assert_eq(state.players[0].ruler, leader.id)
+
+
+func test_a_hamlet_grows_from_its_window() -> void:
+	var state: GameState = Game.core.state
+	var region: int = _region()
+	var free: Vector2i = Vector2i(-1, -1)
+	var map: RegionMap = state.worlds[0].regions
+	for tile: int in map.tiles_of(region):
+		var cell: Vector2i = Vector2i(tile % map.width, floori(float(tile) / map.width))
+		if free.x < 0 and state.site_at(WorldPos.at(0, cell)) == null:
+			free = cell
+	var hamlet: SiteState = SiteState.create(state.new_id(), Game.content.get_site("hamlet"), WorldPos.at(0, free))
+	hamlet.owner = 0
+	state.sites[hamlet.id] = hamlet
+	for resource_id: String in ["gold", "wood", "stone"]:
+		state.players[0].resources[resource_id] = 500
+	var window: TileWindow = TileWindow.new()
+	add_child_autofree(window)
+	window.open(hamlet.pos)
+	var grow: Array[Button] = _buttons(window, "Grow")
+	assert_eq(grow.size(), 1)
+	assert_false(grow[0].disabled, grow[0].tooltip_text)
+	grow[0].pressed.emit()
+	assert_eq(hamlet.growing, 5)
+	window.refresh()
+	assert_true(_buttons(window, "Grow")[0].disabled)
+	assert_string_contains(RegionInfo.site_status(hamlet), "Village")
+	var land: LandWindow = LandWindow.new()
+	add_child_autofree(land)
+	land.open(-1, hamlet.id)
+	assert_gt(_buttons(land, "Grow").size(), 0, "the land window lists it too")

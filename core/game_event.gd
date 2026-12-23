@@ -132,6 +132,10 @@ const CONTROL_CHANGED: String = "control_changed"
 const BUILDING_STARTED: String = "building_started"
 ## A building is finished: {player (its holder), site}.
 const BUILDING_DONE: String = "building_done"
+## A settlement of "player" begins to grow ([GrowCommand]): {player, site, to (the larger kind), months}; and has grown:
+## {player (its holder), site, from (what it was)}.
+const SITE_GROWS: String = "site_grows"
+const SITE_GREW: String = "site_grew"
 ## A player closed a site or opened it again ([WorkCommand]): {player, site, open}.
 const WORK_CHANGED: String = "work_changed"
 ## The store of "player" did not reach for so many of their "armies" and "regions" ([Provision]).

@@ -41,6 +41,8 @@ static func from_dict(data: Dictionary) -> Command:
 			return WorkCommand.from_fields(data)
 		SetShareCommand.TYPE:
 			return SetShareCommand.from_fields(data)
+		GrowCommand.TYPE:
+			return GrowCommand.from_fields(data)
 		SetTaxCommand.TYPE:
 			return SetTaxCommand.from_fields(data)
 		ChooseRulerCommand.TYPE:

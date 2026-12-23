@@ -35,6 +35,8 @@ var worked: int = 0
 var rumbling: bool = false
 ## Months until it is built; 0 when it stands ([BuildCommand]).
 var building: int = 0
+## Months until it has grown into the next larger settlement; 0 when it does not grow ([GrowCommand]).
+var growing: int = 0
 ## The people working there, by race ([Population]).
 var workers: Dictionary[String, int] = {}
 ## How many percent of its last upkeep was paid ([Provision]).
@@ -73,6 +75,8 @@ func to_dict() -> Dictionary:
 		data["rumbling"] = true
 	if building > 0:
 		data["building"] = building
+	if growing > 0:
+		data["growing"] = growing
 	if not workers.is_empty():
 		data["workers"] = workers.duplicate()
 	if kept != 100:
@@ -95,6 +99,7 @@ static func from_dict(data: Dictionary) -> SiteState:
 	site.worked = maxi(DictRead.get_int(data, "worked"), 0)
 	site.rumbling = DictRead.get_bool(data, "rumbling", false)
 	site.building = maxi(DictRead.get_int(data, "building"), 0)
+	site.growing = maxi(DictRead.get_int(data, "growing"), 0)
 	site.workers = RegionMap.people_from(DictRead.get_dict(data, "workers"))
 	site.kept = clampi(DictRead.get_int(data, "kept", 100), 0, 100)
 	if data.has("link"):

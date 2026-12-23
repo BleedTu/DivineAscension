@@ -1,6 +1,6 @@
 class_name BuildCommand
 extends Command
-## An army's commander has a building put up on the free tile it stands on ([member SiteDef.build]): farms, woodcutters'
+## An army's commander has a building put up on the free tile it stands on ([member SiteDef.build]): hamlets, farms, woodcutters'
 ## huts, quarries and mines, each on its own ground. The price is paid and the workers leave the region's free people at
 ## once ([Population]); they build first and work there afterwards. It takes the army's whole month of movement (points it
 ## cannot walk with count, [method ArmyState.restricted]); then it can leave. The building is a site like any other, taken by whoever stands on it, finished or not.
@@ -52,6 +52,10 @@ static func refusal_at(content: ContentDB, state: GameState, player_id: int, pos
 		return Lang.t("There is a site on this tile already.")
 	if not Population.obey(content, state, player_id, pos):
 		return Population.not_obeyed(content)
+	if building.build.full > 0:
+		var full: int = Housing.of(content, state, Vector2i(pos.world, state.worlds[pos.world].regions.region_at(pos.cell))).percent_later()
+		if full < building.build.full:
+			return Lang.t("There is room left: people found it when the region is %d%% full, now it is %d%%.") % [building.build.full, full]
 	if region.free_people() < building.workers:
 		return Lang.t("It takes %d free people; the region has %d.") % [building.workers, region.free_people()]
 	if not Economy.can_afford(state.players[player_id], building.build.cost):

@@ -300,6 +300,7 @@ static func headings() -> Array[PackedStringArray]:
 		PackedStringArray(["hammer", Lang.t("People at work")]),
 		PackedStringArray(["growth", Lang.t("Growth each month")]),
 		PackedStringArray(["ration", Lang.t("How well fed its people are")]),
+		PackedStringArray(["house", Lang.t("How full it is: places to live that are taken, in percent")]),
 		PackedStringArray(["resource:food", Lang.t("Food you get, of what is made")]),
 		PackedStringArray(["resource:gold", Lang.t("Gold you get, of what is made")]),
 		PackedStringArray(["flag", Lang.t("Sites you hold there")])]
@@ -321,13 +322,14 @@ func lines() -> Array[Line]:
 		for site: SiteState in RegionControl.sites_in(Game.content, state, place.x, place.y):
 			held += 1 if site.owner == me else 0
 		line.numbers = PackedInt32Array([RegionControl.control_of(Game.content, state, me, place.x, place.y), people.free, people.working,
-			people.born, people.fed, goods.got["food"] if goods.got.has("food") else 0, goods.got["gold"] if goods.got.has("gold") else 0, held])
+			people.born, people.fed, ceili(people.taken * 100.0 / maxi(people.places, 1)), goods.got["food"] if goods.got.has("food") else 0, goods.got["gold"] if goods.got.has("gold") else 0, held])
 		for index: int in line.numbers.size():
 			line.shown.append("%d" % line.numbers[index])
 		line.shown[3] = "%+d" % people.born
 		line.shown[4] += "%"
-		line.shown[5] += "/%d" % (goods.made["food"] if goods.made.has("food") else 0)
-		line.shown[6] += "/%d" % (goods.made["gold"] if goods.made.has("gold") else 0)
+		line.shown[5] += "%"
+		line.shown[6] += "/%d" % (goods.made["food"] if goods.made.has("food") else 0)
+		line.shown[7] += "/%d" % (goods.made["gold"] if goods.made.has("gold") else 0)
 		found.append(line)
 	if _sorted_by == 0:
 		found.sort_custom(func(a: Line, b: Line) -> bool: return a.named.naturalnocasecmp_to(b.named) < 0 if _upward else a.named.naturalnocasecmp_to(b.named) > 0)

@@ -21,6 +21,9 @@ class People:
 	## The specialists among them, and how happy the commoners are ([Classes]).
 	var elites: int = 0
 	var happiness: int = 0
+	## The places there are to live, and how many are taken ([Housing]).
+	var places: int = 0
+	var taken: int = 0
 	var commander: int = GameState.NOBODY
 
 
@@ -44,7 +47,10 @@ static func people(world: int, region: int) -> People:
 	var found: People = People.new()
 	found.free = lives.free_people()
 	found.working = Population.workers_in(Game.content, state, world, region)
-	var born: Dictionary[String, int] = Population.births(Game.content, lives)
+	var room: Housing.Room = Housing.of(Game.content, state, Vector2i(world, region))
+	found.places = floori(room.places / 100.0)
+	found.taken = ceili(room.needed() / 100.0)
+	var born: Dictionary[String, int] = Population.births(Game.content, lives, Housing.births_percent(Game.content, room))
 	for race: String in born:
 		found.born += born[race]
 	found.start = lives.start
@@ -109,6 +115,12 @@ static func fed_text(fed: int) -> String:
 	if Provision.work_percent(fed) < 100:
 		text += "\n" + Lang.t("Their work makes only %d%%") % Provision.work_percent(fed)
 	return text
+
+
+## How full a region is and what comes of it ([Housing]).
+static func room_text(places: int, taken: int) -> String:
+	var text: String = Lang.t("%d of %d places to live are taken") % [taken, places]
+	return text if taken <= places else text + "\n" + Lang.t("Too crowded: people are unhappy and fewer are born")
 
 
 ## How happy the commoners of a region are and what comes of it ([Classes]).
@@ -179,7 +191,7 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 		var status: String = site_status(site)
 		if not status.is_empty():
 			var closed: bool = Population.is_closed(Game.content, state, site)
-			found.append(Note.make("lock" if closed else "hammer", status, 0 if closed else site.building))
+			found.append(Note.make("lock" if closed else ("house" if site.growing > 0 else "hammer"), status, 0 if closed else maxi(site.building, site.growing)))
 		if site.kept < 100 and not def.upkeep.is_empty() and site.owner == state.current().id and Population.works(Game.content, state, site):
 			found.append(Note.make("upkeep", unpaid_text(site)))
 		if site.link != null:
@@ -201,6 +213,8 @@ static func site_status(site: SiteState) -> String:
 		return Lang.t("Closed: nobody works there")
 	if site.building > 0:
 		return Lang.n("Being built: %d month left", "Being built: %d months left", site.building) % site.building
+	if site.growing > 0:
+		return Lang.n("Grows into: %s, %d month left", "Grows into: %s, %d months left", site.growing) % [Game.content.get_site(Game.content.get_site(site.def_id).grows.into).name, site.growing]
 	return ""
 
 

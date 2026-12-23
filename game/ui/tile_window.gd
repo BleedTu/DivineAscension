@@ -43,6 +43,8 @@ func refresh() -> void:
 	inside.add_child(Parchment.box(_place(terrain, site)))
 	if def != null:
 		_add(inside, Lang.t("Goods each month"), _goods(site, def))
+		if def.housing > 0 and Population.region_at(state, pos) != null:
+			_add(inside, Lang.t("Housing"), _housing(site, def))
 		if def.workers > 0 and Population.region_at(state, pos) != null:
 			_add(inside, Lang.t("Workers and upkeep"), _workers(site, def))
 	var map: RegionMap = RegionControl.on(state, pos.world) if explored else null
@@ -98,9 +100,6 @@ func _place(terrain: TerrainDef, site: SiteState) -> HBoxContainer:
 		else Lang.t("%s, nobody can enter") % terrain.name))
 	for note: RegionInfo.Note in RegionInfo.notes(pos, terrain, site):
 		words.add_child(told(note.symbol, note.text))
-	var def: SiteDef = Game.content.get_site(site.def_id) if site != null else null
-	if def != null and def.people > 0 and Population.region_at(state, pos) != null:
-		words.add_child(told("people", Lang.t("%d people came with it to the region at the start") % def.people))
 	var recruits: Vector2i = RegionInfo.recruits_left(site) if site != null else Vector2i.ZERO
 	if recruits.y > 0:
 		words.add_child(told("recruits", Lang.t("%d of %d recruitments left this month") % [recruits.x, recruits.y]))
@@ -189,6 +188,52 @@ func _workers(site: SiteState, def: SiteDef) -> VBoxContainer:
 	if not def.upkeep.is_empty():
 		column.add_child(told("upkeep", Lang.t("Upkeep each month: %s") % Economy.describe(def.upkeep)))
 	return column
+
+
+## How many it houses, how full the region is, and what it can grow into.
+func _housing(site: SiteState, def: SiteDef) -> VBoxContainer:
+	var column: VBoxContainer = VBoxContainer.new()
+	var state: GameState = Game.core.state
+	column.add_child(told("house", Lang.t("%d people can live here") % def.housing))
+	var region: int = state.worlds[pos.world].regions.region_at(pos.cell)
+	if RegionInfo.knows_people(pos.world, region):
+		var people: RegionInfo.People = RegionInfo.people(pos.world, region)
+		column.add_child(told("people", Lang.t("In the whole region: %s") % RegionInfo.room_text(people.places, people.taken).replace("\n", ". ")))
+	if def.grows != null and site.owner == state.current().id:
+		column.add_child(HSeparator.new())
+		column.add_child(grow_row(site, def))
+	return column
+
+
+## What settlement [param site] can grow into: its picture, what changes, the price, and the button ([GrowCommand]).
+static func grow_row(site: SiteState, def: SiteDef) -> HBoxContainer:
+	var larger: SiteDef = Game.content.get_site(def.grows.into)
+	var command: GrowCommand = GrowCommand.create(site.owner, site.id)
+	var check: CommandResult = command.validate(Game.content, Game.core.state)
+	var line: HBoxContainer = HBoxContainer.new()
+	line.add_theme_constant_override("separation", 10)
+	line.add_child(LandWindow.face(larger.id, 40.0, check.ok))
+	var words: VBoxContainer = VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", -2)
+	words.add_child(Parchment.label(Lang.t("%s: houses %d") % [larger.name, larger.housing]))
+	var says: String = check.reason
+	if check.ok:
+		says = Lang.t("ready in %d months, needs %d people in the region") % [def.grows.months, def.grows.people]
+	elif site.growing > 0:
+		says = RegionInfo.site_status(site)
+	var small: Label = Parchment.label(says, Parchment.FADED_INK, 12)
+	small.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.add_child(small)
+	line.add_child(words)
+	line.add_child(ResourceIcon.amounts(def.grows.cost, Parchment.INK if check.ok else Parchment.FADED_INK, 15, 18.0))
+	var grow: Button = ModalPanel.button(Lang.t("Grow"), func() -> void: Game.submit(command))
+	grow.disabled = not check.ok
+	grow.custom_minimum_size = Vector2(80, 0)
+	grow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	grow.tooltip_text = check.reason
+	line.add_child(grow)
+	return line
 
 
 ## Closes [param site], or opens it when it is closed.

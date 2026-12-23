@@ -23,6 +23,12 @@ const TROOPS_FIRST: int = 20
 ## Fewer free people than this at a threatened home: its sites close.
 const TOO_FEW: int = 15
 
+## It makes room for its people where a region is this full, in percent of its places ([Housing]); a new hamlet there is
+## worth this much more for every percent above, up to a limit.
+const FULL: int = 90
+const ROOM_WORTH: float = 2.0
+const MOST_ROOM_WORTH: float = 120.0
+
 ## One building it could put up.
 class Spot:
 	var pos: WorldPos
@@ -75,6 +81,30 @@ static func rule_people(core: GameCore, player_id: int) -> Array[GameEvent]:
 			wanted = mini(tax + TAX_STEP, maxi(MOST_TAX, tax))
 		if wanted != tax:
 			events.append_array(core.submit(SetTaxCommand.create(player_id, class_id, wanted)).events)
+	return events
+
+
+## Lets a settlement grow in every region that is nearly full, the cheapest one it can.
+static func make_room(core: GameCore, player_id: int) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	for place: Vector2i in Classes.regions_of(core.content, core.state, player_id):
+		if Housing.of(core.content, core.state, place).percent_later() < FULL:
+			continue
+		var best: GrowCommand = null
+		var least: int = 0
+		for site: SiteState in RegionControl.sites_in(core.content, core.state, place.x, place.y):
+			var def: SiteDef = core.content.get_site(site.def_id)
+			if site.owner != player_id or def == null or def.grows == null:
+				continue
+			if site.growing > 0:
+				continue
+			var order: GrowCommand = GrowCommand.create(player_id, site.id)
+			var gold: int = def.grows.cost["gold"] if def.grows.cost.has("gold") else 0
+			if (best == null or gold < least) and order.validate(core.content, core.state).ok:
+				best = order
+				least = gold
+		if best != null:
+			events.append_array(core.submit(best).events)
 	return events
 
 
@@ -147,7 +177,8 @@ static func spots(core: GameCore, player_id: int) -> Array[Spot]:
 					or Population.commander_of(content, state, world, region) != player_id:
 				continue
 			for building: SiteDef in content.sites.values():
-				if building.build != null and can_spare(core, WorldPos.at(world, map.list[region].middle), building.workers):
+				if building.build != null and can_spare(core, WorldPos.at(world, map.list[region].middle), building.workers) \
+						and (building.build.full == 0 or Housing.of(content, state, Vector2i(world, region)).percent_later() >= FULL):
 					_add_best_tiles(core, player_id, world, region, building, income, found)
 	return found
 
@@ -180,6 +211,8 @@ static func _add_best_tiles(core: GameCore, player_id: int, world: int, region: 
 		if runs_out(stock, income, resource_id):
 			needed *= SHORTAGE
 		worth += building.income[resource_id] * 3.0 * core.content.resource_value(resource_id) * needed
+	if building.housing > 0:
+		worth += clampf((Housing.of(core.content, state, Vector2i(world, region)).percent_later() - FULL) * ROOM_WORTH, 0.0, MOST_ROOM_WORTH)
 	for resource_id: String in building.upkeep:
 		# A building it cannot keep up makes half.
 		if runs_out(stock, income, resource_id):
