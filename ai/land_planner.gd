@@ -51,12 +51,16 @@ class Spot:
 ## It lowers a tax by this much where a class is less happy than [constant TOO_UNHAPPY], and raises it, up to
 ## [constant MOST_TAX], where it is happier than [constant CONTENT].
 const TAX_STEP: int = 10
-const TOO_UNHAPPY: int = 45
+const TOO_UNHAPPY: int = 50
 const CONTENT: int = 58
 const MOST_TAX: int = 70
+## Rebellion from this percent on anywhere: it lowers the tax of the class, however happy the others are.
+const RESTLESS: int = 15
+## With this much gold it needs no higher taxes.
+const RICH: int = 1500
 
 
-## Taxes its classes as high as they bear, but never its soldiers, and gives its people a ruler when theirs is dead: the
+## Taxes its classes as high as they bear, and lower where rebellion grows, but never its soldiers, and gives its people a ruler when theirs is dead: the
 ## commander whose word counts most, the more experienced of two.
 static func rule_people(core: GameCore, player_id: int) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
@@ -78,26 +82,34 @@ static func rule_people(core: GameCore, player_id: int) -> Array[GameEvent]:
 		# Their happiness on average, by how many they are.
 		var felt: int = 0
 		var heads: int = 0
+		var restless: bool = false
 		for place: Vector2i in places:
 			var moods: Dictionary[String, ClassMood] = state.worlds[place.x].regions.list[place.y].moods if place != Classes.ALL else player.moods
 			if moods.has(class_id):
 				var here: int = Classes.count(core.content, state, player_id, class_id, place, regions)
 				felt += moods[class_id].happiness * here
 				heads += here
+				restless = restless or (moods[class_id].rebellion >= RESTLESS * 100 and moods[class_id].happiness < core.content.classes.calm)
 		var tax: int = Classes.tax_of(core.content, player, class_id)
 		var wanted: int = tax
-		if heads > 0 and felt < TOO_UNHAPPY * heads:
+		if restless or (heads > 0 and felt < TOO_UNHAPPY * heads):
 			wanted = maxi(tax - TAX_STEP, 0)
-		elif heads > 0 and felt > CONTENT * heads:
+		elif heads > 0 and felt > CONTENT * heads and (player.resources["gold"] if player.resources.has("gold") else 0) < RICH:
 			wanted = mini(tax + TAX_STEP, maxi(MOST_TAX, tax))
 		if wanted != tax:
 			events.append_array(core.submit(SetTaxCommand.create(player_id, class_id, wanted)).events)
 	return events
 
 
+## The price of the settlement it would let grow if it could pay: the cheapest in a region that is nearly full. It saves
+## for that, and goods it lacks for it are worth more. Set by [method make_room] each turn.
+static var _home_cost: Dictionary[String, int] = {}
+
+
 ## Lets a settlement grow in every region that is nearly full, the cheapest one it can.
 static func make_room(core: GameCore, player_id: int) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
+	_home_cost = {}
 	for place: Vector2i in Classes.regions_of(core.content, core.state, player_id):
 		if Housing.of(core.content, core.state, place).percent_later() < FULL:
 			continue
@@ -111,9 +123,15 @@ static func make_room(core: GameCore, player_id: int) -> Array[GameEvent]:
 				continue
 			var order: GrowCommand = GrowCommand.create(player_id, site.id)
 			var gold: int = def.grows.cost["gold"] if def.grows.cost.has("gold") else 0
-			if (best == null or gold < least) and order.validate(core.content, core.state).ok:
-				best = order
-				least = gold
+			if order.validate(core.content, core.state).ok:
+				if best == null or gold < least:
+					best = order
+					least = gold
+			elif site.building == 0 and not Economy.can_afford(core.state.players[player_id], def.grows.cost) \
+					and Housing.people_in(core.content, core.state, place) >= def.grows.people \
+					and (_home_cost.is_empty() or gold < _home_cost["gold"]):
+				_home_cost = def.grows.cost.duplicate()
+				_home_cost["gold"] = gold
 		if best != null:
 			events.append_array(core.submit(best).events)
 	return events
@@ -131,10 +149,15 @@ static func _worth_of(core: GameCore, player_id: int, goods: Dictionary[String, 
 	for resource_id: String in goods:
 		var earned: int = income[resource_id] if income.has(resource_id) else 0
 		var needed: float = (1.0 + LACK * 10.0 / (10.0 + maxi(earned, 0))) * PLENTY / (PLENTY + maxi(stock[resource_id] if stock.has(resource_id) else 0, 0))
-		if runs_out(stock, income, resource_id):
+		if runs_out(stock, income, resource_id) or _lacks_for_homes(stock, resource_id):
 			needed *= SHORTAGE
 		worth += goods[resource_id] * 3.0 * core.content.resource_value(resource_id) * needed
 	return worth
+
+
+## Whether [param stock] has too little of [param resource_id] to let a settlement grow.
+static func _lacks_for_homes(stock: Dictionary[String, int], resource_id: String) -> bool:
+	return _home_cost.has(resource_id) and (stock[resource_id] if stock.has(resource_id) else 0) < _home_cost[resource_id]
 
 
 static func _troops(core: GameCore, player_id: int) -> int:
@@ -299,10 +322,12 @@ static func runs_out(stock: Dictionary[String, int], income: Dictionary[String, 
 
 
 ## What [param player_id] keeps back when it recruits, once it has troops: the price of a builder when it has none, else of
-## what brings most for its gold.
+## what brings most for its gold and of the homes it wants.
 static func saving(core: GameCore, player_id: int, wanted: Array[Spot]) -> Dictionary[String, int]:
-	if wanted.is_empty() or _troops(core, player_id) < TROOPS_FIRST:
+	if _troops(core, player_id) < TROOPS_FIRST:
 		return {}
+	if wanted.is_empty():
+		return _home_cost
 	if _builders(core, player_id).is_empty():
 		var unit: UnitDef = _builder_kind(core, player_id)
 		return unit.cost if unit != null else {}
@@ -310,7 +335,10 @@ static func saving(core: GameCore, player_id: int, wanted: Array[Spot]) -> Dicti
 	for spot: Spot in wanted:
 		if best == null or spot.rate() > best.rate():
 			best = spot
-	return best.cost
+	var kept: Dictionary[String, int] = best.cost.duplicate()
+	for resource_id: String in _home_cost:
+		kept[resource_id] = maxi(kept[resource_id] if kept.has(resource_id) else 0, _home_cost[resource_id])
+	return kept
 
 
 # --- Builders ([Builders]) ---
@@ -346,7 +374,9 @@ static func raise_builder(core: GameCore, player_id: int, home: SiteState, wante
 	var unit: UnitDef = _builder_kind(core, player_id)
 	var have: int = _builders(core, player_id).size()
 	var regions: int = Classes.regions_of(core.content, core.state, player_id).size()
-	if unit == null or wanted.is_empty() or have >= mini(1 + floori(regions / float(REGIONS_PER_BUILDER)), MOST_BUILDERS) \
+	# Rich, it keeps one more.
+	var more: int = 1 if (core.state.players[player_id].resources["gold"] if core.state.players[player_id].resources.has("gold") else 0) >= RICH else 0
+	if unit == null or wanted.is_empty() or have >= mini(1 + floori(regions / float(REGIONS_PER_BUILDER)), MOST_BUILDERS) + more \
 			or (have > 0 and _troops(core, player_id) < TROOPS_FIRST) or not can_spare(core, home.pos, unit.people):
 		return []
 	var order: RecruitCommand = RecruitCommand.create(player_id, home.id, unit.id)
@@ -429,6 +459,13 @@ static func _can_pay(core: GameCore, player_id: int, spot: Spot, claimed: Dictio
 	var price: Dictionary[String, int] = claimed.duplicate()
 	for resource_id: String in spot.cost:
 		price[resource_id] = (price[resource_id] if price.has(resource_id) else 0) + spot.cost[resource_id]
+	# What it saves for homes stays, unless this makes homes or a good it lacks for them.
+	var stock: Dictionary[String, int] = core.state.players[player_id].resources
+	var helps: bool = spot.building.housing > 0
+	for resource_id: String in spot.building.income:
+		helps = helps or _lacks_for_homes(stock, resource_id)
+	for resource_id: String in _home_cost if not helps else ({} as Dictionary[String, int]):
+		price[resource_id] = (price[resource_id] if price.has(resource_id) else 0) + _home_cost[resource_id]
 	if spot.site_id != 0:
 		price["gold"] = (price["gold"] if price.has("gold") else 0) + PURSE
 	return Economy.can_afford(core.state.players[player_id], price)

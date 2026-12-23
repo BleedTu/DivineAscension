@@ -47,7 +47,11 @@ var ruler_dead: int = 15
 var ruler_dead_leaders: int = 30
 var fade: int = 2
 var calm: int = 50
-var rise: int = 4
+## How rebellion moves a month: hundredths of a percent up for every point of happiness missing to [member calm], percent
+## down from there on; and the percents at which the player is warned.
+var rise: int = 20
+var settle: int = 4
+var warn: Array[int] = [50, 80]
 var work_least: int = 50
 # "loyalty"
 var loyalty_start: int = 60
@@ -148,6 +152,11 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> ClassesDef
 	def.fade = maxi(_percent(mood, "fade", def.fade), 1)
 	def.calm = maxi(_percent(mood, "calm", def.calm), 1)
 	def.rise = maxi(_percent(mood, "rise", def.rise), 1)
+	def.settle = maxi(_percent(mood, "settle", def.settle), 1)
+	if mood.has("warn"):
+		def.warn.clear()
+		for step: Variant in DictRead.get_array(mood, "warn"):
+			def.warn.append(clampi(roundi(DictRead.to_float(step)), 1, 100))
 	def.work_least = _percent(mood, "work_least", def.work_least)
 	var loyalty: Dictionary = DictRead.get_dict(data, "loyalty")
 	def.loyalty_start = _percent(loyalty, "start", def.loyalty_start)

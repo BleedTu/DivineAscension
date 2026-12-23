@@ -263,6 +263,17 @@ func test_every_class_can_be_looked_at_and_an_empty_throne_is_filled() -> void:
 			add_child_autofree(page)
 			assert_gt(page.get_child_count(), 4, class_id)
 	state.players[0].ruler = 0
+	var home: Vector2i = Classes.regions_of(Game.content, Game.core.state, 0)[0]
+	var angry: ClassMood = Classes.fresh(Game.content, "", ClassesDef.COMMONERS)
+	angry.happiness = 10
+	angry.rebellion = 5000
+	Game.core.state.worlds[home.x].regions.list[home.y].moods[ClassesDef.COMMONERS] = angry
+	var angry_page: PopulationPage = PopulationPage.make(ClassesDef.COMMONERS, home)
+	add_child_autofree(angry_page)
+	var unrest: String = _texts(angry_page)
+	assert_string_contains(unrest, "Loyalty -1 a month")
+	assert_string_contains(unrest, "Rebellion grows by 8.0% a month: complete in 7 months")
+	Game.core.state.worlds[home.x].regions.list[home.y].moods.clear()
 	var throne: PopulationPage = PopulationPage.make("", Classes.ALL)
 	add_child_autofree(throne)
 	assert_eq(throne.class_id, ClassesDef.RULER, "an empty throne comes first")
@@ -301,3 +312,11 @@ func test_a_hamlet_grows_from_its_window() -> void:
 	add_child_autofree(land)
 	land.open(-1, hamlet.id)
 	assert_gt(_buttons(land, "Grow").size(), 0, "the land window lists it too")
+
+
+## All the words shown under [param node].
+func _texts(node: Node) -> String:
+	var said: String = (node as Label).text + "\n" if node is Label else ""
+	for child: Node in node.get_children():
+		said += _texts(child)
+	return said
