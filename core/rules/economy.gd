@@ -84,15 +84,27 @@ static func heal_units(content: ContentDB, state: GameState) -> void:
 				percent = maxi(percent, site_trait.heal)
 		if percent <= 0:
 			continue
-		var harsh: TerrainDef = Perils.exposed_to(content, state, army)
+		# Most units are ordinary and unhurt: those are looked at only briefly, and the land only for the wounded.
+		var plain: bool = army.items.is_empty() and army.traits.is_empty()
+		var ordinary: UnitDef = null
+		var harsh: TerrainDef = null
+		var looked: bool = false
 		for unit: UnitState in army.units:
 			if unit.fed < 100:
 				continue
-			var def: UnitDef = Traits.fighting_def(content, army, unit)
+			var def: UnitDef = ordinary
+			if not plain or ordinary == null or unit.def_id != ordinary.id or unit.xp > 0 or not unit.traits.is_empty():
+				def = Traits.fighting_def(content, army, unit)
+				if plain and unit.xp <= 0 and unit.traits.is_empty():
+					ordinary = def
+			if def == null or unit.hp >= def.hp:
+				continue
+			if not looked:
+				looked = true
+				harsh = Perils.exposed_to(content, state, army)
 			if harsh != null and Perils.share_for(def, harsh.harm_type, harsh.harm_percent) > 0.0:
 				continue
-			if def != null and unit.hp < def.hp:
-				unit.hp = mini(def.hp, unit.hp + maxi(ceili(def.hp * percent / 100.0), 1))
+			unit.hp = mini(def.hp, unit.hp + maxi(ceili(def.hp * percent / 100.0), 1))
 
 
 ## A new player's stock: what their faction starts with, and none yet of every other shared resource.

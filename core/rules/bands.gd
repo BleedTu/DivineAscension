@@ -44,6 +44,12 @@ class Order:
 	var goal: WorldPos = null
 
 
+## How well each place is defended ([method _defence]) while everybody decides: nobody moves meanwhile, and several bands
+## look at the same places. Not used otherwise.
+static var _defences: Dictionary[Vector3i, float] = {}
+static var _deciding: bool = false
+
+
 static func month_passed(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	if not state.roaming:
@@ -60,6 +66,8 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 				out[army.band.home] = PackedStringArray()
 			out[army.band.home].append(army.band.errand)
 	# Everybody decides before anybody leaves or moves: the state's lists of who stands where are made only once.
+	_defences.clear()
+	_deciding = true
 	var orders: Array[Order] = []
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
@@ -82,11 +90,16 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 				if not move.path.is_empty():
 					var stop: Vector2i = move.path[move.path.size() - 1]
 					taken[Vector3i(stop.x, stop.y, army.pos.world)] = true
+	_deciding = false
 	for move: Move in moves:
 		events.append_array(_carry_out(state, move))
+	# Those who join a guard are taken away together: each change of the armies makes the state list them all anew.
+	var joined: Array[int] = []
 	for move: Move in moves:
 		if move.target == null and move.army.band != null and move.army.band.goal != null and move.army.band.goal.equals(move.army.pos):
-			events.append_array(arrive(content, state, move.army))
+			events.append_array(_arrive(content, state, move.army, joined))
+	for army_id: int in joined:
+		state.remove_army(army_id)
 	return events
 
 
@@ -408,6 +421,7 @@ static func _choose(content: ContentDB, state: GameState, army: ArmyState, def: 
 	if def.ground > 0:
 		var camp: SiteState = state.get_site(army.band.home)
 		return _intruder(content, state, camp.pos if camp != null else army.pos, def, NpcFactions.power_of(content, [army]))
+	var strength: float = NpcFactions.power_of(content, [army])
 	var sites: Array[SiteState] = []
 	var weights: PackedInt32Array = PackedInt32Array()
 	var total: int = 0
@@ -415,7 +429,7 @@ static func _choose(content: ContentDB, state: GameState, army: ArmyState, def: 
 		if site.owner < 0 or site.pos.equals(army.pos):
 			continue
 		var worth: int = worth_of(content, site, def)
-		if worth <= 0 or not _strong_enough(content, state, army, def, site.pos):
+		if worth <= 0 or strength < def.odds * _defence(content, state, site.pos):
 			continue
 		sites.append(site)
 		weights.append(maxi(floori(worth * 100.0 / (4 + _gap(army.pos, site.pos))), 1))
@@ -470,14 +484,29 @@ static func _strong_enough(content: ContentDB, state: GameState, army: ArmyState
 
 
 static func _defence(content: ContentDB, state: GameState, at: WorldPos) -> float:
-	return NpcFactions.power_of(content, ConquestRules.hostile_armies_at(content, state, at, GameState.NEUTRAL)) \
+	var node: Vector3i = Pathfinder.node(at)
+	if _deciding and _defences.has(node):
+		return _defences[node]
+	var defence: float = NpcFactions.power_of(content, ConquestRules.hostile_armies_at(content, state, at, GameState.NEUTRAL)) \
 		+ ConquestRules.garrison_power(content, state, state.site_at(at), GameState.NEUTRAL)
+	if _deciding:
+		_defences[node] = defence
+	return defence
 
 
 # --- Getting there ---
 
 ## The band [param army] came to its tile, by walking or by winning a battle for it. Returns the events.
 static func arrive(content: ContentDB, state: GameState, army: ArmyState) -> Array[GameEvent]:
+	var joined: Array[int] = []
+	var events: Array[GameEvent] = _arrive(content, state, army, joined)
+	for army_id: int in joined:
+		state.remove_army(army_id)
+	return events
+
+
+## [method arrive]; the ids of armies that joined a guard, still to be removed, go to [param joined].
+static func _arrive(content: ContentDB, state: GameState, army: ArmyState, joined: Array[int]) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	if army.band == null or not content.bands.has(army.band.def_id):
 		return events
@@ -496,7 +525,8 @@ static func arrive(content: ContentDB, state: GameState, army: ArmyState) -> Arr
 		if taken_back:
 			events.append(come_back(site, def.id))
 		if taken_back or band.errand == BandState.HOME:
-			_settle(state, army, site)
+			if _settle(state, army, site):
+				joined.append(army.id)
 		elif there and band.errand == BandState.PATROL:
 			_turn_home(state, army)
 		return events
@@ -514,16 +544,17 @@ static func come_back(site: SiteState, band_id: String) -> GameEvent:
 
 
 ## The band stays at the camp [param site]: it joins the guard there, or becomes it. An ant queen is only one more ant.
-static func _settle(state: GameState, army: ArmyState, site: SiteState) -> void:
+## True when it joined: the army is to be removed.
+static func _settle(state: GameState, army: ArmyState, site: SiteState) -> bool:
 	var guard: ArmyState = guard_of(state, site)
 	if guard == null:
 		army.band = null
-		return
+		return false
 	guard.units.append_array(army.units)
 	for item: ItemState in army.items:
 		item.bearer = ItemState.BAGGAGE
 		guard.items.append(item)
-	state.remove_army(army.id)
+	return true
 
 
 ## The queen in [param army] digs in: a new camp of the kind she came from, guarded by those who came with her.

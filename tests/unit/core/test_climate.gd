@@ -16,7 +16,7 @@ func _world() -> WorldDef:
 
 func _map(game_seed: int) -> WorldGenerator.Result:
 	if not _made.has(game_seed):
-		_made[game_seed] = WorldGenerator.generate(TestFixtures.content(), _world(), GameRng.from_seed(game_seed), 2, 128)
+		_made[game_seed] = WorldGenerator.generate(TestFixtures.content(), _world(), GameRng.from_seed(game_seed), 2, 128, true)
 	return _made[game_seed]
 
 
@@ -57,7 +57,8 @@ func test_every_biome_site_finds_its_place_on_an_ordinary_map() -> void:
 		for placement: WorldGenerator.Placement in result.placements:
 			counts[placement.site] = (counts[placement.site] if counts.has(placement.site) else 0) + 1
 		for rule: WorldDef.SiteRule in _world().site_rules:
-			assert_eq(counts[rule.site] if counts.has(rule.site) else 0, WorldDef.scaled(rule.count, rule.scale, result.ratio),
+			var expected: int = roundi(_world().site_count(rule, result.ratio, true) * rule.regions_percent / 100.0)
+			assert_eq(counts[rule.site] if counts.has(rule.site) else 0, expected,
 				"seed %d: %s" % [game_seed, rule.site])
 
 
@@ -75,5 +76,5 @@ func test_the_capitol_stands_clear_of_the_biomes() -> void:
 
 
 func test_the_same_seed_gives_the_same_climate() -> void:
-	var again: WorldGenerator.Result = WorldGenerator.generate(TestFixtures.content(), _world(), GameRng.from_seed(1), 2, 128)
+	var again: WorldGenerator.Result = WorldGenerator.generate(TestFixtures.content(), _world(), GameRng.from_seed(1), 2, 128, true)
 	assert_eq(again.map.to_dict(), _map(1).map.to_dict())

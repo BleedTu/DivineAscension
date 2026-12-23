@@ -139,6 +139,9 @@ var start_site: String = ""
 ## Minimum tiles between two sites (and between a site and a start).
 var site_spacing: int = 2
 var site_rules: Array[SiteRule] = []
+## How many percent of the sites its rules name are placed in a game with regions on a map bigger than its base size
+## ([method site_count]); those with a [constant FIXED] count stay as they are.
+var site_percent: int = 100
 ## The largest connected passable area must cover at least this share of the map, or the map is rerolled.
 var min_land_share: float = 0.35
 ## What sites on this world pay, in percent of their normal income, by resource (missing = 100).
@@ -187,6 +190,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 	def.sealed = DictRead.get_bool(data, "sealed", false)
 	def.hidden_until = DictRead.get_string(data, "hidden_until")
 	def.site_spacing = DictRead.get_int(generator, "site_spacing", 2)
+	def.site_percent = clampi(DictRead.get_int(generator, "site_percent", 100), 0, 500)
 	for entry: Dictionary in DictRead.get_dict_array(generator, "sites"):
 		var rule: SiteRule = SiteRule.new()
 		rule.site = DictRead.get_string(entry, "site")
@@ -244,6 +248,15 @@ static func scaled(count: int, how: String, ratio: float) -> int:
 	if count <= 0 or how == FIXED:
 		return count
 	return maxi(roundi(count * (ratio if how == AREA else sqrt(ratio))), 1)
+
+
+## How many sites [param rule] places on a map [param ratio] times the base size's area, before a divided world makes
+## some of them fewer ([member SiteRule.regions_percent]). Only a game with [param regions_on] has room for more.
+func site_count(rule: SiteRule, ratio: float, regions_on: bool) -> int:
+	var count: int = scaled(rule.count, rule.scale, ratio)
+	if rule.scale == FIXED or ratio <= 1.0 or not regions_on:
+		return count
+	return roundi(count * site_percent / 100.0)
 
 
 ## Every site id this world places, for reference checks.

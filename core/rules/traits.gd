@@ -116,6 +116,8 @@ static func _timed(army: ArmyState) -> bool:
 		if months != FOREVER:
 			return true
 	for unit: UnitState in army.units:
+		if unit.traits.is_empty():
+			continue
 		for months: int in unit.traits.values():
 			if months != FOREVER:
 				return true

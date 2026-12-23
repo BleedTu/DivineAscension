@@ -90,7 +90,14 @@ func leaderless() -> bool:
 ## (Leaderless troops keep theirs too, though they cannot move: a commander who takes them in is held to it.)
 func max_ap(content: ContentDB) -> int:
 	var slowest: int = 0
+	# Ordinary units of the kind just looked at are as fast as it.
+	var plain: bool = items.is_empty() and traits.is_empty()
+	var seen: String = ""
 	for unit: UnitState in units:
+		if plain and unit.xp <= 0 and unit.traits.is_empty():
+			if unit.def_id == seen:
+				continue
+			seen = unit.def_id
 		var def: UnitDef = Traits.fighting_def(content, self, unit)
 		var move: int = def.move if def != null else 1
 		slowest = move if slowest == 0 else mini(slowest, move)
@@ -105,7 +112,10 @@ func max_ap(content: ContentDB) -> int:
 ## speeds it up), and items that add to the army's. More than [method max_ap] when slower units, wounds or traits hold it
 ## back.
 func own_ap(content: ContentDB) -> int:
-	var pace: int = max_ap(content)
+	return _own_ap(content, max_ap(content))
+
+
+func _own_ap(content: ContentDB, pace: int) -> int:
 	if owner < 0 or leaderless():
 		return pace
 	var leader: UnitState = commander()
@@ -132,7 +142,7 @@ func restricted() -> int:
 ## A new month (or a new army): all its points are there.
 func rest(content: ContentDB) -> void:
 	ap = max_ap(content)
-	acts = own_ap(content)
+	acts = _own_ap(content, ap)
 
 
 ## Spends [param cost] points walking.

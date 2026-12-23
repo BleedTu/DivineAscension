@@ -42,6 +42,8 @@ class Result:
 	var ratio: float = 1.0
 	## The content, when the world will be divided into regions with a population; else null.
 	var peopled: ContentDB = null
+	## The game is played with regions.
+	var regions_on: bool = false
 
 
 ## Makes [param def]'s world for a game of [param map_size] (0: its base size; see [method ContentDB.world_size]).
@@ -49,6 +51,7 @@ class Result:
 ## build themselves or do without ([member WorldDef.SiteRule.regions_percent]), and those stand on the ground they are built on.
 static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_count: int, map_size: int = 0, regions_on: bool = false) -> Result:
 	var result: Result = Result.new()
+	result.regions_on = regions_on
 	if regions_on and content.regions.divisions.has(def.id):
 		result.peopled = content
 	var size: Vector2i = content.world_size(def.id, map_size)
@@ -220,7 +223,7 @@ static func _pick_starts(map: WorldMap, land: Array[Vector2i], preferred_terrain
 	return starts
 
 
-## Places each site rule's sites (as many as its count grows to on this map, see [method WorldDef.scaled]) on
+## Places each site rule's sites (as many as its count grows to on this map, see [method WorldDef.site_count]) on
 ## random land tiles of its terrain (and region, on regions worlds), keeping [member WorldDef.site_spacing] tiles
 ## between any two sites and from every start. Places fewer when the map runs out of room. A rule with a ring
 ## ([member WorldDef.SiteRule.ring]) needs all 9 tiles of its block on land, and keeps the spacing from the whole
@@ -247,7 +250,7 @@ static func _place_sites(map: WorldMap, result: Result, def: WorldDef, regions: 
 				anchors.append(placed.cell)
 		var pool: Array[Vector2i] = []
 		var ground: PackedStringArray = rule.terrain
-		var count: int = WorldDef.scaled(rule.count, rule.scale, result.ratio)
+		var count: int = def.site_count(rule, result.ratio, result.regions_on)
 		if result.peopled != null:
 			count = roundi(count * rule.regions_percent / 100.0)
 			var site_def: SiteDef = result.peopled.get_site(rule.site)
