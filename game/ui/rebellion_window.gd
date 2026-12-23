@@ -58,13 +58,21 @@ func _strength(state: GameState, seat: PlayerState) -> VBoxContainer:
 	bar.custom_minimum_size = Vector2(0, 20)
 	column.add_child(bar)
 	var fighters: int = Rebellions.fighters_of(state, seat.id)
-	column.add_child(TileWindow.told("soldier", Lang.t("%d fighters in %d bands") % [fighters, state.armies_of(seat.id, true).size()]))
+	column.add_child(TileWindow.told("soldier", Lang.n("%d fighters in %d band", "%d fighters in %d bands", state.armies_of(seat.id, true).size()) % [fighters, state.armies_of(seat.id, true).size()]))
 	var camp: SiteState = state.get_site(rebellion.camp)
 	var has_camp: bool = camp != null and camp.owner == seat.id
 	column.add_child(TileWindow.told("flag", Lang.t("They hold %d sites and control %d%% of the region") % [
 		state.sites_of(seat.id).size() - (1 if has_camp else 0), RegionControl.control_of(Game.content, state, seat.id, rebellion.place.x, rebellion.place.y)]))
-	column.add_child(TileWindow.told("rebellion", Lang.t("Their camp is at (%d, %d)") % [camp.pos.cell.x, camp.pos.cell.y] if has_camp else Lang.t("Their camp is destroyed")))
+	if rebellion.camp >= 0:
+		column.add_child(TileWindow.told("rebellion", Lang.t("Their camp is at (%d, %d)") % [camp.pos.cell.x, camp.pos.cell.y] if has_camp else Lang.t("Their camp is destroyed")))
+	else:
+		column.add_child(TileWindow.told("rebellion", Lang.t("They have no camp")))
 	var more: int = Rebellions.joining(Game.content, state, seat)
+	var slaves: bool = rebellion.class_id == ClassesDef.SLAVES
+	if slaves:
+		column.add_child(TileWindow.told("growth", Lang.n("%d more slave joins them this month: more, the more land they control", "%d more slaves join them this month: more, the more land they control", more) % more if more > 0
+			else Lang.t("Nobody joins them now: they can grow only while they hold a site and slaves are left in the region, to %d%% at most") % rules.most))
+		return column
 	column.add_child(TileWindow.told("growth", Lang.n("%d more joins them this month: more, the more land they control and the unhappier the people are",
 		"%d more join them this month: more, the more land they control and the unhappier the people are", more) % more if more > 0
 		else Lang.t("Nobody joins them now: they can grow only while they hold their camp or a site, to %d%% at most") % rules.most))
@@ -75,6 +83,10 @@ func _ends(seat: PlayerState) -> VBoxContainer:
 	var rules: RebellionsDef = Game.content.rebellions
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
+	if seat.rebellion.class_id == ClassesDef.SLAVES:
+		column.add_child(TileWindow.told("swords", Lang.t("Beaten down to %d%% they give up and are slaves again: %d calm months follow. Survivors of a lost battle flee to the others") % [rules.give_up, rules.calm]))
+		column.add_child(TileWindow.told("crown", Lang.t("If they control %d%% of the region for %d months, they are free and it is theirs (so far: %d)") % [rules.win_control, rules.win_months, seat.rebellion.holding]))
+		return column
 	column.add_child(TileWindow.told("swords", Lang.t("Beaten down to %d%% they give up: %d calm months follow. Survivors of a lost battle flee to the others, or go home when nobody is left") % [rules.give_up, rules.calm]))
 	column.add_child(TileWindow.told("crown", Lang.t("If they control %d%% of the region for %d months, it is theirs (so far: %d)") % [rules.win_control, rules.win_months, seat.rebellion.holding]))
 	return column
@@ -93,6 +105,10 @@ func _wants(state: GameState, seat: PlayerState) -> VBoxContainer:
 		line.add_child(Parchment.label("%d" % price[good], Parchment.INK if had >= price[good] else PopulationPage.BAD))
 	line.add_child(Parchment.label(Lang.t("the stronger they are, the more"), Parchment.FADED_INK, 14))
 	column.add_child(line)
+	if seat.rebellion.class_id == ClassesDef.SLAVES:
+		column.add_child(TileWindow.told("people", Lang.t("Freedom: they and all slaves in your regions become commoners. About %d%% of them move away. Slaves still in your armies stay") % rules.kinds[ClassesDef.SLAVES].leaves))
+		column.add_child(TileWindow.told("loyal", Lang.t("They give back what they took. But no calm months follow, and all rebellion among your people grows %d%% faster for %d months") % [rules.bold, rules.bold_months]))
+		return column
 	match Rebellions.wish_of(Game.content, state, seat.rebellion.place):
 		Rebellions.ROOM:
 			column.add_child(TileWindow.told("house", Lang.t("A promise: a settlement there grows, or a hamlet is founded, within %d months") % rules.promise_months))

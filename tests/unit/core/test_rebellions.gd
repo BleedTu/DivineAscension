@@ -379,3 +379,130 @@ func test_whole_months_with_rebels_run() -> void:
 	assert_gt(core.state.turn, 15)
 	var data: Dictionary = JSON.parse_string(JSON.stringify(core.state.to_dict()))
 	assert_eq(GameState.from_dict(data).checksum(), core.state.checksum())
+
+
+# --- Slaves ---
+
+## Slaves in the region (free and at work) and in an army of the player, ready to rise.
+func _slaves(core: GameCore, free: int, in_army: int) -> ArmyState:
+	_region(core).free["slave"] = free
+	var army: ArmyState = _army(core, 0, Vector2i(7, 2), 5)
+	for _count: int in in_army:
+		army.units.append(UnitState.create(core.state.new_id(), core.content.get_unit("slave")))
+	var mood: ClassMood = Classes.fresh(core.content, "", "slaves")
+	mood.rebellion = Classes.FULL_REBELLION
+	core.state.players[0].moods["slaves"] = mood
+	return army
+
+
+func _slave_count(core: GameCore) -> int:
+	return Classes.count(core.content, core.state, 0, "slaves", Classes.ALL, [Vector2i.ZERO])
+
+
+func test_slaves_rise_at_work_and_out_of_the_armies() -> void:
+	for game_seed: int in 5:
+		var core: GameCore = _land()
+		core.state.rng = GameRng.from_seed(game_seed)
+		var army: ArmyState = _slaves(core, 100, 50)
+		var commoners: int = Classes.commoners_in(core.content, core.state, Vector2i.ZERO)
+		var broke: GameEvent = _find(_month(core), GameEvent.REBELLION_STARTED)
+		assert_eq([broke.data["class"], broke.data["camp"]], ["slaves", -1])
+		var seat: PlayerState = Rebellions.against(core.state, 0)
+		var fighters: int = Rebellions.fighters_of(core.state, seat.id)
+		assert_between(fighters, 88, 122, "60 to 80 percent of 150")
+		assert_eq(fighters + _slave_count(core), 150, "nobody appears or gets lost")
+		assert_eq(Classes.commoners_in(core.content, core.state, Vector2i.ZERO), commoners, "no commoner joins them")
+		assert_between(army.units.size(), 6 + 10, 6 + 20, "the captain, the swordsmen and the slaves who stayed")
+		var beside: bool = false
+		for band: ArmyState in core.state.armies_of(seat.id):
+			assert_lte(band.units.size(), 61)
+			assert_false(band.pos.equals(army.pos))
+			var gap: Vector2i = (band.pos.cell - army.pos.cell).abs()
+			beside = beside or maxi(gap.x, gap.y) == 1
+		assert_true(beside, "a band beside the army they left")
+		assert_between(RegionControl.control_of(core.content, core.state, seat.id, 0, 0), 8, 32, "less than commoners take")
+
+
+func test_too_few_slaves_wait_and_ready_slaves_come_before_commoners() -> void:
+	var core: GameCore = _land()
+	_slaves(core, 4, 3)
+	assert_null(_find(_month(core), GameEvent.REBELLION_STARTED))
+	core = _land()
+	_slaves(core, 60, 0)
+	_furious(core)
+	assert_eq(DictRead.get_string(_find(_month(core), GameEvent.REBELLION_STARTED).data, "class"), "slaves")
+	assert_null(_find(_month(core), GameEvent.REBELLION_STARTED), "one at a time")
+
+
+func test_beaten_slaves_are_slaves_again() -> void:
+	var core: GameCore = _land()
+	_slaves(core, 80, 40)
+	_month(core)
+	var seat: PlayerState = Rebellions.against(core.state, 0)
+	seat.rebellion.start = 100000
+	var over: GameEvent = _find(_month(core), GameEvent.REBELLION_ENDED)
+	assert_eq(DictRead.get_string(over.data, "outcome"), Rebellions.BEATEN)
+	assert_eq(_slave_count(core), 120)
+	assert_eq(core.state.players[0].moods["slaves"].rebellion, 0)
+	assert_eq(core.state.players[0].calm_until, core.state.turn + 6)
+
+
+func test_giving_in_to_slaves_sets_them_free_and_some_leave() -> void:
+	var core: GameCore = _land()
+	var army: ArmyState = _slaves(core, 100, 0)
+	_month(core)
+	var people: int = _all_people(core)
+	var seat: PlayerState = Rebellions.against(core.state, 0)
+	assert_eq(Rebellions.price_of(core.content, core.state, seat), {"gold": 10} as Dictionary[String, int], "10 gold for 100")
+	var told: GameEvent = GiveInCommand.create(0, seat.id).apply(core.content, core.state)[0]
+	assert_eq([told.data["outcome"], told.data["freed"], told.data["left"]], [Rebellions.APPEASED, 100, 30])
+	assert_eq(_slave_count(core), 0)
+	assert_eq(_all_people(core), people - 30, "no region beside this one: they are gone")
+	assert_eq(core.state.players[0].calm_until, 0)
+	assert_eq(Rebellions.boldness(core.state, core.state.players[0]), 10)
+	assert_false(_region(core).moods.has("commoners") and _region(core).moods["commoners"].promised > 0, "nothing is promised")
+	assert_eq(army.units.size(), 6)
+
+
+func test_slaves_who_win_are_free() -> void:
+	var core: GameCore = _land()
+	_slaves(core, 100, 0)
+	_month(core)
+	var seat: PlayerState = Rebellions.against(core.state, 0)
+	_obey(core, seat.id)
+	for _count: int in 2:
+		_month(core)
+	assert_eq(DictRead.get_string(_find(_month(core), GameEvent.REBELLION_ENDED).data, "outcome"), Rebellions.WON)
+	assert_eq(Classes.slaves_in(core.content, core.state, Vector2i.ZERO), 0)
+	assert_true(seat.rebellion.free)
+	var free: int = Classes.commoners_in(core.content, core.state, Vector2i.ZERO)
+	Rebellions.go_home(core.content, core.state, seat, core.state.armies_of(seat.id)[0].units)
+	assert_gt(Classes.commoners_in(core.content, core.state, Vector2i.ZERO), free, "commoners from now on")
+
+
+func test_a_slave_rebellion_is_saved_and_runs_on() -> void:
+	var core: GameCore = _land()
+	var army: ArmyState = _slaves(core, 60, 40)
+	var cheat: DebugCommand = DebugCommand.create(0, "rebellion")
+	cheat.army_id = army.id
+	cheat.def_id = "slaves"
+	core.state.players[0].moods["slaves"].rebellion = 0
+	assert_true(CommandCodec.from_dict(cheat.to_dict()).validate(core.content, core.state).ok)
+	cheat.apply(core.content, core.state)
+	_army(core, 1, Vector2i(0, 4), 1)
+	for _count: int in 30:
+		core.submit(EndTurnCommand.create(core.state.current().id))
+	assert_gt(core.state.players.size(), 2, "they rose")
+	var data: Dictionary = JSON.parse_string(JSON.stringify(core.state.to_dict()))
+	assert_eq(GameState.from_dict(data).checksum(), core.state.checksum())
+
+
+func test_slaves_never_control_the_home_or_the_tiles_of_troops() -> void:
+	var core: GameCore = _land()
+	var army: ArmyState = _slaves(core, 0, 60)
+	var guard: ArmyState = _army(core, 0, Vector2i(7, 4), 3)
+	assert_not_null(_find(_month(core), GameEvent.REBELLION_STARTED))
+	var map: RegionMap = core.state.worlds[0].regions
+	for held: ArmyState in [army, guard]:
+		assert_eq(map.strength_at(0, map.tile_of(held.pos.cell)), 100)
+		assert_eq(map.strength_at(Rebellions.against(core.state, 0).id, map.tile_of(held.pos.cell)), 0)

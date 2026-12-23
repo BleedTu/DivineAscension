@@ -186,11 +186,11 @@ static func flee(content: ContentDB, state: GameState, place: Vector2i, old: int
 			for home: Vector2i in homes:
 				var room: Housing.Room = Housing.of(content, state, home)
 				var fits: int = clampi(floori((room.places - room.needed()) / float(each)), 0, left)
-				_settle(content, state, home, race, fits, of_elites, loyalty)
+				settle(content, state, home, race, fits, of_elites, loyalty)
 				left -= fits
 				if left == 0:
 					break
-			_settle(content, state, homes[0], race, left, of_elites, loyalty)
+			settle(content, state, homes[0], race, left, of_elites, loyalty)
 	if gone != Vector2i.ZERO:
 		events.append(GameEvent.make(GameEvent.PEOPLE_FLED, {"player": old, "to": master, "world": place.x, "region": place.y, "people": gone.x, "elites": gone.y}))
 	return events
@@ -222,11 +222,11 @@ static func _move(content: ContentDB, state: GameState, from: Vector2i, to: Vect
 		source[most] -= count
 		left -= count
 		region.moved -= count
-		_settle(content, state, to, most, count, elites, loyalty)
+		settle(content, state, to, most, count, elites, loyalty)
 
 
 ## [param many] people arrive in region [param place], who bring their loyalty with them.
-static func _settle(content: ContentDB, state: GameState, place: Vector2i, race: String, many: int, elites: bool, loyalty: int) -> void:
+static func settle(content: ContentDB, state: GameState, place: Vector2i, race: String, many: int, elites: bool, loyalty: int) -> void:
 	if many <= 0:
 		return
 	var region: RegionMap.Region = state.worlds[place.x].regions.list[place.y]

@@ -11,7 +11,7 @@ extends RefCounted
 ## - prosperity: what each of them owns, from what they kept ([method prosperity]). Rich commoners become elites, who add to
 ##   all work in their region;
 ## - happiness: moves each month toward what taxes, needs and blows make of it ([method reasons]). Unhappy people work and
-##   multiply less, and their rebellion percent rises month after month ([method unrest]). When it is complete they rise up ([Rebellions]), so far only the commoners;
+##   multiply less, and their rebellion percent rises month after month ([method unrest]). When it is complete they rise up ([Rebellions]), so far only commoners and slaves;
 ## - slaves have no happiness: rebellion grows among them by itself, faster the more they are and the fewer have
 ##   a place to live ([Housing]);
 ## - each leader has a loyalty ([method loyalty_of]), which makes them more or less likely to rebel than the others;

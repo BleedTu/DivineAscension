@@ -231,7 +231,7 @@ func _captions() -> HBoxContainer:
 	var tips: PackedStringArray = ["", "", Lang.t("From taxes and needs. Below %d they work and multiply less, and may rebel.") % Game.content.classes.calm,
 		Lang.t("How much they own, from the gold they keep each month."), Lang.t("Grows slowly while they live well. The more loyal, the slower rebellion grows."),
 		Lang.t("The part of their share of the gold you take, or of the soldiers' wages."), "",
-		Lang.t("It rises while they are unhappy. At 100% they rise up; so far only commoners do.")]
+		Lang.t("It rises while they are unhappy. At 100% they rise up; so far only commoners and slaves do.")]
 	for index: int in words.size():
 		var word: Label = Parchment.label(words[index], Parchment.FADED_INK, 13)
 		word.tooltip_text = tips[index]
@@ -279,7 +279,7 @@ static func _ready_text(row: Row) -> String:
 		return Lang.t("They are ready to rise up")
 	var rebels: PlayerState = Rebellions.against(state, player.id)
 	if rebels != null:
-		return Lang.t("They are in open rebellion") if rebels.rebellion.place == row.worst else Lang.t("They will rise up when the other rebellion is over")
+		return Lang.t("They are in open rebellion") if rebels.rebellion.class_id == row.kind.id and (row.kind.id == ClassesDef.SLAVES or rebels.rebellion.place == row.worst) else Lang.t("They will rise up when the other rebellion is over")
 	var calm: int = player.calm_until - state.turn
 	if calm > 0:
 		return Lang.n("They will rise up when the calm is over, in %d month", "They will rise up when the calm is over, in %d months", calm) % calm
@@ -340,7 +340,7 @@ func _line(row: Row) -> PanelContainer:
 		_put(line, Control.new(), 4)
 	_add_tax(line, row)
 	if row.rebellion >= 0:
-		_put(line, Meter.make(ceili(row.rebellion / 100.0), "%s%%" % String.num(row.rebellion / 100.0, 1), BAD, pace_text(row) + "\n" + Lang.t("It rises while they are unhappy. At 100% they rise up; so far only commoners do.")), 7)
+		_put(line, Meter.make(ceili(row.rebellion / 100.0), "%s%%" % String.num(row.rebellion / 100.0, 1), BAD, pace_text(row) + "\n" + Lang.t("It rises while they are unhappy. At 100% they rise up; so far only commoners and slaves do.")), 7)
 	else:
 		_put(line, Control.new(), 7)
 	frame.add_child(line)
