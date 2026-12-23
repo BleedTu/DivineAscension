@@ -149,7 +149,7 @@ func test_commoners_bear_more_than_leaders() -> void:
 		_tax(core, class_id, 100)
 	for _count: int in 20:
 		_month(core)
-	assert_eq(_mood(core, "commoners").happiness, 40)
+	assert_eq(_mood(core, "commoners").happiness, 48, "they are used to 70 percent")
 	assert_eq(_mood(core, "leaders").happiness, 20)
 	assert_gt(_mood(core, "leaders").rebellion, _mood(core, "commoners").rebellion)
 	for class_id: String in ["commoners", "leaders"]:
@@ -369,7 +369,7 @@ func test_the_ai_taxes_what_people_bear_and_crowns_a_leader() -> void:
 	_region(core).moods["commoners"].happiness = 30
 	core.state.players[0].moods["leaders"].happiness = 70
 	LandPlanner.rule_people(core, 0)
-	assert_eq(core.state.players[0].taxes, {"leaders": 60, "commoners": 40} as Dictionary[String, int])
+	assert_eq(core.state.players[0].taxes, {"leaders": 60, "commoners": 60} as Dictionary[String, int])
 	assert_eq(Classes.ruler_of(core.state, 0).def_id, "captain")
 
 

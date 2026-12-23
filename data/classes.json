@@ -8,8 +8,8 @@
 		  "share": 10, "tax": 50, "fair": 50, "anger": 6, "change": 4, "needs": ["food"], "ample": 100 },
 		{ "id": "soldiers", "name": "Soldiers", "description": "Your troops. They want their wages and nothing else, and anger quickly when they are taxed or not paid.",
 		  "tax": 0, "fair": 0, "anger": 15, "change": 10, "needs": ["pay"], "ample": 200 },
-		{ "id": "commoners", "name": "Commoners", "description": "The free people and the workers of your regions. They keep little for how many they are, but bear taxes better than others.",
-		  "share": 10, "tax": 50, "fair": 50, "anger": 4, "change": 3, "needs": ["food"], "ample": 6 },
+		{ "id": "commoners", "name": "Commoners", "description": "The free people and the workers of your regions. They keep little for how many they are, but are used to high taxes.",
+		  "share": 10, "tax": 70, "fair": 70, "anger": 4, "change": 3, "needs": ["food"], "ample": 4 },
 		{ "id": "slaves", "name": "Slaves", "description": "They get nothing and nobody asks what they need. They work a little worse than commoners, and rebellion grows among them slowly by itself, faster the more of them there are." }
 	],
 	"factions": {},
