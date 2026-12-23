@@ -11,10 +11,14 @@ extends SceneTree
 ##   "$G" --headless --path . -s res://tools/cut_animation.gd -- --gif=cast.gif --unit=chronomancer
 ##
 ## Then: tools/fit_sprite.gd --unit=<id> --fix (moves every frame with the sprite) and "$G" --headless --path . --import.
+## A strip wider than graphics cards take ([constant MOST_WIDTH]) keeps only every second frame (or third, ...), each
+## shown for as long as the ones it stands for; always the first and the release frame.
 ## Reads GIF itself (Godot cannot): global and local colour tables, transparency, the three ways a frame is
 ## cleared before the next, interlaced frames.
 
 const OUT_DIR: String = "res://assets/units"
+## The widest picture every graphics card takes, in pixels.
+const MOST_WIDTH: int = 16384
 
 
 func _initialize() -> void:
@@ -37,6 +41,7 @@ func _initialize() -> void:
 	var release: int = int(options["release"]) if options.has("release") else animation.longest_hold()
 	release = clampi(release, 0, animation.frames.size() - 1)
 	var size: Vector2i = animation.frames[0].get_size()
+	release = animation.thin(ceili(size.x * animation.frames.size() / float(MOST_WIDTH)), release)
 	var strip: Image = Image.create_empty(size.x * animation.frames.size(), size.y, false, Image.FORMAT_RGBA8)
 	for index: int in animation.frames.size():
 		strip.blit_rect(animation.frames[index], Rect2i(Vector2i.ZERO, size), Vector2i(index * size.x, 0))
@@ -58,6 +63,26 @@ func _initialize() -> void:
 class Gif:
 	var frames: Array[Image] = []
 	var delays: Array[float] = []
+
+
+	## Keeps every [param step]th frame, counted from [param release] so that one stays, and the first; the kept ones
+	## show for the dropped ones too. Returns where the release frame is now.
+	func thin(step: int, release: int) -> int:
+		if step <= 1:
+			return release
+		var kept: Array[Image] = []
+		var times: Array[float] = []
+		var at: int = 0
+		for index: int in frames.size():
+			if index == 0 or (index - release) % step == 0:
+				if index == release:
+					at = kept.size()
+				kept.append(frames[index])
+				times.append(0.0)
+			times[-1] += delays[index]
+		frames = kept
+		delays = times
+		return at
 
 	## The frame after the first that shows longest (the first is often held as the standing pose).
 	func longest_hold() -> int:

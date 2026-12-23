@@ -102,6 +102,11 @@ var _clock: float = 0.0
 var _frozen: bool = false
 ## Strikes shown this beat: from, to (Vector2 squares), text, color.
 var _flashes: Array[Dictionary] = []
+## What long casts will do when they land ([method _when]): {"at": replay time, "act": Callable}.
+var _pending: Array[Dictionary] = []
+## Replay time this fight beat began, and until when long casts in it need it to go on.
+var _fight_began: float = 0.0
+var _casts_until: float = 0.0
 var _speed: float = 1.0
 var _field_size: Vector2i = Vector2i(28, 20)
 var _cell: float = 20.0
@@ -439,10 +444,6 @@ func freeze_at(round_number: int, striker_def: String = "", cell: float = 0.0, f
 	if stop <= _rounds.size():
 		_start_moves(stop)
 		_settle_moves()
-		_fight(stop)
-	_clock += maxf(animation_time, 0.0)
-	_phase = "fight"
-	_timer = INF
 	if cell > 0.0:
 		_cell = clampf(cell, _min_cell(), MAX_CELL)
 	var focus: Dictionary = _unit(focus_unit) if focus_unit != 0 else {}
@@ -450,6 +451,13 @@ func freeze_at(round_number: int, striker_def: String = "", cell: float = 0.0, f
 		var at: Vector2 = focus["to"]
 		_origin = get_viewport_rect().size * 0.5 - (at + Vector2(0.5, 0.5)) * _cell
 	_clamp_view()
+	# After the view is set: a long cast is given time only where it can be seen.
+	if stop <= _rounds.size():
+		_fight(stop)
+	_clock += maxf(animation_time, 0.0)
+	_land_blows()
+	_phase = "fight"
+	_timer = INF
 	queue_redraw()
 
 
@@ -493,6 +501,7 @@ func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String,
 	_round = 0
 	_phase = "done"
 	_flashes.clear()
+	_pending.clear()
 	_title.text = title
 	_status.text = hint
 	_skip_button.visible = false
@@ -725,6 +734,7 @@ func _begin(keep_view: bool) -> void:
 	_timer = 0.4
 	_frozen = false
 	_flashes.clear()
+	_pending.clear()
 	var owners: Array = DictRead.get_array(_battle, "owners")
 	_title.text = Lang.t("Battle: %s (attacking) vs %s   |   %s") % [_side_name(owners, Battle.ATTACKER),
 		_side_name(owners, Battle.DEFENDER), _place_name(DictRead.get_dict(_battle, "field"))]
@@ -864,6 +874,7 @@ func _process(delta: float) -> void:
 		return
 	if not is_inf(_timer):
 		_clock += delta * _speed
+		_land_blows()
 	_timer -= delta * _speed
 	if _timer <= 0.0:
 		_next_beat()
@@ -877,7 +888,7 @@ func _next_beat() -> void:
 	if _phase == "move":
 		_fight(_round)
 		_phase = "fight"
-		_timer = FIGHT_SECONDS
+		_timer = maxf(FIGHT_SECONDS, _casts_until - _clock)
 	elif _round < _rounds.size():
 		_round += 1
 		_start_moves(_round)
@@ -935,6 +946,7 @@ func _turn_toward(unit: Dictionary, toward: Variant) -> void:
 
 ## Clears the flashes and attack poses of the beat just shown.
 func _end_strikes() -> void:
+	_land_blows(true)
 	_snap_dirty = true
 	_flashes.clear()
 	for unit_id: int in _units:
@@ -952,7 +964,50 @@ func _settle_moves() -> void:
 func _strike(unit: Dictionary) -> void:
 	if not DictRead.get_bool(unit, "striking"):
 		unit["struck_at"] = _clock
+		unit["slowly"] = _has_time(unit)
+		if unit["slowly"]:
+			# The end of the cast may run on while the units move.
+			_casts_until = maxf(_casts_until, _clock + AttackAnimation.of(DictRead.get_string(unit, "def")).length(true) - MOVE_SECONDS)
 	unit["striking"] = true
+
+
+## Whether the fight waits for the attack of [param unit]: a long cast ([method AttackAnimation.is_long]) that can be
+## seen, on screen and close enough to show it.
+func _has_time(unit: Dictionary) -> bool:
+	if _frozen or _cell < FAR_CELL:
+		return false
+	var animation: AttackAnimation = AttackAnimation.of(DictRead.get_string(unit, "def"))
+	var at: Vector2 = unit["to"]
+	return animation != null and animation.is_long() and Rect2(Vector2.ZERO, get_viewport_rect().size).has_point(_screen(at))
+
+
+## Whether [param unit] still shows its blow: a quick one does not stay in its pose while a long cast goes on.
+func _in_strike(unit: Dictionary) -> bool:
+	return DictRead.get_bool(unit, "striking") and (DictRead.get_bool(unit, "slowly")
+		or _clock - DictRead.get_float(unit, "struck_at") <= FIGHT_SECONDS)
+
+
+## Does [param act] when a blow lands at replay time [param at]: at once for a quick one, later for a long cast.
+func _when(at: float, act: Callable) -> void:
+	if at - _clock <= AttackAnimation.RELEASE_AT:
+		act.call()
+	else:
+		_pending.append({"at": at, "act": act})
+
+
+## Does what the long casts that have landed by now do; with [param all], those still to land too.
+func _land_blows(all: bool = false) -> void:
+	if _pending.is_empty():
+		return
+	var waiting: Array[Dictionary] = []
+	for blow: Dictionary in _pending:
+		if all or DictRead.get_float(blow, "at") <= _clock:
+			var act: Callable = blow["act"]
+			act.call()
+			_snap_dirty = true
+		else:
+			waiting.append(blow)
+	_pending = waiting
 
 
 ## Replay time when the blow of [param unit] (striking this beat) lands: at once for a still pose, at the
@@ -960,7 +1015,7 @@ func _strike(unit: Dictionary) -> void:
 func _lands_at(unit: Dictionary) -> float:
 	var def: UnitDef = Game.content.get_unit(DictRead.get_string(unit, "def"))
 	var animation: AttackAnimation = AttackAnimation.of(def.id) if def != null and not _frozen else null
-	return DictRead.get_float(unit, "struck_at", _clock) + (AttackAnimation.RELEASE_AT if animation != null else 0.0)
+	return DictRead.get_float(unit, "struck_at", _clock) + (animation.lands_after(DictRead.get_bool(unit, "slowly")) if animation != null else 0.0)
 
 
 static func _effect_color(effect: String) -> Color:
@@ -971,7 +1026,10 @@ static func _effect_color(effect: String) -> Color:
 ## Applies one round's strikes, effects, breaks and flights, and shows them as flashes. Kinds it does not know
 ## are skipped.
 func _fight(round_number: int) -> void:
+	_land_blows(true)
 	_snap_dirty = true
+	_fight_began = _clock
+	_casts_until = 0.0
 	if round_number < 1 or round_number > _rounds.size():
 		return
 	for action: Dictionary in _rounds[round_number - 1]:
@@ -984,13 +1042,18 @@ func _fight(round_number: int) -> void:
 				_strike(actor)
 				var hit: bool = DictRead.get_bool(action, "hit")
 				var damage: int = DictRead.get_int(action, "damage")
+				var lands: float = _lands_at(actor)
+				# What the blow does besides follows it in the report.
+				target["hit_at"] = lands
 				if hit:
-					target["hp"] = DictRead.get_int(target, "hp") - damage
+					_when(lands, func() -> void: target["hp"] = DictRead.get_int(target, "hp") - damage)
 				if DictRead.get_bool(action, "killed"):
 					target["dead"] = true
 					# It falls when the blow lands (an attack animation's release frame).
-					target["falls_at"] = _lands_at(actor)
-				actor["hp"] = DictRead.get_int(actor, "hp") + DictRead.get_int(action, "drained")
+					target["falls_at"] = lands
+				var drained: int = DictRead.get_int(action, "drained")
+				if drained != 0:
+					_when(lands, func() -> void: actor["hp"] = DictRead.get_int(actor, "hp") + drained)
 				_turn_toward(actor, target["to"])
 				var shown: String = ("-%d" % damage) if hit else Lang.t("miss")
 				if DictRead.get_bool(action, "through"):
@@ -999,7 +1062,7 @@ func _fight(round_number: int) -> void:
 					shown += "!"
 				if DictRead.get_bool(action, "spell") and damage == 0:
 					shown = ""
-				_flashes.append({"from": actor["to"], "to": target["to"], "text": shown, "after": _lands_at(actor),
+				_flashes.append({"from": actor["to"], "to": target["to"], "text": shown, "after": lands,
 					"color": ATTACK_FLASH if DictRead.get_int(actor, "side") == Battle.ATTACKER else DEFEND_FLASH,
 					"melee": not DictRead.get_bool(action, "ranged") and not DictRead.get_bool(action, "spell"),
 					"big": DictRead.get_bool(action, "killed") or DictRead.get_bool(action, "crit") or DictRead.get_bool(action, "spell")})
@@ -1040,23 +1103,25 @@ func _fight(round_number: int) -> void:
 					continue
 				var effect: String = DictRead.get_string(action, "effect")
 				var effects: Dictionary = marked["effects"]
+				var after: float = DictRead.get_float(marked, "hit_at")
 				if DictRead.get_string(action, "kind") == "effect":
-					effects[effect] = true
-					_flashes.append({"from": marked["to"], "to": marked["to"], "text": effect, "color": _effect_color(effect)})
+					_when(after, func() -> void: effects[effect] = true)
+					_flashes.append({"from": marked["to"], "to": marked["to"], "text": effect, "color": _effect_color(effect), "after": after})
 				elif DictRead.get_string(action, "kind") == "recover":
-					effects.erase(effect)
+					_when(after, func() -> void: effects.erase(effect))
 				else:
-					_flashes.append({"from": marked["to"], "to": marked["to"], "text": "resists", "color": Color(0.85, 0.85, 0.85)})
+					_flashes.append({"from": marked["to"], "to": marked["to"], "text": "resists", "color": Color(0.85, 0.85, 0.85), "after": after})
 			"break":
 				var breaker: Dictionary = _unit(DictRead.get_int(action, "actor"))
 				var object_id: int = DictRead.get_int(action, "object")
 				if breaker.is_empty() or not _objects.has(object_id):
 					continue
 				var object: Dictionary = _objects[object_id]
-				object["hp"] = DictRead.get_int(object, "hp") - DictRead.get_int(action, "damage")
-				object["destroyed"] = DictRead.get_bool(action, "destroyed")
-				_ground_layer.queue_redraw()
 				_strike(breaker)
+				_when(_lands_at(breaker), func() -> void:
+					object["hp"] = DictRead.get_int(object, "hp") - DictRead.get_int(action, "damage")
+					object["destroyed"] = DictRead.get_bool(action, "destroyed")
+					_ground_layer.queue_redraw())
 				_turn_toward(breaker, object["cell"])
 				_flashes.append({"from": breaker["to"], "to": object["cell"], "text": "-%d" % DictRead.get_int(action, "damage"),
 					"color": Color(0.85, 0.75, 0.6), "after": _lands_at(breaker), "melee": true,
@@ -1436,7 +1501,9 @@ func _draw_flashes(far: bool, view: Rect2) -> void:
 	var font_size: int = clampi(int(_cell * 0.5), 11, 20)
 	var seen: Rect2 = view.grow(_cell * 2.0)
 	for flash: Dictionary in _flashes:
-		if DictRead.get_float(flash, "after") > _clock:
+		# From when its blow lands, as long as in an ordinary beat, even when a long cast goes on.
+		var since: float = maxf(DictRead.get_float(flash, "after"), _fight_began)
+		if since > _clock or _clock > since + FIGHT_SECONDS:
 			continue
 		var from_cell: Vector2 = flash["from"]
 		var to_cell: Vector2 = flash["to"]
@@ -1670,7 +1737,7 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float, layer: int) -> 
 		_draw_sprite(unit, card, hp_bar, alpha)
 		return
 	# A bevelled frame in the owner's colour, brighter while the unit strikes.
-	var light: Color = Color(color.lightened(0.6 if DictRead.get_bool(unit, "striking") else 0.3), card_alpha)
+	var light: Color = Color(color.lightened(0.6 if _in_strike(unit) else 0.3), card_alpha)
 	var dark: Color = Color(color.darkened(0.7), card_alpha)
 	# As thin rectangles, like the card and its health bar, so the whole layer goes to the screen in one batch.
 	_pen.draw_rect(Rect2(card.position - Vector2(0.75, 0.75), Vector2(card.size.x + 1.5, 1.5)), light)
@@ -1699,13 +1766,13 @@ func _draw_unit(unit: Dictionary, color: Color, progress: float, layer: int) -> 
 func _draw_sprite(unit: Dictionary, card: Rect2, hp_bar: float, alpha: float) -> void:
 	var def: UnitDef = Game.content.get_unit(DictRead.get_string(unit, "def"))
 	var art: CanvasTexture = PlaceholderArt.smooth_texture("units", def.id) if def != null else null
-	var pose: CanvasTexture = PlaceholderArt.attack_texture(def.id) if def != null and DictRead.get_bool(unit, "striking") else null
+	var pose: CanvasTexture = PlaceholderArt.attack_texture(def.id) if def != null and _in_strike(unit) else null
 	var spill: float = 0.0
 	var frame: Rect2 = Rect2()
 	# An attack animation plays from the strike on, into the next beat; a still pose shows while striking.
 	var animation: AttackAnimation = AttackAnimation.of(def.id) if def != null and art != null and not _frozen else null
 	if animation != null and unit.has("struck_at"):
-		var shown: int = animation.frame_at(_clock - DictRead.get_float(unit, "struck_at"))
+		var shown: int = animation.frame_at(_clock - DictRead.get_float(unit, "struck_at"), DictRead.get_bool(unit, "slowly"))
 		if shown >= 0:
 			art = animation.texture
 			frame = animation.region(shown)

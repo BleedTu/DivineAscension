@@ -58,7 +58,10 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
   frame), and saves the release frame as `<id>_attack.png`. The release frame is when the blow lands or the
   spell leaves the hand: the frame held longest after the first, or `--release=N`. In battle every
   animation lands its release when the hit shows, a quarter of a second into the strike: the standing
-  hold is skipped and a longer wind-up plays faster. Then `tools/fit_sprite.gd --unit=<id> --fix` moves
+  hold is skipped and a longer wind-up plays faster. A long cast (a wind-up drawn longer than 1 second) gets
+  its time instead: it plays twice as fast as drawn, and the round waits for it while it is on screen and not
+  zoomed far out. A strip wider than 16384 px keeps only every second frame
+  (or third, ...). Then `tools/fit_sprite.gd --unit=<id> --fix` moves
   every frame with the sprite. Map cards stay still.
 - Keep the feet line: the lowest solid pixel 2 px above the bottom edge (row 61 of 64), in both poses. A
   sprite whose feet sit higher floats above its base.

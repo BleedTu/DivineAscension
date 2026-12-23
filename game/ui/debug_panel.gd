@@ -7,7 +7,7 @@ extends PanelContainer
 ## ([member MapView.picking]); "the army" is the army selected on the map.
 ## Must never: change the game state itself; everything that changes the game goes through [method Game.submit].
 
-const WIDTH: float = 360.0
+const WIDTH: float = 410.0
 const SPEEDS: Array[float] = [1.0, 3.0, 10.0]
 
 var map_view: MapView
@@ -20,6 +20,12 @@ var arena: Callable
 ## The AI plays every side for some months (main.gd autoplay).
 var autoplay: Callable
 
+## The Units tab: what to look for, how many, the list and the unit picked in it.
+var _unit_search: LineEdit
+var _spawn_count: SpinBox
+var _unit_rows: Array[UnitRow] = []
+var _spawn_unit: String = ""
+var _spawn_label: Label
 var _tabs: TabContainer
 var _army_label: Label
 var _tile_label: Label
@@ -75,6 +81,7 @@ func _ready() -> void:
 	_army_label.custom_minimum_size = Vector2(WIDTH, 0)
 	column.add_child(tabs)
 	tabs.add_child(_cheats_tab())
+	tabs.add_child(_units_tab())
 	tabs.add_child(_map_tab())
 	tabs.add_child(_time_tab())
 	tabs.add_child(_battle_tab())
@@ -106,7 +113,7 @@ func toggle() -> void:
 		_refresh()
 
 
-## Opens the panel on the tab called [param title] (Cheats, Map, Time, Battle, Display).
+## Opens the panel on the tab called [param title] (Cheats, Units, Map, Time, Battle, Display).
 func open_tab(title: String) -> void:
 	visible = true
 	for index: int in _tabs.get_tab_count():
@@ -220,6 +227,109 @@ func _cheats_tab() -> Control:
 		command.def_id = _picked(_trait_pick)
 		Game.submit(command)))
 	return tab
+
+
+## Every unit there is with its picture; the one clicked can be put on the map or into the selected army.
+func _units_tab() -> Control:
+	var tab: VBoxContainer = _tab("Units")
+	var top: HBoxContainer = HBoxContainer.new()
+	tab.add_child(top)
+	_unit_search = LineEdit.new()
+	_unit_search.placeholder_text = "Search"
+	_unit_search.clear_button_enabled = true
+	_unit_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_unit_search.text_changed.connect(func(_text: String) -> void: _filter_units())
+	top.add_child(_unit_search)
+	_spawn_count = _spin(1, 100, 1)
+	_spawn_count.tooltip_text = "How many"
+	top.add_child(_spawn_count)
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(WIDTH, 380)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tab.add_child(scroll)
+	var list: VBoxContainer = VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 2)
+	scroll.add_child(list)
+	var defs: Array[UnitDef] = []
+	defs.assign(Game.content.units.values())
+	defs.sort_custom(func(a: UnitDef, b: UnitDef) -> bool: return a.name.naturalnocasecmp_to(b.name) < 0)
+	var group: ButtonGroup = ButtonGroup.new()
+	for def: UnitDef in defs:
+		var row: UnitRow = UnitRow.new(def)
+		row.button_group = group
+		row.pressed.connect(func() -> void: _choose_unit(def.id))
+		list.add_child(row)
+		_unit_rows.append(row)
+	_spawn_label = _caption("Click a unit")
+	tab.add_child(_spawn_label)
+	var actions: HBoxContainer = HBoxContainer.new()
+	tab.add_child(actions)
+	actions.add_child(_button("Put on the map", _spawn_on_map,
+		"Then click a tile: they appear there as a new army of yours, with a commander if they have none"))
+	actions.add_child(_button("Into the selected army", func() -> void:
+		if _spawn_unit.is_empty():
+			hud.show_message("Click a unit in the list first.")
+			return
+		var command: DebugCommand = _army_cheat("add_units")
+		command.def_id = _spawn_unit
+		command.count = int(_spawn_count.value)
+		Game.submit(command)))
+	return tab
+
+
+func _choose_unit(unit_id: String) -> void:
+	_spawn_unit = unit_id
+	_spawn_label.text = "Chosen: %s" % Game.content.get_unit(unit_id).name
+
+
+func _spawn_on_map() -> void:
+	if _spawn_unit.is_empty():
+		hud.show_message("Click a unit in the list first.")
+		return
+	_pick_tile("Click where they appear", func(pos: WorldPos) -> void:
+		var command: DebugCommand = _cheat("spawn_units")
+		command.def_id = _spawn_unit
+		command.count = int(_spawn_count.value)
+		command.pos = pos
+		Game.submit(command))
+
+
+## Shows only the units whose name or id has the searched text in it.
+func _filter_units() -> void:
+	var wanted: String = _unit_search.text.strip_edges()
+	for row: UnitRow in _unit_rows:
+		row.visible = wanted.is_empty() or row.def.name.containsn(wanted) or row.def.id.containsn(wanted)
+
+
+## A unit in the list: its picture (or its letter, without one) and its name.
+class UnitRow:
+	extends Button
+
+	const SIDE: float = 48.0
+
+	var def: UnitDef
+
+
+	func _init(unit: UnitDef) -> void:
+		def = unit
+		toggle_mode = true
+		focus_mode = Control.FOCUS_NONE
+		custom_minimum_size = Vector2(0, SIDE + 4.0)
+		mouse_filter = Control.MOUSE_FILTER_PASS
+		tooltip_text = def.id
+
+
+	func _draw() -> void:
+		var card: Rect2 = Rect2(4.0, 2.0, SIDE, SIDE)
+		draw_rect(card, Color(0.36, 0.4, 0.44))
+		var art: CanvasTexture = PlaceholderArt.smooth_texture("units", def.id)
+		if art != null:
+			PlaceholderArt.draw_in_card(self, art, card, 1, def.draw_size / 100.0)
+		else:
+			draw_string(ThemeDB.fallback_font, card.position + Vector2(0, SIDE * 0.7), def.symbol, HORIZONTAL_ALIGNMENT_CENTER, SIDE, 26)
+		draw_string(ThemeDB.fallback_font, Vector2(card.end.x + 10.0, size.y * 0.5 + 5.0), def.name, HORIZONTAL_ALIGNMENT_LEFT,
+			size.x - card.end.x - 14.0, 15)
 
 
 func _map_tab() -> Control:

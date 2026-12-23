@@ -18,7 +18,7 @@ extends Node
 ##   --fog=off             no fog of war: the whole map shows, for screenshots of map art and measuring
 ##   --frost              the northern fjords freeze over (a debug cheat), for screenshots
 ##   --night              night has fallen (as a ritual will bring it), for screenshots of the night light
-##   --debug-panel=Tab    open the debug panel (F12) at start on that tab (Cheats, Map, Time, Battle,
+##   --debug-panel=Tab    open the debug panel (F12) at start on that tab (Cheats, Units, Map, Time, Battle,
 ##                        Display), for screenshots
 ##   --relations          open the relations window at start, for screenshots
 ##   --empire             open the Senator's Empire window at start, for screenshots

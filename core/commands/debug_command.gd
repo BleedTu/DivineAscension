@@ -7,6 +7,8 @@ extends Command
 ## Actions ([member action]) and the fields each uses:
 ## - resources: [member amount] more of every resource the player has (and gold).
 ## - add_units: [member count] units of [member def_id] join army [member army_id].
+## - spawn_units: [member count] units of [member def_id] appear at [member pos] as a new army of the player, ready to
+##   move; units that are no commanders get one to lead them ([method _leader_for]).
 ## - heal: every unit of army [member army_id] back to full health.
 ## - kill: army [member army_id] (anyone's) is removed with all it carries.
 ## - refill: army [member army_id] gets all its movement back.
@@ -29,13 +31,13 @@ extends Command
 ## - frost: the fjords of every world with frost freeze over now, or thaw when they are frozen ([Perils]).
 
 const TYPE: String = "debug"
-const ACTIONS: PackedStringArray = ["resources", "add_units", "heal", "kill", "refill", "teleport", "give_item", "take_site",
+const ACTIONS: PackedStringArray = ["resources", "add_units", "spawn_units", "heal", "kill", "refill", "teleport", "give_item", "take_site",
 	"spawn_group", "refill_slots", "give_trait", "level_up", "set_relation", "add_favor", "add_damage", "decree", "frost", "fog", "regions",
 	"people", "finish_buildings"]
 ## Actions that act on an army.
 const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up", "people"]
 ## Actions that act on a place.
-const ON_PLACE: PackedStringArray = ["teleport", "take_site", "spawn_group"]
+const ON_PLACE: PackedStringArray = ["teleport", "take_site", "spawn_group", "spawn_units"]
 
 var action: String = ""
 var army_id: int = 0
@@ -77,6 +79,11 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 				return CommandResult.refused(Lang.t("No unit '%s'.") % def_id)
 			if army.leaderless() and army.owner != GameState.NEUTRAL:
 				return CommandResult.refused(Lang.t("That army has no commander."))
+		"spawn_units":
+			if content.get_unit(def_id) == null:
+				return CommandResult.refused(Lang.t("No unit '%s'.") % def_id)
+			if not ConquestRules.hostile_armies_at(content, state, pos, player).is_empty():
+				return CommandResult.refused(Lang.t("Enemies stand on that tile."))
 		"give_item":
 			if content.get_item(def_id) == null:
 				return CommandResult.refused(Lang.t("No item '%s'.") % def_id)
@@ -113,6 +120,20 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			var def: UnitDef = content.get_unit(def_id)
 			for _i: int in maxi(count, 1):
 				army.units.append(UnitState.create(state.new_id(), def))
+		"spawn_units":
+			var spawned: ArmyState = ArmyState.new()
+			spawned.id = state.new_id()
+			spawned.owner = player
+			spawned.pos = pos.duplicate_pos()
+			var kind: UnitDef = content.get_unit(def_id)
+			var leader: UnitDef = kind if kind.commander else _leader_for(content, state)
+			if leader != kind and leader != null:
+				spawned.units.append(UnitState.create(state.new_id(), leader))
+			for _i: int in maxi(count, 1):
+				spawned.units.append(UnitState.create(state.new_id(), kind))
+			spawned.leader_id = spawned.units[0].id
+			spawned.rest(content)
+			state.armies[spawned.id] = spawned
 		"heal":
 			for unit: UnitState in army.units:
 				var def: UnitDef = Traits.fighting_def(content, army, unit)
@@ -193,6 +214,19 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		if turned != null:
 			events.append(turned)
 	return events
+
+
+## Who leads spawned units: the first ordinary commander the player's faction recruits, else the first there is.
+func _leader_for(content: ContentDB, state: GameState) -> UnitDef:
+	var faction: FactionDef = content.get_faction(state.players[player].faction_id)
+	var ids: PackedStringArray = faction.recruits.duplicate() if faction != null else PackedStringArray()
+	for unit_id: String in content.units:
+		ids.append(unit_id)
+	for unit_id: String in ids:
+		var def: UnitDef = content.get_unit(unit_id)
+		if def != null and def.commander and def.tags.has("mercenary"):
+			return def
+	return null
 
 
 func _fields() -> Dictionary:
