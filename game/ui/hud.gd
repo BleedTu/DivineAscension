@@ -561,9 +561,10 @@ func _refresh() -> void:
 			_imperial_button.text = Lang.t("Empire: %d gold owed") % player.owed
 		_imperial_button.tooltip_text = Imperium.rank_name(Game.content, state, player) + "\n" + Lang.t("Key: %s") % "P"
 	_status.tooltip_text = Lang.t("%s, %d sites") % [faction.name if faction != null else player.faction_id, state.sites_of(player.id).size()]
-	_status.tooltip_text += "\n" + Lang.t(
-		"Chaos %d of %d: each month you have a %.0f%% chance of a random event, and worse events become possible as it rises.") % [
-		state.chaos, Game.content.chaos_max, WorldEvents.event_chance(Game.content, state)]
+	if Game.content.chaos_enabled:
+		_status.tooltip_text += "\n" + Lang.t(
+			"Chaos %d of %d: each month you have a %.0f%% chance of a random event, and worse events become possible as it rises.") % [
+			state.chaos, Game.content.chaos_max, WorldEvents.event_chance(Game.content, state)]
 	_recruit_button.disabled = RecruitWindow.recruit_sites().is_empty()
 	_recruit_button.tooltip_text = Lang.t("You hold no site that recruits.") if _recruit_button.disabled else ""
 	if _recruit_window.visible:

@@ -6,11 +6,14 @@ extends RefCounted
 ##   goes below 0 or above its maximum.
 ## - Each month every player still in the game rolls for an event: the chance grows with Chaos. The event is
 ##   picked by weight among those possible at the current Chaos level that have a target for that player.
+## - Both can be switched off for every game ([member ContentDB.chaos_enabled]).
 ## - Every roll uses the game's [GameRng], so events replay exactly.
 
 
-## Raises (or lowers) the Chaos level by [param amount], within its limits.
+## Raises (or lowers) the Chaos level by [param amount], within its limits. Does nothing while Chaos is switched off.
 static func add_chaos(content: ContentDB, state: GameState, amount: int) -> void:
+	if not content.chaos_enabled:
+		return
 	state.chaos = clampi(state.chaos + amount, 0, content.chaos_max)
 
 
@@ -23,7 +26,7 @@ static func event_chance(content: ContentDB, state: GameState) -> float:
 static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	add_chaos(content, state, content.chaos_per_month)
-	if not state.random_events:
+	if not content.chaos_enabled or not state.random_events:
 		return events
 	var chance: float = event_chance(content, state)
 	for player: PlayerState in state.players:

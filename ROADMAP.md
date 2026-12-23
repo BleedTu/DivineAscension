@@ -252,6 +252,7 @@ Lasting choices per class that change their stats, with costs and trade-offs.
 ### 14. Events 2.0
 - **A framework:** conditions, effects, world flags, global and world events, and events that exclude each other. Anyone can trigger them: players, NPC factions and gods.
 - **Today's random events** become one kind among many.
+- **Rework the random events and the Chaos level.** Both are switched off for now, so that the rest of the game can be tested without them (`"enabled"` under `chaos` in `data/rules.json`). The 13 events and their texts are placeholders. *To decide:* what Chaos does besides events, what raises and lowers it, which events stay, and whether the Revolt event goes, now that unhappy people rebel by themselves (step 11).
 - **Reminder: the blood biome.** It is not part of the map from the start: a god brings it into the world, as a kind of event. The creative lead works out the details later. Its trees are ready (`assets/decor/blood_forest_*.png`: groves, dense forest and six single trees).
 
 ### 15. NPC factions and gods

@@ -5,8 +5,14 @@ extends GutTest
 var core: GameCore
 
 
+## Events and Chaos are switched off in the game for now; these tests check them switched on.
 func before_each() -> void:
+	TestFixtures.content().chaos_enabled = true
 	core = TestFixtures.arena(PackedStringArray(["pppppppp", "pppppppp", "pppppppp", "pppppppp"]))
+
+
+func after_all() -> void:
+	TestFixtures.content().chaos_enabled = ContentDB.load_from_dir().chaos_enabled
 
 
 func _event(id: String) -> EventDef:
@@ -152,3 +158,15 @@ func test_random_events_can_be_switched_off() -> void:
 			for event: GameEvent in game.submit(EndTurnCommand.create(game.state.current().id)).events:
 				assert_ne(event.type, GameEvent.WORLD_EVENT)
 	assert_eq(GameSetup.from_dict(setup.to_dict()).random_events, false)
+
+
+func test_everything_can_be_switched_off_by_the_rules() -> void:
+	core.content.chaos_enabled = false
+	var game: GameCore = TestFixtures.new_core(11)
+	game.state.chaos = 60
+	for _month: int in 50:
+		for _seat: int in game.state.players.size():
+			for event: GameEvent in game.submit(EndTurnCommand.create(game.state.current().id)).events:
+				assert_ne(event.type, GameEvent.WORLD_EVENT, "also in a game that began with events")
+	WorldEvents.add_chaos(core.content, game.state, 5)
+	assert_eq(game.state.chaos, 60)
