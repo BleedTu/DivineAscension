@@ -1,0 +1,150 @@
+class_name LandPlanner
+extends RefCounted
+## What the AI player does with the people of its regions ([Population]): which sites it opens and closes, what it
+## builds where, and how many it leaves to multiply rather than train.
+##
+## It keeps [constant KEPT_FREE] percent of a region's people free, builds what it earns least of, and in danger
+## closes the sites around its home to recruit their workers. Everything goes through ordinary commands.
+
+## Percent of a region's people it leaves free when it builds, opens a site or recruits.
+const KEPT_FREE: int = 50
+## The best tiles of a region it looks at for each building.
+const TILES_EACH: int = 3
+## How little of a resource it earns makes it worth more: the worth of its goods grows by up to this many times.
+const LACK: float = 2.0
+## With this much of a resource in stock, more of it is worth half.
+const PLENTY: float = 200.0
+## With fewer troops than this it recruits before it saves for a building.
+const TROOPS_FIRST: int = 20
+## Fewer free people than this at a threatened home: its sites close.
+const TOO_FEW: int = 15
+
+## One building it could put up.
+class Spot:
+	var pos: WorldPos
+	var building: SiteDef
+	var region: int = -1
+	var value: float = 0.0
+
+
+## Opens the closed sites it has people for; at a home in danger it closes them all instead.
+static func open_sites(core: GameCore, player_id: int, threatened: bool) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	var state: GameState = core.state
+	var home: SiteState = state.get_site(state.players[player_id].home_site)
+	for site: SiteState in state.sites_of(player_id):
+		var def: SiteDef = core.content.get_site(site.def_id)
+		var region: RegionMap.Region = Population.region_at(state, site.pos)
+		if region == null or def == null or def.workers <= 0:
+			continue
+		var closed: bool = Population.is_closed(core.content, state, site)
+		var at_home: bool = home != null and region == Population.region_at(state, home.pos)
+		var order: WorkCommand = null
+		if threatened and at_home:
+			if not closed and region.free_people() < TOO_FEW:
+				order = WorkCommand.create(player_id, site.id, false)
+		elif closed and can_spare(core, site.pos, def.workers):
+			order = WorkCommand.create(player_id, site.id, true)
+		if order != null and order.validate(core.content, state).ok:
+			events.append_array(core.submit(order).events)
+	return events
+
+
+## Whether enough of the people at [param pos] stay free when [param count] of them are taken; always where sites and
+## recruits need no people.
+static func can_spare(core: GameCore, pos: WorldPos, count: int) -> bool:
+	var region: RegionMap.Region = Population.region_at(core.state, pos)
+	if region == null:
+		return true
+	var index: int = core.state.worlds[pos.world].regions.region_at(pos.cell)
+	var free: int = region.free_people()
+	var all: int = free + Population.workers_in(core.content, core.state, pos.world, index)
+	return (free - count) * 100 >= all * KEPT_FREE
+
+
+## Everything worth building in the regions whose people obey [param player_id], money aside: the best tiles for each
+## building where enough people stay free.
+static func spots(core: GameCore, player_id: int) -> Array[Spot]:
+	var found: Array[Spot] = []
+	var state: GameState = core.state
+	var content: ContentDB = core.content
+	var income: Dictionary[String, int] = {}
+	for world: int in state.worlds.size():
+		var map: RegionMap = Population.on(state, world)
+		if map == null:
+			continue
+		if income.is_empty():
+			income = Economy.income_of(content, state, player_id)
+		for region: int in map.list.size():
+			if not map.is_present(player_id, region) or map.list[region].ocean \
+					or Population.commander_of(content, state, world, region) != player_id:
+				continue
+			for building: SiteDef in content.sites.values():
+				if building.build != null and can_spare(core, WorldPos.at(world, map.list[region].middle), building.workers):
+					_add_best_tiles(core, player_id, world, region, building, income, found)
+	return found
+
+
+static func _add_best_tiles(core: GameCore, player_id: int, world: int, region: int, building: SiteDef,
+		income: Dictionary[String, int], found: Array[Spot]) -> void:
+	var state: GameState = core.state
+	var map: RegionMap = state.worlds[world].regions
+	var best: Array[Vector2i] = []
+	for tile: int in map.tiles_of(region):
+		var cell: Vector2i = Vector2i(tile % map.width, floori(float(tile) / map.width))
+		if not building.build.terrain.has(state.worlds[world].terrain_at(cell)):
+			continue
+		# (control, tile): the strongest first, the first of them when equal.
+		var rated: Vector2i = Vector2i(map.share_at(player_id, tile), -tile)
+		if best.size() == TILES_EACH and rated <= best[-1]:
+			continue
+		if state.site_at(WorldPos.at(world, cell)) != null:
+			continue
+		best.append(rated)
+		best.sort()
+		best.reverse()
+		if best.size() > TILES_EACH:
+			best.pop_back()
+	var worth: float = 0.0
+	var stock: Dictionary[String, int] = state.players[player_id].resources
+	for resource_id: String in building.income:
+		var earned: int = income[resource_id] if income.has(resource_id) else 0
+		var needed: float = (1.0 + LACK * 10.0 / (10.0 + maxi(earned, 0))) * PLENTY / (PLENTY + maxi(stock[resource_id] if stock.has(resource_id) else 0, 0))
+		worth += building.income[resource_id] * 3.0 * core.content.resource_value(resource_id) * needed
+	for rated: Vector2i in best:
+		var spot: Spot = Spot.new()
+		spot.pos = WorldPos.at(world, Vector2i(-rated.y % map.width, floori(float(-rated.y) / map.width)))
+		spot.building = building
+		spot.region = region
+		# Its own site adds to its control of the tile.
+		spot.value = worth * mini(rated.x + core.content.regions.held, 100) / 100.0
+		found.append(spot)
+
+
+## What [param player_id] keeps back when it recruits: the price of the building it wants most, once it has troops.
+static func saving(core: GameCore, player_id: int, wanted: Array[Spot]) -> Dictionary[String, int]:
+	if wanted.is_empty():
+		return {}
+	var troops: int = 0
+	for army: ArmyState in core.state.armies_of(player_id, true):
+		troops += army.units.size()
+	var best: Spot = null
+	for spot: Spot in wanted:
+		if best == null or spot.value > best.value:
+			best = spot
+	if best == null or troops < TROOPS_FIRST:
+		return {}
+	return best.building.build.cost
+
+
+## Those of [param wanted] that [param player_id] can pay for after [param claimed] (the prices of what its armies are on
+## their way to build), and not in a region [param taken] already.
+static func affordable(core: GameCore, player_id: int, wanted: Array[Spot], claimed: Dictionary[String, int], taken: PackedInt32Array) -> Array[Spot]:
+	var found: Array[Spot] = []
+	for spot: Spot in wanted:
+		var price: Dictionary[String, int] = claimed.duplicate()
+		for resource_id: String in spot.building.build.cost:
+			price[resource_id] = (price[resource_id] if price.has(resource_id) else 0) + spot.building.build.cost[resource_id]
+		if not taken.has(spot.region) and Economy.can_afford(core.state.players[player_id], price):
+			found.append(spot)
+	return found

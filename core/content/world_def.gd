@@ -35,6 +35,8 @@ class SiteRule:
 	## How [member count] grows on a bigger map ([method WorldDef.scaled]): [constant AREA], [constant SIDE] or
 	## [constant FIXED].
 	var scale: String = AREA
+	## How many percent of them are placed in a game with regions, where people build ([Population]).
+	var regions_percent: int = 100
 
 ## The clouds generator's settings: its three terrains, and how many islands and drifting clouds, how big.
 class Clouds:
@@ -198,6 +200,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 		rule.clear_of = DictRead.get_string_array(entry, "clear_of")
 		rule.clear = clampi(DictRead.get_int(entry, "clear", 3), 1, 12)
 		rule.scale = DictRead.get_string(entry, "scale", AREA)
+		rule.regions_percent = clampi(DictRead.get_int(entry, "regions_percent", 100), 0, 100)
 		if not [AREA, SIDE, FIXED].has(rule.scale):
 			errors.append("world '%s': site '%s' scales by '%s' (area, side or fixed)" % [def.id, rule.site, rule.scale])
 		if not rule.regions.is_empty() and def.layout == null:

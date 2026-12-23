@@ -10,6 +10,51 @@ class Goods:
 	var got: Dictionary[String, int] = {}
 
 
+## The people of a region ([Population]) and whom they obey (a player's id, or [constant GameState.NOBODY]).
+class People:
+	var free: int = 0
+	var working: int = 0
+	var born: int = 0
+	var most: int = 0
+	var commander: int = GameState.NOBODY
+
+
+static func people(world: int, region: int) -> People:
+	var state: GameState = Game.core.state
+	var lives: RegionMap.Region = state.worlds[world].regions.list[region]
+	var found: People = People.new()
+	found.free = lives.free_people()
+	found.working = Population.workers_in(Game.content, state, world, region)
+	var born: Dictionary[String, int] = Population.births(Game.content, lives, found.working)
+	for race: String in born:
+		found.born += born[race]
+	found.most = lives.most
+	found.commander = Population.commander_of(Game.content, state, world, region)
+	return found
+
+
+## Why [param site] makes nothing now; "" when it works.
+static func site_status(site: SiteState) -> String:
+	if Population.is_closed(Game.content, Game.core.state, site):
+		return Lang.t("Closed: nobody works there")
+	if site.building > 0:
+		return Lang.n("Being built: %d month left", "Being built: %d months left", site.building) % site.building
+	return ""
+
+
+## What can be built on the land of tile [param cell], by name; empty where a site stands or nobody lives.
+static func building_ground(world: int, cell: Vector2i) -> PackedStringArray:
+	var state: GameState = Game.core.state
+	var names: PackedStringArray = PackedStringArray()
+	var pos: WorldPos = WorldPos.at(world, cell)
+	if Population.region_at(state, pos) == null or state.site_at(pos) != null:
+		return names
+	for building: SiteDef in Game.content.sites.values():
+		if building.build != null and building.build.terrain.has(state.worlds[world].terrain_at(cell)):
+			names.append(building.name)
+	return names
+
+
 static func name_of(world: int, region: int) -> String:
 	return Game.content.regions.name_of(Game.core.state.worlds[world].regions.list[region].words)
 

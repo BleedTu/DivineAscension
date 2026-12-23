@@ -1,6 +1,14 @@
 class_name SiteDef
 extends RefCounted
-## One kind of map site from data/sites.json: what it pays, whether units are recruited there, who guards it.
+## One kind of map site from data/sites.json: what it pays, whether units are recruited there, who guards it, and
+## whether players can build it.
+
+## How players build it ([BuildCommand]).
+class Build:
+	## The terrain it stands on.
+	var terrain: PackedStringArray = PackedStringArray()
+	var cost: Dictionary[String, int] = {}
+	var months: int = 1
 
 var id: String = ""
 var name: String = ""
@@ -16,6 +24,13 @@ var income: Dictionary[String, int] = {}
 var recruit: bool = false
 ## Groups that can be recruited here each month.
 var recruit_slots: int = 1
+## Where regions have a population ([Population]): the people who live there when a game starts, the workers it needs to
+## make anything, and how many groups of troops (no commanders) are recruited there each month though it is no home.
+var people: int = 0
+var workers: int = 0
+var levy_slots: int = 0
+## Null when it cannot be built.
+var build: Build = null
 ## Independent group (data/independents.json) guarding it when the map is made; "" for none.
 var guard: String = ""
 ## False for sites nobody can hold, such as gates between worlds.
@@ -70,6 +85,17 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 	def.income = _int_dict(DictRead.get_dict(data, "income"))
 	def.recruit = DictRead.get_bool(data, "recruit", false)
 	def.recruit_slots = maxi(DictRead.get_int(data, "recruit_slots", 1), 1)
+	def.people = maxi(DictRead.get_int(data, "people"), 0)
+	def.workers = maxi(DictRead.get_int(data, "workers"), 0)
+	def.levy_slots = maxi(DictRead.get_int(data, "levy_slots"), 0)
+	if data.has("build"):
+		var given: Dictionary = DictRead.get_dict(data, "build")
+		def.build = Build.new()
+		def.build.terrain = DictRead.get_string_array(given, "terrain")
+		def.build.cost = _int_dict(DictRead.get_dict(given, "cost"))
+		def.build.months = maxi(DictRead.get_int(given, "months", 1), 1)
+		if def.build.terrain.is_empty():
+			errors.append("site '%s': build needs terrain to stand on" % def.id)
 	def.guard = DictRead.get_string(data, "guard")
 	def.landmark = DictRead.get_string(data, "landmark")
 	def.landmark_scale = clampf(DictRead.get_float(data, "landmark_scale", 1.0), 0.3, 4.0)

@@ -38,7 +38,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 	for world_index: int in world_ids.size():
 		var def: WorldDef = game_content.get_world(world_ids[world_index])
 		var starts: int = game_setup.seats.size() if world_index == 0 else 0
-		results.append(WorldGenerator.generate(game_content, def, initial.rng, starts, game_setup.map_size))
+		results.append(WorldGenerator.generate(game_content, def, initial.rng, starts, game_setup.map_size, game_setup.regions))
 		initial.worlds.append(results[world_index].map)
 	var world_def: WorldDef = game_content.get_world(game_setup.world_id)
 	var generated: WorldGenerator.Result = results[0]
@@ -86,6 +86,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 	Coalitions.start(game_content, initial)
 	if initial.regions:
 		RegionControl.start(game_content, initial)
+		Population.start(game_content, initial)
 	Sight.explore_all(game_content, initial)
 	return initial
 
@@ -216,8 +217,9 @@ static func from_save_dict(game_content: ContentDB, saved: Dictionary) -> GameCo
 			return null
 		core.command_log.append(command)
 	if core.state.regions:
-		# A save from before control was by tile has none yet.
+		# A save from before control was by tile, or before regions had people, has none yet.
 		RegionControl.start(game_content, core.state)
+		Population.start(game_content, core.state)
 	return core
 
 

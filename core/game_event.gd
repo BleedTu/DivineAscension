@@ -128,6 +128,12 @@ const FEUD_STARTED: String = "feud_started"
 ## A human player's control of a region entered another band ([RegionControl]): {player, world, region, from, to
 ## (band ids), control, up}.
 const CONTROL_CHANGED: String = "control_changed"
+## A player began to build ([BuildCommand]): {player, site, army, months}.
+const BUILDING_STARTED: String = "building_started"
+## A building is finished: {player (its holder), site}.
+const BUILDING_DONE: String = "building_done"
+## A player closed a site or opened it again ([WorkCommand]): {player, site, open}.
+const WORK_CHANGED: String = "work_changed"
 
 var type: String = ""
 var data: Dictionary = {}

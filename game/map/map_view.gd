@@ -917,11 +917,28 @@ func _draw_site(site: SiteState, held: int) -> void:
 	if landmark != null:
 		_draw_landmark_site(site, held, def, landmark)
 	else:
-		_draw_site_face(site.def_id, rect, 1.0)
+		var closed: bool = Population.is_closed(Game.content, Game.core.state, site)
+		_draw_site_face(site.def_id, rect, 0.5 if closed or site.building > 0 else 1.0)
 		var border: Color = owner_color(held) if held >= 0 else Color(0, 0, 0, 0.45)
 		_canvas.draw_rect(rect, border, false, 4.0 if held >= 0 else 1.5)
+		if closed:
+			_draw_site_mark(rect, "lock", "")
+		elif site.building > 0:
+			_draw_site_mark(rect, "hammer", "%d" % site.building)
 	if site.id == selected_site and not _army_on(site.pos):
 		_draw_brackets(site.pos.cell)
+
+
+## A dark band along the foot of a site that makes nothing now: a symbol (closed, or being built) and a number (the
+## months it still takes).
+func _draw_site_mark(rect: Rect2, symbol: String, number: String) -> void:
+	var band: Rect2 = Rect2(rect.position.x + 2.0, rect.end.y - 22.0, rect.size.x - 4.0, 20.0)
+	_canvas.draw_rect(band, Color(0.07, 0.06, 0.06, 0.85))
+	var wide: float = 17.0 + (12.0 if not number.is_empty() else 0.0)
+	var left: float = band.get_center().x - wide * 0.5
+	_canvas.draw_texture_rect(PlaceholderArt.smooth_texture("ui", symbol), Rect2(left, band.position.y + 2.0, 16.0, 16.0), false)
+	if not number.is_empty():
+		_canvas.draw_string(ThemeDB.fallback_font, Vector2(left + 19.0, band.position.y + 16.0), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.95, 0.82))
 
 
 ## A site drawn as a landmark ([member SiteDef.landmark]): its picture standing on the tile, grown, with its

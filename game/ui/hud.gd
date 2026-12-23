@@ -1,7 +1,7 @@
 class_name Hud
 extends CanvasLayer
 ## The on-screen interface: month and player bar with income and the Chaos level, turn, save and window buttons;
-## the worlds as planets under it ([WorldBar], right click: [WorldInfo]); the recruit window ([RecruitWindow]); the
+## the land and its people ([LandWindow]); the worlds as planets under it ([WorldBar], right click: [WorldInfo]); the recruit window ([RecruitWindow]); the
 ## ritual and item panels for a selected army, the banner for players counting months toward a win, the ways to
 ## win, the chronicle of events, the status bar about the tile under the mouse ([TileBar]), the map views ([MapVision]), messages, the key help (F1, hidden at first), the new
 ## game dialog and the end screen; the list of your armies on the selected tile; the report of the last month
@@ -31,6 +31,8 @@ var _message_time: float = 0.0
 var _fps: FpsLabel
 var _recruit_window: RecruitWindow
 var _recruit_button: Button
+var _land_window: LandWindow
+var _land_button: Button
 ## The key help along the bottom, and the button showing or hiding it (F1).
 var _help: Label
 var _help_button: Button
@@ -39,6 +41,8 @@ var _vision_button: MenuButton
 var _legend: PanelContainer
 var _legend_text: Label
 var _legend_scale: TextureRect
+## The colour of each building, in the view of the ground they stand on.
+var _legend_keys: VBoxContainer
 ## The selected army's commander: buttons for its rituals, troops and stats (top right).
 var commander_panel: CommanderPanel
 var _item_panel: ItemPanel
@@ -121,6 +125,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_relations.toggle()
 		KEY_B:
 			open_recruit()
+		KEY_V:
+			open_land()
 		KEY_C:
 			var visions: PackedStringArray = MapVision.ids()
 			show_vision(visions[(visions.find(map_view.regions.vision) + 1) % visions.size()])
@@ -184,6 +190,8 @@ func _build() -> void:
 	# Short names; each button's key is in its tooltip.
 	_recruit_button = _button(Lang.t("Recruit"), open_recruit, "B")
 	bar.add_child(_recruit_button)
+	_land_button = _button(Lang.t("Build"), open_land, "V")
+	bar.add_child(_land_button)
 	bar.add_child(_button(Lang.t("Relations"), func() -> void: _relations.toggle(), "O"))
 	_imperial_button = _button(Lang.t("Empire"), func() -> void: _imperial.toggle(), "P")
 	bar.add_child(_imperial_button)
@@ -263,7 +271,7 @@ func _build() -> void:
 	_help = _outlined_label(12)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	_help.text = Lang.t("Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect   WASD / arrows / middle drag: pan\nTab: next army   Q / T / I / E: rituals, troops, stats, through a portal   B: recruit   R: report   G: goals   O: relations   P: Empire   C: map view   L: chronicle   PgUp / PgDn: switch world   Wheel: zoom   F3: fps")
+	_help.text = Lang.t("Left click: select / move / attack   Shift+click: select more armies   Right click: on your army: its troops, elsewhere: move there or deselect   WASD / arrows / middle drag: pan\nTab: next army   Q / T / I / E: rituals, troops, stats, through a portal   B: recruit   V: build   R: report   G: goals   O: relations   P: Empire   C: map view   L: chronicle   PgUp / PgDn: switch world   Wheel: zoom   F3: fps")
 	root.add_child(_help)
 	_help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 	_help_button = _button(Lang.t("Controls (F1)"), func() -> void: show_controls(not _help.visible))
@@ -298,6 +306,9 @@ func _build() -> void:
 	_world_bar.info_requested.connect(_world_info.open)
 	_recruit_window = RecruitWindow.new()
 	root.add_child(_recruit_window)
+	_land_window = LandWindow.new()
+	root.add_child(_land_window)
+	commander_panel.build_requested.connect(func(_army: int) -> void: open_land())
 
 	_new_game_dialog = NewGameDialog.new()
 	root.add_child(_new_game_dialog)
@@ -346,6 +357,9 @@ func _build_visions(root: Control) -> void:
 	_legend_scale.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_legend_scale.custom_minimum_size = Vector2(210, 10)
 	column.add_child(_legend_scale)
+	_legend_keys = VBoxContainer.new()
+	_legend_keys.add_theme_constant_override("separation", 1)
+	column.add_child(_legend_keys)
 	root.add_child(_legend)
 	_legend.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_show_vision_choice()
@@ -359,6 +373,20 @@ func _show_vision_choice() -> void:
 		_vision_button.get_popup().set_item_checked(index, MapVision.ids()[index] == chosen)
 	_legend_text.text = MapVision.legend_of(chosen)
 	_legend_scale.visible = chosen == MapVision.MINE
+	for old: Node in _legend_keys.get_children():
+		_legend_keys.remove_child(old)
+		old.queue_free()
+	if chosen == MapVision.GROUND:
+		var kinds: Dictionary[String, Color] = MapVision.building_colors()
+		for id: String in kinds:
+			var key: HBoxContainer = HBoxContainer.new()
+			var patch: ColorRect = ColorRect.new()
+			patch.color = kinds[id]
+			patch.custom_minimum_size = Vector2(14, 14)
+			patch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			key.add_child(patch)
+			key.add_child(Parchment.label(Game.content.get_site(id).name, Color(0.95, 0.92, 0.85), 12))
+			_legend_keys.add_child(key)
 	_legend.visible = _vision_button.visible and chosen != MapVision.LAND
 	_place_visions()
 
@@ -482,6 +510,9 @@ func _refresh() -> void:
 	_recruit_button.tooltip_text = Lang.t("You hold no site that recruits.") if _recruit_button.disabled else ""
 	if _recruit_window.visible:
 		_recruit_window.refresh()
+	_land_button.visible = LandWindow.has_people()
+	if _land_window.visible:
+		_land_window.refresh()
 	_on_selection_changed(map_view.selected_army)
 	_on_hover(_hovered)
 
@@ -514,6 +545,12 @@ func open_recruit() -> void:
 		var site: SiteState = Game.core.state.site_at(army.pos)
 		site_id = site.id if site != null else -1
 	_recruit_window.open(site_id)
+
+
+## Opens the window about the land and its people: at the selected army's region, else at the selected site's or home.
+func open_land() -> void:
+	if LandWindow.has_people() and not Game.core.state.is_over():
+		_land_window.open(map_view.selected_army, map_view.selected_site)
 
 
 ## Opens the window about world [param world] (an index), as a right click on its planet does.
@@ -752,6 +789,11 @@ func _on_events(events: Array[GameEvent]) -> void:
 				told_ice = told_ice % MapView.world_name(DictRead.get_int(event.data, "world"))
 				_say(told_ice)
 				_chronicle.add(told_ice)
+			GameEvent.BUILDING_STARTED, GameEvent.BUILDING_DONE:
+				if player_id == human:
+					var built: String = building_text(event)
+					_say(built)
+					_chronicle.add(built)
 			GameEvent.CONTROL_CHANGED:
 				if player_id == human:
 					_say(RegionInfo.news(event))
@@ -843,6 +885,17 @@ func _concerns(site: SiteState, viewer: int) -> bool:
 		if army.pos.world == site.pos.world and maxi(gap.x, gap.y) <= reach:
 			return true
 	return false
+
+
+## The message for a building begun or finished ([BuildCommand]).
+func building_text(event: GameEvent) -> String:
+	var site: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
+	var called: String = Game.content.get_site(site.def_id).name if site != null else ""
+	var cell: Vector2i = site.pos.cell if site != null else Vector2i.ZERO
+	if event.type == GameEvent.BUILDING_DONE:
+		return Lang.t("%s (%d, %d) is finished.") % [called, cell.x, cell.y]
+	var months: int = DictRead.get_int(event.data, "months")
+	return Lang.n("%s (%d, %d): finished in %d month.", "%s (%d, %d): finished in %d months.", months) % [called, cell.x, cell.y, months]
 
 
 ## The message for a site that rumbles, erupted or ran dry ([Perils]).

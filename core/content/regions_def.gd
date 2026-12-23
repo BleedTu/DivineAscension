@@ -1,7 +1,8 @@
 class_name RegionsDef
 extends RefCounted
 ## Regions and control (data/regions.json, which explains every field): how a world is divided into regions
-## ([RegionMaker]), how factions control its tiles and what that brings ([RegionControl]), and their names.
+## ([RegionMaker]), how factions control its tiles and what that brings ([RegionControl]), the people living there
+## ([Population]), and their names.
 
 ## How one world is divided.
 class Division:
@@ -53,6 +54,16 @@ var troops_most: int = 40
 var troop_reach: int = 3
 var weights: Dictionary[String, int] = {}
 var forts: PackedStringArray = PackedStringArray()
+## The people: see "population" in data/regions.json.
+var people_start: int = 40
+var people_race: String = "human"
+## In percent of the people a region starts with.
+var people_most: int = 200
+## By race: how many percent of the free people are born each month. Units with such a tag are of that race.
+var people_growth: Dictionary[String, int] = {"human": 2}
+## Units with one of these tags do not come from a region's people.
+var people_outside: PackedStringArray = PackedStringArray()
+var people_obey: int = 25
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> RegionsDef:
@@ -109,6 +120,19 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RegionsDef
 		if not def.bands.is_empty() and band.from <= def.bands[-1].from:
 			errors.append("regions.json: band '%s' must start above the one before it" % band.id)
 		def.bands.append(band)
+	var people: Dictionary = DictRead.get_dict(data, "population")
+	def.people_start = maxi(DictRead.get_int(people, "start", def.people_start), 0)
+	def.people_most = maxi(DictRead.get_int(people, "most", def.people_most), 100)
+	def.people_race = DictRead.get_string(people, "race", def.people_race)
+	def.people_outside = DictRead.get_string_array(people, "outside")
+	def.people_obey = clampi(DictRead.get_int(people, "obey", def.people_obey), 1, 100)
+	var races: Dictionary = DictRead.get_dict(people, "races")
+	if not races.is_empty():
+		def.people_growth.clear()
+	for race: Variant in races:
+		def.people_growth[str(race)] = clampi(DictRead.get_int(DictRead.get_dict(races, str(race)), "growth"), 0, 100)
+	if not def.people_growth.has(def.people_race):
+		errors.append("regions.json: population race '%s' is not one of its races" % def.people_race)
 	if def.bands.is_empty() or def.bands[0].from > 0:
 		errors.append("regions.json: the first band must start at 0")
 	return def

@@ -161,6 +161,8 @@ func _ready() -> void:
 		_hud.toggle_imperial()
 	if options.has("recruit"):
 		_hud.open_recruit()
+	if options.has("land"):
+		_hud.open_land()
 	if options.has("world-info"):
 		_hud.open_world_info(options["world-info"].to_int() - 1)
 	if options.has("troops") and _map_view.selected_army >= 0:

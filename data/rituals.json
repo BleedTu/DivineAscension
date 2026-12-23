@@ -31,7 +31,7 @@
 		{ "id": "train_gladiators", "name": "Train Gladiators (placeholder)", "faction": "senator", "type": "training", "cost": { "gold": 20 }, "ap": 2, "effect": { "from": "slave", "unit": "gladiator", "at_least": 50, "cost_each": { "gold": 4 }, "deaths": [1, 5] }, "conditions": { "commander": "any" } },
 		{ "id": "rite_of_restoration", "name": "Rite of Restoration (placeholder)", "faction": "", "type": "healing", "cost": { "gold": 80, "green_gems": 2 }, "ap": 2, "effect": { "cures": "all" } },
 		{ "id": "raise_levies", "name": "Raise Levies", "faction": "", "type": "summoning", "cost": { "gold": 15, "food": 8 }, "ap": 3,
-		  "effect": { "unit": "levy", "count": 4, "counts": { "town": 10, "village": 6, "hamlet": 4, "farm": 4 } },
+		  "effect": { "unit": "levy", "count": 4, "from_people": true, "counts": { "town": 10, "village": 6, "hamlet": 4, "farm": 4 } },
 		  "conditions": { "commander": "any", "sites": ["town", "village", "hamlet", "farm"] } },
 
 		{ "id": "seek_heavenly_origin", "name": "Seek the Heavenly Origin", "faction": "", "type": "opening", "cost": { "gold": 150 }, "ap": 3, "chaos": 5,

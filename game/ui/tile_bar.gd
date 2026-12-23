@@ -5,7 +5,8 @@ extends PanelContainer
 ## - the tile: a picture of its site (or land) framed in its holder's colour, its name, the goods made there as
 ##   "you get / made", the armies on it, and a ring split between everyone who controls it with your part as number;
 ## - its region ([RegionControl]), where the land is divided: a crown in the colour of whoever holds the main tile, the
-##   name, a bar split between everyone who controls it with their faction's symbol, and the region's goods;
+##   name, a bar split between everyone who controls it with their faction's symbol, the region's goods, and its people
+##   ([Population]): the free ones, in the colour of whom they obey, those at work, and how many are born each month;
 ## - in a map view: what your strength on the tile is made of (main tile, home or fort, troops, your site) and where
 ##   it is going;
 ## - with the key help (F1): what the symbols mean ([member explained]).
@@ -50,6 +51,9 @@ var _crown: TextureRect
 var _region_name: Label
 var _bar: Control
 var _region_goods: HFlowContainer
+var _people: HBoxContainer
+## What could be built on a free tile.
+var _ground: HBoxContainer
 var _why: VBoxContainer
 var _reasons: HBoxContainer
 var _legend: VBoxContainer
@@ -87,6 +91,7 @@ func _ready() -> void:
 	_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bar.draw.connect(_draw_bar)
 	head.add_child(_bar)
+	_people = _row(_region, 5)
 	_region_goods = _flow(_region)
 	_why = _column(column, 5)
 	_why.add_child(_rule())
@@ -97,7 +102,8 @@ func _ready() -> void:
 	var meanings: HFlowContainer = _flow(_legend)
 	for meaning: PackedStringArray in [PackedStringArray(["crown", Lang.t("main tile")]), PackedStringArray(["castle", Lang.t("home or fort")]),
 			PackedStringArray(["swords", Lang.t("troops, their strength")]), PackedStringArray(["flag", Lang.t("your site")]),
-			PackedStringArray(["boot", Lang.t("movement cost")]), PackedStringArray(["soldier", Lang.t("units")])]:
+			PackedStringArray(["boot", Lang.t("movement cost")]), PackedStringArray(["soldier", Lang.t("units")]),
+			PackedStringArray(["people", Lang.t("free people, in the colour of whom they obey")]), PackedStringArray(["hammer", Lang.t("workers")])]:
 		var entry: HBoxContainer = _row(meanings, 4)
 		entry.add_child(icon(meaning[0], 15.0))
 		_label(entry, 12, DIM).text = meaning[1]
@@ -120,6 +126,7 @@ func _build_tile(column: VBoxContainer) -> void:
 	_land = _label(title, 13, DIM)
 	_move = _row(title, 2)
 	_goods = _flow(middle)
+	_ground = _row(middle, 4)
 	_armies = _flow(middle)
 	_notes = _label(middle, 12, WARNING)
 	_notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -161,6 +168,7 @@ func show_tile(pos: WorldPos, why: bool) -> void:
 	_show_place(pos, site, known, explored, RegionInfo.name_of(pos.world, region) if ocean else "")
 	_fill_goods(_goods, RegionInfo.tile_goods(pos.world, pos.cell) if site != null else RegionInfo.Goods.new(), map != null)
 	_show_armies(pos, explored)
+	_show_ground(pos, explored)
 	_ring.visible = map != null and not ocean
 	_region.visible = map != null and (not ocean or site != null)
 	_why.visible = false
@@ -176,6 +184,7 @@ func show_tile(pos: WorldPos, why: bool) -> void:
 	_bar_slices = slices_of(pos.world, region)
 	_bar.queue_redraw()
 	_fill_goods(_region_goods, RegionInfo.goods(pos.world, region), true)
+	_show_people(pos.world, region)
 	if why and not ocean:
 		_show_reasons(pos)
 
@@ -221,6 +230,9 @@ static func _notes_on(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Pa
 		notes.append(Lang.t("Hides armies"))
 	if site != null:
 		var def: SiteDef = Game.content.get_site(site.def_id)
+		var status: String = RegionInfo.site_status(site)
+		if not status.is_empty():
+			notes.append(status)
 		if site.link != null:
 			notes.append(Lang.t("Leads to %s (%d, %d)") % [MapView.world_name(site.link.world), site.link.cell.x, site.link.cell.y])
 		if def.holy:
@@ -248,6 +260,32 @@ func _show_armies(pos: WorldPos, explored: bool) -> void:
 			entry.add_child(icon("swords", 16.0))
 			_label(entry, 13, INK).text = "%d" % roundi(ConquestBot.army_power(Game.content, army))
 	_armies.visible = _armies.get_child_count() > 0
+
+
+## The people of the region, where the current player knows who controls it.
+func _show_people(world: int, region: int) -> void:
+	_clear(_people)
+	var state: GameState = Game.core.state
+	_people.visible = Population.on(state, world) != null and not state.worlds[world].regions.list[region].ocean \
+		and RegionControl.known_to(Game.content, state, state.current().id, world, region)
+	if not _people.visible:
+		return
+	var people: RegionInfo.People = RegionInfo.people(world, region)
+	_people.add_child(icon("people", 18.0, MapView.owner_color(people.commander) if people.commander >= 0 else DIM))
+	_label(_people, 14, INK).text = "%d" % people.free
+	_people.add_child(icon("hammer", 15.0))
+	_label(_people, 14, INK).text = "%d" % people.working
+	_label(_people, 13, DIM).text = Lang.t("%+d a month, at most %d") % [people.born, people.most]
+
+
+## What could be built on the tile.
+func _show_ground(pos: WorldPos, explored: bool) -> void:
+	_clear(_ground)
+	var names: PackedStringArray = RegionInfo.building_ground(pos.world, pos.cell) if explored else PackedStringArray()
+	_ground.visible = not names.is_empty()
+	if _ground.visible:
+		_ground.add_child(icon("hammer", 14.0, DIM))
+		_label(_ground, 13, DIM).text = Lang.t("Ground for: %s") % ", ".join(names)
 
 
 ## Fills [param into] with each resource's icon and "you get / made"; only what is made when [param shared] is off (a

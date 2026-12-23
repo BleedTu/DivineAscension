@@ -19,7 +19,7 @@ func open(site: int) -> void:
 	visible = true
 
 
-## The player's sites that recruit, in id order.
+## The player's sites that recruit, in id order: their home and, where regions have people, towns.
 static func recruit_sites() -> Array[SiteState]:
 	var found: Array[SiteState] = []
 	if Game.core == null:
@@ -28,7 +28,7 @@ static func recruit_sites() -> Array[SiteState]:
 	for id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[id]
 		var def: SiteDef = Game.content.get_site(site.def_id)
-		if site.owner == state.current().id and def != null and def.recruit:
+		if site.owner == state.current().id and def != null and RecruitCommand.slots_at(Game.content, state, site) > 0:
 			found.append(site)
 	return found
 
@@ -56,11 +56,12 @@ func refresh() -> void:
 	list.add_theme_constant_override("separation", 1)
 	list.custom_minimum_size = Vector2(WIDTH, 0)
 	_list_recruits(list, state, player, site)
-	_list_mercenaries(list, state, player, site)
+	if Game.content.get_site(site.def_id).recruit:
+		_list_mercenaries(list, state, player, site)
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	# The list scrolls when it would not fit the window (everything else takes about 500 px).
-	var room: float = maxf(get_viewport_rect().size.y - 500.0, 140.0)
+	# The list scrolls when it would not fit the window (everything else takes about 530 px).
+	var room: float = maxf(get_viewport_rect().size.y - 530.0, 140.0)
 	scroll.custom_minimum_size = Vector2(WIDTH + 20.0, minf(list.get_combined_minimum_size().y + 6.0, room))
 	scroll.add_child(list)
 	body.add_child(Parchment.box(scroll))
@@ -83,12 +84,16 @@ func _location(state: GameState, site: SiteState, sites: Array[SiteState]) -> VB
 		icons.add_child(_site_icon(each, each.id == site.id))
 	column.add_child(icons)
 	var def: SiteDef = Game.content.get_site(site.def_id)
-	var slots: int = site.slots_left(def.recruit_slots, state.turn)
+	var all: int = RecruitCommand.slots_at(Game.content, state, site)
+	var slots: int = site.slots_left(all, state.turn)
 	var named: String = def.name
 	if state.worlds.size() > 1:
 		named = Lang.t("%s (%s)") % [def.name, MapView.world_name(site.pos.world)]
 	column.add_child(Parchment.label(Lang.t("Recruiting in %s") % named, Parchment.INK, 18))
-	column.add_child(Parchment.label(Lang.n("%d recruitment left this month, of %d.", "%d recruitments left this month, of %d.", slots) % [slots, def.recruit_slots]))
+	column.add_child(Parchment.label(Lang.n("%d recruitment left this month, of %d.", "%d recruitments left this month, of %d.", slots) % [slots, all]))
+	var region: RegionMap.Region = Population.region_at(state, site.pos)
+	if region != null:
+		column.add_child(Parchment.label(Lang.t("Free people here: %d. Every recruit is one of them.") % region.free_people()))
 	var here: PackedStringArray = PackedStringArray()
 	for army: ArmyState in state.armies_at(site.pos):
 		if army.owner != state.current().id or army.leaderless():
@@ -149,7 +154,7 @@ func _list_recruits(list: VBoxContainer, state: GameState, player: PlayerState, 
 			offered.append(candidate.id)
 	for unit_id: String in offered:
 		var unit: UnitDef = Game.content.get_unit(unit_id)
-		if unit == null:
+		if unit == null or (unit.commander and not Game.content.get_site(site.def_id).recruit):
 			continue
 		var command: RecruitCommand = RecruitCommand.create(player.id, site.id, unit_id)
 		# The command's own check: slots and money.

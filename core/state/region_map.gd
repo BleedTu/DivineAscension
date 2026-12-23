@@ -1,7 +1,8 @@
 class_name RegionMap
 extends RefCounted
-## The regions of one world and each player's strength on its tiles ([member WorldMap.regions]): made once by
-## [RegionMaker], never changed but for the strength ([RegionControl]).
+## The regions of one world, each player's strength on its tiles and the people living there ([member
+## WorldMap.regions]): made once by [RegionMaker], never changed but for the strength ([RegionControl]) and the people
+## ([Population]).
 
 class Region:
 	## Which words name it ([method RegionsDef.name_of]).
@@ -15,11 +16,24 @@ class Region:
 	var land: int = 0
 	## A region of the open ocean: no land belongs to it but the smallest isles, and nobody controls it.
 	var ocean: bool = false
+	## The people who are free, by race (the others work in its sites, [member SiteState.workers]), hundredths of a
+	## person born so far, and how many the region holds at most, workers too.
+	var free: Dictionary[String, int] = {}
+	var grown: Dictionary[String, int] = {}
+	var most: int = 0
+
+	func free_people() -> int:
+		var count: int = 0
+		for race: String in free:
+			count += free[race]
+		return count
 
 var width: int = 0
 ## The region of every tile, row by row.
 var tiles: PackedInt32Array = PackedInt32Array()
 var list: Array[Region] = []
+## Whether people live there: [method Population.start] has settled them.
+var peopled: bool = false
 ## Each player's strength (0 to 100) on every tile, by player id, then tile. Set it with [method set_strength].
 var strength: Array[PackedByteArray] = []
 
@@ -33,7 +47,8 @@ var open_sea: PackedByteArray = PackedByteArray()
 ## Counts the changes of [member strength].
 var version: int = 0
 var index_key: Vector2i = Vector2i(-1, -1)
-## The sites of each region that pay something, and what each is worth.
+## The sites of each region; of them those that pay something, and what each is worth.
+var sites: Array[Array] = []
 var paying: Array[Array] = []
 var worth: Array[PackedFloat32Array] = []
 ## Who holds the site on each region's main tile ([constant NO_CENTRE] when none stands there).
@@ -145,7 +160,21 @@ func to_dict() -> Dictionary:
 				here.append(strength[player][tile])
 			told[str(region)] = Marshalls.raw_to_base64(here)
 		levels.append(told)
-	return {"width": width, "regions": regions, "runs": Array(runs), "strength": levels}
+	var data: Dictionary = {"width": width, "regions": regions, "runs": Array(runs), "strength": levels}
+	if peopled:
+		var people: Array[Array] = []
+		for region: Region in list:
+			people.append([region.free.duplicate(), region.grown.duplicate(), region.most])
+		data["people"] = people
+	return data
+
+
+## People by race as saved.
+static func people_from(data: Dictionary) -> Dictionary[String, int]:
+	var people: Dictionary[String, int] = {}
+	for race: Variant in data:
+		people[str(race)] = maxi(DictRead.get_int(data, str(race)), 0)
+	return people
 
 
 ## Rebuilds the regions of a map of [param tile_count] tiles; null when the data does not fit it.
@@ -191,6 +220,19 @@ static func from_dict(data: Dictionary, tile_count: int) -> RegionMap:
 				levels[of_region[index]] = mini(here[index], 100)
 		made.fit(made.strength.size() + 1)
 		made.set_strength(made.strength.size() - 1, levels)
+	# Saves from before regions had people say nothing.
+	var people: Array = DictRead.get_array(data, "people")
+	if people.size() == made.list.size():
+		made.peopled = true
+		for index: int in people.size():
+			var told: Array = people[index] if people[index] is Array else []
+			if told.size() < 3:
+				return null
+			var free: Dictionary = told[0] if told[0] is Dictionary else {}
+			var grown: Dictionary = told[1] if told[1] is Dictionary else {}
+			made.list[index].free = people_from(free)
+			made.list[index].grown = people_from(grown)
+			made.list[index].most = roundi(DictRead.to_float(told[2]))
 	return made
 
 

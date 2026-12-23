@@ -24,13 +24,16 @@ extends Command
 ## - decree: the player's overlord issues a decree now ([Decrees]).
 ## - fog: the fog of war goes off, or on again ([Sight]); what was explored is kept.
 ## - regions: regions and control go off, or on ([RegionControl]); a game without regions is divided into them now.
+## - people: [member amount] more free people in the region where army [member army_id] stands ([Population]).
+## - finish_buildings: everything the player builds is finished when this month ends.
 ## - frost: the fjords of every world with frost freeze over now, or thaw when they are frozen ([Perils]).
 
 const TYPE: String = "debug"
 const ACTIONS: PackedStringArray = ["resources", "add_units", "heal", "kill", "refill", "teleport", "give_item", "take_site",
-	"spawn_group", "refill_slots", "give_trait", "level_up", "set_relation", "add_favor", "add_damage", "decree", "frost", "fog", "regions"]
+	"spawn_group", "refill_slots", "give_trait", "level_up", "set_relation", "add_favor", "add_damage", "decree", "frost", "fog", "regions",
+	"people", "finish_buildings"]
 ## Actions that act on an army.
-const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up"]
+const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up", "people"]
 ## Actions that act on a place.
 const ON_PLACE: PackedStringArray = ["teleport", "take_site", "spawn_group"]
 
@@ -153,6 +156,14 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			state.regions = not state.regions
 			if state.regions:
 				RegionControl.start(content, state)
+				Population.start(content, state)
+		"people":
+			var region: RegionMap.Region = Population.region_at(state, army.pos)
+			if region != null:
+				region.free[content.regions.people_race] = maxi((region.free[content.regions.people_race] if region.free.has(content.regions.people_race) else 0) + amount, 0)
+		"finish_buildings":
+			for site: SiteState in state.sites_of(player):
+				site.building = mini(site.building, 1)
 		"refill_slots":
 			for site: SiteState in state.sites_of(player):
 				site.recruited_count = 0
