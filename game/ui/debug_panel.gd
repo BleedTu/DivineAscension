@@ -31,7 +31,6 @@ var _army_label: Label
 var _tile_label: Label
 var _cheat_label: Label
 var _unit_pick: OptionButton
-var _layout_pick: OptionButton
 var _unit_count: SpinBox
 var _item_pick: OptionButton
 var _trait_pick: OptionButton
@@ -452,13 +451,6 @@ func _display_tab() -> Control:
 			world_light.set_night(on))
 	for box: CheckBox in [wind, water, grid, fps, light, night]:
 		tab.add_child(box)
-	tab.add_child(_caption("Screen layout (remembered)"))
-	_layout_pick = OptionButton.new()
-	_layout_pick.focus_mode = Control.FOCUS_NONE
-	for id: String in HudLayout.IDS:
-		_layout_pick.add_item(HudLayout.name_of(id))
-	_layout_pick.item_selected.connect(func(index: int) -> void: hud.set_layout(HudLayout.IDS[index]))
-	tab.add_child(_layout_pick)
 	tab.add_child(_button("Reload art", func() -> void:
 		PlaceholderArt.clear_cache()
 		map_view.refresh_art()
@@ -476,7 +468,6 @@ func _display_tab() -> Control:
 
 
 func _refresh() -> void:
-	_layout_pick.select(HudLayout.IDS.find(hud.layout()))
 	if Game.core == null or not visible:
 		return
 	var state: GameState = Game.core.state

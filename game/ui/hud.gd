@@ -2,7 +2,7 @@ class_name Hud
 extends CanvasLayer
 ## The on-screen interface: month and player bar with income and the Chaos level, turn, save and window buttons;
 ## the economy ([EconomyWindow]), the land and its people ([LandWindow]), one region ([RegionWindow]) and one tile
-## ([TileWindow]); the worlds as planets under it ([WorldBar], right click: [WorldInfo]) and a rebellion under those ([RebellionBar]); the recruit window ([RecruitWindow]); the
+## ([TileWindow]); the worlds as planets under it ([WorldBar], right click: [WorldInfo]) and a rebellion upright beside the status bar ([RebellionBar], placed by [HudLayout]); the recruit window ([RecruitWindow]); the
 ## ritual and item panels for a selected army, the banner for players counting months toward a win, the ways to
 ## win, the chronicle of events, the status bar about the focused tile or the one under the mouse ([TileBar]), the map views ([MapVision]), messages, the key help (F1, hidden at first), the new
 ## game dialog and the end screen; the list of your armies on the selected tile; the report of the last month
@@ -374,19 +374,14 @@ func _build() -> void:
 ## Everything [HudLayout] places, now and whenever one of them changes its size.
 func _build_layout(root: Control, side: Control) -> void:
 	_layout = HudLayout.new()
-	_layout.id = UserSettings.hud_layout
 	_layout.root = root
-	_layout.worlds = _world_bar
 	_layout.rebellion = _rebellion_bar
 	_layout.inspector = _tile_info
 	_layout.items = side
-	_layout.fps = _fps
 	_layout.goals = _goal_banner
 	_layout.help = _help
-	_layout.buttons = _help_button
-	_layout.legend = _legend
 	_layout.message = _message
-	for moved: Control in [root, side, _world_bar, _rebellion_bar, _tile_info]:
+	for moved: Control in [root, side, _rebellion_bar, _tile_info]:
 		moved.resized.connect(_place_soon)
 	_tile_info.visibility_changed.connect(_place_soon)
 	_layout.place()
@@ -396,21 +391,6 @@ func _build_layout(root: Control, side: Control) -> void:
 func _place_soon() -> void:
 	if not _layout.placing and is_inside_tree() and not get_tree().process_frame.is_connected(_layout.place):
 		get_tree().process_frame.connect(_layout.place, CONNECT_ONE_SHOT)
-
-
-## The arrangement of the screen ([HudLayout]).
-func layout() -> String:
-	return _layout.id
-
-
-func set_layout(id: String, remember: bool = true) -> void:
-	if not HudLayout.IDS.has(id):
-		return
-	_layout.id = id
-	_place_soon()
-	if remember:
-		UserSettings.hud_layout = id
-		UserSettings.save_settings()
 
 
 ## The map view button and its legend, bottom left.
