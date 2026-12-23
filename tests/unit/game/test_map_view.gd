@@ -126,6 +126,38 @@ func test_right_click_on_the_ground_drops_the_way_then_the_selection() -> void:
 	assert_eq(view.selected_army, -1)
 
 
+func test_a_left_click_focuses_any_tile_and_a_right_click_lets_go() -> void:
+	var army: ArmyState = Game.core.state.get_army(view.selected_army)
+	var ground: Vector2i = _reachable(army)[0]
+	view.select_army(-1)
+	view._click(ground)
+	assert_eq(view.focused.cell if view.focused != null else Vector2i(-1, -1), ground)
+	assert_eq(view.selected_army, -1)
+	view._right_click(ground)
+	assert_null(view.focused, "the status bar follows the mouse again")
+	view.select_army(army.id)
+	view._click(ground)
+	assert_eq(view.focused.cell, ground, "drawing a way there focuses it too")
+	assert_true(view.has_route())
+
+
+func test_a_right_click_on_a_site_asks_for_all_about_it() -> void:
+	var state: GameState = Game.core.state
+	var home: SiteState = state.get_site(state.current().home_site)
+	for army: ArmyState in state.armies_at(home.pos):
+		state.armies.erase(army.id)
+	view.select_army(-1)
+	watch_signals(view)
+	view._right_click(home.pos.cell)
+	assert_signal_emit_count(view, "tile_requested", 1)
+	assert_eq(view.focused.cell, home.pos.cell)
+	for site: SiteState in state.sites_on(0):
+		if not Sight.explored(state, state.current().id, site.pos):
+			view._right_click(site.pos.cell)
+			break
+	assert_signal_emit_count(view, "tile_requested", 1, "a site nobody told you of stays secret")
+
+
 func test_a_long_way_is_walked_month_by_month() -> void:
 	Game.core.state.fog = false
 	var army: ArmyState = Game.core.state.get_army(view.selected_army)

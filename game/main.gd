@@ -163,6 +163,11 @@ func _ready() -> void:
 		_hud.open_recruit()
 	if options.has("land"):
 		_hud.open_land()
+	if options.has("economy"):
+		_hud.open_economy()
+	for place: String in ["region-info", "tile-info"]:
+		if options.has(place):
+			_hud.open_place(Game.core.state.get_site(Game.core.state.current().home_site).pos, place == "tile-info")
 	if options.has("world-info"):
 		_hud.open_world_info(options["world-info"].to_int() - 1)
 	if options.has("troops") and _map_view.selected_army >= 0:

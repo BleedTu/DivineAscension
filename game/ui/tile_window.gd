@@ -1,0 +1,270 @@
+class_name TileWindow
+extends ModalPanel
+## Everything about one tile and the site on it, as far as the current player knows: a click on the location in the
+## status bar ([TileBar]), a right click on a site, or I on the focused tile. What to look out for; the goods made there
+## and who gets them; the workers, to send home or call back ([WorkCommand]); who controls the tile and what your
+## strength is made of; the troops; the recruits left; and what can be built on free ground.
+
+## The player asked for the region's window ([RegionWindow]).
+signal region_requested(world: int, region: int)
+## The player wants to recruit at a site.
+signal recruit_requested(site_id: int)
+## The player wants to see the tile on the map.
+signal goto_requested(pos: WorldPos)
+
+const WIDTH: float = 560.0
+const COLUMN: float = 90.0
+
+var pos: WorldPos
+
+
+func open(at: WorldPos) -> void:
+	if Game.core == null or at == null or not Game.core.state.worlds[at.world].in_bounds(at.cell):
+		return
+	pos = at.duplicate_pos()
+	refresh()
+	visible = true
+	move_to_front()
+
+
+func refresh() -> void:
+	clear_body()
+	var state: GameState = Game.core.state
+	var me: int = state.current().id
+	var explored: bool = Sight.explored(state, me, pos)
+	var site: SiteState = state.site_at(pos) if explored else null
+	if site != null and Sight.known_owner(Game.content, state, me, site) == Sight.UNKNOWN:
+		site = null
+	var terrain: TerrainDef = Game.content.get_terrain(state.worlds[pos.world].terrain_at(pos.cell)) if explored else null
+	var def: SiteDef = Game.content.get_site(site.def_id) if site != null else null
+	set_title(def.name if def != null else (terrain.name if terrain != null else Lang.t("Unexplored")))
+	var inside: VBoxContainer = VBoxContainer.new()
+	inside.add_theme_constant_override("separation", 8)
+	inside.add_child(Parchment.box(_place(terrain, site)))
+	if def != null:
+		_add(inside, Lang.t("Goods each month"), _goods(site, def))
+		if def.workers > 0 and Population.region_at(state, pos) != null:
+			_add(inside, Lang.t("Workers"), _workers(site, def))
+	var map: RegionMap = RegionControl.on(state, pos.world) if explored else null
+	if map != null and not map.list[map.region_at(pos.cell)].ocean:
+		_add(inside, Lang.t("Control of this tile"), _control())
+	if explored:
+		_add(inside, Lang.t("Troops"), _troops(state, me))
+		var ground: Array[SiteDef] = RegionInfo.building_ground(pos.world, pos.cell)
+		if not ground.is_empty():
+			_add(inside, Lang.t("Can be built here"), _ground(ground))
+	add_scrolled(inside, WIDTH)
+	var buttons: HBoxContainer = HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 12)
+	if site != null and RegionInfo.recruits_left(site).y > 0:
+		buttons.add_child(ModalPanel.button(Lang.t("Recruit"), func() -> void: recruit_requested.emit(site.id)))
+	if map != null:
+		buttons.add_child(ModalPanel.button(Lang.t("Region"), func() -> void: region_requested.emit(pos.world, map.region_at(pos.cell))))
+	buttons.add_child(ModalPanel.button(Lang.t("Show on the map"), func() -> void: goto_requested.emit(pos)))
+	buttons.add_child(ModalPanel.button(Lang.t("Exit (Esc)"), close))
+	body.add_child(buttons)
+
+
+static func _add(into: VBoxContainer, heading: String, content: Control) -> void:
+	into.add_child(ModalPanel.header(heading))
+	into.add_child(Parchment.box(content))
+
+
+## The picture of the tile, where it is and what to look out for.
+func _place(terrain: TerrainDef, site: SiteState) -> HBoxContainer:
+	var state: GameState = Game.core.state
+	var line: HBoxContainer = HBoxContainer.new()
+	line.add_theme_constant_override("separation", 12)
+	var face: TileBar.Face = TileBar.Face.new()
+	face.site_id = site.def_id if site != null else ""
+	face.terrain_id = terrain.id if terrain != null else ""
+	face.cell = pos.cell
+	var holder: int = Sight.known_owner(Game.content, state, state.current().id, site) if site != null else -1
+	face.frame = MapView.owner_color(holder) if holder >= 0 else Color(0.42, 0.4, 0.36)
+	face.custom_minimum_size = Vector2(72, 72)
+	face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	line.add_child(face)
+	var words: VBoxContainer = VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(words)
+	words.add_child(Parchment.label("%s (%d, %d)" % [MapView.world_name(pos.world), pos.cell.x, pos.cell.y], Parchment.FADED_INK, 14))
+	if terrain == null:
+		return line
+	if site != null:
+		words.add_child(Parchment.label(Lang.t("Held by you") if holder == state.current().id else (Lang.t("Held by %s") % RegionInfo.owner_name(holder)
+			if holder >= 0 else Lang.t("Nobody holds it"))))
+	words.add_child(told("boot", Lang.t("%s, %d movement to enter") % [terrain.name, terrain.move_cost] if terrain.passable
+		else Lang.t("%s, nobody can enter") % terrain.name))
+	for note: RegionInfo.Note in RegionInfo.notes(pos, terrain, site):
+		words.add_child(told(note.symbol, note.text))
+	var def: SiteDef = Game.content.get_site(site.def_id) if site != null else null
+	if def != null and def.people > 0 and Population.region_at(state, pos) != null:
+		words.add_child(told("people", Lang.t("%d people came with it to the region at the start") % def.people))
+	var recruits: Vector2i = RegionInfo.recruits_left(site) if site != null else Vector2i.ZERO
+	if recruits.y > 0:
+		words.add_child(told("recruits", Lang.t("%d of %d recruitments left this month") % [recruits.x, recruits.y]))
+	return line
+
+
+## A symbol and what it means, in ink.
+static func told(symbol: String, text: String) -> HBoxContainer:
+	var line: HBoxContainer = HBoxContainer.new()
+	line.add_theme_constant_override("separation", 6)
+	line.add_child(TileBar.icon(symbol, 18.0))
+	var said: Label = Parchment.label(text, Parchment.INK, 15)
+	said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	said.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(said)
+	return line
+
+
+## What the site makes, what of it reaches you and what others get.
+func _goods(site: SiteState, def: SiteDef) -> Control:
+	var state: GameState = Game.core.state
+	var goods: RegionInfo.Goods = RegionInfo.tile_goods(pos.world, pos.cell)
+	if goods.made.is_empty():
+		var column: VBoxContainer = VBoxContainer.new()
+		var idle: bool = not def.income.is_empty()
+		column.add_child(Parchment.label(Lang.t("Nothing now. With its workers and finished it makes:") if idle else Lang.t("It makes nothing.")))
+		if idle:
+			column.add_child(ResourceIcon.amounts(def.income, Parchment.INK))
+		return column
+	var map: RegionMap = RegionControl.on(state, pos.world)
+	var known: bool = map != null and RegionControl.known_to(Game.content, state, state.current().id, pos.world, map.region_at(pos.cell))
+	var others: int = 0
+	for player: PlayerState in state.players if known else []:
+		if player.id != state.current().id:
+			others += map.share_at(player.id, map.tile_of(pos.cell))
+	var captions: PackedStringArray = PackedStringArray([Lang.t("made"), Lang.t("you get")])
+	if known:
+		captions.append(Lang.t("others get"))
+	var table: GridContainer = _table(captions)
+	for resource_id: String in goods.made:
+		var made: int = goods.made[resource_id]
+		var got: int = goods.got[resource_id] if goods.got.has(resource_id) else 0
+		var numbers: PackedStringArray = PackedStringArray(["%d" % made, "%d" % got])
+		if known:
+			numbers.append("%d" % (floori(made * others / 100.0) if site.owner >= 0 else 0))
+		_line(table, ResourceIcon.make(resource_id, 20.0), Economy.resource_name(resource_id).capitalize(), numbers)
+	return table
+
+
+## A table of a name and [param captions], one column each.
+static func _table(captions: PackedStringArray) -> GridContainer:
+	var table: GridContainer = GridContainer.new()
+	table.columns = captions.size() + 1
+	table.add_theme_constant_override("v_separation", 3)
+	var corner: Control = Control.new()
+	corner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	table.add_child(corner)
+	for caption: String in captions:
+		table.add_child(_number(caption, Parchment.FADED_INK, 13))
+	return table
+
+
+static func _line(table: GridContainer, symbol: Control, named: String, numbers: PackedStringArray) -> void:
+	var title: HBoxContainer = HBoxContainer.new()
+	title.add_theme_constant_override("separation", 6)
+	title.add_child(symbol)
+	title.add_child(Parchment.label(named))
+	table.add_child(title)
+	for number: String in numbers:
+		table.add_child(_number(number, Parchment.INK, 16))
+
+
+static func _number(text: String, ink: Color, font_size: int) -> Label:
+	var label: Label = Parchment.label(text, ink, font_size)
+	label.custom_minimum_size = Vector2(COLUMN, 0)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	return label
+
+
+func _workers(site: SiteState, def: SiteDef) -> HBoxContainer:
+	var line: HBoxContainer = told("hammer", Lang.t("%d of %d work here") % [site.worker_count(), def.workers])
+	if site.owner == Game.core.state.current().id:
+		line.add_child(work_button(site, def))
+	return line
+
+
+## Closes [param site], or opens it when it is closed.
+static func work_button(site: SiteState, def: SiteDef) -> Button:
+	var closed: bool = Population.is_closed(Game.content, Game.core.state, site)
+	var command: WorkCommand = WorkCommand.create(site.owner, site.id, closed)
+	var check: CommandResult = command.validate(Game.content, Game.core.state)
+	var change: Button = ModalPanel.button(Lang.t("Open") if closed else Lang.t("Close"), func() -> void: Game.submit(command))
+	change.custom_minimum_size = Vector2(80, 0)
+	change.disabled = not check.ok
+	change.tooltip_text = check.reason if not check.ok else (Lang.t("Takes %d free people to work here.") % def.workers if closed
+		else Lang.t("Its workers are free at once, and it makes nothing."))
+	return change
+
+
+## Who controls the tile, and what your strength on it is made of.
+func _control() -> VBoxContainer:
+	var state: GameState = Game.core.state
+	var me: int = state.current().id
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	column.add_child(owners(TileBar.tile_slices(pos.world, pos.cell)))
+	var map: RegionMap = state.worlds[pos.world].regions
+	var parts: RegionControl.Parts = RegionControl.parts_at(Game.content, state, me, pos.world, pos.cell)
+	var now: int = map.strength_at(me, map.tile_of(pos.cell))
+	if now == 0 and parts.total() == 0:
+		return column
+	column.add_child(HSeparator.new())
+	column.add_child(Parchment.label(Lang.t("Your strength: %d") % now if now == parts.total() else Lang.t("Your strength: %d, moving toward %d") % [now, parts.total()]))
+	for part: Array in RegionInfo.reasons(parts):
+		var amount: int = part[1]
+		if amount > 0:
+			var symbol: String = part[0]
+			var reason: String = part[2]
+			column.add_child(told(symbol, "%+d  %s" % [amount, reason]))
+	return column
+
+
+## Everyone in [param slices], each a square of their colour, their name and control.
+static func owners(slices: Array[TileBar.Slice]) -> HFlowContainer:
+	var line: HFlowContainer = HFlowContainer.new()
+	line.add_theme_constant_override("h_separation", 18)
+	for slice: TileBar.Slice in slices:
+		var entry: HBoxContainer = HBoxContainer.new()
+		var square: ColorRect = ColorRect.new()
+		square.color = slice.color
+		square.custom_minimum_size = Vector2(14, 14)
+		square.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		entry.add_child(square)
+		entry.add_child(Parchment.label(Lang.t("Unknown: out of your sight") if slice.control < 0
+			else "%s %d%%" % [slice.named if not slice.named.is_empty() else Lang.t("Nobody"), slice.control]))
+		line.add_child(entry)
+	return line
+
+
+func _troops(state: GameState, me: int) -> VBoxContainer:
+	var column: VBoxContainer = VBoxContainer.new()
+	for army: ArmyState in state.armies_at(pos):
+		if Stealth.hidden_from(Game.content, state, me, army):
+			continue
+		var leader: UnitDef = Game.content.get_unit(army.commander().def_id) if not army.leaderless() else null
+		var line: HBoxContainer = told("soldier", Lang.t("%s: %s, strength %d") % [
+			leader.name if leader != null else Lang.t("Guard without a commander"),
+			Lang.n("%d soldier", "%d soldiers", army.units.size()) % army.units.size(), roundi(ConquestBot.army_power(Game.content, army))])
+		(line.get_child(0) as CanvasItem).modulate = MapView.owner_color(army.owner)
+		column.add_child(line)
+	if column.get_child_count() == 0:
+		column.add_child(Parchment.label(Lang.t("None in sight."), Parchment.FADED_INK))
+	return column
+
+
+static func _ground(buildings: Array[SiteDef]) -> VBoxContainer:
+	var column: VBoxContainer = VBoxContainer.new()
+	for building: SiteDef in buildings:
+		var line: HBoxContainer = HBoxContainer.new()
+		line.add_theme_constant_override("separation", 10)
+		line.add_child(LandWindow.face(building.id, 32.0, true))
+		var named: Label = Parchment.label(building.name)
+		named.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(named)
+		line.add_child(ResourceIcon.amounts(building.income, Parchment.INK))
+		column.add_child(line)
+	return column

@@ -21,12 +21,23 @@ class Region:
 	var free: Dictionary[String, int] = {}
 	var grown: Dictionary[String, int] = {}
 	var most: int = 0
+	## How many people lived there at the start of each of the last months ([constant HISTORY]), this month's last.
+	var history: PackedInt32Array = PackedInt32Array()
 
 	func free_people() -> int:
 		var count: int = 0
 		for race: String in free:
 			count += free[race]
 		return count
+
+	## Remembers that [param people] live there as the month starts.
+	func remember(people: int) -> void:
+		history.append(people)
+		if history.size() > HISTORY:
+			history = history.slice(history.size() - HISTORY)
+
+## How many months of [member Region.history] are kept: ten years.
+const HISTORY: int = 120
 
 var width: int = 0
 ## The region of every tile, row by row.
@@ -164,7 +175,7 @@ func to_dict() -> Dictionary:
 	if peopled:
 		var people: Array[Array] = []
 		for region: Region in list:
-			people.append([region.free.duplicate(), region.grown.duplicate(), region.most])
+			people.append([region.free.duplicate(), region.grown.duplicate(), region.most, Array(region.history)])
 		data["people"] = people
 	return data
 
@@ -233,6 +244,10 @@ static func from_dict(data: Dictionary, tile_count: int) -> RegionMap:
 			made.list[index].free = people_from(free)
 			made.list[index].grown = people_from(grown)
 			made.list[index].most = roundi(DictRead.to_float(told[2]))
+			# Saves from before the numbers were remembered have none.
+			if told.size() > 3 and told[3] is Array:
+				var before: Array = told[3]
+				made.list[index].history = _numbers(before)
 	return made
 
 

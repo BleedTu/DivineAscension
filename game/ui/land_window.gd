@@ -1,6 +1,6 @@
 class_name LandWindow
 extends ModalPanel
-## The land and its people, in a window of its own (V, or the Build button), in games with regions ([Population]):
+## The land and its people, in a window of its own (V, or Build in the commander's panel), in games with regions ([Population]):
 ## the regions the player has something in (click one to look at it); how many people live there, free and at work, how
 ## many are born each month and whom they obey; what the commander standing there can build ([BuildCommand]), each with
 ## its price, ground and what it makes, greyed out with the reason below it; and the player's sites that need workers,
@@ -46,24 +46,6 @@ static func has_people() -> bool:
 	return false
 
 
-## The regions (world, region) where the current player holds a site or the people obey them, their home's first.
-static func own_regions() -> Array[Vector2i]:
-	var found: Array[Vector2i] = []
-	var state: GameState = Game.core.state
-	var me: PlayerState = state.current()
-	var home: SiteState = state.get_site(me.home_site)
-	var sites: Array[SiteState] = state.sites_of(me.id)
-	if home != null and home.owner == me.id:
-		sites.push_front(home)
-	for site: SiteState in sites:
-		if Population.region_at(state, site.pos) == null:
-			continue
-		var place: Vector2i = Vector2i(site.pos.world, state.worlds[site.pos.world].regions.region_at(site.pos.cell))
-		if not found.has(place):
-			found.append(place)
-	return found
-
-
 func refresh() -> void:
 	clear_body()
 	set_title(Lang.t("Land and people"))
@@ -74,26 +56,13 @@ func refresh() -> void:
 		return
 	var inside: VBoxContainer = VBoxContainer.new()
 	inside.add_theme_constant_override("separation", 8)
-	inside.custom_minimum_size = Vector2(WIDTH, 0)
 	inside.add_child(Parchment.box(_region_box()))
 	inside.add_child(ModalPanel.header(Lang.t("Build here")))
 	inside.add_child(Parchment.box(_buildings(state)))
 	inside.add_child(ModalPanel.header(Lang.t("Your sites that need workers")))
 	inside.add_child(Parchment.box(_sites(state)))
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.add_child(inside)
-	body.add_child(scroll)
+	add_scrolled(inside, WIDTH)
 	_add_exit()
-	_fit_scroll(scroll, inside)
-	# Texts of several lines know their height only once laid out.
-	inside.minimum_size_changed.connect(_fit_scroll.bind(scroll, inside))
-
-
-## The window scrolls when it would not fit the screen (its title and button take about 140 px).
-func _fit_scroll(scroll: ScrollContainer, inside: Control) -> void:
-	var room: float = maxf(get_viewport_rect().size.y - 140.0, 200.0)
-	scroll.custom_minimum_size = Vector2(WIDTH + 14.0, minf(inside.get_combined_minimum_size().y + 4.0, room))
 
 
 func _add_exit() -> void:
@@ -105,7 +74,7 @@ func _add_exit() -> void:
 ## The regions to pick from, and the people of the one chosen.
 func _region_box() -> VBoxContainer:
 	var column: VBoxContainer = VBoxContainer.new()
-	var places: Array[Vector2i] = own_regions()
+	var places: Array[Vector2i] = RegionInfo.own_regions()
 	var here: Vector2i = Vector2i(_world, _region)
 	if not places.has(here):
 		places.append(here)
@@ -183,7 +152,7 @@ func _building_row(state: GameState, army: ArmyState, building: SiteDef) -> Butt
 	var columns: HBoxContainer = HBoxContainer.new()
 	columns.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	columns.add_theme_constant_override("separation", 10)
-	columns.add_child(_face(building.id, 40.0, check.ok))
+	columns.add_child(face(building.id, 40.0, check.ok))
 	var words: VBoxContainer = VBoxContainer.new()
 	words.add_theme_constant_override("separation", -2)
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -200,7 +169,7 @@ func _building_row(state: GameState, army: ArmyState, building: SiteDef) -> Butt
 		goods.modulate.a = 1.0 if check.ok else 0.55
 		goods.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		columns.add_child(goods)
-	_ignore_mouse(columns)
+	ignore_mouse(columns)
 	row.add_child(columns)
 	row.pressed.connect(func() -> void: Game.submit(command))
 	return row
@@ -217,37 +186,32 @@ func _sites(state: GameState) -> VBoxContainer:
 		var closed: bool = Population.is_closed(Game.content, state, site)
 		var row: HBoxContainer = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
-		row.add_child(_face(site.def_id, 32.0, not closed))
+		row.add_child(face(site.def_id, 32.0, not closed))
 		var named: Label = Parchment.label("%s (%d, %d)" % [def.name, site.pos.cell.x, site.pos.cell.y])
 		named.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(named)
 		var status: String = RegionInfo.site_status(site)
 		row.add_child(Parchment.label(status if not status.is_empty() else Lang.t("%d working") % site.worker_count(), Parchment.FADED_INK, 14))
-		var command: WorkCommand = WorkCommand.create(site.owner, site.id, closed)
-		var check: CommandResult = command.validate(Game.content, state)
-		var change: Button = ModalPanel.button(Lang.t("Open") if closed else Lang.t("Close"), func() -> void: Game.submit(command))
-		change.custom_minimum_size = Vector2(80, 0)
-		change.disabled = not check.ok
-		change.tooltip_text = check.reason if not check.ok else (Lang.t("Takes %d free people to work here.") % def.workers if closed
-			else Lang.t("Its workers are free at once, and it makes nothing."))
-		row.add_child(change)
+		row.add_child(TileWindow.work_button(site, def))
 		list.add_child(row)
 	if list.get_child_count() == 0:
 		list.add_child(Parchment.label(Lang.t("None in this region.")))
 	return list
 
 
-static func _face(def_id: String, side: float, strong: bool) -> RecruitWindow.SiteFace:
-	var face: RecruitWindow.SiteFace = RecruitWindow.SiteFace.new()
-	face.def_id = def_id
-	face.custom_minimum_size = Vector2(side, side)
-	face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	face.modulate.a = 1.0 if strong else 0.55
-	return face
+## The picture of site [param def_id], faint unless [param strong].
+static func face(def_id: String, side: float, strong: bool) -> RecruitWindow.SiteFace:
+	var picture: RecruitWindow.SiteFace = RecruitWindow.SiteFace.new()
+	picture.def_id = def_id
+	picture.custom_minimum_size = Vector2(side, side)
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	picture.modulate.a = 1.0 if strong else 0.55
+	return picture
 
 
-static func _ignore_mouse(control: Control) -> void:
+## The mouse passes through [param control] and all in it.
+static func ignore_mouse(control: Control) -> void:
 	control.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for child: Node in control.get_children():
 		if child is Control:
-			_ignore_mouse(child as Control)
+			ignore_mouse(child as Control)

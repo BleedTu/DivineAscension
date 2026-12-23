@@ -29,6 +29,10 @@ extends Node2D
 signal selection_changed(army_id: int)
 ## The selected site changed (-1 = none). Set when clicking a tile with one of the player's sites.
 signal site_selected(site_id: int)
+## Another tile is focused ([member focused]), or none.
+signal focus_changed
+## The player asked for everything about a tile.
+signal tile_requested(pos: WorldPos)
 ## The mouse moved to another tile (may be outside the map).
 signal hover_changed(cell: Vector2i)
 ## Another world is shown.
@@ -95,6 +99,8 @@ var selected_army: int = -1
 ## Further selected armies, moving together with the lead one.
 var group: Array[int] = []
 var selected_site: int = -1
+## The tile last left-clicked: the status bar stays on it until a right click. Null: it follows the mouse.
+var focused: WorldPos = null
 var _hover: Vector2i = Vector2i(-1, -1)
 ## The site on each tile of the world shown, filled while the map draws (army cards show the site behind them).
 var _site_cells: Dictionary[Vector2i, SiteState] = {}
@@ -429,6 +435,15 @@ func select_site(site_id: int) -> void:
 	_redraw()
 
 
+## Keeps the status bar on [param pos] ([member focused]); null: on the tile under the mouse again.
+func focus(pos: WorldPos) -> void:
+	if pos == focused or (pos != null and focused != null and pos.equals(focused)):
+		return
+	focused = pos.duplicate_pos() if pos != null else null
+	_overlay.queue_redraw()
+	focus_changed.emit()
+
+
 ## Selects the current player's next army (in id order), wrapping around.
 func select_next_army() -> void:
 	var own: Array[ArmyState] = Game.core.state.armies_of(Game.core.state.current().id)
@@ -444,6 +459,7 @@ func select_next_army() -> void:
 func _on_game_started() -> void:
 	world_index = 0
 	_plans.clear()
+	focus(null)
 	_make_worlds()
 	world_changed.emit(world_index)
 	_redraw()
@@ -676,13 +692,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
-## Left click: with an army selected, its way to the tile, or off it goes when that way is drawn already. With none that
-## can move it selects your army or your site there.
+## Left click: the status bar stays on the tile ([method focus]). With an army selected, its way there, or off it goes
+## when that way is drawn already. With none that can move it selects your army or your site there.
 func _click(cell: Vector2i) -> void:
 	var state: GameState = Game.core.state
 	if not state.worlds[world_index].in_bounds(cell):
 		return
 	var here: WorldPos = WorldPos.at(world_index, cell)
+	focus(here)
 	var armies: Array[int] = movers()
 	if not armies.is_empty():
 		var there: bool = true
@@ -720,21 +737,39 @@ func _shift_click(cell: Vector2i) -> void:
 			toggle_in_group(army.id)
 
 
-## Right click: selects your army there, or shows its troops when it is selected already. On other ground it drops the
-## way planned, and without one the selection.
+## Right click: selects your army there, or shows its troops when it is selected already. Elsewhere it drops the way
+## planned; without one it opens the window about the site there, and on free ground it drops the selection. The status
+## bar follows the mouse again.
 func _right_click(cell: Vector2i) -> void:
 	var own: Array[ArmyState] = _own_armies_at(WorldPos.at(world_index, cell))
 	if own.is_empty():
-		if not drop_routes():
-			select_army(-1)
-			select_site(-1)
+		if drop_routes():
+			return
+		var here: WorldPos = WorldPos.at(world_index, cell)
+		if _knows_site(here):
+			focus(here)
+			tile_requested.emit(here)
+			return
+		focus(null)
+		select_army(-1)
+		select_site(-1)
 		return
+	focus(null)
 	for army_id: int in selected_armies():
 		for army: ArmyState in own:
 			if army.id == army_id:
 				troops_requested.emit(army_id)
 				return
 	select_army(own[0].id)
+
+
+## Whether the current player knows of a site on [param here].
+func _knows_site(here: WorldPos) -> bool:
+	var state: GameState = Game.core.state
+	if not state.worlds[here.world].in_bounds(here.cell) or not Sight.explored(state, state.current().id, here):
+		return false
+	var site: SiteState = state.site_at(here)
+	return site != null and Sight.known_owner(Game.content, state, state.current().id, site) != Sight.UNKNOWN
 
 
 func _mouse_cell() -> Vector2i:
@@ -876,6 +911,9 @@ func _draw_overlay() -> void:
 	if Game.core == null:
 		return
 	_draw_routes()
+	if focused != null and focused.world == world_index:
+		_canvas = _overlay
+		_draw_brackets(focused.cell)
 	var glow: float = BLINK_STRENGTH * (0.5 + 0.5 * sin(_time * BLINK_SPEED))
 	var lit: Dictionary[Vector2i, bool] = {}
 	for army_id: int in selected_armies():
@@ -1040,8 +1078,6 @@ func _draw_site(site: SiteState, held: int) -> void:
 			_draw_site_mark(rect, "lock", "")
 		elif site.building > 0:
 			_draw_site_mark(rect, "hammer", "%d" % site.building)
-	if site.id == selected_site and not _army_on(site.pos):
-		_draw_brackets(site.pos.cell)
 
 
 ## A dark band along the foot of a site that makes nothing now: a symbol (closed, or being built) and a number (the

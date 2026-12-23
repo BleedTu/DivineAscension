@@ -45,6 +45,8 @@ static func start(content: ContentDB, state: GameState) -> void:
 				region.free[rules.people_race] += def.people
 		for region: RegionMap.Region in map.list:
 			region.most = floori(region.free_people() * rules.people_most / 100.0)
+			region.history.clear()
+			region.remember(region.free_people())
 		for site: SiteState in sites:
 			site.workers.clear()
 			hire(content, state, site)
@@ -246,6 +248,7 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 					+ region.free[race] * (content.regions.people_growth[race] if content.regions.people_growth.has(race) else 0)
 				region.grown[race] = 0 if full else posmod(parts, 100)
 				region.free[race] += born[race]
+			region.remember(region.free_people() + working[index])
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
 		if site.building <= 0 or is_closed(content, state, site):

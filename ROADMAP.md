@@ -211,7 +211,7 @@ The game stays on tiles. **A region is a named group of neighbouring tiles**, li
 Seasons change the land: in winter snow everywhere except dry lands, affecting movement, supply and some units.
 
 ### 10. 🔶 Buildings
-**Done, a first version** (games with regions only): a commander has a farm, lumber camp, quarry or mine built on its own ground for its price, 30 of the region's people and three months; sites can be closed and opened; fewer sites at the start; the AI builds; a window, a map view and the status bar show it. The rest of this step is open.
+**Done, a first version** (games with regions only): a commander has a farm, lumber camp, quarry or mine built on its own ground for its price, 30 of the region's people and three months; sites can be closed and opened; fewer sites at the start; the AI builds; a window, a map view and the status bar show it; windows about a tile, a region (with its people over time) and the economy. Next: food for people and armies, and upkeep. The rest of this step is open.
 - **Two layers:** the seat (citadel, villa, lair, tree) has slots and tiers for recruits, magic, crafting and defence; map buildings stand on tiles, produce or defend; only forts and towers spread control.
 - **Buildings are sites**, one entry in data with what they cost, how many months they take, on which terrain, and the control they need. Capturing, garrisons, saves and the AI's site values carry over.
 - **Building:** a commander on the tile builds basic ones; Engineers build faster and are needed for forts. A half-built one can be razed or taken over.
