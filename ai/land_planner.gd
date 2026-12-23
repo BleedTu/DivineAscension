@@ -31,12 +31,21 @@ const FULL: int = 90
 const ROOM_WORTH: float = 2.0
 const MOST_ROOM_WORTH: float = 120.0
 
-## One building it could put up.
+## One building it could put up, or enlarge.
 class Spot:
 	var pos: WorldPos
+	## What will stand there.
 	var building: SiteDef
+	## The site to enlarge; 0 for a new building.
+	var site_id: int = 0
+	var cost: Dictionary[String, int] = {}
+	var months: int = 1
 	var region: int = -1
 	var value: float = 0.0
+
+	## Its value for each gold piece.
+	func rate() -> float:
+		return value / LandPlanner._gold_of(cost)
 
 
 ## It lowers a tax by this much where a class is less happy than [constant TOO_UNHAPPY], and raises it, up to
@@ -108,51 +117,6 @@ static func make_room(core: GameCore, player_id: int) -> Array[GameEvent]:
 		if best != null:
 			events.append_array(core.submit(best).events)
 	return events
-
-
-## What the larger building it wants most costs, while it cannot pay for it, and how much a gold piece spent on it is
-## worth: [method saving] keeps that back unless something new is worth more.
-static var _larger_cost: Dictionary[String, int] = {}
-static var _larger_rate: float = 0.0
-
-
-## Enlarges the one of its buildings that gains most for its price, once it has troops: only where enough people stay
-## free and the region has elites left to supervise it, and some gold stays in the purse.
-static func enlarge(core: GameCore, player_id: int) -> Array[GameEvent]:
-	_larger_cost = {}
-	_larger_rate = 0.0
-	if _troops(core, player_id) < TROOPS_FIRST:
-		return []
-	var state: GameState = core.state
-	var income: Dictionary[String, int] = {}
-	var best: GrowCommand = null
-	for place: Vector2i in Classes.regions_of(core.content, state, player_id):
-		var idle: int = Supervisors.idle(core.content, state, place)
-		for site: SiteState in RegionControl.sites_in(core.content, state, place.x, place.y):
-			var def: SiteDef = core.content.get_site(site.def_id)
-			if site.owner != player_id or def == null or def.grows == null or def.workers <= 0 or site.growing > 0 or site.building > 0:
-				continue
-			var larger: SiteDef = core.content.get_site(def.grows.into)
-			if not can_spare(core, site.pos, larger.workers - site.worker_count()) or idle + Supervisors.at(core.content, state, site) < larger.supervisors:
-				continue
-			var more: Dictionary[String, int] = larger.income.duplicate()
-			for resource_id: String in def.income:
-				more[resource_id] -= def.income[resource_id]
-			if income.is_empty():
-				income = left_over(core, player_id)
-			var rate: float = _worth_of(core, player_id, more, income) * RegionControl.goods_of(state, player_id, site) / 100.0 / _gold_of(def.grows.cost)
-			if rate > _larger_rate:
-				_larger_rate = rate
-				_larger_cost = def.grows.cost.duplicate()
-				best = GrowCommand.create(player_id, site.id)
-	if best == null:
-		return []
-	_larger_cost["gold"] = (_larger_cost["gold"] if _larger_cost.has("gold") else 0) + PURSE
-	if not Economy.can_afford(state.players[player_id], _larger_cost) or not best.validate(core.content, state).ok:
-		return []
-	_larger_cost = {}
-	_larger_rate = 0.0
-	return core.submit(best).events
 
 
 ## The gold in [param price], at least 1.
@@ -232,12 +196,13 @@ static func can_spare(core: GameCore, pos: WorldPos, count: int) -> bool:
 
 
 ## Everything worth building in the regions whose people obey [param player_id], money aside: the best tiles for each
-## building where enough people stay free.
+## building where enough people stay free, and once it has troops the buildings worth enlarging.
 static func spots(core: GameCore, player_id: int) -> Array[Spot]:
 	var found: Array[Spot] = []
 	var state: GameState = core.state
 	var content: ContentDB = core.content
 	var income: Dictionary[String, int] = {}
+	var enlarges: bool = _troops(core, player_id) >= TROOPS_FIRST
 	for world: int in state.worlds.size():
 		var map: RegionMap = Population.on(state, world)
 		if map == null:
@@ -252,7 +217,35 @@ static func spots(core: GameCore, player_id: int) -> Array[Spot]:
 				if building.build != null and can_spare(core, WorldPos.at(world, map.list[region].middle), building.workers) \
 						and (building.build.full == 0 or Housing.of(content, state, Vector2i(world, region)).percent_later() >= FULL):
 					_add_best_tiles(core, player_id, world, region, building, income, found)
+			if enlarges:
+				_add_larger(core, player_id, Vector2i(world, region), income, found)
 	return found
+
+
+## The buildings of region [param place] worth enlarging: only where enough people stay free and elites are left to
+## supervise the larger one.
+static func _add_larger(core: GameCore, player_id: int, place: Vector2i, income: Dictionary[String, int], found: Array[Spot]) -> void:
+	var idle: int = Supervisors.idle(core.content, core.state, place)
+	for site: SiteState in RegionControl.sites_in(core.content, core.state, place.x, place.y):
+		var def: SiteDef = core.content.get_site(site.def_id)
+		if site.owner != player_id or def == null or def.grows == null or def.workers <= 0 or site.growing > 0 or site.building > 0:
+			continue
+		var larger: SiteDef = core.content.get_site(def.grows.into)
+		if not can_spare(core, site.pos, larger.workers - site.worker_count()) or idle + Supervisors.at(core.content, core.state, site) < larger.supervisors:
+			continue
+		var more: Dictionary[String, int] = larger.income.duplicate()
+		for resource_id: String in def.income:
+			more[resource_id] = (more[resource_id] if more.has(resource_id) else 0) - def.income[resource_id]
+		var spot: Spot = Spot.new()
+		spot.pos = site.pos
+		spot.building = larger
+		spot.site_id = site.id
+		spot.cost = def.grows.cost
+		spot.months = maxi(def.grows.months, 1)
+		spot.region = place.y
+		spot.value = _worth_of(core, player_id, more, income) * RegionControl.goods_of(core.state, player_id, site) / 100.0
+		if spot.value > 0.0:
+			found.append(spot)
 
 
 static func _add_best_tiles(core: GameCore, player_id: int, world: int, region: int, building: SiteDef,
@@ -292,6 +285,8 @@ static func _add_best_tiles(core: GameCore, player_id: int, world: int, region: 
 		var spot: Spot = Spot.new()
 		spot.pos = WorldPos.at(world, Vector2i(-rated.y % map.width, floori(float(-rated.y) / map.width)))
 		spot.building = building
+		spot.cost = building.build.cost
+		spot.months = maxi(building.build.months, 1)
 		spot.region = region
 		# Its own site adds to its control of the tile.
 		spot.value = worth * mini(rated.x + core.content.regions.held, 100) / 100.0
@@ -303,28 +298,181 @@ static func runs_out(stock: Dictionary[String, int], income: Dictionary[String, 
 	return (stock[resource_id] if stock.has(resource_id) else 0) + (income[resource_id] if income.has(resource_id) else 0) * FORESIGHT < 0
 
 
-## What [param player_id] keeps back when it recruits, once it has troops: the price of the building it wants most, or
-## of enlarging one when that brings more for its gold.
+## What [param player_id] keeps back when it recruits, once it has troops: the price of a builder when it has none, else of
+## what brings most for its gold.
 static func saving(core: GameCore, player_id: int, wanted: Array[Spot]) -> Dictionary[String, int]:
+	if wanted.is_empty() or _troops(core, player_id) < TROOPS_FIRST:
+		return {}
+	if _builders(core, player_id).is_empty():
+		var unit: UnitDef = _builder_kind(core, player_id)
+		return unit.cost if unit != null else {}
 	var best: Spot = null
 	for spot: Spot in wanted:
-		if best == null or spot.value > best.value:
+		if best == null or spot.rate() > best.rate():
 			best = spot
-	if (best == null and _larger_cost.is_empty()) or _troops(core, player_id) < TROOPS_FIRST:
-		return {}
-	if best == null or best.value / _gold_of(best.building.build.cost) < _larger_rate:
-		return _larger_cost
-	return best.building.build.cost
+	return best.cost
 
 
-## Those of [param wanted] that [param player_id] can pay for after [param claimed] (the prices of what its armies are on
-## their way to build), and not in a region [param taken] already.
-static func affordable(core: GameCore, player_id: int, wanted: Array[Spot], claimed: Dictionary[String, int], taken: PackedInt32Array) -> Array[Spot]:
-	var found: Array[Spot] = []
-	for spot: Spot in wanted:
-		var price: Dictionary[String, int] = claimed.duplicate()
-		for resource_id: String in spot.building.build.cost:
-			price[resource_id] = (price[resource_id] if price.has(resource_id) else 0) + spot.building.build.cost[resource_id]
-		if not taken.has(spot.region) and Economy.can_afford(core.state.players[player_id], price):
-			found.append(spot)
+# --- Builders ([Builders]) ---
+
+## It wants one more builder for every so many regions, up to a limit.
+const REGIONS_PER_BUILDER: int = 2
+const MOST_BUILDERS: int = 3
+## Enemies who can walk and are this close to a builder send them home, unless stronger troops of its own stand there.
+const DANGER_RANGE: int = 2
+
+
+static func _builders(core: GameCore, player_id: int) -> Array[ArmyState]:
+	var found: Array[ArmyState] = []
+	for army: ArmyState in core.state.armies_of(player_id):
+		if Builders.leads(core.content, army):
+			found.append(army)
 	return found
+
+
+## The builder [param player_id] can recruit, or null.
+static func _builder_kind(core: GameCore, player_id: int) -> UnitDef:
+	var faction: FactionDef = core.content.get_faction(core.state.players[player_id].faction_id)
+	for unit_id: String in faction.recruits if faction != null else PackedStringArray():
+		var unit: UnitDef = core.content.get_unit(unit_id)
+		if unit != null and unit.builder:
+			return unit
+	return null
+
+
+## Recruits a builder at [param home] when [param player_id] has too few for its regions, something to build and enough
+## people; the first before anything else, others once it has troops.
+static func raise_builder(core: GameCore, player_id: int, home: SiteState, wanted: Array[Spot]) -> Array[GameEvent]:
+	var unit: UnitDef = _builder_kind(core, player_id)
+	var have: int = _builders(core, player_id).size()
+	var regions: int = Classes.regions_of(core.content, core.state, player_id).size()
+	if unit == null or wanted.is_empty() or have >= mini(1 + floori(regions / float(REGIONS_PER_BUILDER)), MOST_BUILDERS) \
+			or (have > 0 and _troops(core, player_id) < TROOPS_FIRST) or not can_spare(core, home.pos, unit.people):
+		return []
+	var order: RecruitCommand = RecruitCommand.create(player_id, home.id, unit.id)
+	return core.submit(order).events if order.validate(core.content, core.state).ok else ([] as Array[GameEvent])
+
+
+## Gives every builder of [param player_id] their orders: away from enemies, on with unfinished work, else to the best of
+## [param wanted] it can pay for, or toward the best of all while it saves.
+static func direct_builders(core: GameCore, player_id: int, wanted: Array[Spot]) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	var state: GameState = core.state
+	var claimed: Dictionary[String, int] = {}
+	var taken: Dictionary[Vector3i, bool] = {}
+	var free: Array[ArmyState] = []
+	for army: ArmyState in _builders(core, player_id):
+		var site: SiteState = state.site_at(army.pos)
+		if _in_danger(core, player_id, army.pos):
+			var home: SiteState = state.get_site(state.players[player_id].home_site)
+			if home != null and home.owner == player_id:
+				events.append_array(_walk(core, army, Pathfinder.node(home.pos), _far(core, army)))
+		elif site != null and site.owner == player_id and Builders.work_at(core.content, site) and not taken.has(Pathfinder.node(site.pos)):
+			taken[Pathfinder.node(site.pos)] = true
+		else:
+			free.append(army)
+	for army: ArmyState in free:
+		events.append_array(_employ(core, player_id, army, wanted, claimed, taken))
+	return events
+
+
+## Finds work for builder [param army]; [param claimed] is what the others are on their way to pay, [param taken] where
+## they work or go.
+static func _employ(core: GameCore, player_id: int, army: ArmyState, wanted: Array[Spot], claimed: Dictionary[String, int],
+		taken: Dictionary[Vector3i, bool]) -> Array[GameEvent]:
+	var state: GameState = core.state
+	var far: Pathfinder.Reach = _far(core, army)
+	var pace: float = maxi(army.max_ap(core.content), 1)
+	var target: Vector3i = far.start
+	var best_score: float = 0.0
+	for site: SiteState in state.sites_of(player_id):
+		var node: Vector3i = Pathfinder.node(site.pos)
+		if Builders.work_at(core.content, site) and not taken.has(node) and _distance(far, node) >= 0 and not _in_danger(core, player_id, site.pos):
+			var score: float = 1.0 / (1.0 + _distance(far, node))
+			if score > best_score:
+				best_score = score
+				target = node
+	var job: Spot = null
+	if best_score == 0.0:
+		var hoped: Spot = null
+		for spot: Spot in wanted:
+			var node: Vector3i = Pathfinder.node(spot.pos)
+			if taken.has(node) or _distance(far, node) < 0 or _in_danger(core, player_id, spot.pos):
+				continue
+			if hoped == null or spot.rate() > hoped.rate():
+				hoped = spot
+			var score: float = spot.value / (_distance(far, node) / pace + spot.months)
+			if score > best_score and _can_pay(core, player_id, spot, claimed):
+				best_score = score
+				job = spot
+		if job == null and hoped == null:
+			return []
+		target = Pathfinder.node((job if job != null else hoped).pos)
+	taken[target] = true
+	var events: Array[GameEvent] = _walk(core, army, target, far)
+	if job == null:
+		return events
+	if Pathfinder.node(army.pos) == target:
+		var order: Command = GrowCommand.create(player_id, job.site_id)
+		if job.site_id == 0:
+			order = BuildCommand.create(player_id, army.id, job.building.id)
+		if order.validate(core.content, state).ok:
+			events.append_array(core.submit(order).events)
+			return events
+	for resource_id: String in job.cost:
+		claimed[resource_id] = (claimed[resource_id] if claimed.has(resource_id) else 0) + job.cost[resource_id]
+	return events
+
+
+## Whether [param player_id] can pay for [param spot] after [param claimed]; enlarging leaves some gold in the purse.
+static func _can_pay(core: GameCore, player_id: int, spot: Spot, claimed: Dictionary[String, int]) -> bool:
+	var price: Dictionary[String, int] = claimed.duplicate()
+	for resource_id: String in spot.cost:
+		price[resource_id] = (price[resource_id] if price.has(resource_id) else 0) + spot.cost[resource_id]
+	if spot.site_id != 0:
+		price["gold"] = (price["gold"] if price.has("gold") else 0) + PURSE
+	return Economy.can_afford(core.state.players[player_id], price)
+
+
+## Steps to [param node]; 0 where the builder stands, -1 when there is no way.
+static func _distance(far: Pathfinder.Reach, node: Vector3i) -> int:
+	return 0 if node == far.start else far.cost_to(node)
+
+
+## How far [param army] gets in the next months.
+static func _far(core: GameCore, army: ArmyState) -> Pathfinder.Reach:
+	var graph: Pathfinder.Graph = MovementRules.graph_of(core.content, core.state)
+	graph.costs = Traits.walk_costs(core.content, army)
+	var here: Vector3i = Pathfinder.node(army.pos)
+	var horizon: int = maxi(army.max_ap(core.content), 1) * ConquestBot.SEARCH_MONTHS
+	return Pathfinder.reachable(graph, here, horizon, MovementRules.blocked_for(core.content, core.state, army.owner, MovementRules.around(graph, here, horizon)))
+
+
+## Walks [param army] along its way to [param target] as far as it gets this month.
+static func _walk(core: GameCore, army: ArmyState, target: Vector3i, far: Pathfinder.Reach) -> Array[GameEvent]:
+	if target == far.start or far.cost_to(target) < 0 or army.ap <= 0:
+		return []
+	var reach: Pathfinder.Reach = core.reach_of(army.id)
+	var goal: Vector3i = far.start
+	for step: Vector3i in far.path_to(target):
+		if reach.can_reach(step):
+			goal = step
+	if goal == far.start:
+		return []
+	return core.submit(MoveCommand.create(army.owner, army.id, Pathfinder.pos_of(goal))).events
+
+
+## Whether enemies who can walk (rivals and bands) are near [param pos], stronger than [param player_id]'s troops there.
+static func _in_danger(core: GameCore, player_id: int, pos: WorldPos) -> bool:
+	var threat: float = 0.0
+	var guard: float = 0.0
+	for army: ArmyState in core.state.armies_on(pos.world):
+		var gap: Vector2i = (army.pos.cell - pos.cell).abs()
+		if maxi(gap.x, gap.y) > DANGER_RANGE:
+			continue
+		if army.owner == player_id:
+			guard += ConquestBot.army_power(core.content, army) if gap == Vector2i.ZERO and not Builders.leads(core.content, army) else 0.0
+		elif (army.owner >= 0 or army.band != null) and Relations.can_attack(core.content, core.state, army.owner, player_id) \
+				and not Stealth.hidden_from(core.content, core.state, player_id, army):
+			threat += ConquestBot.army_power(core.content, army)
+	return threat > guard

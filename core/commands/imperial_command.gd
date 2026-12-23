@@ -53,6 +53,8 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 				return CommandResult.refused(Lang.t("That army is not yours."))
 			if subject.loans.has(army_id):
 				return CommandResult.refused(Lang.t("That army is the Empire's already."))
+			if Builders.leads(content, army):
+				return CommandResult.refused(Lang.t("The Empire wants soldiers, not builders."))
 			var faction: FactionDef = content.get_faction(subject.faction_id)
 			for unit: UnitState in army.units:
 				if unit.def_id == faction.commander:

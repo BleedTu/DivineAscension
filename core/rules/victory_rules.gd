@@ -99,8 +99,9 @@ static func advance_goals(content: ContentDB, state: GameState) -> Array[GameEve
 
 
 static func _beaten(content: ContentDB, state: GameState, player_id: int) -> bool:
-	if not state.armies_of(player_id).is_empty():
-		return false
+	for army: ArmyState in state.armies_of(player_id):
+		if not Builders.leads(content, army):
+			return false
 	for site: SiteState in state.sites_of(player_id):
 		var def: SiteDef = content.get_site(site.def_id)
 		if def != null and def.recruit:

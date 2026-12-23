@@ -7,6 +7,7 @@ extends Command
 ##
 ## Buildings are enlarged the same way: a farm, mine, quarry or lumber camp into the next larger one. It takes the
 ## workers the larger one needs beside its own at once ([method Population.needed]); it stands still while they are missing.
+## A builder must stand there at the start, and until it is done ([Builders]).
 
 const TYPE: String = "grow"
 
@@ -44,6 +45,8 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var free: int = Population.region_at(state, site.pos).free_people()
 	if def.workers > 0 and free < more:
 		return CommandResult.refused(Lang.t("It takes %d more free people; the region has %d.") % [more, free])
+	if def.workers > 0 and Builders.at(content, state, site) == null:
+		return CommandResult.refused(Lang.t("A builder must stand there."))
 	if not Economy.can_afford(state.players[player], def.grows.cost):
 		return CommandResult.refused(Lang.t("Not enough resources (%s).") % Economy.describe(def.grows.cost))
 	return CommandResult.accepted()
@@ -56,6 +59,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	site.growing = grows.months
 	if content.get_site(site.def_id).workers > 0:
 		Population.hire(content, state, site)
+		Builders.at(content, state, site).spend_all()
 	return [GameEvent.make(GameEvent.SITE_GROWS, {"player": player, "site": site_id, "to": grows.into, "months": grows.months})]
 
 

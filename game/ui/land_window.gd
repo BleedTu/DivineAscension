@@ -2,7 +2,7 @@ class_name LandWindow
 extends ModalPanel
 ## The land and its people, in a window of its own (V, or Build in the commander's panel), in games with regions ([Population]):
 ## the regions the player has something in (click one to look at it); how many people live there, free and at work, how
-## many are born each month and whom they obey; what the commander standing there can build ([BuildCommand]), each with
+## many are born each month and whom they obey; what the builder standing there can build ([BuildCommand]), each with
 ## its price, ground and what it makes, greyed out with the reason below it; the settlements that can grow ([GrowCommand]); and the player's sites that need workers,
 ## to close or open ([WorkCommand]) or enlarge.
 
@@ -114,14 +114,14 @@ static func _obeyed(people: RegionInfo.People) -> String:
 	return Lang.t("They obey %s, who controls the region most.") % state.players[people.commander].name
 
 
-## Everything that can be built, for the commander standing in the region.
+## Everything that can be built, for the builder standing in the region.
 func _buildings(state: GameState) -> VBoxContainer:
 	var list: VBoxContainer = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 2)
 	var army: ArmyState = state.get_army(army_id)
-	if army == null or army.leaderless() or army.owner != state.current().id or army.pos.world != _world \
+	if army == null or not Builders.leads(Game.content, army) or army.owner != state.current().id or army.pos.world != _world \
 			or state.worlds[_world].regions.region_at(army.pos.cell) != _region:
-		var hint: Label = Parchment.label(Lang.t("Move a commander onto a free tile with the right ground and select them. The map view \"Building ground\" (C) shows where."))
+		var hint: Label = Parchment.label(Lang.t("Move a builder onto a free tile with the right ground and select them. The map view \"Building ground\" (C) shows where."))
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hint.custom_minimum_size = Vector2(WIDTH - 20.0, 0)
 		list.add_child(hint)
@@ -149,7 +149,7 @@ func _building_row(state: GameState, army: ArmyState, building: SiteDef) -> Butt
 	row.focus_mode = Control.FOCUS_NONE
 	row.disabled = not check.ok
 	row.custom_minimum_size = Vector2(0, 50)
-	row.tooltip_text = Lang.t("Stands on: %s. The army spends its whole month here; then the commander can leave.") % ", ".join(BuildCommand.ground_names(Game.content, building))
+	row.tooltip_text = Lang.t("Stands on: %s. The builder must stay until it is finished.") % ", ".join(BuildCommand.ground_names(Game.content, building))
 	var ink: Color = Parchment.INK if check.ok else Parchment.FADED_INK
 	var columns: HBoxContainer = HBoxContainer.new()
 	columns.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

@@ -198,7 +198,7 @@ func test_troops_without_a_commander_are_not_in_the_list_and_plan_no_way() -> vo
 	list.map_view = view
 	add_child_autofree(list)
 	list.refresh()
-	assert_eq(list.get_child_count(), 1, "the commander only")
+	assert_eq(list.get_child_count(), 2, "the commander and the builder only")
 	var target: Vector2i = _reachable(army)[0]
 	guard.pos = WorldPos.at(0, target)
 	view._right_click(target)

@@ -47,6 +47,8 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused(Lang.t("Units can only change armies on the same tile."))
 	if giver.attack_target != null or taker.attack_target != null:
 		return CommandResult.refused(Lang.t("An army waiting to attack cannot swap units."))
+	if to_army != LEAVE and Builders.leads(content, taker):
+		return CommandResult.refused(Lang.t("A builder cannot lead troops."))
 	if taker.leaderless() and to_army != LEAVE:
 		return CommandResult.refused(Lang.t("Those troops have no commander to lead more."))
 	if unit_ids.is_empty():

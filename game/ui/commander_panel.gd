@@ -3,7 +3,8 @@ extends PanelContainer
 ## The top-right panel for the selected army: its commander's name, the command points its troops take up of its
 ## commanders' leadership ([Leadership]), and what it can do: open the ritual menu
 ## (Q), see and swap its troops (T) and see the commander's stats (I). For leaderless troops only the troops.
-## With a way planned on the map ([member planned]), also go on along it (M). In a region with people, also build there (V). On a tile with a way to another world (a gate, Skyreach Peak), also go through it (E).
+## With a way planned on the map ([member planned]), also go on along it (M). A builder ([Builders]) has a crew instead of
+## troops, and can build in a region with people (V). On a tile with a way to another world (a gate, Skyreach Peak), also go through it (E).
 
 signal rituals_requested(army_id: int)
 signal troops_requested(army_id: int)
@@ -79,7 +80,10 @@ func show_for(army: int) -> void:
 	_leadership.visible = led
 	var used: int = Leadership.used(Game.content, shown)
 	var lead: int = Leadership.of(Game.content, shown)
-	_leadership.text = Lang.t("Leadership %d / %d") % [used, lead]
+	var builds: bool = Builders.leads(Game.content, shown)
+	_leadership.text = Lang.t("Crew: %d workmen") % def.people if builds else Lang.t("Leadership %d / %d") % [used, lead]
+	_leadership.tooltip_text = Lang.t("Cannot lead troops. The crew are free again where you dismiss the builder (Stats).") if builds \
+		else Lang.t("Command points the troops take up, of what the commanders can lead.")
 	_leadership.add_theme_color_override("font_color", Color(0.95, 0.55, 0.45) if used > lead else Color(0.8, 0.8, 0.78))
 	var fed: int = Provision.fed_of(Game.content, shown)
 	_fed.visible = fed != 100
@@ -87,11 +91,12 @@ func show_for(army: int) -> void:
 	_fed.tooltip_text = RegionInfo.fed_army_text(fed)
 	_fed.add_theme_color_override("font_color", Color(0.95, 0.72, 0.42) if fed < 100 else Color(0.6, 0.85, 0.55))
 	_move.visible = led and planned
-	_rituals.visible = led
+	_rituals.visible = led and not builds
+	_troops.visible = not builds
 	_stats.visible = led
 	_rituals.disabled = not led or not has_rituals(state, shown)
 	_rituals.tooltip_text = "" if not _rituals.disabled else Lang.t("This commander knows no rituals.")
-	_build.visible = led and Population.region_at(state, shown.pos) != null
+	_build.visible = builds and Population.region_at(state, shown.pos) != null
 	var way: WorldPos = way_out(state, shown)
 	_portal.visible = way != null
 	if way != null:

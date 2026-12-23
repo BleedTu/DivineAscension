@@ -174,7 +174,7 @@ func test_the_food_page_sets_who_gets_how_much() -> void:
 	add_child_autofree(window)
 	window.open(EconomyWindow.FOOD)
 	var sliders: Array[HSlider] = _sliders(window)
-	assert_eq(sliders.map(func(slider: HSlider) -> float: return slider.max_value), [105.0, 105.0, 130.0, 130.0], "all armies, one, all regions, one")
+	assert_eq(sliders.map(func(slider: HSlider) -> float: return slider.max_value), [105.0, 105.0, 105.0, 130.0, 130.0], "all armies, one, all regions, one")
 	sliders[0].value = 80
 	sliders[0].drag_ended.emit(true)
 	assert_eq(me.shares[Provision.ARMIES], Vector2i(80, Provision.EQUAL))

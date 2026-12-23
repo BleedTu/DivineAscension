@@ -1016,6 +1016,9 @@ func _check_references() -> void:
 			if not units.has(entry.unit):
 				errors.append("group '%s' names unknown unit '%s'" % [group.id, entry.unit])
 	for faction: FactionDef in factions.values():
+		for unit_id: String in faction.start_builders:
+			if get_unit(unit_id) == null or not get_unit(unit_id).builder:
+				errors.append("faction '%s' starts with '%s', which is no builder" % [faction.id, unit_id])
 		for unit_id: String in faction.recruits:
 			if not units.has(unit_id):
 				errors.append("faction '%s' recruits unknown unit '%s'" % [faction.id, unit_id])

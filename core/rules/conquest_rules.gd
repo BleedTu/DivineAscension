@@ -269,11 +269,13 @@ static func garrison_power(content: ContentDB, state: GameState, site: SiteState
 
 
 ## Takes the site under [param army], if any and not already its owner's. Clears lairs. For independents: what a band does
-## there ([Bands]).
+## there ([Bands]). Builders take nothing.
 static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	if army.owner < 0:
 		return Bands.arrive(content, state, army)
+	if Builders.leads(content, army):
+		return events
 	var site: SiteState = state.site_at(army.pos)
 	if site == null or site.owner == army.owner or not Relations.can_attack(content, state, army.owner, site.owner):
 		return events

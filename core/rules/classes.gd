@@ -97,14 +97,14 @@ static func wages_of(content: ContentDB, state: GameState, player: int) -> int:
 	return owed
 
 
-## The commanders of [param player] but the ruler.
+## The commanders of [param player] but the ruler and the builders.
 static func leaders_of(content: ContentDB, state: GameState, player: int) -> Array[UnitState]:
 	var found: Array[UnitState] = []
 	var ruler: int = state.players[player].ruler
 	for army: ArmyState in state.armies_of(player, true):
 		for unit: UnitState in army.units:
 			var def: UnitDef = content.get_unit(unit.def_id)
-			if def != null and def.commander and unit.id != ruler:
+			if def != null and def.commander and not def.builder and unit.id != ruler:
 				found.append(unit)
 	return found
 

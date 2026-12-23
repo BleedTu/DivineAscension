@@ -238,6 +238,8 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 static func site_status(site: SiteState) -> String:
 	if Population.is_closed(Game.content, Game.core.state, site):
 		return Lang.t("Closed: nobody works there")
+	if Builders.missing_at(Game.content, Game.core.state, site):
+		return Lang.n("Waits for a builder, %d month of work left", "Waits for a builder, %d months of work left", maxi(site.building, site.growing)) % maxi(site.building, site.growing)
 	if site.building > 0:
 		return Lang.n("Being built: %d month left", "Being built: %d months left", site.building) % site.building
 	if site.growing > 0:

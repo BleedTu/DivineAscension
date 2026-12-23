@@ -47,7 +47,9 @@ func _press(under: Node, text: String) -> bool:
 
 func test_building_and_closing_from_the_window() -> void:
 	var state: GameState = Game.core.state
-	var army: ArmyState = state.armies_of(0)[0]
+	# The builder everyone starts with.
+	var army: ArmyState = state.armies_of(0)[-1]
+	assert_true(Builders.leads(Game.content, army))
 	army.pos = _ground_for("farm")
 	army.rest(Game.content)
 	state.players[0].resources["gold"] = 500

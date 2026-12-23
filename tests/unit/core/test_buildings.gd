@@ -35,6 +35,8 @@ func before_each() -> void:
 	for resource_id: String in core.content.resource_order:
 		core.state.players[0].resources[resource_id] = 1000
 	_open("farm", Vector2i(1, 1))
+	# On the farm, to enlarge it.
+	TestFixtures.add_army(core, 0, Vector2i(1, 1), {"builder": 1})
 
 
 func _open(def_id: String, cell: Vector2i) -> SiteState:
@@ -159,8 +161,11 @@ func test_players_start_with_a_few_elites_at_home() -> void:
 
 func test_the_ai_enlarges_what_it_can_supervise() -> void:
 	TestFixtures.add_army(core, 0, Vector2i(5, 1), {"dawn_herald": 1, "dawn_spearman": 20})
-	assert_eq(LandPlanner.enlarge(core, 0).size(), 0, "no elites")
+	var enlarges: Callable = func(spot: LandPlanner.Spot) -> bool: return spot.site_id != 0
+	assert_false(LandPlanner.spots(core, 0).any(enlarges), "no elites")
 	_region().elites["human"] = 1
-	assert_eq(LandPlanner.enlarge(core, 0).size(), 1)
+	var wanted: Array[LandPlanner.Spot] = LandPlanner.spots(core, 0).filter(enlarges)
+	assert_eq(wanted.size(), 1)
+	LandPlanner.direct_builders(core, 0, wanted)
 	assert_eq(_farm().growing, 4)
-	assert_eq(LandPlanner.enlarge(core, 0).size(), 0, "it grows already")
+	assert_false(LandPlanner.spots(core, 0).any(enlarges), "it grows already")

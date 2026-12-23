@@ -13,6 +13,8 @@ var start_units: Dictionary[String, int] = {}
 var start_resources: Dictionary[String, int] = {}
 ## Units this faction can recruit at its sites (commanders included).
 var recruits: PackedStringArray = PackedStringArray()
+## The builders each of its players starts with, in games with regions ([method Builders.start]): unit ids.
+var start_builders: PackedStringArray = PackedStringArray()
 ## The faction's own resources collected each month from the sites it holds: site id -> resource id -> amount.
 var gathers: Dictionary[String, Dictionary] = {}
 ## How it stands with other factions when a game starts ([Relations]): faction id -> level (irredeemable,
@@ -63,6 +65,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 		var resource_id: String = str(key)
 		def.start_resources[resource_id] = DictRead.get_int(resources, resource_id)
 	def.recruits = DictRead.get_string_array(data, "recruits")
+	def.start_builders = DictRead.get_string_array(data, "start_builders")
 	var gathered: Dictionary = DictRead.get_dict(data, "gathers")
 	for key: Variant in gathered.keys():
 		var amounts: Dictionary = DictRead.get_dict(gathered, str(key))

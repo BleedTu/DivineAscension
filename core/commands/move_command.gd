@@ -44,6 +44,9 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	_checked = reach
 	_checked_key = _key_of(state, army)
 	var goal: Vector3i = Pathfinder.node(target)
+	if Builders.leads(content, army) and (not ConquestRules.hostile_armies_at(content, state, target, player).is_empty() \
+			or ConquestRules.garrisoned_against(content, state, state.site_at(target), player)):
+		return CommandResult.refused(Lang.t("Builders attack nobody."))
 	if not reach.can_reach(goal) and not reach.can_attack(goal):
 		var barred: String = barred_from(content, state, army, target)
 		if not barred.is_empty():
