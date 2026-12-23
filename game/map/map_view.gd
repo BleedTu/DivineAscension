@@ -1077,19 +1077,21 @@ func _draw_site(site: SiteState, held: int) -> void:
 		if closed:
 			_draw_site_mark(rect, "lock", "")
 		elif site.building > 0:
-			_draw_site_mark(rect, "hammer", "%d" % site.building)
+			_draw_site_mark(rect, "hammer", "%d" % site.building, Builders.missing_at(Game.content, Game.core.state, site))
+		elif site.growing > 0 and def.workers > 0:
+			_draw_site_mark(rect, "hammer", "%d" % site.growing, Builders.missing_at(Game.content, Game.core.state, site))
 
 
 ## A dark band along the foot of a site that makes nothing now: a symbol (closed, or being built) and a number (the
-## months it still takes).
-func _draw_site_mark(rect: Rect2, symbol: String, number: String) -> void:
+## months it still takes), red while the work is [param stopped] for want of a builder.
+func _draw_site_mark(rect: Rect2, symbol: String, number: String, stopped: bool = false) -> void:
 	var band: Rect2 = Rect2(rect.position.x + 2.0, rect.end.y - 22.0, rect.size.x - 4.0, 20.0)
 	_canvas.draw_rect(band, Color(0.07, 0.06, 0.06, 0.85))
 	var wide: float = 17.0 + (12.0 if not number.is_empty() else 0.0)
 	var left: float = band.get_center().x - wide * 0.5
 	_canvas.draw_texture_rect(PlaceholderArt.smooth_texture("ui", symbol), Rect2(left, band.position.y + 2.0, 16.0, 16.0), false)
 	if not number.is_empty():
-		_canvas.draw_string(ThemeDB.fallback_font, Vector2(left + 19.0, band.position.y + 16.0), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.95, 0.82))
+		_canvas.draw_string(ThemeDB.fallback_font, Vector2(left + 19.0, band.position.y + 16.0), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.5, 0.4) if stopped else Color(1.0, 0.95, 0.82))
 
 
 ## A site drawn as a landmark ([member SiteDef.landmark]): its picture standing on the tile, grown, with its

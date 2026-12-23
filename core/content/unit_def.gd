@@ -29,6 +29,10 @@ var command_points: int = 1
 ## morale rests on its highest-ranked commander still fighting, and the side's highest-ranked other commander
 ## helps every army ([method Battle.break_point]). A faction's hero always has [constant ContentDB.HERO_COMMAND_RANK].
 var command_rank: int = 0
+## A builder ([Builders]): leads a crew of workmen, no troops.
+var builder: bool = false
+## How many people of the region each of them is when recruited or dismissed ([Population]): a builder counts with the crew.
+var people: int = 1
 ## This commander can cast rituals.
 var caster: bool = false
 ## Never dies: battle damage, burning and world events leave it at 1 hit point at worst.
@@ -93,6 +97,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: 
 	def.name = DictRead.get_string(data, "name", def.id)
 	def.commander = DictRead.get_bool(data, "commander", false)
 	def.caster = DictRead.get_bool(data, "caster", false)
+	def.builder = DictRead.get_bool(data, "builder", false)
+	def.people = maxi(DictRead.get_int(data, "people", 1), 1)
 	def.leadership = DictRead.get_int(data, "leadership", DEFAULT_LEADERSHIP if def.commander else 0)
 	def.command_points = DictRead.get_int(data, "command_points", 1)
 	def.command_rank = DictRead.get_int(data, "command_rank", 1 if def.commander else 0)
@@ -170,6 +176,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: 
 		errors.append("unit '%s': rank must be front, mid or back" % def.id)
 	if def.weapons.is_empty():
 		errors.append("unit '%s': needs at least one weapon" % def.id)
+	if def.builder and (not def.commander or def.leadership != 0):
+		errors.append("unit '%s': a builder is a commander with leadership 0" % def.id)
 	if def.recruit_count < 1:
 		errors.append("unit '%s': recruit_count must be at least 1" % def.id)
 	return def
@@ -279,6 +287,8 @@ func _copy() -> UnitDef:
 	copy.id = id
 	copy.name = name
 	copy.commander = commander
+	copy.builder = builder
+	copy.people = people
 	copy.leadership = leadership
 	copy.command_points = command_points
 	copy.command_rank = command_rank

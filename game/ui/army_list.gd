@@ -1,7 +1,7 @@
 class_name ArmyList
 extends VBoxContainer
 ## The commanders on the selected army's tile (troops without one show only on the map; armies waiting to attack count as on the tile they attack), top left: each with its portrait card, name, movement (one
-## diamond per point, [ArmyStatus]) and crossed swords when it waits to attack. Click one to select it, double click to look at its tile,
+## diamond per point, [ArmyStatus]) and crossed swords when it waits to attack; a builder has a crossed-out army instead of troops. Click one to select it, double click to look at its tile,
 ## right click to see its troops; Shift+click to add it to (or take it out of) the armies that move together. The selected ones are lit.
 
 const ROW_SIZE: Vector2 = Vector2(230, 50)
@@ -66,7 +66,18 @@ func _row(army: ArmyState, lit: bool) -> PanelContainer:
 	else:
 		label.text = "%s   %d" % [named, army.units.size()]
 	label.add_theme_color_override("font_color", Color.WHITE if lit else Color(0.75, 0.73, 0.7))
-	column.add_child(label)
+	if Builders.leads(Game.content, army):
+		# The crossed-out army: this commander leads no troops.
+		label.text = named
+		var titled: HBoxContainer = HBoxContainer.new()
+		titled.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		titled.add_theme_constant_override("separation", 8)
+		titled.add_child(label)
+		titled.add_child(TileBar.icon("no_army", 26.0))
+		column.add_child(titled)
+		row.tooltip_text = Lang.t("Cannot lead troops") + "\n\n" + row.tooltip_text
+	else:
+		column.add_child(label)
 	var status: ArmyStatus = ArmyStatus.new()
 	status.army_id = army.id
 	status.custom_minimum_size = Vector2(150, 16)

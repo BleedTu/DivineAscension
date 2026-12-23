@@ -43,7 +43,7 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused(Lang.t("These troops have no commander."))
 	var leader: UnitState = army.commander()
 	var leader_def: UnitDef = content.get_unit(leader.def_id) if leader != null else null
-	if leader_def == null or not (leader_def.caster or ritual.any_commander):
+	if leader_def == null or leader_def.builder or not (leader_def.caster or ritual.any_commander):
 		return CommandResult.refused(Lang.t("Only a caster can perform this ritual."))
 	if not ritual.commanders.is_empty() and not ritual.commanders.has(leader_def.id):
 		return CommandResult.refused(Lang.t("Your commander cannot perform this ritual."))

@@ -1,9 +1,10 @@
 class_name BuildCommand
 extends Command
-## An army's commander has a building put up on the free tile it stands on ([member SiteDef.build]): hamlets, farms, woodcutters'
-## huts, quarries and mines, each on its own ground. The price is paid and the workers leave the region's free people at
-## once ([Population]); they build first and work there afterwards. It takes the army's whole month of movement (points it
-## cannot walk with count, [method ArmyState.restricted]); then it can leave. The building is a site like any other, taken by whoever stands on it, finished or not.
+## A builder ([Builders]) puts up a building on the free tile they stand on ([member SiteDef.build]): hamlets, farms,
+## woodcutters' huts, quarries and mines, each on its own ground. The price is paid and the workers leave the region's free
+## people at once ([Population]); they build first and work there afterwards. The builder has walked enough for this month,
+## and must stay until it is finished: in months that end without a builder there the work stands still. The building is a
+## site like any other, taken by whoever stands on it, finished or not.
 
 const TYPE: String = "build"
 
@@ -27,15 +28,11 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var army: ArmyState = state.get_army(army_id)
 	if army == null or army.owner != player:
 		return CommandResult.refused(Lang.t("That army is not yours."))
-	if army.leaderless():
-		return CommandResult.refused(Lang.t("These troops have no commander."))
+	if not Builders.leads(content, army):
+		return CommandResult.refused(Lang.t("Only a builder can build."))
 	var refusal: String = refusal_at(content, state, player, army.pos, content.get_site(def_id))
 	if not refusal.is_empty():
 		return CommandResult.refused(refusal)
-	if army.attack_target != null:
-		return CommandResult.refused(Lang.t("An army waiting to attack cannot build."))
-	if army.points_left() < army.own_ap(content):
-		return CommandResult.refused(Lang.t("Building takes the whole month: the army needs all its movement."))
 	return CommandResult.accepted()
 
 

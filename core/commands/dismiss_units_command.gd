@@ -1,7 +1,7 @@
 class_name DismissUnitsCommand
 extends Command
 ## Sends troops of a player's army home for good: crippled ones that only slow it down, or any others. The
-## army's leading commander cannot be dismissed (it is the army), nor can troops of an army waiting to attack.
+## army's leading commander cannot be dismissed (it is the army; but a builder can, [Builders]), nor can troops of an army waiting to attack.
 ## Items a dismissed unit wore go to the army's baggage. The units join the people of the region they stand in
 ## ([method Population.settle]).
 
@@ -23,7 +23,7 @@ func type_name() -> String:
 	return TYPE
 
 
-func validate(_content: ContentDB, state: GameState) -> CommandResult:
+func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var army: ArmyState = state.get_army(army_id)
 	if army == null or army.owner != player:
 		return CommandResult.refused(Lang.t("That army is not yours."))
@@ -34,7 +34,10 @@ func validate(_content: ContentDB, state: GameState) -> CommandResult:
 	for unit_id: int in unit_ids:
 		if not army.has_unit(unit_id):
 			return CommandResult.refused(Lang.t("That unit is not in the army."))
-		if unit_id == army.leader_id:
+		if unit_id == army.leader_id and Builders.leads(content, army):
+			if not army.items.is_empty():
+				return CommandResult.refused(Lang.t("The builder carries items: give them to an army first."))
+		elif unit_id == army.leader_id:
 			return CommandResult.refused(Lang.t("A commander cannot leave the army it leads."))
 	return CommandResult.accepted()
 
@@ -53,6 +56,8 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			sent.append(unit)
 	army.units = kept
 	Population.settle(content, state, army.pos, sent)
+	if army.units.is_empty():
+		state.remove_army(army.id)
 	for item: ItemState in army.items:
 		if gone.has(item.bearer):
 			item.bearer = ItemState.BAGGAGE

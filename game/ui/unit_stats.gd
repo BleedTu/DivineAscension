@@ -82,6 +82,10 @@ func _add_dismiss(army: ArmyState, unit: UnitState) -> void:
 	var row: HBoxContainer = footer
 	if unit.id != army.leader_id:
 		row.add_child(ModalPanel.button(Lang.t("Dismiss this unit"), _dismiss.bind(army.id, [unit.id] as Array[int])))
+	elif Builders.leads(Game.content, army):
+		var send: Button = ModalPanel.button(Lang.t("Dismiss builder and crew"), _dismiss.bind(army.id, [unit.id] as Array[int]))
+		send.tooltip_text = Lang.t("%d people settle in the region where they stand.") % Game.content.get_unit(unit.def_id).people
+		row.add_child(send)
 	var crippled: Array[int] = []
 	for hurt: UnitState in Wounds.wounded_units(army, Game.content, true):
 		if hurt.id != army.leader_id:
@@ -168,7 +172,7 @@ func _numbers(def: UnitDef, hp: int) -> GridContainer:
 		[Lang.t("Morale"), Lang.t("fearless") if def.morale >= UnitDef.FEARLESS else str(def.morale)], [Lang.t("Rank"), Lang.t(def.rank)],
 		[Lang.t("Move"), str(def.move)], [Lang.t("Battle move"), str(def.battle_move)],
 		[Lang.t("Size"), "%dx%d" % [def.size, def.size]], [Lang.t("Role"), _role(def)],
-		[Lang.t("Leadership"), str(def.leadership)] if def.commander else [Lang.t("Command points"), str(def.command_points)],
+		[Lang.t("Crew"), str(def.people)] if def.builder else [Lang.t("Leadership"), str(def.leadership)] if def.commander else [Lang.t("Command points"), str(def.command_points)],
 	]
 	if def.commander:
 		pairs.append([Lang.t("Command rank"), str(def.command_rank)])
@@ -282,6 +286,8 @@ static func _fill_trait_details(details: PanelContainer, trait_def: TraitDef, mo
 
 
 static func _role(def: UnitDef) -> String:
+	if def.builder:
+		return Lang.t("builder")
 	if def.commander:
 		return Lang.t("caster commander") if def.caster else Lang.t("commander")
 	return Lang.t("troops")

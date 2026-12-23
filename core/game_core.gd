@@ -89,6 +89,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 		RegionControl.start(game_content, initial)
 		Population.start(game_content, initial)
 		Classes.start(game_content, initial)
+		Builders.start(game_content, initial)
 	Sight.explore_all(game_content, initial)
 	return initial
 

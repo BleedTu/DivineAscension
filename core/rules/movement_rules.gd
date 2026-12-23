@@ -113,4 +113,9 @@ static func reach_of(content: ContentDB, state: GameState, army: ArmyState) -> P
 	var start: Vector3i = Pathfinder.node(army.pos)
 	var near: Array[Area] = around(graph, start, army.ap)
 	graph.closed = closed_for(content, state, army, near)
-	return Pathfinder.reachable(graph, start, army.ap, blocked_for(content, state, army.owner, near))
+	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, start, army.ap, blocked_for(content, state, army.owner, near))
+	if Builders.leads(content, army):
+		# They attack nobody.
+		reach.attack_from.clear()
+		reach.attack_costs.clear()
+	return reach

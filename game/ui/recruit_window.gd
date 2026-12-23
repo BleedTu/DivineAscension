@@ -99,7 +99,7 @@ func _location(state: GameState, site: SiteState, sites: Array[SiteState]) -> VB
 		column.add_child(Parchment.label(Lang.t("Free people here: %d. Soldiers you recruit are taken from them, mercenaries are not.") % region.free_people()))
 	var here: PackedStringArray = PackedStringArray()
 	for army: ArmyState in state.armies_at(site.pos):
-		if army.owner != state.current().id or army.leaderless():
+		if army.owner != state.current().id or army.leaderless() or Builders.leads(Game.content, army):
 			continue
 		var leader: UnitDef = Game.content.get_unit(army.commander().def_id)
 		here.append(Lang.t("%s (%d / %d)") % [leader.name if leader != null else "?", Leadership.used(Game.content, army), Leadership.of(Game.content, army)])
@@ -108,7 +108,7 @@ func _location(state: GameState, site: SiteState, sites: Array[SiteState]) -> VB
 	who.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(who)
 	var chosen: ArmyState = state.get_army(army_id)
-	if chosen != null and not chosen.leaderless() and chosen.pos.equals(site.pos) and chosen.owner == state.current().id:
+	if chosen != null and not chosen.leaderless() and not Builders.leads(Game.content, chosen) and chosen.pos.equals(site.pos) and chosen.owner == state.current().id:
 		var leader: UnitDef = Game.content.get_unit(chosen.commander().def_id)
 		var free: int = Leadership.room(Game.content, chosen)
 		var said: String = Lang.t("Recruits join %s, who has room for %d more.") if free > 0 else Lang.t("%s, whom you selected, has no room left (%d): recruits join another commander here or stand guard.")
@@ -155,6 +155,11 @@ func _treasury(state: GameState, player: PlayerState) -> GridContainer:
 	return grid
 
 
+## Whether nobody lives around [param site] who could build.
+static func region_less(state: GameState, site: SiteState) -> bool:
+	return Population.on(state, site.pos.world) == null
+
+
 func _list_recruits(list: VBoxContainer, state: GameState, player: PlayerState, site: SiteState) -> void:
 	var faction: FactionDef = Game.content.get_faction(player.faction_id)
 	var offered: PackedStringArray = faction.recruits.duplicate() if faction != null else PackedStringArray()
@@ -163,12 +168,14 @@ func _list_recruits(list: VBoxContainer, state: GameState, player: PlayerState, 
 			offered.append(candidate.id)
 	for unit_id: String in offered:
 		var unit: UnitDef = Game.content.get_unit(unit_id)
-		if unit == null or (unit.commander and not Game.content.get_site(site.def_id).recruit):
+		if unit == null or (unit.commander and not Game.content.get_site(site.def_id).recruit) or (unit.builder and region_less(state, site)):
 			continue
 		var command: RecruitCommand = RecruitCommand.create(player.id, site.id, unit_id, army_id)
 		# The command's own check: slots and money.
 		var check: CommandResult = command.validate(Game.content, state)
 		var count: String = "#%d" % unit.recruit_count if not unit.commander else Lang.t("new army")
+		if unit.builder:
+			count = Lang.t("%d people") % unit.people
 		list.add_child(_row(unit_id, count, unit.name, unit.cost, check, func() -> void: Game.submit(command)))
 
 

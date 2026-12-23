@@ -165,7 +165,7 @@ static func race_of(content: ContentDB, unit: UnitDef) -> String:
 	return ""
 
 
-## Why [param player] cannot train [param count] of [param unit] at [param pos]; "" when they can.
+## Why [param player] cannot take [param count] people to train [param unit] at [param pos]; "" when they can.
 static func refusal(content: ContentDB, state: GameState, player: int, pos: WorldPos, unit: UnitDef, count: int) -> String:
 	if on(state, pos.world) == null:
 		return ""
@@ -186,7 +186,7 @@ static func not_obeyed(content: ContentDB) -> String:
 	return Lang.t("The people here do not obey you: you need the most control of their region, at least %d.") % content.regions.people_obey
 
 
-## [param count] free people of [param unit]'s race leave the region at [param pos] as soldiers; nobody when it is not
+## [param count] free people of [param unit]'s race leave the region at [param pos] as soldiers or a crew; nobody when it is not
 ## of the people. Check [method refusal] first.
 static func enlist(content: ContentDB, state: GameState, pos: WorldPos, unit: UnitDef, count: int) -> void:
 	var region: RegionMap.Region = region_at(state, pos)
@@ -205,7 +205,7 @@ static func settle(content: ContentDB, state: GameState, pos: WorldPos, units: A
 		var race: String = Classes.SLAVE if Classes.is_slave(def) else race_of(content, def)
 		if race.is_empty():
 			continue
-		region.free[race] = (region.free[race] if region.free.has(race) else 0) + 1
+		region.free[race] = (region.free[race] if region.free.has(race) else 0) + def.people
 
 
 ## Gives [param site] the workers it needs, of the most numerous people first; while it is being enlarged those of the
@@ -260,7 +260,7 @@ static func _grown(content: ContentDB, region: RegionMap.Region, race: String, r
 
 
 ## The people multiply, then every growing settlement and every building that is put up or enlarged and has its workers
-## moves on a month.
+## and a builder ([Builders]) moves on a month.
 static func month_passed(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for world: int in state.worlds.size():
@@ -286,7 +286,7 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 			if site.growing == 0 and small != null and small.grows != null:
 				site.def_id = small.grows.into
 				events.append(GameEvent.make(GameEvent.SITE_GREW, {"player": site.owner, "site": site.id, "from": small.id}))
-		if site.building <= 0 or is_closed(content, state, site):
+		if site.building <= 0 or is_closed(content, state, site) or Builders.at(content, state, site) == null:
 			continue
 		site.building -= 1
 		if site.building == 0:
@@ -294,10 +294,14 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 	return events
 
 
-## Whether [param site] grows this month: a building only with all workers of the larger one, who come as soon as enough
+## Whether [param site] grows this month: a building only with a builder there and all workers of the larger one, who come as soon as enough
 ## people are free, unless it is closed.
 static func _can_grow(content: ContentDB, state: GameState, site: SiteState) -> bool:
-	if site.worker_count() >= needed(content, site) or on(state, site.pos.world) == null:
+	if on(state, site.pos.world) == null:
+		return true
+	if Builders.missing_at(content, state, site):
+		return false
+	if site.worker_count() >= needed(content, site):
 		return true
 	if not is_closed(content, state, site):
 		hire(content, state, site)

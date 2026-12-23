@@ -117,16 +117,13 @@ func test_a_site_without_workers_pays_nothing() -> void:
 	assert_eq(WorldRules.site_income(core.content, core.state, farm)["food"], 8, "without regions nobody is needed")
 
 
-func test_building_takes_the_price_the_people_the_month_and_three_months() -> void:
+func test_building_takes_the_price_the_people_and_three_months() -> void:
 	var core: GameCore = _strip()
-	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(7, 1), {"captain": 1, "militia": 2})
-	army.rest(core.content)
+	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(7, 1), {"builder": 1})
 	_rich(core)
 	assert_string_contains(_reason(core, BuildCommand.create(0, army.id, "farm")), "Only on")
 	assert_eq(_reason(core, BuildCommand.create(0, army.id, "village")), "That cannot be built.")
 	army.walk(1)
-	assert_string_contains(_reason(core, BuildCommand.create(0, army.id, "quarry")), "whole month")
-	army.rest(core.content)
 	assert_true(core.submit(BuildCommand.create(0, army.id, "quarry")).ok)
 	var quarry: SiteState = core.state.site_at(army.pos)
 	assert_eq(quarry.owner, 0)
@@ -145,8 +142,7 @@ func test_building_takes_the_price_the_people_the_month_and_three_months() -> vo
 
 func test_a_building_site_without_workers_stands_still_and_an_enemy_finishes_it() -> void:
 	var core: GameCore = _strip()
-	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 1), {"captain": 1})
-	army.rest(core.content)
+	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 1), {"builder": 1})
 	_rich(core)
 	assert_true(core.submit(BuildCommand.create(0, army.id, "farm")).ok)
 	var farm: SiteState = core.state.site_at(army.pos)
@@ -155,6 +151,9 @@ func test_a_building_site_without_workers_stands_still_and_an_enemy_finishes_it(
 	assert_eq(farm.building, 3)
 	core.submit(WorkCommand.create(0, farm.id, true))
 	farm.owner = 1
+	Population.month_passed(core.content, core.state)
+	assert_eq(farm.building, 3, "not with someone else's builder")
+	army.owner = 1
 	for _month: int in 3:
 		Population.month_passed(core.content, core.state)
 	assert_eq(WorldRules.site_income(core.content, core.state, farm)["food"], 8, "it goes on for its new holder")
