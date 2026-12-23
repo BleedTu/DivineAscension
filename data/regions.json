@@ -33,13 +33,23 @@
 		]
 	},
 	"population": {
-		"_comment": "The people of the regions. A region starts with start people and those of its settlements (data/sites.json people), all of race race, and holds at most most percent of that. Each month growth percent of its free people of a race are born (parts of a person are kept for later); whoever works in a site or marches with an army adds none. Workers and recruits come from the free people. A unit is of the race one of its tags names; units with a tag of outside (slaves are bought elsewhere), and those of no race (spirits, gods), are not taken from the people. obey = the people obey the faction with the most control of their region, if it has at least this much; where nobody has, the one with the most control of the tile, if it is as much.",
+		"_comment": "The people of the regions. A region starts with start people and those of its settlements (data/sites.json people), all of race race, and there is no limit to how many it may hold but their food (below). Each month growth percent of its free people of a race are born (parts of a person are kept for later); whoever works in a site or marches with an army adds none. Workers and recruits come from the free people. A unit is of the race one of its tags names; units with a tag of outside (slaves are bought elsewhere), and those of no race (spirits, gods), are not taken from the people. obey = the people obey the faction with the most control of their region, if it has at least this much; where nobody has, the one with the most control of the tile, if it is as much.",
 		"start": 40,
-		"most": 200,
 		"race": "human",
 		"races": { "human": { "growth": 2 } },
 		"outside": ["slave"],
 		"obey": 25
+	},
+	"food": {
+		"_comment": "What people and soldiers eat (core/rules/provision.gd). The land feeds as many people of a region as it started with; of the others, people of them eat 1 food a month, from the store of whom they obey; so do soldiers soldiers, but not units with a tag of fasting. A player sets how much of that they get: up to people_most percent, which costs 1 food more for every people_extra people living there, and up to army_most percent, which costs army_extra percent more. How well fed they are moves at most change points a month toward what they got and counts from the next month on.",
+		"people": 20,
+		"soldiers": 10,
+		"people_most": 130,
+		"people_extra": 100,
+		"army_most": 105,
+		"army_extra": 50,
+		"change": 35,
+		"fasting": ["spirit", "mindless", "damned", "demon", "angel", "celestial", "summoned", "deity"]
 	},
 	"names": [
 		{ "terrain": ["plains", "weald_clearing"],

@@ -69,7 +69,7 @@ static func collect_income(content: ContentDB, state: GameState) -> Array[GameEv
 
 
 ## Every wounded unit regains its world's healing share of its maximum hit points (at least 1, none at 0%). Units
-## the land wears down with cold or heat do not heal there ([method Perils.exposed_to]).
+## the land wears down with cold or heat do not heal there ([method Perils.exposed_to]), nor do hungry ones ([Provision]).
 static func heal_units(content: ContentDB, state: GameState) -> void:
 	for army_id: int in state.army_ids_sorted():
 		var army: ArmyState = state.armies[army_id]
@@ -78,6 +78,8 @@ static func heal_units(content: ContentDB, state: GameState) -> void:
 			continue
 		var harsh: TerrainDef = Perils.exposed_to(content, state, army)
 		for unit: UnitState in army.units:
+			if unit.fed < 100:
+				continue
 			var def: UnitDef = Traits.fighting_def(content, army, unit)
 			if harsh != null and Perils.share_for(def, harsh.harm_type, harsh.harm_percent) > 0.0:
 				continue

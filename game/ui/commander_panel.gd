@@ -17,6 +17,8 @@ var army_id: int = -1
 var planned: bool = false
 var _title: Label
 var _leadership: Label
+## How well fed the army is, when it is not simply well fed ([Provision]).
+var _fed: Label
 var _rituals: Button
 var _troops: Button
 var _stats: Button
@@ -39,6 +41,11 @@ func _ready() -> void:
 	_leadership.mouse_filter = Control.MOUSE_FILTER_PASS
 	_leadership.tooltip_text = Lang.t("Command points the troops take up, of what the commanders can lead.")
 	column.add_child(_leadership)
+	_fed = Label.new()
+	_fed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fed.add_theme_font_size_override("font_size", 13)
+	_fed.mouse_filter = Control.MOUSE_FILTER_PASS
+	column.add_child(_fed)
 	column.add_child(HSeparator.new())
 	_move = _button(Lang.t("Move (M)"), func() -> void: move_requested.emit(army_id))
 	_move.tooltip_text = Lang.t("Go on along the way drawn on the map, as far as this month's movement goes. A second click on the target does the same.")
@@ -74,6 +81,11 @@ func show_for(army: int) -> void:
 	var lead: int = Leadership.of(Game.content, shown)
 	_leadership.text = Lang.t("Leadership %d / %d") % [used, lead]
 	_leadership.add_theme_color_override("font_color", Color(0.95, 0.55, 0.45) if used > lead else Color(0.8, 0.8, 0.78))
+	var fed: int = Provision.fed_of(Game.content, shown)
+	_fed.visible = fed != 100
+	_fed.text = Lang.t("Well fed: %d%%") % fed
+	_fed.tooltip_text = RegionInfo.fed_army_text(fed)
+	_fed.add_theme_color_override("font_color", Color(0.95, 0.72, 0.42) if fed < 100 else Color(0.6, 0.85, 0.55))
 	_move.visible = led and planned
 	_rituals.visible = led
 	_stats.visible = led

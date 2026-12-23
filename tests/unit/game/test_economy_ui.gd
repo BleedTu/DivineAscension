@@ -156,6 +156,64 @@ func test_the_economy_lists_your_regions_and_sorts_them() -> void:
 	assert_lte(window.lines()[0].named, window.lines()[1].named)
 
 
+func _sliders(under: Node) -> Array[HSlider]:
+	var found: Array[HSlider] = []
+	for child: Node in under.get_children():
+		if child is HSlider:
+			found.append(child as HSlider)
+		found.append_array(_sliders(child))
+	return found
+
+
+func test_the_food_page_sets_who_gets_how_much() -> void:
+	var state: GameState = Game.core.state
+	var me: PlayerState = state.players[0]
+	var army: ArmyState = state.armies_of(0)[0]
+	army.units[0].fed = 40
+	var window: EconomyWindow = EconomyWindow.new()
+	add_child_autofree(window)
+	window.open(EconomyWindow.FOOD)
+	var sliders: Array[HSlider] = _sliders(window)
+	assert_eq(sliders.map(func(slider: HSlider) -> float: return slider.max_value), [105.0, 105.0, 130.0, 130.0], "all armies, one, all regions, one")
+	sliders[0].value = 80
+	sliders[0].drag_ended.emit(true)
+	assert_eq(me.shares[Provision.ARMIES], Vector2i(80, Provision.EQUAL))
+	window.refresh()
+	assert_eq(_sliders(window)[1].value, 80.0, "one with no setting of its own follows")
+	assert_eq(_buttons(window, "×").filter(func(button: Button) -> bool: return button.visible).size(), 0)
+	_buttons(window, "Equal")[1].pressed.emit()
+	assert_eq(me.shares[Provision.army_key(army.id)], Vector2i(Provision.AS_ALL, Provision.FIRST))
+	window.refresh()
+	for button: Button in _buttons(window, "×"):
+		if button.visible:
+			button.pressed.emit()
+	assert_false(me.shares.has(Provision.army_key(army.id)), "back to what is set for all")
+	assert_eq(EconomyWindow._next_rank(Provision.LAST, true), Provision.FIRST)
+	assert_eq(EconomyWindow._next_rank(Provision.LAST, false), Provision.AS_ALL)
+
+
+func test_the_upkeep_page_lists_the_buildings_that_need_it() -> void:
+	var window: EconomyWindow = EconomyWindow.new()
+	add_child_autofree(window)
+	window.open(EconomyWindow.UPKEEP)
+	assert_eq(_sliders(window).size(), 1, "none yet, but for all of them it can be set")
+	var worked: Array = Game.core.state.sites.values().filter(func(site: SiteState) -> bool: return site.worker_count() > 0 and site.pos.world == 0)
+	var mine: SiteState = worked[0]
+	mine.owner = 0
+	mine.kept = 0
+	window.refresh()
+	assert_eq(_sliders(window).size(), 2)
+	assert_eq(RegionInfo.unpaid_text(mine), "Its upkeep was not paid: it makes only 50%")
+	var bar: TileBar = TileBar.new()
+	add_child_autofree(bar)
+	bar.show_tile(mine.pos, false)
+	watch_signals(bar)
+	for cell: Node in bar._facts.get_children():
+		if cell is HBoxContainer and (cell as HBoxContainer).tooltip_text.begins_with("Upkeep"):
+			_click(cell as Control)
+	assert_signal_emitted_with_parameters(bar, "economy_pressed", [EconomyWindow.UPKEEP])
+
+
 func test_a_region_whose_people_obey_you_is_yours_without_a_site() -> void:
 	var state: GameState = Game.core.state
 	var map: RegionMap = state.worlds[0].regions

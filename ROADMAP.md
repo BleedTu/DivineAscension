@@ -211,7 +211,7 @@ The game stays on tiles. **A region is a named group of neighbouring tiles**, li
 Seasons change the land: in winter snow everywhere except dry lands, affecting movement, supply and some units.
 
 ### 10. 🔶 Buildings
-**Done, a first version** (games with regions only): a commander has a farm, lumber camp, quarry or mine built on its own ground for its price, 30 of the region's people and three months; sites can be closed and opened; fewer sites at the start; the AI builds; a window, a map view and the status bar show it; windows about a tile, a region (with its people over time) and the economy. Next: food for people and armies, and upkeep. The rest of this step is open.
+**Done, a first version** (games with regions only): a commander has a farm, lumber camp, quarry or mine built on its own ground for its price, 30 of the region's people and three months; sites can be closed and opened; fewer sites at the start; the AI builds; a window, a map view and the status bar show it; windows about a tile, a region (with its people over time) and the economy; upkeep in wood and iron. The rest of this step is open.
 - **Two layers:** the seat (citadel, villa, lair, tree) has slots and tiers for recruits, magic, crafting and defence; map buildings stand on tiles, produce or defend; only forts and towers spread control.
 - **Buildings are sites**, one entry in data with what they cost, how many months they take, on which terrain, and the control they need. Capturing, garrisons, saves and the AI's site values carry over.
 - **Building:** a commander on the tile builds basic ones; Engineers build faster and are needed for forts. A half-built one can be razed or taken over.
@@ -224,7 +224,7 @@ Seasons change the land: in winter snow everywhere except dry lands, affecting m
 ## Then: people (after the population design is final)
 
 ### 11. 🔶 Population
-**Done, a first version** (games with regions only): every region has people, stored by race, who are free, workers or soldiers; only the free ones multiply; recruits and levies leave them and dismissed soldiers join them; they obey the faction with the most control of the region; towns recruit troops. NPC factions are left out so far. The rest of this step is open.
+**Done, a first version** (games with regions only): every region has people, stored by race, who are free, workers or soldiers; only the free ones multiply, without a limit but their food; people and soldiers eat from the stores, and hunger slows births, work, healing and damage; recruits and levies leave them and dismissed soldiers join them; they obey the faction with the most control of the region; towns recruit troops. NPC factions are left out so far. The rest of this step is open.
 - **Per region:** a population with a race, size and growth. It grows with food, safety and happiness.
 - **People are workers or soldiers:** they staff buildings, and recruits leave the population (*open: recommended by the design chat*). A lost battle leaves empty farms; disbanded soldiers settle where they stand.
 - **One order per region** instead of assigning workers: **Grow** (more people, fewer goods), **Work** (more goods, happiness falls), **Levy** (fast recruits, production collapses), **Pacify** (control through terror, happiness falls).

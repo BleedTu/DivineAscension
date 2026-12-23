@@ -8,6 +8,8 @@ extends ModalPanel
 ## The player asked for the window of a tile ([TileWindow]).
 signal tile_requested(pos: WorldPos)
 signal goto_requested(pos: WorldPos)
+## The player wants to set how much its people eat ([EconomyWindow]).
+signal food_requested
 
 const LEFT: float = 420.0
 const RIGHT: float = 440.0
@@ -59,6 +61,8 @@ func refresh() -> void:
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 12)
+	if peopled and RegionInfo.people(world, region).commander == state.current().id:
+		buttons.add_child(ModalPanel.button(Lang.t("Set their food"), func() -> void: food_requested.emit()))
 	buttons.add_child(ModalPanel.button(Lang.t("Show on the map"), func() -> void: goto_requested.emit(WorldPos.at(world, lives.centre))))
 	buttons.add_child(ModalPanel.button(Lang.t("Exit (Esc)"), close))
 	body.add_child(buttons)
@@ -86,7 +90,7 @@ func _people() -> VBoxContainer:
 	for site: SiteState in RegionControl.sites_in(Game.content, state, world, region):
 		for race: String in site.workers:
 			working[race] = (working[race] if working.has(race) else 0) + site.workers[race]
-	var born: Dictionary[String, int] = Population.births(Game.content, lives, people.working)
+	var born: Dictionary[String, int] = Population.births(Game.content, lives)
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
 	var table: GridContainer = TileWindow._table(PackedStringArray([Lang.t("free"), Lang.t("at work"), Lang.t("born a month")]))
@@ -98,7 +102,11 @@ func _people() -> VBoxContainer:
 		TileWindow._line(table, TileBar.icon("people", 18.0), RegionInfo.race_name(race), PackedStringArray(["%d" % (lives.free[race] if lives.free.has(race) else 0),
 			"%d" % (working[race] if working.has(race) else 0), "%+d" % (born[race] if born.has(race) else 0)]))
 	column.add_child(table)
-	column.add_child(TileWindow.told("limit", Lang.t("%d people live here, the region holds %d at most") % [people.free + people.working, people.most]))
+	column.add_child(TileWindow.told("ration", Lang.t("%d people live here, the land feeds %d of them") % [people.free + people.working, mini(people.start, people.free + people.working)]))
+	column.add_child(TileWindow.told("ration" if people.fed >= 100 else "hunger", RegionInfo.fed_text(people.fed).replace("\n", ". ")))
+	if people.commander == state.current().id:
+		var need: int = Provision.need_of(Game.content, lives, people.free + people.working)
+		column.add_child(TileWindow.told("growth", Lang.t("The others need %s food a month from your store") % String.num(need / 100.0, 1)))
 	column.add_child(TileWindow.told("flag", RegionInfo.obeyed(people.commander)))
 	return column
 

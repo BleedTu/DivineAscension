@@ -2,7 +2,7 @@ class_name Population
 extends RefCounted
 ## The people of the regions ([RegionMap.Region]) and what they do. Every one of them is one thing at a time:
 ##
-## - free: only they multiply (data/regions.json "population"), and they can be put to work or trained;
+## - free: only they multiply (data/regions.json "population"), as long as they are fed ([Provision]), and they can be put to work or trained;
 ## - workers: allocated to a site that needs them ([member SiteDef.workers], [member SiteState.workers]); without its
 ##   workers a site makes nothing. They still live in the region;
 ## - soldiers: recruited from the free people of the region ([RecruitCommand]), who leave it for good. Dismissed, they
@@ -34,7 +34,8 @@ static func start(content: ContentDB, state: GameState) -> void:
 		for region: RegionMap.Region in map.list:
 			region.free.clear()
 			region.grown.clear()
-			region.most = 0
+			region.start = 0
+			region.fed = 100
 			if not region.ocean:
 				region.free[rules.people_race] = rules.people_start
 		var sites: Array[SiteState] = state.sites_on(world)
@@ -44,7 +45,7 @@ static func start(content: ContentDB, state: GameState) -> void:
 			if not region.ocean and def != null and def.people > 0:
 				region.free[rules.people_race] += def.people
 		for region: RegionMap.Region in map.list:
-			region.most = floori(region.free_people() * rules.people_most / 100.0)
+			region.start = region.free_people()
 			region.history.clear()
 			region.remember(region.free_people())
 		for site: SiteState in sites:
@@ -170,19 +171,16 @@ static func enlist(content: ContentDB, state: GameState, pos: WorldPos, unit: Un
 		region.free[race] = maxi(region.free[race] - count, 0)
 
 
-## Dismissed soldiers join the free people of the region at [param pos], as far as it has room.
+## Dismissed soldiers join the free people of the region at [param pos].
 static func settle(content: ContentDB, state: GameState, pos: WorldPos, units: Array[UnitState]) -> void:
 	var region: RegionMap.Region = region_at(state, pos)
 	if region == null:
 		return
-	var map: RegionMap = on(state, pos.world)
-	var room: int = region.most - region.free_people() - workers_in(content, state, pos.world, map.region_at(pos.cell))
 	for unit: UnitState in units:
 		var race: String = race_of(content, content.get_unit(unit.def_id))
-		if race.is_empty() or room <= 0:
+		if race.is_empty():
 			continue
 		region.free[race] = (region.free[race] if region.free.has(race) else 0) + 1
-		room -= 1
 
 
 ## Gives [param site] the workers it needs, of the most numerous people first. False, and nothing done, when it has them,
@@ -217,16 +215,19 @@ static func release(state: GameState, site: SiteState) -> void:
 
 
 ## How many people are born in [param region] this month, by race: a share of the free ones, parts of a person kept for
-## later; none when it is full. [param working]: how many work there.
-static func births(content: ContentDB, region: RegionMap.Region, working: int) -> Dictionary[String, int]:
+## later; fewer or none when they are hungry ([method Provision.growth_percent]).
+static func births(content: ContentDB, region: RegionMap.Region) -> Dictionary[String, int]:
 	var born: Dictionary[String, int] = {}
-	var room: int = region.most - region.free_people() - working
 	for race: String in region.free:
-		var parts: int = (region.grown[race] if region.grown.has(race) else 0) \
-			+ region.free[race] * (content.regions.people_growth[race] if content.regions.people_growth.has(race) else 0)
-		born[race] = clampi(floori(parts / 100.0), 0, maxi(room, 0))
-		room -= born[race]
+		born[race] = floori(_grown(content, region, race) / 100.0)
 	return born
+
+
+## Hundredths of people of [param race] born in [param region] by the end of this month, with those left from before.
+static func _grown(content: ContentDB, region: RegionMap.Region, race: String) -> int:
+	var growth: int = content.regions.people_growth[race] if content.regions.people_growth.has(race) else 0
+	return (region.grown[race] if region.grown.has(race) else 0) \
+		+ floori(region.free[race] * growth * Provision.growth_percent(region.fed) / 100.0)
 
 
 ## The people multiply, then every building site with its workers moves on a month.
@@ -241,13 +242,10 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 			var region: RegionMap.Region = map.list[index]
 			if region.ocean:
 				continue
-			var full: bool = region.free_people() + working[index] >= region.most
-			var born: Dictionary[String, int] = births(content, region, working[index])
-			for race: String in born:
-				var parts: int = (region.grown[race] if region.grown.has(race) else 0) \
-					+ region.free[race] * (content.regions.people_growth[race] if content.regions.people_growth.has(race) else 0)
-				region.grown[race] = 0 if full else posmod(parts, 100)
-				region.free[race] += born[race]
+			for race: String in region.free.keys():
+				var parts: int = _grown(content, region, race)
+				region.grown[race] = parts % 100
+				region.free[race] += floori(parts / 100.0)
 			region.remember(region.free_people() + working[index])
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]

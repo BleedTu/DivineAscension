@@ -13,11 +13,17 @@ static func def_of(content: ContentDB, state: GameState, world: int) -> WorldDef
 
 
 ## What [param site] pays its owner each month, by resource: nothing while it is being built or has no workers
-## ([method Population.works]), else [method full_income].
+## ([method Population.works]), else [method full_income], less when its workers are hungry or its upkeep is not paid
+## ([method Provision.output_percent]).
 static func site_income(content: ContentDB, state: GameState, site: SiteState, faction: FactionDef = null) -> Dictionary[String, int]:
 	if not Population.works(content, state, site):
 		return {}
-	return full_income(content, state, site, faction)
+	var paid: Dictionary[String, int] = full_income(content, state, site, faction)
+	var percent: int = Provision.output_percent(content, state, site)
+	if percent < 100:
+		for resource_id: String in paid:
+			paid[resource_id] = floori(paid[resource_id] * percent / 100.0)
+	return paid
 
 
 ## What [param site] pays each month when it works, by resource, after its world's income rule. With

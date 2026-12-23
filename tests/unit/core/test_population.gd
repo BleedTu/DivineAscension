@@ -23,7 +23,7 @@ func _strip() -> GameCore:
 	Population.start(core.content, core.state)
 	for region: RegionMap.Region in map.list:
 		region.free["human"] = 200
-		region.most = 400
+		region.start = 200
 	_hold(core, 0, 60)
 	return core
 
@@ -73,9 +73,9 @@ func test_a_new_game_settles_every_region_and_staffs_its_sites() -> void:
 			assert_eq(map.list[region].free_people(), 0)
 			continue
 		assert_eq(map.list[region].free_people() + working[region], people[region], "nobody lost or counted twice")
-		assert_eq(map.list[region].most, people[region] * 2)
+		assert_eq(map.list[region].start, people[region])
 	var home: SiteState = core.state.get_site(core.state.players[0].home_site)
-	assert_gt(Population.region_at(core.state, home.pos).most, 579, "a home has 250 people and its land 40")
+	assert_gt(Population.region_at(core.state, home.pos).start, 289, "a home has 250 people and its land 40")
 
 
 func test_free_people_multiply_and_parts_of_a_person_are_kept() -> void:
@@ -89,17 +89,12 @@ func test_free_people_multiply_and_parts_of_a_person_are_kept() -> void:
 	assert_eq(_region(core, 1).free["human"], 220)
 
 
-func test_workers_add_nobody_and_a_region_fills_up() -> void:
+func test_workers_add_nobody() -> void:
 	var core: GameCore = _strip()
 	var farm: SiteState = TestFixtures.add_site(core, "farm", Vector2i(1, 1), 0)
 	assert_true(Population.hire(core.content, core.state, farm))
 	assert_eq(_region(core).free["human"], 170)
-	assert_eq(Population.births(core.content, _region(core), 30)["human"], 3, "2% of the 170 free ones")
-	_region(core).most = 201
-	Population.month_passed(core.content, core.state)
-	assert_eq(_region(core).free["human"], 171, "only one more has room")
-	Population.month_passed(core.content, core.state)
-	assert_eq(_region(core).free["human"], 171)
+	assert_eq(Population.births(core.content, _region(core))["human"], 3, "2% of the 170 free ones")
 
 
 func test_a_site_without_workers_pays_nothing() -> void:

@@ -44,7 +44,7 @@ func refresh() -> void:
 	if def != null:
 		_add(inside, Lang.t("Goods each month"), _goods(site, def))
 		if def.workers > 0 and Population.region_at(state, pos) != null:
-			_add(inside, Lang.t("Workers"), _workers(site, def))
+			_add(inside, Lang.t("Workers and upkeep"), _workers(site, def))
 	var map: RegionMap = RegionControl.on(state, pos.world) if explored else null
 	if map != null and not map.list[map.region_at(pos.cell)].ocean:
 		_add(inside, Lang.t("Control of this tile"), _control())
@@ -180,11 +180,15 @@ static func _number(text: String, ink: Color, font_size: int) -> Label:
 	return label
 
 
-func _workers(site: SiteState, def: SiteDef) -> HBoxContainer:
+func _workers(site: SiteState, def: SiteDef) -> VBoxContainer:
+	var column: VBoxContainer = VBoxContainer.new()
 	var line: HBoxContainer = told("hammer", Lang.t("%d of %d work here") % [site.worker_count(), def.workers])
 	if site.owner == Game.core.state.current().id:
 		line.add_child(work_button(site, def))
-	return line
+	column.add_child(line)
+	if not def.upkeep.is_empty():
+		column.add_child(told("upkeep", Lang.t("Upkeep each month: %s") % Economy.describe(def.upkeep)))
+	return column
 
 
 ## Closes [param site], or opens it when it is closed.
@@ -251,6 +255,9 @@ func _troops(state: GameState, me: int) -> VBoxContainer:
 			Lang.n("%d soldier", "%d soldiers", army.units.size()) % army.units.size(), roundi(ConquestBot.army_power(Game.content, army))])
 		(line.get_child(0) as CanvasItem).modulate = MapView.owner_color(army.owner)
 		column.add_child(line)
+		var fed: int = Provision.fed_of(Game.content, army)
+		if army.owner == me and fed != 100:
+			column.add_child(told("ration" if fed > 100 else "hunger", RegionInfo.fed_army_text(fed).replace("\n", ". ")))
 	if column.get_child_count() == 0:
 		column.add_child(Parchment.label(Lang.t("None in sight."), Parchment.FADED_INK))
 	return column

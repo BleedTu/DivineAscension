@@ -28,6 +28,8 @@ var recruit_slots: int = 1
 ## make anything, and how many groups of troops (no commanders) are recruited there each month though it is no home.
 var people: int = 0
 var workers: int = 0
+## Goods its holder pays for it each month there, by resource; unpaid it makes half ([Provision]).
+var upkeep: Dictionary[String, int] = {}
 var levy_slots: int = 0
 ## Null when it cannot be built.
 var build: Build = null
@@ -87,6 +89,9 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 	def.recruit_slots = maxi(DictRead.get_int(data, "recruit_slots", 1), 1)
 	def.people = maxi(DictRead.get_int(data, "people"), 0)
 	def.workers = maxi(DictRead.get_int(data, "workers"), 0)
+	def.upkeep = _int_dict(DictRead.get_dict(data, "upkeep"))
+	if not def.upkeep.is_empty() and def.workers <= 0:
+		errors.append("site '%s': upkeep needs workers, who make less without it" % def.id)
 	def.levy_slots = maxi(DictRead.get_int(data, "levy_slots"), 0)
 	if data.has("build"):
 		var given: Dictionary = DictRead.get_dict(data, "build")
