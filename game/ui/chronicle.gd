@@ -18,6 +18,7 @@ func _ready() -> void:
 	title.text = Lang.t("Chronicle")
 	column.add_child(title)
 	_text = RichTextLabel.new()
+	_text.bbcode_enabled = true
 	_text.custom_minimum_size = Vector2(440, 300)
 	_text.scroll_following = true
 	_text.fit_content = false
@@ -33,7 +34,7 @@ func clear() -> void:
 func add(line: String) -> void:
 	var state: GameState = Game.core.state
 	var date: String = Lang.t("%s, Year %d") % [Game.content.month_for_turn(state.turn).name, Game.content.year_for_turn(state.turn)]
-	_entries.append("[color=#c8b98a]%s[/color]  %s" % [date, line])
+	_entries.append("[color=#c8b98a]%s[/color]  %s" % [date.replace("[", "[lb]"), line.replace("[", "[lb]")])
 	while _entries.size() > KEEP:
 		_entries.remove_at(0)
 	_text.text = "\n".join(_entries)

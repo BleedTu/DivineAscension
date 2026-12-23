@@ -105,6 +105,8 @@ var classes: ClassesDef = ClassesDef.from_dict({}, PackedStringArray())
 var rebellions: RebellionsDef = RebellionsDef.new()
 ## Ways to win besides conquest (data/victory.json), in file order.
 var victories: Array[VictoryDef] = []
+## Whether there are a Chaos level and random events at all (data/rules.json "chaos" "enabled").
+var chaos_enabled: bool = true
 ## The Chaos level: where it starts, its monthly rise and its top, and the monthly event chance (percent, plus
 ## percent per point of Chaos).
 var chaos_start: int = 0
@@ -725,6 +727,7 @@ func _read_rules(dir: String) -> void:
 	wound_chance = clampi(DictRead.get_int(combat, "wound_chance", 30), 0, 100)
 	heal_percent = clampi(DictRead.get_int(combat, "heal_percent", 10), 0, 100)
 	var chaos: Dictionary = DictRead.get_dict(data, "chaos")
+	chaos_enabled = DictRead.get_bool(chaos, "enabled", true)
 	chaos_max = maxi(DictRead.get_int(chaos, "max", 100), 1)
 	chaos_start = clampi(DictRead.get_int(chaos, "start", 0), 0, chaos_max)
 	chaos_per_month = DictRead.get_int(chaos, "per_month", 1)

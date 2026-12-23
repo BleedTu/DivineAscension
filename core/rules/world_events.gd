@@ -6,11 +6,14 @@ extends RefCounted
 ##   goes below 0 or above its maximum.
 ## - Each month every player still in the game rolls for an event: the chance grows with Chaos. The event is
 ##   picked by weight among those possible at the current Chaos level that have a target for that player.
+## - Both can be switched off for every game ([member ContentDB.chaos_enabled]).
 ## - Every roll uses the game's [GameRng], so events replay exactly.
 
 
-## Raises (or lowers) the Chaos level by [param amount], within its limits.
+## Raises (or lowers) the Chaos level by [param amount], within its limits. Does nothing while Chaos is switched off.
 static func add_chaos(content: ContentDB, state: GameState, amount: int) -> void:
+	if not content.chaos_enabled:
+		return
 	state.chaos = clampi(state.chaos + amount, 0, content.chaos_max)
 
 
@@ -23,7 +26,7 @@ static func event_chance(content: ContentDB, state: GameState) -> float:
 static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	add_chaos(content, state, content.chaos_per_month)
-	if not state.random_events:
+	if not content.chaos_enabled or not state.random_events:
 		return events
 	var chance: float = event_chance(content, state)
 	for player: PlayerState in state.players:
@@ -47,7 +50,7 @@ static func happen(content: ContentDB, state: GameState, event_def: EventDef, pl
 	var wild: WorldPos = null
 	match event_def.target:
 		EventDef.ARMY:
-			var armies: Array[ArmyState] = state.armies_of(player_id)
+			var armies: Array[ArmyState] = _target_armies(content, state, event_def, player_id)
 			if armies.is_empty():
 				return events
 			army = armies[state.rng.range_int(0, armies.size() - 1)]
@@ -82,13 +85,8 @@ static func happen(content: ContentDB, state: GameState, event_def: EventDef, pl
 					if def != null:
 						unit.hp = def.hp
 			EventDef.UNITS:
-				# Those the army's commanders cannot lead stay on the tile as leaderless troops.
-				var unit_def: UnitDef = content.get_unit(effect.unit)
 				for _i: int in effect.count:
-					var joins: ArmyState = army
-					if Leadership.limited(army) and Leadership.room(content, army) < Leadership.points_of(unit_def):
-						joins = TransferUnitsCommand.left_behind(state, army)
-					joins.units.append(UnitState.create(state.new_id(), unit_def))
+					army.units.append(UnitState.create(state.new_id(), content.get_unit(effect.unit)))
 			EventDef.ITEM:
 				var found: GameEvent = Items.find(content, state, army, effect.table, "event")
 				if found != null:
@@ -137,12 +135,26 @@ static func _pick(content: ContentDB, state: GameState, player_id: int) -> Event
 static func _has_target(content: ContentDB, state: GameState, event_def: EventDef, player_id: int) -> bool:
 	match event_def.target:
 		EventDef.ARMY:
-			return not state.armies_of(player_id).is_empty()
+			return not _target_armies(content, state, event_def, player_id).is_empty()
 		EventDef.SITE:
 			return not _target_sites(content, state, event_def, player_id).is_empty()
 		EventDef.WILD:
 			return not state.sites_of(player_id).is_empty()
 	return true
+
+
+## The player's armies an event can happen to: units join only one whose commander can lead all of them (never a builder's),
+## so that nobody is left standing on the tile.
+static func _target_armies(content: ContentDB, state: GameState, event_def: EventDef, player_id: int) -> Array[ArmyState]:
+	var points: int = 0
+	for effect: EventDef.Effect in event_def.effects:
+		if effect.kind == EventDef.UNITS:
+			points += Leadership.points_of(content.get_unit(effect.unit)) * effect.count
+	var found: Array[ArmyState] = []
+	for army: ArmyState in state.armies_of(player_id):
+		if points == 0 or Leadership.room(content, army) >= points:
+			found.append(army)
+	return found
 
 
 ## The player's sites an event can strike: of its site_types (any when empty), never a recruit site, and for

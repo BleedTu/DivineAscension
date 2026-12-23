@@ -10,7 +10,8 @@
 	"_gate_cost": "Action points to step through a gate to its other end, on another world.",
 	"gate_cost": 2,
 	"chaos": {
-		"_comment": "The Chaos level (0..max) measures how far the world has come apart since the Creator vanished. It starts at start, rises by per_month each month, and by rituals and events. Each month every player rolls for a random event (data/events.json) with chance event_chance percent plus event_chance_per_chaos percent per point of Chaos; which events can happen depends on the Chaos level.",
+		"_comment": "enabled: false switches the Chaos level and all random events off, also in saved games, and hides them (off for now, until both are reworked: ROADMAP.md, step 14). The Chaos level (0..max) measures how far the world has come apart since the Creator vanished. It starts at start, rises by per_month each month, and by rituals and events. Each month every player rolls for a random event (data/events.json) with chance event_chance percent plus event_chance_per_chaos percent per point of Chaos; which events can happen depends on the Chaos level.",
+		"enabled": false,
 		"start": 0,
 		"per_month": 1,
 		"max": 100,

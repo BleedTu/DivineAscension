@@ -34,8 +34,9 @@ func refresh() -> void:
 	var player: PlayerState = state.players[army.owner]
 	body.add_child(ModalPanel.header(Lang.t("Treasury")))
 	body.add_child(Parchment.box(_treasury(state, player)))
-	body.add_child(ModalPanel.header(Lang.t("Chaos Level")))
-	body.add_child(Parchment.box(_chaos(state)))
+	if Game.content.chaos_enabled:
+		body.add_child(ModalPanel.header(Lang.t("Chaos Level")))
+		body.add_child(Parchment.box(_chaos(state)))
 	body.add_child(ModalPanel.header(Lang.t("Rituals")))
 	var list: VBoxContainer = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 1)

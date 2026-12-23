@@ -22,6 +22,7 @@ func _ready() -> void:
 	_events.button_pressed = true
 	_events.focus_mode = Control.FOCUS_NONE
 	_events.tooltip_text = Lang.t("Harvests, plagues, revolts, relics... more often as Chaos rises.")
+	_events.visible = Game.content.chaos_enabled
 	column.add_child(_events)
 	_regions = CheckBox.new()
 	_regions.text = Lang.t("Regions and control (trial)")
