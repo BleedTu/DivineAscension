@@ -126,8 +126,8 @@ class ArmyCard:
 		draw_rect(card, color.lightened(0.3), false, 1.5)
 
 
-## The commander's movement as diamonds: white ones to walk with, hollow grey ones spent, filled grey ones restricted
-## ([method ArmyState.restricted]: for rituals and building only). Crossed swords when the army waits to attack.
+## The commander's movement as diamonds: white ones to walk with, then filled grey ones, restricted
+## ([method ArmyState.restricted]: for rituals and building only), and hollow grey ones, spent, on the right. Crossed swords when the army waits to attack.
 class ArmyStatus:
 	extends Control
 
@@ -162,7 +162,7 @@ class ArmyStatus:
 			var diamond: PackedVector2Array = PackedVector2Array([at + Vector2(0, -6), at + Vector2(6, 0), at + Vector2(0, 6), at + Vector2(-6, 0)])
 			if point < army.ap:
 				draw_colored_polygon(diamond, LEFT_COLOR)
-			elif point >= most - army.restricted():
+			elif point < army.points_left():
 				draw_colored_polygon(diamond, RESTRICTED_COLOR)
 			else:
 				diamond.append(diamond[0])
