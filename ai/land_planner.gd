@@ -31,6 +31,53 @@ class Spot:
 	var value: float = 0.0
 
 
+## It lowers a tax by this much where a class is less happy than [constant TOO_UNHAPPY], and raises it, up to
+## [constant MOST_TAX], where it is happier than [constant CONTENT].
+const TAX_STEP: int = 10
+const TOO_UNHAPPY: int = 45
+const CONTENT: int = 58
+const MOST_TAX: int = 70
+
+
+## Taxes its classes as high as they bear, but never its soldiers, and gives its people a ruler when theirs is dead: the
+## commander whose word counts most, the more experienced of two.
+static func rule_people(core: GameCore, player_id: int) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	var state: GameState = core.state
+	var player: PlayerState = state.players[player_id]
+	if player.ruler == 0:
+		var best: UnitState = null
+		for leader: UnitState in Classes.leaders_of(core.content, state, player_id):
+			var rated: Vector2i = Vector2i(core.content.get_unit(leader.def_id).command_rank, leader.xp)
+			if best == null or rated > Vector2i(core.content.get_unit(best.def_id).command_rank, best.xp):
+				best = leader
+		if best != null:
+			events.append_array(core.submit(ChooseRulerCommand.create(player_id, best.id)).events)
+	var regions: Array[Vector2i] = Classes.regions_of(core.content, state, player_id)
+	for class_id: String in [ClassesDef.LEADERS, ClassesDef.ELITES, ClassesDef.COMMONERS]:
+		var places: Array[Vector2i] = regions
+		if class_id == ClassesDef.LEADERS:
+			places = [Classes.ALL]
+		# Their happiness on average, by how many they are.
+		var felt: int = 0
+		var heads: int = 0
+		for place: Vector2i in places:
+			var moods: Dictionary[String, ClassMood] = state.worlds[place.x].regions.list[place.y].moods if place != Classes.ALL else player.moods
+			if moods.has(class_id):
+				var here: int = Classes.count(core.content, state, player_id, class_id, place, regions)
+				felt += moods[class_id].happiness * here
+				heads += here
+		var tax: int = Classes.tax_of(core.content, player, class_id)
+		var wanted: int = tax
+		if heads > 0 and felt < TOO_UNHAPPY * heads:
+			wanted = maxi(tax - TAX_STEP, 0)
+		elif heads > 0 and felt > CONTENT * heads:
+			wanted = mini(tax + TAX_STEP, maxi(MOST_TAX, tax))
+		if wanted != tax:
+			events.append_array(core.submit(SetTaxCommand.create(player_id, class_id, wanted)).events)
+	return events
+
+
 ## Its armies eat before its people.
 static func feed_armies_first(core: GameCore, player_id: int) -> Array[GameEvent]:
 	if core.state.players[player_id].shares.has(Provision.ARMIES):

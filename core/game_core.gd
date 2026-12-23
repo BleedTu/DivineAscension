@@ -87,6 +87,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 	if initial.regions:
 		RegionControl.start(game_content, initial)
 		Population.start(game_content, initial)
+		Classes.start(game_content, initial)
 	Sight.explore_all(game_content, initial)
 	return initial
 
@@ -220,6 +221,7 @@ static func from_save_dict(game_content: ContentDB, saved: Dictionary) -> GameCo
 		# A save from before control was by tile, or before regions had people, has none yet.
 		RegionControl.start(game_content, core.state)
 		Population.start(game_content, core.state)
+		Classes.start(game_content, core.state)
 	return core
 
 

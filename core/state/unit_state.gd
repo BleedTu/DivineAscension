@@ -20,6 +20,10 @@ var traits: Dictionary[String, int] = {}
 var xp: int = 0
 ## How well fed it is, in percent ([Provision]): hungry it does not heal and deals less damage.
 var fed: int = 100
+## How many months in a row it had next to nothing to eat ([method Classes.starve]).
+var hungry: int = 0
+## How loyal it is as a leader, out of 100; -1 for one that never changed ([method Classes.loyalty_of]).
+var loyalty: int = -1
 
 ## No place set: the battle places it (by its rank, beside its army).
 const NO_SPOT: Vector2i = Vector2i(-1, 0)
@@ -59,6 +63,10 @@ func to_dict() -> Dictionary:
 		data["xp"] = xp
 	if fed != 100:
 		data["fed"] = fed
+	if hungry > 0:
+		data["hungry"] = hungry
+	if loyalty >= 0:
+		data["loyalty"] = loyalty
 	return data
 
 
@@ -80,6 +88,8 @@ static func from_dict(data: Dictionary) -> UnitState:
 	unit.traits = traits_from(DictRead.get_dict(data, "traits"))
 	unit.xp = maxi(DictRead.get_int(data, "xp"), 0)
 	unit.fed = maxi(DictRead.get_int(data, "fed", 100), 0)
+	unit.hungry = maxi(DictRead.get_int(data, "hungry"), 0)
+	unit.loyalty = clampi(DictRead.get_int(data, "loyalty", -1), -1, 100)
 	return unit
 
 

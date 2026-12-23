@@ -1,9 +1,10 @@
 class_name EconomyWindow
 extends ModalPanel
-## The economy (K, or the Economy button), in games whose regions have people ([Population]), on three pages:
+## The economy (K, or the Economy button), in games whose regions have people ([Population]), on four pages:
 ##
 ## - food and upkeep: what the stores give each month ([Provision]), with a slider and a rank for all armies, all regions
 ##   and all buildings, and for each of them apart ([SetShareCommand]);
+## - population: the classes of the people, their taxes and how they feel ([PopulationPage]);
 ## - regions: every region where the player holds a site or the people obey them, each with its control, people and goods.
 ##   A click on a heading sorts by it, one on a region opens its window ([RegionWindow]).
 
@@ -15,7 +16,8 @@ const ROW_HEIGHT: float = 32.0
 const FOOD: String = "food"
 const UPKEEP: String = "upkeep"
 const REGIONS: String = "regions"
-const PAGES: PackedStringArray = [FOOD, UPKEEP, REGIONS]
+const PEOPLE: String = "people"
+const PAGES: PackedStringArray = [PEOPLE, FOOD, UPKEEP, REGIONS]
 ## The columns of the food and upkeep pages: who, what they need, the slider, its percent, the rank and what comes of it.
 const WIDTHS: PackedFloat32Array = [240.0, 125.0, 200.0, 56.0, 100.0, 130.0, 34.0]
 
@@ -32,7 +34,10 @@ class Line:
 ## Which heading sorts the list (0: the name; -1: the order they came to you), and whether the largest come last.
 var _sorted_by: int = -1
 var _upward: bool = false
-var page: String = FOOD
+var page: String = PEOPLE
+## The class and region the population page shows ("" and all at first).
+var _class: String = ""
+var _place: Vector2i = Classes.ALL
 
 
 func open(at: String = "") -> void:
@@ -49,7 +54,7 @@ func refresh() -> void:
 	var tabs: HBoxContainer = HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("separation", 10)
-	var names: PackedStringArray = [Lang.t("Food"), Lang.t("Upkeep"), Lang.t("Regions")]
+	var names: PackedStringArray = [Lang.t("Population"), Lang.t("Food"), Lang.t("Upkeep"), Lang.t("Regions")]
 	for index: int in PAGES.size():
 		var tab: Button = ModalPanel.button(names[index], func() -> void:
 			page = PAGES[index]
@@ -62,6 +67,8 @@ func refresh() -> void:
 	body.add_child(tabs)
 	if page == REGIONS:
 		_show_regions()
+	elif page == PEOPLE:
+		_show_people()
 	else:
 		_show_shares()
 	var exit: Button = ModalPanel.button(Lang.t("Exit (Esc)"), close)
@@ -263,6 +270,15 @@ static func _next_rank(rank: int, for_all: bool) -> int:
 
 static func _submit(key: String, percent: int, rank: int) -> void:
 	Game.submit(SetShareCommand.create(Game.core.state.current().id, key, percent, rank))
+
+
+func _show_people() -> void:
+	var people: PopulationPage = PopulationPage.make(_class, _place)
+	people.chosen.connect(func(class_id: String, place: Vector2i) -> void:
+		_class = class_id
+		_place = place
+		refresh())
+	_add_page(Parchment.box(people), PopulationPage.width())
 
 
 func _show_regions() -> void:

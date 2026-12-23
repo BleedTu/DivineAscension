@@ -17,11 +17,13 @@ func _land() -> GameCore:
 	core.state.worlds[0].regions = map
 	core.state.regions = true
 	Population.start(core.content, core.state)
+	Classes.start(core.content, core.state)
 	region.free["human"] = 200
 	region.start = 200
 	_obey(core, 0)
 	for player: PlayerState in core.state.players:
 		player.resources.clear()
+		player.resources["gold"] = 1000
 	core.state.armies.clear()
 	return core
 

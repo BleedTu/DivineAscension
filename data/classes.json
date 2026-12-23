@@ -1,0 +1,43 @@
+{
+	"_comment": "The classes of a faction's people (core/rules/classes.gd), in games whose regions have people. The ruler is one unit, leaders are the commanders, soldiers the paid troops, elites and commoners the people of the regions, slaves the troops and people tagged so. share = percent of the gold that reaches a player which belongs to the class: of all of it for leaders, of what the region's sites make for elites and commoners (nobody of a class: nothing). tax = percent of that share the player takes, at first (soldiers: percent of their wages). fair = the tax the class accepts: happiness changes by anger for every 10 percent of tax above it (rises by at most thanks when it is lower). needs = what makes the class unhappy when it lacks: food, pay. change = points happiness moves a month at most. ample = hundredths of a gold piece each needs to own to count as rich (prosperity 100). factions = the same fields for a class where one faction's differs: { \"<faction>\": { \"<class>\": { ... } } }.",
+	"classes": [
+		{ "id": "ruler", "name": "Ruler", "description": "There is only one: the hero who leads the faction. If the ruler dies, everyone is unhappy until a leader takes the throne." },
+		{ "id": "leaders", "name": "Leaders", "description": "Your commanders. They keep a large part of your gold and hate high taxes. How loyal each of them is decides how likely they are to rebel.",
+		  "share": 10, "tax": 50, "fair": 50, "anger": 8, "change": 5, "ample": 1500 },
+		{ "id": "elites", "name": "Elites", "description": "Specialists, who make more in any work. They rise from prosperous commoners in regions with a town or a citadel.",
+		  "share": 10, "tax": 50, "fair": 50, "anger": 6, "change": 4, "needs": ["food"], "ample": 100 },
+		{ "id": "soldiers", "name": "Soldiers", "description": "Your troops. They want their wages and nothing else, and anger quickly when they are taxed or not paid.",
+		  "tax": 0, "fair": 0, "anger": 15, "change": 10, "needs": ["pay"], "ample": 200 },
+		{ "id": "commoners", "name": "Commoners", "description": "The free people and the workers of your regions. They keep little for how many they are, but bear taxes better than others.",
+		  "share": 10, "tax": 50, "fair": 50, "anger": 4, "change": 3, "needs": ["food"], "ample": 6 },
+		{ "id": "slaves", "name": "Slaves", "description": "They get nothing and nobody asks what they need. They work a little worse than commoners, and rebellion grows among them slowly by itself, faster the more of them there are." }
+	],
+	"factions": {},
+	"happiness": {
+		"_comment": "Out of 100. start = where a class begins and what it returns to when nothing weighs on it; thanks = the most points a tax below the fair one brings; hunger and unpaid = points lost when there is no food or no pay at all; plenty = points gained when fed above 100 percent, for every 10 percent; enemies = lost while an enemy army stands in the region; no_ruler = lost while nobody rules. Blows are points lost at once that fade by fade a month: conquered (elites and commoners of a region that got a new master), defeat (soldiers after a lost battle), ruler_dead (everyone) and ruler_dead_leaders (leaders instead). Below calm, rebellion rises toward 2 percent for every point missing, rise points a month at most, and people work and multiply less: down to work_least percent of the work and no births at 0.",
+		"start": 60, "thanks": 20, "hunger": 50, "unpaid": 60, "plenty": 3, "enemies": 10, "no_ruler": 10,
+		"conquered": 20, "defeat": 10, "ruler_dead": 15, "ruler_dead_leaders": 30, "fade": 2,
+		"calm": 50, "rise": 4, "work_least": 50
+	},
+	"loyalty": {
+		"_comment": "Of each leader, out of 100: where it starts (hired: those with the tag mercenary). It moves a point a month toward the happiness of the leaders. A leader's rebellion percent is that of the class, twice as high at loyalty 0 and none at 100.",
+		"start": 60, "hired": 40
+	},
+	"wages": {
+		"_comment": "Hundredths of a gold piece a month: soldier for each of the troops, mercenary for those with that tag. Units with a tag of none want no wages and are no soldiers of the class.",
+		"soldier": 10, "mercenary": 20,
+		"none": ["slave", "spirit", "mindless", "damned", "demon", "angel", "celestial", "summoned", "deity", "beast"]
+	},
+	"wealth": {
+		"_comment": "spend = percent of what they own that people use up each month. Commoners rise to elites where prosperity is at least rise_from and one of rise_sites stands: rise percent of the free ones a month (at least one), until most percent of a region's people are elites.",
+		"spend": 10, "rise_from": 60, "rise": 1, "most": 25, "rise_sites": ["town", "citadel", "villa"]
+	},
+	"work": {
+		"_comment": "Percent of what a site makes: elite = added when all people of the region were elites (half of that when half are), slave = what a slave makes where another worker makes 100.",
+		"elite": 50, "slave": 80
+	},
+	"starving": {
+		"_comment": "After more than months months fed below percent, die percent of the unfed die each month: those of a region the land does not feed, and soldiers. Commanders do not starve.",
+		"below": 25, "months": 3, "die": 10
+	}
+}

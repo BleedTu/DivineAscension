@@ -321,6 +321,8 @@ func _show_people(world: int, region: int) -> void:
 		_cell(_people, icon("growth", CELL_ICON), "%+d" % people.born, Lang.t("Growth each month"))
 		_opens(_cell(_people, icon("ration" if people.fed >= 100 else "hunger", CELL_ICON), "%d%%" % people.fed, RegionInfo.fed_text(people.fed),
 			INK if people.fed >= 100 else WARNING), EconomyWindow.FOOD)
+		var calm: bool = people.happiness >= Game.content.classes.calm
+		_opens(_cell(_people, icon("happy" if calm else "unhappy", CELL_ICON), "%d" % people.happiness, RegionInfo.happy_text(people.happiness), INK if calm else WARNING), EconomyWindow.PEOPLE)
 	_pad(_people)
 
 

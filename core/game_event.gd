@@ -140,6 +140,16 @@ const FOOD_SHORT: String = "food_short"
 const UPKEEP_SHORT: String = "upkeep_short"
 ## "player" set how much "key" gets of their stores ([SetShareCommand]).
 const SHARE_SET: String = "share_set"
+## "player" set the tax of "class" to "percent" ([SetTaxCommand]).
+const TAX_SET: String = "tax_set"
+## The ruler of "player" is dead ([Classes]); they choose another ([ChooseRulerCommand]).
+const RULER_DIED: String = "ruler_died"
+## "player" made leader "unit" (its id) their ruler.
+const RULER_CHOSEN: String = "ruler_chosen"
+## Hunger killed so many "people" of the regions that obey "player" and so many of their "soldiers" ([method Classes.starve]).
+const STARVED: String = "starved"
+## The soldiers of "player" got only "percent" of their wages ([Provision]).
+const WAGES_SHORT: String = "wages_short"
 
 var type: String = ""
 var data: Dictionary = {}

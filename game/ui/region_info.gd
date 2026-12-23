@@ -18,6 +18,9 @@ class People:
 	## How many the land feeds, and how well fed the others are ([Provision]).
 	var start: int = 0
 	var fed: int = 100
+	## The specialists among them, and how happy the commoners are ([Classes]).
+	var elites: int = 0
+	var happiness: int = 0
 	var commander: int = GameState.NOBODY
 
 
@@ -46,6 +49,8 @@ static func people(world: int, region: int) -> People:
 		found.born += born[race]
 	found.start = lives.start
 	found.fed = lives.fed
+	found.elites = lives.elite_people()
+	found.happiness = lives.moods[ClassesDef.COMMONERS].happiness if lives.moods.has(ClassesDef.COMMONERS) else Game.content.classes.start
 	found.commander = Population.commander_of(Game.content, state, world, region)
 	return found
 
@@ -88,6 +93,8 @@ static func owner_name(owner_id: int) -> String:
 
 
 static func race_name(race: String) -> String:
+	if race == Classes.SLAVE:
+		return Lang.t("Slaves")
 	return Lang.t("Human") if race == "human" else race.capitalize()
 
 
@@ -102,6 +109,12 @@ static func fed_text(fed: int) -> String:
 	if Provision.work_percent(fed) < 100:
 		text += "\n" + Lang.t("Their work makes only %d%%") % Provision.work_percent(fed)
 	return text
+
+
+## How happy the commoners of a region are and what comes of it ([Classes]).
+static func happy_text(happiness: int) -> String:
+	var text: String = Lang.t("Happiness of the commoners: %d") % happiness
+	return text if happiness >= Game.content.classes.calm else text + "\n" + Lang.t("Unhappy: they work and multiply less, and may rebel")
 
 
 ## What comes of the upkeep of [param site] that was not paid ([member SiteState.kept]).
@@ -236,14 +249,16 @@ static func _goods_of(sites: Array[SiteState]) -> Goods:
 	var me: int = state.current().id
 	var found: Goods = Goods.new()
 	var shares: Dictionary[String, int] = {}
+	var led: bool = not Classes.leaders_of(Game.content, state, me).is_empty()
 	for site: SiteState in sites:
 		var paid: Dictionary[String, int] = WorldRules.site_income(Game.content, state, site)
 		for resource_id: String in paid:
 			found.made[resource_id] = (found.made[resource_id] if found.made.has(resource_id) else 0) + paid[resource_id]
-			shares[resource_id] = (shares[resource_id] if shares.has(resource_id) else 0) + paid[resource_id] * RegionControl.goods_of(state, me, site)
+			shares[resource_id] = (shares[resource_id] if shares.has(resource_id) else 0) + paid[resource_id] * RegionControl.goods_of(state, me, site) \
+				* (Classes.gold_left(Game.content, state, state.current(), site, led) if resource_id == Classes.GOLD else Classes.WHOLE)
 	for resource_id: String in shares:
-		if shares[resource_id] >= 100:
-			found.got[resource_id] = floori(shares[resource_id] / 100.0)
+		if shares[resource_id] >= 100 * Classes.WHOLE:
+			found.got[resource_id] = floori(shares[resource_id] / (100.0 * Classes.WHOLE))
 	return found
 
 

@@ -178,6 +178,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			if state.regions:
 				RegionControl.start(content, state)
 				Population.start(content, state)
+				Classes.start(content, state)
 		"people":
 			var region: RegionMap.Region = Population.region_at(state, army.pos)
 			if region != null:

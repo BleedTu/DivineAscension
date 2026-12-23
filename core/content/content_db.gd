@@ -91,6 +91,8 @@ var event_order: PackedStringArray = PackedStringArray()
 var secrets: Dictionary[String, SecretDef] = {}
 ## Regions and control (data/regions.json).
 var regions: RegionsDef = RegionsDef.new()
+## The classes of the people (data/classes.json).
+var classes: ClassesDef = ClassesDef.from_dict({}, PackedStringArray())
 ## Ways to win besides conquest (data/victory.json), in file order.
 var victories: Array[VictoryDef] = []
 ## The Chaos level: where it starts, its monthly rise and its top, and the monthly event chance (percent, plus
@@ -356,6 +358,7 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 		db._add(db.battle_layouts, def.id, def, "battle layout")
 	db._read_rules(dir)
 	db._read_regions(dir)
+	db._read_classes(dir)
 	db._check_references()
 	db._translate()
 	# A faction's hero (its starting commander) always counts most.
@@ -607,6 +610,17 @@ func _read_regions(dir: String) -> void:
 	regions.check(self)
 
 
+## data/classes.json with the mods' changes; a mod that names "classes" replaces the whole list, "factions" adds to it.
+func _read_classes(dir: String) -> void:
+	var data: Dictionary = _read_file(dir.path_join("classes.json"))
+	for mod: ModList.Mod in mods:
+		var mod_path: String = mod.path.path_join("data").path_join("classes.json")
+		if FileAccess.file_exists(mod_path):
+			data = _merged(data, _read_file(mod_path))
+	classes = ClassesDef.from_dict(data, errors)
+	classes.check(self)
+
+
 func _read_rules(dir: String) -> void:
 	var path: String = dir.path_join("rules.json")
 	if not FileAccess.file_exists(path):
@@ -722,6 +736,8 @@ func _translate() -> void:
 			defs.append(weapon)
 	for month: Month in calendar:
 		defs.append(month)
+	for kind: ClassesDef.Kind in classes.all():
+		defs.append(kind)
 	for level: ExperienceLevel in xp_levels:
 		defs.append(level)
 	for faction: FactionDef in factions.values():

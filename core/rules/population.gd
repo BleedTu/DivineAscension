@@ -171,13 +171,14 @@ static func enlist(content: ContentDB, state: GameState, pos: WorldPos, unit: Un
 		region.free[race] = maxi(region.free[race] - count, 0)
 
 
-## Dismissed soldiers join the free people of the region at [param pos].
+## Dismissed soldiers join the free people of the region at [param pos]; slaves stay slaves, but can work.
 static func settle(content: ContentDB, state: GameState, pos: WorldPos, units: Array[UnitState]) -> void:
 	var region: RegionMap.Region = region_at(state, pos)
 	if region == null:
 		return
 	for unit: UnitState in units:
-		var race: String = race_of(content, content.get_unit(unit.def_id))
+		var def: UnitDef = content.get_unit(unit.def_id)
+		var race: String = Classes.SLAVE if Classes.is_slave(def) else race_of(content, def)
 		if race.is_empty():
 			continue
 		region.free[race] = (region.free[race] if region.free.has(race) else 0) + 1
@@ -227,7 +228,7 @@ static func births(content: ContentDB, region: RegionMap.Region) -> Dictionary[S
 static func _grown(content: ContentDB, region: RegionMap.Region, race: String) -> int:
 	var growth: int = content.regions.people_growth[race] if content.regions.people_growth.has(race) else 0
 	return (region.grown[race] if region.grown.has(race) else 0) \
-		+ floori(region.free[race] * growth * Provision.growth_percent(region.fed) / 100.0)
+		+ floori(region.free[race] * growth * Provision.growth_percent(region.fed) / 100.0 * Classes.growth_percent(content, region) / 100.0)
 
 
 ## The people multiply, then every building site with its workers moves on a month.
@@ -246,7 +247,7 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 				var parts: int = _grown(content, region, race)
 				region.grown[race] = parts % 100
 				region.free[race] += floori(parts / 100.0)
-			region.remember(region.free_people() + working[index])
+			region.remember(region.residents() + working[index])
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
 		if site.building <= 0 or is_closed(content, state, site):
