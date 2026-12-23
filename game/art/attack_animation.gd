@@ -8,12 +8,18 @@ extends RefCounted
 ## Timing in battle ([method frame_at]): every animation lands its release frame [constant RELEASE_AT] seconds
 ## into the fight beat, when the hit shows, whatever its length. The first frame is the standing pose, so its
 ## hold is skipped; a wind-up too long for [constant RELEASE_AT] plays faster, and the frames after the
-## release keep that speed, running on into the next beat. A unit without an animation shows its still pose.
+## release keep that speed, running on into the next beat. A long cast ([method is_long]) can be played slowly
+## instead: [constant LONG_RATE] times as fast as drawn, landing when it does ([method lands_after]); the replay
+## then waits for it. A unit without an animation shows its still pose.
 
 ## Added to a unit id for its animation files.
 const SUFFIX: String = "_attack_anim"
 ## Seconds of replay time from the start of a fight beat to the release frame.
 const RELEASE_AT: float = 0.25
+## An animation whose wind-up is drawn longer than this many seconds is a long cast.
+const LONG_WINDUP: float = 1.0
+## How many times faster than drawn a long cast plays when the replay gives it time.
+const LONG_RATE: float = 2.0
 
 static var _loaded: Dictionary[String, AttackAnimation] = {}
 static var _missing: Dictionary[String, bool] = {}
@@ -63,9 +69,19 @@ static func from_timing(json_text: String, strip_size: Vector2) -> AttackAnimati
 	return animation
 
 
+## Whether its wind-up is too long to be seen in [constant RELEASE_AT] seconds.
+func is_long() -> bool:
+	return _windup() > LONG_WINDUP
+
+
+## Replay seconds from the start of the fight beat to the release frame; [param slowly]: a long cast given time.
+func lands_after(slowly: bool = false) -> float:
+	return _windup() / LONG_RATE if slowly and is_long() else RELEASE_AT
+
+
 ## The frame to show [param seconds] of replay time after the fight beat began, or -1 once it has ended.
-func frame_at(seconds: float) -> int:
-	var shown: float = _time_at(seconds)
+func frame_at(seconds: float, slowly: bool = false) -> int:
+	var shown: float = _time_at(seconds, slowly)
 	if shown < 0.0:
 		return 0
 	for index: int in delays.size():
@@ -76,11 +92,11 @@ func frame_at(seconds: float) -> int:
 
 
 ## Replay seconds from the start of the fight beat until the animation has ended.
-func length() -> float:
+func length(slowly: bool = false) -> float:
 	var rest: float = 0.0
 	for index: int in range(_first(), delays.size()):
 		rest += delays[index]
-	return _start() + rest / _rate()
+	return _start(slowly) + rest / _rate(slowly)
 
 
 ## The part of [member texture] holding frame [param frame].
@@ -89,13 +105,13 @@ func region(frame: int) -> Rect2:
 
 
 ## Seconds into the animation as drawn at replay time [param seconds]; below 0 while it waits to begin.
-func _time_at(seconds: float) -> float:
-	if seconds < _start():
+func _time_at(seconds: float, slowly: bool) -> float:
+	if seconds < _start(slowly):
 		return -1.0
 	var skipped: float = 0.0
 	for index: int in _first():
 		skipped += delays[index]
-	return skipped + (seconds - _start()) * _rate()
+	return skipped + (seconds - _start(slowly)) * _rate(slowly)
 
 
 ## The first frame played: the standing pose's hold is skipped when there is a wind-up after it.
@@ -112,14 +128,14 @@ func _windup() -> float:
 
 
 ## How many times faster than drawn it plays: only as much as the wind-up needs to fit.
-func _rate() -> float:
-	return maxf(1.0, _windup() / RELEASE_AT)
+func _rate(slowly: bool) -> float:
+	return maxf(1.0, _windup() / lands_after(slowly))
 
 
 ## Replay seconds into the beat when the animation begins: later for a short wind-up, so the release still
 ## lands at [constant RELEASE_AT].
-func _start() -> float:
-	return maxf(0.0, RELEASE_AT - _windup() / _rate())
+func _start(slowly: bool) -> float:
+	return maxf(0.0, lands_after(slowly) - _windup() / _rate(slowly))
 
 
 ## Forgets loaded animations, so files added while the game runs are found.

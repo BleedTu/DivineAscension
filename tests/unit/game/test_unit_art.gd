@@ -64,6 +64,18 @@ func test_an_animation_lands_its_release_frame_when_the_hit_shows() -> void:
 	assert_eq(animation.region(2), Rect2(128, 0, 64, 64))
 
 
+func test_a_long_cast_given_time_plays_twice_as_fast_as_drawn() -> void:
+	var timing: String = JSON.stringify({"delays": [0.5, 1.0, 1.0, 1.0, 0.5], "release": 3})
+	var cast: AttackAnimation = AttackAnimation.from_timing(timing, Vector2(320, 64))
+	assert_true(cast.is_long())
+	assert_eq([cast.lands_after(), cast.lands_after(true)], [AttackAnimation.RELEASE_AT, 1.0])
+	assert_eq([cast.frame_at(0.45, true), cast.frame_at(0.55, true), cast.frame_at(1.01, true)], [1, 2, 3])
+	assert_almost_eq(cast.length(true), 1.75, 0.001)
+	var quick: AttackAnimation = AttackAnimation.from_timing(JSON.stringify({"delays": [0.3, 0.6, 0.2], "release": 2}), Vector2(192, 64))
+	assert_false(quick.is_long())
+	assert_eq(quick.length(true), quick.length(), "an ordinary attack stays as it is")
+
+
 func test_a_short_windup_waits_so_its_release_still_lands_with_the_hit() -> void:
 	var timing: String = JSON.stringify({"delays": [0.3, 0.05, 0.05, 0.2], "release": 2})
 	var animation: AttackAnimation = AttackAnimation.from_timing(timing, Vector2(256, 64))

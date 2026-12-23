@@ -32,6 +32,48 @@ func test_zooming_out_keeps_the_field_centred() -> void:
 		assert_gt(fitted, 5, "small enough to fit beside the panel in the end")
 
 
+## A battle of an oracle, whose cast is long, against [param foes] militia, on the screen.
+func _show_oracle(foes: int) -> void:
+	var core: GameCore = TestFixtures.arena(PackedStringArray(["ppp"]))
+	var attackers: Array[ArmyState] = [TestFixtures.add_army(core, 0, Vector2i(0, 0), {"silent_oracle": 1})]
+	var defenders: Array[ArmyState] = [TestFixtures.add_army(core, 1, Vector2i(1, 0), {"militia": foes})]
+	replay.show_battle(Battle.fight(core.content, GameRng.from_seed(5), attackers, defenders, Battle.Setting.of("plains", "")).to_dict())
+
+
+## Every unit's health and whether it is dead, as the replay has it.
+func _left() -> Dictionary[int, Array]:
+	var left: Dictionary[int, Array] = {}
+	for unit_id: int in replay._units:
+		left[unit_id] = [replay._units[unit_id]["hp"], replay._units[unit_id]["dead"]]
+	return left
+
+
+func test_the_fight_waits_for_a_long_cast_and_ends_the_same() -> void:
+	_show_oracle(8)
+	replay._skip()
+	var skipped: Dictionary[int, Array] = _left()
+	replay._restart()
+	var longest: float = 0.0
+	var waited: bool = false
+	for _step: int in 6000:
+		replay._process(0.05)
+		if replay._phase == "done":
+			break
+		if replay._phase == "fight":
+			longest = maxf(longest, replay._timer)
+			waited = waited or not replay._pending.is_empty()
+	assert_eq(replay._phase, "done")
+	assert_between(longest, 2.0, 3.0, "time for the whole cast")
+	assert_true(waited, "its blow does not count before it lands")
+	assert_eq(_left(), skipped, "the same end as when skipped")
+	# Zoomed far out, where it cannot be seen, nothing waits.
+	replay._restart()
+	replay._cell = BattleReplay.FAR_CELL - 1.0
+	for _step: int in 60:
+		replay._process(0.05)
+		assert_lt(replay._timer, BattleReplay.FIGHT_SECONDS + 0.01)
+
+
 func test_a_small_field_can_be_moved_out_from_under_the_panel() -> void:
 	replay.keep_clear(0.0, PANEL)
 	replay.look_at_middle(0.0)
