@@ -65,8 +65,8 @@ static func resolve_attacks(content: ContentDB, state: GameState) -> Array[GameE
 			continue
 		var wild_before: int = wild_left(content, state, target.world)
 		events.append_array(attack(content, state, attackers, target, ahead[index] if ahead.has(index) else null))
-		if wild_before > 0 and attackers[0].owner >= 0 and wild_left(content, state, target.world) == 0:
-			events.append(GameEvent.make(GameEvent.WORLD_TAMED, {"world": target.world, "player": attackers[0].owner}))
+		if wild_before > 0 and attackers[0].owner >= 0:
+			events.append_array(tame(content, state, target.world, attackers[0].owner))
 	for army_id: int in state.army_ids_sorted():
 		state.armies[army_id].attack_target = null
 		state.armies[army_id].attack_order = 0
@@ -347,6 +347,15 @@ static func wild_left_everywhere(content: ContentDB, state: GameState) -> int:
 	for world: int in state.worlds.size():
 		total += wild_left(content, state, world)
 	return total
+
+
+## A WORLD_TAMED event when [param player] just cleared the last wild thing on [param world], the first time only.
+static func tame(content: ContentDB, state: GameState, world: int, player: int) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	if not state.worlds[world].tamed and wild_left(content, state, world) == 0:
+		state.worlds[world].tamed = true
+		events.append(GameEvent.make(GameEvent.WORLD_TAMED, {"world": world, "player": player}))
+	return events
 
 
 ## Neutral armies plus lairs nobody holds on a world. Zero means the world is tamed. Wild animals do not count. Lairs that can never be

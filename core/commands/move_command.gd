@@ -123,8 +123,8 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var cleared: bool = false
 	for event: GameEvent in entered:
 		cleared = cleared or event.type == GameEvent.LAIR_CLEARED
-	if cleared and army.pos.world == target.world and ConquestRules.wild_left(content, state, target.world) == 0:
-		events.append(GameEvent.make(GameEvent.WORLD_TAMED, {"world": target.world, "player": player}))
+	if cleared and army.pos.world == target.world:
+		events.append_array(ConquestRules.tame(content, state, target.world, player))
 	return events
 
 

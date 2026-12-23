@@ -78,3 +78,22 @@ func test_the_capitol_stands_clear_of_the_biomes() -> void:
 func test_the_same_seed_gives_the_same_climate() -> void:
 	var again: WorldGenerator.Result = WorldGenerator.generate(TestFixtures.content(), _world(), GameRng.from_seed(1), 2, 128, true)
 	assert_eq(again.map.to_dict(), _map(1).map.to_dict())
+
+
+func test_the_empire_stands_together_away_from_the_players() -> void:
+	for game_seed: int in SEEDS:
+		var result: WorldGenerator.Result = _map(game_seed)
+		var palace: Vector2i = WorldGenerator.NONE
+		for placement: WorldGenerator.Placement in result.placements:
+			if placement.site == "capitolum_palace":
+				palace = placement.cell
+		for start: Vector2i in result.starts:
+			assert_gt(_gap(start, palace), 26, "seed %d: nobody starts inside the Empire" % game_seed)
+		for placement: WorldGenerator.Placement in result.placements:
+			for rule: WorldDef.SiteRule in _world().site_rules:
+				if rule.site == placement.site and rule.near == "capitolum_palace":
+					assert_true(_gap(placement.cell, palace) <= rule.within, "seed %d: %s" % [game_seed, rule.site])
+
+
+func _gap(a: Vector2i, b: Vector2i) -> int:
+	return maxi(absi(a.x - b.x), absi(a.y - b.y))

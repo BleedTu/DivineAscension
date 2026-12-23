@@ -14,6 +14,8 @@ extends RefCounted
 
 ## How many times a map is rerolled when its largest land area is too small.
 const MAX_ATTEMPTS: int = 12
+## Steps, in tiles, in which a distance a site rule asks for gives way when the map has no room.
+const WIDEN: int = 2
 ## No tile found.
 const NONE: Vector2i = Vector2i(-1, -1)
 ## On a map bigger than its base size, how much of a tile's height comes from the continents (the base map's
@@ -262,16 +264,26 @@ static func _place_sites(map: WorldMap, result: Result, def: WorldDef, regions: 
 			for cell: Vector2i in by_terrain[terrain_id]:
 				if (rule.regions.is_empty() or rule.regions.has(regions[cell] if regions.has(cell) else "")) \
 						and (reach == 0 or _block_on_land(cell, on_land)) \
-						and (rule.beside.is_empty() or not _terrain_clear(map, cell, rule.beside, 1)) \
-						and (anchors.is_empty() or not _far_from(cell, anchors, rule.within)):
+						and (rule.beside.is_empty() or not _terrain_clear(map, cell, rule.beside, 1)):
 					pool.append(cell)
 		pool.sort()
 		if not rule.clear_of.is_empty():
 			var roomy: Array[Vector2i] = pool.filter(func(at: Vector2i) -> bool:
 				return _clear(result.taken, at, def.site_spacing + reach))
 			pool = _clearest(map, roomy, rule)
+		if rule.from_starts > 0:
+			pool = _away_from_starts(pool, result.starts, rule.from_starts)
+		var everywhere: Array[Vector2i] = pool
+		var within: int = rule.within
+		if not anchors.is_empty():
+			pool = _near(everywhere, anchors, within)
 		for _n: int in count:
 			var cell: Vector2i = _draw(pool, func(at: Vector2i) -> bool: return _clear(result.taken, at, def.site_spacing + reach), rng)
+			while cell == NONE and not anchors.is_empty() and within < maxi(map.width, map.height):
+				# No room left that near: a little farther.
+				within += WIDEN
+				pool = _near(everywhere, anchors, within)
+				cell = _draw(pool, func(at: Vector2i) -> bool: return _clear(result.taken, at, def.site_spacing + reach), rng)
 			if cell == NONE:
 				break
 			var placement: Placement = Placement.new()
@@ -311,6 +323,20 @@ static func _clear(taken: Dictionary[Vector2i, bool], cell: Vector2i, spacing: i
 			if taken.has(cell + Vector2i(dx, dy)):
 				return false
 	return true
+
+
+## The tiles of [param pool] within [param within] tiles of one of [param anchors].
+static func _near(pool: Array[Vector2i], anchors: Array[Vector2i], within: int) -> Array[Vector2i]:
+	return pool.filter(func(at: Vector2i) -> bool: return not _far_from(at, anchors, within))
+
+
+## The tiles of [param pool] at least [param distance] tiles from every start, or as far as some of them are.
+static func _away_from_starts(pool: Array[Vector2i], starts: Array[Vector2i], distance: int) -> Array[Vector2i]:
+	for far: int in range(distance, 0, -WIDEN):
+		var away: Array[Vector2i] = pool.filter(func(at: Vector2i) -> bool: return _far_from(at, starts, far))
+		if not away.is_empty():
+			return away
+	return pool
 
 
 ## The tiles of [param pool] that keep [param rule]'s distance from the terrain it stays clear of; where none

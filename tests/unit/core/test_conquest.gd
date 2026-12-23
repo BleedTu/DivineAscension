@@ -121,6 +121,11 @@ func test_clearing_a_lair_pays_its_bounty_and_tames_the_world() -> void:
 	assert_eq(ConquestRules.wild_left(core.content, core.state, 0), 0)
 	assert_has(_types(result), GameEvent.LAIR_CLEARED)
 	assert_has(_types(result), GameEvent.WORLD_TAMED)
+	lair.owner = GameState.NOBODY
+	assert_eq(ConquestRules.tame(core.content, core.state, 0, 0).size(), 0, "a camp fills again")
+	lair.owner = 0
+	assert_eq(ConquestRules.tame(core.content, core.state, 0, 0).size(), 0, "said once")
+	assert_true(WorldMap.from_dict(core.state.worlds[0].to_dict()).tamed, "and remembered in a save")
 
 
 func test_lairs_grow_over_time() -> void:

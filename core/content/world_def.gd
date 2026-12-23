@@ -26,12 +26,15 @@ class SiteRule:
 	## its palace): one site for all 8, or a list taken in turn, row by row from the top left; empty for none.
 	var ring: PackedStringArray = PackedStringArray()
 	## Placed within [member within] tiles of a site of kind [member near] placed before it (NPC senators' villas
-	## around the Capitolum); anywhere when none was placed.
+	## around the Capitolum); farther away only when there is no more room, anywhere when none was placed.
 	var near: String = ""
 	var within: int = 0
 	## Terrains it keeps [member clear] tiles away from, where the map has room.
 	var clear_of: PackedStringArray = PackedStringArray()
 	var clear: int = 3
+	## How many tiles it keeps away from where players start, where the map has room (the Capitolum, for the Empire
+	## stands around it).
+	var from_starts: int = 0
 	## It stands beside one of these terrains (salt works by the sea); empty for anywhere.
 	var beside: PackedStringArray = PackedStringArray()
 	## How [member count] grows on a bigger map ([method WorldDef.scaled]): [constant AREA], [constant SIDE] or
@@ -205,6 +208,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 		rule.within = maxi(DictRead.get_int(entry, "within"), 0)
 		rule.clear_of = DictRead.get_string_array(entry, "clear_of")
 		rule.clear = clampi(DictRead.get_int(entry, "clear", 3), 1, 12)
+		rule.from_starts = clampi(DictRead.get_int(entry, "from_starts"), 0, 100)
 		rule.beside = DictRead.get_string_array(entry, "beside")
 		rule.scale = DictRead.get_string(entry, "scale", AREA)
 		rule.regions_percent = clampi(DictRead.get_int(entry, "regions_percent", 100), 0, 100)
