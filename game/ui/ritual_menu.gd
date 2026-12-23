@@ -179,6 +179,8 @@ static func describe(ritual: RitualDef) -> String:
 		RitualDef.ITEM:
 			var item: ItemDef = Game.content.get_item(ritual.item)
 			return Lang.t("Forges %s for this army.") % (item.name if item != null else ritual.item)
+		RitualDef.RAZE:
+			return Lang.t("Destroys the camp or nest you hold here for good: nobody gathers there any more, and the tile is free again. Takes the whole month.")
 		RitualDef.TRAVEL:
 			return Lang.t("The army steps into another world, at the same spot or the nearest open ground.")
 		RitualDef.OPEN_WAY:

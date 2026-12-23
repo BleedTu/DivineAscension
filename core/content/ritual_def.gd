@@ -19,6 +19,7 @@ extends RefCounted
 ## - opening: a passage opens from the caster's tile to another world (effect: world, site).
 ## - travel: the casting army goes to another world, to the same spot or the nearest open ground there
 ##   (effect: world, or "any" to choose any world of the game when casting).
+## - razing: the camp the army stands on, held by its player, is destroyed for good, and the tile is free again.
 
 const SUMMON: String = "summoning"
 const HEAL: String = "healing"
@@ -28,10 +29,11 @@ const OPEN_WAY: String = "opening"
 const TRAVEL: String = "travel"
 const BESTOW: String = "bestowal"
 const TRAIN: String = "training"
+const RAZE: String = "razing"
 ## travel effect world: the caster chooses the world.
 const ANY_WORLD: String = "any"
 ## In the order the ritual menu lists them.
-const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "bestowal", "opening", "travel", "training"]
+const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "bestowal", "opening", "travel", "training", "razing"]
 ## Older names of the types, still read.
 const OLD_NAMES: Dictionary[String, String] = {"summon": "summoning", "raise": "summoning", "heal": "healing",
 	"gain": "blessing", "item": "forging", "open_way": "opening"}
@@ -49,6 +51,8 @@ var faction: String = ""
 var cost: Dictionary[String, int] = {}
 ## Action points the casting army spends.
 var ap: int = 1
+## It takes the whole month: the army must not have moved, and spends all its points.
+var whole_month: bool = false
 ## One of [constant TYPES].
 var kind: String = ""
 ## summoning: what and how many.
@@ -95,6 +99,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	def.faction = DictRead.get_string(data, "faction")
 	def.cost = _int_dict(DictRead.get_dict(data, "cost"))
 	def.ap = maxi(DictRead.get_int(data, "ap", 1), 0)
+	def.whole_month = DictRead.get_bool(data, "whole_month", false)
 	def.chaos = DictRead.get_int(data, "chaos")
 	var effect: Dictionary = DictRead.get_dict(data, "effect")
 	def.kind = DictRead.get_string(data, "type", DictRead.get_string(effect, "kind"))

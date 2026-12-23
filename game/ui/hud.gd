@@ -696,6 +696,15 @@ func _on_events(events: Array[GameEvent]) -> void:
 			GameEvent.ATTACK_ORDERED:
 				if DictRead.get_int(event.data, "owner") == human:
 					show_message(Lang.t("Attack ordered: the battle is fought when the month ends."))
+				elif DictRead.get_int(event.data, "owner") == GameState.NEUTRAL:
+					var warning: String = _threat_text(event.data, human)
+					if not warning.is_empty():
+						_say(warning)
+			GameEvent.SITE_RAIDED, GameEvent.CAMP_RETURNED, GameEvent.CAMP_FOUNDED:
+				var told: String = _band_text(event, human)
+				if not told.is_empty():
+					_say(told)
+					_chronicle.add(told)
 			GameEvent.SITE_CAPTURED:
 				var site: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
 				var def: SiteDef = Game.content.get_site(site.def_id) if site != null else null
@@ -1111,6 +1120,54 @@ static func relation_text(data: Dictionary, viewer: int) -> String:
 	if DictRead.get_string(data, "why") == "war":
 		return Lang.t("You declared war on %s.") % other_name if by == viewer else Lang.t("%s declared war on you.") % other_name
 	return Lang.t("You are now %s with %s.") % [RelationsPanel.level_name(DictRead.get_string(data, "to")), other_name]
+
+
+## The warning about independents ([Bands]) going to attack something of [param viewer]'s when the month ends; "" when it
+## is nothing of theirs.
+func _threat_text(data: Dictionary, viewer: int) -> String:
+	var army: ArmyState = Game.core.state.get_army(DictRead.get_int(data, "army"))
+	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(data, "target"))
+	if army == null or army.band == null:
+		return ""
+	var site: SiteState = Game.core.state.site_at(at)
+	if site != null and site.owner == viewer:
+		return Lang.t("%s are about to attack your %s (%d, %d): the battle is fought when this month ends.") % [
+			Bands.name_of(Game.content, army), Game.content.get_site(site.def_id).name, at.cell.x, at.cell.y]
+	for other: ArmyState in Game.core.state.armies_at(at):
+		if other.owner == viewer:
+			return Lang.t("%s are about to attack your army at (%d, %d): the battle is fought when this month ends.") % [
+				Bands.name_of(Game.content, army), at.cell.x, at.cell.y]
+	return ""
+
+
+## What [param viewer] hears about independents who raided a site, came back to a camp or founded one; "" when it does
+## not concern them or they do not see it.
+func _band_text(event: GameEvent, viewer: int) -> String:
+	var kind: BandDef = Game.content.bands[DictRead.get_string(event.data, "band")]
+	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+	var site: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
+	var named: String = Game.content.get_site(site.def_id).name if site != null else Lang.t("Site")
+	match event.type:
+		GameEvent.CAMP_RETURNED:
+			if DictRead.get_int(event.data, "from", -99) == viewer:
+				return Lang.t("%s took back the %s (%d, %d) you left without troops.") % [kind.name, named, at.cell.x, at.cell.y]
+			return ""
+		GameEvent.CAMP_FOUNDED:
+			if Sight.sees(Game.content, Game.core.state, viewer, at):
+				return Lang.t("%s: a new %s appeared at (%d, %d).") % [kind.name, named, at.cell.x, at.cell.y]
+			return ""
+	if DictRead.get_int(event.data, "owner", -99) != viewer:
+		return ""
+	var parts: PackedStringArray = PackedStringArray([Lang.t("%s raided your %s (%d, %d).") % [kind.name, named, at.cell.x, at.cell.y]])
+	var taken: Dictionary[String, int] = _int_dict(DictRead.get_dict(event.data, "taken"))
+	var died: int = DictRead.get_int(event.data, "died")
+	if not taken.is_empty():
+		parts.append(Lang.t("They took: %s.") % Economy.describe(taken))
+	if died > 0:
+		parts.append(Lang.n("%d person was killed.", "%d people were killed.", died) % died)
+	if DictRead.get_bool(event.data, "lost"):
+		parts.append(Lang.t("You no longer hold it."))
+	return " ".join(parts)
 
 
 func _owner_name(owner_id: int) -> String:

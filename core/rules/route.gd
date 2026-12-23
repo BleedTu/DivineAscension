@@ -61,7 +61,7 @@ static func find(content: ContentDB, state: GameState, army: ArmyState, to: Worl
 ## Where [param army] could go in any number of months, as far as its player knows the land.
 static func _far_reach(content: ContentDB, state: GameState, army: ArmyState) -> Pathfinder.Reach:
 	var graph: Pathfinder.Graph = MovementRules.graph_of(content, state)
-	graph.costs = Traits.move_costs(content, army)
+	graph.costs = Traits.walk_costs(content, army)
 	# What costs more than a whole month's movement is never entered.
 	var most: int = army.max_ap(content)
 	for terrain: TerrainDef in content.terrain.values():

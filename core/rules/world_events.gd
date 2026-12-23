@@ -103,7 +103,7 @@ static func happen(content: ContentDB, state: GameState, event_def: EventDef, pl
 					site.owner = GameState.NOBODY
 					Independents.spawn_group(content, state, effect.group, site.pos)
 			EventDef.SPAWN:
-				Independents.spawn_group(content, state, effect.group, wild)
+				Independents.spawn_band(content, state, effect.group, wild)
 	var data: Dictionary = {"event": event_def.id, "player": player_id, "text": _text(content, event_def, player, army, site, item_name, gained)}
 	if army != null:
 		data["army"] = army.id

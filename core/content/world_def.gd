@@ -26,12 +26,17 @@ class SiteRule:
 	## its palace): one site for all 8, or a list taken in turn, row by row from the top left; empty for none.
 	var ring: PackedStringArray = PackedStringArray()
 	## Placed within [member within] tiles of a site of kind [member near] placed before it (NPC senators' villas
-	## around the Capitolum); anywhere when none was placed.
+	## around the Capitolum); farther away only when there is no more room, anywhere when none was placed.
 	var near: String = ""
 	var within: int = 0
 	## Terrains it keeps [member clear] tiles away from, where the map has room.
 	var clear_of: PackedStringArray = PackedStringArray()
 	var clear: int = 3
+	## How many tiles it keeps away from where players start, where the map has room (the Capitolum, for the Empire
+	## stands around it).
+	var from_starts: int = 0
+	## It stands beside one of these terrains (salt works by the sea); empty for anywhere.
+	var beside: PackedStringArray = PackedStringArray()
 	## How [member count] grows on a bigger map ([method WorldDef.scaled]): [constant AREA], [constant SIDE] or
 	## [constant FIXED].
 	var scale: String = AREA
@@ -137,6 +142,9 @@ var start_site: String = ""
 ## Minimum tiles between two sites (and between a site and a start).
 var site_spacing: int = 2
 var site_rules: Array[SiteRule] = []
+## How many percent of the sites its rules name are placed in a game with regions on a map bigger than its base size
+## ([method site_count]); those with a [constant FIXED] count stay as they are.
+var site_percent: int = 100
 ## The largest connected passable area must cover at least this share of the map, or the map is rerolled.
 var min_land_share: float = 0.35
 ## What sites on this world pay, in percent of their normal income, by resource (missing = 100).
@@ -185,6 +193,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 	def.sealed = DictRead.get_bool(data, "sealed", false)
 	def.hidden_until = DictRead.get_string(data, "hidden_until")
 	def.site_spacing = DictRead.get_int(generator, "site_spacing", 2)
+	def.site_percent = clampi(DictRead.get_int(generator, "site_percent", 100), 0, 500)
 	for entry: Dictionary in DictRead.get_dict_array(generator, "sites"):
 		var rule: SiteRule = SiteRule.new()
 		rule.site = DictRead.get_string(entry, "site")
@@ -199,6 +208,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 		rule.within = maxi(DictRead.get_int(entry, "within"), 0)
 		rule.clear_of = DictRead.get_string_array(entry, "clear_of")
 		rule.clear = clampi(DictRead.get_int(entry, "clear", 3), 1, 12)
+		rule.from_starts = clampi(DictRead.get_int(entry, "from_starts"), 0, 100)
+		rule.beside = DictRead.get_string_array(entry, "beside")
 		rule.scale = DictRead.get_string(entry, "scale", AREA)
 		rule.regions_percent = clampi(DictRead.get_int(entry, "regions_percent", 100), 0, 100)
 		if not [AREA, SIDE, FIXED].has(rule.scale):
@@ -243,6 +254,15 @@ static func scaled(count: int, how: String, ratio: float) -> int:
 	return maxi(roundi(count * (ratio if how == AREA else sqrt(ratio))), 1)
 
 
+## How many sites [param rule] places on a map [param ratio] times the base size's area, before a divided world makes
+## some of them fewer ([member SiteRule.regions_percent]). Only a game with [param regions_on] has room for more.
+func site_count(rule: SiteRule, ratio: float, regions_on: bool) -> int:
+	var count: int = scaled(rule.count, rule.scale, ratio)
+	if rule.scale == FIXED or ratio <= 1.0 or not regions_on:
+		return count
+	return roundi(count * site_percent / 100.0)
+
+
 ## Every site id this world places, for reference checks.
 func referenced_sites() -> PackedStringArray:
 	var ids: PackedStringArray = PackedStringArray()
@@ -260,6 +280,8 @@ func referenced_terrain() -> PackedStringArray:
 	for band: Band in elevation_bands + lowland_bands:
 		if band.terrain != LOWLAND:
 			ids.append(band.terrain)
+	for rule: SiteRule in site_rules:
+		ids.append_array(rule.beside)
 	if not start_terrain.is_empty():
 		ids.append(start_terrain)
 	for rule: SiteRule in site_rules:

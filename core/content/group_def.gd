@@ -11,12 +11,15 @@ class Entry:
 var id: String = ""
 var name: String = ""
 var entries: Array[Entry] = []
+## The kind of band (data/bands.json) it is when it appears in the open ([Bands]); "": it stays where it is.
+var band: String = ""
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> GroupDef:
 	var def: GroupDef = GroupDef.new()
 	def.id = DictRead.get_string(data, "id")
 	def.name = DictRead.get_string(data, "name", def.id)
+	def.band = DictRead.get_string(data, "band")
 	for entry_data: Dictionary in DictRead.get_dict_array(data, "units"):
 		var entry: Entry = Entry.new()
 		entry.unit = DictRead.get_string(entry_data, "unit")

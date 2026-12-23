@@ -78,6 +78,18 @@ func test_counts_grow_by_area_side_or_not_at_all() -> void:
 	assert_eq(WorldDef.scaled(1, WorldDef.AREA, 0.1), 1, "at least one")
 
 
+func test_a_world_can_have_more_sites_on_bigger_maps() -> void:
+	var world: WorldDef = WorldDef.new()
+	world.site_percent = 150
+	var rule: WorldDef.SiteRule = WorldDef.SiteRule.new()
+	rule.count = 2
+	assert_eq(world.site_count(rule, 1.0, true), 2, "not at its base size, which is full")
+	assert_eq(world.site_count(rule, 4.0, true), 12)
+	assert_eq(world.site_count(rule, 4.0, false), 8, "nor without regions, where four times the farms stand")
+	rule.scale = WorldDef.FIXED
+	assert_eq(world.site_count(rule, 4.0, true), 2, "fixed stays fixed")
+
+
 func test_the_size_is_saved_and_checked() -> void:
 	var core: GameCore = _game(64)
 	var setup: GameSetup = GameSetup.from_dict(core.setup.to_dict())

@@ -14,6 +14,8 @@ extends RefCounted
 
 ## How many times a map is rerolled when its largest land area is too small.
 const MAX_ATTEMPTS: int = 12
+## Steps, in tiles, in which a distance a site rule asks for gives way when the map has no room.
+const WIDEN: int = 2
 ## No tile found.
 const NONE: Vector2i = Vector2i(-1, -1)
 ## On a map bigger than its base size, how much of a tile's height comes from the continents (the base map's
@@ -42,6 +44,8 @@ class Result:
 	var ratio: float = 1.0
 	## The content, when the world will be divided into regions with a population; else null.
 	var peopled: ContentDB = null
+	## The game is played with regions.
+	var regions_on: bool = false
 
 
 ## Makes [param def]'s world for a game of [param map_size] (0: its base size; see [method ContentDB.world_size]).
@@ -49,6 +53,7 @@ class Result:
 ## build themselves or do without ([member WorldDef.SiteRule.regions_percent]), and those stand on the ground they are built on.
 static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_count: int, map_size: int = 0, regions_on: bool = false) -> Result:
 	var result: Result = Result.new()
+	result.regions_on = regions_on
 	if regions_on and content.regions.divisions.has(def.id):
 		result.peopled = content
 	var size: Vector2i = content.world_size(def.id, map_size)
@@ -220,7 +225,7 @@ static func _pick_starts(map: WorldMap, land: Array[Vector2i], preferred_terrain
 	return starts
 
 
-## Places each site rule's sites (as many as its count grows to on this map, see [method WorldDef.scaled]) on
+## Places each site rule's sites (as many as its count grows to on this map, see [method WorldDef.site_count]) on
 ## random land tiles of its terrain (and region, on regions worlds), keeping [member WorldDef.site_spacing] tiles
 ## between any two sites and from every start. Places fewer when the map runs out of room. A rule with a ring
 ## ([member WorldDef.SiteRule.ring]) needs all 9 tiles of its block on land, and keeps the spacing from the whole
@@ -247,7 +252,7 @@ static func _place_sites(map: WorldMap, result: Result, def: WorldDef, regions: 
 				anchors.append(placed.cell)
 		var pool: Array[Vector2i] = []
 		var ground: PackedStringArray = rule.terrain
-		var count: int = WorldDef.scaled(rule.count, rule.scale, result.ratio)
+		var count: int = def.site_count(rule, result.ratio, result.regions_on)
 		if result.peopled != null:
 			count = roundi(count * rule.regions_percent / 100.0)
 			var site_def: SiteDef = result.peopled.get_site(rule.site)
@@ -259,15 +264,26 @@ static func _place_sites(map: WorldMap, result: Result, def: WorldDef, regions: 
 			for cell: Vector2i in by_terrain[terrain_id]:
 				if (rule.regions.is_empty() or rule.regions.has(regions[cell] if regions.has(cell) else "")) \
 						and (reach == 0 or _block_on_land(cell, on_land)) \
-						and (anchors.is_empty() or not _far_from(cell, anchors, rule.within)):
+						and (rule.beside.is_empty() or not _terrain_clear(map, cell, rule.beside, 1)):
 					pool.append(cell)
 		pool.sort()
 		if not rule.clear_of.is_empty():
 			var roomy: Array[Vector2i] = pool.filter(func(at: Vector2i) -> bool:
 				return _clear(result.taken, at, def.site_spacing + reach))
 			pool = _clearest(map, roomy, rule)
+		if rule.from_starts > 0:
+			pool = _away_from_starts(pool, result.starts, rule.from_starts)
+		var everywhere: Array[Vector2i] = pool
+		var within: int = rule.within
+		if not anchors.is_empty():
+			pool = _near(everywhere, anchors, within)
 		for _n: int in count:
 			var cell: Vector2i = _draw(pool, func(at: Vector2i) -> bool: return _clear(result.taken, at, def.site_spacing + reach), rng)
+			while cell == NONE and not anchors.is_empty() and within < maxi(map.width, map.height):
+				# No room left that near: a little farther.
+				within += WIDEN
+				pool = _near(everywhere, anchors, within)
+				cell = _draw(pool, func(at: Vector2i) -> bool: return _clear(result.taken, at, def.site_spacing + reach), rng)
 			if cell == NONE:
 				break
 			var placement: Placement = Placement.new()
@@ -307,6 +323,20 @@ static func _clear(taken: Dictionary[Vector2i, bool], cell: Vector2i, spacing: i
 			if taken.has(cell + Vector2i(dx, dy)):
 				return false
 	return true
+
+
+## The tiles of [param pool] within [param within] tiles of one of [param anchors].
+static func _near(pool: Array[Vector2i], anchors: Array[Vector2i], within: int) -> Array[Vector2i]:
+	return pool.filter(func(at: Vector2i) -> bool: return not _far_from(at, anchors, within))
+
+
+## The tiles of [param pool] at least [param distance] tiles from every start, or as far as some of them are.
+static func _away_from_starts(pool: Array[Vector2i], starts: Array[Vector2i], distance: int) -> Array[Vector2i]:
+	for far: int in range(distance, 0, -WIDEN):
+		var away: Array[Vector2i] = pool.filter(func(at: Vector2i) -> bool: return _far_from(at, starts, far))
+		if not away.is_empty():
+			return away
+	return pool
 
 
 ## The tiles of [param pool] that keep [param rule]'s distance from the terrain it stays clear of; where none
@@ -349,20 +379,21 @@ static func _block_on_land(center: Vector2i, on_land: Dictionary[Vector2i, bool]
 
 ## Picks a land tile for a gate end on [param result]'s world: away from other sites by the world's
 ## [member WorldDef.site_spacing], from other gate ends by [param gate_spacing] and from starts by
-## [param start_distance]. Gate spacing is relaxed when the map is too crowded. Returns [constant NONE] when no
+## [param start_distance]. Gate spacing is relaxed when the map is too crowded, then the room to other sites. Returns [constant NONE] when no
 ## tile fits.
 static func place_gate(result: Result, def: WorldDef, gate_spacing: int, start_distance: int, rng: GameRng) -> Vector2i:
-	var spacing: int = gate_spacing
-	while spacing >= 0:
-		var pool: Array[Vector2i] = result.land.duplicate()
-		var cell: Vector2i = _draw(pool, func(at: Vector2i) -> bool:
-			return _clear(result.taken, at, def.site_spacing) and _far_from(at, result.gates, spacing) \
-				and _far_from(at, result.starts, start_distance), rng)
-		if cell != NONE:
-			result.gates.append(cell)
-			result.taken[cell] = true
-			return cell
-		spacing -= 2
+	for room: int in range(def.site_spacing, -1, -1):
+		var spacing: int = gate_spacing
+		while spacing >= 0:
+			var pool: Array[Vector2i] = result.land.duplicate()
+			var cell: Vector2i = _draw(pool, func(at: Vector2i) -> bool:
+				return _clear(result.taken, at, room) and _far_from(at, result.gates, spacing) \
+					and _far_from(at, result.starts, start_distance), rng)
+			if cell != NONE:
+				result.gates.append(cell)
+				result.taken[cell] = true
+				return cell
+			spacing -= 2
 	return NONE
 
 
@@ -392,20 +423,22 @@ static func _stacked_cell(lower: Result, lower_def: WorldDef, upper: Result, upp
 	if upper_def.clouds == null:
 		for cell: Vector2i in upper.land:
 			upper_land[cell] = true
-	var spacing: int = link.spacing
-	while spacing >= 0:
-		var pool: Array[Vector2i] = []
-		for cell: Vector2i in lower.land:
-			if (terrain.is_empty() or terrain.has(lower.map.terrain_at(cell))) \
-					and (upper_def.clouds != null or upper_land.has(cell)) \
-					and _far_from(cell, lower.starts, link.min_start_distance):
-				pool.append(cell)
-		var cell: Vector2i = _draw(pool, func(at: Vector2i) -> bool:
-			return _clear(lower.taken, at, lower_def.site_spacing) and _far_from(at, lower.gates, spacing) \
-				and _clear(upper.taken, at, upper_def.site_spacing + 1) and _far_from(at, upper.gates, spacing), rng)
-		if cell != NONE:
-			return cell
-		spacing -= 2
+	# On a crowded map closer to other sites too.
+	for room: int in range(maxi(lower_def.site_spacing, upper_def.site_spacing), -1, -1):
+		var spacing: int = link.spacing
+		while spacing >= 0:
+			var pool: Array[Vector2i] = []
+			for cell: Vector2i in lower.land:
+				if (terrain.is_empty() or terrain.has(lower.map.terrain_at(cell))) \
+						and (upper_def.clouds != null or upper_land.has(cell)) \
+						and _far_from(cell, lower.starts, link.min_start_distance):
+					pool.append(cell)
+			var cell: Vector2i = _draw(pool, func(at: Vector2i) -> bool:
+				return _clear(lower.taken, at, mini(room, lower_def.site_spacing)) and _far_from(at, lower.gates, spacing) \
+					and _clear(upper.taken, at, mini(room, upper_def.site_spacing) + 1) and _far_from(at, upper.gates, spacing), rng)
+			if cell != NONE:
+				return cell
+			spacing -= 2
 	return NONE
 
 

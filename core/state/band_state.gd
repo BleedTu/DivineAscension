@@ -1,0 +1,67 @@
+class_name BandState
+extends RefCounted
+## What a group of independents that moves over the map is up to ([Bands]). Guards of a site have none: they stay.
+
+## Looks for sites to raid.
+const RAID: String = "raid"
+## Goes back to its camp.
+const HOME: String = "home"
+## Walks from one of its kind's camps to another.
+const PATROL: String = "patrol"
+## Brings a queen to where a new camp will be.
+const QUEEN: String = "queen"
+## Wanders without aim (animals).
+const WANDER: String = "wander"
+
+## Which entry of data/bands.json it is.
+var def_id: String = ""
+## The site id of its camp; -1 for none.
+var home: int = -1
+var errand: String = RAID
+## Where it is going; null when it has not decided.
+var goal: WorldPos = null
+## The way there, planned once: the tiles from where it set out to its goal, and which of them it stands on.
+var route: Array[Vector2i] = []
+var at: int = 0
+## Months in a row it got no nearer to its goal, or found none.
+var idle: int = 0
+
+
+static func create(band_id: String, home_site: int, with_errand: String) -> BandState:
+	var band: BandState = BandState.new()
+	band.def_id = band_id
+	band.home = home_site
+	band.errand = with_errand
+	return band
+
+
+## Forgets the way it was going.
+func lose_way() -> void:
+	route.clear()
+	at = 0
+
+
+func to_dict() -> Dictionary:
+	var data: Dictionary = {"def": def_id, "home": home, "errand": errand, "idle": idle}
+	if goal != null:
+		data["goal"] = goal.to_dict()
+	if not route.is_empty():
+		var cells: Array[int] = []
+		for cell: Vector2i in route:
+			cells.append(cell.x)
+			cells.append(cell.y)
+		data["route"] = cells
+		data["at"] = at
+	return data
+
+
+static func from_dict(data: Dictionary) -> BandState:
+	var band: BandState = BandState.create(DictRead.get_string(data, "def"), DictRead.get_int(data, "home", -1), DictRead.get_string(data, "errand", RAID))
+	band.idle = DictRead.get_int(data, "idle")
+	if data.has("goal"):
+		band.goal = WorldPos.from_dict(DictRead.get_dict(data, "goal"))
+	var cells: Array = DictRead.get_array(data, "route")
+	for index: int in range(0, cells.size() - 1, 2):
+		band.route.append(Vector2i(roundi(DictRead.to_float(cells[index])), roundi(DictRead.to_float(cells[index + 1]))))
+	band.at = DictRead.get_int(data, "at")
+	return band

@@ -170,7 +170,10 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 				if guard.owner == GameState.NEUTRAL:
 					state.remove_army(guard.id)
 		"spawn_group":
-			Independents.spawn_group(content, state, def_id, pos)
+			if state.site_at(pos) == null:
+				Independents.spawn_band(content, state, def_id, pos)
+			else:
+				Independents.spawn_group(content, state, def_id, pos)
 		"fog":
 			state.fog = not state.fog
 		"regions":

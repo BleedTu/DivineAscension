@@ -39,7 +39,9 @@ func test_battles_come_out_as_when_fought_in_turn() -> void:
 	var together: Array[GameEvent] = ConquestRules.resolve_attacks(core.content, core.state)
 	var in_turn: Array[GameEvent] = []
 	for army: ArmyState in beside.attacking_armies():
-		in_turn.append_array(ConquestRules.attack(core.content, beside, [army], army.attack_target))
+		var target: WorldPos = army.attack_target
+		in_turn.append_array(ConquestRules.attack(core.content, beside, [army], target))
+		in_turn.append_array(ConquestRules.tame(core.content, beside, target.world, army.owner))
 	for army: ArmyState in beside.armies.values():
 		army.attack_target = null
 		army.attack_order = 0

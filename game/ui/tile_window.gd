@@ -296,7 +296,7 @@ func _troops(state: GameState, me: int) -> VBoxContainer:
 			continue
 		var leader: UnitDef = Game.content.get_unit(army.commander().def_id) if not army.leaderless() else null
 		var line: HBoxContainer = told("soldier", Lang.t("%s: %s, strength %d") % [
-			leader.name if leader != null else Lang.t("Guard without a commander"),
+			Bands.name_of(Game.content, army) if army.band != null else (leader.name if leader != null else Lang.t("Guard without a commander")),
 			Lang.n("%d soldier", "%d soldiers", army.units.size()) % army.units.size(), roundi(ConquestBot.army_power(Game.content, army))])
 		(line.get_child(0) as CanvasItem).modulate = MapView.owner_color(army.owner)
 		column.add_child(line)

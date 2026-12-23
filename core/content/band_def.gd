@@ -1,0 +1,129 @@
+class_name BandDef
+extends RefCounted
+## One kind of independents that move over the map, from data/bands.json: what they look for, what they take, when a
+## camp sends some out, and for wild animals where they live. The rules are in [Bands].
+
+## What a camp of this kind sends out.
+class Sends:
+	## The camp needs this many at home; [member percent] of them leave, with [member chance] percent a month.
+	var from: int = 8
+	var percent: int = 60
+	var chance: int = 25
+
+## The small groups walking between the camps of one kind.
+class Patrols:
+	var size: int = 2
+	## The camp needs this many at home to spare them.
+	var from: int = 6
+	var chance: int = 25
+	## How far apart the camps may be, in tiles.
+	var reach: int = 10
+
+## The queen who leaves with a large guard to make a new camp of the same kind.
+class Queen:
+	var unit: String = ""
+	var from: int = 10
+	var percent: int = 70
+	var chance: int = 5
+	## How far away the new camp may be, and on what land.
+	var near: int = 3
+	var far: int = 5
+	var terrain: PackedStringArray = PackedStringArray()
+	## Camps of the kind a world can have before no more queens leave, on a map of the world's base size (more on
+	## bigger ones, with the map's side).
+	var most: int = 5
+
+## Wild animals: a group of one kind may appear on this land.
+class Animals:
+	var unit: String = ""
+	var count: Vector2i = Vector2i.ONE
+	var weight: int = 1
+	var terrain: PackedStringArray = PackedStringArray()
+
+## In [member seeks]: any place people live, and the large ones ([constant LARGE_HOUSING] places or more).
+const SETTLEMENT: String = "settlement"
+const LARGE: String = "large"
+const LARGE_HOUSING: int = 300
+
+var id: String = ""
+var name: String = ""
+## How much it wants a site: by resource, for each one the site makes a month; [constant SETTLEMENT] and
+## [constant LARGE] on top. Empty: it does not go looking for sites.
+var seeks: Dictionary[String, int] = {}
+## How far it looks, in tiles.
+var sight: int = 14
+## How often, in percent of the months, it strays instead of going straight to what it wants.
+var stray: int = 0
+## How much stronger than the defenders it must be to attack.
+var odds: float = 1.3
+## What each of them carries off from a raided site's holder, and how many people each kills.
+var takes: Dictionary[String, int] = {}
+var kills: int = 0
+## It attacks whoever comes this near to one of its camps, armies too (0: nobody).
+var ground: int = 0
+## A raided site that is no fortress is lost to its holder.
+var drives_out: bool = false
+var sends: Sends = null
+var patrols: Patrols = null
+var queen: Queen = null
+var animals: Animals = null
+
+
+static func from_dict(data: Dictionary, errors: PackedStringArray) -> BandDef:
+	var def: BandDef = BandDef.new()
+	def.id = DictRead.get_string(data, "id")
+	def.name = DictRead.get_string(data, "name", def.id)
+	if def.id.is_empty():
+		errors.append("band entry without an id")
+	def.seeks = _numbers(DictRead.get_dict(data, "seeks"))
+	def.sight = clampi(DictRead.get_int(data, "sight", 14), 1, 40)
+	def.stray = clampi(DictRead.get_int(data, "stray"), 0, 90)
+	def.odds = maxf(DictRead.get_float(data, "odds", 1.3), 0.1)
+	def.takes = _numbers(DictRead.get_dict(data, "takes"))
+	def.kills = maxi(DictRead.get_int(data, "kills"), 0)
+	def.ground = clampi(DictRead.get_int(data, "ground"), 0, 12)
+	def.drives_out = DictRead.get_bool(data, "drives_out", false)
+	if data.has("sends"):
+		var given: Dictionary = DictRead.get_dict(data, "sends")
+		def.sends = Sends.new()
+		def.sends.from = maxi(DictRead.get_int(given, "from", 8), 2)
+		def.sends.percent = clampi(DictRead.get_int(given, "percent", 60), 1, 90)
+		def.sends.chance = clampi(DictRead.get_int(given, "chance", 25), 0, 100)
+	if data.has("patrols"):
+		var given: Dictionary = DictRead.get_dict(data, "patrols")
+		def.patrols = Patrols.new()
+		def.patrols.size = maxi(DictRead.get_int(given, "size", 2), 1)
+		def.patrols.from = maxi(DictRead.get_int(given, "from", 6), def.patrols.size + 1)
+		def.patrols.reach = clampi(DictRead.get_int(given, "reach", 10), 1, 30)
+		def.patrols.chance = clampi(DictRead.get_int(given, "chance", 25), 0, 100)
+	if data.has("queen"):
+		var given: Dictionary = DictRead.get_dict(data, "queen")
+		def.queen = Queen.new()
+		def.queen.unit = DictRead.get_string(given, "unit")
+		def.queen.from = maxi(DictRead.get_int(given, "from", 10), 2)
+		def.queen.percent = clampi(DictRead.get_int(given, "percent", 70), 1, 90)
+		def.queen.chance = clampi(DictRead.get_int(given, "chance", 5), 0, 100)
+		def.queen.near = maxi(DictRead.get_int(given, "near", 3), 1)
+		def.queen.far = clampi(DictRead.get_int(given, "far", 5), def.queen.near, 20)
+		def.queen.terrain = DictRead.get_string_array(given, "terrain")
+		def.queen.most = maxi(DictRead.get_int(given, "most", 5), 1)
+	if data.has("animals"):
+		var given: Dictionary = DictRead.get_dict(data, "animals")
+		def.animals = Animals.new()
+		def.animals.unit = DictRead.get_string(given, "unit")
+		var count: Array = DictRead.get_array(given, "count")
+		if count.size() == 2:
+			var least: int = maxi(roundi(DictRead.to_float(count[0])), 1)
+			def.animals.count = Vector2i(least, maxi(roundi(DictRead.to_float(count[1])), least))
+		def.animals.weight = maxi(DictRead.get_int(given, "weight", 1), 0)
+		def.animals.terrain = DictRead.get_string_array(given, "terrain")
+		if def.animals.terrain.is_empty():
+			errors.append("band '%s': animals need terrain to live on" % def.id)
+	return def
+
+
+static func _numbers(source: Dictionary) -> Dictionary[String, int]:
+	var found: Dictionary[String, int] = {}
+	for key: Variant in source:
+		found[str(key)] = DictRead.get_int(source, str(key))
+	return found

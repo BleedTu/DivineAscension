@@ -4,7 +4,8 @@ extends RefCounted
 ## last one, the month is resolved for every world.
 ##
 ## Responsible for: passing the turn on and running the end-of-month steps in a fixed order: the battles
-## ordered this month ([method ConquestRules.resolve_attacks]), income, healing, the land's dangers ([Perils]),
+## ordered this month ([method ConquestRules.resolve_attacks]), income, healing, the NPC factions' and the independents'
+## moves ([NpcFactions], [Bands]), the land's dangers ([Perils]),
 ## lair growth, Chaos and random events, control of regions ([RegionControl]), their people and what they build
 ## ([Population]), what they, the armies and the buildings take from the stores ([Provision]), how its classes feel ([Classes]), months counted toward the ways to
 ## win, then fresh action points and the new month's mercenary offers. Every step covers ALL worlds, including
@@ -48,6 +49,8 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	events.append_array(NpcSenators.month_passed(content, state))
 	events.append_array(NpcFactions.month_passed(content, state))
 	clock = _lap("NPC factions", clock)
+	events.append_array(Bands.month_passed(content, state))
+	clock = _lap("bands", clock)
 	events.append_array(Imperium.month_passed(content, state))
 	events.append_array(Decrees.month_passed(content, state))
 	events.append_array(Senate.month_passed(content, state))
@@ -71,6 +74,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	clock = _lap("regions", clock)
 	events.append_array(VictoryRules.advance_goals(content, state))
 	events.append_array(Traits.month_passed(content, state))
+	Traits.grant_at_sites(content, state)
 	events.append_array(Relations.month_passed(content, state))
 	clock = _lap("goals and traits", clock)
 	state.turn += 1

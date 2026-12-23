@@ -584,7 +584,7 @@ static func starve(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			if region.hungry <= rules.starve_months:
 				continue
 			var unfed: int = region.residents() + Population.workers_in(content, state, world, index) - region.start
-			var lost: int = _bury(content, state, Vector2i(world, index), ceili(maxi(unfed, 0) * rules.starve_die / 100.0))
+			var lost: int = bury(content, state, Vector2i(world, index), ceili(maxi(unfed, 0) * rules.starve_die / 100.0))
 			if region.obeys >= 0 and lost > 0:
 				dead[region.obeys] = (dead[region.obeys] if dead.has(region.obeys) else Vector2i.ZERO) + Vector2i(lost, 0)
 	for army_id: int in state.army_ids_sorted():
@@ -619,7 +619,7 @@ static func starve(content: ContentDB, state: GameState) -> Array[GameEvent]:
 
 
 ## Takes up to [param number] people from region [param place], the free ones first, then workers. How many it took.
-static func _bury(content: ContentDB, state: GameState, place: Vector2i, number: int) -> int:
+static func bury(content: ContentDB, state: GameState, place: Vector2i, number: int) -> int:
 	var region: RegionMap.Region = state.worlds[place.x].regions.list[place.y]
 	var left: int = number
 	var homes: Array[Dictionary] = [region.free]

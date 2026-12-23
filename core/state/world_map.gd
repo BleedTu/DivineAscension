@@ -18,6 +18,8 @@ var tiles: PackedByteArray = PackedByteArray()
 var drifts: Array[Drift] = []
 ## Its regions and who controls them ([RegionMap]); null for none.
 var regions: RegionMap = null
+## Nothing wild was left here once ([constant GameEvent.WORLD_TAMED]): said only the first time, for camps fill again.
+var tamed: bool = false
 
 
 ## A drifting cloud: the tiles it covers and where the wind takes it next month (one tile a month).
@@ -84,6 +86,8 @@ func to_dict() -> Dictionary:
 		data["drifts"] = drift_list
 	if regions != null:
 		data["regions"] = regions.to_dict()
+	if tamed:
+		data["tamed"] = true
 	return data
 
 
@@ -98,6 +102,7 @@ static func from_dict(data: Dictionary) -> WorldMap:
 		map.drifts.append(Drift.from_dict(entry))
 	if data.has("regions"):
 		map.regions = RegionMap.from_dict(DictRead.get_dict(data, "regions"), map.tiles.size())
+	map.tamed = data.has("tamed")
 	return map
 
 

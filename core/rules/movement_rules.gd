@@ -109,7 +109,7 @@ static func _armies_in(state: GameState, near: Array[Area]) -> Array[ArmyState]:
 ## Where [param army] can go this month, and what it can attack.
 static func reach_of(content: ContentDB, state: GameState, army: ArmyState) -> Pathfinder.Reach:
 	var graph: Pathfinder.Graph = graph_of(content, state)
-	graph.costs = Traits.move_costs(content, army)
+	graph.costs = Traits.walk_costs(content, army)
 	var start: Vector3i = Pathfinder.node(army.pos)
 	var near: Array[Area] = around(graph, start, army.ap)
 	graph.closed = closed_for(content, state, army, near)

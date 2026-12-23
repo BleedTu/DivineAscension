@@ -142,6 +142,7 @@ func _ready() -> void:
 		options["map-size"].to_int() if options.has("map-size") else -1)
 	setup.fog = not options.has("fog") or options["fog"] != "off"
 	setup.regions = not options.has("regions") or options["regions"] != "off"
+	setup.roaming = not options.has("roaming") or options["roaming"] != "off"
 	Game.start_new_game(setup)
 	if options.has("autoplay"):
 		autoplay(options["autoplay"].to_int())

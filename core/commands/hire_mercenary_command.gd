@@ -54,6 +54,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var site: SiteState = state.get_site(site_id)
 	Economy.pay(owner, offer.cost)
 	owner.offers.remove_at(owner.offers.find(offer_id))
+	Mercenaries.taken(content, state, player, offer_id)
 	var unit: UnitDef = content.get_unit(offer.unit)
 	var army: ArmyState = null
 	if not unit.commander:

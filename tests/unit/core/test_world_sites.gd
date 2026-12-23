@@ -23,11 +23,14 @@ func test_sites_follow_each_worlds_rules() -> void:
 			var world: WorldDef = core.content.get_world(map.def_id)
 			var counts: Dictionary[String, int] = {}
 			var cells: Array[Vector2i] = []
+			var gates: Dictionary[Vector2i, bool] = {}
 			var blocks: Array[Vector2i] = []
 			for site_id: int in core.state.site_ids_sorted():
 				var site: SiteState = core.state.sites[site_id]
 				if site.pos.world != world_index:
 					continue
+				if site.link != null:
+					gates[site.pos.cell] = true
 				cells.append(site.pos.cell)
 				for rule: WorldDef.SiteRule in world.site_rules:
 					if rule.site == site.def_id and not rule.ring.is_empty():
@@ -50,7 +53,9 @@ func test_sites_follow_each_worlds_rules() -> void:
 					var gap: Vector2i = (cells[i] - cells[j]).abs()
 					if _same_block(cells[i], cells[j], blocks):
 						continue
-					assert_gt(maxi(gap.x, gap.y), world.site_spacing, "seed %d %s: sites %s and %s too close" % [game_seed, world.id, cells[i], cells[j]])
+					# A gate may stand closer when a small map is crowded: better than none.
+					var room: int = 0 if gates.has(cells[i]) or gates.has(cells[j]) else world.site_spacing
+					assert_gt(maxi(gap.x, gap.y), room, "seed %d %s: sites %s and %s too close" % [game_seed, world.id, cells[i], cells[j]])
 
 
 ## Both tiles in one 3 x 3 block of a ring rule (the Capitolum), whose sites stand side by side.

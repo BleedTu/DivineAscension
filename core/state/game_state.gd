@@ -39,6 +39,10 @@ var random_events: bool = true
 var fog: bool = false
 ## Whether control of regions counts ([RegionControl], from [member GameSetup.regions]).
 var regions: bool = false
+## Whether independents move over the map and wild animals appear ([Bands], from [member GameSetup.roaming]), and for how
+## many months yet none appear on each world.
+var roaming: bool = false
+var wildlife_rest: Dictionary[int, int] = {}
 ## Unique items (data/items.json) already found this game; they never appear again.
 var uniques_found: PackedStringArray = PackedStringArray()
 ## Cheats used from the debug panel ([DebugCommand]); 0 in a fair game.
@@ -323,6 +327,9 @@ func to_dict() -> Dictionary:
 	}
 	if regions:
 		data["regions"] = true
+	if roaming:
+		data["roaming"] = true
+		data["wildlife_rest"] = wildlife_rest.duplicate()
 	return data
 
 
@@ -340,6 +347,10 @@ static func from_dict(data: Dictionary) -> GameState:
 	state.random_events = DictRead.get_bool(data, "random_events", true)
 	state.fog = DictRead.get_bool(data, "fog", false)
 	state.regions = DictRead.get_bool(data, "regions", false)
+	state.roaming = DictRead.get_bool(data, "roaming", false)
+	var resting: Dictionary = DictRead.get_dict(data, "wildlife_rest")
+	for world: Variant in resting:
+		state.wildlife_rest[str(world).to_int()] = DictRead.get_int(resting, str(world))
 	state.uniques_found = DictRead.get_string_array(data, "uniques_found")
 	state.cheats = DictRead.get_int(data, "cheats")
 	var standings: Dictionary = DictRead.get_dict(data, "relations")

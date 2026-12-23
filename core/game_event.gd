@@ -19,6 +19,13 @@ const ATTACK_ORDERED: String = "attack_ordered"
 const SITE_CAPTURED: String = "site_captured"
 const LAIR_CLEARED: String = "lair_cleared"
 const LAIR_GREW: String = "lair_grew"
+## Independents ([Bands]) plundered a site: site, owner, band (data/bands.json id), taken (resource -> amount), died
+## (people), lost (whether its holder lost it), pos.
+const SITE_RAIDED: String = "site_raided"
+## A camp left without troops belongs to its independents again: site, from (who held it), band, pos.
+const CAMP_RETURNED: String = "camp_returned"
+## Independents founded a new camp: site, band, pos.
+const CAMP_FOUNDED: String = "camp_founded"
 const ARMY_DESTROYED: String = "army_destroyed"
 ## An army's commander fell in battle and its survivors stay on the tile, leaderless: army, owner, pos, count.
 const ARMY_LEADERLESS: String = "army_leaderless"

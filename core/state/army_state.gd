@@ -1,7 +1,7 @@
 class_name ArmyState
 extends RefCounted
 ## A commander and the troops travelling with it. Armies are the only things that move on the map.
-## Neutral armies (owner [constant GameState.NEUTRAL]) have no commander and stay where they are. A player's
+## Neutral armies (owner [constant GameState.NEUTRAL]) have no commander and stay where they are, unless they have a [member band]. A player's
 ## army whose commander fell in battle stays on its tile as leaderless troops ([method leaderless]): they cannot
 ## move, but defend themselves, and another commander on the tile can take them in.
 
@@ -57,6 +57,8 @@ var battle_order: String = ORDER_AUTO
 var battle_focus: String = ""
 ## Traits every unit of the army has while in it (data/traits.json id -> months left, 0: for good; [Traits]).
 var traits: Dictionary[String, int] = {}
+## For independents that move over the map: what they are up to ([Bands]). Null for everyone else.
+var band: BandState = null
 
 const ORDER_AUTO: String = "auto"
 const ORDER_ADVANCE: String = "advance"
@@ -88,7 +90,14 @@ func leaderless() -> bool:
 ## (Leaderless troops keep theirs too, though they cannot move: a commander who takes them in is held to it.)
 func max_ap(content: ContentDB) -> int:
 	var slowest: int = 0
+	# Ordinary units of the kind just looked at are as fast as it.
+	var plain: bool = items.is_empty() and traits.is_empty()
+	var seen: String = ""
 	for unit: UnitState in units:
+		if plain and unit.xp <= 0 and unit.traits.is_empty():
+			if unit.def_id == seen:
+				continue
+			seen = unit.def_id
 		var def: UnitDef = Traits.fighting_def(content, self, unit)
 		var move: int = def.move if def != null else 1
 		slowest = move if slowest == 0 else mini(slowest, move)
@@ -103,7 +112,10 @@ func max_ap(content: ContentDB) -> int:
 ## speeds it up), and items that add to the army's. More than [method max_ap] when slower units, wounds or traits hold it
 ## back.
 func own_ap(content: ContentDB) -> int:
-	var pace: int = max_ap(content)
+	return _own_ap(content, max_ap(content))
+
+
+func _own_ap(content: ContentDB, pace: int) -> int:
 	if owner < 0 or leaderless():
 		return pace
 	var leader: UnitState = commander()
@@ -130,7 +142,7 @@ func restricted() -> int:
 ## A new month (or a new army): all its points are there.
 func rest(content: ContentDB) -> void:
 	ap = max_ap(content)
-	acts = own_ap(content)
+	acts = _own_ap(content, ap)
 
 
 ## Spends [param cost] points walking.
@@ -189,6 +201,8 @@ func to_dict() -> Dictionary:
 		data["battle_focus"] = battle_focus
 	if not traits.is_empty():
 		data["traits"] = traits.duplicate()
+	if band != null:
+		data["band"] = band.to_dict()
 	return data
 
 
@@ -215,4 +229,6 @@ static func from_dict(data: Dictionary) -> ArmyState:
 	var focus: String = DictRead.get_string(data, "battle_focus")
 	army.battle_focus = focus if FOCUSES.has(focus) else ""
 	army.traits = UnitState.traits_from(DictRead.get_dict(data, "traits"))
+	if data.has("band"):
+		army.band = BandState.from_dict(DictRead.get_dict(data, "band"))
 	return army

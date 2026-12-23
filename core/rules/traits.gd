@@ -55,6 +55,20 @@ static func grant_army(content: ContentDB, army: ArmyState, trait_id: String, mo
 	fit_hp(content, army, before)
 
 
+## Armies that end the month at a site of theirs whose trait gives one to them ([member SiteTraitDef.grants]) get it.
+static func grant_at_sites(content: ContentDB, state: GameState) -> void:
+	for site_id: int in state.site_ids_sorted():
+		var site: SiteState = state.sites[site_id]
+		if site.owner < 0:
+			continue
+		for site_trait: SiteTraitDef in content.traits_of_site(site.def_id):
+			if site_trait.grants.is_empty():
+				continue
+			for army: ArmyState in state.armies_at(site.pos):
+				if army.owner == site.owner:
+					grant_army(content, army, site_trait.grants, site_trait.grant_months)
+
+
 ## Gives [param trait_id] to [param unit] of [param army], as [method grant_army] does for a whole army.
 static func grant_unit(content: ContentDB, army: ArmyState, unit: UnitState, trait_id: String, months: int) -> void:
 	var before: Dictionary[int, int] = max_hp_of(content, army)
@@ -102,6 +116,8 @@ static func _timed(army: ArmyState) -> bool:
 		if months != FOREVER:
 			return true
 	for unit: UnitState in army.units:
+		if unit.traits.is_empty():
+			continue
 		for months: int in unit.traits.values():
 			if months != FOREVER:
 				return true
@@ -148,6 +164,18 @@ static func move_costs(content: ContentDB, army: ArmyState) -> Dictionary[String
 				break
 			worst = maxi(worst, step)
 		costs[terrain_id] = worst
+	return costs
+
+
+## [method move_costs] for finding a way: ground that costs more than all the points [param army] has in a month counts
+## as closed too (-1), for it could never take that step. Terrain that is not listed costs what it says.
+static func walk_costs(content: ContentDB, army: ArmyState) -> Dictionary[String, int]:
+	var costs: Dictionary[String, int] = move_costs(content, army)
+	var most: int = army.max_ap(content)
+	for terrain_id: String in content.terrain_order:
+		var terrain: TerrainDef = content.terrain[terrain_id]
+		if (costs[terrain_id] if costs.has(terrain_id) else terrain.move_cost) > most:
+			costs[terrain_id] = -1
 	return costs
 
 
