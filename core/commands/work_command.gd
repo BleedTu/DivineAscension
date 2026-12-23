@@ -43,6 +43,7 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 
 func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var site: SiteState = state.get_site(site_id)
+	site.shut = not open
 	if open:
 		Population.hire(content, state, site)
 	else:

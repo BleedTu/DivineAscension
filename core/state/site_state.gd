@@ -43,6 +43,8 @@ var building: int = 0
 var growing: int = 0
 ## The people working there, by race ([Population]).
 var workers: Dictionary[String, int] = {}
+## Its holder closed it: it takes no workers by itself ([Migration]).
+var shut: bool = false
 ## How many percent of its last upkeep was paid ([Provision]).
 var kept: int = 100
 ## For a gate: the tile at its other end, on another world. Null for every other site.
@@ -87,6 +89,8 @@ func to_dict() -> Dictionary:
 		data["growing"] = growing
 	if not workers.is_empty():
 		data["workers"] = workers.duplicate()
+	if shut:
+		data["shut"] = true
 	if kept != 100:
 		data["kept"] = kept
 	if link != null:
@@ -111,6 +115,7 @@ static func from_dict(data: Dictionary) -> SiteState:
 	site.building = maxi(DictRead.get_int(data, "building"), 0)
 	site.growing = maxi(DictRead.get_int(data, "growing"), 0)
 	site.workers = RegionMap.people_from(DictRead.get_dict(data, "workers"))
+	site.shut = DictRead.get_bool(data, "shut", false)
 	site.kept = clampi(DictRead.get_int(data, "kept", 100), 0, 100)
 	if data.has("link"):
 		site.link = WorldPos.from_dict(DictRead.get_dict(data, "link"))

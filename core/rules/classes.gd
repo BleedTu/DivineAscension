@@ -14,7 +14,9 @@ extends RefCounted
 ##   multiply less, and their rebellion percent rises. Nobody rebels yet;
 ## - slaves have no happiness: rebellion grows among them by itself, faster the more they are and the fewer have
 ##   a place to live ([Housing]);
-## - each leader has a loyalty ([method loyalty_of]), which makes them more or less likely to rebel than the others.
+## - each leader has a loyalty ([method loyalty_of]), which makes them more or less likely to rebel than the others;
+## - commoners and elites of each region have one too ([method loyalty_reasons]): it moves slowly, slows down their
+##   rebellion or speeds it up, and decides who flees when the region gets a new master ([Migration]).
 
 # Why a class is as happy as it is ([Reason]); those from CONQUERED on are blows that fade.
 const START: String = "start"
@@ -31,6 +33,12 @@ const RULER_DEAD: String = "ruler_dead"
 ## Units and people with this tag, or of this race, are slaves.
 const SLAVE: String = "slave"
 const GOLD: String = "gold"
+# Why the loyalty of commoners and elites moves ([method loyalty_reasons]).
+const HAPPY: String = "happy"
+const RICH: String = "rich"
+const UNHAPPY: String = "unhappy"
+const STARVING: String = "starving"
+const HOMELESS: String = "homeless"
 ## In place of a region: all of a player's.
 const ALL: Vector2i = Vector2i(-1, -1)
 ## Ten thousandths: everything.
@@ -238,6 +246,7 @@ static func mood_of(content: ContentDB, state: GameState, player: PlayerState, c
 static func fresh(content: ContentDB, faction_id: String, class_id: String) -> ClassMood:
 	var mood: ClassMood = ClassMood.new()
 	mood.happiness = content.classes.start
+	mood.loyalty = content.classes.loyalty_people
 	mood.wealth = floori(content.classes.of(faction_id, class_id).ample * FINE / 2.0)
 	return mood
 
@@ -275,6 +284,26 @@ static func reasons(content: ContentDB, state: GameState, player: PlayerState, c
 	var mood: ClassMood = mood_of(content, state, player, class_id, place)
 	for cause: String in mood.blows:
 		_add(found, cause, -mood.blows[cause])
+	return found
+
+
+## What moves the loyalty of the commoners or elites of region [param place], in points a month: being happy, with enough
+## to eat and a place to live, and being rich or growing richer; against it unhappiness, starving and crowding.
+static func loyalty_reasons(content: ContentDB, state: GameState, kind: ClassesDef.Kind, mood: ClassMood, place: Vector2i) -> Array[Reason]:
+	var rules: ClassesDef = content.classes
+	var found: Array[Reason] = []
+	var fed: int = state.worlds[place.x].regions.list[place.y].fed
+	var full: int = Housing.of(content, state, place).percent_for(kind.id)
+	if mood.happiness < rules.calm:
+		_add(found, UNHAPPY, -rules.loyalty_unhappy)
+	elif mood.happiness >= rules.start and fed >= 100 and full <= 100:
+		_add(found, HAPPY, rules.loyalty_happy)
+	if (mood.richer or prosperity(kind, mood) >= rules.elite_from) and mood.happiness >= rules.calm:
+		_add(found, RICH, rules.loyalty_rich)
+	if fed < rules.starve_below:
+		_add(found, STARVING, -rules.loyalty_starving)
+	if full >= rules.loyalty_crowded_from:
+		_add(found, HOMELESS, -rules.loyalty_crowded)
 	return found
 
 
@@ -413,6 +442,11 @@ static func month_passed(content: ContentDB, state: GameState, fought: Array[Gam
 			var place: Vector2i = Vector2i(world, index)
 			var master: int = Population.commander_of(content, state, world, index)
 			var conquered: bool = master >= 0 and region.obeys != master and region.obeys != RegionMap.UNKNOWN_MASTER
+			var again: bool = region.ruled.has(master)
+			if conquered:
+				events.append_array(Migration.flee(content, state, place, region.obeys, master))
+				if region.obeys >= 0 and not region.ruled.has(region.obeys):
+					region.ruled.append(region.obeys)
 			if master >= 0:
 				region.obeys = master
 				var enslaved: int = slaves_in(content, state, place)
@@ -430,12 +464,16 @@ static func month_passed(content: ContentDB, state: GameState, fought: Array[Gam
 				region.moods[class_id] = mood
 				if conquered:
 					_strike(mood, CONQUERED, content.classes.conquered)
+					mood.loyalty = content.classes.loyalty_back if again else content.classes.loyalty_conquered
 				if bereft.has(master):
 					_strike(mood, RULER_DEAD, content.classes.ruler_dead)
 				if master >= 0 or earned != Vector2i.ZERO:
 					_earn(content, mood, earned.x if class_id == ClassesDef.COMMONERS else earned.y, heads)
-				_feel(content, content.classes.of(ruler.faction_id if ruler != null else "", class_id), mood,
-					sum(reasons(content, state, ruler, class_id, place, threats_now)))
+				var kind: ClassesDef.Kind = content.classes.of(ruler.faction_id if ruler != null else "", class_id)
+				_feel(content, kind, mood, sum(reasons(content, state, ruler, class_id, place, threats_now)), mood.loyalty)
+				if master >= 0 and not conquered:
+					for reason: Reason in loyalty_reasons(content, state, kind, mood, place):
+						mood.loyalty = clampi(mood.loyalty + reason.points, 0, 100)
 			_rise(content, state, place, ruler)
 	for player: PlayerState in state.players:
 		if Provision.active(state, player):
@@ -467,14 +505,18 @@ static func _strike(mood: ClassMood, cause: String, points: int) -> void:
 ## [param kept] is shared by [param heads] of them, who use up part of what they own.
 static func _earn(content: ContentDB, mood: ClassMood, kept: int, heads: int) -> void:
 	mood.kept = kept
+	var had: int = mood.wealth
 	mood.wealth += floori(kept / float(maxi(heads, 1))) - ceili(mood.wealth * content.classes.spend / 100.0)
+	mood.richer = mood.wealth > had
 
 
 ## Moves happiness toward [param goal] and rebellion toward what that happiness makes of it; the blows fade.
-static func _feel(content: ContentDB, kind: ClassesDef.Kind, mood: ClassMood, goal: int) -> void:
+## With [param loyalty] (percent; 50: as usual) rebellion grows twice as fast without any, and not at all with all of it.
+static func _feel(content: ContentDB, kind: ClassesDef.Kind, mood: ClassMood, goal: int, loyalty: int = 50) -> void:
 	var rules: ClassesDef = content.classes
 	mood.happiness = Provision.toward(mood.happiness, goal, kind.change)
-	mood.rebellion = Provision.toward(mood.rebellion, mini(maxi(rules.calm - mood.happiness, 0) * 200, 10000), rules.rise * 100)
+	var likely: int = mini(maxi(rules.calm - mood.happiness, 0) * 200, 10000)
+	mood.rebellion = Provision.toward(mood.rebellion, likely, rules.rise * (100 - loyalty) * 2 if likely > mood.rebellion else rules.rise * 100)
 	for cause: String in mood.blows.keys():
 		mood.blows[cause] -= rules.fade
 		if mood.blows[cause] <= 0:

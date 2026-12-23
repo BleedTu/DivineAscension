@@ -159,6 +159,9 @@ const RULER_DIED: String = "ruler_died"
 const RULER_CHOSEN: String = "ruler_chosen"
 ## Hunger killed so many "people" of the regions that obey "player" and so many of their "soldiers" ([method Classes.starve]).
 const STARVED: String = "starved"
+## A "region" of "world" obeys "to" instead of "player" now, and so many "people" (commoners) and "elites" loyal to
+## "player" fled to their other regions ([method Migration.flee]).
+const PEOPLE_FLED: String = "people_fled"
 ## The soldiers of "player" got only "percent" of their wages ([Provision]).
 const WAGES_SHORT: String = "wages_short"
 

@@ -31,6 +31,9 @@ class Region:
 	var moods: Dictionary[String, ClassMood] = {}
 	## The last player the people obeyed (or nobody), [constant UNKNOWN_MASTER] when never looked at.
 	var obeys: int = UNKNOWN_MASTER
+	## Who else they obeyed before; and how many more people came than left last month ([Migration]).
+	var ruled: PackedInt32Array = PackedInt32Array()
+	var moved: int = 0
 	## How many people lived there at the start of each of the last months ([constant HISTORY]), this month's last.
 	var history: PackedInt32Array = PackedInt32Array()
 
@@ -73,6 +76,8 @@ var strength: Array[PackedByteArray] = []
 var cells: Array[PackedInt32Array] = []
 ## In which regions each player has any strength, by player id, then region (0 or 1).
 var present: Array[PackedByteArray] = []
+## The land regions beside each region.
+var beside: Array[PackedInt32Array] = []
 ## Which tiles are part of an ocean region (1).
 var open_sea: PackedByteArray = PackedByteArray()
 ## Counts the changes of [member strength].
@@ -150,6 +155,23 @@ func tiles_of(region: int) -> PackedInt32Array:
 	return cells[region]
 
 
+## The land regions that share a border with [param region].
+func neighbours_of(region: int) -> PackedInt32Array:
+	if beside.is_empty():
+		for _region: int in list.size():
+			beside.append(PackedInt32Array())
+		for tile: int in tiles.size():
+			for other: int in [tile + 1 if (tile + 1) % width != 0 else tile, tile + width if tile + width < tiles.size() else tile]:
+				var a: int = tiles[tile]
+				var b: int = tiles[other]
+				if a != b and not list[a].ocean and not list[b].ocean and not beside[a].has(b):
+					beside[a].append(b)
+					beside[b].append(a)
+		for near: PackedInt32Array in beside:
+			near.sort()
+	return beside[region]
+
+
 ## Which tiles nobody can have strength on.
 func ocean_tiles() -> PackedByteArray:
 	if open_sea.is_empty():
@@ -197,7 +219,7 @@ func to_dict() -> Dictionary:
 		var people: Array[Array] = []
 		for region: Region in list:
 			people.append([region.free.duplicate(), region.grown.duplicate(), 0, Array(region.history), region.start, region.fed,
-				region.hungry, region.elites.duplicate(), ClassMood.told(region.moods), region.obeys])
+				region.hungry, region.elites.duplicate(), ClassMood.told(region.moods), region.obeys, Array(region.ruled), region.moved])
 		data["people"] = people
 	return data
 
@@ -278,6 +300,10 @@ static func from_dict(data: Dictionary, tile_count: int) -> RegionMap:
 				made.list[index].elites = people_from(elites)
 				made.list[index].moods = ClassMood.read(moods)
 				made.list[index].obeys = roundi(DictRead.to_float(told[9]))
+			if told.size() > 11 and told[10] is Array:
+				var rulers: Array = told[10]
+				made.list[index].ruled = _numbers(rulers)
+				made.list[index].moved = roundi(DictRead.to_float(told[11]))
 			# Saves from before the numbers were remembered have none.
 			if told.size() > 3 and told[3] is Array:
 				var before: Array = told[3]

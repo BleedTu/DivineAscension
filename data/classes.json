@@ -20,8 +20,15 @@
 		"calm": 50, "rise": 4, "work_least": 50
 	},
 	"loyalty": {
-		"_comment": "Of each leader, out of 100: where it starts (hired: those with the tag mercenary). It moves a point a month toward the happiness of the leaders. A leader's rebellion percent is that of the class, twice as high at loyalty 0 and none at 100.",
-		"start": 60, "hired": 40
+		"_comment": "Of each leader, out of 100: where it starts (hired: those with the tag mercenary). It moves a point a month toward the happiness of the leaders. A leader's rebellion percent is that of the class, twice as high at loyalty 0 and none at 100. The commoners and elites of every region have a loyalty too: people = where it starts, conquered = to a new master, back = to one they obeyed before. Points a month: happy = happy (happiness at its start or more), fed and housed; rich = prosperity high (rise_from of wealth) or growing; against it unhappy (below calm), starving, and crowded when the region is fuller than crowded_from percent for them. Their rebellion grows twice as fast at 0 and not at all at 100. When their region gets a new master, those more loyal than flee_from flee to their old one: flee_least percent of them just above it, flee_most at 100.",
+		"start": 60, "hired": 40,
+		"people": 50, "conquered": 20, "back": 40,
+		"happy": 1, "rich": 1, "unhappy": 1, "starving": 2, "crowded": 1, "crowded_from": 120,
+		"flee_from": 60, "flee_least": 25, "flee_most": 75
+	},
+	"migration": {
+		"_comment": "People who move by themselves between the regions of the player they obey (core/rules/migration.gd). share = percent of a region's free commoners who leave each month (at least one) for the neighbouring region where life is better by at least better points: up to 30 for places to live, 10 for food, 20 for happiness, 20 for jobs nobody is there for, against it as much for too few places, hunger, unhappiness and enemies. keep = so many free people always stay, and as many as the region's own buildings wait for.",
+		"share": 2, "better": 20, "keep": 20
 	},
 	"wages": {
 		"_comment": "Hundredths of a gold piece a month: soldier for each of the troops, mercenary for those with that tag. Units with a tag of none want no wages and are no soldiers of the class.",

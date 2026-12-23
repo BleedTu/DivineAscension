@@ -52,6 +52,26 @@ var work_least: int = 50
 # "loyalty"
 var loyalty_start: int = 60
 var loyalty_hired: int = 40
+## Percent of loyalty of commoners and elites ([method Classes.loyalty_reasons]): at first, to a new master, and to one
+## they obeyed before; the points it moves a month for each reason.
+var loyalty_people: int = 50
+var loyalty_conquered: int = 20
+var loyalty_back: int = 40
+var loyalty_happy: int = 1
+var loyalty_rich: int = 1
+var loyalty_unhappy: int = 1
+var loyalty_starving: int = 2
+var loyalty_crowded: int = 1
+## How full the land must be, in percent, before they mind.
+var loyalty_crowded_from: int = 120
+## Who is more loyal than this flees when their region gets a new master: least percent of them just above it, most at 100.
+var flee_from: int = 60
+var flee_least: int = 25
+var flee_most: int = 75
+# "migration"
+var move_share: int = 2
+var move_better: int = 20
+var move_keep: int = 20
 # "wages"
 var wage_soldier: int = 10
 var wage_mercenary: int = 20
@@ -132,6 +152,22 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> ClassesDef
 	var loyalty: Dictionary = DictRead.get_dict(data, "loyalty")
 	def.loyalty_start = _percent(loyalty, "start", def.loyalty_start)
 	def.loyalty_hired = _percent(loyalty, "hired", def.loyalty_hired)
+	def.loyalty_people = _percent(loyalty, "people", def.loyalty_people)
+	def.loyalty_conquered = _percent(loyalty, "conquered", def.loyalty_conquered)
+	def.loyalty_back = _percent(loyalty, "back", def.loyalty_back)
+	def.loyalty_happy = _percent(loyalty, "happy", def.loyalty_happy)
+	def.loyalty_rich = _percent(loyalty, "rich", def.loyalty_rich)
+	def.loyalty_unhappy = _percent(loyalty, "unhappy", def.loyalty_unhappy)
+	def.loyalty_starving = _percent(loyalty, "starving", def.loyalty_starving)
+	def.loyalty_crowded = _percent(loyalty, "crowded", def.loyalty_crowded)
+	def.loyalty_crowded_from = maxi(DictRead.get_int(loyalty, "crowded_from", def.loyalty_crowded_from), 100)
+	def.flee_from = _percent(loyalty, "flee_from", def.flee_from)
+	def.flee_least = _percent(loyalty, "flee_least", def.flee_least)
+	def.flee_most = maxi(_percent(loyalty, "flee_most", def.flee_most), def.flee_least)
+	var moving: Dictionary = DictRead.get_dict(data, "migration")
+	def.move_share = _percent(moving, "share", def.move_share)
+	def.move_better = maxi(DictRead.get_int(moving, "better", def.move_better), 1)
+	def.move_keep = maxi(DictRead.get_int(moving, "keep", def.move_keep), 0)
 	var wages: Dictionary = DictRead.get_dict(data, "wages")
 	def.wage_soldier = maxi(DictRead.get_int(wages, "soldier", def.wage_soldier), 0)
 	def.wage_mercenary = maxi(DictRead.get_int(wages, "mercenary", def.wage_mercenary), 0)
