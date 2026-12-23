@@ -33,6 +33,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 	initial.random_events = game_setup.random_events
 	initial.fog = game_setup.fog
 	initial.regions = game_setup.regions
+	initial.roaming = game_setup.roaming
 	var world_ids: PackedStringArray = game_content.worlds_linked_from(game_setup.world_id)
 	var results: Array[WorldGenerator.Result] = []
 	for world_index: int in world_ids.size():

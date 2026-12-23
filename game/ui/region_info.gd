@@ -196,6 +196,9 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 			found.append(Note.make("upkeep", unpaid_text(site)))
 		if site.link != null:
 			found.append(Note.make("portal", Lang.t("Leads to %s (%d, %d)") % [MapView.world_name(site.link.world), site.link.cell.x, site.link.cell.y]))
+		for trait_id: String in def.traits:
+			var site_trait: SiteTraitDef = Game.content.site_traits[trait_id]
+			found.append(Note.make(site_trait.icon, "%s: %s" % [site_trait.name, site_trait.description]))
 		if def.holy:
 			found.append(Note.make("holy", Lang.t("Holy")))
 		if site.rumbling:

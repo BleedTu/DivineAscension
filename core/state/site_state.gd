@@ -29,6 +29,8 @@ var recruited_count: int = 0
 var lair_age: int = 0
 ## Its loot (data/sites.json "loot") has been rolled; it is only rolled once.
 var looted: bool = false
+## A camp that has been cleared once: its bounty is paid only the first time ([ConquestRules]).
+var cleared: bool = false
 ## Months it has been held, for sites that run dry ([member SiteDef.dry_every]).
 var worked: int = 0
 ## It rumbles: it erupts when this month ends ([Perils]).
@@ -69,6 +71,8 @@ func to_dict() -> Dictionary:
 	var data: Dictionary = {"id": id, "def": def_id, "pos": pos.to_dict(), "owner": owner, "recruited": recruited_turn, "recruited_count": recruited_count, "lair_age": lair_age}
 	if looted:
 		data["looted"] = true
+	if cleared:
+		data["cleared"] = true
 	if worked > 0:
 		data["worked"] = worked
 	if rumbling:
@@ -96,6 +100,7 @@ static func from_dict(data: Dictionary) -> SiteState:
 	site.recruited_count = DictRead.get_int(data, "recruited_count")
 	site.lair_age = DictRead.get_int(data, "lair_age")
 	site.looted = DictRead.get_bool(data, "looted", false)
+	site.cleared = DictRead.get_bool(data, "cleared", false)
 	site.worked = maxi(DictRead.get_int(data, "worked"), 0)
 	site.rumbling = DictRead.get_bool(data, "rumbling", false)
 	site.building = maxi(DictRead.get_int(data, "building"), 0)

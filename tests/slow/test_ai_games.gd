@@ -15,16 +15,17 @@ const TAME_MONTHS: int = 400
 
 ## Dawn against Dusk (the Senator has its own game below: in a three-way game its AI can take far longer than
 ## [constant MATCH_MONTHS] to finish the last rival off).
-func _ai_game(game_seed: int, factions: PackedStringArray = ["dawn_covenant", "dusk_conclave"]) -> GameCore:
+func _ai_game(game_seed: int, factions: PackedStringArray = ["dawn_covenant", "dusk_conclave"], roaming: bool = false) -> GameCore:
 	var db: ContentDB = TestFixtures.content()
 	var setup: GameSetup = GameSetup.create(game_seed, db.world_order[0])
+	setup.roaming = roaming
 	for faction_id: String in factions:
 		setup.add_seat(faction_id, faction_id, true)
 	return GameCore.new_game(db, setup)
 
 
 func test_an_ai_senator_trains_its_slaves_and_its_game_replays_exactly() -> void:
-	var core: GameCore = _ai_game(6, ["senator", "dusk_conclave"])
+	var core: GameCore = _ai_game(6, ["senator", "dusk_conclave"], true)
 	var trained: int = 0
 	while core.state.turn < 60 and not core.state.is_over():
 		for event: GameEvent in ConquestBot.run_ai_turns(core):
@@ -33,7 +34,7 @@ func test_an_ai_senator_trains_its_slaves_and_its_game_replays_exactly() -> void
 	assert_gt(trained, 0, "slaves were trained")
 	var replayed: GameCore = GameCore.replay(core.content, core.setup, core.command_log)
 	assert_not_null(replayed)
-	assert_eq(replayed.state.checksum(), core.state.checksum(), "the game replays exactly, patrols and all")
+	assert_eq(replayed.state.checksum(), core.state.checksum(), "the game replays exactly, patrols, raiders and all")
 
 
 func test_ai_games_are_played_to_a_victory() -> void:

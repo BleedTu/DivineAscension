@@ -70,6 +70,8 @@
 					{"site": "imperial_castle", "count": 2, "scale": "side", "terrain": ["plains", "hills"]},
 					{"site": "imperial_camp", "count": 3, "scale": "side", "terrain": ["plains", "forest", "hills", "desert"]},
 					{"site": "hamlet", "count": 2, "regions_percent": 25, "terrain": ["plains", "forest", "hills", "desert", "weald_clearing", "tundra"]},
+					{"site": "bandit_camp", "count": 1, "terrain": ["plains", "forest", "hills", "desert", "weald_clearing", "snow_pine"]},
+					{"site": "ant_nest", "count": 1, "terrain": ["desert", "badlands", "plains"]},
 					{"site": "lair", "count": 3, "terrain": ["forest", "swamp", "hills", "stone", "mountains", "desert", "weald", "snow_pine", "badlands"]},
 					{"site": "shrine", "count": 3, "terrain": ["plains", "hills", "forest", "desert", "weald_clearing", "tundra", "ash_flat"]}
 				]

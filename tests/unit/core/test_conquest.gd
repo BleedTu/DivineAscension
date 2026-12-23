@@ -115,7 +115,8 @@ func test_clearing_a_lair_pays_its_bounty_and_tames_the_world() -> void:
 	var gold: int = core.state.players[0].resources["gold"]
 	var result: CommandResult = _attack(army, Vector2i(1, 0))
 	assert_true(result.ok, result.reason)
-	assert_eq(lair.def_id, "ruins")
+	assert_eq(lair.def_id, "lair", "a camp stays, held by whoever cleared it")
+	assert_eq(lair.owner, 0)
 	assert_eq(core.state.players[0].resources["gold"], gold + 40)
 	assert_eq(ConquestRules.wild_left(core.content, core.state, 0), 0)
 	assert_has(_types(result), GameEvent.LAIR_CLEARED)

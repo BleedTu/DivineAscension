@@ -65,6 +65,9 @@ var is_lair: bool = false
 var grow_every: int = 0
 var grow_unit: String = ""
 var max_units: int = 0
+## Now and then ([member rare_percent]) this unit comes instead of [member grow_unit]; "" for never.
+var rare_unit: String = ""
+var rare_percent: int = 0
 var bounty: Dictionary[String, int] = {}
 ## It erupts ([Perils]): each month with [member erupt_chance] percent it begins to rumble, and a month later burns
 ## armies up to [member erupt_range] tiles away for [member erupt_percent] of their hit points. 0: never.
@@ -88,6 +91,10 @@ var forbidden: bool = false
 ## A forbidden site still open to the owner's subjects of this rank or higher ([Imperium]); 0 for none.
 var open_from_rank: int = 0
 var landmark: String = ""
+## Its traits (data/site_traits.json), and the independents who gather there because of one of them ([SiteTraitDef]); ""
+## for none.
+var traits: PackedStringArray = PackedStringArray()
+var band: String = ""
 var landmark_scale: float = 1.0
 
 
@@ -126,6 +133,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 			errors.append("site '%s': build needs terrain to stand on" % def.id)
 	def.guard = DictRead.get_string(data, "guard")
 	def.landmark = DictRead.get_string(data, "landmark")
+	def.traits = DictRead.get_string_array(data, "traits")
 	def.landmark_scale = clampf(DictRead.get_float(data, "landmark_scale", 1.0), 0.3, 4.0)
 	def.battle_layout = DictRead.get_string(data, "battle_layout")
 	def.capturable = DictRead.get_bool(data, "capturable", true)
@@ -144,6 +152,9 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 		def.grow_every = DictRead.get_int(lair, "grow_every", 3)
 		def.grow_unit = DictRead.get_string(lair, "grow_unit")
 		def.max_units = DictRead.get_int(lair, "max_units", 10)
+		var rare: Dictionary = DictRead.get_dict(lair, "rare")
+		def.rare_unit = DictRead.get_string(rare, "unit")
+		def.rare_percent = clampi(DictRead.get_int(rare, "percent", 15), 0, 100)
 		def.bounty = _int_dict(DictRead.get_dict(lair, "bounty"))
 		def.cleared_into = DictRead.get_string(lair, "cleared_into")
 		if def.grow_every < 1:
@@ -156,6 +167,11 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 	if def.id.is_empty():
 		errors.append("site entry without an id")
 	return def
+
+
+## Whether it is a camp: a lair its independents come back to, as long as nobody guards it ([Independents]).
+func is_camp() -> bool:
+	return is_lair and not band.is_empty()
 
 
 ## What it pays after [param worked] months of being held: less and less when it runs dry.

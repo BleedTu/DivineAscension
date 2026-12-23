@@ -58,6 +58,8 @@ const RIDE_ISLAND_MAX: int = 40
 ## Ritual scores: opening the way comes before anything else; healing a badly hurt army next.
 const OPEN_WAY_SCORE: float = 3000.0
 const HEAL_SCORE: float = 1000.0
+## Destroying a camp for good, before anything else: left behind, its independents would only come back.
+const RAZE_SCORE: float = 1000.0
 
 
 ## Plays [param player_id]'s turn (items, rituals, recruiting and moving) and ends it. Returns everything that
@@ -347,6 +349,8 @@ static func _ritual_choice(core: GameCore, army: ArmyState, rituals: Array[Ritua
 			continue
 		var score: float = 0.0
 		match ritual.kind:
+			RitualDef.RAZE:
+				score = RAZE_SCORE
 			RitualDef.OPEN_WAY:
 				score = OPEN_WAY_SCORE if ambitious else 0.0
 			RitualDef.HEAL:
@@ -688,13 +692,13 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 		if score > best_score:
 			best_score = score
 			best = Pathfinder.node(spot.pos)
+	var prey: Vector3i = _hunt(core, player_id, far, power, attack_players)
+	if prey != here:
+		var prey_score: float = _hunt_score(core, player_id, far, prey)
+		if prey_score > best_score:
+			best_score = prey_score
+			best = prey
 	if attack_players:
-		var prey: Vector3i = _hunt(core, player_id, far, power)
-		if prey != here:
-			var prey_score: float = _hunt_score(core, player_id, far, prey)
-			if prey_score > best_score:
-				best_score = prey_score
-				best = prey
 		if best_score < 10.0 and _threatened_home(core, player_id, power) and far.cost_to(home) >= 0 and far.cost_to(home) <= 10:
 			return home
 	if best == here and best_score > 0.0:
@@ -842,14 +846,16 @@ static func _joining_power(core: GameCore, player_id: int, pos: WorldPos) -> flo
 
 
 ## The place of the rival army most worth attacking that is not on a site, or [member Pathfinder.Reach.start]
-## when there is none. Armies near our citadels count far more.
-static func _hunt(core: GameCore, player_id: int, far: Pathfinder.Reach, power: float) -> Vector3i:
+## when there is none. Armies near our citadels count far more. Raiding independents ([Bands]) are worth it only when
+## they come near our sites; without [param attack_players] they are all it looks for.
+static func _hunt(core: GameCore, player_id: int, far: Pathfinder.Reach, power: float, attack_players: bool) -> Vector3i:
 	var state: GameState = core.state
 	var found: Vector3i = far.start
 	var best_score: float = 0.0
 	for other_id: int in state.army_ids_sorted():
 		var other: ArmyState = state.armies[other_id]
-		if other.owner < 0 or other.owner == player_id or far.cost_to(Pathfinder.node(other.pos)) < 0 \
+		if other.owner == player_id or (other.owner < 0 and (other.band == null or not _raids_us(core, player_id, other))) \
+				or (other.owner >= 0 and not attack_players) or far.cost_to(Pathfinder.node(other.pos)) < 0 \
 				or state.site_at(other.pos) != null or not _willing(core, player_id, other.owner) \
 				or Stealth.hidden_from(core.content, state, player_id, other):
 			continue
@@ -861,6 +867,17 @@ static func _hunt(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 			best_score = score
 			found = Pathfinder.node(other.pos)
 	return found
+
+
+## Whether the independents in [param army] are raiders within [constant THREAT_RANGE] tiles of one of the player's sites.
+static func _raids_us(core: GameCore, player_id: int, army: ArmyState) -> bool:
+	if army.band.errand != BandState.RAID:
+		return false
+	var around: Rect2i = Rect2i(army.pos.cell - Vector2i.ONE * THREAT_RANGE, Vector2i.ONE * (THREAT_RANGE * 2 + 1))
+	for site: SiteState in core.state.sites_within(army.pos.world, around):
+		if site.owner == player_id:
+			return true
+	return false
 
 
 ## Whether the AI goes after what [param owner] holds: anyone it may attack, except an NPC faction (the Empire)

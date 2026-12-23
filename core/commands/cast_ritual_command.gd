@@ -53,6 +53,13 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 			return CommandResult.refused(Lang.t("The army must stand on a %s of yours.") % _site_names(content, ritual.sites))
 	if army.points_left() < ritual.ap:
 		return CommandResult.refused(Lang.t("The army needs %d movement points to cast that.") % ritual.ap)
+	if ritual.whole_month and (army.points_left() < army.own_ap(content) or army.attack_target != null):
+		return CommandResult.refused(Lang.t("That takes a whole month: the army must not have done anything this month."))
+	if ritual.kind == RitualDef.RAZE:
+		var camp: SiteState = state.site_at(army.pos)
+		var camp_def: SiteDef = content.get_site(camp.def_id) if camp != null else null
+		if camp_def == null or not camp_def.is_camp() or camp.owner != player:
+			return CommandResult.refused(Lang.t("The army must stand on a camp or nest you hold."))
 	if ritual.kind == RitualDef.TRAIN and ritual.trainees(army).size() < ritual.at_least:
 		var raw: UnitDef = content.get_unit(ritual.from)
 		return CommandResult.refused(Lang.t("The army needs at least %d %s.") % [ritual.at_least, raw.name if raw != null else ritual.from])
@@ -96,7 +103,10 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var ritual: RitualDef = content.get_ritual(ritual_id)
 	var owner: PlayerState = state.players[player]
 	Economy.pay(owner, ritual.cost_with(army))
-	army.act(ritual.ap)
+	if ritual.whole_month:
+		army.spend_all()
+	else:
+		army.act(ritual.ap)
 	if ritual.once:
 		owner.rituals_done.append(ritual.id)
 	var data: Dictionary = {"player": player, "army": army_id, "ritual": ritual_id}
@@ -140,6 +150,11 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			army.pos = WorldPos.at(world_index, landing(content, state, army, world_index))
 			data["from"] = from.to_dict()
 			data["to"] = army.pos.to_dict()
+		RitualDef.RAZE:
+			var camp: SiteState = state.site_at(army.pos)
+			data["site"] = camp.def_id
+			data["pos"] = camp.pos.to_dict()
+			state.sites.erase(camp.id)
 		RitualDef.TRAIN:
 			var trained: Array[int] = Training.train(content, state, army, ritual)
 			data["unit"] = ritual.unit

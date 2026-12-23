@@ -1,0 +1,8 @@
+{
+	"_comment": "Traits a site can have (\"traits\" in data/sites.json), shown with their picture (assets/ui/<icon>.png, or the placeholder) and description. Fields: id, name, description, icon (the id when left out), band (data/bands.json: independents of this kind gather there over time; the site needs a \"lair\" block with how fast and how many).",
+	"site_traits": [
+		{"id": "bandit_gathering", "name": "Bandit gathering", "description": "Bandits gather here over time, unless troops hold the place.", "band": "bandits"},
+		{"id": "monster_den", "name": "Monster den", "description": "Monsters gather here over time, unless troops hold the place.", "band": "monsters"},
+		{"id": "ant_colony", "name": "Ant colony", "description": "Giant ants gather here over time, unless troops hold the place. They attack whoever comes near and found new nests.", "band": "ants"}
+	]
+}

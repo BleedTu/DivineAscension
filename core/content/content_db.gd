@@ -61,6 +61,14 @@ var resources: Dictionary[String, ResourceDef] = {}
 var resource_order: PackedStringArray = PackedStringArray()
 var units: Dictionary[String, UnitDef] = {}
 var traits: Dictionary[String, TraitDef] = {}
+var site_traits: Dictionary[String, SiteTraitDef] = {}
+## Independents that move over the map ([Bands]), and how wild animals appear on a world with land for them: the chance
+## each month in percent, the months without any after some did, and how many groups there are at most (on a world of the
+## base size).
+var bands: Dictionary[String, BandDef] = {}
+var wildlife_chance: int = 0
+var wildlife_rest: int = 0
+var wildlife_most: int = 0
 ## Trait ids in file order.
 var trait_order: PackedStringArray = PackedStringArray()
 ## Weapons units name by id (data/weapons.json).
@@ -347,6 +355,20 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 	for entry: Dictionary in db._read_list(dir, "sites.json", "sites"):
 		var def: SiteDef = SiteDef.from_dict(entry, db.errors)
 		db._add(db.sites, def.id, def, "site")
+	for entry: Dictionary in db._read_list(dir, "site_traits.json", "site_traits"):
+		var site_trait: SiteTraitDef = SiteTraitDef.from_dict(entry, db.errors)
+		db._add(db.site_traits, site_trait.id, site_trait, "site trait")
+	for entry: Dictionary in db._read_list(dir, "bands.json", "bands"):
+		var band: BandDef = BandDef.from_dict(entry, db.errors)
+		db._add(db.bands, band.id, band, "band")
+	var wildlife: Dictionary = DictRead.get_dict(db._read_file(dir.path_join("bands.json")), "wildlife")
+	db.wildlife_chance = clampi(DictRead.get_int(wildlife, "chance"), 0, 100)
+	db.wildlife_rest = maxi(DictRead.get_int(wildlife, "rest"), 0)
+	db.wildlife_most = maxi(DictRead.get_int(wildlife, "most"), 0)
+	for def: SiteDef in db.sites.values():
+		for trait_id: String in def.traits:
+			if db.site_traits.has(trait_id) and not db.site_traits[trait_id].band.is_empty():
+				def.band = db.site_traits[trait_id].band
 	for entry: Dictionary in db._read_list(dir, "independents.json", "groups"):
 		var def: GroupDef = GroupDef.from_dict(entry, db.errors)
 		db._add(db.groups, def.id, def, "independent group")
@@ -722,11 +744,45 @@ func _read_rules(dir: String) -> void:
 		calendar.append(month)
 
 
+## The names in data/bands.json and data/site_traits.json, and the camps of the sites that have such traits.
+func _check_bands() -> void:
+	for site: SiteDef in sites.values():
+		for trait_id: String in site.traits:
+			if not site_traits.has(trait_id):
+				errors.append("site '%s' has unknown site trait '%s'" % [site.id, trait_id])
+		if not site.band.is_empty() and not bands.has(site.band):
+			errors.append("site '%s': its trait names unknown band '%s'" % [site.id, site.band])
+		if not site.band.is_empty() and not (site.is_lair and site.capturable):
+			errors.append("site '%s': where independents gather needs a lair block and must be capturable" % site.id)
+	for group: GroupDef in groups.values():
+		if not group.band.is_empty() and not bands.has(group.band):
+			errors.append("group '%s' names unknown band '%s'" % [group.id, group.band])
+	for band: BandDef in bands.values():
+		var lands: PackedStringArray = PackedStringArray()
+		if band.queen != null:
+			lands.append_array(band.queen.terrain)
+			if not units.has(band.queen.unit):
+				errors.append("band '%s': unknown queen '%s'" % [band.id, band.queen.unit])
+		if band.animals != null:
+			lands.append_array(band.animals.terrain)
+			if not units.has(band.animals.unit):
+				errors.append("band '%s': unknown animal '%s'" % [band.id, band.animals.unit])
+		for terrain_id: String in lands:
+			if not terrain.has(terrain_id):
+				errors.append("band '%s' names unknown terrain '%s'" % [band.id, terrain_id])
+		for good: String in band.takes:
+			if not resources.has(good):
+				errors.append("band '%s' takes unknown resource '%s'" % [band.id, good])
+		for wanted: String in band.seeks:
+			if not resources.has(wanted) and not [BandDef.SETTLEMENT, BandDef.LARGE].has(wanted):
+				errors.append("band '%s' seeks unknown '%s'" % [band.id, wanted])
+
+
 ## Shows the content's names, descriptions and texts in the player's language ([Lang]); the data stays English.
 func _translate() -> void:
 	var defs: Array[Object] = []
 	for collection: Dictionary in [resources, terrain, worlds, units, weapons, spells, factions, sites, groups, battle_objects,
-			rituals, items, events, secrets, traits]:
+			rituals, items, events, secrets, traits, site_traits, bands]:
 		for def: Object in collection.values():
 			defs.append(def)
 	for victory: VictoryDef in victories:
@@ -851,8 +907,11 @@ func _check_references() -> void:
 			errors.append("site '%s' names unknown group '%s'" % [site.id, site.guard])
 		if site.is_lair and not units.has(site.grow_unit):
 			errors.append("site '%s' grows unknown unit '%s'" % [site.id, site.grow_unit])
+		if not site.rare_unit.is_empty() and not units.has(site.rare_unit):
+			errors.append("site '%s' grows unknown unit '%s'" % [site.id, site.rare_unit])
 		if site.is_lair and not site.cleared_into.is_empty() and not sites.has(site.cleared_into):
 			errors.append("site '%s' clears into unknown site '%s'" % [site.id, site.cleared_into])
+	_check_bands()
 	for site: SiteDef in sites.values():
 		if site.grows != null:
 			_check_resources(site.grows.cost, "site '%s'" % site.id)

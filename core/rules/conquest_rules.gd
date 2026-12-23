@@ -20,7 +20,9 @@ extends RefCounted
 ## - When an army's commander died, another commander in it takes over. Without one its survivors join the
 ##   commanders of their player who fought beside them and live, as far as those can lead them; the rest stand on
 ##   the battle's tile without a commander (where they attacked from, when they were beaten). Neutral armies need none.
-## - Capturing a lair clears it: its owner-to-be gets the bounty and the lair becomes its cleared site.
+## - Capturing a lair clears it: its owner-to-be gets the bounty and the lair becomes its cleared site. A camp
+##   ([method SiteDef.is_camp]) stays what it is and pays only the first time: left without troops, its independents
+##   come back ([Independents]).
 ## - Some sites (gates) cannot be held: entering them takes nothing.
 ## - A site with loot rolls its loot table the first time it is taken from the wild (see [Items]).
 ## - The winner of a battle takes the items of every army it destroyed; a dead wearer's items fall into its
@@ -63,7 +65,7 @@ static func resolve_attacks(content: ContentDB, state: GameState) -> Array[GameE
 			continue
 		var wild_before: int = wild_left(content, state, target.world)
 		events.append_array(attack(content, state, attackers, target, ahead[index] if ahead.has(index) else null))
-		if wild_before > 0 and wild_left(content, state, target.world) == 0:
+		if wild_before > 0 and attackers[0].owner >= 0 and wild_left(content, state, target.world) == 0:
 			events.append(GameEvent.make(GameEvent.WORLD_TAMED, {"world": target.world, "player": attackers[0].owner}))
 	for army_id: int in state.army_ids_sorted():
 		state.armies[army_id].attack_target = null
@@ -266,11 +268,12 @@ static func garrison_power(content: ContentDB, state: GameState, site: SiteState
 	return total
 
 
-## Takes the site under [param army], if any and not already its owner's. Clears lairs.
+## Takes the site under [param army], if any and not already its owner's. Clears lairs. For independents: what a band does
+## there ([Bands]).
 static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	if army.owner < 0:
-		return events
+		return Bands.arrive(content, state, army)
 	var site: SiteState = state.site_at(army.pos)
 	if site == null or site.owner == army.owner or not Relations.can_attack(content, state, army.owner, site.owner):
 		return events
@@ -286,17 +289,20 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 		site.looted = true
 		if state.rng.range_int(1, 100) <= def.loot_chance:
 			loot_event = Items.find(content, state, army, def.loot, "site")
-	if def != null and def.is_lair:
+	if def != null and def.is_lair and not (site.cleared or previous >= 0):
 		var player: PlayerState = state.players[army.owner]
 		Economy.add(player, def.bounty)
 		events.append(GameEvent.make(GameEvent.LAIR_CLEARED, {"site": site.id, "player": army.owner, "bounty": def.bounty.duplicate()}))
 		if loot_event != null:
 			events.append(loot_event)
-		if def.cleared_into.is_empty():
+		if def.is_camp():
+			site.cleared = true
+		elif def.cleared_into.is_empty():
 			state.sites.erase(site.id)
 			return events
-		site.def_id = def.cleared_into
-		site.lair_age = 0
+		else:
+			site.def_id = def.cleared_into
+	site.lair_age = 0
 	site.owner = army.owner
 	events.append(GameEvent.make(GameEvent.SITE_CAPTURED, {"site": site.id, "player": army.owner, "from": previous}))
 	if loot_event != null and not events.has(loot_event):
@@ -343,7 +349,7 @@ static func wild_left_everywhere(content: ContentDB, state: GameState) -> int:
 	return total
 
 
-## Neutral armies plus lairs still standing on a world. Zero means the world is tamed. Lairs that can never be
+## Neutral armies plus lairs nobody holds on a world. Zero means the world is tamed. Wild animals do not count. Lairs that can never be
 ## cleared (not capturable, like the Pit of the First Sinner) and whoever stands on them do not count.
 static func wild_left(content: ContentDB, state: GameState, world: int) -> int:
 	var total: int = 0
@@ -352,11 +358,11 @@ static func wild_left(content: ContentDB, state: GameState, world: int) -> int:
 		var def: SiteDef = content.get_site(site.def_id)
 		if def != null and def.is_lair:
 			if def.capturable:
-				total += 1
+				total += 1 if site.owner < 0 else 0
 			else:
 				eternal[site.pos.cell] = true
 	for army: ArmyState in state.armies_on(world):
-		if army.owner == GameState.NEUTRAL and (eternal.is_empty() or not eternal.has(army.pos.cell)):
+		if army.owner == GameState.NEUTRAL and not Bands.is_animals(content, army) and (eternal.is_empty() or not eternal.has(army.pos.cell)):
 			total += 1
 	return total
 
