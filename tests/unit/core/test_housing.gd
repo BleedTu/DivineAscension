@@ -118,6 +118,7 @@ func test_people_found_a_hamlet_when_their_region_is_full() -> void:
 	assert_string_contains(BuildCommand.refusal_at(core.content, core.state, 0, at, hamlet), "room left")
 	_region(core).free["human"] = 72
 	assert_eq(BuildCommand.refusal_at(core.content, core.state, 0, at, hamlet), "")
+	assert_eq(hamlet.build.terrain, PackedStringArray(["plains"]), "nowhere else")
 	var second: SiteState = TestFixtures.add_site(core, "hamlet", Vector2i(5, 1), 0)
 	second.building = 3
 	assert_ne(BuildCommand.refusal_at(core.content, core.state, 0, at, hamlet), "", "one that is being built counts")

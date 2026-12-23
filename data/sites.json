@@ -21,7 +21,7 @@
 		{ "id": "village", "name": "Village", "people": 100, "housing": 150, "grows": {"into": "town", "cost": {"gold": 500, "wood": 80, "stone": 100}, "months": 8, "people": 180}, "symbol": "v", "color": "#c9a46b", "glow": "#ffb45c88",
 		  "income": { "gold": 5, "food": 4 }, "guard": "village_militia", "battle_layout": "village_houses" },
 		{ "id": "hamlet", "name": "Hamlet", "people": 40, "housing": 40, "grows": {"into": "village", "cost": {"gold": 150, "wood": 40, "stone": 20}, "months": 5, "people": 90},
-		  "build": {"terrain": ["plains", "weald_clearing", "forest", "weald", "hills", "desert", "tundra", "snow_pine"], "cost": {"gold": 60, "wood": 15}, "months": 3, "full": 80}, "symbol": "h", "color": "#b8955e", "glow": "#ffb45c66",
+		  "build": {"terrain": ["plains"], "cost": {"gold": 60, "wood": 15}, "months": 3, "full": 80}, "symbol": "h", "color": "#b8955e", "glow": "#ffb45c66",
 		  "income": {"gold": 1, "food": 2}, "guard": "hamlet_folk", "battle_layout": "hamlet_huts" },
 		{ "id": "farm", "name": "Farm", "symbol": "f", "color": "#c8b45a",
 		  "upkeep": { "wood": 1 }, "workers": 30, "build": { "terrain": ["plains", "weald_clearing"], "cost": { "gold": 40, "wood": 10 }, "months": 3 },
