@@ -36,8 +36,19 @@ func _ready() -> void:
 ## Draws the soft edges on the tiles of [param part] of [param ground]'s map onto [param canvas] (one piece of
 ## the layer, [MapChunks]).
 static func draw_part(canvas: CanvasItem, ground: GroundMap, part: Rect2i) -> void:
+	var fades: Dictionary[Texture2D, Array] = fades_of(ground, part)
+	for art: Texture2D in fades:
+		for fade: Fade in fades[art]:
+			canvas.draw_texture_rect_region(art, fade.rect, fade.region, fade.side)
+
+
+## The soft edges on the tiles of [param part], by picture, in the order to draw them: the lower blend rank first.
+## Where three or more grounds meet, the higher one must cover the others, as it does on the tiles beside; in any
+## other order they are cut off in a straight line at the tile's border.
+static func fades_of(ground: GroundMap, part: Rect2i) -> Dictionary[Texture2D, Array]:
 	var map: WorldMap = ground.map
 	var fades: Dictionary[Texture2D, Array] = {}
+	var ranks: Dictionary[Texture2D, int] = {}
 	for y: int in range(part.position.y, part.end.y):
 		for x: int in range(part.position.x, part.end.x):
 			var here: TerrainGround = ground.ground_at(Vector2i(x, y))
@@ -58,9 +69,13 @@ static func draw_part(canvas: CanvasItem, ground: GroundMap, part: Rect2i) -> vo
 				var art: Texture2D = ground.art_at(at)
 				var region: Rect2 = Rect2(Vector2.ZERO, art.get_size()) if next.art == null else next.region_at(Vector2i(x, y))
 				_fade_in(fades, art, region, Vector2i(x, y), step)
-	for art: Texture2D in fades:
-		for fade: Fade in fades[art]:
-			canvas.draw_texture_rect_region(art, fade.rect, fade.region, fade.side)
+				ranks[art] = next.rank
+	var arts: Array[Texture2D] = fades.keys()
+	arts.sort_custom(func(a: Texture2D, b: Texture2D) -> bool: return ranks[a] < ranks[b])
+	var ordered: Dictionary[Texture2D, Array] = {}
+	for art: Texture2D in arts:
+		ordered[art] = fades[art]
+	return ordered
 
 
 ## [param art]'s part [param region] (the neighbour's ground) over tile [param cell], fading out away from its
