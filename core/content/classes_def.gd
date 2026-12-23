@@ -1,0 +1,189 @@
+class_name ClassesDef
+extends RefCounted
+## The classes of a faction's people and the numbers behind them (data/classes.json, which explains every field; rules:
+## [Classes]).
+
+const RULER: String = "ruler"
+const LEADERS: String = "leaders"
+const ELITES: String = "elites"
+const SOLDIERS: String = "soldiers"
+const COMMONERS: String = "commoners"
+const SLAVES: String = "slaves"
+## From the top.
+const ORDER: PackedStringArray = [RULER, LEADERS, ELITES, SOLDIERS, COMMONERS, SLAVES]
+## Those a player can tax.
+const TAXED: PackedStringArray = [LEADERS, ELITES, SOLDIERS, COMMONERS]
+const FOOD: String = "food"
+const PAY: String = "pay"
+
+## One class, as it is for one faction.
+class Kind:
+	var id: String = ""
+	var name: String = ""
+	var description: String = ""
+	var share: int = 0
+	var tax: int = 0
+	var fair: int = 0
+	var anger: int = 0
+	var change: int = 5
+	var needs: PackedStringArray = PackedStringArray()
+	var ample: int = 100
+
+## Every class as most factions have it, and where a faction's differ: faction id -> class id -> how it is there.
+var kinds: Dictionary[String, Kind] = {}
+var by_faction: Dictionary[String, Dictionary] = {}
+# "happiness"
+var start: int = 60
+var thanks: int = 20
+var hunger: int = 50
+var unpaid: int = 60
+var plenty: int = 3
+var enemies: int = 10
+var no_ruler: int = 10
+var conquered: int = 20
+var defeat: int = 10
+var ruler_dead: int = 15
+var ruler_dead_leaders: int = 30
+var fade: int = 2
+var calm: int = 50
+var rise: int = 4
+var work_least: int = 50
+# "loyalty"
+var loyalty_start: int = 60
+var loyalty_hired: int = 40
+# "wages"
+var wage_soldier: int = 10
+var wage_mercenary: int = 20
+var wage_none: PackedStringArray = PackedStringArray()
+# "wealth"
+var spend: int = 10
+var elite_from: int = 60
+var elite_rise: int = 1
+var elite_most: int = 25
+var elite_sites: PackedStringArray = PackedStringArray()
+# "work"
+var elite_work: int = 50
+var slave_work: int = 80
+# "starving"
+var starve_below: int = 25
+var starve_months: int = 3
+var starve_die: int = 10
+
+
+static func from_dict(data: Dictionary, errors: PackedStringArray) -> ClassesDef:
+	var def: ClassesDef = ClassesDef.new()
+	var raw: Dictionary[String, Dictionary] = {}
+	for entry: Dictionary in DictRead.get_dict_array(data, "classes"):
+		var kind: Kind = _kind(entry)
+		if not ORDER.has(kind.id):
+			errors.append("classes.json: unknown class '%s'" % kind.id)
+			continue
+		raw[kind.id] = entry
+		def.kinds[kind.id] = kind
+	for class_id: String in ORDER:
+		if not def.kinds.has(class_id):
+			if not data.is_empty():
+				errors.append("classes.json: class '%s' is missing" % class_id)
+			def.kinds[class_id] = _kind({"id": class_id, "name": class_id.capitalize()})
+			raw[class_id] = {}
+	var factions: Dictionary = DictRead.get_dict(data, "factions")
+	for faction_id: Variant in factions:
+		var changed: Dictionary[String, Kind] = {}
+		var changes: Dictionary = DictRead.get_dict(factions, str(faction_id))
+		for class_id: Variant in changes:
+			if not def.kinds.has(str(class_id)):
+				errors.append("classes.json: unknown class '%s' for faction '%s'" % [class_id, faction_id])
+				continue
+			var fields: Dictionary = raw[str(class_id)].duplicate()
+			fields.merge(DictRead.get_dict(changes, str(class_id)), true)
+			fields["id"] = str(class_id)
+			changed[str(class_id)] = _kind(fields)
+		def.by_faction[str(faction_id)] = changed
+	var mood: Dictionary = DictRead.get_dict(data, "happiness")
+	def.start = _percent(mood, "start", def.start)
+	def.thanks = _percent(mood, "thanks", def.thanks)
+	def.hunger = _percent(mood, "hunger", def.hunger)
+	def.unpaid = _percent(mood, "unpaid", def.unpaid)
+	def.plenty = _percent(mood, "plenty", def.plenty)
+	def.enemies = _percent(mood, "enemies", def.enemies)
+	def.no_ruler = _percent(mood, "no_ruler", def.no_ruler)
+	def.conquered = _percent(mood, "conquered", def.conquered)
+	def.defeat = _percent(mood, "defeat", def.defeat)
+	def.ruler_dead = _percent(mood, "ruler_dead", def.ruler_dead)
+	def.ruler_dead_leaders = _percent(mood, "ruler_dead_leaders", def.ruler_dead_leaders)
+	def.fade = maxi(_percent(mood, "fade", def.fade), 1)
+	def.calm = maxi(_percent(mood, "calm", def.calm), 1)
+	def.rise = maxi(_percent(mood, "rise", def.rise), 1)
+	def.work_least = _percent(mood, "work_least", def.work_least)
+	var loyalty: Dictionary = DictRead.get_dict(data, "loyalty")
+	def.loyalty_start = _percent(loyalty, "start", def.loyalty_start)
+	def.loyalty_hired = _percent(loyalty, "hired", def.loyalty_hired)
+	var wages: Dictionary = DictRead.get_dict(data, "wages")
+	def.wage_soldier = maxi(DictRead.get_int(wages, "soldier", def.wage_soldier), 0)
+	def.wage_mercenary = maxi(DictRead.get_int(wages, "mercenary", def.wage_mercenary), 0)
+	def.wage_none = DictRead.get_string_array(wages, "none")
+	var wealth: Dictionary = DictRead.get_dict(data, "wealth")
+	def.spend = maxi(_percent(wealth, "spend", def.spend), 1)
+	def.elite_from = _percent(wealth, "rise_from", def.elite_from)
+	def.elite_rise = _percent(wealth, "rise", def.elite_rise)
+	def.elite_most = _percent(wealth, "most", def.elite_most)
+	def.elite_sites = DictRead.get_string_array(wealth, "rise_sites")
+	var work: Dictionary = DictRead.get_dict(data, "work")
+	def.elite_work = maxi(DictRead.get_int(work, "elite", def.elite_work), 0)
+	def.slave_work = maxi(DictRead.get_int(work, "slave", def.slave_work), 0)
+	var starving: Dictionary = DictRead.get_dict(data, "starving")
+	def.starve_below = _percent(starving, "below", def.starve_below)
+	def.starve_months = maxi(DictRead.get_int(starving, "months", def.starve_months), 0)
+	def.starve_die = _percent(starving, "die", def.starve_die)
+	var shares: int = 0
+	for class_id: String in TAXED:
+		shares += def.kinds[class_id].share
+	if shares > 100:
+		errors.append("classes.json: the shares of the classes are more than 100 together")
+	return def
+
+
+static func _kind(entry: Dictionary) -> Kind:
+	var kind: Kind = Kind.new()
+	kind.id = DictRead.get_string(entry, "id")
+	kind.name = DictRead.get_string(entry, "name", kind.id)
+	kind.description = DictRead.get_string(entry, "description")
+	kind.share = _percent(entry, "share", 0)
+	kind.tax = _percent(entry, "tax", 0)
+	kind.fair = _percent(entry, "fair", 0)
+	kind.anger = _percent(entry, "anger", 0)
+	kind.change = maxi(_percent(entry, "change", 5), 1)
+	kind.needs = DictRead.get_string_array(entry, "needs")
+	kind.ample = maxi(DictRead.get_int(entry, "ample", 100), 1)
+	return kind
+
+
+static func _percent(data: Dictionary, key: String, missing: int) -> int:
+	return clampi(DictRead.get_int(data, key, missing), 0, 100)
+
+
+## Reports sites and factions [param content] does not have.
+func check(content: ContentDB) -> void:
+	for site_id: String in elite_sites:
+		if content.get_site(site_id) == null:
+			content.errors.append("classes.json names unknown site '%s'" % site_id)
+	for faction_id: String in by_faction:
+		if content.get_faction(faction_id) == null:
+			content.errors.append("classes.json names unknown faction '%s'" % faction_id)
+
+
+## Class [param class_id] as it is for [param faction_id] ("": nobody's people).
+func of(faction_id: String, class_id: String) -> Kind:
+	if by_faction.has(faction_id) and by_faction[faction_id].has(class_id):
+		return by_faction[faction_id][class_id]
+	return kinds[class_id]
+
+
+## All of them, for the names and descriptions to be translated.
+func all() -> Array[Kind]:
+	var found: Array[Kind] = []
+	found.assign(kinds.values())
+	for changed: Dictionary in by_faction.values():
+		for kind: Kind in changed.values():
+			found.append(kind)
+	return found

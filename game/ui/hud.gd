@@ -469,8 +469,12 @@ func _stock(resource_id: String, amount: int, made: int, missed: int, tapped: in
 	cell.tooltip_text = Lang.t("%s: %d, %+d each month") % [Economy.resource_name(resource_id).capitalize(), amount, gain] \
 		+ "\n" + Game.content.resources[resource_id].description
 	if used > 0:
-		cell.tooltip_text += "\n" + (Lang.t("%d made, %d eaten by your people and soldiers.") if resource_id == "food"
-			else Lang.t("%d made, %d used for the upkeep of your buildings.")) % [made, used]
+		var spent: String = Lang.t("%d made, %d used for the upkeep of your buildings.")
+		if resource_id == "food":
+			spent = Lang.t("%d made, %d eaten by your people and soldiers.")
+		elif resource_id == Classes.GOLD:
+			spent = Lang.t("%d comes in, %d goes to your soldiers as wages.")
+		cell.tooltip_text += "\n" + spent % [made, used]
 	if missed > 0:
 		cell.tooltip_text += "\n" + Lang.t("Your sites make %d more each month that does not reach you: your control there is too weak.") % missed
 	if tapped > 0:
@@ -870,6 +874,24 @@ func _on_events(events: Array[GameEvent]) -> void:
 				if player_id == human:
 					_say(Lang.t("Too little %s for the upkeep: %d of your buildings make less.") % [
 						Economy.resource_name(DictRead.get_string(event.data, "good")), DictRead.get_int(event.data, "sites")])
+			GameEvent.WAGES_SHORT:
+				if player_id == human:
+					_say(Lang.t("Too little gold: your soldiers get only %d%% of their wages.") % DictRead.get_int(event.data, "percent"))
+			GameEvent.STARVED:
+				if player_id == human:
+					var starved: String = Lang.t("Hunger kills %d of your people and %d of your soldiers.") % [DictRead.get_int(event.data, "people"), DictRead.get_int(event.data, "soldiers")]
+					_say(starved)
+					_chronicle.add(starved)
+			GameEvent.RULER_DIED:
+				if player_id == human:
+					var orphaned: String = Lang.t("Your ruler is dead, and your people are in turmoil. Choose a new one: Economy (K), Population.")
+					_say(orphaned)
+					_chronicle.add(orphaned)
+			GameEvent.RULER_CHOSEN:
+				if player_id == human:
+					var crowned: String = Lang.t("%s rules your people now.") % PopulationPage.unit_name(Classes.ruler_of(Game.core.state, human))
+					_say(crowned)
+					_chronicle.add(crowned)
 			GameEvent.CONTROL_CHANGED:
 				if player_id == human:
 					_say(RegionInfo.news(event))

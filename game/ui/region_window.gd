@@ -102,11 +102,14 @@ func _people() -> VBoxContainer:
 		TileWindow._line(table, TileBar.icon("people", 18.0), RegionInfo.race_name(race), PackedStringArray(["%d" % (lives.free[race] if lives.free.has(race) else 0),
 			"%d" % (working[race] if working.has(race) else 0), "%+d" % (born[race] if born.has(race) else 0)]))
 	column.add_child(table)
-	column.add_child(TileWindow.told("ration", Lang.t("%d people live here, the land feeds %d of them") % [people.free + people.working, mini(people.start, people.free + people.working)]))
+	column.add_child(TileWindow.told("ration", Lang.t("%d people live here, the land feeds %d of them") % [people.free + people.working + people.elites, mini(people.start, people.free + people.working + people.elites)]))
 	column.add_child(TileWindow.told("ration" if people.fed >= 100 else "hunger", RegionInfo.fed_text(people.fed).replace("\n", ". ")))
 	if people.commander == state.current().id:
-		var need: int = Provision.need_of(Game.content, lives, people.free + people.working)
+		var need: int = Provision.need_of(Game.content, lives, people.free + people.working + people.elites)
 		column.add_child(TileWindow.told("growth", Lang.t("The others need %s food a month from your store") % String.num(need / 100.0, 1)))
+	column.add_child(TileWindow.told("happy" if people.happiness >= Game.content.classes.calm else "unhappy", RegionInfo.happy_text(people.happiness).replace("\n", ". ")))
+	if people.elites > 0:
+		column.add_child(TileWindow.told("elite", Lang.n("%d of them is a specialist", "%d of them are specialists", people.elites) % people.elites))
 	column.add_child(TileWindow.told("flag", RegionInfo.obeyed(people.commander)))
 	return column
 

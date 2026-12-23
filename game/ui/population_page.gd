@@ -1,0 +1,530 @@
+class_name PopulationPage
+extends VBoxContainer
+## The page of the [EconomyWindow] about the classes of the player's people ([Classes]), for all their regions or one of
+## them: a table with how many there are, how happy and rich they are, the tax they pay ([SetTaxCommand]) and how likely
+## they are to rebel; below it all about the chosen class: what makes them as happy as they are, what they earn, and for
+## the leaders each one's loyalty, for an empty throne who could take it ([ChooseRulerCommand]).
+
+## The player looks at another class, or another region ([constant Classes.ALL] for all).
+signal chosen(class_id: String, place: Vector2i)
+
+## The columns: the class, how many, happiness, prosperity, tax, its percent, rebellion.
+const WIDTHS: PackedFloat32Array = [210.0, 80.0, 150.0, 130.0, 150.0, 50.0, 130.0]
+const SYMBOLS: Dictionary[String, String] = {"ruler": "crown", "leaders": "leader", "elites": "elite", "soldiers": "soldier",
+	"commoners": "people", "slaves": "slave"}
+const GOOD: Color = Color(0.36, 0.52, 0.24)
+const FAIR: Color = Color(0.72, 0.56, 0.2)
+const BAD: Color = Color(0.72, 0.24, 0.15)
+const RICH: Color = Color(0.78, 0.6, 0.18)
+
+## One class as the table shows it.
+class Row:
+	var kind: ClassesDef.Kind
+	var people: int = 0
+	## Whether they have happiness and own something: not the ruler, slaves or a class nobody belongs to.
+	var feels: bool = false
+	var happiness: int = 0
+	## Where their happiness is going.
+	var goal: int = 0
+	var prosperity: int = 0
+	## Hundredths of a percent; -1 for those who never rebel.
+	var rebellion: int = -1
+	var reasons: Array[Classes.Reason] = []
+
+## A bar as long as a value out of 100, with its number.
+class Meter:
+	extends Control
+	var value: int = 0
+	var text: String = ""
+	var color: Color = GOOD
+
+	static func make(of_value: int, told: String, tint: Color, tooltip: String) -> Meter:
+		var made: Meter = Meter.new()
+		made.value = of_value
+		made.text = told
+		made.color = tint
+		made.tooltip_text = tooltip
+		made.custom_minimum_size = Vector2(0, 20)
+		made.mouse_filter = Control.MOUSE_FILTER_PASS
+		return made
+
+	func _draw() -> void:
+		var bar: Rect2 = Rect2(0, 1, size.x - 10, size.y - 2)
+		draw_rect(bar, Color(0.17, 0.12, 0.08, 0.16))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampi(value, 0, 100) / 100.0, bar.size.y)), Color(color, 0.75))
+		draw_rect(bar, Color(0.17, 0.12, 0.08, 0.55), false, 1.0)
+		var font: Font = get_theme_default_font()
+		draw_string(font, Vector2(6, size.y - 5), text, HORIZONTAL_ALIGNMENT_LEFT, bar.size.x - 8, 14, Parchment.INK)
+
+var class_id: String = ""
+## The region shown (world, region), or [constant Classes.ALL].
+var place: Vector2i = Classes.ALL
+## The regions whose people obey the player.
+var regions: Array[Vector2i] = []
+var rows: Array[Row] = []
+
+
+static func make(of_class: String, of_place: Vector2i) -> PopulationPage:
+	var page: PopulationPage = PopulationPage.new()
+	var player: PlayerState = Game.core.state.current()
+	page.regions = Classes.regions_of(Game.content, Game.core.state, player.id)
+	page.place = of_place if page.regions.has(of_place) else Classes.ALL
+	# An empty throne comes first.
+	page.class_id = of_class if not of_class.is_empty() else (ClassesDef.RULER if player.ruler == 0 else ClassesDef.COMMONERS)
+	page.rows = page.look()
+	page.add_theme_constant_override("separation", 4)
+	page._build()
+	return page
+
+
+static func width() -> float:
+	var wide: float = 16.0 + 8.0 * (WIDTHS.size() - 1)
+	for column: float in WIDTHS:
+		wide += column
+	return wide
+
+
+## Every class, from the top.
+func look() -> Array[Row]:
+	var found: Array[Row] = []
+	var state: GameState = Game.core.state
+	var player: PlayerState = state.current()
+	var threats: Dictionary[Vector2i, PackedInt32Array] = Classes.threats(state)
+	for id: String in ClassesDef.ORDER:
+		var row: Row = Row.new()
+		row.kind = Game.content.classes.of(player.faction_id, id)
+		row.people = Classes.count(Game.content, state, player.id, id, place, regions)
+		found.append(row)
+		if row.people == 0 or id == ClassesDef.RULER:
+			continue
+		if id == ClassesDef.SLAVES:
+			row.rebellion = Classes.mood_of(Game.content, state, player, id, Classes.ALL).rebellion
+			continue
+		row.feels = true
+		if id == ClassesDef.LEADERS or id == ClassesDef.SOLDIERS:
+			var mood: ClassMood = Classes.mood_of(Game.content, state, player, id, Classes.ALL)
+			row.happiness = mood.happiness
+			row.prosperity = Classes.prosperity(row.kind, mood)
+			row.rebellion = mood.rebellion
+			row.reasons = Classes.reasons(Game.content, state, player, id, Classes.ALL, threats)
+			for leader: UnitState in Classes.leaders_of(Game.content, state, player.id) if id == ClassesDef.LEADERS else ([] as Array[UnitState]):
+				row.rebellion = maxi(row.rebellion, Classes.risk_of(Game.content, mood, leader))
+		else:
+			_average(row, player, id, threats)
+		row.goal = Classes.sum(row.reasons)
+	return found
+
+
+## Fills [param row] with how the people of the shown regions feel on average, by how many live in each.
+func _average(row: Row, player: PlayerState, id: String, threats: Dictionary[Vector2i, PackedInt32Array]) -> void:
+	var state: GameState = Game.core.state
+	var weights: Dictionary[String, int] = {}
+	var causes: PackedStringArray = PackedStringArray()
+	var happiness: int = 0
+	var prosperity: int = 0
+	var rebellion: int = 0
+	var shown: Array[Vector2i] = regions
+	if place != Classes.ALL:
+		shown = [place]
+	for at: Vector2i in shown:
+		var heads: int = Classes.count(Game.content, state, player.id, id, at, regions)
+		if heads == 0:
+			continue
+		var mood: ClassMood = Classes.mood_of(Game.content, state, player, id, at)
+		happiness += mood.happiness * heads
+		prosperity += Classes.prosperity(row.kind, mood) * heads
+		rebellion += mood.rebellion * heads
+		for reason: Classes.Reason in Classes.reasons(Game.content, state, player, id, at, threats):
+			if not weights.has(reason.cause):
+				weights[reason.cause] = 0
+				causes.append(reason.cause)
+			weights[reason.cause] += reason.points * heads
+	row.happiness = roundi(happiness / float(row.people))
+	row.prosperity = roundi(prosperity / float(row.people))
+	row.rebellion = roundi(rebellion / float(row.people))
+	for cause: String in causes:
+		var points: int = roundi(weights[cause] / float(row.people))
+		if points != 0:
+			row.reasons.append(Classes.Reason.make(cause, points))
+
+
+func _build() -> void:
+	add_child(_summary())
+	add_child(_picker())
+	var table: VBoxContainer = VBoxContainer.new()
+	table.add_theme_constant_override("separation", 0)
+	table.add_child(_captions())
+	for row: Row in rows:
+		table.add_child(_line(row))
+	add_child(table)
+	add_child(HSeparator.new())
+	for row: Row in rows:
+		if row.kind.id == class_id:
+			add_child(_about(row))
+
+
+## What the regions bring, what the people keep of it and what the soldiers cost.
+func _summary() -> HBoxContainer:
+	var state: GameState = Game.core.state
+	var player: PlayerState = state.current()
+	var income: Dictionary[String, int] = Economy.income_of(Game.content, state, player.id)
+	var purse: Classes.Purse = Classes.purse_of(Game.content, state, player)
+	var kept: int = purse.leaders + purse.of(ClassesDef.COMMONERS) + purse.of(ClassesDef.ELITES)
+	var line: HBoxContainer = HBoxContainer.new()
+	line.add_theme_constant_override("separation", 8)
+	line.add_child(ResourceIcon.make(Classes.GOLD, 22.0))
+	line.add_child(Parchment.label(Lang.t("You get %d gold a month, your people keep %s, your soldiers want %s") % [
+		income[Classes.GOLD] if income.has(Classes.GOLD) else 0, gold(kept), gold(wages() * Classes.FINE)]))
+	if player.paid < 100:
+		line.add_child(Parchment.label(Lang.t("Last month they got only %d%%") % player.paid, BAD))
+	return line
+
+
+## Hundredths of gold the soldiers want each month after tax.
+static func wages() -> int:
+	var player: PlayerState = Game.core.state.current()
+	return floori(Classes.wages_of(Game.content, Game.core.state, player.id) * (100 - Classes.tax_of(Game.content, player, ClassesDef.SOLDIERS)) / 100.0)
+
+
+## Hundred thousandths of a gold piece as text: "2.5".
+static func gold(fine: int) -> String:
+	return String.num(fine / (100.0 * Classes.FINE), 1)
+
+
+func _picker() -> OptionButton:
+	var pick: OptionButton = OptionButton.new()
+	pick.focus_mode = Control.FOCUS_NONE
+	pick.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	pick.custom_minimum_size = Vector2(260, 0)
+	pick.add_item(Lang.t("All your regions"))
+	for index: int in regions.size():
+		pick.add_item(RegionInfo.name_of(regions[index].x, regions[index].y))
+		if regions[index] == place:
+			pick.select(index + 1)
+	pick.item_selected.connect(func(index: int) -> void: chosen.emit(class_id, regions[index - 1] if index > 0 else Classes.ALL))
+	return pick
+
+
+func _captions() -> HBoxContainer:
+	var line: HBoxContainer = _columns()
+	var words: PackedStringArray = [Lang.t("Class"), Lang.t("People"), Lang.t("Happiness"), Lang.t("Prosperity"), Lang.t("Tax"), "", Lang.t("Rebellion")]
+	var tips: PackedStringArray = ["", "", Lang.t("From taxes and needs. Below %d they work and multiply less, and may rebel.") % Game.content.classes.calm,
+		Lang.t("How much they own, from the gold they keep each month."), Lang.t("The part of their share of the gold you take, or of the soldiers' wages."), "",
+		Lang.t("How likely they are to rebel. Rebellions do not break out yet.")]
+	for index: int in words.size():
+		var word: Label = Parchment.label(words[index], Parchment.FADED_INK, 13)
+		word.tooltip_text = tips[index]
+		word.mouse_filter = Control.MOUSE_FILTER_PASS
+		_put(line, word, index)
+	return line
+
+
+static func _columns() -> HBoxContainer:
+	var line: HBoxContainer = HBoxContainer.new()
+	line.add_theme_constant_override("separation", 8)
+	line.custom_minimum_size = Vector2(0, 32)
+	return line
+
+
+static func _put(line: HBoxContainer, cell: Control, column: int) -> void:
+	cell.custom_minimum_size.x = WIDTHS[column]
+	cell.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(cell)
+
+
+static func mood_color(happiness: int) -> Color:
+	if happiness < Game.content.classes.calm:
+		return BAD
+	return FAIR if happiness < Game.content.classes.start else GOOD
+
+
+func _line(row: Row) -> PanelContainer:
+	var frame: PanelContainer = PanelContainer.new()
+	var look_of: StyleBoxFlat = StyleBoxFlat.new()
+	look_of.bg_color = Color(0.17, 0.12, 0.08, 0.13 if row.kind.id == class_id else 0.0)
+	look_of.set_corner_radius_all(3)
+	frame.add_theme_stylebox_override("panel", look_of)
+	frame.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	frame.gui_input.connect(func(event: InputEvent) -> void:
+		var click: InputEventMouseButton = event as InputEventMouseButton
+		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+			chosen.emit(row.kind.id, place))
+	var line: HBoxContainer = _columns()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var title: HBoxContainer = HBoxContainer.new()
+	title.add_theme_constant_override("separation", 8)
+	title.mouse_filter = Control.MOUSE_FILTER_PASS
+	title.tooltip_text = row.kind.description
+	title.add_child(TileBar.icon(SYMBOLS[row.kind.id], 24.0))
+	title.add_child(Parchment.label(row.kind.name))
+	_put(line, title, 0)
+	if row.kind.id == ClassesDef.RULER:
+		var ruler: UnitState = Classes.ruler_of(Game.core.state, Game.core.state.current().id)
+		line.add_child(Parchment.label(unit_name(ruler) if ruler != null else Lang.t("The throne is empty: choose a ruler"), Parchment.INK if ruler != null else BAD))
+		frame.add_child(line)
+		return frame
+	_put(line, Parchment.label("%d" % row.people if row.people > 0 else "–", Parchment.INK if row.people > 0 else Parchment.FADED_INK), 1)
+	if row.feels:
+		var next: int = Provision.toward(row.happiness, row.goal, row.kind.change)
+		_put(line, Meter.make(row.happiness, "%d" % row.happiness if next == row.happiness else "%d → %d" % [row.happiness, next], mood_color(row.happiness),
+			Lang.t("%d now, %d next month, going to %d") % [row.happiness, next, row.goal]), 2)
+		_put(line, Meter.make(row.prosperity, "%d%%" % row.prosperity, RICH, Lang.t("How much they own, from the gold they keep each month.")), 3)
+	else:
+		_put(line, Control.new(), 2)
+		_put(line, Control.new(), 3)
+	_add_tax(line, row)
+	if row.rebellion >= 0:
+		_put(line, Meter.make(ceili(row.rebellion / 100.0), "%s%%" % String.num(row.rebellion / 100.0, 1), BAD, Lang.t("How likely they are to rebel. Rebellions do not break out yet.")), 6)
+	else:
+		_put(line, Control.new(), 6)
+	frame.add_child(line)
+	return frame
+
+
+func _add_tax(line: HBoxContainer, row: Row) -> void:
+	if not ClassesDef.TAXED.has(row.kind.id):
+		_put(line, Control.new(), 4)
+		_put(line, Control.new(), 5)
+		return
+	var player: PlayerState = Game.core.state.current()
+	var tax: int = Classes.tax_of(Game.content, player, row.kind.id)
+	var percent: Label = Parchment.label("%d%%" % tax)
+	var slider: HSlider = HSlider.new()
+	slider.max_value = 100.0
+	slider.step = 5.0
+	slider.value = tax
+	slider.scrollable = false
+	slider.focus_mode = Control.FOCUS_NONE
+	slider.tooltip_text = Lang.t("They accept %d%% in all your regions") % row.kind.fair
+	slider.value_changed.connect(func(value: float) -> void: percent.text = "%d%%" % roundi(value))
+	slider.drag_ended.connect(func(changed: bool) -> void:
+		if changed:
+			Game.submit(SetTaxCommand.create(player.id, row.kind.id, roundi(slider.value))))
+	_put(line, slider, 4)
+	_put(line, percent, 5)
+
+
+## Everything about one class.
+func _about(row: Row) -> VBoxContainer:
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	var told: Label = Parchment.label(row.kind.description, Parchment.FADED_INK, 14)
+	told.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(told)
+	var halves: HBoxContainer = HBoxContainer.new()
+	halves.add_theme_constant_override("separation", 40)
+	if row.feels:
+		halves.add_child(_why(row))
+	var facts: VBoxContainer = VBoxContainer.new()
+	facts.custom_minimum_size = Vector2(480, 0)
+	facts.add_theme_constant_override("separation", 3)
+	match row.kind.id:
+		ClassesDef.RULER:
+			_add_throne(facts)
+		ClassesDef.LEADERS:
+			_add_leaders(facts, row)
+		ClassesDef.SOLDIERS:
+			_add_soldiers(facts, row)
+		ClassesDef.SLAVES:
+			_add_slaves(facts, row)
+		_:
+			_add_people(facts, row)
+	halves.add_child(facts)
+	column.add_child(halves)
+	return column
+
+
+## What weighs on them, in points of happiness.
+func _why(row: Row) -> VBoxContainer:
+	var column: VBoxContainer = VBoxContainer.new()
+	column.custom_minimum_size = Vector2(330, 0)
+	column.add_theme_constant_override("separation", 1)
+	column.add_child(Parchment.label(Lang.t("Why they are this happy"), Parchment.FADED_INK, 14))
+	for reason: Classes.Reason in row.reasons:
+		var line: HBoxContainer = HBoxContainer.new()
+		line.add_theme_constant_override("separation", 8)
+		var points: Label = Parchment.label("%+d" % reason.points, GOOD if reason.points > 0 else BAD)
+		points.custom_minimum_size = Vector2(38, 0)
+		points.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		line.add_child(points)
+		line.add_child(Parchment.label(cause_text(reason)))
+		column.add_child(line)
+	column.add_child(Parchment.label(Lang.t("Goes to %d, at most %d a month") % [row.goal, row.kind.change] if row.goal != row.happiness else Lang.t("It stays as it is"), Parchment.FADED_INK, 14))
+	return column
+
+
+static func cause_text(reason: Classes.Reason) -> String:
+	match reason.cause:
+		Classes.START:
+			return Lang.t("Peaceful life")
+		Classes.TAX:
+			return Lang.t("Low taxes") if reason.points > 0 else Lang.t("High taxes")
+		Classes.HUNGER:
+			return Lang.t("Hunger")
+		Classes.PLENTY:
+			return Lang.t("Plenty to eat")
+		Classes.UNPAID:
+			return Lang.t("Wages not paid")
+		Classes.ENEMIES:
+			return Lang.t("Enemy armies in the region")
+		Classes.NO_RULER:
+			return Lang.t("Nobody rules")
+		Classes.CONQUERED:
+			return Lang.t("New masters (fades)")
+		Classes.DEFEAT:
+			return Lang.t("A lost battle (fades)")
+		Classes.RULER_DEAD:
+			return Lang.t("The ruler died (fades)")
+	return reason.cause
+
+
+static func unit_name(unit: UnitState) -> String:
+	return Game.content.get_unit(unit.def_id).name.trim_suffix(" (placeholder)")
+
+
+static func _fact(into: VBoxContainer, symbol: String, text: String) -> void:
+	into.add_child(TileWindow.told(symbol, text))
+
+
+func _add_throne(facts: VBoxContainer) -> void:
+	var state: GameState = Game.core.state
+	var player: PlayerState = state.current()
+	var ruler: UnitState = Classes.ruler_of(state, player.id)
+	if ruler != null:
+		var line: HBoxContainer = HBoxContainer.new()
+		line.add_theme_constant_override("separation", 12)
+		line.add_child(Parchment.portrait(ruler.def_id))
+		var told: VBoxContainer = VBoxContainer.new()
+		told.add_child(Parchment.label(unit_name(ruler)))
+		told.add_child(Parchment.label(Lang.t("Level %d") % Experience.level_of(Game.content, ruler), Parchment.FADED_INK))
+		line.add_child(told)
+		facts.add_child(line)
+		return
+	var leaders: Array[UnitState] = Classes.leaders_of(Game.content, state, player.id)
+	facts.add_child(Parchment.label(Lang.t("Who takes the throne? The new ruler stays the commander they are and learns none of the hero's rituals.") if not leaders.is_empty()
+		else Lang.t("You have no leader who could take the throne. Find a new commander first."), BAD))
+	if player.ruler != 0:
+		return
+	for leader: UnitState in leaders:
+		var line: HBoxContainer = _leader_line(leader, Classes.mood_of(Game.content, state, player, ClassesDef.LEADERS, Classes.ALL))
+		line.add_child(ModalPanel.button(Lang.t("Crown"), func() -> void: Game.submit(ChooseRulerCommand.create(player.id, leader.id))))
+		facts.add_child(line)
+
+
+func _leader_line(leader: UnitState, mood: ClassMood) -> HBoxContainer:
+	var line: HBoxContainer = HBoxContainer.new()
+	line.add_theme_constant_override("separation", 10)
+	line.add_child(Parchment.portrait(leader.def_id, 32.0))
+	var called: Label = Parchment.label(Lang.t("%s, level %d") % [unit_name(leader), Experience.level_of(Game.content, leader)])
+	called.custom_minimum_size = Vector2(180, 0)
+	line.add_child(called)
+	var loyalty: int = Classes.loyalty_of(Game.content, leader)
+	var loyal: Meter = Meter.make(loyalty, Lang.t("Loyalty %d") % loyalty, mood_color(loyalty), Lang.t("The more loyal, the less likely to rebel. It follows the happiness of your leaders, a point a month."))
+	loyal.custom_minimum_size = Vector2(120, 20)
+	loyal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(loyal)
+	var risk: int = Classes.risk_of(Game.content, mood, leader)
+	line.add_child(Parchment.label(Lang.t("Rebellion %s%%") % String.num(risk / 100.0, 1), BAD if risk > 0 else Parchment.FADED_INK))
+	return line
+
+
+func _add_leaders(facts: VBoxContainer, row: Row) -> void:
+	var state: GameState = Game.core.state
+	var player: PlayerState = state.current()
+	if row.people == 0:
+		facts.add_child(Parchment.label(_elsewhere(row), Parchment.FADED_INK))
+		return
+	var purse: Classes.Purse = Classes.purse_of(Game.content, state, player)
+	facts.add_child(_with_gold(Lang.t("They keep %s gold a month together") % gold(purse.leaders)))
+	var mood: ClassMood = Classes.mood_of(Game.content, state, player, ClassesDef.LEADERS, Classes.ALL)
+	for leader: UnitState in Classes.leaders_of(Game.content, state, player.id):
+		facts.add_child(_leader_line(leader, mood))
+
+
+static func _with_gold(text: String) -> HBoxContainer:
+	var line: HBoxContainer = HBoxContainer.new()
+	line.add_theme_constant_override("separation", 8)
+	line.add_child(ResourceIcon.make(Classes.GOLD, 18.0))
+	line.add_child(Parchment.label(text))
+	return line
+
+
+## Why the table shows none of [param row].
+func _elsewhere(row: Row) -> String:
+	if place != Classes.ALL and (row.kind.id == ClassesDef.LEADERS or row.kind.id == ClassesDef.SOLDIERS):
+		return Lang.t("They belong to no region: look at all your regions.")
+	if regions.is_empty() and row.kind.id == ClassesDef.COMMONERS:
+		return Lang.t("The people of no region obey you now: you need the most control of one, at least %d.") % Game.content.regions.people_obey
+	return Lang.t("You have none.")
+
+
+func _add_soldiers(facts: VBoxContainer, row: Row) -> void:
+	if row.people == 0:
+		facts.add_child(Parchment.label(_elsewhere(row), Parchment.FADED_INK))
+		return
+	facts.add_child(_with_gold(Lang.t("They want %s gold a month") % gold(wages() * Classes.FINE)))
+	facts.add_child(_with_gold(Lang.t("They got %d%% of it last month") % Game.core.state.current().paid))
+	var rules: ClassesDef = Game.content.classes
+	_fact(facts, "soldier", Lang.t("%s gold for 10 soldiers, %s for 10 mercenaries; spirits, slaves and commanders want none") % [
+		String.num(rules.wage_soldier / 10.0, 1), String.num(rules.wage_mercenary / 10.0, 1)])
+
+
+func _add_slaves(facts: VBoxContainer, row: Row) -> void:
+	if row.people == 0:
+		facts.add_child(Parchment.label(Lang.t("You have none."), Parchment.FADED_INK))
+		return
+	var state: GameState = Game.core.state
+	var player: PlayerState = state.current()
+	var in_regions: int = 0
+	var people: int = 0
+	for at: Vector2i in regions:
+		in_regions += Classes.slaves_in(Game.content, state, at)
+		people += state.worlds[at.x].regions.list[at.y].residents() + Population.workers_in(Game.content, state, at.x, at.y)
+	var in_armies: int = Classes.count(Game.content, state, player.id, ClassesDef.SLAVES, Classes.ALL, [])
+	var share: int = Classes.slave_share(in_regions, in_armies, people)
+	_fact(facts, "slave", Lang.t("%d%% of your people are slaves: %d in your regions, %d in your armies") % [share, in_regions, in_armies])
+	_fact(facts, "rebellion", Lang.t("Rebellion grows by %s%% a month") % String.num(Classes.stir(share) / 100.0, 2))
+	_fact(facts, "hammer", Lang.t("At work they make %d%% of what others make. Slaves you dismiss from an army can work where they stand.") % Game.content.classes.slave_work)
+
+
+func _add_people(facts: VBoxContainer, row: Row) -> void:
+	var state: GameState = Game.core.state
+	var player: PlayerState = state.current()
+	var rules: ClassesDef = Game.content.classes
+	if row.people == 0:
+		facts.add_child(Parchment.label(_elsewhere(row), Parchment.FADED_INK))
+	else:
+		var purse: Classes.Purse = Classes.purse_of(Game.content, state, player)
+		var kept: int = purse.of(row.kind.id)
+		if place != Classes.ALL:
+			var here: Vector2i = purse.regions[place] if purse.regions.has(place) else Vector2i.ZERO
+			kept = here.x if row.kind.id == ClassesDef.COMMONERS else here.y
+		facts.add_child(_with_gold(Lang.t("They keep %s gold a month together") % gold(kept)))
+	if row.kind.id == ClassesDef.COMMONERS:
+		if place != Classes.ALL:
+			var region: RegionMap.Region = state.worlds[place.x].regions.list[place.y]
+			_fact(facts, "ration" if region.fed >= 100 else "hunger", RegionInfo.fed_text(region.fed).get_slice("\n", 0))
+			_fact(facts, "hammer", Lang.t("They do %d%% of their work") % Classes.will_percent(Game.content, region))
+			_fact(facts, "growth", Lang.t("%d%% of the usual births") % floori(Classes.growth_percent(Game.content, region) * Provision.growth_percent(region.fed) / 100.0))
+		_fact(facts, "elite", Lang.t("From %d%% prosperity on they rise to elites, where a town or citadel stands") % rules.elite_from)
+		if place == Classes.ALL:
+			_add_least_happy(facts)
+	elif place != Classes.ALL and row.people > 0:
+		_fact(facts, "hammer", Lang.t("All work in the region makes %d%% more through them") % Classes.elite_bonus(Game.content, state, place.x, state.worlds[place.x].regions.list[place.y]))
+
+
+## The region whose commoners are the least happy, to look at with a click.
+func _add_least_happy(facts: VBoxContainer) -> void:
+	var state: GameState = Game.core.state
+	var worst: Vector2i = Classes.ALL
+	var least: int = 101
+	for at: Vector2i in regions:
+		var happiness: int = Classes.mood_of(Game.content, state, state.current(), ClassesDef.COMMONERS, at).happiness
+		if happiness < least:
+			least = happiness
+			worst = at
+	if regions.size() < 2:
+		return
+	var look_there: Button = ModalPanel.button(Lang.t("Least happy: %s (%d)") % [RegionInfo.name_of(worst.x, worst.y), least], func() -> void: chosen.emit(class_id, worst))
+	look_there.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	facts.add_child(look_there)

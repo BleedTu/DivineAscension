@@ -224,3 +224,49 @@ func test_a_region_whose_people_obey_you_is_yours_without_a_site() -> void:
 		levels[tile] = 100
 	map.set_strength(0, levels)
 	assert_true(RegionInfo.own_regions().has(Vector2i(0, _region())))
+
+
+func test_the_population_page_shows_the_classes_and_sets_their_taxes() -> void:
+	var state: GameState = Game.core.state
+	var window: EconomyWindow = EconomyWindow.new()
+	add_child_autofree(window)
+	window.open(EconomyWindow.PEOPLE)
+	var page: PopulationPage = window.find_children("*", "PopulationPage", true, false)[0]
+	assert_eq(page.rows.map(func(row: PopulationPage.Row) -> String: return row.kind.id), Array(ClassesDef.ORDER))
+	assert_eq(page.rows[0].people, 1, "the hero rules")
+	assert_eq(page.rows[4].people, Classes.commoners_in(Game.content, state, Vector2i(0, _region())))
+	assert_eq(page.class_id, ClassesDef.COMMONERS)
+	var sliders: Array[Node] = page.find_children("*", "HSlider", true, false)
+	assert_eq(sliders.size(), ClassesDef.TAXED.size())
+	var slider: HSlider = sliders[3]
+	slider.value = 80
+	slider.drag_ended.emit(true)
+	assert_eq(state.players[0].taxes, {"commoners": 80} as Dictionary[String, int])
+	page.chosen.emit(ClassesDef.COMMONERS, Vector2i(0, _region()))
+	page = window.find_children("*", "PopulationPage", true, false)[-1]
+	assert_eq(page.place, Vector2i(0, _region()))
+	assert_eq(page.rows[3].people, 0, "soldiers belong to no region")
+	var causes: Array = page.rows[4].reasons.map(func(reason: Classes.Reason) -> String: return reason.cause)
+	assert_has(causes, Classes.TAX)
+
+
+func test_every_class_can_be_looked_at_and_an_empty_throne_is_filled() -> void:
+	var state: GameState = Game.core.state
+	var army: ArmyState = state.armies_of(0)[0]
+	var leader: UnitState = UnitState.create(state.new_id(), Game.content.get_unit("captain"))
+	army.units.append(leader)
+	army.units.append(UnitState.create(state.new_id(), Game.content.get_unit("slave")))
+	state.worlds[0].regions.list[_region()].elites["human"] = 4
+	for class_id: String in ClassesDef.ORDER:
+		for place: Vector2i in [Classes.ALL, Vector2i(0, _region())] as Array[Vector2i]:
+			var page: PopulationPage = PopulationPage.make(class_id, place)
+			add_child_autofree(page)
+			assert_gt(page.get_child_count(), 4, class_id)
+	state.players[0].ruler = 0
+	var throne: PopulationPage = PopulationPage.make("", Classes.ALL)
+	add_child_autofree(throne)
+	assert_eq(throne.class_id, ClassesDef.RULER, "an empty throne comes first")
+	var crowns: Array[Button] = _buttons(throne, "Crown")
+	assert_eq(crowns.size(), 2)
+	crowns[1].pressed.emit()
+	assert_eq(state.players[0].ruler, leader.id)

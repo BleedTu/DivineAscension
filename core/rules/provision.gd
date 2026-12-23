@@ -6,7 +6,8 @@ extends RefCounted
 ## - food: the land feeds as many people of a region as it started with ([member RegionMap.Region.start]); the others eat
 ##   from the store of the player they obey, and so do the soldiers of every army but those who need no food. Regions
 ##   that obey nobody, or an NPC faction, live on the food made there and take nobody's;
-## - upkeep: sites that need workers take a little of another good from whoever holds them.
+## - upkeep: sites that need workers take a little of another good from whoever holds them;
+## - wages: soldiers want gold ([method Classes.wage_of]).
 ##
 ## The player sets how much each gets ("percent" of what it needs) and who comes first when the store does not reach
 ## ("rank"): for all armies, all regions and all buildings ([constant ARMIES], [constant REGIONS], [constant UPKEEP]), and
@@ -19,6 +20,8 @@ extends RefCounted
 const ARMIES: String = "armies"
 const REGIONS: String = "regions"
 const UPKEEP: String = "upkeep"
+## The one claim for gold: it cannot be set ([SetTaxCommand] lowers it).
+const WAGES: String = "wages"
 ## Who gets theirs first when there is too little.
 const FIRST: int = 0
 const EQUAL: int = 1
@@ -68,13 +71,15 @@ class Plan:
 	var player: int = -1
 	var food: Array[Claim] = []
 	var upkeep: Array[Claim] = []
+	## The wages of the soldiers, if they want any ([Classes]).
+	var wages: Array[Claim] = []
 	## Whole goods taken from the store.
 	var taken: Dictionary[String, int] = {}
 
 	## What everyone asks for as they are set, whether the store reaches or not, in whole goods.
 	func asked() -> Dictionary[String, int]:
 		var total: Dictionary[String, int] = {}
-		for claim: Claim in food + upkeep:
+		for claim: Claim in food + upkeep + wages:
 			total[claim.good] = (total[claim.good] if total.has(claim.good) else 0) + claim.cost()
 		for good: String in total:
 			total[good] = ceili(total[good] / 100.0)
@@ -194,7 +199,7 @@ static func _plan(content: ContentDB, state: GameState, player: PlayerState, obe
 		var claim: Claim = _claim(content, player, region_key(place.x, place.y))
 		claim.place = place
 		claim.region = region
-		var people: int = region.free_people() + Population.workers_in(content, state, place.x, place.y)
+		var people: int = region.residents() + Population.workers_in(content, state, place.x, place.y)
 		claim.need = need_of(content, region, people)
 		claim.extra = floori(people * 100.0 / rules.food_people_extra)
 		plan.food.append(claim)
@@ -213,8 +218,15 @@ static func _plan(content: ContentDB, state: GameState, player: PlayerState, obe
 			claim.sites.assign(kinds[def_id])
 			claim.need = content.get_site(def_id).upkeep[good] * claim.sites.size() * 100
 			plan.upkeep.append(claim)
-	# What buildings take goes first: only food is eaten, and no building takes food.
-	for claims: Array[Claim] in [plan.upkeep, plan.food]:
+	var owed: int = Classes.wages_of(content, state, player.id)
+	if owed > 0:
+		var claim: Claim = Claim.new()
+		claim.key = WAGES
+		claim.good = Classes.GOLD
+		claim.need = floori(owed * (100 - Classes.tax_of(content, player, ClassesDef.SOLDIERS)) / 100.0)
+		plan.wages.append(claim)
+	# Wages go first, then what buildings take: only food is eaten, and no building takes food.
+	for claims: Array[Claim] in [plan.wages, plan.upkeep, plan.food]:
 		var goods: PackedStringArray = PackedStringArray()
 		for claim: Claim in claims:
 			if not goods.has(claim.good):
@@ -301,7 +313,12 @@ static func apply(content: ContentDB, state: GameState, meals: Array[Plan]) -> A
 			events.append(GameEvent.make(GameEvent.FOOD_SHORT, hungry))
 		for good: String in unpaid:
 			events.append(GameEvent.make(GameEvent.UPKEEP_SHORT, {"player": plan.player, "good": good, "sites": unpaid[good]}))
-		_forget_gone(state, state.players[plan.player])
+		var player: PlayerState = state.players[plan.player]
+		player.paid = plan.wages[0].got() if not plan.wages.is_empty() else 100
+		player.wages = plan.wages[0].given if not plan.wages.is_empty() else 0
+		if player.paid < 100:
+			events.append(GameEvent.make(GameEvent.WAGES_SHORT, {"player": plan.player, "percent": player.paid}))
+		_forget_gone(state, player)
 	for world: int in state.worlds.size():
 		var map: RegionMap = Population.on(state, world)
 		for region: int in map.list.size() if map != null else 0:
@@ -320,7 +337,7 @@ static func _forget_gone(state: GameState, player: PlayerState) -> void:
 ## How many percent of what its people need is made in [param region] itself: what those who obey nobody live on.
 static func own_food(content: ContentDB, state: GameState, world: int, region: int) -> int:
 	var lives: RegionMap.Region = state.worlds[world].regions.list[region]
-	var need: int = need_of(content, lives, lives.free_people() + Population.workers_in(content, state, world, region))
+	var need: int = need_of(content, lives, lives.residents() + Population.workers_in(content, state, world, region))
 	if need == 0:
 		return 100
 	var made: int = 0
@@ -349,7 +366,8 @@ static func damage_percent(fed: int) -> int:
 	return fed if fed >= 100 else 75 + floori(fed / 4.0)
 
 
-## How many percent of what it makes [param site] makes now: hungry workers make less, and one without its upkeep half.
+## How many percent of what it makes [param site] makes now: hungry or unhappy workers make less, elites more
+## ([Classes]), and one without its upkeep half.
 static func output_percent(content: ContentDB, state: GameState, site: SiteState) -> int:
 	var def: SiteDef = content.get_site(site.def_id)
 	if def == null or def.workers <= 0:
@@ -357,7 +375,7 @@ static func output_percent(content: ContentDB, state: GameState, site: SiteState
 	var region: RegionMap.Region = Population.region_at(state, site.pos)
 	if region == null:
 		return 100
-	return floori(work_percent(region.fed) * (50 + floori(site.kept / 2.0)) / 100.0)
+	return floori(work_percent(region.fed) * (50 + floori(site.kept / 2.0)) * Classes.work_percent(content, state, site, region) / 10000.0)
 
 
 ## How well fed the soldiers of [param army] are on average; 100 for those who need no food.

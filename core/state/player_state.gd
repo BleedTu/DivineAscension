@@ -66,9 +66,19 @@ var known_sites: Dictionary[int, int] = {}
 ## How much of the stores armies, regions and buildings get each month and who comes first: (percent, rank) by key
 ## ([method Provision.setting]).
 var shares: Dictionary[String, Vector2i] = {}
+## The classes of their people ([Classes]): the unit id of the ruler (0: dead, [constant UNKNOWN_RULER]: never looked at),
+## the taxes set by class, how leaders, soldiers and slaves feel, and the wages of last month: percent of what was owed,
+## and hundredths of gold.
+var ruler: int = UNKNOWN_RULER
+var taxes: Dictionary[String, int] = {}
+var moods: Dictionary[String, ClassMood] = {}
+var paid: int = 100
+var wages: int = 0
 ## The tiles in sight, worked out by [Sight] and not saved, and what they were worked out for.
 var in_sight: Array[PackedByteArray] = []
 var sight_key: Vector4i = Vector4i(-1, -1, -1, -1)
+
+const UNKNOWN_RULER: int = -1
 
 
 func to_dict() -> Dictionary:
@@ -81,7 +91,8 @@ func to_dict() -> Dictionary:
 		"home_site": home_site, "missed_senate": missed_senate, "vote": vote, "senate_at": senate_at, "proposal": proposal,
 		"relief": relief, "relief_until": relief_until, "feud": feud, "feud_until": feud_until,
 		"feud_against": feud_against, "feud_began": feud_began,
-		"explored": explored.map(_packed_mask), "known_sites": _pairs(known_sites), "shares": _shares_told()}
+		"explored": explored.map(_packed_mask), "known_sites": _pairs(known_sites), "shares": _shares_told(),
+		"ruler": ruler, "taxes": taxes.duplicate(), "moods": ClassMood.told(moods), "paid": paid, "wages": wages}
 
 
 ## A mask of tiles as short text for saves, and back (empty when damaged).
@@ -158,6 +169,13 @@ static func from_dict(data: Dictionary) -> PlayerState:
 		var both: Array = DictRead.get_array(told, str(key))
 		if both.size() == 2:
 			player.shares[str(key)] = Vector2i(roundi(DictRead.to_float(both[0])), roundi(DictRead.to_float(both[1])))
+	player.ruler = DictRead.get_int(data, "ruler", UNKNOWN_RULER)
+	player.moods = ClassMood.read(DictRead.get_dict(data, "moods"))
+	player.paid = DictRead.get_int(data, "paid", 100)
+	player.wages = DictRead.get_int(data, "wages")
+	var set_taxes: Dictionary = DictRead.get_dict(data, "taxes")
+	for key: Variant in set_taxes:
+		player.taxes[str(key)] = clampi(DictRead.get_int(set_taxes, str(key)), 0, 100)
 	var ready: Dictionary = DictRead.get_dict(data, "ready_at")
 	for key: Variant in ready.keys():
 		player.ready_at[str(key)] = DictRead.get_int(ready, str(key))

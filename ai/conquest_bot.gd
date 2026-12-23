@@ -94,6 +94,7 @@ static func play_turn(core: GameCore, player_id: int, attack_players: bool = fal
 	if core.state.regions:
 		events.append_array(LandPlanner.open_sites(core, player_id, _threatened_home(core, player_id, _strongest_home(core, player_id))))
 		events.append_array(LandPlanner.feed_armies_first(core, player_id))
+		events.append_array(LandPlanner.rule_people(core, player_id))
 		_wanted = LandPlanner.spots(core, player_id)
 		_plan_building(core, player_id)
 	events.append_array(_equip_items(core, player_id))

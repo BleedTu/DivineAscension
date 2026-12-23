@@ -23,6 +23,14 @@ class Region:
 	var start: int = 0
 	## How well fed the others are, in percent ([Provision]).
 	var fed: int = 100
+	## How many months in a row they had next to nothing to eat ([method Classes.starve]).
+	var hungry: int = 0
+	## The specialists among the people, by race: they live here beside the free ones and the workers ([Classes]).
+	var elites: Dictionary[String, int] = {}
+	## How commoners and elites feel, by class ([Classes]).
+	var moods: Dictionary[String, ClassMood] = {}
+	## The last player the people obeyed (or nobody), [constant UNKNOWN_MASTER] when never looked at.
+	var obeys: int = UNKNOWN_MASTER
 	## How many people lived there at the start of each of the last months ([constant HISTORY]), this month's last.
 	var history: PackedInt32Array = PackedInt32Array()
 
@@ -31,6 +39,16 @@ class Region:
 		for race: String in free:
 			count += free[race]
 		return count
+
+	func elite_people() -> int:
+		var count: int = 0
+		for race: String in elites:
+			count += elites[race]
+		return count
+
+	## Everyone who lives here but the workers.
+	func residents() -> int:
+		return free_people() + elite_people()
 
 	## Remembers that [param people] live there as the month starts.
 	func remember(people: int) -> void:
@@ -74,6 +92,7 @@ var control: Array[PackedInt32Array] = []
 var control_key: Vector3i = Vector3i(-1, -1, -1)
 
 const NO_CENTRE: int = -99
+const UNKNOWN_MASTER: int = -99
 
 
 func region_at(cell: Vector2i) -> int:
@@ -177,7 +196,8 @@ func to_dict() -> Dictionary:
 	if peopled:
 		var people: Array[Array] = []
 		for region: Region in list:
-			people.append([region.free.duplicate(), region.grown.duplicate(), 0, Array(region.history), region.start, region.fed])
+			people.append([region.free.duplicate(), region.grown.duplicate(), 0, Array(region.history), region.start, region.fed,
+				region.hungry, region.elites.duplicate(), ClassMood.told(region.moods), region.obeys])
 		data["people"] = people
 	return data
 
@@ -250,6 +270,14 @@ static func from_dict(data: Dictionary, tile_count: int) -> RegionMap:
 			if told.size() > 5:
 				made.list[index].start = roundi(DictRead.to_float(told[4]))
 				made.list[index].fed = roundi(DictRead.to_float(told[5], 100.0))
+			# Saves from before the classes have neither moods nor elites.
+			if told.size() > 9:
+				var elites: Dictionary = told[7] if told[7] is Dictionary else {}
+				var moods: Dictionary = told[8] if told[8] is Dictionary else {}
+				made.list[index].hungry = roundi(DictRead.to_float(told[6]))
+				made.list[index].elites = people_from(elites)
+				made.list[index].moods = ClassMood.read(moods)
+				made.list[index].obeys = roundi(DictRead.to_float(told[9]))
 			# Saves from before the numbers were remembered have none.
 			if told.size() > 3 and told[3] is Array:
 				var before: Array = told[3]

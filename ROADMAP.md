@@ -224,13 +224,12 @@ Seasons change the land: in winter snow everywhere except dry lands, affecting m
 ## Then: people (after the population design is final)
 
 ### 11. 🔶 Population
-**Done, a first version** (games with regions only): every region has people, stored by race, who are free, workers or soldiers; only the free ones multiply, without a limit but their food; people and soldiers eat from the stores, and hunger slows births, work, healing and damage; recruits and levies leave them and dismissed soldiers join them; they obey the faction with the most control of the region; towns recruit troops. NPC factions are left out so far. The rest of this step is open.
+**Done, a first version** (games with regions only): every region has people, stored by race, who are free, workers or soldiers; only the free ones multiply, without a limit but their food; people and soldiers eat from the stores, and hunger slows births, work, healing and damage; recruits and levies leave them and dismissed soldiers join them; they obey the faction with the most control of the region; towns recruit troops. NPC factions are left out so far. The classes (ruler, leaders, elites, soldiers, commoners, slaves) with taxes, wages, prosperity, happiness and a rebellion percent, the ruler's death and a chosen successor, people dying of hunger, and a Population page in the Economy window. **Next:** housing as a soft limit to how many live in a region, then the rebellions, one at a time, a different one for each class. The rest of this step is open.
 - **Per region:** a population with a race, size and growth. It grows with food, safety and happiness.
 - **People are workers or soldiers:** they staff buildings, and recruits leave the population (*open: recommended by the design chat*). A lost battle leaves empty farms; disbanded soldiers settle where they stand.
 - **One order per region** instead of assigning workers: **Grow** (more people, fewer goods), **Work** (more goods, happiness falls), **Levy** (fast recruits, production collapses), **Pacify** (control through terror, happiness falls).
-- **Classes:** leaders, elites, soldiers, commoners, slaves.
-- **Starting stats:** happiness, loyalty and rebellion. The rest (prosperity, power, authority) are added where they make a decision different.
-- **Choices:** taxes and terror.
+- **More stats** (power, authority) are added where they make a decision different.
+- **More choices:** terror.
 - **Rebels:** each class that rises up brings its own kind of rebel army.
 - **Rebel battles** can be negotiated in the battle preview (pay, a new law, a demanded resource), or fought.
 - **Option for later: religion.** Each class could have a faith, shown in the population tab, once the religion design is ready.

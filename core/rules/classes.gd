@@ -1,0 +1,620 @@
+class_name Classes
+extends RefCounted
+## The classes of a faction's people, in games whose regions have people ([Population]); numbers: data/classes.json.
+##
+## - who belongs to which ([method count]): the ruler (one unit, [member PlayerState.ruler]), the leaders (every other
+##   commander), the soldiers (troops who want wages), the commoners and elites of the regions, and the slaves (troops and
+##   people tagged so). Everyone but the ruler feels as a class: commoners and elites in each region apart
+##   ([member RegionMap.Region.moods]), the others all of a player's together ([member PlayerState.moods]);
+## - gold: of what reaches a player ([RegionControl]), a share belongs to the classes; the player's tax decides how much of
+##   that share they take ([method gold_left]). Soldiers get wages instead ([Provision] pays them), which can be taxed too;
+## - prosperity: what each of them owns, from what they kept ([method prosperity]). Rich commoners become elites, who add to
+##   all work in their region;
+## - happiness: moves each month toward what taxes, needs and blows make of it ([method reasons]). Unhappy people work and
+##   multiply less, and their rebellion percent rises. Nobody rebels yet;
+## - slaves have no happiness: rebellion grows among them by itself, faster the more they are;
+## - each leader has a loyalty ([method loyalty_of]), which makes them more or less likely to rebel than the others.
+
+# Why a class is as happy as it is ([Reason]); those from CONQUERED on are blows that fade.
+const START: String = "start"
+const TAX: String = "tax"
+const HUNGER: String = "hunger"
+const PLENTY: String = "plenty"
+const UNPAID: String = "unpaid"
+const ENEMIES: String = "enemies"
+const NO_RULER: String = "no_ruler"
+const CONQUERED: String = "conquered"
+const DEFEAT: String = "defeat"
+const RULER_DEAD: String = "ruler_dead"
+## Units and people with this tag, or of this race, are slaves.
+const SLAVE: String = "slave"
+const GOLD: String = "gold"
+## In place of a region: all of a player's.
+const ALL: Vector2i = Vector2i(-1, -1)
+## Ten thousandths: everything.
+const WHOLE: int = 10000
+## Hundred thousandths of a gold piece ([member ClassMood.wealth]) in a hundredth of one.
+const FINE: int = 1000
+
+## Something that weighs on a class, in points of happiness.
+class Reason:
+	var cause: String = ""
+	var points: int = 0
+
+	static func make(of_cause: String, of_points: int) -> Reason:
+		var reason: Reason = Reason.new()
+		reason.cause = of_cause
+		reason.points = of_points
+		return reason
+
+## What the classes keep of one player's gold each month, in hundred thousandths of a gold piece.
+class Purse:
+	var leaders: int = 0
+	## By region (world, region): (commoners, elites).
+	var regions: Dictionary[Vector2i, Vector2i] = {}
+
+	func of(class_id: String) -> int:
+		if class_id == ClassesDef.LEADERS:
+			return leaders
+		var total: int = 0
+		for place: Vector2i in regions:
+			total += regions[place].x if class_id == ClassesDef.COMMONERS else (regions[place].y if class_id == ClassesDef.ELITES else 0)
+		return total
+
+
+# --- Who belongs to which ---
+
+static func is_slave(def: UnitDef) -> bool:
+	return def != null and def.tags.has(SLAVE)
+
+
+## Hundredths of gold [param def] wants each month; 0 for commanders and those who fight for no pay.
+static func wage_of(content: ContentDB, def: UnitDef) -> int:
+	if def == null or def.commander:
+		return 0
+	for tag: String in def.tags:
+		if content.classes.wage_none.has(tag):
+			return 0
+	return content.classes.wage_mercenary if def.tags.has("mercenary") else content.classes.wage_soldier
+
+
+## Hundredths of gold the soldiers of [param player] want each month, before tax.
+static func wages_of(content: ContentDB, state: GameState, player: int) -> int:
+	var owed: int = 0
+	for army: ArmyState in state.armies_of(player, true):
+		for unit: UnitState in army.units:
+			owed += wage_of(content, content.get_unit(unit.def_id))
+	return owed
+
+
+## The commanders of [param player] but the ruler.
+static func leaders_of(content: ContentDB, state: GameState, player: int) -> Array[UnitState]:
+	var found: Array[UnitState] = []
+	var ruler: int = state.players[player].ruler
+	for army: ArmyState in state.armies_of(player, true):
+		for unit: UnitState in army.units:
+			var def: UnitDef = content.get_unit(unit.def_id)
+			if def != null and def.commander and unit.id != ruler:
+				found.append(unit)
+	return found
+
+
+## The ruler of [param player]; null when nobody rules.
+static func ruler_of(state: GameState, player: int) -> UnitState:
+	var ruler: int = state.players[player].ruler
+	if ruler <= 0:
+		return null
+	for army: ArmyState in state.armies_of(player, true):
+		for unit: UnitState in army.units:
+			if unit.id == ruler:
+				return unit
+	return null
+
+
+## How many slaves live and work in region [param place].
+static func slaves_in(content: ContentDB, state: GameState, place: Vector2i) -> int:
+	var region: RegionMap.Region = state.worlds[place.x].regions.list[place.y]
+	var found: int = region.free[SLAVE] if region.free.has(SLAVE) else 0
+	for site: SiteState in RegionControl.sites_in(content, state, place.x, place.y):
+		found += site.workers[SLAVE] if site.workers.has(SLAVE) else 0
+	return found
+
+
+static func commoners_in(content: ContentDB, state: GameState, place: Vector2i) -> int:
+	var region: RegionMap.Region = state.worlds[place.x].regions.list[place.y]
+	return region.free_people() + Population.workers_in(content, state, place.x, place.y) - slaves_in(content, state, place)
+
+
+## How many of [param player]'s people are of [param class_id]: in region [param place], or in all of [param obeying]
+## (the regions that obey them) and their armies for [constant ALL].
+static func count(content: ContentDB, state: GameState, player: int, class_id: String, place: Vector2i, obeying: Array[Vector2i]) -> int:
+	var here: Array[Vector2i] = obeying
+	if place != ALL:
+		here = [place]
+	var found: int = 0
+	match class_id:
+		ClassesDef.RULER:
+			return 1 if place == ALL and ruler_of(state, player) != null else 0
+		ClassesDef.LEADERS:
+			return leaders_of(content, state, player).size() if place == ALL else 0
+		ClassesDef.ELITES:
+			for at: Vector2i in here:
+				found += state.worlds[at.x].regions.list[at.y].elite_people()
+		ClassesDef.COMMONERS:
+			for at: Vector2i in here:
+				found += commoners_in(content, state, at)
+		ClassesDef.SLAVES:
+			for at: Vector2i in here:
+				found += slaves_in(content, state, at)
+	if place == ALL and (class_id == ClassesDef.SLAVES or class_id == ClassesDef.SOLDIERS):
+		for army: ArmyState in state.armies_of(player, true):
+			for unit: UnitState in army.units:
+				var def: UnitDef = content.get_unit(unit.def_id)
+				if is_slave(def) if class_id == ClassesDef.SLAVES else wage_of(content, def) > 0:
+					found += 1
+	return found
+
+
+## The regions (world, region) whose people obey [param player].
+static func regions_of(content: ContentDB, state: GameState, player: int) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	for world: int in state.worlds.size():
+		var map: RegionMap = Population.on(state, world)
+		for region: int in map.list.size() if map != null else 0:
+			if map.is_present(player, region) and not map.list[region].ocean and Population.commander_of(content, state, world, region) == player:
+				found.append(Vector2i(world, region))
+	return found
+
+
+# --- Gold ---
+
+## Percent of the share of [param class_id] (of their wages for soldiers) that [param player] takes.
+static func tax_of(content: ContentDB, player: PlayerState, class_id: String) -> int:
+	return player.taxes[class_id] if player.taxes.has(class_id) else content.classes.of(player.faction_id, class_id).tax
+
+
+## Percent of the gold that [param class_id] keeps of what reaches [param player].
+static func _kept(content: ContentDB, player: PlayerState, class_id: String) -> int:
+	return content.classes.of(player.faction_id, class_id).share * (100 - tax_of(content, player, class_id))
+
+
+## How many ten thousandths of the gold from [param site] that reaches [param player] are left to them when the classes
+## have kept theirs. [param led]: they have leaders.
+static func gold_left(content: ContentDB, state: GameState, player: PlayerState, site: SiteState, led: bool) -> int:
+	if not Provision.active(state, player):
+		return WHOLE
+	var left: int = WHOLE
+	if led:
+		left -= _kept(content, player, ClassesDef.LEADERS)
+	var region: RegionMap.Region = Population.region_at(state, site.pos)
+	if region == null:
+		return left
+	if not region.free.is_empty() or site.worker_count() > 0:
+		left -= _kept(content, player, ClassesDef.COMMONERS)
+	if not region.elites.is_empty():
+		left -= _kept(content, player, ClassesDef.ELITES)
+	return left
+
+
+static func purse_of(content: ContentDB, state: GameState, player: PlayerState) -> Purse:
+	var purse: Purse = Purse.new()
+	if not Provision.active(state, player):
+		return purse
+	var leaders: int = _kept(content, player, ClassesDef.LEADERS) if not leaders_of(content, state, player.id).is_empty() else 0
+	var commoners: int = _kept(content, player, ClassesDef.COMMONERS)
+	var elites: int = _kept(content, player, ClassesDef.ELITES)
+	for site: SiteState in state.sites_of(player.id) + RegionControl.tapped_by(content, state, player.id):
+		var made: Dictionary[String, int] = Economy.made_for_owner(content, state, site) if site.owner == player.id \
+			else WorldRules.site_income(content, state, site)
+		if not made.has(GOLD):
+			continue
+		# Hundredths of gold; times ten thousandths, that is a tenth of FINE.
+		var gold: int = made[GOLD] * RegionControl.goods_of(state, player.id, site)
+		purse.leaders += floori(gold * leaders / 10.0)
+		var region: RegionMap.Region = Population.region_at(state, site.pos)
+		if region == null:
+			continue
+		var place: Vector2i = Vector2i(site.pos.world, state.worlds[site.pos.world].regions.region_at(site.pos.cell))
+		var had: Vector2i = purse.regions[place] if purse.regions.has(place) else Vector2i.ZERO
+		if not region.free.is_empty() or site.worker_count() > 0:
+			had.x += floori(gold * commoners / 10.0)
+		if not region.elites.is_empty():
+			had.y += floori(gold * elites / 10.0)
+		purse.regions[place] = had
+	return purse
+
+
+# --- What they feel ---
+
+## The mood of [param class_id]: in region [param place], or of all [param player] has for the classes that feel together.
+static func mood_of(content: ContentDB, state: GameState, player: PlayerState, class_id: String, place: Vector2i) -> ClassMood:
+	var moods: Dictionary[String, ClassMood] = state.worlds[place.x].regions.list[place.y].moods if place != ALL else player.moods
+	return moods[class_id] if moods.has(class_id) else fresh(content, player.faction_id if player != null else "", class_id)
+
+
+## The mood a class starts with: neither rich nor poor.
+static func fresh(content: ContentDB, faction_id: String, class_id: String) -> ClassMood:
+	var mood: ClassMood = ClassMood.new()
+	mood.happiness = content.classes.start
+	mood.wealth = floori(content.classes.of(faction_id, class_id).ample * FINE / 2.0)
+	return mood
+
+
+## How rich a class with [param mood] is, in percent of what counts as rich for it.
+static func prosperity(kind: ClassesDef.Kind, mood: ClassMood) -> int:
+	return clampi(floori(mood.wealth * 100.0 / (kind.ample * FINE)), 0, 100)
+
+
+## Everything that weighs on [param class_id] of [param player] (null: of nobody) in region [param place], or in all of
+## them for leaders and soldiers. Their happiness moves toward the sum. [param threats]: [method threats].
+static func reasons(content: ContentDB, state: GameState, player: PlayerState, class_id: String, place: Vector2i,
+		threats_now: Dictionary[Vector2i, PackedInt32Array]) -> Array[Reason]:
+	var rules: ClassesDef = content.classes
+	var ruled: bool = player != null and Provision.active(state, player)
+	var kind: ClassesDef.Kind = rules.of(player.faction_id if player != null else "", class_id)
+	var found: Array[Reason] = [Reason.make(START, rules.start)]
+	if ruled:
+		_add(found, TAX, mini(roundi((kind.fair - tax_of(content, player, class_id)) * kind.anger / 10.0), rules.thanks))
+	if kind.needs.has(ClassesDef.FOOD) and place != ALL:
+		var fed: int = state.worlds[place.x].regions.list[place.y].fed
+		_add(found, HUNGER, -roundi(maxi(100 - fed, 0) * rules.hunger / 100.0))
+		_add(found, PLENTY, roundi(maxi(fed - 100, 0) * rules.plenty / 10.0))
+	if kind.needs.has(ClassesDef.PAY) and ruled:
+		_add(found, UNPAID, -roundi((100 - player.paid) * rules.unpaid / 100.0))
+	if place != ALL and ruled and threats_now.has(place):
+		for owner: int in threats_now[place]:
+			if Relations.at_war(content, state, owner, player.id):
+				_add(found, ENEMIES, -rules.enemies)
+				break
+	if ruled and player.ruler == 0:
+		_add(found, NO_RULER, -rules.no_ruler)
+	var mood: ClassMood = mood_of(content, state, player, class_id, place)
+	for cause: String in mood.blows:
+		_add(found, cause, -mood.blows[cause])
+	return found
+
+
+static func _add(found: Array[Reason], cause: String, points: int) -> void:
+	if points != 0:
+		found.append(Reason.make(cause, points))
+
+
+static func sum(found: Array[Reason]) -> int:
+	var total: int = 0
+	for reason: Reason in found:
+		total += reason.points
+	return clampi(total, 0, 100)
+
+
+## Whose armies stand in each region (world, region): players only.
+static func threats(state: GameState) -> Dictionary[Vector2i, PackedInt32Array]:
+	var found: Dictionary[Vector2i, PackedInt32Array] = {}
+	for army_id: int in state.army_ids_sorted():
+		var army: ArmyState = state.armies[army_id]
+		var map: RegionMap = Population.on(state, army.pos.world) if army.owner >= 0 else null
+		if map == null:
+			continue
+		var place: Vector2i = Vector2i(army.pos.world, map.region_at(army.pos.cell))
+		if not found.has(place):
+			found[place] = PackedInt32Array()
+		if not found[place].has(army.owner):
+			found[place].append(army.owner)
+	return found
+
+
+## How loyal leader [param unit] is, out of 100.
+static func loyalty_of(content: ContentDB, unit: UnitState) -> int:
+	if unit.loyalty >= 0:
+		return unit.loyalty
+	var def: UnitDef = content.get_unit(unit.def_id)
+	return content.classes.loyalty_hired if def != null and def.tags.has("mercenary") else content.classes.loyalty_start
+
+
+## Hundredths of a percent: how likely leader [param unit] is to rebel, where the leaders feel [param mood].
+static func risk_of(content: ContentDB, mood: ClassMood, unit: UnitState) -> int:
+	return mini(floori(mood.rebellion * (100 - loyalty_of(content, unit)) * 2 / 100.0), 10000)
+
+
+# --- What comes of it ---
+
+## Percent of their work the people of [param region] do, by the happiness of the commoners.
+static func will_percent(content: ContentDB, region: RegionMap.Region) -> int:
+	var calm: float = _calm(content, region)
+	return roundi(content.classes.work_least + (100 - content.classes.work_least) * calm)
+
+
+## Percent of the usual births in [param region], by the same.
+static func growth_percent(content: ContentDB, region: RegionMap.Region) -> int:
+	return roundi(100 * _calm(content, region))
+
+
+## 1 when the commoners of [param region] are calm or happy, down to 0.
+static func _calm(content: ContentDB, region: RegionMap.Region) -> float:
+	if not region.moods.has(ClassesDef.COMMONERS):
+		return 1.0
+	return minf(region.moods[ClassesDef.COMMONERS].happiness / float(content.classes.calm), 1.0)
+
+
+## Percent of what [param site] would make that it makes with these people: how willing they are, more with elites in the
+## region, less with slaves at work.
+static func work_percent(content: ContentDB, state: GameState, site: SiteState, region: RegionMap.Region) -> int:
+	var percent: float = will_percent(content, region)
+	if site.workers.has(SLAVE):
+		percent *= 1.0 - (100 - content.classes.slave_work) / 100.0 * site.workers[SLAVE] / maxi(site.worker_count(), 1)
+	return floori(percent * (100 + elite_bonus(content, state, site.pos.world, region)) / 100.0)
+
+
+## Percent added to all work in [param region] of [param world] by its elites.
+static func elite_bonus(content: ContentDB, state: GameState, world: int, region: RegionMap.Region) -> int:
+	if region.elites.is_empty():
+		return 0
+	var elites: int = region.elite_people()
+	var all: int = region.residents() + Population.workers_in(content, state, world, state.worlds[world].regions.list.find(region))
+	return roundi(content.classes.elite_work * elites / float(maxi(all, 1)))
+
+
+# --- Each month ---
+
+## Finds who rules each player and whom each region obeys, in a new game or a save from before the classes.
+static func start(content: ContentDB, state: GameState) -> void:
+	for player: PlayerState in state.players:
+		if player.ruler != PlayerState.UNKNOWN_RULER or not Provision.active(state, player):
+			continue
+		var faction: FactionDef = content.get_faction(player.faction_id)
+		var first: int = 0
+		for unit: UnitState in leaders_of(content, state, player.id):
+			first = unit.id if first == 0 else first
+			if faction != null and unit.def_id == faction.commander:
+				player.ruler = unit.id
+				break
+		if player.ruler == PlayerState.UNKNOWN_RULER:
+			player.ruler = first
+	for world: int in state.worlds.size():
+		var map: RegionMap = Population.on(state, world)
+		for region: int in map.list.size() if map != null else 0:
+			if map.list[region].obeys == RegionMap.UNKNOWN_MASTER and not map.list[region].ocean:
+				map.list[region].obeys = Population.commander_of(content, state, world, region)
+
+
+## How everyone feels after a month in which [param fought] happened, at the end of it.
+static func month_passed(content: ContentDB, state: GameState, fought: Array[GameEvent]) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	if not state.regions:
+		return events
+	var beaten: Dictionary[int, bool] = _beaten(fought)
+	var bereft: Dictionary[int, bool] = {}
+	var threats_now: Dictionary[Vector2i, PackedInt32Array] = threats(state)
+	var kept: Dictionary[Vector2i, Vector2i] = {}
+	for player: PlayerState in state.players:
+		if not Provision.active(state, player):
+			continue
+		if player.ruler > 0 and ruler_of(state, player.id) == null:
+			player.ruler = 0
+			bereft[player.id] = true
+			events.append(GameEvent.make(GameEvent.RULER_DIED, {"player": player.id}))
+		var purse: Purse = purse_of(content, state, player)
+		for place: Vector2i in purse.regions:
+			kept[place] = (kept[place] if kept.has(place) else Vector2i.ZERO) + purse.regions[place]
+		_leaders_feel(content, state, player, purse.leaders, bereft.has(player.id), threats_now)
+		_soldiers_feel(content, state, player, beaten.has(player.id), bereft.has(player.id), threats_now)
+	var slaves: Dictionary[int, int] = {}
+	var people: Dictionary[int, int] = {}
+	for world: int in state.worlds.size():
+		var map: RegionMap = Population.on(state, world)
+		for index: int in map.list.size() if map != null else 0:
+			var region: RegionMap.Region = map.list[index]
+			if region.ocean:
+				continue
+			var place: Vector2i = Vector2i(world, index)
+			var master: int = Population.commander_of(content, state, world, index)
+			var conquered: bool = master >= 0 and region.obeys != master and region.obeys != RegionMap.UNKNOWN_MASTER
+			if master >= 0:
+				region.obeys = master
+				var enslaved: int = slaves_in(content, state, place)
+				slaves[master] = (slaves[master] if slaves.has(master) else 0) + enslaved
+				people[master] = (people[master] if people.has(master) else 0) + region.residents() + Population.workers_in(content, state, world, index)
+			var ruler: PlayerState = state.players[master] if master >= 0 else null
+			var earned: Vector2i = kept[place] if kept.has(place) else Vector2i.ZERO
+			for class_id: String in [ClassesDef.COMMONERS, ClassesDef.ELITES]:
+				var heads: int = commoners_in(content, state, place) if class_id == ClassesDef.COMMONERS else region.elite_people()
+				if heads <= 0:
+					region.moods.erase(class_id)
+					continue
+				var mood: ClassMood = mood_of(content, state, ruler, class_id, place)
+				region.moods[class_id] = mood
+				if conquered:
+					_strike(mood, CONQUERED, content.classes.conquered)
+				if bereft.has(master):
+					_strike(mood, RULER_DEAD, content.classes.ruler_dead)
+				if master >= 0 or earned != Vector2i.ZERO:
+					_earn(content, mood, earned.x if class_id == ClassesDef.COMMONERS else earned.y, heads)
+				_feel(content, content.classes.of(ruler.faction_id if ruler != null else "", class_id), mood,
+					sum(reasons(content, state, ruler, class_id, place, threats_now)))
+			_rise(content, state, place, ruler)
+	for player: PlayerState in state.players:
+		if Provision.active(state, player):
+			_slaves_stir(content, state, player, slaves[player.id] if slaves.has(player.id) else 0, people[player.id] if people.has(player.id) else 0)
+	return events
+
+
+## The players who lost a battle.
+static func _beaten(fought: Array[GameEvent]) -> Dictionary[int, bool]:
+	var found: Dictionary[int, bool] = {}
+	for event: GameEvent in fought:
+		if event.type != GameEvent.BATTLE:
+			continue
+		var owners: Array = DictRead.get_array(event.data, "owners")
+		var winner: int = DictRead.get_int(event.data, "winner", -1)
+		if owners.size() == 2 and (winner == Battle.ATTACKER or winner == Battle.DEFENDER):
+			found[roundi(DictRead.to_float(owners[1 - winner]))] = true
+	return found
+
+
+## A blow of [param points]: they lose them at once, and win them back as it fades.
+static func _strike(mood: ClassMood, cause: String, points: int) -> void:
+	var had: int = mood.blows[cause] if mood.blows.has(cause) else 0
+	if points > had:
+		mood.blows[cause] = points
+		mood.happiness = maxi(mood.happiness - (points - had), 0)
+
+
+## [param kept] is shared by [param heads] of them, who use up part of what they own.
+static func _earn(content: ContentDB, mood: ClassMood, kept: int, heads: int) -> void:
+	mood.kept = kept
+	mood.wealth += floori(kept / float(maxi(heads, 1))) - ceili(mood.wealth * content.classes.spend / 100.0)
+
+
+## Moves happiness toward [param goal] and rebellion toward what that happiness makes of it; the blows fade.
+static func _feel(content: ContentDB, kind: ClassesDef.Kind, mood: ClassMood, goal: int) -> void:
+	var rules: ClassesDef = content.classes
+	mood.happiness = Provision.toward(mood.happiness, goal, kind.change)
+	mood.rebellion = Provision.toward(mood.rebellion, mini(maxi(rules.calm - mood.happiness, 0) * 200, 10000), rules.rise * 100)
+	for cause: String in mood.blows.keys():
+		mood.blows[cause] -= rules.fade
+		if mood.blows[cause] <= 0:
+			mood.blows.erase(cause)
+
+
+static func _leaders_feel(content: ContentDB, state: GameState, player: PlayerState, kept: int, bereft: bool,
+		threats_now: Dictionary[Vector2i, PackedInt32Array]) -> void:
+	var leaders: Array[UnitState] = leaders_of(content, state, player.id)
+	var mood: ClassMood = mood_of(content, state, player, ClassesDef.LEADERS, ALL)
+	player.moods[ClassesDef.LEADERS] = mood
+	if bereft:
+		_strike(mood, RULER_DEAD, content.classes.ruler_dead_leaders)
+	if not leaders.is_empty():
+		_earn(content, mood, kept, leaders.size())
+	_feel(content, content.classes.of(player.faction_id, ClassesDef.LEADERS), mood,
+		sum(reasons(content, state, player, ClassesDef.LEADERS, ALL, threats_now)))
+	for leader: UnitState in leaders:
+		leader.loyalty = Provision.toward(loyalty_of(content, leader), mood.happiness, 1)
+
+
+static func _soldiers_feel(content: ContentDB, state: GameState, player: PlayerState, beaten: bool, bereft: bool,
+		threats_now: Dictionary[Vector2i, PackedInt32Array]) -> void:
+	var soldiers: int = count(content, state, player.id, ClassesDef.SOLDIERS, ALL, [])
+	if soldiers == 0:
+		player.moods.erase(ClassesDef.SOLDIERS)
+		return
+	var mood: ClassMood = mood_of(content, state, player, ClassesDef.SOLDIERS, ALL)
+	player.moods[ClassesDef.SOLDIERS] = mood
+	if beaten:
+		_strike(mood, DEFEAT, content.classes.defeat)
+	if bereft:
+		_strike(mood, RULER_DEAD, content.classes.ruler_dead)
+	_earn(content, mood, player.wages * FINE, soldiers)
+	_feel(content, content.classes.of(player.faction_id, ClassesDef.SOLDIERS), mood,
+		sum(reasons(content, state, player, ClassesDef.SOLDIERS, ALL, threats_now)))
+
+
+## Hundredths of a percent rebellion grows among slaves in a month who are [param share] percent of all people.
+static func stir(share: int) -> int:
+	return 10 + share * 2
+
+
+static func _slaves_stir(content: ContentDB, state: GameState, player: PlayerState, in_regions: int, people: int) -> void:
+	var in_armies: int = count(content, state, player.id, ClassesDef.SLAVES, ALL, [])
+	if in_regions + in_armies == 0:
+		player.moods.erase(ClassesDef.SLAVES)
+		return
+	var mood: ClassMood = mood_of(content, state, player, ClassesDef.SLAVES, ALL)
+	player.moods[ClassesDef.SLAVES] = mood
+	mood.wealth = 0
+	mood.rebellion = mini(mood.rebellion + stir(slave_share(in_regions, in_armies, people)), 10000)
+
+
+## Percent of a player's people who are slaves: [param in_regions] of the [param people] there, and those in armies.
+static func slave_share(in_regions: int, in_armies: int, people: int) -> int:
+	return floori((in_regions + in_armies) * 100.0 / maxi(people + in_armies, 1))
+
+
+## Some of the prosperous free commoners of region [param place] become elites, where a town or citadel stands.
+static func _rise(content: ContentDB, state: GameState, place: Vector2i, ruler: PlayerState) -> void:
+	var rules: ClassesDef = content.classes
+	var region: RegionMap.Region = state.worlds[place.x].regions.list[place.y]
+	if ruler == null or not region.moods.has(ClassesDef.COMMONERS) \
+			or prosperity(rules.of(ruler.faction_id, ClassesDef.COMMONERS), region.moods[ClassesDef.COMMONERS]) < rules.elite_from \
+			or not can_rise(content, state, place):
+		return
+	var all: int = region.residents() + Population.workers_in(content, state, place.x, place.y)
+	var race: String = ""
+	for other: String in region.free:
+		if other != SLAVE and region.free[other] > (region.free[race] if not race.is_empty() else 0):
+			race = other
+	if race.is_empty() or (region.elite_people() + 1) * 100 > all * rules.elite_most:
+		return
+	var risen: int = mini(maxi(floori(region.free[race] * rules.elite_rise / 100.0), 1), region.free[race])
+	region.free[race] -= risen
+	region.elites[race] = (region.elites[race] if region.elites.has(race) else 0) + risen
+
+
+## Whether one of the sites stands in region [param place] whose people can become elites.
+static func can_rise(content: ContentDB, state: GameState, place: Vector2i) -> bool:
+	for site: SiteState in RegionControl.sites_in(content, state, place.x, place.y):
+		if content.classes.elite_sites.has(site.def_id) and site.building <= 0:
+			return true
+	return false
+
+
+## After months without food people die: those of a region its land does not feed, and soldiers.
+static func starve(content: ContentDB, state: GameState) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	if not state.regions:
+		return events
+	var rules: ClassesDef = content.classes
+	var dead: Dictionary[int, Vector2i] = {}
+	for world: int in state.worlds.size():
+		var map: RegionMap = Population.on(state, world)
+		for index: int in map.list.size() if map != null else 0:
+			var region: RegionMap.Region = map.list[index]
+			region.hungry = region.hungry + 1 if region.fed < rules.starve_below and not region.ocean else 0
+			if region.hungry <= rules.starve_months:
+				continue
+			var unfed: int = region.residents() + Population.workers_in(content, state, world, index) - region.start
+			var lost: int = _bury(content, state, Vector2i(world, index), ceili(maxi(unfed, 0) * rules.starve_die / 100.0))
+			if region.obeys >= 0 and lost > 0:
+				dead[region.obeys] = (dead[region.obeys] if dead.has(region.obeys) else Vector2i.ZERO) + Vector2i(lost, 0)
+	for army_id: int in state.army_ids_sorted():
+		var army: ArmyState = state.get_army(army_id)
+		if army == null or army.owner < 0:
+			continue
+		var starving: Array[UnitState] = []
+		for unit: UnitState in army.units:
+			unit.hungry = unit.hungry + 1 if unit.fed < rules.starve_below else 0
+			var def: UnitDef = content.get_unit(unit.def_id)
+			if unit.hungry > rules.starve_months and def != null and not def.commander:
+				starving.append(unit)
+		if starving.is_empty():
+			continue
+		# The weakest first.
+		starving.sort_custom(func(a: UnitState, b: UnitState) -> bool: return a.hp < b.hp if a.hp != b.hp else a.id < b.id)
+		var fallen: Array[UnitState] = starving.slice(0, ceili(starving.size() * rules.starve_die / 100.0))
+		var living: Array[UnitState] = []
+		for unit: UnitState in army.units:
+			if not fallen.has(unit):
+				living.append(unit)
+		army.units = living
+		for item: ItemState in army.items:
+			if item.bearer != ItemState.BAGGAGE and not army.has_unit(item.bearer):
+				item.bearer = ItemState.BAGGAGE
+		dead[army.owner] = (dead[army.owner] if dead.has(army.owner) else Vector2i.ZERO) + Vector2i(0, fallen.size())
+		if army.units.is_empty():
+			events.append(ConquestRules.leave_behind(state, army))
+	for player_id: int in dead:
+		events.append(GameEvent.make(GameEvent.STARVED, {"player": player_id, "people": dead[player_id].x, "soldiers": dead[player_id].y}))
+	return events
+
+
+## Takes up to [param number] people from region [param place], the free ones first, then workers. How many it took.
+static func _bury(content: ContentDB, state: GameState, place: Vector2i, number: int) -> int:
+	var region: RegionMap.Region = state.worlds[place.x].regions.list[place.y]
+	var left: int = number
+	var homes: Array[Dictionary] = [region.free]
+	for site: SiteState in RegionControl.sites_in(content, state, place.x, place.y):
+		homes.append(site.workers)
+	for home: Dictionary[String, int] in homes:
+		for race: String in home.keys():
+			var taken: int = mini(left, home[race])
+			home[race] -= taken
+			left -= taken
+	return number - left
