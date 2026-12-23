@@ -21,6 +21,9 @@ class People:
 	## The elites among them, and how happy the commoners are ([Classes]).
 	var elites: int = 0
 	var happiness: int = 0
+	## How loyal the commoners are, in percent, and how many more people came than left last month ([Migration]).
+	var loyalty: int = 0
+	var moved: int = 0
 	## The places there are to live, and how many are taken ([Housing]).
 	var places: int = 0
 	var taken: int = 0
@@ -57,6 +60,8 @@ static func people(world: int, region: int) -> People:
 	found.fed = lives.fed
 	found.elites = lives.elite_people()
 	found.happiness = lives.moods[ClassesDef.COMMONERS].happiness if lives.moods.has(ClassesDef.COMMONERS) else Game.content.classes.start
+	found.loyalty = lives.moods[ClassesDef.COMMONERS].loyalty if lives.moods.has(ClassesDef.COMMONERS) else Game.content.classes.loyalty_people
+	found.moved = lives.moved
 	found.commander = Population.commander_of(Game.content, state, world, region)
 	return found
 
@@ -127,6 +132,13 @@ static func room_text(places: int, taken: int) -> String:
 static func happy_text(happiness: int) -> String:
 	var text: String = Lang.t("Happiness of the commoners: %d") % happiness
 	return text if happiness >= Game.content.classes.calm else text + "\n" + Lang.t("Unhappy: they work and multiply less, and may rebel")
+
+
+## How many more people came to a region than left it last month, or the other way round.
+static func moved_text(moved: int) -> String:
+	if moved > 0:
+		return Lang.n("%d person moved here last month", "%d people moved here last month", moved) % moved
+	return Lang.n("%d person moved away last month", "%d people moved away last month", -moved) % -moved
 
 
 ## What comes of the upkeep of [param site] that was not paid ([member SiteState.kept]).

@@ -891,6 +891,11 @@ func _on_events(events: Array[GameEvent]) -> void:
 			GameEvent.WAGES_SHORT:
 				if player_id == human:
 					_say(Lang.t("Too little gold: your soldiers get only %d%% of their wages.") % DictRead.get_int(event.data, "percent"))
+			GameEvent.PEOPLE_FLED:
+				if player_id == human or DictRead.get_int(event.data, "to") == human:
+					var fled: String = fled_text(event, player_id == human)
+					_say(fled)
+					_chronicle.add(fled)
 			GameEvent.STARVED:
 				if player_id == human:
 					var starved: String = Lang.t("Hunger kills %d of your people and %d of your soldiers.") % [DictRead.get_int(event.data, "people"), DictRead.get_int(event.data, "soldiers")]
@@ -1012,6 +1017,16 @@ func building_text(event: GameEvent) -> String:
 		return Lang.t("%s (%d, %d) is finished.") % [called, cell.x, cell.y]
 	var months: int = DictRead.get_int(event.data, "months")
 	return Lang.n("%s (%d, %d): finished in %d month.", "%s (%d, %d): finished in %d months.", months) % [called, cell.x, cell.y, months]
+
+
+## The message for people who left a region that has a new master ([method Migration.flee]); [param mine]: to the player.
+func fled_text(event: GameEvent, mine: bool) -> String:
+	var called: String = RegionInfo.name_of(DictRead.get_int(event.data, "world"), DictRead.get_int(event.data, "region"))
+	var people: int = DictRead.get_int(event.data, "people")
+	var elites: int = DictRead.get_int(event.data, "elites")
+	if mine:
+		return Lang.t("%s is lost. Loyal to you, %d commoners and %d Elites flee to your other regions.") % [called, people, elites]
+	return Lang.t("%s obeys you now, but %d commoners and %d Elites fled to their old ruler.") % [called, people, elites]
 
 
 ## The message for a settlement that begins to grow or has grown ([GrowCommand]).
