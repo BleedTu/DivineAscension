@@ -124,6 +124,53 @@ func test_soft_edges_are_rectangles_grouped_by_picture() -> void:
 	assert_eq(corner.side, Color(0.0, 0.0, 1.0), "from the upper left")
 
 
+## How much of each ground (by key) shows at [param local] (0 to 1) in [param cell]: its own, then each fade over it
+## as terrain_blend.gdshader draws it, with the noise at [param noise].
+func _shown(ground: GroundMap, fades: Dictionary[Texture2D, Array], keys: Dictionary[Texture2D, String], cell: Vector2i, local: Vector2, noise: float) -> Dictionary[String, float]:
+	var shown: Dictionary[String, float] = {ground.ground_at(cell).key: 1.0}
+	for art: Texture2D in fades:
+		for fade: BlendLayer.Fade in fades[art]:
+			if Vector2i((fade.rect.get_center() / MapView.TILE).floor()) != cell:
+				continue
+			var x: float = 1.0 - local.x / BlendLayer.DEPTH if fade.side.r < 0.25 else (1.0 - (1.0 - local.x) / BlendLayer.DEPTH if fade.side.r > 0.75 else 1.0)
+			var y: float = 1.0 - local.y / BlendLayer.DEPTH if fade.side.g < 0.25 else (1.0 - (1.0 - local.y) / BlendLayer.DEPTH if fade.side.g > 0.75 else 1.0)
+			var strength: float = smoothstep(noise * 0.65, noise * 0.65 + 0.35, clampf(x, 0.0, 1.0) * clampf(y, 0.0, 1.0))
+			for key: String in shown:
+				shown[key] *= 1.0 - strength
+			shown[keys[art]] = (shown[keys[art]] if shown.has(keys[art]) else 0.0) + strength
+	return shown
+
+
+func test_no_ground_is_cut_off_at_a_tiles_border_where_several_meet() -> void:
+	var content: ContentDB = TestFixtures.content()
+	var kinds: PackedStringArray = ["plains", "swamp", "desert", "stone", "badlands", "ash_flat", "tundra", "glacier", "sea"]
+	var map: WorldMap = TestFixtures.map_from_rows(PackedStringArray(["pppppppp", "pppppppp", "pppppppp", "pppppppp", "pppppppp", "pppppppp"]))
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 3
+	for y: int in map.height:
+		for x: int in map.width:
+			map.set_terrain(Vector2i(x, y), kinds[rng.randi_range(0, kinds.size() - 1)])
+	var ground: GroundMap = GroundMap.of_map(content, map, 0)
+	var fades: Dictionary[Texture2D, Array] = BlendLayer.fades_of(ground, Rect2i(0, 0, map.width, map.height))
+	var keys: Dictionary[Texture2D, String] = {}
+	for y: int in map.height:
+		for x: int in map.width:
+			keys[ground.art_at(Vector2i(x, y))] = ground.ground_at(Vector2i(x, y)).key
+	var cuts: PackedStringArray = []
+	for y: int in map.height - 1:
+		for x: int in map.width - 1:
+			for across: bool in [true, false]:
+				var cell: Vector2i = Vector2i(x, y)
+				var next: Vector2i = cell + (Vector2i(1, 0) if across else Vector2i(0, 1))
+				for along: float in [0.05, 0.25, 0.5, 0.75, 0.95]:
+					var here: Dictionary[String, float] = _shown(ground, fades, keys, cell, Vector2(1.0, along) if across else Vector2(along, 1.0), 0.4)
+					var there: Dictionary[String, float] = _shown(ground, fades, keys, next, Vector2(0.0, along) if across else Vector2(along, 0.0), 0.4)
+					for key: String in here:
+						if absf(here[key] - (there[key] if there.has(key) else 0.0)) > 0.02:
+							cuts.append("%s to %s at %.2f: %s" % [cell, next, along, key])
+	assert_eq(cuts, PackedStringArray(), "both sides of every border show the same")
+
+
 func test_decorations_share_one_atlas_per_terrain() -> void:
 	var groves: Array = DecorLayer._groves_of("forest")
 	assert_eq(groves.size(), 16)
