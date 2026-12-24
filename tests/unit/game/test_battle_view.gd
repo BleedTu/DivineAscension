@@ -139,3 +139,20 @@ func test_banners_are_faint_until_asked_for() -> void:
 	assert_false(replay._banner_solid(7))
 	replay._picked_army = 7
 	assert_true(replay._banner_solid(7), "its army is lit up")
+
+
+func test_one_press_merges_two_armies() -> void:
+	var one: PackedInt32Array = PackedInt32Array([1])
+	var two: PackedInt32Array = PackedInt32Array([2])
+	var three: PackedInt32Array = PackedInt32Array([3])
+	var four: PackedInt32Array = PackedInt32Array([4])
+	var none: PackedInt32Array = PackedInt32Array()
+	var both: PackedInt32Array = PackedInt32Array([1, 2])
+	assert_eq(ArmyBar.merged_groups([one, two], 0, false, none), [both] as Array[PackedInt32Array])
+	assert_eq(ArmyBar.merged_groups([one, two], 1, false, none), [both] as Array[PackedInt32Array], "from the last one too")
+	assert_eq(ArmyBar.merged_groups([one, two, three], 0, false, none), [both, three] as Array[PackedInt32Array], "with the next one")
+	assert_eq(ArmyBar.merged_groups([four, three, both], 0, false, none), [three, PackedInt32Array([4, 1, 2])] as Array[PackedInt32Array],
+		"others join those merged already, where those stand")
+	assert_eq(ArmyBar.merged_groups([one, two, three], 1, true, none), [PackedInt32Array([1, 2, 3])] as Array[PackedInt32Array], "all of them")
+	assert_eq(ArmyBar.merged_groups([one, four, two], 0, false, four), [both, four] as Array[PackedInt32Array], "a builder stays alone")
+	assert_eq(ArmyBar.split_groups([both, three], 0), [one, two, three] as Array[PackedInt32Array])
