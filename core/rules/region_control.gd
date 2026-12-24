@@ -147,8 +147,7 @@ static func _goals(content: ContentDB, state: GameState, map: RegionMap, world: 
 		for site: SiteState in map.forts[player]:
 			if not Garrisons.mans(content, state, site):
 				continue
-			var seat: bool = site.id == state.players[player].home_site
-			var force: Vector2i = Vector2i(rules.seat, rules.seat_reach) if seat else rules.force_of(site.def_id)
+			var force: Vector2i = force_at(content, state, site)
 			var at: Vector2i = site.pos.cell
 			for spot: Vector3i in _disc(force.y):
 				var x: int = at.x + spot.x
@@ -199,8 +198,7 @@ static func parts_at(content: ContentDB, state: GameState, player: int, world: i
 		for site: SiteState in map.forts[player]:
 			if not Garrisons.mans(content, state, site):
 				continue
-			var seat: bool = site.id == state.players[player].home_site
-			var force: Vector2i = Vector2i(rules.seat, rules.seat_reach) if seat else rules.force_of(site.def_id)
+			var force: Vector2i = force_at(content, state, site)
 			parts.fort = maxi(parts.fort, _faded(force.x, force.y, cell - site.pos.cell))
 	var gained: Vector2i = rules.force_of(with_site.def_id) if with_site != null else Vector2i.ZERO
 	if gained.x > 0:
@@ -296,6 +294,19 @@ static func _counts(content: ContentDB, state: GameState, map: RegionMap, army: 
 
 static func _strength_of(rules: RegionsDef, army: ArmyState) -> int:
 	return mini(army.units.size() * rules.troop, rules.troops_most)
+
+
+## The strength [param site] gives its holder on its tile, and how many tiles it reaches (one that needs soldiers: with them,
+## [Garrisons]); nothing for most.
+static func force_at(content: ContentDB, state: GameState, site: SiteState) -> Vector2i:
+	if site.owner >= 0 and site.owner < state.players.size() and site.id == state.players[site.owner].home_site:
+		return Vector2i(content.regions.seat, content.regions.seat_reach)
+	return content.regions.force_of(site.def_id)
+
+
+## Whether [param force] ([method force_at]) still gives some strength [param away] tiles off.
+static func reaches(force: Vector2i, away: Vector2i) -> bool:
+	return _faded(force.x, force.y, away) > 0
 
 
 ## What is left of [param strength] [param away] tiles off, when it reaches [param reach] tiles.

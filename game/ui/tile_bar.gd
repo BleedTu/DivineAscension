@@ -50,6 +50,8 @@ var _pos: WorldPos
 var _face: Face
 var _name: Label
 var _land: Label
+## What the ground gives a building placed there, or how far it reaches; only while one is chosen.
+var _planned: Label
 var _move: HBoxContainer
 var _notes: HBoxContainer
 ## The armies, recruits, workers and people of the tile.
@@ -132,6 +134,8 @@ func _build_tile(half: PanelContainer) -> void:
 	_land = _label(title, 13, DIM)
 	_move = _row(title, 2)
 	_notes = _row(title, 8)
+	_planned = _label(middle, 14, INK)
+	_planned.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_facts = _grid(middle)
 	_goods = _grid(middle)
 	_ground = _grid(middle)
@@ -194,8 +198,8 @@ static func icon(symbol: String, side: float, tint: Color = Color.WHITE) -> Text
 
 
 ## Shows the tile [param pos], as far as the current player knows it; [param why]: also what their strength there is
-## made of.
-func show_tile(pos: WorldPos, why: bool) -> void:
+## made of. [param planned]: a building they may put there: what it would bring.
+func show_tile(pos: WorldPos, why: bool, planned: SiteDef = null) -> void:
 	visible = true
 	_pos = pos.duplicate_pos()
 	var state: GameState = Game.core.state
@@ -209,9 +213,11 @@ func show_tile(pos: WorldPos, why: bool) -> void:
 	if known == Sight.UNKNOWN:
 		site = null
 	_show_place(pos, site, known, explored, RegionInfo.name_of(pos.world, region) if ocean else "")
-	_fill_goods(_goods, RegionInfo.tile_goods(pos.world, pos.cell) if site != null else RegionInfo.Goods.new(), map != null)
+	var goods: RegionInfo.Goods = RegionInfo.tile_goods(pos.world, pos.cell) if site != null else RegionInfo.Goods.new()
+	_fill_goods(_goods, RegionInfo.planned_goods(pos, planned) if planned != null else goods, map != null)
+	_show_planned(pos, planned)
 	_show_facts(pos, explored, site)
-	_show_ground(pos, explored)
+	_show_ground(pos, explored and planned == null)
 	_ring.visible = map != null and not ocean
 	_region.visible = map != null and (not ocean or site != null)
 	_why.visible = false
@@ -299,6 +305,9 @@ func _show_facts(pos: WorldPos, explored: bool, site: SiteState) -> void:
 			_cell(_facts, icon("castle", CELL_ICON), "%d/%d" % [mini(stand, def.crew), def.crew], RegionInfo.crew_text(site), INK if stand >= def.crew else WARNING)
 		if def.workers > 0 and Population.region_at(state, pos) != null:
 			_cell(_facts, icon("hammer", CELL_ICON), "%d/%d" % [site.worker_count(), def.workers], Lang.t("Workers: it makes nothing without them"))
+			if Yields.matters(def):
+				_cell(_facts, icon("ground", CELL_ICON), "%d%%" % Yields.percent(Game.content, state, pos, def),
+					RegionInfo.ground_text(def, pos) + "\n" + Lang.t("Good ground: %s, with nothing built on it") % RegionInfo.ground_names(def))
 			if def.supervisors > 0:
 				var there: int = Supervisors.at(Game.content, state, site)
 				_cell(_facts, icon("elite", CELL_ICON), "%d/%d" % [there, def.supervisors], RegionInfo.supervised_text(site), INK if there >= def.supervisors else WARNING)
@@ -330,6 +339,30 @@ func _show_people(world: int, region: int) -> void:
 		var calm: bool = people.happiness >= Game.content.classes.calm
 		_opens(_cell(_people, icon("happy" if calm else "unhappy", CELL_ICON), "%d" % people.happiness, RegionInfo.happy_text(people.happiness), INK if calm else WARNING), EconomyWindow.PEOPLE)
 	_pad(_people)
+
+
+## The building [param planned] in place of the empty tile: its name, picture and what the ground there gives it.
+func _show_planned(pos: WorldPos, planned: SiteDef) -> void:
+	_planned.visible = planned != null
+	if planned == null:
+		return
+	_face.site_id = planned.id
+	_face.queue_redraw()
+	_name.text = planned.name
+	_land.visible = true
+	var me: int = Game.core.state.current().id
+	if not Yields.matters(planned):
+		_planned.text = RegionInfo.reach_text(planned.id, Game.content.regions.force_of(planned.id))
+		_planned.add_theme_color_override("font_color", INK)
+		_planned.visible = not _planned.text.is_empty()
+		return
+	_planned.text = RegionInfo.ground_text(planned, pos, me) + " (%s)" % RegionInfo.ground_names(planned)
+	var fewer: int = 0
+	for site: SiteState in Yields.losers(Game.content, Game.core.state, pos):
+		fewer += 1 if site.owner == me else 0
+	if fewer > 0:
+		_planned.text += "\n" + Lang.n("%d building of yours beside it would make %d%% less", "%d buildings of yours beside it would make %d%% less", fewer) % [fewer, Game.content.ground_each]
+	_planned.add_theme_color_override("font_color", MapView.ground_color(Yields.percent(Game.content, Game.core.state, pos, planned, me)).lerp(INK, 0.4))
 
 
 ## What could be built on the tile.

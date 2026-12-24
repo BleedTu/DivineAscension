@@ -65,6 +65,9 @@ const REACH_COLOR: Color = Color(1, 1, 1, 0.22)
 ## A planned way: what is walked this month, and in later ones.
 const NOW_COLOR: Color = Color(0.62, 1.0, 0.5)
 const LATER_COLOR: Color = Color(1.0, 0.76, 0.32)
+## The borders of the land whose control a site strengthens, and of what it sees.
+const CONTROL_REACH: Color = Color(0.86, 0.6, 1.0, 0.95)
+const SIGHT_REACH: Color = Color(1.0, 1.0, 1.0, 0.95)
 const ATTACK_COLOR: Color = Color(1, 0.35, 0.3, 0.95)
 const SELECT_COLOR: Color = Color(1, 1, 1)
 const NEUTRAL_COLOR: Color = Color(0.55, 0.55, 0.55)
@@ -122,7 +125,8 @@ var _reaches: Dictionary[int, Pathfinder.Reach] = {}
 ## stand.
 var placing: int = -1
 var _placed: SiteDef = null
-var _places: Dictionary[Vector2i, bool] = {}
+## For each tile where it can stand, how many percent it would make there ([Yields]); 0 for a building the ground does not matter to.
+var _places: Dictionary[Vector2i, int] = {}
 ## The ways of the selected armies there, worked out when first asked for ([method route_of]).
 var _routes: Dictionary[int, Route] = {}
 ## Drawn above everything and redrawn every frame: the blinking and the flash after [method go_to].
@@ -443,6 +447,7 @@ func _selection_updated() -> void:
 func select_site(site_id: int) -> void:
 	if site_id != selected_site:
 		selected_site = site_id
+		_overlay.queue_redraw()
 		site_selected.emit(selected_site)
 	_redraw()
 
@@ -681,12 +686,26 @@ func _find_places() -> void:
 		stop_placing()
 		return
 	for cell: Vector2i in BuildCommand.places(Game.content, Game.core.state, army.owner, world_index, _placed):
-		_places[cell] = true
+		_places[cell] = Yields.percent(Game.content, Game.core.state, WorldPos.at(world_index, cell), _placed, army.owner) if Yields.matters(_placed) else 0
 	for other: ArmyState in Game.core.state.armies_of(army.owner):
 		for plan_there: BuildPlan in other.works:
 			if plan_there.pos.world == world_index:
 				_places.erase(plan_there.pos.cell)
 	_overlay.queue_redraw()
+
+
+## The building chosen, when it can stand on tile [param cell]; null when none is chosen or it cannot.
+func offered_at(cell: Vector2i) -> SiteDef:
+	return _placed if placing >= 0 and _places.has(cell) else null
+
+
+## Red for ground that makes a building earn as little as it can, yellow for middling, green for the best.
+static func ground_color(percent: int) -> Color:
+	var least: int = Game.content.ground_least
+	var good: float = clampf((percent - least) / maxf(8.0 * Game.content.ground_each, 1.0), 0.0, 1.0)
+	var bad_one: Color = Color(0.95, 0.32, 0.25)
+	var middling: Color = Color(1.0, 0.88, 0.3)
+	return bad_one.lerp(middling, good * 2.0) if good < 0.5 else middling.lerp(Color(0.35, 1.0, 0.4), good * 2.0 - 1.0)
 
 
 ## Plans the building chosen at [param here], in place of the builder's other plans or ([param more]) after them, and goes on choosing;
@@ -733,19 +752,88 @@ func _draw_plans() -> void:
 				_canvas.draw_string(ThemeDB.fallback_font, rect.position + Vector2(5, 19), str(index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1.0, 0.95, 0.75))
 
 
-## The tiles where the building chosen can stand, and its picture under the mouse.
+## The tiles where the building chosen can stand, with how much it would make there, and its picture and reach under the mouse.
 func _draw_placing() -> void:
 	var view: Rect2i = _view_tiles().grow(1)
 	for cell: Vector2i in _places:
 		if view.has_point(cell):
 			var tile: Rect2 = Rect2(Vector2(cell * TILE), Vector2(TILE, TILE)).grow(-1.0)
-			_overlay.draw_rect(tile, Color(0.45, 1.0, 0.45, 0.28))
-			_overlay.draw_rect(tile, Color(0.55, 1.0, 0.5, 0.75), false, 1.5)
+			var color: Color = ground_color(_places[cell]) if _places[cell] > 0 else Color(0.45, 1.0, 0.45)
+			_overlay.draw_rect(tile, Color(color, 0.28))
+			_overlay.draw_rect(tile, Color(color, 0.75), false, 1.5)
+			if _places[cell] > 0 and cell != _hover:
+				_draw_percent(tile, _places[cell], color)
 	if Game.core.state.worlds[world_index].in_bounds(_hover):
 		_canvas = _overlay
 		var rect: Rect2 = _inner(_hover)
 		_draw_site_face(_placed.id, rect, 0.8 if _places.has(_hover) else 0.35)
 		_overlay.draw_rect(rect, Color(0.55, 1.0, 0.5) if _places.has(_hover) else ATTACK_COLOR, false, 3.0)
+		if _places.has(_hover):
+			if _places[_hover] > 0:
+				_draw_percent(rect, _places[_hover], ground_color(_places[_hover]))
+			_draw_reaches(_hover, _placed.id, Game.content.regions.force_of(_placed.id))
+
+
+## "120%" in the middle of [param tile], larger when the map is zoomed out.
+func _draw_percent(tile: Rect2, percent: int, color: Color) -> void:
+	var font: Font = ThemeDB.fallback_font
+	var font_size: int = roundi(17 * _zoomed_out(1.4))
+	var text: String = "%d%%" % percent
+	var at: Vector2 = Vector2(tile.position.x, tile.get_center().y + font_size * 0.36)
+	_overlay.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, tile.size.x, font_size, 6, Color(0, 0, 0, 0.85))
+	_overlay.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, tile.size.x, font_size, color.lerp(Color.WHITE, 0.35))
+
+
+## The land that the site the player looks at reaches ([method _draw_reaches]): the tile the status bar stays on, else the selected site.
+func _draw_site_reach() -> void:
+	var state: GameState = Game.core.state
+	var site: SiteState = state.site_at(focused) if focused != null else state.get_site(selected_site)
+	if site != null and site.pos.world == world_index and site.building == 0 and _knows_site(site.pos):
+		_draw_reaches(site.pos.cell, site.def_id, RegionControl.force_at(Game.content, state, site))
+
+
+## How far a site of kind [param site_id] on tile [param cell] reaches: a border around the tiles whose control it strengthens
+## ([param force]), and one around those it sees, when it sees farther than others.
+func _draw_reaches(cell: Vector2i, site_id: String, force: Vector2i) -> void:
+	if force.x > 0 and RegionControl.on(Game.core.state, world_index) != null:
+		_draw_area(cell, force.y + 1, func(away: Vector2i) -> bool: return RegionControl.reaches(force, away), CONTROL_REACH, Lang.t("Control"))
+	var far: int = Sight.far_of(Game.content, site_id)
+	if far > Game.content.sight_site:
+		_draw_area(cell, far, func(away: Vector2i) -> bool: return Sight.reaches(far, away), SIGHT_REACH, Lang.t("Sight"))
+
+
+## A border around the tiles near [param cell] (at most [param most] away) that [param inside] says yes to, named at its top and bottom.
+func _draw_area(cell: Vector2i, most: int, inside: Callable, color: Color, named: String) -> void:
+	var lines: PackedVector2Array = PackedVector2Array()
+	var top: int = 0
+	var bottom: int = 0
+	for y: int in range(-most, most + 1):
+		for x: int in range(-most, most + 1):
+			var away: Vector2i = Vector2i(x, y)
+			if not inside.call(away):
+				continue
+			top = mini(top, y)
+			bottom = maxi(bottom, y)
+			var corner: Vector2 = Vector2((cell + away) * TILE)
+			_overlay.draw_rect(Rect2(corner, Vector2(TILE, TILE)), Color(color, 0.09))
+			for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				if not inside.call(away + side):
+					var middle: Vector2 = corner + Vector2(TILE, TILE) * 0.5 + Vector2(side) * TILE * 0.5
+					var along: Vector2 = Vector2(side.y, side.x).abs() * TILE * 0.5
+					# In dashes, unlike the borders of regions.
+					for dash: float in [-0.75, -0.25, 0.25, 0.75]:
+						lines.append(middle + along * (dash - 0.16))
+						lines.append(middle + along * (dash + 0.16))
+	if lines.is_empty():
+		return
+	var wide: float = _zoomed_out(3.0)
+	_overlay.draw_multiline(lines, Color(0, 0, 0, 0.6), 8.0 * wide)
+	_overlay.draw_multiline(lines, color, 4.0 * wide)
+	var font_size: int = roundi(17 * wide)
+	var left: float = (cell.x + 0.5) * TILE - NAME_WIDTH * 0.5
+	for at: Vector2 in [Vector2(left, (cell.y + top) * TILE + font_size + 4.0), Vector2(left, (cell.y + bottom + 1) * TILE - 8.0 * wide)]:
+		_overlay.draw_string_outline(ThemeDB.fallback_font, at, named, HORIZONTAL_ALIGNMENT_CENTER, NAME_WIDTH, font_size, 6, Color(0, 0, 0, 0.85))
+		_overlay.draw_string(ThemeDB.fallback_font, at, named, HORIZONTAL_ALIGNMENT_CENTER, NAME_WIDTH, font_size, color)
 
 
 ## Sends [param army_id] (with the armies selected with it) through the way to another world on its tile: to
@@ -1048,6 +1136,8 @@ func _draw_overlay() -> void:
 		return
 	if placing >= 0:
 		_draw_placing()
+	else:
+		_draw_site_reach()
 	_draw_routes()
 	if focused != null and focused.world == world_index:
 		_canvas = _overlay

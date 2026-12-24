@@ -121,12 +121,22 @@ static func _spots(content: ContentDB, state: GameState, player: PlayerState) ->
 		if gate != null and gate.link != null:
 			spots.append(Vector4i(gate.link.cell.x, gate.link.cell.y, gate.link.world, THROUGH_GATE))
 	for site: SiteState in state.sites_of(player.id):
-		var far: int = content.sight_site
-		var watched: bool = Garrisons.mans(content, state, site)
-		for site_trait: SiteTraitDef in content.traits_of_site(site.def_id):
-			far = maxi(far, site_trait.sight if watched else 0)
+		var far: int = far_of(content, site.def_id) if Garrisons.mans(content, state, site) else content.sight_site
 		spots.append(Vector4i(site.pos.cell.x, site.pos.cell.y, site.pos.world, far))
 	return spots
+
+
+## How many tiles around it a site of kind [param site_id] sees (one that needs soldiers: with them, [Garrisons]).
+static func far_of(content: ContentDB, site_id: String) -> int:
+	var far: int = content.sight_site
+	for site_trait: SiteTraitDef in content.traits_of_site(site_id):
+		far = maxi(far, site_trait.sight)
+	return far
+
+
+## Whether something that sees [param radius] tiles sees the one [param away] from it.
+static func reaches(radius: int, away: Vector2i) -> bool:
+	return absi(away.y) <= radius and absi(away.x) <= _half_width(radius, away.y)
 
 
 ## Marks the round patch of tiles around each of [param spots] in [param masks].

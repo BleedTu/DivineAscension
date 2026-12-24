@@ -282,9 +282,10 @@ static func _add_larger(core: GameCore, player_id: int, place: Vector2i, income:
 		var larger: SiteDef = core.content.get_site(def.grows.into)
 		if not can_spare(core, site.pos, larger.workers - site.worker_count()) or idle + Supervisors.at(core.content, core.state, site) < larger.supervisors:
 			continue
-		var more: Dictionary[String, int] = larger.income.duplicate()
-		for resource_id: String in def.income:
-			more[resource_id] = (more[resource_id] if more.has(resource_id) else 0) - def.income[resource_id]
+		var more: Dictionary[String, int] = WorldRules.income_on(core.content, core.state, larger, site.pos)
+		var now: Dictionary[String, int] = WorldRules.income_on(core.content, core.state, def, site.pos)
+		for resource_id: String in now:
+			more[resource_id] = (more[resource_id] if more.has(resource_id) else 0) - now[resource_id]
 		var spot: Spot = Spot.new()
 		spot.pos = site.pos
 		spot.building = larger
@@ -353,44 +354,49 @@ static func _add_best_tiles(core: GameCore, player_id: int, world: int, region: 
 		income: Dictionary[String, int], found: Array[Spot]) -> void:
 	var state: GameState = core.state
 	var map: RegionMap = state.worlds[world].regions
-	var best: Array[Vector2i] = []
+	# (control times what the ground gives, tile, the ground's percent): the best first, the first of them when equal.
+	var best: Array[Vector3i] = []
+	var most: int = core.content.ground_least + 8 * core.content.ground_each if Yields.matters(building) else 100
 	for tile: int in map.tiles_of(region):
 		var cell: Vector2i = Vector2i(tile % map.width, floori(float(tile) / map.width))
 		if not building.build.terrain.has(state.worlds[world].terrain_at(cell)):
 			continue
-		# (control, tile): the strongest first, the first of them when equal.
-		var rated: Vector2i = Vector2i(map.share_at(player_id, tile), -tile)
-		if best.size() == TILES_EACH and rated <= best[-1]:
+		# Its own site adds to its control of the tile.
+		var control: int = mini(map.share_at(player_id, tile) + core.content.regions.held, 100)
+		if best.size() == TILES_EACH and control * most <= best[-1].x:
 			continue
-		if state.site_at(WorldPos.at(world, cell)) != null:
+		var pos: WorldPos = WorldPos.at(world, cell)
+		if state.site_at(pos) != null:
 			continue
-		best.append(rated)
+		var ground: int = Yields.percent(core.content, state, pos, building)
+		best.append(Vector3i(control * ground, -tile, ground))
 		best.sort()
 		best.reverse()
 		if best.size() > TILES_EACH:
 			best.pop_back()
 	var stock: Dictionary[String, int] = state.players[player_id].resources
-	var worth: float = _worth_of(core, player_id, building.income, income)
+	var made: float = _worth_of(core, player_id, building.income, income)
+	var room: float = 0.0
 	if building.housing > 0:
-		worth += clampf((Housing.of(core.content, state, Vector2i(world, region)).percent_later() - FULL) * ROOM_WORTH, 0.0, MOST_ROOM_WORTH)
+		room = clampf((Housing.of(core.content, state, Vector2i(world, region)).percent_later() - FULL) * ROOM_WORTH, 0.0, MOST_ROOM_WORTH)
 	if building.supervisors > 0 and Supervisors.idle(core.content, state, Vector2i(world, region)) < building.supervisors:
-		worth *= core.content.classes.unsupervised / 100.0
+		made *= core.content.classes.unsupervised / 100.0
 	for resource_id: String in building.upkeep:
 		# A building it cannot keep up makes half.
 		if runs_out(stock, income, resource_id):
-			worth *= 0.5
-	worth -= _worth_of(core, player_id, building.upkeep, income)
-	if worth <= 0.0:
-		return
-	for rated: Vector2i in best:
+			made *= 0.5
+	room -= _worth_of(core, player_id, building.upkeep, income)
+	for rated: Vector3i in best:
+		var worth: float = made * rated.z / 100.0 + room
+		if worth <= 0.0:
+			continue
 		var spot: Spot = Spot.new()
 		spot.pos = WorldPos.at(world, Vector2i(-rated.y % map.width, floori(float(-rated.y) / map.width)))
 		spot.building = building
 		spot.cost = building.build.cost
 		spot.months = maxi(building.build.months, 1)
 		spot.region = region
-		# Its own site adds to its control of the tile.
-		spot.value = worth * mini(rated.x + core.content.regions.held, 100) / 100.0
+		spot.value = worth * rated.x / rated.z / 100.0
 		found.append(spot)
 
 

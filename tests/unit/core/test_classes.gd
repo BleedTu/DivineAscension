@@ -3,6 +3,14 @@ extends GutTest
 ## starvation. Numbers: data/classes.json.
 
 
+func before_each() -> void:
+	TestFixtures.even_ground(true)
+
+
+func after_each() -> void:
+	TestFixtures.even_ground(false)
+
+
 ## A strip of plains, one region with 200 people who obey player 0, who has a town there (12 gold a month).
 func _land() -> GameCore:
 	var core: GameCore = TestFixtures.arena(PackedStringArray(["pppppp", "pppppp", "pppppp"]))

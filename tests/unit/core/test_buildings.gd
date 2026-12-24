@@ -9,6 +9,7 @@ var core: GameCore
 
 ## A strip of plains, one region that obeys player 0, with 400 free people and a farm of theirs that has its workers.
 func before_each() -> void:
+	TestFixtures.even_ground(true)
 	core = TestFixtures.arena(PackedStringArray(["pppppp", "pppppp", "pppppp"]))
 	var map: RegionMap = RegionMap.new()
 	map.width = 6
@@ -37,6 +38,10 @@ func before_each() -> void:
 	_open("farm", Vector2i(1, 1))
 	# On the farm, to enlarge it.
 	TestFixtures.add_army(core, 0, Vector2i(1, 1), {"builder": 1})
+
+
+func after_each() -> void:
+	TestFixtures.even_ground(false)
 
 
 func _open(def_id: String, cell: Vector2i) -> SiteState:

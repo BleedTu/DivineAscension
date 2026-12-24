@@ -26,21 +26,30 @@ static func site_income(content: ContentDB, state: GameState, site: SiteState, f
 	return paid
 
 
-## What [param site] pays each month when it works, by resource, after its world's income rule. With
-## [param faction], what that faction gathers there is added.
+## What [param site] pays each month when it works, by resource, after its world's income rule and by the ground around it
+## ([Yields]). With [param faction], what that faction gathers there is added.
 static func full_income(content: ContentDB, state: GameState, site: SiteState, faction: FactionDef = null) -> Dictionary[String, int]:
+	return income_on(content, state, content.get_site(site.def_id), site.pos, site.worked, faction)
+
+
+## The same for a site of kind [param def] that stands, or would stand, at [param pos]; [param viewer]: as far as that player
+## knows the ground there.
+static func income_on(content: ContentDB, state: GameState, def: SiteDef, pos: WorldPos, worked: int = 0, faction: FactionDef = null,
+		viewer: int = GameState.NOBODY) -> Dictionary[String, int]:
 	var paid: Dictionary[String, int] = {}
-	var def: SiteDef = content.get_site(site.def_id)
 	if def == null:
 		return paid
-	var world: WorldDef = def_of(content, state, site.pos.world)
-	var amounts: Dictionary[String, int] = def.income_after(site.worked)
+	var world: WorldDef = def_of(content, state, pos.world)
+	var amounts: Dictionary[String, int] = def.income_after(worked)
 	if faction != null:
-		var gathered: Dictionary[String, int] = faction.gathered_at(site.def_id)
+		var gathered: Dictionary[String, int] = faction.gathered_at(def.id)
 		for resource_id: String in gathered:
 			amounts[resource_id] = (amounts[resource_id] if amounts.has(resource_id) else 0) + gathered[resource_id]
+	var ground: int = Yields.percent(content, state, pos, def, viewer)
 	for resource_id: String in amounts:
 		paid[resource_id] = world.scale_income(resource_id, amounts[resource_id]) if world != null else amounts[resource_id]
+		if ground != 100:
+			paid[resource_id] = roundi(paid[resource_id] * ground / 100.0)
 	return paid
 
 

@@ -193,15 +193,20 @@ static func _kept(content: ContentDB, player: PlayerState, class_id: String) -> 
 ## How many ten thousandths of the gold from [param site] that reaches [param player] are left to them when the classes
 ## have kept theirs. [param led]: they have leaders.
 static func gold_left(content: ContentDB, state: GameState, player: PlayerState, site: SiteState, led: bool) -> int:
+	return gold_left_at(content, state, player, site.pos, site.worker_count() > 0, led)
+
+
+## The same for what a site at [param pos] makes; [param staffed]: it has workers.
+static func gold_left_at(content: ContentDB, state: GameState, player: PlayerState, pos: WorldPos, staffed: bool, led: bool) -> int:
 	if not Provision.active(state, player):
 		return WHOLE
 	var left: int = WHOLE
 	if led:
 		left -= _kept(content, player, ClassesDef.LEADERS)
-	var region: RegionMap.Region = Population.region_at(state, site.pos)
+	var region: RegionMap.Region = Population.region_at(state, pos)
 	if region == null:
 		return left
-	if not region.free.is_empty() or site.worker_count() > 0:
+	if not region.free.is_empty() or staffed:
 		left -= _kept(content, player, ClassesDef.COMMONERS)
 	if not region.elites.is_empty():
 		left -= _kept(content, player, ClassesDef.ELITES)

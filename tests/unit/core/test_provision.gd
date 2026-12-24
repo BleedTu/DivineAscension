@@ -2,6 +2,14 @@ extends GutTest
 ## What people, soldiers and buildings take from the stores, and what comes of too little ([Provision]).
 
 
+func before_each() -> void:
+	TestFixtures.even_ground(true)
+
+
+func after_each() -> void:
+	TestFixtures.even_ground(false)
+
+
 ## A strip of plains, one region with 200 people who obey player 0, who has a farm there with its workers.
 func _land() -> GameCore:
 	var core: GameCore = TestFixtures.arena(PackedStringArray(["pppppp", "pppppp", "pppppp"]))

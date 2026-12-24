@@ -15,6 +15,13 @@ static func content() -> ContentDB:
 	return _content
 
 
+## Whether every building makes 100% whatever the ground around it ([Yields]): for tests of other rules on small maps. Turn it off
+## again afterwards.
+static func even_ground(even: bool) -> void:
+	content().ground_least = 100 if even else 60
+	content().ground_each = 0 if even else 10
+
+
 ## Two human seats on the first world, so tests control every turn.
 static func two_humans(game_seed: int) -> GameSetup:
 	var db: ContentDB = content()
