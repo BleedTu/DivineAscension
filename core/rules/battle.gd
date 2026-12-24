@@ -199,9 +199,16 @@ class Setting:
 		setting.terrain_id = state.worlds[pos.world].terrain_at(pos.cell)
 		var site: SiteState = state.site_at(pos)
 		var site_def: SiteDef = content.get_site(site.def_id) if site != null else null
-		setting.layout_id = site_def.battle_layout if site_def != null and site.building == 0 else ""
+		setting.layout_id = site_def.battle_layout if site_def != null and site.building == 0 and not _from_within(state, attackers) else ""
 		setting.ambusher = Stealth.ambusher(content, state, attackers, pos)
 		return setting
+
+	## Whether all of [param attackers] are soldiers who fight for the garrison they belonged to: no wall stops them ([Mutiny]).
+	static func _from_within(state: GameState, attackers: Array[ArmyState]) -> bool:
+		for army: ArmyState in attackers:
+			if army.owner < 0 or state.players[army.owner].rebellion == null or not state.players[army.owner].rebellion.inside.has(army.id):
+				return false
+		return not attackers.is_empty()
 
 ## The outcome and the full log, for the rules and for the replay.
 class Report:

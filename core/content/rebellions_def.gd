@@ -19,6 +19,9 @@ class Kind:
 	var price: Dictionary[String, int] = {}
 	## Whether they make a camp.
 	var camp: bool = true
+	## Soldiers: what one of them takes from a site they plunder, and how many months lie between the raids of those who won.
+	var plunder: Dictionary[String, int] = {}
+	var raids: int = 6
 	## Percent of the slaves set free who go away.
 	var leaves: int = 0
 
@@ -98,6 +101,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> Rebellions
 		kind.troops = _numbers(DictRead.get_dict(entry, "troops"))
 		kind.price = _numbers(DictRead.get_dict(entry, "price"))
 		kind.camp = DictRead.get_bool(entry, "camp", true)
+		kind.plunder = _numbers(DictRead.get_dict(entry, "plunder"))
+		kind.raids = maxi(DictRead.get_int(entry, "raids", kind.raids), 1)
 		kind.leaves = clampi(DictRead.get_int(entry, "leaves"), 0, 100)
 		if kind.troops.is_empty():
 			errors.append("rebellions.json: '%s' fight as nothing (troops)" % kind.class_id)
@@ -121,7 +126,7 @@ func check(content: ContentDB) -> void:
 		for unit_id: String in kind.troops:
 			if content.get_unit(unit_id) == null:
 				content.errors.append("rebellions.json: unknown unit '%s'" % unit_id)
-		for good: String in kind.price:
+		for good: String in kind.price.keys() + kind.plunder.keys():
 			if not content.resources.has(good):
 				content.errors.append("rebellions.json: unknown resource '%s'" % good)
 

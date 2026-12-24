@@ -956,12 +956,12 @@ func _on_events(events: Array[GameEvent]) -> void:
 					var restless: String = unrest_text(event)
 					_say(restless)
 					_chronicle.add(restless)
-			GameEvent.REBELLION_STARTED, GameEvent.REBELLION_ENDED, GameEvent.REBELS_FLED, GameEvent.REBELS_GAVE_UP, GameEvent.REBEL_CAMP_DESTROYED, \
+			GameEvent.REBELLION_STARTED, GameEvent.REBELLION_ENDED, GameEvent.SOLDIERS_DESERTED, GameEvent.REBELS_PLUNDERED, GameEvent.REBELS_FLED, GameEvent.REBELS_GAVE_UP, GameEvent.REBEL_CAMP_DESTROYED, \
 					GameEvent.PROMISE_KEPT, GameEvent.PROMISE_BROKEN:
 				var uproar: String = rebellion_text(event) if player_id == human else ""
 				if not uproar.is_empty():
 					_say(uproar)
-					if event.type != GameEvent.REBELS_FLED and event.type != GameEvent.REBELS_GAVE_UP:
+					if event.type != GameEvent.REBELS_FLED and event.type != GameEvent.SOLDIERS_DESERTED and event.type != GameEvent.REBELS_GAVE_UP:
 						_chronicle.add(uproar)
 			GameEvent.STARVED:
 				if player_id == human:
@@ -1115,6 +1115,12 @@ func rebellion_text(event: GameEvent) -> String:
 						return Lang.t("The slaves are free: %d become commoners, and %d of them move away.") % [DictRead.get_int(event.data, "freed"), DictRead.get_int(event.data, "left")]
 					Rebellions.WON:
 						return Lang.t("The slaves have won: they are free, and %s belongs to them. They will defend it.") % called
+			if DictRead.get_string(event.data, "class") == ClassesDef.SOLDIERS:
+				match DictRead.get_string(event.data, "outcome"):
+					Rebellions.BEATEN:
+						return Lang.t("The soldiers' rebellion in %s is beaten. The last %d lay down their arms.") % [called, DictRead.get_int(event.data, "returned")]
+					Rebellions.WON:
+						return Lang.t("The rebel soldiers have won: %s is theirs. They make no peace and will raid your regions beside it.") % called
 			match DictRead.get_string(event.data, "outcome"):
 				Rebellions.BEATEN:
 					return Lang.t("The rebellion in %s is beaten. The last %d rebels go home.") % [called, DictRead.get_int(event.data, "returned")]
@@ -1123,6 +1129,15 @@ func rebellion_text(event: GameEvent) -> String:
 				Rebellions.WON:
 					return Lang.t("The rebels have won: %s belongs to its people now, and they will defend it.") % called
 			return Lang.t("The rebels of %s no longer fight you: you do not rule there any more.") % called
+		GameEvent.SOLDIERS_DESERTED:
+			return Lang.n("%d soldier in %s deserts to the rebels.", "%d soldiers in %s desert to the rebels.", count) % [count, called]
+		GameEvent.REBELS_PLUNDERED:
+			var robbed: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
+			var goods: Dictionary[String, int] = {}
+			for good: Variant in DictRead.get_dict(event.data, "taken"):
+				goods[str(good)] = DictRead.get_int(DictRead.get_dict(event.data, "taken"), str(good))
+			var where: String = Game.content.get_site(robbed.def_id).name if robbed != null else Lang.t("a site")
+			return Lang.t("Rebel soldiers plunder your %s at (%d, %d): %s.") % [where, at.x, at.y, Economy.describe(goods) if not goods.is_empty() else Lang.t("there was nothing to take")]
 		GameEvent.REBELS_FLED:
 			return Lang.n("%d beaten rebel flees to the others.", "%d beaten rebels flee to the others.", count) % count
 		GameEvent.REBELS_GAVE_UP:

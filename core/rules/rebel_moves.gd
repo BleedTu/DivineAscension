@@ -8,7 +8,8 @@ extends RefCounted
 ##   sites and armies of whoever they are at war with, and animals, monsters and bandits who roam there. Players they are
 ##   at peace with they leave alone, until attacked;
 ## - one band always stays at their camp. A band near a stronger enemy goes back to the camp; one with nothing to attack
-##   guards a site of theirs without a guard, or marches on the next one they want.
+##   guards a site of theirs without a guard, or marches on the next one they want;
+## - soldiers ([Mutiny]) plunder what they come past outside the region, and raid from it once they have won.
 
 ## Points a month those who flee walk with, at most.
 const FLIGHT: int = 2
@@ -108,6 +109,10 @@ static func _march(content: ContentDB, state: GameState, seat: PlayerState, even
 		return
 	var preys: Array[Prey] = _preys(content, state, seat)
 	var busy: Dictionary[int, bool] = {}
+	var soldiers: bool = seat.rebellion.class_id == ClassesDef.SOLDIERS
+	var robbed: Dictionary[int, bool] = {}
+	if soldiers and seat.rebellion.free and keeper >= 0:
+		events.append_array(Mutiny.raid(content, state, seat, bands, reaches, busy, robbed))
 	for prey: Prey in preys:
 		_strike(content, state, seat, prey, bands, reaches, busy, events)
 	for army: ArmyState in bands:
@@ -116,6 +121,8 @@ static func _march(content: ContentDB, state: GameState, seat: PlayerState, even
 		var goal: WorldPos = _goal(content, state, seat, army, camp, preys)
 		if goal != null and not goal.equals(army.pos):
 			events.append_array(NpcFactions.approach(content, state, seat, army, reaches[army.id], _sorted(reaches[army.id].costs), goal))
+		if soldiers and not seat.rebellion.free:
+			events.append_array(Mutiny.plunder(content, state, seat, army, robbed))
 
 
 ## What there is to take or beat in the region, the best first.
@@ -173,11 +180,7 @@ static func _strike(content: ContentDB, state: GameState, seat: PlayerState, pre
 ## or toward what it can take; null to stay.
 static func _goal(content: ContentDB, state: GameState, seat: PlayerState, army: ArmyState, camp: SiteState, preys: Array[Prey]) -> WorldPos:
 	var own: float = NpcFactions.power_of(content, [army])
-	var against: float = 0.0
-	for foe: ArmyState in state.armies_within(army.pos.world, Rect2i(army.pos.cell - Vector2i.ONE * NEAR, Vector2i.ONE * (NEAR * 2 + 1))):
-		if foe.owner >= 0 and Relations.at_war(content, state, seat.id, foe.owner):
-			against += NpcFactions.power_of(content, [foe])
-	if against > own:
+	if outmatched(content, state, seat, army):
 		return camp.pos if camp != null and camp.owner == seat.id else Rebellions.refuge(state, seat, army)
 	var here: SiteState = state.site_at(army.pos)
 	var alone: bool = true
@@ -195,7 +198,19 @@ static func _goal(content: ContentDB, state: GameState, seat: PlayerState, army:
 	for prey: Prey in preys:
 		if own >= prey.power * content.rebellions.odds and (next == null or _away(prey.pos, army) < _away(next, army)):
 			next = prey.pos
+	if next == null and Vector2i(army.pos.world, state.worlds[army.pos.world].regions.region_at(army.pos.cell)) != seat.rebellion.place:
+		# Back to the others.
+		return camp.pos if camp != null and camp.owner == seat.id else Rebellions.refuge(state, seat, army, true)
 	return next
+
+
+## Whether enemies near [param army] are together stronger than it.
+static func outmatched(content: ContentDB, state: GameState, seat: PlayerState, army: ArmyState) -> bool:
+	var against: float = 0.0
+	for foe: ArmyState in state.armies_within(army.pos.world, Rect2i(army.pos.cell - Vector2i.ONE * NEAR, Vector2i.ONE * (NEAR * 2 + 1))):
+		if foe.owner >= 0 and Relations.at_war(content, state, seat.id, foe.owner):
+			against += NpcFactions.power_of(content, [foe])
+	return against > NpcFactions.power_of(content, [army])
 
 
 static func _away(pos: WorldPos, army: ArmyState) -> int:
