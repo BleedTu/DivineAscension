@@ -105,7 +105,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: 
 	def.immortal = DictRead.get_bool(data, "immortal", false)
 	def.debug = DictRead.get_bool(data, "debug", false)
 	def.symbol = DictRead.get_string(data, "symbol", "?")
-	def.rank = DictRead.get_string(data, "rank", FRONT)
+	# Commanders stand in the middle of their army unless their own data says otherwise.
+	def.rank = DictRead.get_string(data, "rank", MID if def.commander else FRONT)
 	def.hp = DictRead.get_int(data, "hp", 1)
 	def.attack = DictRead.get_int(data, "attack", 10)
 	def.defense = DictRead.get_int(data, "defense", 10)

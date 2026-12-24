@@ -3,10 +3,10 @@ extends Control
 ## Choosing and placing units in the troop view ([method show_for]), over the battle screen it belongs to. A click
 ## chooses a unit, or takes a chosen one out again; a double click does the same with all of its kind, on a
 ## commander with its whole army; Shift keeps the units chosen before, and dragging draws a box. What is chosen
-## can be given to another commander or put in formation ([FormationPanel]), or placed: click a square, and the
+## can be given to another commander or put in formation ([ArmyBar]), or placed: click a square, and the
 ## unit clicked last (or the commander, or the unit nearest where the box began) lands there and the others keep
 ## their places around it. A unit that cannot stand where it would land (outside the zone, on another unit) takes
-## the nearest free square. Right click on the ground or Esc clears the choice; Ctrl+Z undoes the last change.
+## the nearest free square. Right click on the ground or Esc clears the choice; Z undoes the last change.
 ##
 ## A move saves the spot of every unit of yours shown ([PlaceUnitsCommand]), so the rest stays exactly where it
 ## stands. It draws the zones (yours bright, the strip between dark), the chosen units, and where they would land.
@@ -58,7 +58,8 @@ class Step:
 
 func _ready() -> void:
 	_replay = get_parent() as BattleReplay
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_replay.choice_dropped.connect(drop)
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 
@@ -124,14 +125,12 @@ func _gui_input(event: InputEvent) -> void:
 	if click == null:
 		return
 	if click.button_index == MOUSE_BUTTON_RIGHT and click.pressed and not _chosen.is_empty() and _replay.unit_at(click.position) == 0:
-		_chosen.clear()
-		choice_changed.emit()
+		drop()
 		accept_event()
 		return
 	if click.button_index != MOUSE_BUTTON_LEFT:
 		return
-	if click.pressed and (click.position.y < BattleReplay.BAR_HEIGHT or click.position.y > size.y - BattleReplay.BAR_HEIGHT
-			or _replay.on_overview(click.position)):
+	if click.pressed and (not _replay.open_view().has_point(click.position) or _replay.on_overview(click.position)):
 		return
 	if not click.pressed and not _pressed:
 		return
@@ -182,12 +181,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not visible or key == null or not key.pressed or key.echo:
 		return
 	if key.physical_keycode == KEY_ESCAPE and not _chosen.is_empty():
-		_chosen.clear()
-		choice_changed.emit()
+		drop()
 		get_viewport().set_input_as_handled()
-	elif key.physical_keycode == KEY_Z and key.ctrl_pressed:
-		undo()
-		get_viewport().set_input_as_handled()
+
+
+## Nobody is chosen any more.
+func drop() -> void:
+	_chosen.clear()
+	choice_changed.emit()
 
 
 ## Remembers how your armies stand, before a change that can be undone.
@@ -229,6 +230,20 @@ func undo() -> void:
 
 func can_undo() -> bool:
 	return not _undo.is_empty() and not _locked
+
+
+## Chooses [param unit_ids] (your units), besides the others when [param adding]; units all chosen already are let go.
+func choose_units(unit_ids: Array[int], adding: bool) -> void:
+	var all: bool = unit_ids.all(func(unit_id: int) -> bool: return _chosen.has(unit_id))
+	if not adding:
+		_chosen.clear()
+	for unit_id: int in unit_ids:
+		if all:
+			_chosen.erase(unit_id)
+		elif _mine.has(unit_id):
+			_chosen[unit_id] = true
+			_anchor = unit_id
+	choice_changed.emit()
 
 
 ## Chooses all of your units here of [param unit_id]'s kind (a commander: its whole army), or takes them out of the choice.
@@ -345,8 +360,8 @@ func _draw() -> void:
 	var field: Dictionary = _replay.shown_field()
 	var frame: Battlefield = Battlefield.frame_of(field)
 	var tall: int = frame.height
-	# Between the strips at the top and bottom of the screen only.
-	var view: Rect2 = Rect2(0, BattleReplay.BAR_HEIGHT, size.x, size.y - BattleReplay.BAR_HEIGHT * 2.0)
+	# Between the bars at the top and bottom of the screen only.
+	var view: Rect2 = _replay.open_view()
 	# The zones: yours lit with an edge, the strip between them darker.
 	var strip_from: int = frame.zones[0].y + 1
 	draw_rect(_replay.screen_rect(Vector2i(strip_from, 0), Vector2i(frame.zones[1].x - strip_from, tall)).intersection(view), STRIP_COLOR)

@@ -4,7 +4,7 @@ extends GutTest
 ## balance: content that makes a world untameable or a game endless fails here.
 
 ## Two full games between AI players, each to a victory (from test_match_gate).
-const MATCH_SEEDS: Array[int] = [3, 8]
+const MATCH_SEEDS: Array[int] = [5, 8]
 const MATCH_MONTHS: int = 200
 ## One faction alone tames every world it can reach (from test_tame_gate). How long it takes depends mostly on
 ## where the dice send it and how the clouds drift (about 200 to 390 months on

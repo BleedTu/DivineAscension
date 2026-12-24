@@ -2,7 +2,7 @@ extends Node
 ## Main scene: builds the map view, camera, HUD and battle replay, and starts a game. It also runs the troop
 ## view: right click on your army shows your armies on its tile lined up on the battlefield, where units are
 ## chosen and placed ([PlacementLayer]), given to other commanders or left on the tile ([TransferUnitsCommand]) and
-## put in formation ([FormationPanel]). Right click on any unit on a battlefield shows its stats. It also opens the
+## put in formation ([ArmyBar]). Right click on any unit on a battlefield shows its stats. It also opens the
 ## commander windows (rituals, stats) from the commander panel, and after a summoning shows the army on its
 ## battlefield with the new units fading in.
 ##
@@ -32,7 +32,7 @@ extends Node
 ##                        --arena=dawn_swordsman*6:militia*8; "/" splits a side into armies
 ##                        (captain,militia*40/captain,archer*20). Also --round=N (freeze there instead),
 ##                        --zoom=90 (px a square; 10 to 90), --terrain=forest, --layout=town_palisade, --defend-order=sortie (or hold, advance),
-##                        --banners=off, --numbers=big|off, --overview=off, --troop-bar=off (the battle
+##                        --banners=off, --numbers=big|off, --overview=off (the battle
 ##                        screen's switches), --pick=<army number> (lights up that army, counting from 1),
 ##                        --preview (instead: A's armies join you and wait to attack B's, and the attack preview
 ##                        opens, to set their battle line; this puts them into the game),
@@ -47,9 +47,8 @@ var _map_view: MapView
 var _camera: MapCamera
 var _hud: Hud
 var _replay: BattleReplay
-var _formation: FormationPanel
+var _army_bar: ArmyBar
 ## The army looked at in the troop view, in numbers, under the battle line panel.
-var _summary: TroopSummary
 var _placement: PlacementLayer
 ## Units are changing armies: the troop view waits to redraw once.
 var _giving: bool = false
@@ -83,14 +82,12 @@ func _ready() -> void:
 	add_child(overlay)
 	_replay = BattleReplay.new()
 	overlay.add_child(_replay)
-	# Under the battle screen's buttons, over its units; the battle line panel over both.
+	# Under the battle screen's buttons, over its units; the bar with your armies over both.
 	_placement = PlacementLayer.new()
 	_replay.add_child(_placement)
 	_replay.move_child(_placement, 1)
-	_formation = FormationPanel.new()
-	_replay.add_child(_formation)
-	_summary = TroopSummary.new()
-	_replay.add_child(_summary)
+	_army_bar = ArmyBar.new()
+	_replay.add_child(_army_bar)
 	var limit: FrameLimit = FrameLimit.new()
 	limit.map_view = _map_view
 	limit.replay = _replay
@@ -128,20 +125,20 @@ func _ready() -> void:
 		if attacking >= 0:
 			_show_troops(attacking)
 			_replay.look_at_middle(0.0)
-		elif _replay.is_showing_troops() and not _formation.busy and not _placement.busy and not _giving:
+		elif _replay.is_showing_troops() and not _army_bar.busy and not _placement.busy and not _giving:
 			_show_troops(_troop_army))
-	_formation.changed.connect(func() -> void: _show_troops(_troop_army))
-	_formation.before_change.connect(_placement.remember)
-	_formation.give_requested.connect(_give_chosen)
-	_formation.army_requested.connect(func(army_id: int) -> void: _show_troops(army_id))
+	_army_bar.changed.connect(func() -> void: _show_troops(_troop_army))
+	_army_bar.before_change.connect(_placement.remember)
+	_army_bar.give_requested.connect(_give_chosen)
+	_army_bar.army_requested.connect(func(army_id: int) -> void: _show_troops(army_id))
 	_placement.changed.connect(func() -> void: _show_troops(_troop_army))
 	_placement.choice_changed.connect(func() -> void:
-		_formation.show_choice(_placement.chosen())
-		_place_summary())
+		_army_bar.show_choice(_placement.chosen()))
+	_army_bar.units_picked.connect(_placement.choose_units)
 	_placement.army_clicked.connect(func(army_id: int) -> void:
 		if army_id != _troop_army:
 			_show_troops(army_id))
-	_formation.undo_requested.connect(_placement.undo)
+	_army_bar.undo_requested.connect(_placement.undo)
 
 	var options: Dictionary[String, String] = _user_options()
 	if options.has("screenshot") or options.has("benchmark"):
@@ -311,16 +308,10 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = []) -> vo
 	for army: ArmyState in armies:
 		if army.id != lead.id:
 			(loose if army.leaderless() else dim).append(army.id)
-	var leader: UnitState = lead.commander()
-	var def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
-	var whose: String = Lang.t("Leaderless troops") if lead.leaderless() else Lang.t("Troops of %s") % (def.name if def != null else Lang.t("the army"))
-	var title: String = Lang.t("%s (%d)   |   %d of your armies here") % [whose, lead.units.size(), armies.size()]
 	var foes: Array[ArmyState] = defenders if lead.attack_target != null else attackers
-	if not foes.is_empty():
-		var count: int = 0
-		for foe: ArmyState in foes:
-			count += foe.units.size()
-		title += Lang.t("   |   against %d %s") % [count, "defenders" if lead.attack_target != null else "attackers"]
+	var count: int = 0
+	for foe: ArmyState in foes:
+		count += foe.units.size()
 	var mine: Array[ArmyState] = attackers if lead.attack_target != null else defenders
 	var locked: bool = lead.attack_target == null and SetFormationCommand.under_attack(state, lead)
 	if hint.is_empty() and not locked:
@@ -333,35 +324,17 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = []) -> vo
 			displaced += 1 if placed.has(roundi(DictRead.to_float(unit_id))) else 0
 		if displaced > 0:
 			hint = Lang.t("%d of your units had no room where you placed them: they stand on the nearest free squares.") % displaced
-	if hint.is_empty():
-		hint = Lang.t("Click: choose, again: let go.  Double click: all of a kind, or a commander's army.  Shift: add.  Drag: a box.  ")
-		hint += Lang.t("Click a square: place them.  Right click: stats, clear.") if not locked \
-			else Lang.t("Attacked: nobody can be placed any more.")
+	if hint.is_empty() and locked:
+		hint = Lang.t("Attacked: nobody can be placed any more.")
+	var own: int = 0
+	for army: ArmyState in mine:
+		own += army.units.size()
 	_map_view.select_army(army_id)
-	_replay.show_troops(muster, army_id, title, hint, dim, fresh, loose)
+	_replay.show_troops(muster, army_id, dim, fresh, loose)
+	_replay.top_bar.for_troops(lead.attack_target != null, own, mine.size(), count)
+	_replay.top_bar.say(hint)
 	_placement.show_for(mine, Battle.ATTACKER if lead.attack_target != null else Battle.DEFENDER, locked)
-	_formation.show_for(mine, lead.attack_target != null, locked, army_id, _placement.chosen(), _placement.can_undo())
-	_summary.show_for(lead, Vector2.ZERO, _formation.get_combined_minimum_size().x if _formation.visible else 0.0)
-	_place_summary()
-
-
-## Puts the summary under the panel beside your troops, on the same side, clear of your own units; beside it when there is no
-## room under it.
-func _place_summary() -> void:
-	var lead: ArmyState = Game.core.state.get_army(_troop_army)
-	if lead == null:
-		return
-	var attacking: bool = lead.attack_target != null
-	var panel: Vector2 = _formation.get_combined_minimum_size() if _formation.visible else Vector2.ZERO
-	var own: Vector2 = _summary.get_combined_minimum_size()
-	var top: float = _formation.position.y + panel.y + 8.0 if _formation.visible else BattleReplay.BAR_HEIGHT + 10.0
-	var inward: float = 0.0
-	if _formation.visible and top + own.y > _replay.size.y - BattleReplay.BAR_HEIGHT - 8.0:
-		top = _formation.position.y
-		inward = panel.x + 8.0
-	_summary.position = Vector2(_replay.size.x - own.x - 12.0 - inward if attacking else 12.0 + inward, top)
-	var room: float = maxf(panel.x, own.x + inward) + 24.0
-	_replay.keep_clear(0.0 if attacking else room, room if attacking else 0.0)
+	_army_bar.show_for(mine, lead.attack_target != null, locked, army_id, _placement.chosen(), _placement.can_undo())
 
 
 ## The preview of an attack you just ordered: the army ordered; -1 when none was, or the player turned the
@@ -471,8 +444,7 @@ func _arena(options: Dictionary[String, String]) -> void:
 		options["terrain"] if options.has("terrain") else "plains", options["layout"] if options.has("layout") else "",
 		options["battle-seed"].to_int() if options.has("battle-seed") else 1, options["defend-order"] if options.has("defend-order") else "auto")
 	_replay.set_switches(not options.has("banners") or options["banners"] != "off",
-		options["numbers"] if options.has("numbers") else "all", not options.has("overview") or options["overview"] != "off",
-		not options.has("troop-bar") or options["troop-bar"] != "off")
+		options["numbers"] if options.has("numbers") else "all", not options.has("overview") or options["overview"] != "off")
 	if options.has("pick"):
 		var picked: int = options["pick"].to_int() - 1
 		if picked >= 0 and picked < armies.size():

@@ -95,6 +95,8 @@ class Band:
 	## In a formation other than the line: its units' squares ([method Formations.cells]) and how deep it is.
 	var cells: Dictionary[int, Vector2i] = {}
 	var depth: int = 0
+	## Its commanders, by id: they stand in the middle of their column.
+	var heads: Dictionary[int, bool] = {}
 
 	static func of(unit_ranks: Dictionary[String, PackedInt32Array], in_line: int = 0) -> Band:
 		var band: Band = Band.new()
@@ -639,7 +641,7 @@ func _deploy_side(bands: Array[Band], edge: int, direction: int) -> int:
 			if band.depth > 0:
 				_deploy_shape(band, front, direction)
 			else:
-				_deploy(band.ranks, x + (deepest - _band_depth(band)) * direction, direction, band.top, band.rows)
+				_deploy(band.ranks, x + (deepest - _band_depth(band)) * direction, direction, band.top, band.rows, band.heads)
 		x += (deepest + LINE_GAP) * direction
 	return front
 
@@ -886,7 +888,8 @@ func _strips(ids: PackedInt32Array, rows: int) -> Array[PackedInt32Array]:
 
 ## Places a band's units in rows [param top] to [param top] + [param rows] - 1, rank by rank, starting at column
 ## [param edge] and moving [param direction] toward the enemy. Returns the column of its front-most units.
-func _deploy(ranks: Dictionary[String, PackedInt32Array], edge: int, direction: int, top: int, rows: int) -> int:
+func _deploy(ranks: Dictionary[String, PackedInt32Array], edge: int, direction: int, top: int, rows: int,
+		heads: Dictionary[int, bool] = {}) -> int:
 	var x: int = edge
 	var front: int = edge
 	for rank: String in UnitDef.RANKS:
@@ -904,11 +907,24 @@ func _deploy(ranks: Dictionary[String, PackedInt32Array], edge: int, direction: 
 			offset -= footprint
 			var left: int = x + offset if direction > 0 else x - offset - footprint + 1
 			var top_row: int = top + floori((rows - strip.size() * footprint) / 2.0)
-			for index: int in strip.size():
-				deployment[strip[index]] = Vector2i(left, maxi(top_row, top) + index * footprint)
+			var column: PackedInt32Array = _heads_in_middle(strip, heads)
+			for index: int in column.size():
+				deployment[column[index]] = Vector2i(left, maxi(top_row, top) + index * footprint)
 		front = x + (width_used - 1) * direction
 		x += (width_used + 1) * direction
 	return front
+
+
+## [param column] with the commanders among it ([param heads]) in its middle.
+static func _heads_in_middle(column: PackedInt32Array, heads: Dictionary[int, bool]) -> PackedInt32Array:
+	var others: PackedInt32Array = PackedInt32Array()
+	var found: PackedInt32Array = PackedInt32Array()
+	for unit_id: int in column:
+		(found if heads.has(unit_id) else others).append(unit_id)
+	if found.is_empty() or others.is_empty():
+		return column
+	var half: int = floori(others.size() / 2.0)
+	return others.slice(0, half) + found + others.slice(half)
 
 
 func _scatter(content: ContentDB, rng: GameRng, scatter: BattleLayoutDef.Scatter, x_from: int, x_to: int) -> void:

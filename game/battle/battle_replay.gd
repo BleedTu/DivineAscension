@@ -19,7 +19,7 @@ extends Control
 ##
 ## Big battles: zoomed out below [constant FAR_CELL] px a square, each unit is a block in its army's colour
 ## (darker as it is hurt) with its sprite small on it, drawn in batches; closer, only the units on screen are
-## drawn. Each army has its own shade of its owner's colour. Switches in the top strip (kept between battles):
+## drawn. Each army has its own shade of its owner's colour. Switches in the top bar ([BattleTopBar], kept between battles):
 ## banners with each army's commander over it (B), the numbers over strikes (N: all, only the big ones (kills,
 ## critical hits, spells), none) and an overview map of the whole field in the bottom left corner (M, shown
 ## when the field is bigger than the screen; click or drag on it to look there). Zoomed out, blows in melee
@@ -27,9 +27,9 @@ extends Control
 ## when the view changes. A banner shows the commander's name and how many of the army's troops are still on
 ## the field; clicking a commander or its banner lights up its army (click again, or elsewhere, to stop). Banners are see-through, not to
 ## hide the fight, but for the one under the mouse and that of a chosen army or commander. The
-## troop bar under the top strip (T) shows your troops against the enemy's, each side in its colour, its share
-## of the bar as large as its share of the troops on the field.
-## Pause (P) stops the replay where it is; Restart (R) plays the battle again from the start.
+## middle of the top bar shows your troops against the enemy's, each side in its colour, its share of the bar
+## as large as its share of the troops on the field. A strike that misses shows a small shield.
+## Pause (P) stops the replay where it is; Restart (R) plays the battle again from the start; F plays it three times as fast.
 ##
 ## It also shows an army's troops ([method show_troops]): your armies on a tile lined up on its battlefield as
 ## they would deploy, nothing moving. The units of the chosen army are lit, the others darkened. [PlacementLayer]
@@ -39,14 +39,16 @@ extends Control
 signal unit_inspected(unit_id: int, army_id: int, def_id: String, hp: int, traits: PackedStringArray, level: int)
 ## The last queued battle was closed.
 signal finished
+## Esc while units are chosen in the troop view: nobody is chosen any more.
+signal choice_dropped
 
 ## Trait looks ([method _trait_looks]).
 const LOOK_FLYING: int = 1
 const LOOK_ETHEREAL: int = 2
 const MOVE_SECONDS: float = 0.3
 const FIGHT_SECONDS: float = 0.5
-## Height of the strips at the top (title) and bottom (result and buttons) laid over the field.
-const BAR_HEIGHT: float = 44.0
+## Height of the bar at the top ([BattleTopBar]).
+const BAR_HEIGHT: float = BattleTopBar.HEIGHT
 ## Grid lines between squares.
 const GRID_LINE: Color = Color(0, 0, 0, 0.45)
 ## Square size when a battle opens, and the zoom limits, in pixels.
@@ -123,11 +125,15 @@ var _ground_art: Texture2D
 ## The terrain's whole-tile pictures, one on each block of 2 x 2 squares, picked by the block; and what picks them.
 var _ground_variants: Array[CanvasTexture] = []
 var _ground_key: int = 0
-var _title: Label
-var _status: Label
-var _skip_button: Button
-var _close_button: Button
-var _speed_button: Button
+var top_bar: BattleTopBar
+## Room at the bottom of the screen taken by the bar under your troops ([ArmyBar]); none in a battle.
+var bottom: float = 0.0:
+	set(value):
+		bottom = value
+		if _fps != null:
+			_fps.offset_bottom = -bottom - 6.0
+			_fps.offset_top = -bottom - 26.0
+var _fps: FpsLabel
 ## Showing troops (no battle): the army whose units are lit.
 var _muster: bool = false
 var _lit_army: int = -1
@@ -139,14 +145,10 @@ var _loose_armies: Array[int] = []
 var _fresh: Array[int] = []
 var _fresh_time: float = 0.0
 const FRESH_SECONDS: float = 1.2
-## The switches in the top strip, kept between battles.
+## The switches in the top bar, kept between battles.
 static var _show_banners: bool = true
 static var _numbers: int = NUMBERS_ALL
 static var _show_overview: bool = true
-static var _show_troop_bar: bool = true
-var _troop_bar_button: Button
-var _pause_button: Button
-var _restart_button: Button
 var _paused: bool = false
 ## The army lit up by clicking its commander or banner (-1: none).
 var _picked_army: int = -1
@@ -159,14 +161,11 @@ var chosen: Dictionary[int, bool] = {}
 ## How solid a banner and its text are while nobody asks for them.
 const BANNER_FAINT: float = 0.3
 const BANNER_TEXT_FAINT: float = 0.7
-## The side shown as yours in the troop bar: a human player's side, else the attacker.
+## The side shown as yours in the top bar: a human player's side, else the attacker.
 var _your_side: int = Battle.ATTACKER
 ## Troops of each side still on the field this frame.
 var _side_counts: PackedInt32Array = PackedInt32Array([0, 0])
 var _snap_side: PackedInt32Array = PackedInt32Array()
-var _banners_button: Button
-var _numbers_button: Button
-var _overview_button: Button
 ## Where drawing goes: this control, or the ground layer behind it.
 var _pen: CanvasItem
 ## The ground, grid and obstacles (and the dark around the field), drawn behind the units, only when needed.
@@ -227,62 +226,43 @@ func _ready() -> void:
 	_ground_layer.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_ground_layer.draw.connect(_draw_ground_layer)
 	add_child(_ground_layer)
-	FpsLabel.add_to(self, BAR_HEIGHT + 6.0)
-	_title = _label(18)
-	_status = _label(15)
-	_skip_button = _button(Lang.t("Skip (Space)"), _skip)
-	_close_button = _button(Lang.t("Close (Esc)"), _close)
-	_speed_button = _button(Lang.t("Speed x1"), Callable())
-	_speed_button.pressed.connect(func() -> void:
-		_speed = 3.0 if _speed == 1.0 else 1.0
-		_speed_button.text = Lang.t("Speed x%d") % int(_speed))
-	_banners_button = _button("", _toggle_banners)
-	_numbers_button = _button("", _cycle_numbers)
-	_overview_button = _button("", _toggle_overview)
-	_troop_bar_button = _button("", _toggle_troop_bar)
-	_pause_button = _button(Lang.t("Pause (P)"), _toggle_pause)
-	_restart_button = _button(Lang.t("Restart (R)"), _restart)
+	_fps = FpsLabel.add_to(self, 6.0)
+	top_bar = BattleTopBar.new()
+	add_child(top_bar)
+	top_bar.pause_pressed.connect(_toggle_pause)
+	top_bar.speed_pressed.connect(_toggle_speed)
+	top_bar.restart_pressed.connect(_restart)
+	top_bar.skip_pressed.connect(_skip)
+	top_bar.banners_pressed.connect(_toggle_banners)
+	top_bar.numbers_pressed.connect(_cycle_numbers)
+	top_bar.overview_pressed.connect(_toggle_overview)
+	top_bar.close_pressed.connect(_close)
 	_name_switches()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 
 
-## Covers the whole screen, places the title, status and buttons on the strips, and fits the field to it.
+## Covers the whole screen and fits the bar and the field to it.
 func _layout() -> void:
-	var area: Vector2 = get_viewport_rect().size
 	position = Vector2.ZERO
-	size = area
-	_title.position = Vector2(16, 9)
-	_status.position = Vector2(16, area.y - BAR_HEIGHT + 10)
-	_close_button.position = Vector2(area.x - 130, area.y - BAR_HEIGHT + 5)
-	_skip_button.position = Vector2(area.x - 260, area.y - BAR_HEIGHT + 5)
-	_speed_button.position = Vector2(area.x - 390, area.y - BAR_HEIGHT + 5)
-	_overview_button.position = Vector2(area.x - 300, 5)
-	_numbers_button.position = Vector2(area.x - 445, 5)
-	_banners_button.position = Vector2(area.x - 590, 5)
-	_troop_bar_button.position = Vector2(area.x - 735, 5)
-	_pause_button.position = Vector2(area.x - 520, area.y - BAR_HEIGHT + 5)
-	_restart_button.position = Vector2(area.x - 650, area.y - BAR_HEIGHT + 5)
-	_fit_title()
+	size = get_viewport_rect().size
+	top_bar.fit(size.x)
 	_clamp_view()
 	queue_redraw()
 
 
-## Ends a long title with "..." before the first button on the top strip.
-func _fit_title() -> void:
-	var right: float = _banners_button.position.x
-	if _troop_bar_button.visible:
-		right = _troop_bar_button.position.x
-	_title.clip_text = true
-	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_title.size = Vector2(maxf(right - _title.position.x - 12.0, 40.0), 26.0)
+## The part of the screen the field is seen in: between the bars.
+func open_view() -> Rect2:
+	return Rect2(0.0, BAR_HEIGHT, size.x, size.y - BAR_HEIGHT - bottom)
 
 
 ## Opens the view on a new field: [constant START_CELL] squares (smaller if the whole field would fit at less),
-## centred on the units.
+## centred on the units. Your troops are shown from top to bottom when their squares are not too small for it.
 func _reset_view() -> void:
-	var area: Vector2 = get_viewport_rect().size
 	_cell = clampf(maxf(START_CELL, _fit_cell()), _min_cell(), MAX_CELL)
+	var tall: float = open_view().size.y / _field_size.y
+	if _muster and tall >= FAR_CELL:
+		_cell = minf(_cell, tall)
 	var lo: Vector2 = Vector2(INF, INF)
 	var hi: Vector2 = Vector2(-INF, -INF)
 	for unit_id: int in _units:
@@ -290,24 +270,21 @@ func _reset_view() -> void:
 		lo = lo.min(at)
 		hi = hi.max(at)
 	var focus: Vector2 = (lo + hi) * 0.5 + Vector2(0.5, 0.5) if not _units.is_empty() else Vector2(_field_size) * 0.5
-	_origin = area * 0.5 - focus * _cell
+	_origin = open_view().get_center() - focus * _cell
 	_clamp_view()
 
 
-## Keeps the field on screen: a field bigger than the screen always fills it; a smaller one is centred on it at
-## every zoom, so zooming never shifts it sideways. With [param moving] (the player drags or scrolls the view) a
-## smaller one may go aside, as far as clear of the panel over it ([method keep_clear]).
-func _clamp_view(moving: bool = false) -> void:
-	var area: Vector2 = get_viewport_rect().size
+## Keeps the field on screen: a field bigger than the room between the bars always fills it; a smaller one is centred in it at
+## every zoom, so zooming never shifts it sideways.
+func _clamp_view() -> void:
+	var seen: Rect2 = open_view()
 	var field: Vector2 = Vector2(_field_size) * _cell
 	for axis: int in 2:
-		var room: float = area[axis] - field[axis]
-		if axis == 0 and room >= 0.0 and moving:
-			_origin.x = clampf(_origin.x, minf(room * 0.5, room - _clear.y), maxf(room * 0.5, _clear.x))
-		elif room >= 0.0:
-			_origin[axis] = room * 0.5
+		var room: float = seen.size[axis] - field[axis]
+		if room >= 0.0:
+			_origin[axis] = seen.position[axis] + room * 0.5
 		else:
-			_origin[axis] = clampf(_origin[axis], room, 0.0)
+			_origin[axis] = clampf(_origin[axis], seen.position[axis] + room, seen.position[axis])
 	if _ground_layer != null:
 		_ground_layer.queue_redraw()
 
@@ -321,10 +298,6 @@ func _zoom_at(anchor: Vector2, factor: float) -> void:
 	queue_redraw()
 
 
-## Room at the left and right of the screen taken by a panel over the field ([method keep_clear]).
-var _clear: Vector2 = Vector2.ZERO
-
-
 ## Units in the battle shown (for the benchmark).
 func unit_count() -> int:
 	return _units.size()
@@ -332,29 +305,16 @@ func unit_count() -> int:
 
 ## Looks at the middle of the field at [param cell] px a square (0: the whole field).
 func look_at_middle(cell: float) -> void:
-	var area: Vector2 = get_viewport_rect().size
-	_cell = clampf(cell if cell > 0.0 else minf(_fit_cell(), _fit_beside()), _min_cell(), MAX_CELL)
-	_origin = area * 0.5 - Vector2(_field_size) * 0.5 * _cell
+	_cell = clampf(cell if cell > 0.0 else _fit_cell(), _min_cell(), MAX_CELL)
+	_origin = open_view().get_center() - Vector2(_field_size) * 0.5 * _cell
 	_clamp_view()
 	queue_redraw()
 
 
-## The square size at which the whole field fits between the strips.
+## The square size at which the whole field fits between the bars.
 func _fit_cell() -> float:
-	var area: Vector2 = get_viewport_rect().size
-	return minf(area.x / _field_size.x, (area.y - BAR_HEIGHT * 2.0) / _field_size.y)
-
-
-## The square size at which the whole field fits beside the panels kept clear of ([method keep_clear]).
-func _fit_beside() -> float:
-	var area: Vector2 = get_viewport_rect().size
-	return minf(maxf(area.x - _clear.x - _clear.y, 1.0) / _field_size.x, (area.y - BAR_HEIGHT * 2.0) / _field_size.y)
-
-
-## A panel over the troop view covers [param left] and [param right] px of the screen: the view opens at a zoom
-## at which the field fits beside it, and a small field can be moved out from under it. A battle shown clears it.
-func keep_clear(left: float, right: float) -> void:
-	_clear = Vector2(maxf(left, 0.0), maxf(right, 0.0))
+	var seen: Rect2 = open_view()
+	return minf(seen.size.x / _field_size.x, seen.size.y / _field_size.y)
 
 
 ## How far one can zoom out: [constant MIN_CELL], or less when that is needed to see the whole field.
@@ -362,12 +322,11 @@ func _min_cell() -> float:
 	return clampf(_fit_cell(), MIN_FIT_CELL, MIN_CELL)
 
 
-## Sets the switches in the top strip: banners, numbers ("all", "big" or "off"), the overview map and the troop bar.
-func set_switches(banners: bool, numbers: String, overview: bool, troop_bar: bool = true) -> void:
+## Sets the switches in the top bar: banners, numbers ("all", "big" or "off") and the overview map.
+func set_switches(banners: bool, numbers: String, overview: bool) -> void:
 	_show_banners = banners
 	_numbers = maxi(NUMBERS_NAMES.find(numbers), 0)
 	_show_overview = overview
-	_show_troop_bar = troop_bar
 	_name_switches()
 
 
@@ -381,14 +340,17 @@ func _cycle_numbers() -> void:
 	_name_switches()
 
 
-func _toggle_troop_bar() -> void:
-	_show_troop_bar = not _show_troop_bar
-	_name_switches()
-
-
 func _toggle_pause() -> void:
 	_paused = not _paused
-	_pause_button.text = Lang.t("Play (P)") if _paused else Lang.t("Pause (P)")
+	_show_play()
+
+
+func _toggle_speed() -> void:
+	set_speed(3.0 if _speed == 1.0 else 1.0)
+
+
+func _show_play() -> void:
+	top_bar.show_play(_paused, _speed, _phase == "done", not _queue.is_empty())
 
 
 ## Plays the battle shown again from its first round, keeping the view.
@@ -404,10 +366,9 @@ func _toggle_overview() -> void:
 
 
 func _name_switches() -> void:
-	_banners_button.text = Lang.t("Banners: %s (B)") % _on_off(_show_banners)
-	_numbers_button.text = Lang.t("Numbers: %s (N)") % [Lang.t("all"), Lang.t("big"), Lang.t("off")][_numbers]
-	_overview_button.text = Lang.t("Map: %s (M)") % _on_off(_show_overview)
-	_troop_bar_button.text = Lang.t("Troop bar: %s (T)") % _on_off(_show_troop_bar)
+	top_bar.banners.lit = _show_banners
+	top_bar.overview.lit = _show_overview
+	top_bar.show_numbers(_numbers)
 	queue_redraw()
 
 
@@ -421,7 +382,7 @@ func show_battle(battle: Dictionary) -> void:
 ## Sets how fast replays play (1 = normal); the speed button then toggles between x1 and x3 again.
 func set_speed(speed: float) -> void:
 	_speed = maxf(speed, 0.1)
-	_speed_button.text = Lang.t("Speed x%d") % int(_speed)
+	_show_play()
 
 
 func is_playing() -> bool:
@@ -459,7 +420,7 @@ func freeze_at(round_number: int, striker_def: String = "", cell: float = 0.0, f
 	var focus: Dictionary = _unit(focus_unit) if focus_unit != 0 else {}
 	if not focus.is_empty():
 		var at: Vector2 = focus["to"]
-		_origin = get_viewport_rect().size * 0.5 - (at + Vector2(0.5, 0.5)) * _cell
+		_origin = open_view().get_center() - (at + Vector2(0.5, 0.5)) * _cell
 	_clamp_view()
 	# After the view is set: a long cast is given time only where it can be seen.
 	if stop <= _rounds.size():
@@ -484,7 +445,7 @@ func _round_has_strike(actions: Array, striker_def: String) -> bool:
 
 ## Shows troops: [param muster] is a [method Battle.muster] report's data. The units of [param lit_army] are lit.
 ## A battle queued meanwhile plays after this is closed.
-func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String, dim_armies: Array[int] = [],
+func show_troops(muster: Dictionary, lit_army: int, dim_armies: Array[int] = [],
 		fresh: Array[int] = [], loose_armies: Array[int] = []) -> void:
 	_loose_armies = loose_armies.duplicate()
 	var refresh: bool = _muster and visible
@@ -492,6 +453,7 @@ func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String,
 	_fresh_time = 0.0
 	_battle = muster
 	_muster = true
+	bottom = ArmyBar.HEIGHT
 	_lit_army = lit_army
 	_dim_armies = dim_armies.duplicate()
 	_load_field(DictRead.get_dict(muster, "field"), refresh)
@@ -503,17 +465,9 @@ func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String,
 	_phase = "done"
 	_flashes.clear()
 	_pending.clear()
-	_title.text = title
-	_status.text = hint
-	_skip_button.visible = false
-	_speed_button.visible = false
-	_pause_button.visible = false
-	_restart_button.visible = false
-	_troop_bar_button.visible = false
 	_picked_army = -1
-	_close_button.text = Lang.t("Close (Esc)")
+	_show_play()
 	visible = true
-	_fit_title()
 	queue_redraw()
 
 
@@ -529,7 +483,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if motion != null and _dragging:
 		_origin += motion.relative
-		_clamp_view(true)
+		_clamp_view()
 		queue_redraw()
 		accept_event()
 		return
@@ -656,13 +610,8 @@ func _start_next() -> void:
 ## Starts showing [member _battle] from its first round; [param keep_view] keeps the camera where it is.
 func _begin(keep_view: bool) -> void:
 	_muster = false
-	_clear = Vector2.ZERO
+	bottom = 0.0
 	_paused = false
-	_pause_button.text = Lang.t("Pause (P)")
-	_speed_button.visible = true
-	_pause_button.visible = true
-	_restart_button.visible = true
-	_troop_bar_button.visible = true
 	_load_field(DictRead.get_dict(_battle, "field"), keep_view)
 	_load_units()
 	if not keep_view:
@@ -681,16 +630,13 @@ func _begin(keep_view: bool) -> void:
 	_flashes.clear()
 	_pending.clear()
 	var owners: Array = DictRead.get_array(_battle, "owners")
-	_title.text = Lang.t("Battle: %s (attacking) vs %s   |   %s") % [_side_name(owners, Battle.ATTACKER),
-		_side_name(owners, Battle.DEFENDER), _place_name(DictRead.get_dict(_battle, "field"))]
-	_status.text = ""
+	top_bar.for_battle(PackedStringArray([_side_name(owners, _your_side), _side_name(owners, 1 - _your_side)]),
+		[_side_color(owners, _your_side), _side_color(owners, 1 - _your_side)] as Array[Color])
+	top_bar.show_round(0, Game.content.max_rounds)
+	_show_play()
 	var ambusher: int = DictRead.get_int(DictRead.get_dict(_battle, "field"), "ambusher", -1)
-	if ambusher >= 0:
-		_status.text = Lang.t("Ambush! %s strikes first.") % _side_name(owners, ambusher)
-	_skip_button.visible = true
-	_close_button.text = Lang.t("Close (Esc)")
+	top_bar.say(Lang.t("Ambush! %s strikes first.") % _side_name(owners, ambusher) if ambusher >= 0 else "")
 	visible = true
-	_fit_title()
 	queue_redraw()
 
 
@@ -821,7 +767,7 @@ func _process(delta: float) -> void:
 		float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)) - float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)))
 	if pan != Vector2.ZERO:
 		_origin += pan * KEY_PAN_SPEED * delta
-		_clamp_view(true)
+		_clamp_view()
 		queue_redraw()
 	if not _fresh.is_empty() and _fresh_time < FRESH_SECONDS:
 		_fresh_time += delta
@@ -847,11 +793,24 @@ func _next_beat() -> void:
 		_timer = maxf(FIGHT_SECONDS, _casts_until - _clock)
 	elif _round < _rounds.size():
 		_round += 1
+		if _round == 3:
+			top_bar.say("")
 		_start_moves(_round)
 		_phase = "move"
 		_timer = MOVE_SECONDS
 	else:
 		_show_result()
+
+
+## Esc with the mouse on an icon: the engine would only close the icon's explanation, so it goes on to the screen here.
+func _input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if visible and key != null and key.pressed and key.physical_keycode == KEY_ESCAPE and IconButton.is_explaining():
+		get_viewport().set_input_as_handled()
+		if _muster and not chosen.is_empty():
+			choice_dropped.emit()
+		else:
+			_close()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -870,12 +829,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_cycle_numbers()
 	elif key.pressed and not key.echo and key.physical_keycode == KEY_M:
 		_toggle_overview()
-	elif key.pressed and not key.echo and key.physical_keycode == KEY_T and not _muster:
-		_toggle_troop_bar()
+	elif key.pressed and not key.echo and key.physical_keycode == KEY_F1:
+		top_bar.toggle_help()
 	elif key.pressed and not key.echo and key.physical_keycode == KEY_P and not _muster and _phase != "done":
 		_toggle_pause()
 	elif key.pressed and not key.echo and key.physical_keycode == KEY_R and not _muster:
 		_restart()
+	elif key.pressed and not key.echo and key.physical_keycode == KEY_F and not _muster:
+		_toggle_speed()
 	elif key.pressed and not key.echo and key.physical_keycode == KEY_F3:
 		FpsLabel.toggle()
 	get_viewport().set_input_as_handled()
@@ -1011,14 +972,15 @@ func _fight(round_number: int) -> void:
 				if drained != 0:
 					_when(lands, func() -> void: actor["hp"] = DictRead.get_int(actor, "hp") + drained)
 				_turn_toward(actor, target["to"])
-				var shown: String = ("-%d" % damage) if hit else Lang.t("miss")
+				var shown: String = ("-%d" % damage) if hit else ""
 				if DictRead.get_bool(action, "through"):
 					shown = Lang.t("through")
 				if DictRead.get_bool(action, "crit"):
 					shown += "!"
 				if DictRead.get_bool(action, "spell") and damage == 0:
 					shown = ""
-				_flashes.append({"from": actor["to"], "to": target["to"], "text": shown, "after": lands,
+				var missed: bool = not hit and shown.is_empty() and not DictRead.get_bool(action, "spell")
+				_flashes.append({"from": actor["to"], "to": target["to"], "text": shown, "miss": missed, "after": lands,
 					"color": ATTACK_FLASH if DictRead.get_int(actor, "side") == Battle.ATTACKER else DEFEND_FLASH,
 					"melee": not DictRead.get_bool(action, "ranged") and not DictRead.get_bool(action, "spell"),
 					"big": DictRead.get_bool(action, "killed") or DictRead.get_bool(action, "crit") or DictRead.get_bool(action, "spell")})
@@ -1139,11 +1101,10 @@ func _show_result() -> void:
 		var unit: Dictionary = _units[unit_id]
 		if DictRead.get_bool(unit, "dead"):
 			losses[DictRead.get_int(unit, "side")] += 1
-	_status.text = Lang.t("%s wins after %d rounds.   Losses: attacker %d, defender %d.") % [
-		_side_name(owners, winner), DictRead.get_int(_battle, "rounds"), losses[0], losses[1]]
-	_skip_button.visible = false
-	_pause_button.visible = false
-	_close_button.text = Lang.t("Next (Esc)") if not _queue.is_empty() else Lang.t("Close (Esc)")
+	top_bar.say("")
+	top_bar.show_result(_side_name(owners, winner), _side_color(owners, winner), Vector2i(losses[_your_side], losses[1 - _your_side]))
+	top_bar.show_round(_round, Game.content.max_rounds)
+	_show_play()
 
 
 func _unit(unit_id: int) -> Dictionary:
@@ -1165,14 +1126,9 @@ func _draw() -> void:
 			_draw_banners()
 	if _overview_shown():
 		_draw_overview()
-	if _show_troop_bar and not _muster and not _units.is_empty():
-		_draw_troop_bar()
-	# Strips for the title, the result and the buttons, over the field.
-	draw_rect(Rect2(0, 0, size.x, BAR_HEIGHT), Color(0, 0, 0, 0.6))
-	draw_rect(Rect2(0, size.y - BAR_HEIGHT, size.x, BAR_HEIGHT), Color(0, 0, 0, 0.6))
-	if _round > 0:
-		draw_string(ThemeDB.fallback_font, Vector2(size.x - 156, 30), Lang.t("Round %d") % _round, HORIZONTAL_ALIGNMENT_RIGHT, 140, 17,
-			Color(1, 1, 1, 0.8))
+	if not _muster and not _units.is_empty():
+		top_bar.show_counts(_side_counts[_your_side], _side_counts[1 - _your_side])
+		top_bar.show_round(_round, Game.content.max_rounds)
 
 
 ## The layer behind the units: the dark around the field, its ground, grid and obstacles (each kind of picture
@@ -1536,9 +1492,16 @@ func _draw_flashes(far: bool, view: Rect2) -> void:
 		if not (far and DictRead.get_bool(flash, "melee")):
 			_pen.draw_line(from, to, Color(color, 0.8), 2.0 if not far else 1.0, true)
 		var text: String = str(flash["text"])
-		if text.is_empty() or _numbers == NUMBERS_OFF or (_numbers == NUMBERS_BIG and not DictRead.get_bool(flash, "big")):
+		var missed: bool = DictRead.get_bool(flash, "miss")
+		if (text.is_empty() and not missed) or _numbers == NUMBERS_OFF or (_numbers == NUMBERS_BIG and not DictRead.get_bool(flash, "big")):
 			continue
 		if not seen.has_point(to):
+			continue
+		if missed:
+			var icon: Texture2D = PlaceholderArt.texture("ui", "miss")
+			var side: float = clampf(_cell * 0.66, 11.0, 32.0)
+			if icon != null:
+				_pen.draw_texture_rect(icon, Rect2(to - Vector2(side * 0.5, _cell * 0.5 + side * 0.35), Vector2(side, side)), false)
 			continue
 		# Centred over the square, as wide as the text needs (a long spell name is not cut).
 		var width: float = maxf(_cell * 2.0, ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 8.0)
@@ -1563,7 +1526,7 @@ func _banner_solid(army_id: int) -> bool:
 ## A banner over each army with a commander: a flag in the army's colour with the commander's name and how many
 ## of the army's troops are still on the field (a light frame while the army is lit up), on a pole
 ## where the commander stands (at the middle of the army's units once the commander has fallen, the name then
-## marked with a dagger). A banner stays below the title strip, and banners that would cover one another are
+## marked with a dagger). A banner stays below the top bar, and banners that would cover one another are
 ## stacked downward.
 func _draw_banners() -> void:
 	var font: Font = ThemeDB.fallback_font
@@ -1587,14 +1550,13 @@ func _draw_banners() -> void:
 		var title: String = def.name.trim_suffix(" (placeholder)") if def != null else Lang.t("Commander")
 		if fallen:
 			title = "\u2020 " + title
-		title += "   %s" % _grouped(_banner_counts[banner])
+		title += "   %s" % grouped(_banner_counts[banner])
 		var color: Color = _army_colors[army_id] if _army_colors.has(army_id) else MapView.NEUTRAL_COLOR
 		var text_width: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		var flag: Rect2 = Rect2(foot + Vector2(0, -40), Vector2(text_width + 16.0, 22.0))
 		if not Rect2(Vector2.ZERO, size).grow(60.0).has_point(foot):
 			continue
-		# Below the top strip, and below the troop bar when it is shown.
-		flag.position.y = maxf(flag.position.y, BAR_HEIGHT + (40.0 if _show_troop_bar and not _muster else 4.0))
+		flag.position.y = maxf(flag.position.y, BAR_HEIGHT + 4.0)
 		var moved: bool = true
 		while moved:
 			moved = false
@@ -1622,40 +1584,13 @@ func _draw_banners() -> void:
 			Color(1, 1, 1, ink) if not fallen else Color(0.8, 0.8, 0.8, ink))
 
 
-## Your troops against the enemy's under the top strip: one bar, your side's share in your colour on the left,
-## the enemy's in theirs on the right, each with its name and count.
-func _draw_troop_bar() -> void:
-	var owners: Array = DictRead.get_array(_battle, "owners")
-	var enemy_side: int = 1 - _your_side
-	var yours: int = _side_counts[_your_side]
-	var theirs: int = _side_counts[enemy_side]
-	var width: float = minf(520.0, size.x * 0.45)
-	var bar: Rect2 = Rect2(Vector2((size.x - width) * 0.5, BAR_HEIGHT + 6.0), Vector2(width, 24.0))
-	var share: float = float(yours) / maxf(float(yours + theirs), 1.0) if yours + theirs > 0 else 0.5
-	var your_color: Color = _side_color(owners, _your_side)
-	var their_color: Color = _side_color(owners, enemy_side)
-	draw_rect(bar.grow(2.0), Color(0, 0, 0, 0.75))
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), your_color.darkened(0.15))
-	draw_rect(Rect2(bar.position + Vector2(bar.size.x * share, 0.0), Vector2(bar.size.x * (1.0 - share), bar.size.y)),
-		their_color.darkened(0.15))
-	draw_rect(Rect2(bar.position + Vector2(bar.size.x * share - 1.0, 0.0), Vector2(2.0, bar.size.y)), Color(0, 0, 0, 0.8))
-	var font: Font = ThemeDB.fallback_font
-	var left_text: String = "%s  %s" % [_side_name(owners, _your_side), _grouped(yours)]
-	var right_text: String = "%s  %s" % [_grouped(theirs), _side_name(owners, enemy_side)]
-	var text_at: Vector2 = bar.position + Vector2(8.0, 17.0)
-	draw_string_outline(font, text_at, left_text, HORIZONTAL_ALIGNMENT_LEFT, bar.size.x - 16.0, 14, 3, Color(0, 0, 0, 0.85))
-	draw_string(font, text_at, left_text, HORIZONTAL_ALIGNMENT_LEFT, bar.size.x - 16.0, 14, Color.WHITE)
-	draw_string_outline(font, text_at, right_text, HORIZONTAL_ALIGNMENT_RIGHT, bar.size.x - 16.0, 14, 3, Color(0, 0, 0, 0.85))
-	draw_string(font, text_at, right_text, HORIZONTAL_ALIGNMENT_RIGHT, bar.size.x - 16.0, 14, Color.WHITE)
-
-
 func _side_color(owners: Array, side: int) -> Color:
 	var owner_value: float = DictRead.to_float(owners[side], -1.0) if side < owners.size() else -1.0
 	return MapView.owner_color(roundi(owner_value))
 
 
 ## [param count] with commas between thousands (12,345).
-static func _grouped(count: int) -> String:
+static func grouped(count: int) -> String:
 	var digits: String = str(absi(count))
 	var out: String = ""
 	while digits.length() > 3:
@@ -1669,22 +1604,20 @@ func _overview_shown() -> bool:
 	if not _show_overview or _units.is_empty():
 		return false
 	var field: Vector2 = Vector2(_field_size) * _cell
-	return field.x > size.x + 1.0 or field.y > size.y - BAR_HEIGHT * 2.0 + 1.0
+	return field.x > size.x + 1.0 or field.y > open_view().size.y + 1.0
 
 
 func _overview_rect() -> Rect2:
 	var per_square: float = minf(OVERVIEW_SIZE.x / _field_size.x, OVERVIEW_SIZE.y / _field_size.y)
 	var shown: Vector2 = Vector2(_field_size) * per_square
-	# On the other side of the panels beside your troops.
-	var left: float = size.x - shown.x - 12.0 if _muster and _clear.x > 0.0 else 12.0
-	return Rect2(Vector2(left, size.y - BAR_HEIGHT - 12.0 - shown.y), shown)
+	return Rect2(Vector2(12.0, open_view().end.y - 12.0 - shown.y), shown)
 
 
 ## Centres the view on the square under [param point] of the overview map.
 func _look_from_overview(point: Vector2) -> void:
 	var map: Rect2 = _overview_rect()
 	var cell: Vector2 = (point - map.position) / map.size * Vector2(_field_size)
-	_origin = size * 0.5 - cell * _cell
+	_origin = open_view().get_center() - cell * _cell
 	_clamp_view()
 	queue_redraw()
 
@@ -1927,36 +1860,8 @@ func _draw_effect_marks(unit: Dictionary, card: Rect2) -> void:
 			break
 
 
-static func _on_off(on: bool) -> String:
-	return Lang.t("on") if on else Lang.t("off")
-
-
 func _side_name(owners: Array, side: int) -> String:
 	var owner_id: int = roundi(DictRead.to_float(owners[side], -1.0)) if side < owners.size() else -1
 	if owner_id < 0 or Game.core == null or owner_id >= Game.core.state.players.size():
 		return Lang.t("Independents")
 	return Game.core.state.players[owner_id].name
-
-
-func _place_name(field: Dictionary) -> String:
-	var terrain: TerrainDef = Game.content.get_terrain(DictRead.get_string(field, "terrain"))
-	var place: String = terrain.name if terrain != null else Lang.t("Unknown ground")
-	var layout: String = DictRead.get_string(field, "layout")
-	return place if layout.is_empty() else "%s, %s" % [place, layout.capitalize()]
-
-
-func _label(font_size: int) -> Label:
-	var label: Label = Label.new()
-	label.add_theme_font_size_override("font_size", font_size)
-	add_child(label)
-	return label
-
-
-func _button(text: String, action: Callable) -> Button:
-	var button: Button = Button.new()
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
-	if action.is_valid():
-		button.pressed.connect(action)
-	add_child(button)
-	return button

@@ -1423,10 +1423,14 @@ static func _typed_ranks(source: Dictionary) -> Dictionary[String, PackedInt32Ar
 static func _bands_of(content: ContentDB, armies: Array[ArmyState], ranks: Dictionary[int, Dictionary]) -> Array[Battlefield.Band]:
 	var by_id: Dictionary[int, ArmyState] = {}
 	var kinds: Dictionary[int, String] = {}
+	var heads: Dictionary[int, bool] = {}
 	for army: ArmyState in armies:
 		by_id[army.id] = army
 		for unit: UnitState in army.units:
 			kinds[unit.id] = unit.def_id
+			var def: UnitDef = content.get_unit(unit.def_id)
+			if def != null and def.commander:
+				heads[unit.id] = true
 	var bands: Array[Battlefield.Band] = []
 	for group: PackedInt32Array in formation(content, armies):
 		var band: Battlefield.Band = Battlefield.Band.of({} as Dictionary[String, PackedInt32Array], clampi(by_id[group[0]].band_line, 0, 1))
@@ -1440,23 +1444,29 @@ static func _bands_of(content: ContentDB, armies: Array[ArmyState], ranks: Dicti
 				band.ranks[rank] = ids
 		if not band.ranks.is_empty():
 			band.shape = by_id[group[0]].shape
+			band.heads = heads
 			for rank: String in band.ranks:
-				band.ranks[rank] = _by_kind(band.ranks[rank], kinds)
+				band.ranks[rank] = _by_kind(band.ranks[rank], kinds, heads)
 			bands.append(band)
 	return bands
 
 
 ## [param ids] with those of one kind next to each other ([param kinds]: unit id -> def id), the kinds and the units of each in
-## the order they came in.
-static func _by_kind(ids: PackedInt32Array, kinds: Dictionary[int, String]) -> PackedInt32Array:
+## the order they came in, commanders ([param heads]) last.
+static func _by_kind(ids: PackedInt32Array, kinds: Dictionary[int, String], heads: Dictionary[int, bool]) -> PackedInt32Array:
 	var groups: Dictionary[String, PackedInt32Array] = {}
+	var last: PackedInt32Array = PackedInt32Array()
 	for unit_id: int in ids:
+		if heads.has(unit_id):
+			last.append(unit_id)
+			continue
 		var group: PackedInt32Array = groups[kinds[unit_id]] if groups.has(kinds[unit_id]) else PackedInt32Array()
 		group.append(unit_id)
 		groups[kinds[unit_id]] = group
 	var sorted: PackedInt32Array = PackedInt32Array()
 	for kind: String in groups:
 		sorted.append_array(groups[kind])
+	sorted.append_array(last)
 	return sorted
 
 
