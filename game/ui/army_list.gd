@@ -76,6 +76,15 @@ func _row(army: ArmyState, lit: bool) -> PanelContainer:
 		titled.add_child(TileBar.icon("no_army", 26.0))
 		column.add_child(titled)
 		row.tooltip_text = Lang.t("Cannot lead troops") + "\n\n" + row.tooltip_text
+		if Orders.at_work(Game.content, Game.core.state, army):
+			# At work: a hammer and the months left.
+			var site: SiteState = Game.core.state.site_at(army.pos)
+			var months: Label = Label.new()
+			months.text = "%d" % Builders.months_left(Game.content, site)
+			months.add_theme_color_override("font_color", label.get_theme_color("font_color"))
+			titled.add_child(TileBar.icon("hammer", 20.0))
+			titled.add_child(months)
+			row.tooltip_text = "%s: %s\n" % [Game.content.get_site(site.def_id).name, RegionInfo.site_status(site)] + row.tooltip_text
 	else:
 		column.add_child(label)
 	var status: ArmyStatus = ArmyStatus.new()

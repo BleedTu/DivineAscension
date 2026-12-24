@@ -66,8 +66,8 @@ const REACH_COLOR: Color = Color(1, 1, 1, 0.22)
 const NOW_COLOR: Color = Color(0.62, 1.0, 0.5)
 const LATER_COLOR: Color = Color(1.0, 0.76, 0.32)
 ## The borders of the land whose control a site strengthens, and of what it sees.
-const CONTROL_REACH: Color = Color(0.86, 0.6, 1.0, 0.95)
-const SIGHT_REACH: Color = Color(1.0, 1.0, 1.0, 0.95)
+const CONTROL_REACH: Color = Color(0.86, 0.6, 1.0, 0.45)
+const SIGHT_REACH: Color = Color(1.0, 1.0, 1.0, 0.45)
 const ATTACK_COLOR: Color = Color(1, 0.35, 0.3, 0.95)
 const SELECT_COLOR: Color = Color(1, 1, 1)
 const NEUTRAL_COLOR: Color = Color(0.55, 0.55, 0.55)
@@ -807,26 +807,22 @@ func _draw_site_reach() -> void:
 ## ([param force]), and one around those it sees, when it sees farther than others.
 func _draw_reaches(cell: Vector2i, site_id: String, force: Vector2i) -> void:
 	if force.x > 0 and RegionControl.on(Game.core.state, world_index) != null:
-		_draw_area(cell, force.y + 1, func(away: Vector2i) -> bool: return RegionControl.reaches(force, away), CONTROL_REACH, Lang.t("Control"))
+		_draw_area(cell, force.y + 1, func(away: Vector2i) -> bool: return RegionControl.reaches(force, away), CONTROL_REACH)
 	var far: int = Sight.far_of(Game.content, site_id)
 	if far > Game.content.sight_site:
-		_draw_area(cell, far, func(away: Vector2i) -> bool: return Sight.reaches(far, away), SIGHT_REACH, Lang.t("Sight"))
+		_draw_area(cell, far, func(away: Vector2i) -> bool: return Sight.reaches(far, away), SIGHT_REACH)
 
 
-## A border around the tiles near [param cell] (at most [param most] away) that [param inside] says yes to, named at its top and bottom.
-func _draw_area(cell: Vector2i, most: int, inside: Callable, color: Color, named: String) -> void:
+## A border around the tiles near [param cell] (at most [param most] away) that [param inside] says yes to; see-through, so the map stays readable.
+func _draw_area(cell: Vector2i, most: int, inside: Callable, color: Color) -> void:
 	var lines: PackedVector2Array = PackedVector2Array()
-	var top: int = 0
-	var bottom: int = 0
 	for y: int in range(-most, most + 1):
 		for x: int in range(-most, most + 1):
 			var away: Vector2i = Vector2i(x, y)
 			if not inside.call(away):
 				continue
-			top = mini(top, y)
-			bottom = maxi(bottom, y)
 			var corner: Vector2 = Vector2((cell + away) * TILE)
-			_overlay.draw_rect(Rect2(corner, Vector2(TILE, TILE)), Color(color, 0.09))
+			_overlay.draw_rect(Rect2(corner, Vector2(TILE, TILE)), Color(color, 0.05))
 			for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 				if not inside.call(away + side):
 					var middle: Vector2 = corner + Vector2(TILE, TILE) * 0.5 + Vector2(side) * TILE * 0.5
@@ -838,13 +834,8 @@ func _draw_area(cell: Vector2i, most: int, inside: Callable, color: Color, named
 	if lines.is_empty():
 		return
 	var wide: float = _zoomed_out(3.0)
-	_overlay.draw_multiline(lines, Color(0, 0, 0, 0.6), 8.0 * wide)
+	_overlay.draw_multiline(lines, Color(0, 0, 0, 0.25), 8.0 * wide)
 	_overlay.draw_multiline(lines, color, 4.0 * wide)
-	var font_size: int = roundi(17 * wide)
-	var left: float = (cell.x + 0.5) * TILE - NAME_WIDTH * 0.5
-	for at: Vector2 in [Vector2(left, (cell.y + top) * TILE + font_size + 4.0), Vector2(left, (cell.y + bottom + 1) * TILE - 8.0 * wide)]:
-		_overlay.draw_string_outline(ThemeDB.fallback_font, at, named, HORIZONTAL_ALIGNMENT_CENTER, NAME_WIDTH, font_size, 6, Color(0, 0, 0, 0.85))
-		_overlay.draw_string(ThemeDB.fallback_font, at, named, HORIZONTAL_ALIGNMENT_CENTER, NAME_WIDTH, font_size, color)
 
 
 ## Sends [param army_id] (with the armies selected with it) through the way to another world on its tile: to
@@ -1333,6 +1324,17 @@ func _draw_site_mark(rect: Rect2, symbol: String, number: String, stopped: bool 
 		_canvas.draw_string(ThemeDB.fallback_font, Vector2(left + 19.0, band.position.y + 16.0), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.5, 0.4) if stopped else Color(1.0, 0.95, 0.82))
 
 
+## A hammer and the months of work left in the upper left corner of an army's [param card] that covers a building site; red while the
+## work is [param stopped]: no builder is there, or it is closed.
+func _draw_work_badge(card: Rect2, months: int, stopped: bool) -> void:
+	var number: String = "%d" % months
+	var wide: float = 22.0 + ThemeDB.fallback_font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	_canvas.draw_rect(Rect2(card.position, Vector2(wide, 18.0)), Color(0.07, 0.06, 0.06, 0.85))
+	_canvas.draw_texture_rect(PlaceholderArt.smooth_texture("ui", "hammer"), Rect2(card.position + Vector2(2, 2), Vector2(14, 14)), false)
+	_canvas.draw_string(ThemeDB.fallback_font, card.position + Vector2(18, 14), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 14,
+		Color(1.0, 0.5, 0.4) if stopped else Color(1.0, 0.95, 0.82))
+
+
 ## A site drawn as a landmark ([member SiteDef.landmark]): its picture standing on the tile, grown, with its
 ## name floating above it like a landmark's. On a cloud only its top shows, rising out of a wreath of cloud
 ## (Skyreach Peak's summit in the Cloud Realm).
@@ -1663,6 +1665,9 @@ func _draw_army(army: ArmyState, card: Rect2, behind: int = 0) -> void:
 	_canvas.draw_line(Vector2(card.end.x, card.position.y), card.end, dark, 2.0)
 	if selected_armies().has(army.id):
 		_draw_brackets_around(card.grow(INSET))
+	if site != null and site.owner == army.owner and Builders.work_at(Game.content, site):
+		_draw_work_badge(card, Builders.months_left(Game.content, site),
+			Builders.missing_at(Game.content, Game.core.state, site) or Population.is_closed(Game.content, Game.core.state, site))
 	# Unit count badge.
 	var badge: Vector2 = card.end - Vector2(9, 9)
 	_canvas.draw_circle(badge, 9.5, Color(0.1, 0.1, 0.12, 0.9))

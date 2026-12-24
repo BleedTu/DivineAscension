@@ -178,3 +178,24 @@ func test_several_plans_on_the_map() -> void:
 	for row: Button in _buttons(window):
 		if row.flat and not row.tooltip_text.is_empty():
 			assert_true(row.disabled, "greyed out without the gold")
+
+
+func test_the_list_shows_how_long_a_builder_still_works() -> void:
+	var state: GameState = Game.core.state
+	var army: ArmyState = state.armies_of(0)[-1]
+	army.pos = _ground_for("farm")
+	army.rest(Game.content)
+	state.players[0].resources["gold"] = 500
+	state.players[0].resources["wood"] = 500
+	var map_view: MapView = MapView.new()
+	add_child_autofree(map_view)
+	map_view.select_army(army.id)
+	var list: ArmyList = ArmyList.new()
+	list.map_view = map_view
+	add_child_autofree(list)
+	list.refresh()
+	assert_false((list.get_child(0) as Control).tooltip_text.contains("Being built"), "nothing to do yet")
+	assert_true(Game.submit(BuildCommand.create(0, army.id, "farm")))
+	assert_eq(Builders.months_left(Game.content, state.site_at(army.pos)), 3)
+	list.refresh()
+	assert_string_contains((list.get_child(-1) as Control).tooltip_text, "Farm: Being built: 3 months left")
