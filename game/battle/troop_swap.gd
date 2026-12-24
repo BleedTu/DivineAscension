@@ -14,6 +14,8 @@ var hint: String = ""
 var _from: int = 0
 var _kind: String = ""
 var _leaving: bool = false
+## The armies on the tile at the last change.
+var _here: Array[ArmyState] = []
 
 
 func begin() -> void:
@@ -39,6 +41,13 @@ static func movers(army: ArmyState, picked: Dictionary[int, bool], leaving: bool
 		return picked.has(unit.id) and (all or unit.id != army.leader_id) and (leaving or not Game.content.get_unit(unit.def_id).builder))
 
 
+## Why nobody can join when the gold army has no commander who can lead: another of [param armies] has to be gold, if one can.
+static func no_taker(armies: Array[ArmyState]) -> String:
+	if armies.any(func(army: ArmyState) -> bool: return can_lead(army)):
+		return Lang.t("Click the card of a commander first: that army takes them in.")
+	return Lang.t("Troops without a commander: nobody here can lead them.")
+
+
 ## The units of [param armies] that a click brings into [param gold], by id.
 static func joining(armies: Array[ArmyState], gold: ArmyState) -> Dictionary[int, bool]:
 	var found: Dictionary[int, bool] = {}
@@ -61,6 +70,7 @@ static func joining(armies: Array[ArmyState], gold: ArmyState) -> Dictionary[int
 ## A click on [param unit_id], one of the units of [param armies], with [param gold] the army that is changed.
 func click(unit_id: int, gold: ArmyState, armies: Array[ArmyState]) -> void:
 	forget()
+	_here = armies
 	var holder: ArmyState = null
 	for army: ArmyState in armies:
 		holder = army if army.has_unit(unit_id) else holder
@@ -75,6 +85,7 @@ func click(unit_id: int, gold: ArmyState, armies: Array[ArmyState]) -> void:
 		for unit: UnitState in holder.units:
 			picked[unit.id] = true
 	elif leaving and gold.leaderless():
+		hint = no_taker(armies)
 		return
 	var kind: String = ""
 	for unit: UnitState in holder.units:
@@ -104,6 +115,7 @@ func more(gold: ArmyState) -> void:
 ## Units in a box drawn on the field: those of other armies join; when all of them are the gold army's, they leave it.
 func box(picked: Dictionary[int, bool], gold: ArmyState, armies: Array[ArmyState]) -> void:
 	forget()
+	_here = armies
 	if gold == null:
 		return
 	var others: bool = false
@@ -128,7 +140,7 @@ func _move(from: ArmyState, gold: ArmyState, units: Array[UnitState], leaving: b
 			hint = Lang.t("A builder joins no army.")
 		return false
 	if not leaving and not can_lead(gold):
-		hint = Lang.t("Click the card of a commander first: that army takes them in.")
+		hint = no_taker(_here)
 		return false
 	var going: Array[int] = []
 	var room: int = 0

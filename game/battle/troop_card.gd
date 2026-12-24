@@ -21,6 +21,11 @@ var used: float = -1.0
 var double_action: Callable = Callable()
 ## Troop mode: a click brings these units into the gold army.
 var joins: bool = false
+## A commander's number key (0: none) and its colour, a group's own.
+var number: int = 0
+var number_color: Color = Color(0.95, 0.92, 0.85)
+## The army stands as one with others ([member ArmyState.merged]).
+var merged: bool = false
 
 
 ## A card for [param count_of] units of [param unit_id] ("": troops without a commander), [param picked] of them chosen.
@@ -63,6 +68,15 @@ func _draw() -> void:
 	var at: Vector2 = Vector2(0, size.y - 4.0)
 	draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 3.0, 13, 5, Color(0, 0, 0, 0.9))
 	draw_string(font, at, words, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 3.0, 13, Color.WHITE)
+	if number > 0:
+		var badge: Rect2 = Rect2(1.0, size.y - 18.0, 15.0, 17.0)
+		draw_rect(badge, Color(0.05, 0.05, 0.06, 0.92))
+		draw_rect(badge, Color(number_color, 0.8), false, 1.0)
+		draw_string(font, badge.position + Vector2(0.0, 13.5), str(number), HORIZONTAL_ALIGNMENT_CENTER, badge.size.x, 13, number_color)
+	if merged:
+		var mark_art: Texture2D = PlaceholderArt.texture("ui", "merge")
+		if mark_art != null:
+			draw_texture_rect(mark_art, Rect2(size.x - 17.0, 9.0, 14.0, 14.0), false)
 	if joins:
 		draw_plus(self, Vector2(size.x - 7.5, 8.5), 10.0)
 	var edge: Color = GOLD if lit else (Color.WHITE if chosen > 0 else CARD.lightened(0.35))

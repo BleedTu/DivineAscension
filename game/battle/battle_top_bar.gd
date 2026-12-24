@@ -181,7 +181,7 @@ func for_troops(attacking: bool, own: int, armies: int, foes: int, troop_mode: b
 		child.queue_free()
 	_fact("order_advance" if attacking else "strength", "", Lang.t("You attack.") if attacking else Lang.t("You stand here and defend."))
 	_fact("people", str(own), Lang.t("Your units on this field."))
-	_fact("leader", str(armies), Lang.t("Your armies on this field."))
+	_fact("leader", str(armies), Lang.t("Your commanders with an army on this field."))
 	if foes > 0:
 		_fact("swords", str(foes), Lang.t("Enemy units on this field."), Color(1.0, 0.55, 0.48))
 	_switch()
@@ -292,7 +292,11 @@ func _fill_help() -> void:
 		PackedStringArray([Lang.t("Right click"), Lang.t("stats of a unit")]),
 		PackedStringArray([Lang.t("Tab"), Lang.t("hold: see the ground alone")])]
 	if _muster:
-		lines.append(PackedStringArray([Lang.t("Space"), Lang.t("Troop mode or Position mode")]))
+		lines.append_array([
+			PackedStringArray([Lang.t("Space"), Lang.t("Troop mode or Position mode")]),
+			PackedStringArray([Lang.t("1 to 9"), Lang.t("that commander, again: the next of the group")]),
+			PackedStringArray([Lang.t("Ctrl + 1 to 9"), Lang.t("give the gold commander this number")]),
+			PackedStringArray([Lang.t("Shift + 1 to 9"), Lang.t("group the gold commander with this number")])] as Array[PackedStringArray])
 	if _muster and _troops:
 		lines.append_array([
 			PackedStringArray([Lang.t("Click a commander's card or flag"), Lang.t("the army you change (gold)")]),

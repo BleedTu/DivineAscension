@@ -198,13 +198,13 @@ func test_troops_without_a_commander_are_not_in_the_list_and_plan_no_way() -> vo
 	list.map_view = view
 	add_child_autofree(list)
 	list.refresh()
-	assert_eq(list.get_child_count(), 2, "the commander and the builder only")
+	assert_eq(list.rows.get_child_count(), 2, "the commander and the builder only")
 	var target: Vector2i = _reachable(army)[0]
 	guard.pos = WorldPos.at(0, target)
 	view._right_click(target)
 	assert_eq(view.selected_army, guard.id, "they can still be picked on the map")
 	list.refresh()
-	assert_eq(list.get_child_count(), 0)
+	assert_eq(list.rows.get_child_count(), 0)
 	view._click(target + Vector2i(1, 0))
 	assert_false(view.has_route())
 
@@ -225,11 +225,49 @@ func test_double_click_in_the_list_shows_the_army_wherever_it_is_and_right_click
 	list.refresh()
 	view.show_world(1)
 	watch_signals(view)
-	_press(list.get_child(0) as Control, MOUSE_BUTTON_LEFT, true)
+	_press(list.rows.get_child(0) as Control, MOUSE_BUTTON_LEFT, true)
 	assert_eq(view.world_index, army.pos.world)
 	assert_signal_emitted_with_parameters(view, "look_requested", [view.cell_center(army.pos.cell)])
-	_press(list.get_child(0) as Control, MOUSE_BUTTON_RIGHT)
+	_press(list.rows.get_child(0) as Control, MOUSE_BUTTON_RIGHT)
 	assert_signal_emitted_with_parameters(view, "troops_requested", [army.id])
+
+
+func test_the_list_shows_eight_commanders_and_the_wheel_scrolls_the_others() -> void:
+	var army: ArmyState = Game.core.state.get_army(view.selected_army)
+	var list: ArmyList = ArmyList.new()
+	list.map_view = view
+	add_child_autofree(list)
+	list.refresh()
+	var two: float = list.size.y
+	var last: ArmyState = null
+	for _i: int in 10:
+		last = TestFixtures.add_army(Game.core, army.owner, army.pos.cell, {"captain": 1})
+	list.refresh()
+	assert_eq(list.rows.get_child_count(), 12)
+	await wait_physics_frames(3)
+	var row: float = (list.rows.get_child(1) as Control).position.y
+	assert_almost_eq(list.size.y, row * 8.0 - ArmyList.GAP, 1.0, "as high as eight")
+	assert_almost_eq(two, row * 2.0 - ArmyList.GAP, 1.0, "or as all there are")
+	var wheel: InputEventMouseButton = InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	assert_true(list.wheel(wheel))
+	assert_eq(list.scroll_vertical, roundi(row), "one notch is one commander")
+	for _i: int in 10:
+		assert_true(list.wheel(wheel), "at the end it still keeps the wheel to itself")
+	assert_almost_eq(float(list.scroll_vertical), row * 4.0, 1.0)
+	assert_false(list.mouse_force_pass_scroll_events, "nothing goes through to the map")
+	list.refresh()
+	await wait_physics_frames(3)
+	assert_almost_eq(float(list.scroll_vertical), row * 4.0, 1.0, "it stays where it was scrolled")
+	view.select_army(army.id)
+	list.scroll_vertical = 0
+	view.select_army(last.id)
+	list.refresh()
+	await wait_physics_frames(3)
+	assert_almost_eq(float(list.scroll_vertical), row * 4.0, 1.0, "the one just selected is in sight")
+	wheel.button_index = MOUSE_BUTTON_LEFT
+	assert_false(list.wheel(wheel))
 
 
 func test_a_moving_army_slides_and_an_attacker_is_shown_on_its_target() -> void:

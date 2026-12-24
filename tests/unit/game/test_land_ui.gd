@@ -194,8 +194,8 @@ func test_the_list_shows_how_long_a_builder_still_works() -> void:
 	list.map_view = map_view
 	add_child_autofree(list)
 	list.refresh()
-	assert_false((list.get_child(0) as Control).tooltip_text.contains("Being built"), "nothing to do yet")
+	assert_false((list.rows.get_child(0) as Control).tooltip_text.contains("Being built"), "nothing to do yet")
 	assert_true(Game.submit(BuildCommand.create(0, army.id, "farm")))
 	assert_eq(Builders.months_left(Game.content, state.site_at(army.pos)), 3)
 	list.refresh()
-	assert_string_contains((list.get_child(-1) as Control).tooltip_text, "Farm: Being built: 3 months left")
+	assert_string_contains((list.rows.get_child(-1) as Control).tooltip_text, "Farm: Being built: 3 months left")

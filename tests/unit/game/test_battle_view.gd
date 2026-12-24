@@ -174,4 +174,6 @@ func test_one_press_merges_two_armies() -> void:
 		"others join those merged already, where those stand")
 	assert_eq(ArmyBar.merged_groups([one, two, three], 1, true, none), [PackedInt32Array([1, 2, 3])] as Array[PackedInt32Array], "all of them")
 	assert_eq(ArmyBar.merged_groups([one, four, two], 0, false, four), [both, four] as Array[PackedInt32Array], "a builder stays alone")
+	assert_eq(ArmyBar.merged_groups([one, two, three], 0, false, none, PackedInt32Array([1, 3])), [PackedInt32Array([1, 3]), two] as Array[PackedInt32Array],
+		"the commanders of a group with each other")
 	assert_eq(ArmyBar.split_groups([both, three], 0), [one, two, three] as Array[PackedInt32Array])

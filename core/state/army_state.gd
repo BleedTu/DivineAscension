@@ -68,6 +68,10 @@ var battle_order: String = ORDER_AUTO
 ## The kind of enemy its units prefer when they have a choice: [constant UnitDef.FRONT], [constant UnitDef.MID],
 ## [constant UnitDef.BACK] (by the enemy unit's rank), or "" for none.
 var battle_focus: String = ""
+## The number key the player gave its commander (1 to 9; 0: none, they get the next free one), and the group that shares it (0:
+## none). See [Hotkeys].
+var hotkey: int = 0
+var group: int = 0
 ## Where it goes by itself when its player ends the turn ([Orders]); null for nowhere. The enemies (army ids) its player was told of
 ## meanwhile, who do not stop it.
 var goal: WorldPos = null
@@ -224,6 +228,10 @@ func to_dict() -> Dictionary:
 		data["battle_order"] = battle_order
 	if not battle_focus.is_empty():
 		data["battle_focus"] = battle_focus
+	if hotkey != 0:
+		data["hotkey"] = hotkey
+	if group != 0:
+		data["group"] = group
 	if goal != null:
 		data["goal"] = goal.to_dict()
 	if not told.is_empty():
@@ -263,6 +271,8 @@ static func from_dict(data: Dictionary) -> ArmyState:
 	army.battle_order = order if ORDERS.has(order) else ORDER_AUTO
 	var focus: String = DictRead.get_string(data, "battle_focus")
 	army.battle_focus = focus if FOCUSES.has(focus) else ""
+	army.hotkey = clampi(DictRead.get_int(data, "hotkey"), 0, 9)
+	army.group = maxi(DictRead.get_int(data, "group"), 0)
 	if data.has("goal"):
 		army.goal = WorldPos.from_dict(DictRead.get_dict(data, "goal"))
 	for other: Variant in DictRead.get_array(data, "told"):

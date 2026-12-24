@@ -1,22 +1,33 @@
 class_name ArmyList
-extends VBoxContainer
+extends WheelScroll
 ## The commanders on the selected army's tile (troops without one show only on the map; armies waiting to attack count as on the tile they attack), top left: each with its portrait card, name, movement (one
 ## diamond per point, [ArmyStatus]) and crossed swords when it waits to attack; a builder has a crossed-out army instead of troops. Click one to select it, double click to look at its tile,
 ## right click to see its troops; Shift+click to add it to (or take it out of) the armies that move together. The selected ones are lit.
+## [constant SHOWN] of them are seen at once, the others by scrolling: the wheel on the list scrolls it and never zooms the map.
 
 const ROW_SIZE: Vector2 = Vector2(230, 50)
+const SHOWN: int = 8
+const GAP: int = 3
 
 var map_view: MapView
+## The rows, one per commander.
+var rows: VBoxContainer = VBoxContainer.new()
+var _shown_army: int = -1
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 3)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	setup(false, ROW_SIZE.y)
+	rows.add_theme_constant_override("separation", GAP)
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_child(rows)
+	visible = false
 
 
 func refresh() -> void:
-	for child: Node in get_children():
-		remove_child(child)
+	visible = false
+	for child: Node in rows.get_children():
+		rows.remove_child(child)
 		child.queue_free()
 	if Game.core == null or map_view == null:
 		return
@@ -26,10 +37,31 @@ func refresh() -> void:
 		return
 	var chosen: Array[int] = map_view.selected_armies()
 	var at: WorldPos = MapView.shown_pos(lead)
+	var selected: Control = null
 	for army_id: int in state.army_ids_sorted():
 		var army: ArmyState = state.armies[army_id]
 		if army.owner == lead.owner and not army.leaderless() and MapView.shown_pos(army).equals(at):
-			add_child(_row(army, chosen.has(army.id)))
+			var row: PanelContainer = _row(army, chosen.has(army.id))
+			rows.add_child(row)
+			if army.id == lead.id:
+				selected = row
+	visible = rows.get_child_count() > 0
+	_fit()
+	# The one just selected on the map is in sight; otherwise the list stays where the player scrolled it.
+	settle(-1, selected if lead.id != _shown_army else null)
+	_shown_army = lead.id
+
+
+## As high as its rows, at most [constant SHOWN] of them; one notch of the wheel is one row.
+func _fit() -> void:
+	var tall: float = 0.0
+	var count: int = mini(rows.get_child_count(), SHOWN)
+	for index: int in count:
+		var row: Control = rows.get_child(index)
+		tall += row.get_combined_minimum_size().y + (GAP if index > 0 else 0)
+		step = row.get_combined_minimum_size().y + GAP
+	custom_minimum_size.y = tall
+	reset_size()
 
 
 func _row(army: ArmyState, lit: bool) -> PanelContainer:

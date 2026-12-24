@@ -109,7 +109,7 @@ func show_for(armies: Array[ArmyState], side: int, locked: bool, gold: int, troo
 		_armies.append(army.id)
 		for unit: UnitState in army.units:
 			_mine[unit.id] = true
-			if army.id == gold:
+			if army.id == gold and not army.leaderless():
 				_gold_units[unit.id] = true
 	if troops:
 		_chosen.clear()
@@ -342,6 +342,22 @@ func choose_units(unit_ids: Array[int], adding: bool) -> void:
 	choice_changed.emit()
 
 
+## Chooses exactly the units of the armies [param army_ids], the commander of the first one leading them.
+func choose_armies(army_ids: Array[int]) -> void:
+	_chosen.clear()
+	for army_id: int in army_ids:
+		var army: ArmyState = Game.core.state.get_army(army_id)
+		if army == null:
+			continue
+		for unit: UnitState in army.units:
+			if _mine.has(unit.id):
+				_chosen[unit.id] = true
+	var first: ArmyState = Game.core.state.get_army(army_ids[0]) if not army_ids.is_empty() else null
+	if first != null:
+		_anchor = first.leader_id
+	choice_changed.emit()
+
+
 ## Chooses all of your units here of [param unit_id]'s kind (a commander: its whole army), or takes them out of the choice.
 func _choose_kind(unit_id: int, choosing: bool) -> void:
 	var units: Dictionary[int, Dictionary] = _replay.shown_units()
@@ -567,7 +583,10 @@ func _swap_text(unit_id: int, def: UnitDef, army: ArmyState, gold: ArmyState, sa
 			return Lang.t("Click: an army of their own again.") if def.commander \
 				else Lang.t("Click: leaves this army and stays here.") + "\n" + Lang.t("Double click: all %d of them.") % same
 	if not TroopSwap.can_lead(gold):
-		return Lang.t("Click the card of a commander first: that army takes them in.")
+		var here: Array[ArmyState] = []
+		for army_id: int in _armies:
+			here.append(Game.core.state.get_army(army_id))
+		return TroopSwap.no_taker(here)
 	var leader: String = Game.content.get_unit(gold.commander().def_id).name
 	if not _joining.has(unit_id):
 		return Lang.t("%s cannot lead more.") % leader
