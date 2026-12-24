@@ -55,6 +55,13 @@ var battle_order: String = ORDER_AUTO
 ## The kind of enemy its units prefer when they have a choice: [constant UnitDef.FRONT], [constant UnitDef.MID],
 ## [constant UnitDef.BACK] (by the enemy unit's rank), or "" for none.
 var battle_focus: String = ""
+## Where it goes by itself when its player ends the turn ([Orders]); null for nowhere. The enemies (army ids) its player was told of
+## meanwhile, who do not stop it.
+var goal: WorldPos = null
+var told: Array[int] = []
+## A builder's plans, the next first, and whether they wait with them because they were sent away by hand.
+var works: Array[BuildPlan] = []
+var waits: bool = false
 ## Traits every unit of the army has while in it (data/traits.json id -> months left, 0: for good; [Traits]).
 var traits: Dictionary[String, int] = {}
 ## For independents that move over the map: what they are up to ([Bands]). Null for everyone else.
@@ -202,6 +209,14 @@ func to_dict() -> Dictionary:
 		data["battle_order"] = battle_order
 	if not battle_focus.is_empty():
 		data["battle_focus"] = battle_focus
+	if goal != null:
+		data["goal"] = goal.to_dict()
+	if not told.is_empty():
+		data["told"] = told.duplicate()
+	if not works.is_empty():
+		data["works"] = works.map(func(plan: BuildPlan) -> Dictionary: return plan.to_dict())
+	if waits:
+		data["waits"] = true
 	if not traits.is_empty():
 		data["traits"] = traits.duplicate()
 	if band != null:
@@ -231,6 +246,13 @@ static func from_dict(data: Dictionary) -> ArmyState:
 	army.battle_order = order if ORDERS.has(order) else ORDER_AUTO
 	var focus: String = DictRead.get_string(data, "battle_focus")
 	army.battle_focus = focus if FOCUSES.has(focus) else ""
+	if data.has("goal"):
+		army.goal = WorldPos.from_dict(DictRead.get_dict(data, "goal"))
+	for other: Variant in DictRead.get_array(data, "told"):
+		army.told.append(roundi(DictRead.to_float(other)))
+	for entry: Dictionary in DictRead.get_dict_array(data, "works"):
+		army.works.append(BuildPlan.from_dict(entry))
+	army.waits = DictRead.get_bool(data, "waits", false)
 	army.traits = UnitState.traits_from(DictRead.get_dict(data, "traits"))
 	if data.has("band"):
 		army.band = BandState.from_dict(DictRead.get_dict(data, "band"))

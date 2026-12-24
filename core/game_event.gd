@@ -137,6 +137,10 @@ const FEUD_STARTED: String = "feud_started"
 const CONTROL_CHANGED: String = "control_changed"
 ## A player began to build ([BuildCommand]): {player, site, army, months}.
 const BUILDING_STARTED: String = "building_started"
+## An army got or lost a planned way or building; one stopped on its way; a builder dropped a plan ([Orders]).
+const WAY_PLANNED: String = "way_planned"
+const WAY_STOPPED: String = "way_stopped"
+const BUILD_PLAN_DROPPED: String = "build_plan_dropped"
 ## A building is finished: {player (its holder), site}.
 const BUILDING_DONE: String = "building_done"
 ## A settlement of "player" begins to grow ([GrowCommand]): {player, site, to (the larger kind), months}; and has grown:

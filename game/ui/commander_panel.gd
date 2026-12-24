@@ -49,7 +49,7 @@ func _ready() -> void:
 	column.add_child(_fed)
 	column.add_child(HSeparator.new())
 	_move = _button(Lang.t("Move (M)"), func() -> void: move_requested.emit(army_id))
-	_move.tooltip_text = Lang.t("Go on along the way drawn on the map, as far as this month's movement goes. A second click on the target does the same.")
+	_move.tooltip_text = ""
 	column.add_child(_move)
 	_rituals = _button(Lang.t("Rituals (Q)"), func() -> void: rituals_requested.emit(army_id))
 	column.add_child(_rituals)
@@ -91,12 +91,15 @@ func show_for(army: int) -> void:
 	_fed.tooltip_text = RegionInfo.fed_army_text(fed)
 	_fed.add_theme_color_override("font_color", Color(0.95, 0.72, 0.42) if fed < 100 else Color(0.6, 0.85, 0.55))
 	_move.visible = led and planned
+	_move.text = Lang.t("Go on with the plans (M)") if shown.waits else Lang.t("Move (M)")
+	_move.tooltip_text = Lang.t("This builder was sent away and waits. Now they go on with what is planned.") if shown.waits \
+		else Lang.t("Go on along the way drawn on the map now, as far as this month's movement goes. When you end the turn, everyone with a way walks on by themselves.")
 	_rituals.visible = led and not builds
 	_troops.visible = not builds
 	_stats.visible = led
 	_rituals.disabled = not led or not has_rituals(state, shown)
 	_rituals.tooltip_text = "" if not _rituals.disabled else Lang.t("This commander knows no rituals.")
-	_build.visible = builds and Population.region_at(state, shown.pos) != null
+	_build.visible = builds and LandWindow.has_people()
 	var way: WorldPos = way_out(state, shown)
 	_portal.visible = way != null
 	if way != null:

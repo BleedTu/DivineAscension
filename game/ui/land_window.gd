@@ -2,9 +2,13 @@ class_name LandWindow
 extends ModalPanel
 ## The land and its people, in a window of its own (V, or Build in the commander's panel), in games with regions ([Population]):
 ## the regions the player has something in (click one to look at it); how many people live there, free and at work, how
-## many are born each month and whom they obey; what the builder standing there can build ([BuildCommand]), each with
-## its price, ground and what it makes, greyed out with the reason below it; the settlements that can grow ([GrowCommand]); and the player's sites that need workers,
+## many are born each month and whom they obey; what the selected builder can put up, each with
+## its price, ground and what it makes, greyed out with the reason below it: a click goes to the map to choose the tile
+## ([method MapView.start_placing]); the settlements that can grow ([GrowCommand]); and the player's sites that need workers,
 ## to close or open ([WorkCommand]) or enlarge.
+
+## The builder (army id) is to put up this building (site id): choose where.
+signal place_requested(army: int, building: String)
 
 const WIDTH: float = 600.0
 ## Of the columns of what a building makes and costs.
@@ -119,9 +123,8 @@ func _buildings(state: GameState) -> VBoxContainer:
 	var list: VBoxContainer = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 2)
 	var army: ArmyState = state.get_army(army_id)
-	if army == null or not Builders.leads(Game.content, army) or army.owner != state.current().id or army.pos.world != _world \
-			or state.worlds[_world].regions.region_at(army.pos.cell) != _region:
-		var hint: Label = Parchment.label(Lang.t("Move a builder onto a free tile with the right ground and select them. The map view \"Building ground\" (C) shows where."))
+	if army == null or not Builders.leads(Game.content, army) or army.owner != state.current().id:
+		var hint: Label = Parchment.label(Lang.t("Select a builder on the map first. Then choose a building here and a tile on the map: the builder goes there and builds it."))
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hint.custom_minimum_size = Vector2(WIDTH - 20.0, 0)
 		list.add_child(hint)
@@ -142,14 +145,14 @@ func _buildings(state: GameState) -> VBoxContainer:
 
 
 func _building_row(state: GameState, army: ArmyState, building: SiteDef) -> Button:
-	var command: BuildCommand = BuildCommand.create(army.owner, army.id, building.id)
-	var check: CommandResult = command.validate(Game.content, state)
+	var why: String = _why_not(state, army, building)
+	var check: CommandResult = CommandResult.accepted() if why.is_empty() else CommandResult.refused(why)
 	var row: Button = Button.new()
 	row.flat = true
 	row.focus_mode = Control.FOCUS_NONE
 	row.disabled = not check.ok
 	row.custom_minimum_size = Vector2(0, 50)
-	row.tooltip_text = Lang.t("Stands on: %s. The builder must stay until it is finished.") % ", ".join(BuildCommand.ground_names(Game.content, building))
+	row.tooltip_text = Lang.t("Stands on: %s. Choose the tile on the map; hold Shift there to plan several. It is paid for when the work begins, and the builder stays until it is finished.") % ", ".join(BuildCommand.ground_names(Game.content, building))
 	var ink: Color = Parchment.INK if check.ok else Parchment.FADED_INK
 	var columns: HBoxContainer = HBoxContainer.new()
 	columns.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -178,8 +181,26 @@ func _building_row(state: GameState, army: ArmyState, building: SiteDef) -> Butt
 		columns.add_child(goods)
 	ignore_mouse(columns)
 	row.add_child(columns)
-	row.pressed.connect(func() -> void: Game.submit(command))
+	row.pressed.connect(func() -> void: place_requested.emit(army.id, building.id))
 	return row
+
+
+## Why the player cannot plan [param building] now; "" when they can.
+static func _why_not(state: GameState, army: ArmyState, building: SiteDef) -> String:
+	if not Economy.can_afford(state.players[army.owner], building.build.cost):
+		return Lang.t("Not enough resources (%s).") % Economy.describe(building.build.cost)
+	var world: int = army.pos.world
+	if not BuildCommand.places(Game.content, state, army.owner, world, building).is_empty():
+		return ""
+	# The reason at home says most: too few people, or too much room.
+	var home: SiteState = state.get_site(state.players[army.owner].home_site)
+	var map: RegionMap = Population.on(state, world)
+	if home != null and map != null and home.pos.world == world:
+		for tile: int in map.tiles_of(map.region_at(home.pos.cell)):
+			var pos: WorldPos = WorldPos.at(world, Vector2i(tile % map.width, floori(float(tile) / map.width)))
+			if state.site_at(pos) == null and building.build.terrain.has(state.worlds[world].terrain_at(pos.cell)):
+				return BuildCommand.refusal_at(Game.content, state, army.owner, pos, building)
+	return Lang.t("No free ground for it in your regions: %s.") % ", ".join(BuildCommand.ground_names(Game.content, building))
 
 
 static func _told_of(building: SiteDef) -> String:
