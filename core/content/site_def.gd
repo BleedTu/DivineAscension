@@ -51,6 +51,9 @@ var levy_slots: int = 0
 var crew: int = 0
 ## Null when it cannot be built.
 var build: Build = null
+## The terrain around it that makes it earn more ([Yields]): what it, or the smaller building it grew from, is built on. Only of
+## those with workers.
+var ground: PackedStringArray = PackedStringArray()
 ## Independent group (data/independents.json) guarding it when the map is made; "" for none.
 var guard: String = ""
 ## False for sites nobody can hold, such as gates between worlds.

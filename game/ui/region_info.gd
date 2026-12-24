@@ -146,6 +146,32 @@ static func unpaid_text(site: SiteState) -> String:
 	return Lang.t("Its upkeep was not paid: it makes only %d%%") % (50 + floori(site.kept / 2.0))
 
 
+## How much a building of kind [param def] makes on [param pos] because of the ground around it ([Yields]); [param viewer]: as far as
+## that player knows.
+static func ground_text(def: SiteDef, pos: WorldPos, viewer: int = GameState.NOBODY) -> String:
+	return Lang.t("It makes %d%%: %d of the 8 tiles around it are good ground") % [Yields.percent(Game.content, Game.core.state, pos, def, viewer),
+		Yields.around(Game.core.state, pos, def, viewer)]
+
+
+## What good ground is for a building of kind [param def]: "Plains, Weald Clearing".
+static func ground_names(def: SiteDef) -> String:
+	var names: PackedStringArray = PackedStringArray()
+	for terrain_id: String in def.ground:
+		names.append(Game.content.get_terrain(terrain_id).name)
+	return ", ".join(names)
+
+
+## How far a site of kind [param site_id] reaches: the control it gives and how far it sees; "" for most.
+static func reach_text(site_id: String, force: Vector2i) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	if force.x > 0:
+		parts.append(Lang.t("Control up to %d tiles away") % force.y)
+	var far: int = Sight.far_of(Game.content, site_id)
+	if far > Game.content.sight_site:
+		parts.append(Lang.t("sees %d tiles") % far)
+	return ", ".join(parts)
+
+
 ## Who supervises [param site], and what comes of it when elites are missing ([Supervisors]).
 static func supervised_text(site: SiteState) -> String:
 	var needed: int = Game.content.get_site(site.def_id).supervisors
@@ -292,6 +318,21 @@ static func tile_goods(world: int, cell: Vector2i) -> Goods:
 	var found: Goods = _goods_of(sites)
 	if known < 0:
 		found.got.clear()
+	return found
+
+
+## What a building of kind [param def] would make on a tile with all its workers, and what the current player would get of it with
+## the control they have there now.
+static func planned_goods(pos: WorldPos, def: SiteDef) -> Goods:
+	var state: GameState = Game.core.state
+	var me: int = state.current().id
+	var found: Goods = Goods.new()
+	found.made = WorldRules.income_on(Game.content, state, def, pos, 0, null, me)
+	var map: RegionMap = RegionControl.on(state, pos.world)
+	var share: int = map.share_at(me, map.tile_of(pos.cell)) if map != null else 100
+	var gold: int = Classes.gold_left_at(Game.content, state, state.current(), pos, true, not Classes.leaders_of(Game.content, state, me).is_empty())
+	for resource_id: String in found.made:
+		found.got[resource_id] = floori(found.made[resource_id] * share * (gold if resource_id == Classes.GOLD else Classes.WHOLE) / (100.0 * Classes.WHOLE))
 	return found
 
 

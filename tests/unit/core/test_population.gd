@@ -3,6 +3,14 @@ extends GutTest
 ## ([WorkCommand]).
 
 
+func before_each() -> void:
+	TestFixtures.even_ground(true)
+
+
+func after_each() -> void:
+	TestFixtures.even_ground(false)
+
+
 ## A strip of 12 x 3 divided by hand into a left (region 0) and a right half (region 1), 200 people in each. Columns 0 to
 ## 5 are plains, 6 to 8 hills, the rest plains. Player 0 has strength 60 everywhere.
 func _strip() -> GameCore:

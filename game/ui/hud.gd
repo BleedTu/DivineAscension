@@ -1051,12 +1051,12 @@ func _on_hover(cell: Vector2i) -> void:
 		return
 	var state: GameState = Game.core.state
 	var map: WorldMap = state.worlds[map_view.world_index]
-	if map_view.focused != null and map_view.focused.world == map_view.world_index:
+	if map_view.placing < 0 and map_view.focused != null and map_view.focused.world == map_view.world_index:
 		cell = map_view.focused.cell
 	if not map.in_bounds(cell):
 		_tile_info.visible = false
 		return
-	_tile_info.show_tile(WorldPos.at(map_view.world_index, cell), map_view.regions.vision != MapVision.LAND)
+	_tile_info.show_tile(WorldPos.at(map_view.world_index, cell), map_view.regions.vision != MapVision.LAND, map_view.offered_at(cell))
 	_layout.place()
 	_place_soon()
 
@@ -1118,8 +1118,9 @@ static func stopped_text(event: GameEvent) -> String:
 
 ## While the player chooses where a building goes, the message line tells how.
 func _on_placing() -> void:
+	_on_hover(_hovered)
 	if map_view.placing >= 0:
-		show_message(Lang.t("Click a green tile: the builder goes there and builds.   Shift+click: plan several   Right click: done"))
+		show_message(Lang.t("Click a coloured tile: the builder goes there and builds.   Shift+click: plan several   Right click: done"))
 		_message_time = 1000000.0
 	else:
 		_message_time = minf(_message_time, 0.01)

@@ -25,6 +25,11 @@ static func work_at(content: ContentDB, site: SiteState) -> bool:
 	return site.building > 0 or (site.growing > 0 and def != null and def.workers > 0)
 
 
+## How many months of work are left at [param site]; 0 when nothing is built or enlarged there.
+static func months_left(content: ContentDB, site: SiteState) -> int:
+	return maxi(site.building, site.growing) if work_at(content, site) else 0
+
+
 ## The builder of its holder who stands at [param site], or null.
 static func at(content: ContentDB, state: GameState, site: SiteState) -> ArmyState:
 	for army: ArmyState in state.armies_at(site.pos):

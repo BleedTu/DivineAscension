@@ -127,7 +127,7 @@ func _goods(site: SiteState, def: SiteDef) -> Control:
 		var idle: bool = not def.income.is_empty()
 		column.add_child(Parchment.label(Lang.t("Nothing now. With its workers and finished it makes:") if idle else Lang.t("It makes nothing.")))
 		if idle:
-			column.add_child(ResourceIcon.amounts(def.income, Parchment.INK))
+			column.add_child(ResourceIcon.amounts(WorldRules.full_income(Game.content, state, site), Parchment.INK))
 		return column
 	var map: RegionMap = RegionControl.on(state, pos.world)
 	var known: bool = map != null and RegionControl.known_to(Game.content, state, state.current().id, pos.world, map.region_at(pos.cell))
@@ -185,6 +185,8 @@ func _workers(site: SiteState, def: SiteDef) -> VBoxContainer:
 	if site.owner == Game.core.state.current().id:
 		line.add_child(work_button(site, def))
 	column.add_child(line)
+	if Yields.matters(def):
+		column.add_child(told("ground", RegionInfo.ground_text(def, pos) + " (%s)" % RegionInfo.ground_names(def)))
 	if def.supervisors > 0:
 		column.add_child(told("elite", RegionInfo.supervised_text(site)))
 	if not def.upkeep.is_empty():
@@ -224,7 +226,7 @@ static func grow_row(site: SiteState, def: SiteDef) -> HBoxContainer:
 	var at_work: bool = larger.workers > 0
 	words.add_child(Parchment.label(larger.name if at_work else Lang.t("%s: houses %d") % [larger.name, larger.housing]))
 	if at_work:
-		words.add_child(ResourceIcon.amounts(larger.income, Parchment.INK if check.ok else Parchment.FADED_INK, 14, 16.0))
+		words.add_child(ResourceIcon.amounts(WorldRules.income_on(Game.content, Game.core.state, larger, site.pos), Parchment.INK if check.ok else Parchment.FADED_INK, 14, 16.0))
 	var says: String = check.reason
 	if check.ok and at_work:
 		says = Lang.t("%d workers and %d supervisors, ready in %d months") % [larger.workers, larger.supervisors, def.grows.months] if larger.supervisors != 1 \
@@ -319,7 +321,7 @@ func _troops(state: GameState, me: int) -> VBoxContainer:
 	return column
 
 
-static func _ground(buildings: Array[SiteDef]) -> VBoxContainer:
+func _ground(buildings: Array[SiteDef]) -> VBoxContainer:
 	var column: VBoxContainer = VBoxContainer.new()
 	for building: SiteDef in buildings:
 		var line: HBoxContainer = HBoxContainer.new()
@@ -328,6 +330,8 @@ static func _ground(buildings: Array[SiteDef]) -> VBoxContainer:
 		var named: Label = Parchment.label(building.name)
 		named.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(named)
-		line.add_child(ResourceIcon.amounts(building.income, Parchment.INK))
+		if Yields.matters(building):
+			line.add_child(Parchment.label("%d%%" % Yields.percent(Game.content, Game.core.state, pos, building, Game.core.state.current().id), Parchment.FADED_INK, 14))
+		line.add_child(ResourceIcon.amounts(WorldRules.income_on(Game.content, Game.core.state, building, pos, 0, null, Game.core.state.current().id), Parchment.INK))
 		column.add_child(line)
 	return column

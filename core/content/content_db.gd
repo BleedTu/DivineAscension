@@ -143,6 +143,9 @@ var middle_gap: int = 14
 ## The fog of war ([Sight]): how many tiles around them a player's armies and sites see.
 var sight_army: int = 3
 var sight_site: int = 2
+## What a building with workers makes in percent with no good ground around it, and how much more for each good tile ([Yields]).
+var ground_least: int = 60
+var ground_each: int = 10
 ## An ambush ([Stealth]): the empty columns between the armies, and the rounds the surprised side does nothing.
 var ambush_gap: int = 2
 var ambush_rounds: int = 2
@@ -718,6 +721,9 @@ func _read_rules(dir: String) -> void:
 	var sight: Dictionary = DictRead.get_dict(data, "sight")
 	sight_army = clampi(DictRead.get_int(sight, "army", 3), 1, 20)
 	sight_site = clampi(DictRead.get_int(sight, "site", 2), 1, 20)
+	var good_ground: Dictionary = DictRead.get_dict(data, "ground")
+	ground_least = clampi(DictRead.get_int(good_ground, "least", 60), 0, 100)
+	ground_each = clampi(DictRead.get_int(good_ground, "each", 10), 0, 100)
 	ambush_gap = clampi(DictRead.get_int(combat, "ambush_gap", 2), 2, 100)
 	ambush_rounds = clampi(DictRead.get_int(combat, "ambush_rounds", 2), 0, 10)
 	middle_gap = clampi(DictRead.get_int(combat, "middle_gap", 14), 2, 100)
@@ -961,6 +967,7 @@ func _check_references() -> void:
 			errors.append("site '%s' grows unknown unit '%s'" % [site.id, site.rare_unit])
 		if site.is_lair and not site.cleared_into.is_empty() and not sites.has(site.cleared_into):
 			errors.append("site '%s' clears into unknown site '%s'" % [site.id, site.cleared_into])
+	_find_ground()
 	_check_bands()
 	for site: SiteDef in sites.values():
 		if site.grows != null:
@@ -1090,3 +1097,14 @@ func _check_references() -> void:
 		errors.append("no worlds defined")
 	if factions.is_empty():
 		errors.append("no factions defined")
+
+
+## The ground of buildings with workers ([member SiteDef.ground]): what the smallest of each kind is built on.
+func _find_ground() -> void:
+	for first: SiteDef in sites.values():
+		if first.build == null:
+			continue
+		var def: SiteDef = first
+		while def != null and def.workers > 0 and def.ground.is_empty():
+			def.ground = first.build.terrain
+			def = sites[def.grows.into] if def.grows != null and sites.has(def.grows.into) else null

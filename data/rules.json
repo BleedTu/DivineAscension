@@ -18,6 +18,11 @@
 		"event_chance": 12,
 		"event_chance_per_chaos": 0.4
 	},
+	"ground": {
+		"_comment": "The ground around a building with workers: it makes least percent, and each percent more for every one of the 8 tiles around it that is ground of its kind (the terrain it is built on: build in data/sites.json) with no site on it.",
+		"least": 60,
+		"each": 10
+	},
 	"sight": {
 		"_comment": "The fog of war: how many tiles around them a player's armies and sites see.",
 		"army": 3,

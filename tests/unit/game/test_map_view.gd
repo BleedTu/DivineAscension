@@ -246,3 +246,21 @@ func test_a_moving_army_slides_and_an_attacker_is_shown_on_its_target() -> void:
 	army.attack_target = WorldPos.at(0, Vector2i(1, 1))
 	assert_true(MapView.shown_pos(army).equals(army.attack_target), "an army waiting to attack is shown in the battle")
 	army.attack_target = null
+
+
+func test_the_reach_of_the_home_shows_only_when_its_tile_is_clicked() -> void:
+	var home: SiteState = Game.core.state.get_site(Game.core.state.current().home_site)
+	view.focus(null)
+	view.select_army(Game.core.state.armies_of(0)[0].id)
+	assert_eq(view.selected_site, home.id, "the hero stands in it")
+	assert_null(view.reaching_site())
+	view.focus(home.pos)
+	assert_eq(view.reaching_site(), home)
+	view.focus(null)
+	view.select_army(-1)
+	view.select_site(home.id)
+	assert_eq(view.reaching_site(), home)
+	view.select_army(Game.core.state.armies_of(0)[0].id)
+	home.def_id = "guard_tower"
+	Game.core.state.current().home_site = -1
+	assert_eq(view.reaching_site(), home, "a tower shows it with its soldiers selected")
