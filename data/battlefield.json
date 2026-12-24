@@ -24,7 +24,7 @@
 		  "scatter": [ { "object": "house", "count": 3 } ] },
 		{ "id": "great_walls", "wall": "great_wall", "gate": "great_gate", "gate_size": 2, "worth": 200, "scatter": [{ "object": "house", "count": 2 }] },
 		{ "id": "citadel_walls", "wall": "stone_wall", "gate": "iron_gate", "gate_size": 3, "worth": 170 },
-		{ "id": "guard_tower", "wall": "stone_wall", "gate": "iron_gate", "gate_size": 2, "worth": 150, "tower": [5, 8] },
+		{ "id": "guard_tower", "wall": "stone_wall", "gate": "iron_gate", "gate_size": 2, "worth": 150, "tower": [8, 8] },
 		{ "id": "mine_rocks", "scatter": [ { "object": "rock", "count": 5 } ] },
 		{ "id": "ruins_rubble", "scatter": [ { "object": "rock", "count": 3 }, { "object": "bush", "count": 3 } ] },
 		{ "id": "rift_stones", "scatter": [ { "object": "standing_stone", "count": 6 } ] }

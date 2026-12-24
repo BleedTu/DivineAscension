@@ -118,10 +118,10 @@ func test_it_does_something_only_with_ten_soldiers() -> void:
 	assert_false(Sight.sees(core.content, core.state, 0, WorldPos.at(0, Vector2i(4, 2))))
 
 
-func test_its_battle_map_is_a_walled_room_for_forty() -> void:
-	var report: Battle.Report = _muster({"captain": 1, "dawn_swordsman": 40, "dawn_archer": 9})
+func test_its_battle_map_is_a_square_walled_room_for_sixty_four() -> void:
+	var report: Battle.Report = _muster({"captain": 1, "dawn_swordsman": 70, "dawn_archer": 9})
 	var field: Battlefield = Battlefield.frame_of(report.field)
-	assert_eq(field.tower.get_area(), 40)
+	assert_eq(field.tower.grow(1).size, Vector2i(10, 10), "with its walls")
 	assert_gt(field.tower.position.x - 1, field.zones[1].x - 1, "inside the defender's zone")
 	var gates: int = 0
 	for cell_x: int in range(field.tower.position.x - 1, field.tower.end.x + 1):
@@ -134,7 +134,7 @@ func test_its_battle_map_is_a_walled_room_for_forty() -> void:
 			assert_eq(DictRead.get_int(object, "x"), field.tower.position.x - 1, "toward the attacker")
 	assert_eq(gates, 2)
 	var inside: Array[Dictionary] = _inside(report)
-	assert_eq(inside.size(), 40, "full, the others stand around it")
+	assert_eq(inside.size(), 64, "full, the others stand around it")
 	var archers: int = 0
 	var captains: int = 0
 	for shown: Dictionary in inside:
@@ -191,9 +191,9 @@ func test_a_tower_makes_few_strong() -> void:
 
 
 func test_men_charge_from_the_tower_and_those_around_it_wait() -> void:
-	var defenders: ArmyState = _army(0, Vector2i(9, 2), {"captain": 1, "dawn_swordsman": 45, "dawn_archer": 8})
+	var defenders: ArmyState = _army(0, Vector2i(9, 2), {"captain": 1, "dawn_swordsman": 70, "dawn_archer": 8})
 	defenders.battle_order = ArmyState.ORDER_SORTIE
-	var report: Battle.Report = Battle.fight(core.content, GameRng.from_seed(3), [_army(1, Vector2i(10, 2), {"captain": 1, "dawn_swordsman": 30, "dawn_archer": 20})] as Array[ArmyState],
+	var report: Battle.Report = Battle.fight(core.content, GameRng.from_seed(3), [_army(1, Vector2i(10, 2), {"captain": 1, "dawn_swordsman": 60, "dawn_archer": 20})] as Array[ArmyState],
 		[defenders] as Array[ArmyState], Battle.Setting.of("plains", TOWER))
 	var first_gate: int = 0
 	var first_move: int = 0
