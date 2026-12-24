@@ -1422,8 +1422,11 @@ static func _typed_ranks(source: Dictionary) -> Dictionary[String, PackedInt32Ar
 ## [Battlefield.Band] holding its armies' units by rank ([param ranks]: each army's units by rank).
 static func _bands_of(content: ContentDB, armies: Array[ArmyState], ranks: Dictionary[int, Dictionary]) -> Array[Battlefield.Band]:
 	var by_id: Dictionary[int, ArmyState] = {}
+	var kinds: Dictionary[int, String] = {}
 	for army: ArmyState in armies:
 		by_id[army.id] = army
+		for unit: UnitState in army.units:
+			kinds[unit.id] = unit.def_id
 	var bands: Array[Battlefield.Band] = []
 	for group: PackedInt32Array in formation(content, armies):
 		var band: Battlefield.Band = Battlefield.Band.of({} as Dictionary[String, PackedInt32Array], clampi(by_id[group[0]].band_line, 0, 1))
@@ -1436,8 +1439,25 @@ static func _bands_of(content: ContentDB, armies: Array[ArmyState], ranks: Dicti
 				ids.append_array(army_ranks[rank])
 				band.ranks[rank] = ids
 		if not band.ranks.is_empty():
+			band.shape = by_id[group[0]].shape
+			for rank: String in band.ranks:
+				band.ranks[rank] = _by_kind(band.ranks[rank], kinds)
 			bands.append(band)
 	return bands
+
+
+## [param ids] with those of one kind next to each other ([param kinds]: unit id -> def id), the kinds and the units of each in
+## the order they came in.
+static func _by_kind(ids: PackedInt32Array, kinds: Dictionary[int, String]) -> PackedInt32Array:
+	var groups: Dictionary[String, PackedInt32Array] = {}
+	for unit_id: int in ids:
+		var group: PackedInt32Array = groups[kinds[unit_id]] if groups.has(kinds[unit_id]) else PackedInt32Array()
+		group.append(unit_id)
+		groups[kinds[unit_id]] = group
+	var sorted: PackedInt32Array = PackedInt32Array()
+	for kind: String in groups:
+		sorted.append_array(groups[kind])
+	return sorted
 
 
 ## How a side's [param armies] stand in battle: its bands top first, each as the ids of the armies in it. Each
@@ -1515,6 +1535,7 @@ static func _placing(content: ContentDB, attackers: Array[ArmyState], defenders:
 			var best: int = 0
 			for unit: UnitState in army.units:
 				placing.army_of[unit.id] = army.id
+				placing.kind_of[unit.id] = unit.def_id
 				if unit.has_spot():
 					placing.spots[unit.id] = unit.spot
 				var def: UnitDef = content.get_unit(unit.def_id)
@@ -1551,9 +1572,11 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 	var ranks: Dictionary[int, Dictionary] = {}
 	var sizes: Dictionary[int, int] = {}
 	var orders: Dictionary[int, String] = {}
+	var steady: Dictionary[int, bool] = {}
 	for side: int in 2:
 		for army: ArmyState in (attackers if side == ATTACKER else defenders):
 			orders[army.id] = army.battle_order
+			steady[army.id] = Formations.holds(army.shape)
 			for unit: UnitState in army.units:
 				var fighter: Fighter = Fighter.new()
 				fighter.unit = unit
@@ -1588,10 +1611,11 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 		_placing(content, attackers, defenders), content.ambush_gap if where.ambusher >= 0 else -1)
 	for fighter: Fighter in fighters:
 		fighter.cell = field.deployment[fighter.unit.id]
-		# Defenders hold when ordered to, or on Auto behind a wall.
+		# Defenders hold when ordered to, or on Auto behind a wall or in a formation made for it.
 		var order: String = orders[fighter.army_id]
 		fighter.holding = fighter.side == DEFENDER and (order == ArmyState.ORDER_HOLD
-			or ((order == ArmyState.ORDER_AUTO or order == ArmyState.ORDER_SORTIE) and field.walled()))
+			or ((order == ArmyState.ORDER_AUTO or order == ArmyState.ORDER_SORTIE) and field.walled())
+			or (order == ArmyState.ORDER_AUTO and steady[fighter.army_id]))
 		fighter.waits = fighter.holding and order != ArmyState.ORDER_HOLD and field.tower.has_area() and not field.tower.has_point(fighter.cell)
 		var shown: Dictionary = {"uid": fighter.unit.id, "def": fighter.unit.def_id, "side": fighter.side,
 			"army": fighter.army_id, "rank": fighter.def.rank, "hp": fighter.hp, "max_hp": fighter.def.hp,

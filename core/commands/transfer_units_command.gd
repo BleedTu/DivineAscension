@@ -81,6 +81,9 @@ func apply(_content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var staying: Array[UnitState] = []
 	for unit: UnitState in giver.units:
 		if moving.has(unit.id):
+			# In another army it stands with its own kind there, not where it was put in the old one.
+			if to_army != LEAVE:
+				unit.spot = UnitState.NO_SPOT
 			taker.units.append(unit)
 		else:
 			staying.append(unit)

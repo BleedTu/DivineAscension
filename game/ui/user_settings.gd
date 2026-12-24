@@ -5,7 +5,7 @@ extends RefCounted
 
 const PATH: String = "user://settings.cfg"
 
-## Whether ordering an attack opens its preview (the troop view in Positions mode).
+## Whether ordering an attack opens its preview (the troop view).
 static var preview_attacks: bool = true
 ## Whether the key help shows along the bottom of the map (F1).
 static var show_controls: bool = false

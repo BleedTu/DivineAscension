@@ -53,7 +53,7 @@ func _ready() -> void:
 	column.add_child(_move)
 	_rituals = _button(Lang.t("Rituals (Q)"), func() -> void: rituals_requested.emit(army_id))
 	column.add_child(_rituals)
-	_troops = _button(Lang.t("Transfer units (T)"), func() -> void: troops_requested.emit(army_id))
+	_troops = _button(Lang.t("Troops (T)"), func() -> void: troops_requested.emit(army_id))
 	column.add_child(_troops)
 	_stats = _button(Lang.t("Stats (I)"), func() -> void: stats_requested.emit(army_id))
 	column.add_child(_stats)

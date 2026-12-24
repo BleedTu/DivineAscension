@@ -1,17 +1,22 @@
 class_name PlacementLayer
 extends Control
-## Placing units by hand in the troop view's Positions mode ([method show_for]), over the battle screen it
-## belongs to: click a unit to choose it (Shift+click: add or take away one), double-click a commander for its
-## whole army, or drag a box; then click a square: the unit clicked last (or the commander, or the unit nearest
-## where the box began) lands there and the others keep their places around it. A unit that cannot stand
-## where it would land (outside the zone, on another unit) takes the nearest free square. Right click or Esc
-## clears the choice; Ctrl+Z undoes the last move.
+## Choosing and placing units in the troop view ([method show_for]), over the battle screen it belongs to. A click
+## chooses a unit, or takes a chosen one out again; a double click does the same with all of its kind, on a
+## commander with its whole army; Shift keeps the units chosen before, and dragging draws a box. What is chosen
+## can be given to another commander or put in formation ([FormationPanel]), or placed: click a square, and the
+## unit clicked last (or the commander, or the unit nearest where the box began) lands there and the others keep
+## their places around it. A unit that cannot stand where it would land (outside the zone, on another unit) takes
+## the nearest free square. Right click on the ground or Esc clears the choice; Ctrl+Z undoes the last change.
 ##
 ## A move saves the spot of every unit of yours shown ([PlaceUnitsCommand]), so the rest stays exactly where it
 ## stands. It draws the zones (yours bright, the strip between dark), the chosen units, and where they would land.
 
 ## A move was saved: the troop view redraws with the units on their new squares.
 signal changed
+## Other units are chosen.
+signal choice_changed
+## The player clicked a commander of this army.
+signal army_clicked(army_id: int)
 
 ## How far the mouse must move with the button down before it draws a box.
 const BOX_START: float = 6.0
@@ -35,12 +40,18 @@ var _press_at: Vector2 = Vector2.ZERO
 var _pressed: bool = false
 var _boxing: bool = false
 var _box_adds: bool = false
-## Earlier spots of your units, last move last, for undo.
+## The unit clicked last (0: the ground), and whether it was chosen before that click: a double click on it goes on from there.
+var _clicked: int = 0
+var _clicked_was_chosen: bool = false
+var _armies: Array[int] = []
+## How your armies stood before each change, the last one last, for undo.
 var _undo: Array[Step] = []
 
 
-## The spots of units before a move.
+## How armies and their units stood before a change.
 class Step:
+	var armies: Array[SetFormationCommand] = []
+	var shapes: Array[ArrangeArmyCommand] = []
 	var ids: Array[int] = []
 	var spots: Array[Vector2i] = []
 
@@ -52,21 +63,20 @@ func _ready() -> void:
 	visible = false
 
 
-## Starts placing [param armies]' units (yours, on [param side] of the field shown); [param locked]: a defender
-## attacked already, shown but not moved. [param keep_undo]: the same armies shown again after a move.
-func show_for(armies: Array[ArmyState], side: int, locked: bool, keep_undo: bool) -> void:
+## Shows [param armies]' units (yours, on [param side] of the field shown); [param locked]: a defender attacked already,
+## its units can be chosen but not moved. Shown again, the choice stays.
+func show_for(armies: Array[ArmyState], side: int, locked: bool) -> void:
 	_side = side
 	_locked = locked
 	_mine.clear()
+	_armies.clear()
 	for army: ArmyState in armies:
+		_armies.append(army.id)
 		for unit: UnitState in army.units:
 			_mine[unit.id] = true
 	for unit_id: int in _chosen.keys():
 		if not _mine.has(unit_id):
 			_chosen.erase(unit_id)
-	if not keep_undo:
-		_undo.clear()
-		_chosen.clear()
 	visible = true
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	position = Vector2.ZERO
@@ -81,8 +91,14 @@ func stop() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chosen.clear()
 	_undo.clear()
+	_clicked = 0
 	_boxing = false
 	_pressed = false
+
+
+## The chosen units, by id.
+func chosen() -> Dictionary[int, bool]:
+	return _chosen
 
 
 func _process(_delta: float) -> void:
@@ -99,7 +115,7 @@ func _process(_delta: float) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if _locked or _replay == null:
+	if _replay == null:
 		return
 	var motion: InputEventMouseMotion = event as InputEventMouseMotion
 	if motion != null and _pressed and not _boxing and motion.position.distance_to(_press_at) >= BOX_START:
@@ -107,13 +123,17 @@ func _gui_input(event: InputEvent) -> void:
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click == null:
 		return
-	if click.button_index == MOUSE_BUTTON_RIGHT and click.pressed and not _chosen.is_empty():
+	if click.button_index == MOUSE_BUTTON_RIGHT and click.pressed and not _chosen.is_empty() and _replay.unit_at(click.position) == 0:
 		_chosen.clear()
+		choice_changed.emit()
 		accept_event()
 		return
 	if click.button_index != MOUSE_BUTTON_LEFT:
 		return
-	if click.pressed and (click.position.y < BattleReplay.BAR_HEIGHT or click.position.y > size.y - BattleReplay.BAR_HEIGHT):
+	if click.pressed and (click.position.y < BattleReplay.BAR_HEIGHT or click.position.y > size.y - BattleReplay.BAR_HEIGHT
+			or _replay.on_overview(click.position)):
+		return
+	if not click.pressed and not _pressed:
 		return
 	accept_event()
 	if click.pressed:
@@ -121,11 +141,9 @@ func _gui_input(event: InputEvent) -> void:
 		_boxing = false
 		_box_adds = click.shift_pressed
 		_press_at = click.position
-		if click.double_click:
-			_choose_army(_replay.unit_at(click.position))
+		if click.double_click and _clicked != 0 and _replay.unit_at(click.position) == _clicked:
+			_choose_kind(_clicked, not _clicked_was_chosen)
 			_pressed = false
-		return
-	if not _pressed:
 		return
 	_pressed = false
 	if _boxing:
@@ -134,19 +152,29 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	var clicked: int = _replay.unit_at(click.position)
 	if clicked != 0 and _mine.has(clicked):
-		if click.shift_pressed:
-			if _chosen.has(clicked):
-				_chosen.erase(clicked)
-			else:
-				_chosen[clicked] = true
-				_anchor = clicked
-		else:
-			_chosen.clear()
-			_chosen[clicked] = true
-			_anchor = clicked
+		_choose(clicked, click.shift_pressed)
 		return
-	if not _chosen.is_empty():
+	_clicked = 0
+	if clicked == 0 and not _chosen.is_empty() and not _locked:
 		_move_to(_replay.square_at(click.position))
+
+
+## A click on [param unit_id]: chosen, alone or with [param adding] besides the others; a chosen one is taken out again.
+func _choose(unit_id: int, adding: bool) -> void:
+	_clicked = unit_id
+	_clicked_was_chosen = _chosen.has(unit_id)
+	if _clicked_was_chosen:
+		_chosen.erase(unit_id)
+	else:
+		if not adding:
+			_chosen.clear()
+		_chosen[unit_id] = true
+		_anchor = unit_id
+	choice_changed.emit()
+	var unit: Dictionary = _replay.shown_units()[unit_id]
+	var def: UnitDef = Game.content.get_unit(DictRead.get_string(unit, "def"))
+	if def != null and def.commander:
+		army_clicked.emit(DictRead.get_int(unit, "army"))
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -155,39 +183,74 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if key.physical_keycode == KEY_ESCAPE and not _chosen.is_empty():
 		_chosen.clear()
+		choice_changed.emit()
 		get_viewport().set_input_as_handled()
 	elif key.physical_keycode == KEY_Z and key.ctrl_pressed:
 		undo()
 		get_viewport().set_input_as_handled()
 
 
-## Puts back the spots from before the last move.
+## Remembers how your armies stand, before a change that can be undone.
+func remember() -> void:
+	var step: Step = Step.new()
+	var player: int = Game.core.state.current().id
+	for army_id: int in _armies:
+		var army: ArmyState = Game.core.state.get_army(army_id)
+		if army == null:
+			continue
+		step.armies.append(SetFormationCommand.create(player, army.id, army.band_order, army.band_line, army.merged))
+		step.shapes.append(ArrangeArmyCommand.create(player, army.id, army.shape))
+		for unit: UnitState in army.units:
+			step.ids.append(unit.id)
+			step.spots.append(unit.spot)
+	_undo.append(step)
+
+
+## Troops changed armies: what was before cannot be put back.
+func forget() -> void:
+	_undo.clear()
+
+
+## Puts everything back as it was before the last change.
 func undo() -> void:
 	if _undo.is_empty() or _locked:
 		return
 	var last: Step = _undo.pop_back()
-	_submit(last.ids, last.spots, false)
+	busy = true
+	for command: Command in last.armies:
+		Game.submit(command)
+	# A formation takes the places set by hand, so they come after it.
+	for command: Command in last.shapes:
+		Game.submit(command)
+	Game.submit(PlaceUnitsCommand.create(Game.core.state.current().id, last.ids, last.spots))
+	busy = false
+	changed.emit()
 
 
 func can_undo() -> bool:
 	return not _undo.is_empty() and not _locked
 
 
-## The whole army of the commander at a double-clicked unit, it first.
-func _choose_army(unit_id: int) -> void:
-	if unit_id == 0 or not _mine.has(unit_id):
-		return
+## Chooses all of your units here of [param unit_id]'s kind (a commander: its whole army), or takes them out of the choice.
+func _choose_kind(unit_id: int, choosing: bool) -> void:
 	var units: Dictionary[int, Dictionary] = _replay.shown_units()
-	var army_id: int = DictRead.get_int(units[unit_id], "army")
-	var def: UnitDef = Game.content.get_unit(DictRead.get_string(units[unit_id], "def"))
-	if def == null or not def.commander:
+	if not _mine.has(unit_id) or not units.has(unit_id):
 		return
-	if not Input.is_key_pressed(KEY_SHIFT):
-		_chosen.clear()
+	var def_id: String = DictRead.get_string(units[unit_id], "def")
+	var army_id: int = DictRead.get_int(units[unit_id], "army")
+	var def: UnitDef = Game.content.get_unit(def_id)
+	var whole: bool = def != null and def.commander
 	for other_id: int in units:
-		if _mine.has(other_id) and DictRead.get_int(units[other_id], "army") == army_id:
-			_chosen[other_id] = true
-	_anchor = unit_id
+		if not _mine.has(other_id):
+			continue
+		if DictRead.get_int(units[other_id], "army") == army_id if whole else DictRead.get_string(units[other_id], "def") == def_id:
+			if choosing:
+				_chosen[other_id] = true
+			else:
+				_chosen.erase(other_id)
+	if choosing:
+		_anchor = unit_id
+	choice_changed.emit()
 
 
 ## Your units whose middle lies in [param box] (screen), added to the choice when [param adding].
@@ -207,6 +270,7 @@ func _choose_box(box: Rect2, adding: bool) -> void:
 			if distance < nearest:
 				nearest = distance
 				_anchor = unit_id
+	choice_changed.emit()
 
 
 ## Where each chosen unit lands when the anchor goes to [param square] (top-left squares, by unit id), each
@@ -256,33 +320,13 @@ func _move_to(square: Vector2i) -> void:
 		var footprint: int = DictRead.get_int(units[unit_id], "size", 1)
 		ids.append(unit_id)
 		spots.append(frame.spot_of(landed[unit_id] if landed.has(unit_id) else _top_left(units[unit_id]), footprint, _side))
-	_submit(ids, spots, true)
-
-
-## Saves [param spots] for [param ids]; [param remember]: the spots before can be undone.
-func _submit(ids: Array[int], spots: Array[Vector2i], remember: bool) -> void:
 	if ids.is_empty():
 		return
-	if remember:
-		var step: Step = Step.new()
-		step.ids = ids.duplicate()
-		var holders: Dictionary[int, UnitState] = _unit_states()
-		for unit_id: int in ids:
-			step.spots.append(holders[unit_id].spot if holders.has(unit_id) else UnitState.NO_SPOT)
-		_undo.append(step)
+	remember()
 	busy = true
 	Game.submit(PlaceUnitsCommand.create(Game.core.state.current().id, ids, spots))
 	busy = false
 	changed.emit()
-
-
-## Your units as the game holds them, by id.
-func _unit_states() -> Dictionary[int, UnitState]:
-	var found: Dictionary[int, UnitState] = {}
-	for army: ArmyState in Game.core.state.armies_of(Game.core.state.current().id, true):
-		for unit: UnitState in army.units:
-			found[unit.id] = unit
-	return found
 
 
 func _top_left(unit: Dictionary) -> Vector2i:
@@ -316,7 +360,7 @@ func _draw() -> void:
 			draw_rect(_replay.screen_rect(_top_left(units[unit_id]), Vector2i.ONE * footprint), CHOSEN_COLOR, false, 2.0)
 	# Where the chosen units would land, under the mouse.
 	var mouse: Vector2 = get_local_mouse_position()
-	if not _chosen.is_empty() and not _boxing and Rect2(Vector2.ZERO, size).has_point(mouse):
+	if not _locked and not _chosen.is_empty() and not _boxing and Rect2(Vector2.ZERO, size).has_point(mouse) and _replay.unit_at(mouse) == 0:
 		var moved: Dictionary[int, bool] = {}
 		var landed: Dictionary[int, Vector2i] = _landing(_replay.square_at(mouse), moved)
 		for unit_id: int in landed:
