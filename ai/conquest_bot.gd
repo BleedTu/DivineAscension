@@ -76,6 +76,10 @@ static func _gather_leaderless(core: GameCore, player_id: int) -> Array[GameEven
 	for band: ArmyState in core.state.armies_of(player_id, true):
 		if not band.leaderless():
 			continue
+		var post: SiteState = core.state.site_at(band.pos)
+		if post != null and post.owner == player_id and post.building == 0 and core.content.get_site(post.def_id).crew >= band.units.size():
+			# The soldiers of a tower stay ([Garrisons]).
+			continue
 		for army: ArmyState in core.state.armies_at(band.pos):
 			if army.owner != player_id or army.leaderless() or army.attack_target != null:
 				continue
@@ -113,7 +117,9 @@ static func play_turn(core: GameCore, player_id: int, attack_players: bool = fal
 	_remembering = true
 	for army: ArmyState in _fighting(core, player_id):
 		if core.state.get_army(army.id) != null:
+			events.append_array(_leave_crew(core, player_id, army))
 			events.append_array(_move_army(core, player_id, army, attack_players))
+			events.append_array(_leave_crew(core, player_id, army))
 	events.append_array(_man_walls(core, player_id))
 	_forget()
 	events.append_array(_recruit(core, player_id))
@@ -169,6 +175,60 @@ static func _part(core: GameCore, army: ArmyState, archers: bool) -> float:
 
 # What could be built this turn ([LandPlanner]).
 static var _wanted: Array[LandPlanner.Spot] = []
+
+
+## An army leaves soldiers in a tower ([Garrisons]) only when this many troops stay with it, and walks at most this many months to
+## one.
+const CREW_SPARE: int = 15
+const TOWER_MONTHS: int = 3
+
+
+## How many soldiers [param site] still needs to stay there for good; 0 where none do.
+static func _crew_missing(core: GameCore, player_id: int, site: SiteState) -> int:
+	var def: SiteDef = core.content.get_site(site.def_id)
+	if site.owner != player_id or site.building > 0 or def == null or def.crew <= 0:
+		return 0
+	return maxi(def.crew - Garrisons.staying(core.state, site), 0)
+
+
+## The troops of [param army] who could stay in a tower, the weakest first.
+static func _spare_troops(core: GameCore, army: ArmyState) -> Array[UnitState]:
+	var found: Array[UnitState] = army.units.filter(func(unit: UnitState) -> bool: return not core.content.get_unit(unit.def_id).commander)
+	found.sort_custom(func(a: UnitState, b: UnitState) -> bool:
+		var of_a: float = core.content.get_unit(a.def_id).power()
+		var of_b: float = core.content.get_unit(b.def_id).power()
+		return of_a < of_b or (of_a == of_b and a.id < b.id))
+	return found
+
+
+## The nearest tower without its soldiers that [param army] can spare them for; [constant NOWHERE] for none.
+static func _tower_goal(core: GameCore, player_id: int, army: ArmyState, far: Pathfinder.Reach) -> Vector3i:
+	var best: Vector3i = NOWHERE
+	var least: int = maxi(army.max_ap(core.content), 1) * TOWER_MONTHS + 1
+	var spare: int = _spare_troops(core, army).size() - CREW_SPARE
+	for site: SiteState in core.state.sites_of(player_id):
+		var missing: int = _crew_missing(core, player_id, site)
+		var cost: int = far.cost_to(Pathfinder.node(site.pos)) if missing > 0 and missing <= spare else -1
+		if cost > 0 and cost < least:
+			least = cost
+			best = Pathfinder.node(site.pos)
+	return best
+
+
+## [param army] leaves the tower it stands at the soldiers it needs, when it can spare them.
+static func _leave_crew(core: GameCore, player_id: int, army: ArmyState) -> Array[GameEvent]:
+	if core.state.get_army(army.id) == null or army.leaderless():
+		return []
+	var site: SiteState = core.state.site_at(army.pos)
+	var missing: int = _crew_missing(core, player_id, site) if site != null else 0
+	var spare: Array[UnitState] = _spare_troops(core, army) if missing > 0 else ([] as Array[UnitState])
+	if missing == 0 or spare.size() < missing + CREW_SPARE:
+		return []
+	var ids: Array[int] = []
+	for index: int in missing:
+		ids.append(spare[index].id)
+	_powers.erase(army)
+	return core.submit(TransferUnitsCommand.create(player_id, army.id, TransferUnitsCommand.LEAVE, ids)).events
 
 
 ## The armies of [param player_id] that can fight: all but its [Builders].
@@ -591,6 +651,8 @@ static func _move_army(core: GameCore, player_id: int, army: ArmyState, attack_p
 	for member: ArmyState in stack:
 		stack_power += _power_of(core, member)
 	var target: Vector3i = _senate_goal(core, player_id, army, far)
+	if target == NOWHERE:
+		target = _tower_goal(core, player_id, army, far)
 	if target == NOWHERE:
 		target = _pick_target(core, player_id, army, far, attack_players, stack_power)
 	if target == here or (target == _home(core, player_id, army, far) and _home_site(core, player_id, Pathfinder.pos_of(target))):

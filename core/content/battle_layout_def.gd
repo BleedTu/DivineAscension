@@ -29,6 +29,9 @@ var wall: String = ""
 ## Object id of the gate in the middle of the wall line.
 var gate: String = ""
 var gate_size: int = 2
+## The room of a tower built of [member wall] with [member gate] inside the defender's zone, in squares across and down, instead of a
+## wall line; (0, 0) for none.
+var tower: Vector2i = Vector2i.ZERO
 ## How many percent of their strength defenders are worth behind this wall, for whoever weighs an attack.
 var worth: int = 100
 
@@ -40,6 +43,11 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> BattleLayo
 	def.wall = DictRead.get_string(data, "wall")
 	def.gate = DictRead.get_string(data, "gate", def.wall)
 	def.gate_size = maxi(DictRead.get_int(data, "gate_size", 2), 0)
+	var room: Array = DictRead.get_array(data, "tower")
+	if room.size() == 2:
+		def.tower = Vector2i(maxi(roundi(DictRead.to_float(room[0])), 1), maxi(roundi(DictRead.to_float(room[1])), def.gate_size))
+		if def.wall.is_empty() or def.gate_size < 1:
+			errors.append("battle layout '%s': a tower needs a wall and a gate" % def.id)
 	def.worth = maxi(DictRead.get_int(data, "worth", 100), 1)
 	if def.id.is_empty():
 		errors.append("battle layout without an id")

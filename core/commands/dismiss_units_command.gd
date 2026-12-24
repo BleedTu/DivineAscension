@@ -56,6 +56,8 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			sent.append(unit)
 	army.units = kept
 	Population.settle(content, state, army.pos, sent)
+	# A tower may lack soldiers now ([Garrisons]): what it sees is worked out again.
+	ArmyState.moves += 1
 	if army.units.is_empty():
 		state.remove_army(army.id)
 	for item: ItemState in army.items:

@@ -1,7 +1,7 @@
 class_name RecruitCommand
 extends Command
 ## Recruits one group of a unit at a site the player holds. Each site has a few recruitment slots a month: homes
-## recruit everyone, towns troops only, and only in regions with a population ([method slots_at]). There the recruits
+## recruit everyone, towns and manned towers ([Garrisons]) troops only, and only in regions with a population ([method slots_at]). There the recruits
 ## come from the region's free people ([Population]).
 ## Troops join the army [member army_id] when it stands there and has room, else the player's first army on the site
 ## whose commanders can lead them ([method Leadership.takes]); without one they
@@ -37,6 +37,8 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var slots: int = slots_at(content, state, site)
 	if slots <= 0:
 		return CommandResult.refused(Lang.t("Nobody can be recruited here."))
+	if not Garrisons.mans(content, state, site):
+		return CommandResult.refused(Lang.t("%d of your soldiers must stand here before you can recruit; there are %d.") % [content.get_site(site.def_id).crew, Garrisons.at(content, state, site)])
 	if site.slots_left(slots, state.turn) <= 0:
 		return CommandResult.refused(Lang.t("This site has recruited all it can this month."))
 	var faction: FactionDef = content.get_faction(state.players[player].faction_id)
@@ -64,7 +66,7 @@ static func slots_at(content: ContentDB, state: GameState, site: SiteState) -> i
 		return 0
 	if def.recruit:
 		return def.recruit_slots
-	return def.levy_slots if Population.on(state, site.pos.world) != null else 0
+	return def.levy_slots if site.building == 0 and Population.on(state, site.pos.world) != null else 0
 
 
 ## Whether [param unit] is unique and [param player_id] already has it in one of their armies.
@@ -96,6 +98,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		army = Builders.raise(content, state, site.pos, player, unit)
 	else:
 		army = Leadership.station(content, state, site.pos, player, unit, unit.recruit_count, army_id)
+		ArmyState.moves += 1
 	return [GameEvent.make(GameEvent.RECRUITED, {"player": player, "site": site_id, "unit": unit_id, "count": unit.recruit_count, "army": army.id})]
 
 

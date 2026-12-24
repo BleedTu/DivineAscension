@@ -173,6 +173,8 @@ func test_those_left_outside_give_up_or_flee_and_nobody_closes_a_gate_on_someone
 	strike.crowd = BattleCrowd.of(strike.field, strike.fighters)
 	var sortie: Sortie = Sortie.of(strike.field, strike.fighters, {1: true} as Dictionary[int, bool])
 	Sortie.open(strike)
+	# Both charged; one is still out there.
+	sortie.runners = [inside, slow]
 	sortie._went = 3
 	sortie._called = [inside, slow]
 	sortie.stage = Sortie.BACK

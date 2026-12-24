@@ -58,11 +58,11 @@ static func legend_of(id: String) -> String:
 	return ""
 
 
-## The colour of each building, by site id.
+## The colour of each building, by site id; towers fit almost everywhere and are left out.
 static func building_colors() -> Dictionary[String, Color]:
 	var colors: Dictionary[String, Color] = {}
 	for building: SiteDef in Game.content.sites.values():
-		if building.build != null:
+		if building.build != null and building.crew == 0:
 			colors[building.id] = KINDS[colors.size() % KINDS.size()]
 	return colors
 

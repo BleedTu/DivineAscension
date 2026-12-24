@@ -122,8 +122,9 @@ static func _spots(content: ContentDB, state: GameState, player: PlayerState) ->
 			spots.append(Vector4i(gate.link.cell.x, gate.link.cell.y, gate.link.world, THROUGH_GATE))
 	for site: SiteState in state.sites_of(player.id):
 		var far: int = content.sight_site
+		var watched: bool = Garrisons.mans(content, state, site)
 		for site_trait: SiteTraitDef in content.traits_of_site(site.def_id):
-			far = maxi(far, site_trait.sight)
+			far = maxi(far, site_trait.sight if watched else 0)
 		spots.append(Vector4i(site.pos.cell.x, site.pos.cell.y, site.pos.world, far))
 	return spots
 

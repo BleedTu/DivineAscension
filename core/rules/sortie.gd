@@ -42,7 +42,8 @@ static func of(field: Battlefield, fighters: Array[Battle.Fighter], ordered: Dic
 	var made: Sortie = Sortie.new()
 	for fighter: Battle.Fighter in fighters:
 		if fighter.side == Battle.DEFENDER and ordered.has(fighter.army_id) and fighter.usable_ranged() == null \
-				and fighter.def.command_rank == 0 and fighter.def.battle_move > 0 and fighter.size <= field.gate.size():
+				and fighter.def.command_rank == 0 and fighter.def.battle_move > 0 and fighter.size <= field.gate.size() \
+				and field.inside(fighter.cell):
 			made.runners.append(fighter)
 	return made if not made.runners.is_empty() else null
 
@@ -89,9 +90,11 @@ func home(field: Battlefield) -> Array[Vector2i]:
 	var rows: Vector2i = Vector2i(field.height, 0)
 	for piece: Battlefield.Obstacle in field.gate:
 		rows = Vector2i(mini(rows.x, piece.cell.y), maxi(rows.y, piece.cell.y))
-	for x: int in range(field.wall_x + 2, mini(field.wall_x + 7, field.width)):
+	var first: int = field.gate[0].cell.x
+	for x: int in range(first + 2, mini(first + 7, field.width)):
 		for y: int in range(maxi(rows.x - 4, 0), mini(rows.y + 5, field.height)):
-			squares.append(Vector2i(x, y))
+			if field.inside(Vector2i(x, y)):
+				squares.append(Vector2i(x, y))
 	return squares
 
 
@@ -112,11 +115,11 @@ func _failed(rules: ContentDB) -> bool:
 
 
 func _inside(field: Battlefield) -> Array[Battle.Fighter]:
-	return runners.filter(func(runner: Battle.Fighter) -> bool: return runner.active() and runner.cell.x > field.wall_x)
+	return runners.filter(func(runner: Battle.Fighter) -> bool: return runner.active() and field.inside(runner.cell))
 
 
 func _outside(field: Battlefield) -> Array[Battle.Fighter]:
-	return runners.filter(func(runner: Battle.Fighter) -> bool: return runner.active() and runner.cell.x <= field.wall_x)
+	return runners.filter(func(runner: Battle.Fighter) -> bool: return runner.active() and not field.inside(runner.cell))
 
 
 func _call_back(field: Battlefield, now: int) -> void:
@@ -133,7 +136,7 @@ func _come_home(strike: Battle.Strike) -> void:
 	var field: Battlefield = strike.field
 	var now: int = strike.round_number
 	var outside: Array[Battle.Fighter] = _outside(field)
-	if _first_home == 0 and _called.any(func(runner: Battle.Fighter) -> bool: return runner.active() and runner.cell.x > field.wall_x):
+	if _first_home == 0 and _called.any(func(runner: Battle.Fighter) -> bool: return runner.active() and field.inside(runner.cell)):
 		_first_home = now
 	var waited: bool = (_first_home > 0 and now >= _first_home + strike.content.sortie_wait) or now >= _since + strike.content.sortie_open
 	if not (outside.is_empty() or waited) or not _close(strike):
@@ -188,10 +191,11 @@ func _close(strike: Battle.Strike) -> bool:
 ## Takes [param friend] out of the gateway, to the nearest free squares behind it.
 func _pull_in(strike: Battle.Strike, friend: Battle.Fighter) -> bool:
 	var field: Battlefield = strike.field
-	for x: int in range(field.wall_x + 1, mini(field.wall_x + 5, field.width)):
+	var first: int = field.gate[0].cell.x
+	for x: int in range(first + 1, mini(first + 6, field.width)):
 		for aside: int in [0, -1, 1, -2, 2, -3, 3]:
 			var cell: Vector2i = Vector2i(x, friend.cell.y + aside)
-			if Battle._fits(friend, cell, field, strike.crowd):
+			if field.inside(cell) and Battle._fits(friend, cell, field, strike.crowd):
 				strike.crowd.place(friend, cell)
 				strike.report.actions.append({"round": strike.round_number, "kind": "move", "unit": friend.unit.id, "x": cell.x, "y": cell.y})
 				return true

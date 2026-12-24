@@ -145,6 +145,8 @@ static func _goals(content: ContentDB, state: GameState, map: RegionMap, world: 
 	var ocean: PackedByteArray = map.ocean_tiles()
 	if map.forts.has(player):
 		for site: SiteState in map.forts[player]:
+			if not Garrisons.mans(content, state, site):
+				continue
 			var seat: bool = site.id == state.players[player].home_site
 			var force: Vector2i = Vector2i(rules.seat, rules.seat_reach) if seat else rules.force_of(site.def_id)
 			var at: Vector2i = site.pos.cell
@@ -195,6 +197,8 @@ static func parts_at(content: ContentDB, state: GameState, player: int, world: i
 		parts.centre = rules.centre
 	if map.forts.has(player):
 		for site: SiteState in map.forts[player]:
+			if not Garrisons.mans(content, state, site):
+				continue
 			var seat: bool = site.id == state.players[player].home_site
 			var force: Vector2i = Vector2i(rules.seat, rules.seat_reach) if seat else rules.force_of(site.def_id)
 			parts.fort = maxi(parts.fort, _faded(force.x, force.y, cell - site.pos.cell))

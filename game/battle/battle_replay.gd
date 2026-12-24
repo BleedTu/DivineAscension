@@ -94,6 +94,8 @@ var _objects: Dictionary[int, Dictionary] = {}
 ## The column of the wall (-1: none), and its pieces by row: defenders who shoot stand on it right behind a piece.
 var _wall_x: int = -1
 var _wall_at: Dictionary[int, int] = {}
+## The room of a tower, whose people all stand above the others; no area for none.
+var _tower: Rect2i = Rect2i()
 ## The log split by round: entry r - 1 holds round r's actions.
 var _rounds: Array[Array] = []
 var _round: int = 0
@@ -845,13 +847,14 @@ func _load_field(field: Dictionary, keep_view: bool = false) -> void:
 	_objects.clear()
 	_wall_x = DictRead.get_int(field, "wall_x", -1)
 	_wall_at.clear()
+	_tower = Battlefield.frame_of(field).tower
 	for object_data: Dictionary in DictRead.get_dict_array(field, "objects"):
 		var hp: int = DictRead.get_int(object_data, "hp", 1)
 		_objects[DictRead.get_int(object_data, "oid")] = {"def": DictRead.get_string(object_data, "def"),
 			"cell": Vector2(DictRead.get_float(object_data, "x"), DictRead.get_float(object_data, "y")),
 			"hp": hp, "max_hp": maxi(hp, 1), "destroyed": false, "open": false}
 		var wall: BattleObjectDef = Game.content.get_battle_object(DictRead.get_string(object_data, "def"))
-		if wall != null and wall.wall and wall.height > 0:
+		if wall != null and wall.wall and wall.height > 0 and _wall_x >= 0:
 			_wall_at[DictRead.get_int(object_data, "y")] = DictRead.get_int(object_data, "oid")
 
 
@@ -1267,6 +1270,9 @@ func _draw_ground_layer() -> void:
 
 ## The walk behind every piece of wall that stands, on which the defender's archers stand.
 func _draw_walk() -> void:
+	if _tower.has_area():
+		var room: Rect2 = Rect2(_origin + Vector2(_tower.position) * _cell, Vector2(_tower.size) * _cell)
+		_pen.draw_rect(room, Color(0.4, 0.38, 0.35, 0.6))
 	for y: int in _wall_at:
 		var piece: Dictionary = _objects[_wall_at[y]]
 		if DictRead.get_bool(piece, "destroyed") or DictRead.get_bool(piece, "open"):
@@ -1279,11 +1285,15 @@ func _draw_walk() -> void:
 
 ## Marks everyone who stands on the wall now: a small light point up in the corner of the card.
 func _draw_raised() -> void:
-	if _wall_x < 0 or _cell < 14.0:
+	if (_wall_x < 0 and not _tower.has_area()) or _cell < 14.0:
 		return
 	for unit_id: int in _units:
 		var unit: Dictionary = _units[unit_id]
 		var at: Vector2 = unit["to"]
+		if _tower.has_area():
+			if _tower.has_point(Vector2i(at.round())) and not _gone(unit) and not DictRead.get_bool(unit, "dead"):
+				_draw_point(at, DictRead.get_int(unit, "size", 1))
+			continue
 		if DictRead.get_int(unit, "side") != Battle.DEFENDER or roundi(at.x) != _wall_x + 1 or DictRead.get_int(unit, "size", 1) > 1 \
 				or not _wall_at.has(roundi(at.y)) or _gone(unit) or DictRead.get_bool(unit, "dead"):
 			continue
@@ -1291,11 +1301,16 @@ func _draw_raised() -> void:
 		var def: UnitDef = Game.content.get_unit(DictRead.get_string(unit, "def"))
 		if DictRead.get_bool(piece, "destroyed") or DictRead.get_bool(piece, "open") or def == null or not def.shoots():
 			continue
-		var corner: Vector2 = _screen(at) + Vector2(_cell * 0.28, -_cell * 0.3)
-		var half: float = clampf(_cell * 0.13, 3.0, 9.0)
-		var point: PackedVector2Array = PackedVector2Array([corner + Vector2(-half, half * 0.8), corner + Vector2(0, -half), corner + Vector2(half, half * 0.8)])
-		draw_colored_polygon(point, Color(1.0, 0.95, 0.7))
-		draw_polyline(PackedVector2Array([point[0], point[1], point[2], point[0]]), Color(0.1, 0.07, 0.04), 1.5)
+		_draw_point(at, 1)
+
+
+## The light point up in the corner of the card of a unit [param footprint] squares wide with its middle on [param at].
+func _draw_point(at: Vector2, footprint: int) -> void:
+	var corner: Vector2 = _screen(at) + Vector2(_cell * 0.28, -_cell * 0.3) + Vector2(1, -1) * (footprint - 1) * 0.5 * _cell
+	var half: float = clampf(_cell * 0.13, 3.0, 9.0)
+	var point: PackedVector2Array = PackedVector2Array([corner + Vector2(-half, half * 0.8), corner + Vector2(0, -half), corner + Vector2(half, half * 0.8)])
+	draw_colored_polygon(point, Color(1.0, 0.95, 0.7))
+	draw_polyline(PackedVector2Array([point[0], point[1], point[2], point[0]]), Color(0.1, 0.07, 0.04), 1.5)
 
 
 func _draw_ground(field_rect: Rect2) -> void:
