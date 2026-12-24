@@ -60,6 +60,12 @@ func _show(def: UnitDef, hp: int, worn: PackedStringArray, army: ArmyState, unit
 	if unit != null:
 		timed = Traits.held(army, unit)
 	body.add_child(experience_label(def.id, unit.xp if unit != null else -1, level))
+	if _is_leader(army, unit):
+		var loyalty: int = Classes.loyalty_of(Game.content, unit)
+		var loyal: Label = Parchment.label(Lang.t("Loyalty: %d%%") % loyalty, TraitIcon.BOON if loyalty >= Game.content.classes.loyalty_start else Color(0.95, 0.55, 0.45) if loyalty < Game.content.classes.loyalty_hired else Color(0.9, 0.85, 0.7))
+		loyal.tooltip_text = Lang.t("The more loyal, the less likely to rebel. It follows the happiness of your leaders, a point a month.")
+		loyal.mouse_filter = Control.MOUSE_FILTER_PASS
+		body.add_child(loyal)
 	body.add_child(_traits_row(def, timed))
 	var resists: String = resist_text(def)
 	if not resists.is_empty():
@@ -75,6 +81,13 @@ func _show(def: UnitDef, hp: int, worn: PackedStringArray, army: ArmyState, unit
 		_add_dismiss(army, unit)
 	footer.add_child(ModalPanel.button(Lang.t("Exit (Esc)"), close))
 	visible = true
+
+
+## Whether [param unit] of [param army] is one of the player's leaders, who have a loyalty ([Classes]).
+static func _is_leader(army: ArmyState, unit: UnitState) -> bool:
+	if army == null or unit == null or Game.core == null or not Game.core.state.regions or army.owner != Game.core.state.current().id:
+		return false
+	return Classes.leaders_of(Game.content, Game.core.state, army.owner).has(unit)
 
 
 ## Buttons (in the footer) to send this unit home, or every crippled unit of its army (lasting wounds), for good.

@@ -60,6 +60,9 @@ func show_result() -> void:
 	var how: String = Lang.t("claimed %s and won") % victory.name if victory != null else Lang.t("conquered every rival")
 	_text.text = Lang.t("%s (%s) %s in %s, Year %d.") % [winner.name, faction_name, how,
 		Game.content.month_for_turn(state.turn).name, Game.content.year_for_turn(state.turn)]
+	if state.victory == Usurpers.VICTORY:
+		_title.text = Lang.t("Defeat")
+		_text.text = Lang.t("Your ruler was overthrown in %s, Year %d. %s goes on without you.") % [Game.content.month_for_turn(state.turn).name, Game.content.year_for_turn(state.turn), faction_name]
 	visible = true
 	_center.call_deferred()
 

@@ -28,7 +28,8 @@ extends Command
 ## - regions: regions and control go off, or on ([RegionControl]); a game without regions is divided into them now.
 ## - people: [member amount] more free people in the region where army [member army_id] stands ([Population]).
 ## - rebellion: the commoners of the region where army [member army_id] stands rise up when this month ends ([Rebellions]);
-##   with [member def_id] "slaves" or "soldiers" all the player's slaves, or soldiers; with
+##   with [member def_id] "slaves" or "soldiers" all the player's slaves, or soldiers; with "leaders" the commander of the army, or a
+##   new one with 30 militia beside the ruler; with
 ##   "older" every rebellion against the player has lasted 12 months more.
 ## - finish_buildings: everything the player builds is finished when this month ends.
 ## - frost: the fjords of every world with frost freeze over now, or thaw when they are frozen ([Perils]).
@@ -197,6 +198,23 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			state.players[player].moods[def_id].rebellion = Classes.FULL_REBELLION
 			if def_id == ClassesDef.SOLDIERS:
 				state.players[player].moods[def_id].happiness = 10
+			state.players[player].calm_until = 0
+		"rebellion" when def_id == ClassesDef.LEADERS:
+			var known: Array[UnitState] = Classes.leaders_of(content, state, player)
+			var chief: UnitState = known.back() if not known.is_empty() else null
+			for leader: UnitState in known:
+				chief = leader if army.has_unit(leader.id) else chief
+			if chief == null:
+				var led: ArmyState = Builders.raise(content, state, army.pos, player, _leader_for(content, state))
+				chief = led.commander()
+				for _i: int in 30:
+					led.units.append(UnitState.create(state.new_id(), content.get_unit("militia")))
+			chief.loyalty = 0
+			chief.traits.clear()
+			var felt: ClassMood = Classes.mood_of(content, state, state.players[player], def_id, Classes.ALL)
+			felt.happiness = 0
+			felt.rebellion = Classes.FULL_REBELLION
+			state.players[player].moods[def_id] = felt
 			state.players[player].calm_until = 0
 		"rebellion":
 			var place: RegionMap.Region = Population.region_at(state, army.pos)

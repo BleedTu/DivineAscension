@@ -7,6 +7,7 @@ extends VBoxContainer
 
 ## The player looks at another class, or another region ([constant Classes.ALL] for all).
 signal chosen(class_id: String, place: Vector2i)
+signal judge_requested
 
 ## The columns: the class, how many, happiness, prosperity, loyalty, tax, its percent, rebellion.
 const WIDTHS: PackedFloat32Array = [180.0, 70.0, 140.0, 120.0, 120.0, 130.0, 50.0, 120.0]
@@ -112,17 +113,16 @@ func look() -> Array[Row]:
 			row.happiness = mood.happiness
 			row.prosperity = Classes.prosperity(row.kind, mood)
 			row.rebellion = mood.rebellion
-			row.pace = Classes.unrest(Game.content, mood.happiness, 50, Rebellions.boldness(Game.content, state, player))
+			row.pace = Classes.unrest(Game.content, mood.happiness, mood.loyalty if id == ClassesDef.SOLDIERS else 50, Rebellions.boldness(Game.content, state, player))
 			row.reasons = Classes.reasons(Game.content, state, player, id, Classes.ALL, threats)
-			var loyal: int = 0
+			row.loyalty = mood.loyalty
 			for leader: UnitState in Classes.leaders_of(Game.content, state, player.id) if id == ClassesDef.LEADERS else ([] as Array[UnitState]):
 				var risk: int = Classes.risk_of(Game.content, mood, leader)
 				if risk > row.rebellion:
 					row.rebellion = risk
 					row.pace = Classes.unrest(Game.content, mood.happiness, Classes.loyalty_of(Game.content, leader), Rebellions.boldness(Game.content, state, player))
-				loyal += Classes.loyalty_of(Game.content, leader)
 			if id == ClassesDef.LEADERS:
-				row.loyalty = roundi(loyal / float(row.people))
+				row.loyalty = Classes.leaders_loyalty(Game.content, Classes.leaders_of(Game.content, state, player.id))
 		else:
 			_average(row, player, id, threats)
 		row.goal = Classes.sum(row.reasons)
@@ -231,7 +231,7 @@ func _captions() -> HBoxContainer:
 	var tips: PackedStringArray = ["", "", Lang.t("From taxes and needs. Below %d they work and multiply less, and may rebel.") % Game.content.classes.calm,
 		Lang.t("How much they own, from the gold they keep each month."), Lang.t("Grows slowly while they live well. The more loyal, the slower rebellion grows."),
 		Lang.t("The part of their share of the gold you take, or of the soldiers' wages."), "",
-		Lang.t("It rises while they are unhappy. At 100% they rise up; so far commoners, slaves and soldiers do.")]
+		Lang.t("It rises while they are unhappy. At 100% they rise up.")]
 	for index: int in words.size():
 		var word: Label = Parchment.label(words[index], Parchment.FADED_INK, 13)
 		word.tooltip_text = tips[index]
@@ -348,7 +348,7 @@ func _line(row: Row) -> PanelContainer:
 		_put(line, Control.new(), 4)
 	_add_tax(line, row)
 	if row.rebellion >= 0:
-		_put(line, Meter.make(ceili(row.rebellion / 100.0), "%s%%" % String.num(row.rebellion / 100.0, 1), BAD, pace_text(row) + "\n" + Lang.t("It rises while they are unhappy. At 100% they rise up; so far commoners, slaves and soldiers do.")), 7)
+		_put(line, Meter.make(ceili(row.rebellion / 100.0), "%s%%" % String.num(row.rebellion / 100.0, 1), BAD, pace_text(row) + "\n" + Lang.t("It rises while they are unhappy. At 100% they rise up.")), 7)
 	else:
 		_put(line, Control.new(), 7)
 	frame.add_child(line)
@@ -466,6 +466,8 @@ static func loyalty_text(reason: Classes.Reason) -> String:
 			return Lang.t("unhappiness")
 		Classes.STARVING:
 			return Lang.t("starvation")
+		Classes.UNPAID:
+			return Lang.t("unpaid wages")
 		Classes.HOMELESS:
 			return Lang.t("no place to live")
 	return reason.cause
@@ -524,11 +526,16 @@ func _leader_line(leader: UnitState, mood: ClassMood) -> HBoxContainer:
 func _add_leaders(facts: VBoxContainer, row: Row) -> void:
 	var state: GameState = Game.core.state
 	var player: PlayerState = state.current()
+	if not player.prisoners.is_empty():
+		var judge: Button = ModalPanel.button(Lang.n("%d rebel leader is your prisoner: decide", "%d rebel leaders are your prisoners: decide", player.prisoners.size()) % player.prisoners.size(),
+			func() -> void: judge_requested.emit())
+		judge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		facts.add_child(judge)
 	if row.people == 0:
 		facts.add_child(Parchment.label(_elsewhere(row), Parchment.FADED_INK))
 		return
 	var purse: Classes.Purse = Classes.purse_of(Game.content, state, player)
-	facts.add_child(_with_gold(Lang.t("They keep %s gold a month together") % gold(purse.leaders)))
+	facts.add_child(_with_gold(Lang.t("They keep %s gold a month together and own %d: rebels hire men with it") % [gold(purse.leaders), Usurpers.wealth_of(Game.content, state, player)]))
 	var mood: ClassMood = Classes.mood_of(Game.content, state, player, ClassesDef.LEADERS, Classes.ALL)
 	for leader: UnitState in Classes.leaders_of(Game.content, state, player.id):
 		facts.add_child(_leader_line(leader, mood))
@@ -560,6 +567,14 @@ func _add_soldiers(facts: VBoxContainer, row: Row) -> void:
 	var rules: ClassesDef = Game.content.classes
 	_fact(facts, "soldier", Lang.t("%s gold for 10 soldiers, %s for 10 mercenaries; spirits, slaves and commanders want none") % [
 		String.num(rules.wage_soldier / 10.0, 1), String.num(rules.wage_mercenary / 10.0, 1)])
+	var player: PlayerState = Game.core.state.current()
+	var causes: PackedStringArray = PackedStringArray()
+	var moves: int = 0
+	for reason: Classes.Reason in Classes.soldier_loyalty_reasons(Game.content, player, Classes.mood_of(Game.content, Game.core.state, player, ClassesDef.SOLDIERS, Classes.ALL)):
+		causes.append(loyalty_text(reason))
+		moves += reason.points
+	_fact(facts, "loyal", Lang.t("Loyalty %+d a month: %s") % [moves, ", ".join(causes)] if not causes.is_empty() else Lang.t("Their loyalty stays as it is"))
+	_fact(facts, "leader", Lang.t("If a commander rebels, %d%% of his troops follow him: fewer, the happier and the more loyal they are") % Usurpers.following(Game.content, player))
 
 
 ## How much rebellion grows a month among the player's slaves, in hundredths of a percent.

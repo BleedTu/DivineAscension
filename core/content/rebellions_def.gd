@@ -34,6 +34,20 @@ class Kind:
 	var sale_price: int = 5
 	var hires: int = 3
 	var hire_price: int = 12
+	## Leaders ([Usurpers]): those at least this rebellious (percent) join the one who begins (their joins: percent of their troops who
+	## follow); what the men they hire fight as; for how many months they must hold the throne; and how long they keep peace once they
+	## have a region of their own.
+	var joins_from: int = 70
+	var hired: String = ""
+	var throne_months: int = 3
+	var peace: int = 24
+	## Prisoners: loyalty all other leaders lose when one is executed; how likely (percent) mercy changes their heart, the trait it gives
+	## then, the one it gives otherwise, and the loyalty those start with.
+	var fear: int = 15
+	var reform: int = 50
+	var reformed: String = ""
+	var traitor: String = ""
+	var pardoned: int = 20
 
 	## What the [param index]th of them fights as.
 	func troop_at(index: int) -> String:
@@ -75,6 +89,8 @@ var site_points: int = 4
 var camp_points: int = 12
 var control_points: int = 30
 var most_bands: int = 8
+## By how many percent each traitor makes all rebellion of their ruler's people grow faster ([constant TraitDef.TREACHEROUS]).
+var treachery: int = 5
 ## They attack those they are this many times as strong as.
 var odds: float = 1.3
 ## The faction they belong to, their camp and what leads them.
@@ -112,6 +128,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> Rebellions
 	def.camp_points = maxi(DictRead.get_int(points, "camp", def.camp_points), 0)
 	def.control_points = maxi(DictRead.get_int(points, "control", def.control_points), 0)
 	def.most_bands = maxi(DictRead.get_int(data, "most_bands", def.most_bands), 1)
+	def.treachery = maxi(DictRead.get_int(data, "treachery", def.treachery), 0)
 	def.odds = maxf(DictRead.get_float(data, "odds", def.odds), 0.1)
 	def.faction = DictRead.get_string(data, "faction")
 	def.camp = DictRead.get_string(data, "camp")
@@ -147,6 +164,16 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> Rebellions
 		var hire: Dictionary = DictRead.get_dict(entry, "hire")
 		kind.hires = maxi(DictRead.get_int(hire, "most", kind.hires), 0)
 		kind.hire_price = maxi(DictRead.get_int(hire, "price", kind.hire_price), 1)
+		kind.hired = DictRead.get_string(hire, "unit")
+		kind.joins_from = clampi(DictRead.get_int(entry, "joins_from", kind.joins_from), 0, 100)
+		kind.throne_months = maxi(DictRead.get_int(entry, "throne_months", kind.throne_months), 1)
+		kind.peace = maxi(DictRead.get_int(entry, "peace", kind.peace), 1)
+		var mercy: Dictionary = DictRead.get_dict(entry, "mercy")
+		kind.fear = clampi(DictRead.get_int(mercy, "fear", kind.fear), 0, 100)
+		kind.reform = clampi(DictRead.get_int(mercy, "reform", kind.reform), 0, 100)
+		kind.reformed = DictRead.get_string(mercy, "reformed")
+		kind.traitor = DictRead.get_string(mercy, "traitor")
+		kind.pardoned = clampi(DictRead.get_int(mercy, "loyalty", kind.pardoned), 0, 100)
 		if kind.troops.is_empty():
 			errors.append("rebellions.json: '%s' fight as nothing (troops)" % kind.class_id)
 		def.kinds[kind.class_id] = kind
@@ -166,6 +193,12 @@ func check(content: ContentDB) -> void:
 	if side == null or not side.npc:
 		content.errors.append("rebellions.json: faction '%s' is no NPC faction" % faction)
 	for kind: Kind in kinds.values():
+		if kind.class_id == ClassesDef.LEADERS:
+			if content.get_unit(kind.hired) == null:
+				content.errors.append("rebellions.json: unknown unit '%s' (hire)" % kind.hired)
+			for trait_id: String in [kind.reformed, kind.traitor]:
+				if content.get_trait(trait_id) == null:
+					content.errors.append("rebellions.json: unknown trait '%s' (mercy)" % trait_id)
 		for unit_id: String in kind.troops:
 			if content.get_unit(unit_id) == null:
 				content.errors.append("rebellions.json: unknown unit '%s'" % unit_id)

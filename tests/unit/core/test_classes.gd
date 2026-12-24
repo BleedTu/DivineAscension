@@ -142,7 +142,8 @@ func test_unpaid_and_taxed_soldiers_turn_quickly() -> void:
 	assert_eq(_mood(core, "soldiers").happiness, 50)
 	_month(core)
 	assert_eq(_mood(core, "soldiers").happiness, 40)
-	assert_eq(_mood(core, "soldiers").rebellion, 200, "0.2 percent for each of the 10 points missing")
+	assert_eq(_mood(core, "soldiers").loyalty, 46, "one up for the good month, two down for each unpaid one, one more for the unhappy one")
+	assert_eq(_mood(core, "soldiers").rebellion, 204, "0.2 percent for each of the 10 points missing, faster below half their loyalty")
 	core.state.players[0].paid = 100
 	_tax(core, "soldiers", 20)
 	for _count: int in 5:
@@ -264,8 +265,9 @@ func test_rebellion_grows_to_the_end_and_warns_twice() -> void:
 				assert_eq([event.data["player"], event.data["class"], event.data["region"]], [0, "soldiers", -1])
 				warned.append(event.data["percent"])
 	assert_eq(warned.size(), 2)
-	assert_between(warned[0], 50, 60)
-	assert_between(warned[1], 80, 90)
+	# The less loyal they get, the faster it grows.
+	assert_between(warned[0], 50, 65)
+	assert_between(warned[1], 80, 95)
 	assert_between(months, 10, 16, "unpaid soldiers rise up within about a year")
 	core.state.players[0].paid = 100
 	for _count: int in 12:

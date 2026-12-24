@@ -11,6 +11,8 @@ extends RefCounted
 ##   guards a site of theirs without a guard, or marches on the next one they want;
 ## - soldiers ([Mutiny]) plunder what they come past outside the region, and raid from it once they have won;
 ## - elites hold nothing: they hide and raid ([EliteRaids]);
+## - leaders ([Usurpers]) march on their old ruler's home once they are strong enough; given a region of their own, they take land nobody
+##   holds beside it;
 ## - all other rebels raid the regions beside theirs once they have fought for long ([method Rebellions.lasts]).
 
 ## Points a month those who flee walk with, at most.
@@ -112,12 +114,20 @@ static func _march(content: ContentDB, state: GameState, seat: PlayerState, even
 			continue
 		bands.append(army)
 		reaches[army.id] = MovementRules.reach_of(content, state, army)
+	if keeper >= 0 and (Usurpers.runs(seat) or (Usurpers.settled(seat) and bands.is_empty())):
+		# When they march, nobody stays behind; and one band alone cannot only sit at the camp.
+		bands.push_front(state.get_army(keeper))
+		reaches[keeper] = MovementRules.reach_of(content, state, bands[0])
 	if bands.is_empty():
 		return
 	var preys: Array[Prey] = _preys(content, state, seat)
 	var busy: Dictionary[int, bool] = {}
 	var soldiers: bool = seat.rebellion.class_id == ClassesDef.SOLDIERS
 	var robbed: Dictionary[int, bool] = {}
+	if Usurpers.runs(seat):
+		events.append_array(Usurpers.march(content, state, seat, bands, reaches, busy))
+		if keeper >= 0:
+			busy[keeper] = true
 	if ((soldiers and seat.rebellion.free) or Rebellions.lasts(content, state, seat)) and (keeper >= 0 or bands.size() > 1):
 		events.append_array(Mutiny.raid(content, state, seat, bands, reaches, busy, robbed))
 	for prey: Prey in preys:
@@ -132,7 +142,7 @@ static func _march(content: ContentDB, state: GameState, seat: PlayerState, even
 			events.append_array(Mutiny.plunder(content, state, seat, army, robbed))
 
 
-## What there is to take or beat in the region, the best first.
+## What there is to take or beat in the region, the best first; for leaders with a region of their own also land beside it nobody holds.
 static func _preys(content: ContentDB, state: GameState, seat: PlayerState) -> Array[Prey]:
 	var place: Vector2i = seat.rebellion.place
 	var map: RegionMap = state.worlds[place.x].regions
@@ -147,6 +157,16 @@ static func _preys(content: ContentDB, state: GameState, seat: PlayerState) -> A
 			+ ConquestRules.garrison_power(content, state, site, seat.id)) * ConquestRules.wall_factor(content, site)
 		prey.worth = 5.0 + Rebellions.worth_of(content, def) + (20.0 if site.pos.cell == map.list[place.y].centre else 0.0)
 		found.append(prey)
+	for region: int in map.neighbours_of(place.y) if Usurpers.settled(seat) else PackedInt32Array():
+		for site: SiteState in RegionControl.sites_in(content, state, place.x, region):
+			var def: SiteDef = content.get_site(site.def_id)
+			if def == null or not def.capturable or site.owner >= 0:
+				continue
+			var prey: Prey = Prey.new()
+			prey.pos = site.pos
+			prey.power = NpcFactions.power_of(content, ConquestRules.hostile_armies_at(content, state, site.pos, seat.id))
+			prey.worth = 1.0 + Rebellions.worth_of(content, def) / 10.0
+			found.append(prey)
 	for army: ArmyState in state.armies_on(place.x):
 		if army.owner == seat.id or map.region_at(army.pos.cell) != place.y or state.site_at(army.pos) != null \
 				or (army.band == null if army.owner < 0 else not Relations.at_war(content, state, seat.id, army.owner)) \
@@ -189,6 +209,12 @@ static func _goal(content: ContentDB, state: GameState, seat: PlayerState, army:
 	var own: float = NpcFactions.power_of(content, [army])
 	if outmatched(content, state, seat, army):
 		return camp.pos if camp != null and camp.owner == seat.id else Rebellions.refuge(state, seat, army)
+	var next: WorldPos = null
+	for prey: Prey in preys:
+		if own >= prey.power * content.rebellions.odds and (next == null or _away(prey.pos, army) < _away(next, army)):
+			next = prey.pos
+	if next != null and Usurpers.settled(seat):
+		return next
 	var here: SiteState = state.site_at(army.pos)
 	var alone: bool = true
 	for other: ArmyState in state.armies_at(army.pos):
@@ -201,10 +227,6 @@ static func _goal(content: ContentDB, state: GameState, seat: PlayerState, army:
 				empty = site.pos
 		if empty != null:
 			return empty
-	var next: WorldPos = null
-	for prey: Prey in preys:
-		if own >= prey.power * content.rebellions.odds and (next == null or _away(prey.pos, army) < _away(next, army)):
-			next = prey.pos
 	if next == null and Vector2i(army.pos.world, state.worlds[army.pos.world].regions.region_at(army.pos.cell)) != seat.rebellion.place:
 		# Back to the others.
 		return camp.pos if camp != null and camp.owner == seat.id else Rebellions.refuge(state, seat, army, true)

@@ -81,6 +81,11 @@ var rebellion: RebellionState = null
 var calm_until: int = 0
 var bold: int = 0
 var bold_until: int = 0
+## Leaders who rebelled and gave up, until the player decides about them ([JudgeCommand]); how many of their leaders are traitors; and the
+## month a usurper took their throne (0: never) ([Usurpers]).
+var prisoners: Array[UnitState] = []
+var traitors: int = 0
+var usurped: int = 0
 ## The tiles in sight, worked out by [Sight] and not saved, and what they were worked out for.
 var in_sight: Array[PackedByteArray] = []
 var sight_key: Vector4i = Vector4i(-1, -1, -1, -1)
@@ -107,6 +112,12 @@ func to_dict() -> Dictionary:
 	if bold > 0:
 		data["bold"] = bold
 		data["bold_until"] = bold_until
+	if not prisoners.is_empty():
+		data["prisoners"] = prisoners.map(func(unit: UnitState) -> Dictionary: return unit.to_dict())
+	if traitors > 0:
+		data["traitors"] = traitors
+	if usurped > 0:
+		data["usurped"] = usurped
 	return data
 
 
@@ -193,6 +204,10 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	player.calm_until = DictRead.get_int(data, "calm_until")
 	player.bold = DictRead.get_int(data, "bold")
 	player.bold_until = DictRead.get_int(data, "bold_until")
+	for told_unit: Dictionary in DictRead.get_dict_array(data, "prisoners"):
+		player.prisoners.append(UnitState.from_dict(told_unit))
+	player.traitors = maxi(DictRead.get_int(data, "traitors"), 0)
+	player.usurped = maxi(DictRead.get_int(data, "usurped"), 0)
 	var set_taxes: Dictionary = DictRead.get_dict(data, "taxes")
 	for key: Variant in set_taxes:
 		player.taxes[str(key)] = clampi(DictRead.get_int(set_taxes, str(key)), 0, 100)

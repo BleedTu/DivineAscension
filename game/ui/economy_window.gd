@@ -9,6 +9,8 @@ extends ModalPanel
 ##   A click on a heading sorts by it, one on a region opens its window ([RegionWindow]).
 
 signal region_requested(world: int, region: int)
+## The player wants to decide about the leaders who are their prisoners ([ThroneWindow]).
+signal judge_requested
 
 const NAME_WIDTH: float = 210.0
 const COLUMN: float = 92.0
@@ -274,6 +276,7 @@ static func _submit(key: String, percent: int, rank: int) -> void:
 
 func _show_people() -> void:
 	var people: PopulationPage = PopulationPage.make(_class, _place)
+	people.judge_requested.connect(func() -> void: judge_requested.emit())
 	people.chosen.connect(func(class_id: String, place: Vector2i) -> void:
 		_class = class_id
 		_place = place

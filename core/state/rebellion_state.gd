@@ -13,7 +13,7 @@ var began: int = 0
 ## Their strength when it broke out, in points, and now, in percent of that.
 var start: int = 1
 var strength: int = 100
-## For how many months in a row they have controlled enough of the region.
+## For how many months in a row they have controlled enough of the region; leaders: held the throne.
 var holding: int = 0
 ## They won: the region is theirs, and they only defend it.
 var free: bool = false
@@ -28,6 +28,12 @@ var raided: int = 0
 var hauls: Dictionary[int, HaulState] = {}
 var seen: WorldPos = null
 var sold: int = 0
+## Leaders ([Usurpers]): the unit ids of those who rose, the one who began it first; the site (id) they want for the throne; whether
+## they march on it; and once they have a region of their own, the month their peace ends (0: it is over).
+var leaders: Array[int] = []
+var throne: int = -1
+var marching: bool = false
+var peace: int = 0
 
 
 func to_dict() -> Dictionary:
@@ -42,6 +48,11 @@ func to_dict() -> Dictionary:
 		data["sold"] = sold
 		if seen != null:
 			data["seen"] = seen.to_dict()
+	if class_id == ClassesDef.LEADERS:
+		data["leaders"] = leaders.duplicate()
+		data["throne"] = throne
+		data["marching"] = marching
+		data["peace"] = peace
 	return data
 
 
@@ -66,6 +77,11 @@ static func from_dict(data: Dictionary) -> RebellionState:
 	for army_id: Variant in carried:
 		made.hauls[str(army_id).to_int()] = HaulState.from_dict(DictRead.get_dict(carried, str(army_id)))
 	made.sold = maxi(DictRead.get_int(data, "sold"), 0)
+	for unit_id: Variant in DictRead.get_array(data, "leaders"):
+		made.leaders.append(roundi(DictRead.to_float(unit_id)))
+	made.throne = DictRead.get_int(data, "throne", -1)
+	made.marching = DictRead.get_bool(data, "marching", false)
+	made.peace = maxi(DictRead.get_int(data, "peace"), 0)
 	if data.has("seen"):
 		made.seen = WorldPos.from_dict(DictRead.get_dict(data, "seen"))
 	return made

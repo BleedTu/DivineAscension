@@ -11,10 +11,11 @@ extends RefCounted
 ## - prosperity: what each of them owns, from what they kept ([method prosperity]). Rich commoners become elites, who add to
 ##   all work in their region;
 ## - happiness: moves each month toward what taxes, needs and blows make of it ([method reasons]). Unhappy people work and
-##   multiply less, and their rebellion percent rises month after month ([method unrest]). When it is complete they rise up ([Rebellions]), so far only commoners, slaves and soldiers;
+##   multiply less, and their rebellion percent rises month after month ([method unrest]). When it is complete they rise up ([Rebellions]);
 ## - slaves have no happiness: rebellion grows among them by itself, faster the more they are and the fewer have
 ##   a place to live ([Housing]);
-## - each leader has a loyalty ([method loyalty_of]), which makes them more or less likely to rebel than the others;
+## - each leader has a loyalty ([method loyalty_of]), which makes them more or less likely to rebel than the others ([Usurpers]); that of the
+##   class is the one in the middle ([method leaders_loyalty]). The soldiers have one together ([method soldier_loyalty_reasons]);
 ## - commoners and elites of each region have one too ([method loyalty_reasons]): it moves slowly, slows down their
 ##   rebellion or speeds it up, and decides who flees when the region gets a new master ([Migration]).
 
@@ -344,10 +345,40 @@ static func threats(state: GameState) -> Dictionary[Vector2i, PackedInt32Array]:
 
 ## How loyal leader [param unit] is, out of 100.
 static func loyalty_of(content: ContentDB, unit: UnitState) -> int:
+	if Traits.unit_has(content, unit, TraitDef.DEVOTED):
+		return 100
 	if unit.loyalty >= 0:
 		return unit.loyalty
 	var def: UnitDef = content.get_unit(unit.def_id)
 	return content.classes.loyalty_hired if def != null and def.tags.has("mercenary") else content.classes.loyalty_start
+
+
+## How loyal [param leaders] are as a class, out of 100: as the one in the middle; -1 for none.
+static func leaders_loyalty(content: ContentDB, leaders: Array[UnitState]) -> int:
+	var all: Array[int] = []
+	for leader: UnitState in leaders:
+		all.append(loyalty_of(content, leader))
+	all.sort()
+	var half: int = floori(all.size() / 2.0)
+	if all.is_empty():
+		return -1
+	return all[half] if all.size() % 2 == 1 else roundi((all[half - 1] + all[half]) / 2.0)
+
+
+## What moves the loyalty of the soldiers of [param player] who feel [param mood], in points a month: being happy, and wealth; against it
+## unhappiness and wages that were not paid.
+static func soldier_loyalty_reasons(content: ContentDB, player: PlayerState, mood: ClassMood) -> Array[Reason]:
+	var rules: ClassesDef = content.classes
+	var found: Array[Reason] = []
+	if mood.happiness < rules.calm:
+		_add(found, UNHAPPY, -rules.loyalty_unhappy)
+	elif mood.happiness >= rules.start and player.paid >= 100:
+		_add(found, HAPPY, rules.loyalty_happy)
+	if mood.happiness >= rules.calm and prosperity(rules.of(player.faction_id, ClassesDef.SOLDIERS), mood) >= rules.elite_from:
+		_add(found, RICH, rules.loyalty_rich)
+	if player.paid < 100:
+		_add(found, UNPAID, -rules.loyalty_unpaid)
+	return found
 
 
 ## Hundredths of a percent: how rebellious leader [param unit] is, where the leaders feel [param mood].
@@ -572,6 +603,7 @@ static func _leaders_feel(content: ContentDB, state: GameState, player: PlayerSt
 		sum(reasons(content, state, player, ClassesDef.LEADERS, ALL, threats_now)), 50, Rebellions.boldness(content, state, player))
 	for leader: UnitState in leaders:
 		leader.loyalty = Provision.toward(loyalty_of(content, leader), mood.happiness, 1)
+	player.traitors = Usurpers.traitors_among(content, leaders)
 	var now: int = worst_leader(content, mood, leaders)
 	_warn(content, events, player.id, ClassesDef.LEADERS, ALL, before, now, now - before)
 
@@ -610,8 +642,10 @@ static func _soldiers_feel(content: ContentDB, state: GameState, player: PlayerS
 	var bold: int = Rebellions.boldness(content, state, player)
 	var before: int = mood.rebellion
 	_feel(content, content.classes.of(player.faction_id, ClassesDef.SOLDIERS), mood,
-		sum(reasons(content, state, player, ClassesDef.SOLDIERS, ALL, threats_now)), 50, bold)
-	_warn(content, events, player.id, ClassesDef.SOLDIERS, ALL, before, mood.rebellion, unrest(content, mood.happiness, 50, bold))
+		sum(reasons(content, state, player, ClassesDef.SOLDIERS, ALL, threats_now)), mood.loyalty, bold)
+	_warn(content, events, player.id, ClassesDef.SOLDIERS, ALL, before, mood.rebellion, unrest(content, mood.happiness, mood.loyalty, bold))
+	for reason: Reason in soldier_loyalty_reasons(content, player, mood):
+		mood.loyalty = clampi(mood.loyalty + reason.points, 0, 100)
 
 
 ## Hundredths of a percent rebellion grows among slaves in a month who are [param share] percent of all people, when

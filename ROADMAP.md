@@ -230,7 +230,7 @@ Seasons change the land: in winter snow everywhere except dry lands, affecting m
 - **One order per region** instead of assigning workers: **Grow** (more people, fewer goods), **Work** (more goods, happiness falls), **Levy** (fast recruits, production collapses), **Pacify** (control through terror, happiness falls).
 - **More stats** (power, authority) are added where they make a decision different.
 - **More choices:** terror.
-- **Rebels:** each class that rises up brings its own kind of rebel army.
+- **Rebels:** each class that rises up brings its own kind of rebel army. ✅ Done for all five: commoners, slaves, soldiers, elites and leaders.
 - **Rebel battles** can be negotiated in the battle preview (pay, a new law, a demanded resource), or fought.
 - **Option for later: migration.** People move by themselves, for example from crowded regions to ones with room. A mechanic of its own.
 - **Option for later: religion.** Each class could have a faith, shown in the population tab, once the religion design is ready.
