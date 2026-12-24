@@ -40,6 +40,8 @@ signal units_picked(unit_ids: Array[int], adding: bool)
 const HEIGHT: float = 67.0
 const BUTTON: float = 44.0
 const SMALL: float = 25.0
+## How far the cards go with one notch of the wheel: about two of them.
+const WHEEL_STEP: float = 90.0
 ## The colour of a group of commanders, by its number.
 const GROUP_COLORS: Array[Color] = [Color(0.95, 0.38, 0.33), Color(0.36, 0.8, 0.95), Color(0.56, 0.88, 0.36), Color(0.83, 0.52, 0.98),
 	Color(1.0, 0.62, 0.25), Color(0.3, 0.88, 0.7), Color(0.98, 0.55, 0.78), Color(0.55, 0.62, 1.0), Color(0.85, 0.85, 0.85)]
@@ -53,7 +55,7 @@ var _groups: Array[PackedInt32Array] = []
 var _line: Dictionary[int, int] = {}
 var _merged: Dictionary[int, bool] = {}
 var _row: HBoxContainer
-var _scroll: ScrollContainer
+var _scroll: WheelScroll
 var _chosen: Dictionary[int, bool] = {}
 var _lead: int = 0
 var _locked: bool = false
@@ -73,6 +75,7 @@ var busy: bool = false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_force_pass_scroll_events = false
 	var style: StyleBoxFlat = StyleBoxFlat.new()
 	style.bg_color = BattleTopBar.BACK
 	style.border_color = BattleTopBar.RIM
@@ -121,8 +124,8 @@ func show_choice(chosen: Dictionary[int, bool]) -> void:
 		child.queue_free()
 	_row.add_child(ModeButton.of(_troops, _able, mode_switched.emit))
 	_row.add_child(VSeparator.new())
-	_scroll = ScrollContainer.new()
-	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll = WheelScroll.new()
+	_scroll.setup(true, WHEEL_STEP)
 	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_row.add_child(_scroll)
 	var cards: HBoxContainer = HBoxContainer.new()
@@ -147,7 +150,7 @@ func show_choice(chosen: Dictionary[int, bool]) -> void:
 	if _troops:
 		_row.add_child(LeadBar.of(_army(_lead), _name_of(_army(_lead))))
 		_add_undo()
-		_keep_scroll(_scroll, scrolled, 3)
+		_keep_scroll(scrolled)
 		return
 	_add_undo()
 	_row.add_child(VSeparator.new())
@@ -158,21 +161,19 @@ func show_choice(chosen: Dictionary[int, bool]) -> void:
 		_add_place(group_index)
 		_row.add_child(VSeparator.new())
 		_add_orders(group_index)
-	_keep_scroll(_scroll, scrolled, 3)
+	_keep_scroll(scrolled)
 
 
-## Puts [param scroll] back to where it was, and the gold army's cards in sight when another one is gold; once its cards have their
-## places, which takes the containers in it [param later] turns.
-func _keep_scroll(scroll: ScrollContainer, to: int, later: int) -> void:
-	if not is_instance_valid(scroll) or scroll != _scroll:
-		return
-	if later > 0:
-		_keep_scroll.call_deferred(scroll, to, later - 1)
-		return
-	scroll.scroll_horizontal = to
-	if _shown_lead != _lead and _gold_card != null:
-		_shown_lead = _lead
-		scroll.ensure_control_visible(_gold_card)
+## Puts the cards back to where they were, and the gold army's in sight when another one is gold.
+func _keep_scroll(to: int) -> void:
+	_scroll.settle(to, _gold_card if _shown_lead != _lead else null)
+	_shown_lead = _lead
+
+
+## The wheel on the bar, also beside the cards, scrolls them and never zooms the field behind.
+func _gui_input(event: InputEvent) -> void:
+	if _scroll != null and _scroll.wheel(event):
+		accept_event()
 
 
 func _process(_delta: float) -> void:
