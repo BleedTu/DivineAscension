@@ -47,6 +47,15 @@ static func fighting_def(content: ContentDB, army: ArmyState, unit: UnitState) -
 	return Experience.at_level(content, fights_as, Experience.level_at(content, base, unit.xp))
 
 
+## Whether [param unit] has rule [param rule_id] from a trait of its own.
+static func unit_has(content: ContentDB, unit: UnitState, rule_id: String) -> bool:
+	for trait_id: String in unit.traits:
+		var own: TraitDef = content.get_trait(trait_id)
+		if own != null and own.rules.has(rule_id):
+			return true
+	return false
+
+
 ## Gives [param trait_id] to every unit of [param army] for [param months] months ([constant FOREVER]: for good).
 ## Having it already, the longer time counts. Units gaining hit points gain them at once.
 static func grant_army(content: ContentDB, army: ArmyState, trait_id: String, months: int) -> void:

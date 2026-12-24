@@ -25,6 +25,9 @@ var _world_bar: WorldBar
 var _world_info: WorldInfo
 var _rebellion_bars: RebellionBars
 var _rebellion_window: RebellionWindow
+var _throne_window: ThroneWindow
+## How many prisoners the player had when the throne window last looked: it opens by itself only for new ones.
+var _prisoners: int = 0
 var _tile_info: TileBar
 ## Where the inspector and the rebellion bar stand.
 var _layout: HudLayout
@@ -90,6 +93,8 @@ func _ready() -> void:
 
 func _on_game_started() -> void:
 	_end_screen.visible = false
+	_throne_window.close()
+	_prisoners = Game.core.state.current().prisoners.size()
 	_chronicle.clear()
 	_refresh()
 	if Game.core.state.is_over():
@@ -344,6 +349,8 @@ func _build() -> void:
 	_rebellion_window = RebellionWindow.new()
 	root.add_child(_rebellion_window)
 	_rebellion_window.goto_requested.connect(_go_to)
+	_throne_window = ThroneWindow.new()
+	root.add_child(_throne_window)
 	_recruit_window = RecruitWindow.new()
 	root.add_child(_recruit_window)
 	_land_window = LandWindow.new()
@@ -358,6 +365,7 @@ func _build() -> void:
 	_tile_window = TileWindow.new()
 	root.add_child(_tile_window)
 	_economy_window.region_requested.connect(_region_window.open)
+	_economy_window.judge_requested.connect(_throne_window.open)
 	_region_window.tile_requested.connect(_tile_window.open)
 	_region_window.goto_requested.connect(_go_to)
 	_region_window.food_requested.connect(func() -> void: open_economy(EconomyWindow.FOOD))
@@ -970,13 +978,16 @@ func _on_events(events: Array[GameEvent]) -> void:
 					_say(restless)
 					_chronicle.add(restless)
 			GameEvent.REBELLION_STARTED, GameEvent.REBELLION_ENDED, GameEvent.REBELLION_LASTS, GameEvent.SOLDIERS_DESERTED, GameEvent.REBELS_PLUNDERED, GameEvent.REBELS_FLED, GameEvent.REBELS_GAVE_UP, GameEvent.REBEL_CAMP_DESTROYED, \
-					GameEvent.CAPTIVES_SOLD, GameEvent.LOOT_RECOVERED, \
+					GameEvent.CAPTIVES_SOLD, GameEvent.LOOT_RECOVERED, GameEvent.THRONE_HELD, GameEvent.USURPED, GameEvent.PEACE_OVER, GameEvent.LEADER_JUDGED, \
 					GameEvent.PROMISE_KEPT, GameEvent.PROMISE_BROKEN:
 				var uproar: String = rebellion_text(event) if player_id == human else ""
 				if not uproar.is_empty():
 					_say(uproar)
 					if event.type != GameEvent.REBELS_FLED and event.type != GameEvent.SOLDIERS_DESERTED and event.type != GameEvent.REBELS_GAVE_UP and event.type != GameEvent.CAPTIVES_SOLD:
 						_chronicle.add(uproar)
+				if player_id == human and event.type == GameEvent.USURPED:
+					_throne_window.usurper = DictRead.get_string(event.data, "def")
+					_throne_window.overthrown = DictRead.get_string(event.data, "old")
 			GameEvent.STARVED:
 				if player_id == human:
 					var starved: String = Lang.t("Hunger kills %d of your people and %d of your soldiers.") % [DictRead.get_int(event.data, "people"), DictRead.get_int(event.data, "soldiers")]
@@ -1034,6 +1045,10 @@ func _on_events(events: Array[GameEvent]) -> void:
 	_collecting = false
 	if not battles.is_empty() or not _news.is_empty():
 		_report.show_report(heading, battles, _news)
+	var held: int = Game.core.state.players[human].prisoners.size()
+	if held > _prisoners or not _throne_window.usurper.is_empty():
+		_throne_window.open()
+	_prisoners = held
 
 
 func _on_selection_changed(army_id: int) -> void:
@@ -1138,6 +1153,9 @@ func rebellion_text(event: GameEvent) -> String:
 			var class_named: String = Game.content.classes.of(Game.core.state.players[DictRead.get_int(event.data, "player")].faction_id, DictRead.get_string(event.data, "class")).name
 			if DictRead.get_string(event.data, "class") == ClassesDef.ELITES:
 				return Lang.t("Rebellion in %s! %d elites turn against you with %d hired men. They hide near by and will raid your sites where the guards are weak.") % [called, count, DictRead.get_int(event.data, "men")]
+			if DictRead.get_string(event.data, "class") == ClassesDef.LEADERS:
+				return Lang.t("Treason! %s wants your throne and raises a camp in %s. %d of your soldiers follow, with %d hired men.") % [ThroneWindow.called(DictRead.get_string(event.data, "chief")), called, count, DictRead.get_int(event.data, "men")] \
+					+ (" " + Lang.n("%d leader rebels in all.", "%d leaders rebel in all.", DictRead.get_int(event.data, "leaders")) % DictRead.get_int(event.data, "leaders") if DictRead.get_int(event.data, "leaders") > 1 else "")
 			var seized: int = DictRead.get_int(event.data, "sites")
 			var told: String = Lang.n("Rebellion in %s! %d %s take up arms against you in %d band.", "Rebellion in %s! %d %s take up arms against you in %d bands.", DictRead.get_int(event.data, "bands")) % [called, count, class_named, DictRead.get_int(event.data, "bands")]
 			if seized > 0:
@@ -1162,6 +1180,13 @@ func rebellion_text(event: GameEvent) -> String:
 						return Lang.t("The soldiers' rebellion in %s is beaten. The last %d lay down their arms.") % [called, DictRead.get_int(event.data, "returned")]
 					Rebellions.WON:
 						return Lang.t("The rebel soldiers have won: %s is theirs. They make no peace and will raid your regions beside it.") % called
+			if DictRead.get_string(event.data, "class") == ClassesDef.LEADERS:
+				match DictRead.get_string(event.data, "outcome"):
+					Rebellions.BEATEN:
+						return Lang.t("The rebellion of your leaders in %s is beaten.") % called
+					Rebellions.APPEASED:
+						return Lang.t("The rebel leaders take your gold and serve you again with their armies.") if DictRead.get_bool(event.data, "landless") \
+							else Lang.t("%s belongs to the rebel leaders now. They keep peace with you for %d months.") % [called, Game.content.rebellions.kinds[ClassesDef.LEADERS].peace]
 			if DictRead.get_string(event.data, "class") == ClassesDef.ELITES:
 				match DictRead.get_string(event.data, "outcome"):
 					Rebellions.BEATEN:
@@ -1183,6 +1208,18 @@ func rebellion_text(event: GameEvent) -> String:
 			if DictRead.get_bool(event.data, "raids"):
 				return Lang.t("The rebellion in %s has lasted a year: its rebels start to raid the regions beside it, and others may rise up too.") % called
 			return Lang.t("The rebellion in %s goes on: unrest spreads to all your other people, more every month.") % called
+		GameEvent.THRONE_HELD:
+			return Lang.n("The usurper holds your home! In %d month the throne is theirs. Take it back!", "The usurper holds your home! In %d months the throne is theirs. Take it back!", DictRead.get_int(event.data, "months")) % DictRead.get_int(event.data, "months")
+		GameEvent.USURPED:
+			return Lang.t("%s took your throne.") % ThroneWindow.called(DictRead.get_string(event.data, "def"))
+		GameEvent.PEACE_OVER:
+			return Lang.t("The lords of %s no longer keep peace with you.") % called
+		GameEvent.LEADER_JUDGED:
+			var judged: String = ThroneWindow.called(DictRead.get_string(event.data, "def"))
+			if not DictRead.get_bool(event.data, "spared"):
+				return Lang.t("%s is executed. Your other leaders are less loyal now.") % judged
+			var changed: TraitDef = Game.content.get_trait(DictRead.get_string(event.data, "trait"))
+			return Lang.t("%s serves you again (%s).") % [judged, changed.name if changed != null else ""]
 		GameEvent.SOLDIERS_DESERTED:
 			return Lang.n("%d soldier in %s deserts to the rebels.", "%d soldiers in %s desert to the rebels.", count) % [count, called]
 		GameEvent.REBELS_PLUNDERED:

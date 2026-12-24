@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## - Conquest: a player who loses an army or a site and is left with no army and no site to recruit one is
 ##   eliminated. When only one player of several is left, they win. (Only a loss counts, so a player set up
-##   with nothing, as in test arenas, stays in.) Neutral forces never count.
+##   with nothing, as in test arenas, stays in.) Neutral forces never count. Leaders who rebel against them take over instead ([Usurpers]).
 ## - Ways to win in data/victory.json, global or a faction's own: a player who meets every requirement at the
 ##   end of a month counts one more month; reaching the way's months wins. Missing any requirement at a month's
 ##   end starts the count again. (The Heavenly Throne: hold the throne and all four Heavenly Gates.)
@@ -64,6 +64,11 @@ static func check(content: ContentDB, state: GameState, happened: Array[GameEven
 			losers[DictRead.get_int(event.data, "from", -1)] = true
 	for player: PlayerState in state.players:
 		if player.eliminated or player.npc or not losers.has(player.id) or not _beaten(content, state, player.id):
+			continue
+		var heir: PlayerState = Usurpers.heir(state, player.id)
+		if heir != null:
+			# Their own leaders go on in their place.
+			events.append_array(Usurpers.crown(content, state, heir))
 			continue
 		player.eliminated = true
 		player.goal_months.clear()

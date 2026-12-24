@@ -226,6 +226,10 @@ func _cheats_tab() -> Control:
 		var command: DebugCommand = _army_cheat("rebellion")
 		command.def_id = ClassesDef.ELITES
 		Game.submit(command), "The elites of the region where the army stands (at least 8 then) rise up when this month ends"))
+	people_row.add_child(_button("Leader rebellion", func() -> void:
+		var command: DebugCommand = _army_cheat("rebellion")
+		command.def_id = ClassesDef.LEADERS
+		Game.submit(command), "The commander of the army (not your ruler), or a new one with 30 militia, turns against you when this month ends"))
 	people_row.add_child(_button("Rebellions +1 year", func() -> void:
 		var command: DebugCommand = _army_cheat("rebellion")
 		command.def_id = "older"

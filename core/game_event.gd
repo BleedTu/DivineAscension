@@ -185,6 +185,13 @@ const REBELS_PLUNDERED: String = "rebels_plundered"
 ## captives ("people") go home, and the victor gets the goods ("taken").
 const CAPTIVES_SOLD: String = "captives_sold"
 const LOOT_RECOVERED: String = "loot_recovered"
+## Leaders who rebel ([Usurpers]): "by" hold the home of "player" and rule in "months" months; the first of them took the throne ("unit", a
+## "def", instead of the "old" ruler); the peace of those who were given "region" is over; and "player" decided about prisoner "unit" (a "def"):
+## "spared" with a "trait", or executed.
+const THRONE_HELD: String = "throne_held"
+const USURPED: String = "usurped"
+const PEACE_OVER: String = "peace_over"
+const LEADER_JUDGED: String = "leader_judged"
 ## A rebellion lasts: unrest spreads from it now, or its rebels raid and others may rise too.
 const REBELLION_LASTS: String = "rebellion_lasts"
 ## "player" destroyed the camp of the rebels "by" at "pos".

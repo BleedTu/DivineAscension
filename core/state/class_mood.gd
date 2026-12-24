@@ -5,7 +5,7 @@ extends RefCounted
 
 ## Out of 100.
 var happiness: int = 60
-## Percent: how loyal the commoners or elites of a region are to whom they obey ([method Classes.loyalty_reasons]).
+## Percent: how loyal the commoners or elites of a region are to whom they obey ([method Classes.loyalty_reasons]), or all soldiers.
 var loyalty: int = 50
 ## Hundredths of a percent: how likely the class is to rebel.
 var rebellion: int = 0

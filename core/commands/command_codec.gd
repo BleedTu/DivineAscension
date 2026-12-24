@@ -53,6 +53,10 @@ static func from_dict(data: Dictionary) -> Command:
 			return ChooseRulerCommand.from_fields(data)
 		GiveInCommand.TYPE:
 			return GiveInCommand.from_fields(data)
+		JudgeCommand.TYPE:
+			return JudgeCommand.from_fields(data)
+		EndReignCommand.TYPE:
+			return EndReignCommand.from_fields(data)
 		DebugCommand.TYPE:
 			return DebugCommand.from_fields(data)
 		DeclareWarCommand.TYPE:

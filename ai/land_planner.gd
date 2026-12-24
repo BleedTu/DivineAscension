@@ -64,6 +64,8 @@ const RESTLESS: int = 15
 const RICH: int = 1500
 ## Rebels this strong, in percent of what they started with, get what they want.
 const TOO_STRONG: int = 150
+## With fewer leaders than this it spares those who rebelled.
+const FEW_LEADERS: int = 2
 
 
 ## Taxes its classes as high as they bear, and lower where rebellion grows, but never its soldiers, and gives its people a ruler when theirs is dead: the
@@ -81,6 +83,10 @@ static func rule_people(core: GameCore, player_id: int) -> Array[GameEvent]:
 		if best != null:
 			events.append_array(core.submit(ChooseRulerCommand.create(player_id, best.id)).events)
 	events.append_array(_answer_rebels(core, player_id))
+	for prisoner: UnitState in player.prisoners.duplicate():
+		# It spares them only when it has hardly anybody else to lead its troops.
+		var spare: bool = Classes.leaders_of(core.content, state, player_id).size() < FEW_LEADERS and Usurpers.court_of(core.content, state, player_id) != null
+		events.append_array(core.submit(JudgeCommand.create(player_id, prisoner.id, spare)).events)
 	var regions: Array[Vector2i] = Classes.regions_of(core.content, state, player_id)
 	for class_id: String in [ClassesDef.LEADERS, ClassesDef.ELITES, ClassesDef.COMMONERS]:
 		var places: Array[Vector2i] = regions
@@ -118,12 +124,12 @@ static var _home_cost: Dictionary[String, int] = {}
 static func _answer_rebels(core: GameCore, player_id: int) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for seat: PlayerState in Rebellions.all_against(core.state, player_id):
-		if seat.rebellion.strength < TOO_STRONG and not Rebellions.lasts(core.content, core.state, seat):
+		if seat.rebellion.strength < TOO_STRONG and not (Usurpers.runs(seat) and seat.rebellion.holding > 0) and not Rebellions.lasts(core.content, core.state, seat):
 			continue
 		var twice: Dictionary[String, int] = Rebellions.price_of(core.content, core.state, seat)
 		for good: String in twice:
 			twice[good] *= 2
-		if not twice.is_empty() and Economy.can_afford(core.state.players[player_id], twice):
+		if (not twice.is_empty() or Usurpers.runs(seat)) and Economy.can_afford(core.state.players[player_id], twice):
 			events.append_array(core.submit(GiveInCommand.create(player_id, seat.id)).events)
 	return events
 

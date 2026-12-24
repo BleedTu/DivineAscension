@@ -20,10 +20,10 @@
 		"calm": 50, "rise": 20, "settle": 4, "warn": [50, 80], "work_least": 50
 	},
 	"loyalty": {
-		"_comment": "Of each leader, out of 100: where it starts (hired: those with the tag mercenary). It moves a point a month toward the happiness of the leaders. A leader's rebellion percent is that of the class, twice as high at loyalty 0 and none at 100. The commoners and elites of every region have a loyalty too: people = where it starts, conquered = to a new master, back = to one they obeyed before. Points a month: happy = happy (happiness at its start or more), fed and housed; rich = prosperity high (rise_from of wealth) or growing; against it unhappy (below calm), starving, and crowded when the region is fuller than crowded_from percent for them. Their rebellion grows twice as fast at 0 and not at all at 100. When their region gets a new master, those more loyal than flee_from flee to their old one: flee_least percent of them just above it, flee_most at 100.",
+		"_comment": "Of each leader, out of 100: where it starts (hired: those with the tag mercenary). It moves a point a month toward the happiness of the leaders. A leader's rebellion percent is that of the class, twice as high at loyalty 0 and none at 100. The commoners and elites of every region have a loyalty too: people = where it starts, conquered = to a new master, back = to one they obeyed before. Points a month: happy = happy (happiness at its start or more), fed and housed; rich = prosperity high (rise_from of wealth) or growing; against it unhappy (below calm), starving, unpaid (soldiers, who have one loyalty together, when they do not get all their wages), and crowded when the region is fuller than crowded_from percent for them. Their rebellion grows twice as fast at 0 and not at all at 100. When their region gets a new master, those more loyal than flee_from flee to their old one: flee_least percent of them just above it, flee_most at 100.",
 		"start": 60, "hired": 40,
 		"people": 50, "conquered": 20, "back": 40,
-		"happy": 1, "rich": 1, "unhappy": 1, "starving": 2, "crowded": 1, "crowded_from": 120,
+		"happy": 1, "rich": 1, "unhappy": 1, "starving": 2, "unpaid": 2, "crowded": 1, "crowded_from": 120,
 		"flee_from": 60, "flee_least": 25, "flee_most": 75
 	},
 	"migration": {

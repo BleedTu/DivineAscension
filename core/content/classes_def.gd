@@ -66,6 +66,8 @@ var loyalty_rich: int = 1
 var loyalty_unhappy: int = 1
 var loyalty_starving: int = 2
 var loyalty_crowded: int = 1
+## Of the soldiers, when their wages are not paid in full.
+var loyalty_unpaid: int = 2
 ## How full the land must be, in percent, before they mind.
 var loyalty_crowded_from: int = 120
 ## Who is more loyal than this flees when their region gets a new master: least percent of them just above it, most at 100.
@@ -168,6 +170,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> ClassesDef
 	def.loyalty_rich = _percent(loyalty, "rich", def.loyalty_rich)
 	def.loyalty_unhappy = _percent(loyalty, "unhappy", def.loyalty_unhappy)
 	def.loyalty_starving = _percent(loyalty, "starving", def.loyalty_starving)
+	def.loyalty_unpaid = _percent(loyalty, "unpaid", def.loyalty_unpaid)
 	def.loyalty_crowded = _percent(loyalty, "crowded", def.loyalty_crowded)
 	def.loyalty_crowded_from = maxi(DictRead.get_int(loyalty, "crowded_from", def.loyalty_crowded_from), 100)
 	def.flee_from = _percent(loyalty, "flee_from", def.flee_from)

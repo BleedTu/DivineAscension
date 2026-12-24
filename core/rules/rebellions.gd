@@ -6,7 +6,8 @@ extends RefCounted
 ##   and none for some calm months after the last is over. The others wait, but not forever: when one has lasted a year, the next
 ##   breaks out beside it, up to three at once ([method may_break_out]). Commoners rise up region by region;
 ##   slaves all at once, in every region of the player and out of their armies ([method _slaves_rise]). Soldiers rise all at
-##   once too ([Mutiny]). Elites rise region by region, but take no land: they hide and raid ([EliteRaids]). The leaders do not yet.
+##   once too ([Mutiny]). Elites rise region by region, but take no land: they hide and raid ([EliteRaids]). Leaders rise with
+##   their armies and want the throne ([Usurpers]).
 ## - The rebels are people of the region who left it. They fight for a seat of their own ([member PlayerState.rebellion]),
 ##   which takes no turns, as several bands with a leader each, spread over their camp and the sites they took at once with
 ##   part of the ruler's control. Slaves have no camp. What the bands do each month: [RebelMoves].
@@ -100,7 +101,7 @@ static func burns(state: GameState, place: Vector2i) -> bool:
 ## By how many percent all rebellion grows faster among the people of [param player], who gave in to rebels before, or lets them
 ## go on for long.
 static func boldness(content: ContentDB, state: GameState, player: PlayerState) -> int:
-	return _bold(state, player) + spreading(content, state, player.id) if player != null else 0
+	return _bold(state, player) + spreading(content, state, player.id) + player.traitors * content.rebellions.treachery if player != null else 0
 
 
 static func _bold(state: GameState, player: PlayerState) -> int:
@@ -124,6 +125,10 @@ static func month_passed(content: ContentDB, state: GameState, happened: Array[G
 		var risen: Array[String] = []
 		for seat: PlayerState in all_against(state, id):
 			risen.append(seat.rebellion.class_id)
+		if not risen.has(ClassesDef.LEADERS) and Usurpers.head(content, state, id) != null:
+			# They are the most dangerous.
+			events.append_array(Usurpers.rise(content, state, id))
+			continue
 		# Slaves first, then soldiers, then elites (one region of them at a time): it takes slaves years to get this far, and unhappy commoners, who rise in every region apart, could
 		# keep both waiting forever.
 		var place: Vector2i = _slaves_heart(content, state, id) if not risen.has(ClassesDef.SLAVES) else Classes.ALL
@@ -652,9 +657,11 @@ static func _go_on(content: ContentDB, state: GameState, seat: PlayerState) -> A
 			"region": place.y, "raids": age == rules.raids_from}))
 	rebellion.strength = percent_of(content, state, seat)
 	if rebellion.free:
-		return news
+		return news + (Usurpers.keep_peace(content, state, seat) if Usurpers.settled(seat) else ([] as Array[GameEvent]))
 	if rebellion.strength <= rules.give_up:
 		return news + ([_end(content, state, seat, BEATEN)] as Array[GameEvent])
+	if Usurpers.runs(seat):
+		return news + Usurpers.go_on(content, state, seat)
 	if EliteRaids.runs(seat):
 		# They want no land, so they cannot win it; they go on as long as there is somebody to rob.
 		return news + (([_end(content, state, seat, LOST)] if EliteRaids.idle(content, state, seat) else []) as Array[GameEvent])
@@ -785,6 +792,9 @@ static func go_home(content: ContentDB, state: GameState, seat: PlayerState, uni
 	if EliteRaids.runs(seat):
 		EliteRaids.go_home(content, state, seat, units)
 		return
+	if seat.rebellion.class_id == ClassesDef.LEADERS:
+		Usurpers.go_home(content, state, seat, units)
+		return
 	if seat.rebellion.class_id == ClassesDef.SOLDIERS:
 		units = units.filter(func(unit: UnitState) -> bool: return not content.get_unit(unit.def_id).tags.has(Mutiny.MERCENARY))
 	Population.settle(content, state, WorldPos.at(place.x, state.worlds[place.x].regions.list[place.y].centre), units)
@@ -881,7 +891,10 @@ static func _break_free(content: ContentDB, state: GameState, seat: PlayerState,
 static func price_of(content: ContentDB, state: GameState, seat: PlayerState) -> Dictionary[String, int]:
 	var price: Dictionary[String, int] = {}
 	var kind: RebellionsDef.Kind = content.rebellions.kinds[seat.rebellion.class_id]
-	var people: int = _others(content, state, seat.rebellion)
+	if Usurpers.runs(seat) and not Usurpers.bare(state, seat):
+		# They want the region itself.
+		return price
+	var people: int = _others(content, state, seat.rebellion) if not Usurpers.runs(seat) else 0
 	if _enslaved(seat.rebellion):
 		people = 0
 		for place: Vector2i in Classes.regions_of(content, state, seat.rebellion.against):
@@ -940,8 +953,9 @@ static func appease(content: ContentDB, state: GameState, seat: PlayerState) -> 
 	Economy.pay(ruler, price_of(content, state, seat))
 	var slaves: bool = _enslaved(seat.rebellion)
 	var elites: bool = EliteRaids.runs(seat)
+	var usurpers: bool = Usurpers.runs(seat)
 	var leaves: int = rules.kinds[seat.rebellion.class_id].leaves
-	var told: GameEvent = _end(content, state, seat, APPEASED)
+	var told: GameEvent = Usurpers.settle(content, state, seat) if usurpers else _end(content, state, seat, APPEASED)
 	ruler.bold = _bold(state, ruler) + rules.bold
 	ruler.bold_until = state.turn + rules.bold_months
 	if slaves:
@@ -954,7 +968,7 @@ static func appease(content: ContentDB, state: GameState, seat: PlayerState) -> 
 		told.data["freed"] = freed.x
 		told.data["left"] = freed.y
 		return told
-	if elites:
+	if elites or usurpers:
 		return told
 	var wish: String = wish_of(content, state, place)
 	var moods: Dictionary[String, ClassMood] = state.worlds[place.x].regions.list[place.y].moods
