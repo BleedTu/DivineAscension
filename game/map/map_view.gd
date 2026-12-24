@@ -784,11 +784,22 @@ func _draw_percent(tile: Rect2, percent: int, color: Color) -> void:
 	_overlay.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, tile.size.x, font_size, color.lerp(Color.WHITE, 0.35))
 
 
-## The land that the site the player looks at reaches ([method _draw_reaches]): the tile the status bar stays on, else the selected site.
-func _draw_site_reach() -> void:
+## The site whose reach the map shows ([method _draw_reaches]): on the tile the status bar stays on, else the selected site. The player's
+## home, where armies often stand, only when its tile was clicked, not when just an army in it is selected.
+func reaching_site() -> SiteState:
 	var state: GameState = Game.core.state
 	var site: SiteState = state.site_at(focused) if focused != null else state.get_site(selected_site)
-	if site != null and site.pos.world == world_index and site.building == 0 and _knows_site(site.pos):
+	if site == null or site.pos.world != world_index or site.building > 0 or not _knows_site(site.pos):
+		return null
+	if focused == null and selected_army != -1 and site.id == state.current().home_site:
+		return null
+	return site
+
+
+func _draw_site_reach() -> void:
+	var state: GameState = Game.core.state
+	var site: SiteState = reaching_site()
+	if site != null:
 		_draw_reaches(site.pos.cell, site.def_id, RegionControl.force_at(Game.content, state, site))
 
 
