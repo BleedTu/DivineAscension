@@ -37,6 +37,8 @@ static func from_dict(data: Dictionary) -> Command:
 			return DismissUnitsCommand.from_fields(data)
 		SetFormationCommand.TYPE:
 			return SetFormationCommand.from_fields(data)
+		SetHotkeysCommand.TYPE:
+			return SetHotkeysCommand.from_fields(data)
 		SetBattleOrderCommand.TYPE:
 			return SetBattleOrderCommand.from_fields(data)
 		ArrangeArmyCommand.TYPE:

@@ -139,6 +139,8 @@ func _ready() -> void:
 	_army_bar.swap_more_requested.connect(_swap_more)
 	_placement.swap_more_requested.connect(_swap_more)
 	_placement.box_swapped.connect(_swap_box)
+	_army_bar.number_pressed.connect(_pick_number)
+	_army_bar.number_given.connect(_give_number)
 	_army_bar.army_requested.connect(func(army_id: int) -> void: _show_troops(army_id))
 	_placement.changed.connect(func() -> void:
 		# An army made by the change undone is gone.
@@ -421,6 +423,31 @@ func _swap_box(picked: Dictionary[int, bool]) -> void:
 	var gold: ArmyState = Game.core.state.get_army(_troop_army)
 	if gold != null and not picked.is_empty():
 		_swapping(func() -> void: _swaps.box(picked, gold, _armies_with(gold)), false)
+
+
+## The player pressed the number of the armies [param army_ids]: the first is the gold one, pressed again the next of the group.
+## In Position mode all their troops are chosen too.
+func _pick_number(army_ids: Array[int]) -> void:
+	var at: int = army_ids.find(_troop_army)
+	if not _troop_mode:
+		_placement.choose_armies(army_ids)
+	_show_troops(army_ids[(at + 1) % army_ids.size()])
+
+
+## The gold commander gets [param number], alone or [param together] with whoever has it ([Hotkeys]).
+func _give_number(number: int, together: bool) -> void:
+	var state: GameState = Game.core.state
+	var lead: ArmyState = state.get_army(_troop_army)
+	if lead == null:
+		return
+	var highest: int = 0
+	for army: ArmyState in state.armies_of(lead.owner, true):
+		highest = maxi(highest, army.group)
+	var given: Dictionary[int, Vector2i] = Hotkeys.assigned(Game.content, _armies_with(lead), lead.id, number, together, highest + 1)
+	if given.is_empty():
+		_replay.top_bar.say(Lang.t("Troops without a commander have no number."))
+	else:
+		Game.submit(SetHotkeysCommand.create(state.current().id, given))
 
 
 func _swapping(change: Callable, more: bool) -> void:

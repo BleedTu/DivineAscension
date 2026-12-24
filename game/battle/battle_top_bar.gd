@@ -292,7 +292,11 @@ func _fill_help() -> void:
 		PackedStringArray([Lang.t("Right click"), Lang.t("stats of a unit")]),
 		PackedStringArray([Lang.t("Tab"), Lang.t("hold: see the ground alone")])]
 	if _muster:
-		lines.append(PackedStringArray([Lang.t("Space"), Lang.t("Troop mode or Position mode")]))
+		lines.append_array([
+			PackedStringArray([Lang.t("Space"), Lang.t("Troop mode or Position mode")]),
+			PackedStringArray([Lang.t("1 to 9"), Lang.t("that commander, again: the next of the group")]),
+			PackedStringArray([Lang.t("Ctrl + 1 to 9"), Lang.t("give the gold commander this number")]),
+			PackedStringArray([Lang.t("Shift + 1 to 9"), Lang.t("group the gold commander with this number")])] as Array[PackedStringArray])
 	if _muster and _troops:
 		lines.append_array([
 			PackedStringArray([Lang.t("Click a commander's card or flag"), Lang.t("the army you change (gold)")]),

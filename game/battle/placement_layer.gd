@@ -342,6 +342,22 @@ func choose_units(unit_ids: Array[int], adding: bool) -> void:
 	choice_changed.emit()
 
 
+## Chooses exactly the units of the armies [param army_ids], the commander of the first one leading them.
+func choose_armies(army_ids: Array[int]) -> void:
+	_chosen.clear()
+	for army_id: int in army_ids:
+		var army: ArmyState = Game.core.state.get_army(army_id)
+		if army == null:
+			continue
+		for unit: UnitState in army.units:
+			if _mine.has(unit.id):
+				_chosen[unit.id] = true
+	var first: ArmyState = Game.core.state.get_army(army_ids[0]) if not army_ids.is_empty() else null
+	if first != null:
+		_anchor = first.leader_id
+	choice_changed.emit()
+
+
 ## Chooses all of your units here of [param unit_id]'s kind (a commander: its whole army), or takes them out of the choice.
 func _choose_kind(unit_id: int, choosing: bool) -> void:
 	var units: Dictionary[int, Dictionary] = _replay.shown_units()

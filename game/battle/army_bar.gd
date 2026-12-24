@@ -1,10 +1,12 @@
 class_name ArmyBar
 extends PanelContainer
 ## The bar under your troops in the troop view (and the preview of an attack), in icons; every one says what it does when the
-## mouse rests on it. At the left the switch between its two modes ([ModeButton], Space), then your armies here from top to
-## bottom as they will stand ([method Battle.formation]), each a commander's card, one for each commander serving under them and
-## one for each kind of its soldiers ([TroopCard]); armies merged into one band share a frame. A click on a commander makes it
-## the one the bar is about (gold).
+## mouse rests on it. At the left the switch between its two modes ([ModeButton], Space), then your armies here in the order of
+## their number keys ([Hotkeys]), each a commander's card, one for each commander serving under them and one for each kind of its
+## soldiers ([TroopCard]); the cards of armies merged into one band have a small sign. A click on a commander, or their number,
+## makes it the one the bar is about (gold). Ctrl and a number give it that number, Shift and a number put it in a group with
+## whoever has it: a group shares a frame and its number a colour, and the number goes through it one by one (in Position mode it
+## also chooses all their troops).
 ##
 ## Troop mode: a click on a card moves one of those units into the gold army, or out of it ([TroopSwap]), a double click all of
 ## them; the bar then shows the gold army's leadership and undo (Z). Position mode: a click on a card chooses the units, and the
@@ -27,6 +29,9 @@ signal mode_switched
 ## Troop mode: the player clicked a card, for this unit; and double clicked, for all of its kind.
 signal swap_requested(unit_id: int)
 signal swap_more_requested
+## The player pressed the number of these armies; and gave the gold commander a number, alone or in a group.
+signal number_pressed(army_ids: Array[int])
+signal number_given(number: int, together: bool)
 ## The player clicked this army's commander: the bar is about it now.
 signal army_requested(army_id: int)
 ## The player clicked a card: these units are chosen, besides the others when [param adding].
@@ -35,6 +40,9 @@ signal units_picked(unit_ids: Array[int], adding: bool)
 const HEIGHT: float = 67.0
 const BUTTON: float = 44.0
 const SMALL: float = 25.0
+## The colour of a group of commanders, by its number.
+const GROUP_COLORS: Array[Color] = [Color(0.95, 0.38, 0.33), Color(0.36, 0.8, 0.95), Color(0.56, 0.88, 0.36), Color(0.83, 0.52, 0.98),
+	Color(1.0, 0.62, 0.25), Color(0.3, 0.88, 0.7), Color(0.98, 0.55, 0.78), Color(0.55, 0.62, 1.0), Color(0.85, 0.85, 0.85)]
 const ORDER_ICONS: PackedStringArray = ["order_auto", "order_advance", "order_hit_and_run", "order_hold", "order_sortie"]
 const FOCUS_ICONS: PackedStringArray = ["any_foe", "front_foes", "middle_foes", "back_foes"]
 
@@ -55,6 +63,10 @@ var _troops: bool = false
 var _able: bool = false
 ## Troop mode: the units a click brings into the gold army, by id.
 var _joining: Dictionary[int, bool] = {}
+## The number key of each army with a commander, and the card of the gold one.
+var _numbers: Dictionary[int, int] = {}
+var _gold_card: Control
+var _shown_lead: int = -1
 ## While the bar's commands go in: the troop view waits for [signal changed] to redraw once.
 var busy: bool = false
 
@@ -116,13 +128,26 @@ func show_choice(chosen: Dictionary[int, bool]) -> void:
 	var cards: HBoxContainer = HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 8)
 	_scroll.add_child(cards)
-	for group: PackedInt32Array in _groups:
-		cards.add_child(_band_cards(group))
+	_numbers = Hotkeys.numbers(Game.content, _armies)
+	_gold_card = null
+	var together: Array[ArmyState] = []
+	for army: ArmyState in Hotkeys.sorted(Game.content, _armies):
+		if army.units.is_empty():
+			continue
+		if not together.is_empty() and _number_of(together[0]) != _number_of(army):
+			cards.add_child(_cards_of(together))
+			together = []
+		if _number_of(army) == 0:
+			cards.add_child(_cards_of([army]))
+		else:
+			together.append(army)
+	if not together.is_empty():
+		cards.add_child(_cards_of(together))
 	_row.add_child(VSeparator.new())
 	if _troops:
 		_row.add_child(LeadBar.of(_army(_lead), _name_of(_army(_lead))))
 		_add_undo()
-		_keep_scroll.call_deferred(_scroll, scrolled)
+		_keep_scroll(_scroll, scrolled, 3)
 		return
 	_add_undo()
 	_row.add_child(VSeparator.new())
@@ -133,12 +158,21 @@ func show_choice(chosen: Dictionary[int, bool]) -> void:
 		_add_place(group_index)
 		_row.add_child(VSeparator.new())
 		_add_orders(group_index)
-	_keep_scroll.call_deferred(_scroll, scrolled)
+	_keep_scroll(_scroll, scrolled, 3)
 
 
-func _keep_scroll(scroll: ScrollContainer, to: int) -> void:
-	if is_instance_valid(scroll):
-		scroll.scroll_horizontal = to
+## Puts [param scroll] back to where it was, and the gold army's cards in sight when another one is gold; once its cards have their
+## places, which takes the containers in it [param later] turns.
+func _keep_scroll(scroll: ScrollContainer, to: int, later: int) -> void:
+	if not is_instance_valid(scroll) or scroll != _scroll:
+		return
+	if later > 0:
+		_keep_scroll.call_deferred(scroll, to, later - 1)
+		return
+	scroll.scroll_horizontal = to
+	if _shown_lead != _lead and _gold_card != null:
+		_shown_lead = _lead
+		scroll.ensure_control_visible(_gold_card)
 
 
 func _process(_delta: float) -> void:
@@ -159,35 +193,83 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
 	if not visible or key == null or not key.pressed or key.echo:
 		return
-	match key.physical_keycode:
-		KEY_SPACE:
-			if _able:
-				mode_switched.emit()
-		KEY_Z:
-			if _can_undo:
-				undo_requested.emit()
-		_:
-			return
+	var number: int = _number_key(key.physical_keycode)
+	if number > 0:
+		if key.ctrl_pressed or key.shift_pressed:
+			number_given.emit(number, key.shift_pressed)
+		else:
+			var ids: Array[int] = []
+			for army: ArmyState in Hotkeys.sorted(Game.content, _armies):
+				if _number_of(army) == number:
+					ids.append(army.id)
+			if not ids.is_empty():
+				number_pressed.emit(ids)
+	elif key.physical_keycode == KEY_SPACE:
+		if _able:
+			mode_switched.emit()
+	elif letter_of(key) == KEY_Z:
+		if _can_undo:
+			undo_requested.emit()
+	else:
+		return
 	get_viewport().set_input_as_handled()
 
 
-## The cards of the armies in one band, in one frame when there are more than one.
-func _band_cards(group: PackedInt32Array) -> Control:
+## The number on a key of the row of numbers or the number pad; 0 for any other key.
+static func _number_key(code: Key) -> int:
+	if code >= KEY_1 and code <= KEY_9:
+		return code - KEY_0
+	return code - KEY_KP_0 if code >= KEY_KP_1 and code <= KEY_KP_9 else 0
+
+
+## The letter printed on [param key], wherever it is: Z is not in the same place on every keyboard. On keyboards without our
+## letters the one that is there on an American keyboard.
+static func letter_of(key: InputEventKey) -> Key:
+	return key.keycode if key.keycode >= KEY_A and key.keycode <= KEY_Z else key.physical_keycode
+
+
+## The number key of [param army]; 0 for none.
+func _number_of(army: ArmyState) -> int:
+	return _numbers[army.id] if _numbers.has(army.id) else 0
+
+
+## The armies here in the same group as army [param army_id], itself included; none when it has no group.
+func _group_of(army_id: int) -> PackedInt32Array:
+	var found: PackedInt32Array = PackedInt32Array()
+	if _numbers.has(army_id) and _is_group(_numbers[army_id]):
+		for other: int in _numbers:
+			if _numbers[other] == _numbers[army_id]:
+				found.append(other)
+	return found
+
+
+## Whether a group has number [param number]: more than one army here.
+func _is_group(number: int) -> bool:
+	return number > 0 and _numbers.values().count(number) > 1
+
+
+## The cards of [param armies]: one army, or a group in a frame of its colour.
+func _cards_of(armies: Array[ArmyState]) -> Control:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 3)
-	for army_id: int in group:
-		_add_army_cards(row, _army(army_id))
-	if group.size() < 2:
+	for army: ArmyState in armies:
+		_add_army_cards(row, _army(army.id))
+	if armies.size() < 2:
 		return row
+	var color: Color = GROUP_COLORS[_number_of(armies[0]) - 1]
 	var frame: PanelContainer = PanelContainer.new()
 	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(1, 1, 1, 0.05)
-	style.border_color = Color(0.7, 0.6, 0.35)
-	style.set_border_width_all(1)
-	style.content_margin_left = 3.0
-	style.content_margin_right = 3.0
+	style.bg_color = Color(color, 0.13)
+	style.border_color = color
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 4.0
+	style.content_margin_right = 4.0
+	style.content_margin_top = 1.0
+	style.content_margin_bottom = 1.0
 	frame.add_theme_stylebox_override("panel", style)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	frame.add_child(row)
 	return frame
 
@@ -219,7 +301,14 @@ func _add_army_cards(row: HBoxContainer, army: ArmyState) -> void:
 	head.double_action = swap_more_requested.emit if _troops else func() -> void: units_picked.emit(all, false)
 	if Leadership.limited(army) and Leadership.of(Game.content, army) > 0:
 		head.used = float(Leadership.used(Game.content, army)) / Leadership.of(Game.content, army)
-	head.explain(_name_of(army), _about_army(army))
+	head.number = _number_of(army)
+	if _is_group(head.number):
+		head.number_color = GROUP_COLORS[head.number - 1]
+	for group: PackedInt32Array in _groups:
+		head.merged = head.merged or (group.size() > 1 and group.has(army.id))
+	head.explain(_name_of(army), _about_army(army), str(head.number) if head.number > 0 else "")
+	if army.id == _lead:
+		_gold_card = head
 	row.add_child(head)
 	for unit: UnitState in serving:
 		var own: Array[int] = [unit.id]
@@ -285,6 +374,8 @@ func _about_army(army: ArmyState) -> String:
 		var named: String = item_def.name if item_def != null else item.def_id
 		lines.append(Lang.t("Item: %s (baggage)") % named if item.bearer == ItemState.BAGGAGE else Lang.t("Item: %s") % named)
 	lines.append(Lang.t("Click: this is the army you change.") if _troops else Lang.t("Click: this army. Double click: choose all of it."))
+	if not army.leaderless():
+		lines.append(Lang.t("Ctrl + number: its new key. Shift + number: a group with that key."))
 	return "\n".join(lines)
 
 
@@ -367,7 +458,8 @@ func _add_place(index: int) -> void:
 		partners < 2 or Builders.leads(Game.content, _army(group[0])))
 	merge.lit = merged
 	merge.explain(Lang.t("Merge"), Lang.t("These armies stand as one. Click: each by itself again.") if merged
-		else Lang.t("Stand as one with the next army, or with those merged already. Shift: with all armies here."))
+		else (Lang.t("The whole group stands as one. Shift: all armies here.") if not _group_of(_lead).is_empty()
+		else Lang.t("Stand as one with the next army, or with those merged already. Shift: with all armies here.")))
 
 
 ## The orders of the band and the kind of enemy it prefers.
@@ -464,8 +556,8 @@ func _is_merged(index: int) -> bool:
 	return _groups[index].size() > 1
 
 
-## Merges band [param index] with the armies standing as one already, else with the next band ([param all]: with every army here),
-## in their line; or gives each of its armies a band of its own again.
+## Merges band [param index] with the other commanders of its group ([Hotkeys]), else with the armies standing as one already, else
+## with the next band ([param all]: with every army here), in their line; or gives each of its armies a band of its own again.
 func _set_merged(index: int, merge: bool, all: bool = false) -> void:
 	var line: int = _line[_groups[index][0]]
 	var alone: PackedInt32Array = PackedInt32Array()
@@ -475,7 +567,7 @@ func _set_merged(index: int, merge: bool, all: bool = false) -> void:
 	for group: PackedInt32Array in _groups:
 		if merge and group.size() > 1:
 			line = _line[group[0]]
-	_groups = merged_groups(_groups, index, all, alone) if merge else split_groups(_groups, index)
+	_groups = merged_groups(_groups, index, all, alone, _group_of(_lead)) if merge else split_groups(_groups, index)
 	for group: PackedInt32Array in _groups:
 		for army_id: int in group:
 			_merged[army_id] = group.size() > 1
@@ -484,8 +576,10 @@ func _set_merged(index: int, merge: bool, all: bool = false) -> void:
 	_submit()
 
 
-## The bands [param groups] with band [param index] merged as [method _set_merged] says; armies in [param alone] never are.
-static func merged_groups(groups: Array[PackedInt32Array], index: int, all: bool, alone: PackedInt32Array) -> Array[PackedInt32Array]:
+## The bands [param groups] with band [param index] merged as [method _set_merged] says; armies in [param alone] never are;
+## [param wanted]: the armies it merges with, when there are any.
+static func merged_groups(groups: Array[PackedInt32Array], index: int, all: bool, alone: PackedInt32Array,
+		wanted: PackedInt32Array = PackedInt32Array()) -> Array[PackedInt32Array]:
 	var free: Array[int] = []
 	var target: int = -1
 	for other: int in groups.size():
@@ -495,8 +589,12 @@ static func merged_groups(groups: Array[PackedInt32Array], index: int, all: bool
 		if other != index and groups[other].size() > 1:
 			target = other
 	var going: Array[int] = [index]
+	var called: Array[int] = free.filter(func(other: int) -> bool:
+		return other != index and Array(groups[other]).any(func(army_id: int) -> bool: return wanted.has(army_id)))
 	if all:
 		going = free
+	elif not called.is_empty():
+		going.append_array(called)
 	elif target >= 0:
 		going.append(target)
 	else:
@@ -508,7 +606,7 @@ static func merged_groups(groups: Array[PackedInt32Array], index: int, all: bool
 	var joined: PackedInt32Array = PackedInt32Array()
 	for other: int in going:
 		joined.append_array(groups[other])
-	var place: int = target if target >= 0 and not all else going[0]
+	var place: int = target if target >= 0 and not all and going.has(target) else going[0]
 	var made: Array[PackedInt32Array] = []
 	for other: int in groups.size():
 		if other == place:
