@@ -99,12 +99,12 @@ func test_a_save_with_commanders_stuck_among_leaderless_troops_is_repaired() -> 
 	assert_true(real.state.get_army(stuck.id).leaderless(), "the running game was not touched by saving")
 
 
-func test_the_bar_knows_who_goes() -> void:
+func test_who_goes_when_units_are_picked() -> void:
 	var army: ArmyState = _army({"dawn_herald": 1, "captain": 1, "dawn_spearman": 3})
 	var picked: Dictionary[int, bool] = {army.leader_id: true, _ids(army, "captain")[0]: true}
-	assert_eq(ArmyBar.movers(army, picked, false).size(), 1, "the leader stays with the soldiers not chosen")
-	assert_eq(ArmyBar.movers(army, picked, true).size(), 1)
+	assert_eq(TroopSwap.movers(army, picked, false).size(), 1, "the leader stays with the soldiers not chosen")
+	assert_eq(TroopSwap.movers(army, picked, true).size(), 1)
 	for unit_id: int in _ids(army):
 		picked[unit_id] = true
-	assert_eq(ArmyBar.movers(army, picked, false).size(), 5, "all of it joins")
-	assert_eq(ArmyBar.movers(army, picked, true).size(), 4, "left on the tile, the leader stays")
+	assert_eq(TroopSwap.movers(army, picked, false).size(), 5, "all of it joins")
+	assert_eq(TroopSwap.movers(army, picked, true).size(), 4, "left on the tile, the leader stays")

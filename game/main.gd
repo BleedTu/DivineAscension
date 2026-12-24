@@ -1,8 +1,7 @@
 extends Node
 ## Main scene: builds the map view, camera, HUD and battle replay, and starts a game. It also runs the troop
 ## view: right click on your army shows your armies on its tile lined up on the battlefield, where units are
-## chosen and placed ([PlacementLayer]), given to other commanders or left on the tile ([TransferUnitsCommand]) and
-## put in formation ([ArmyBar]). Right click on any unit on a battlefield shows its stats. It also opens the
+## moved between armies ([TroopSwap]) or chosen and placed ([PlacementLayer]), and put in formation ([ArmyBar]). Right click on any unit on a battlefield shows its stats. It also opens the
 ## commander windows (rituals, stats) from the commander panel, and after a summoning shows the army on its
 ## battlefield with the new units fading in.
 ##
@@ -48,8 +47,10 @@ var _camera: MapCamera
 var _hud: Hud
 var _replay: BattleReplay
 var _army_bar: ArmyBar
-## The army looked at in the troop view, in numbers, under the battle line panel.
 var _placement: PlacementLayer
+var _swaps: TroopSwap = TroopSwap.new()
+## The troop view is in Troop mode (a click moves units between armies), else in Position mode.
+var _troop_mode: bool = true
 ## Units are changing armies: the troop view waits to redraw once.
 var _giving: bool = false
 ## The army whose troops are shown (-1 = none).
@@ -129,9 +130,19 @@ func _ready() -> void:
 			_show_troops(_troop_army))
 	_army_bar.changed.connect(func() -> void: _show_troops(_troop_army))
 	_army_bar.before_change.connect(_placement.remember)
-	_army_bar.give_requested.connect(_give_chosen)
+	_army_bar.mode_switched.connect(func() -> void:
+		_troop_mode = not _troop_mode
+		_placement.drop()
+		_show_troops(_troop_army))
+	_army_bar.swap_requested.connect(_swap)
+	_placement.swap_requested.connect(_swap)
+	_army_bar.swap_more_requested.connect(_swap_more)
+	_placement.swap_more_requested.connect(_swap_more)
+	_placement.box_swapped.connect(_swap_box)
 	_army_bar.army_requested.connect(func(army_id: int) -> void: _show_troops(army_id))
-	_placement.changed.connect(func() -> void: _show_troops(_troop_army))
+	_placement.changed.connect(func() -> void:
+		# An army made by the change undone is gone.
+		_show_troops(_troop_army if Game.core.state.get_army(_troop_army) != null else _placement.back_to))
 	_placement.choice_changed.connect(func() -> void:
 		_army_bar.show_choice(_placement.chosen()))
 	_army_bar.units_picked.connect(_placement.choose_units)
@@ -273,8 +284,20 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = []) -> vo
 	if lead == null:
 		_troop_army = -1
 		return
-	_troop_army = army_id
 	var armies: Array[ArmyState] = _armies_with(lead)
+	if not _replay.is_showing_troops():
+		_troop_mode = true
+		_swaps.forget()
+		if lead.leaderless():
+			# A commander there can take them in.
+			for army: ArmyState in armies:
+				lead = army if lead.leaderless() and TroopSwap.can_lead(army) else lead
+			army_id = lead.id
+	if lead.attack_target != null:
+		_troop_mode = false
+	if army_id != _troop_army:
+		_swaps.forget()
+	_troop_army = army_id
 	# Where the battle would be: the tile attacked, or your own tile. Attacking, your armies stand on the left
 	# and whoever holds the tile on the right; at home your armies defend on the right, facing anyone who has
 	# ordered an attack on them.
@@ -324,7 +347,7 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = []) -> vo
 			displaced += 1 if placed.has(roundi(DictRead.to_float(unit_id))) else 0
 		if displaced > 0:
 			hint = Lang.t("%d of your units had no room where you placed them: they stand on the nearest free squares.") % displaced
-	if hint.is_empty() and locked:
+	if hint.is_empty() and locked and not _troop_mode:
 		hint = Lang.t("Attacked: nobody can be placed any more.")
 	var own: int = 0
 	for army: ArmyState in mine:
@@ -335,10 +358,14 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = []) -> vo
 		leaders.append(army.leader_id)
 	muster["leaders"] = leaders
 	_replay.show_troops(muster, army_id, dim, fresh, loose)
-	_replay.top_bar.for_troops(lead.attack_target != null, own, mine.size(), count)
+	_replay.top_bar.for_troops(lead.attack_target != null, own, mine.size(), count, _troop_mode)
 	_replay.top_bar.say(hint)
-	_placement.show_for(mine, Battle.ATTACKER if lead.attack_target != null else Battle.DEFENDER, locked)
-	_army_bar.show_for(mine, lead.attack_target != null, locked, army_id, _placement.chosen(), _placement.can_undo())
+	var joining: Dictionary[int, bool] = {}
+	if _troop_mode:
+		joining = TroopSwap.joining(mine, lead)
+	_placement.show_for(mine, Battle.ATTACKER if lead.attack_target != null else Battle.DEFENDER, locked, army_id, _troop_mode, joining)
+	_army_bar.show_for(mine, lead.attack_target != null, locked, army_id, _placement.chosen(), _placement.can_undo(),
+		_troop_mode, joining)
 
 
 ## The preview of an attack you just ordered: the army ordered; -1 when none was, or the player turned the
@@ -370,58 +397,42 @@ func _armies_with(lead: ArmyState) -> Array[ArmyState]:
 	return found
 
 
-## Gives the chosen units to army [param to_army], as many as its commanders can still lead, or leaves them on the tile without
-## a commander ([constant TransferUnitsCommand.LEAVE]). Whoever leads an army goes only with all of it.
-func _give_chosen(to_army: int) -> void:
-	var state: GameState = Game.core.state
-	var lead: ArmyState = state.get_army(_troop_army)
-	if lead == null:
+## Troop mode: the player clicked [param unit_id], who joins the gold army or leaves it ([TroopSwap]). When nobody can lead the
+## gold army, a click on a commander makes theirs the gold one.
+func _swap(unit_id: int) -> void:
+	var gold: ArmyState = Game.core.state.get_army(_troop_army)
+	if gold == null:
 		return
-	var leaving: bool = to_army == TransferUnitsCommand.LEAVE
-	var taker: ArmyState = state.get_army(to_army)
-	var room: int = Leadership.room(Game.content, taker) if taker != null else 0
-	var given: int = 0
-	var wanted: int = 0
-	var refusal: String = ""
-	var stays: UnitState = null
+	var armies: Array[ArmyState] = _armies_with(gold)
+	if not TroopSwap.can_lead(gold):
+		for army: ArmyState in armies:
+			if army.leader_id == unit_id and TroopSwap.can_lead(army):
+				_show_troops(army.id)
+				return
+	_swapping(func() -> void: _swaps.click(unit_id, gold, armies), false)
+
+
+## Troop mode, the double click: all others of that kind do the same.
+func _swap_more() -> void:
+	_swapping(func() -> void: _swaps.more(Game.core.state.get_army(_troop_army)), true)
+
+
+func _swap_box(picked: Dictionary[int, bool]) -> void:
+	var gold: ArmyState = Game.core.state.get_army(_troop_army)
+	if gold != null and not picked.is_empty():
+		_swapping(func() -> void: _swaps.box(picked, gold, _armies_with(gold)), false)
+
+
+func _swapping(change: Callable, more: bool) -> void:
+	_swaps.begin()
 	_giving = true
-	for holder: ArmyState in _armies_with(lead):
-		if holder.id == to_army or (leaving and holder.leaderless()):
-			continue
-		var going: Array[int] = []
-		var movers: Array[UnitState] = ArmyBar.movers(holder, _placement.chosen(), leaving)
-		if not leaving and not movers.is_empty() and _placement.chosen().has(holder.leader_id) and not movers.has(holder.commander()):
-			stays = holder.commander()
-		# Commanders who join bring their leadership, whoever comes first.
-		for unit: UnitState in movers:
-			var def: UnitDef = Game.content.get_unit(unit.def_id)
-			room += def.leadership if def.commander else 0
-		for unit: UnitState in movers:
-			wanted += 1
-			var points: int = Leadership.points_of(Game.content.get_unit(unit.def_id))
-			if leaving or points <= room or movers.has(holder.commander()):
-				room -= points
-				going.append(unit.id)
-		if going.is_empty():
-			continue
-		var command: TransferUnitsCommand = TransferUnitsCommand.create(state.current().id, holder.id, to_army, going)
-		var why: String = command.validate(Game.content, state).reason
-		if Game.submit(command):
-			given += going.size()
-		elif refusal.is_empty():
-			refusal = why
+	change.call()
 	_giving = false
-	if given > 0:
-		_placement.forget()
-	var hint: String = refusal
-	if hint.is_empty() and given < wanted:
-		hint = Lang.t("%d of %d joined: the commanders there cannot lead more.") % [given, wanted]
-	if hint.is_empty() and stays != null:
-		hint = Lang.t("%s stays: a commander joins another only with the whole army.") % Game.content.get_unit(stays.def_id).name
-	var shown: int = to_army if taker != null else _troop_army
-	if state.get_army(shown) == null:
-		shown = state.armies_at(MapView.shown_pos(lead))[0].id
-	_show_troops(shown, hint)
+	if _swaps.done > 0:
+		_placement.remember_swaps(_swaps.done, _troop_army, more)
+		_show_troops(_troop_army, _swaps.hint)
+	elif not _swaps.hint.is_empty():
+		_replay.top_bar.say(_swaps.hint)
 
 
 ## Opens the stats of a unit right-clicked on a battlefield: as it is now when it is in one of the game's

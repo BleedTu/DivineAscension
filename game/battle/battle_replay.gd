@@ -557,6 +557,11 @@ func screen_of(cell: Vector2) -> Vector2:
 	return _screen(cell)
 
 
+## The army whose banner is drawn at [param point] on screen (-1: none).
+func army_at_banner(point: Vector2) -> int:
+	return _banner_at(point) if _show_banners else -1
+
+
 ## Lights up army [param army_id] (-1: none), as clicking its commander does.
 func pick_army(army_id: int) -> void:
 	_picked_army = army_id

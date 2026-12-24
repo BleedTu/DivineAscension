@@ -40,6 +40,8 @@ var _notice_text: Label
 var _result: PanelContainer
 var _help_box: PanelContainer
 var _muster: bool = false
+## The troop view is in Troop mode, else in Position mode.
+var _troops: bool = false
 var _names: PackedStringArray = PackedStringArray(["", ""])
 var _colors: Array[Color] = [Color.BLUE, Color.RED]
 var _counts: Vector2i = Vector2i.ZERO
@@ -167,9 +169,12 @@ func for_battle(names: PackedStringArray, colors: Array[Color]) -> void:
 	_switch()
 
 
-## The bar over your troops: [param own] units in [param armies] armies, [param foes] enemies.
-func for_troops(attacking: bool, own: int, armies: int, foes: int) -> void:
+## The bar over your troops ([param troop_mode]: in Troop mode): [param own] units in [param armies] armies, [param foes] enemies.
+func for_troops(attacking: bool, own: int, armies: int, foes: int, troop_mode: bool) -> void:
 	_muster = true
+	_troops = troop_mode
+	if _help_box.visible:
+		_fill_help()
 	_result.visible = false
 	for child: Node in _facts.get_children():
 		_facts.remove_child(child)
@@ -273,8 +278,11 @@ func show_result(winner: String, winner_color: Color, fallen: Vector2i) -> void:
 func toggle_help() -> void:
 	_help_box.visible = not _help_box.visible
 	help.lit = _help_box.visible
-	if not _help_box.visible:
-		return
+	if _help_box.visible:
+		_fill_help()
+
+
+func _fill_help() -> void:
 	for child: Node in _help_box.get_children():
 		_help_box.remove_child(child)
 		child.queue_free()
@@ -284,6 +292,15 @@ func toggle_help() -> void:
 		PackedStringArray([Lang.t("Right click"), Lang.t("stats of a unit")]),
 		PackedStringArray([Lang.t("Tab"), Lang.t("hold: see the ground alone")])]
 	if _muster:
+		lines.append(PackedStringArray([Lang.t("Space"), Lang.t("Troop mode or Position mode")]))
+	if _muster and _troops:
+		lines.append_array([
+			PackedStringArray([Lang.t("Click a commander's card or flag"), Lang.t("the army you change (gold)")]),
+			PackedStringArray([Lang.t("Click a unit"), Lang.t("it joins the gold army, or leaves it")]),
+			PackedStringArray([Lang.t("Double click"), Lang.t("all of its kind in that army")]),
+			PackedStringArray([Lang.t("Click a commander"), Lang.t("joins with the whole army")]),
+			PackedStringArray([Lang.t("Drag"), Lang.t("all in a box")])] as Array[PackedStringArray])
+	elif _muster:
 		lines.append_array([
 			PackedStringArray([Lang.t("Click a unit"), Lang.t("choose it, again: let it go")]),
 			PackedStringArray([Lang.t("Double click"), Lang.t("all of its kind; a commander: the whole army")]),

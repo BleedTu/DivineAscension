@@ -112,7 +112,7 @@ func test_every_button_says_what_it_does() -> void:
 			assert_not_null(PlaceholderArt.texture("ui", button.icon_id), "a picture for %s" % button.icon_id)
 		seen += 1
 	assert_gt(seen, 16)
-	for icon: String in ArmyBar.ORDER_ICONS + ArmyBar.FOCUS_ICONS + PackedStringArray(["give", "leave_here", "undo", "army_up", "army_down", "second_line", "merge", "miss"]):
+	for icon: String in ArmyBar.ORDER_ICONS + ArmyBar.FOCUS_ICONS + PackedStringArray(["mode_troops", "mode_positions", "undo", "army_up", "army_down", "second_line", "merge", "miss"]):
 		assert_not_null(PlaceholderArt.texture("ui", icon), "a picture for %s" % icon)
 	assert_eq([ArmyBar.ORDER_ICONS.size(), ArmyBar.FOCUS_ICONS.size()], [ArmyState.ORDERS.size(), ArmyState.FOCUSES.size()])
 
