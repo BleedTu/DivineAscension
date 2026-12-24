@@ -1,13 +1,21 @@
 class_name RecruitWindow
 extends ModalPanel
-## Recruiting, in a window of its own (B, or the Recruit button in the top bar). Recruit Location: an icon for each
-## of the player's sites that recruit (click one to recruit there), which one is chosen, and who is there to take
-## the recruits (without a commander they stand guard). Treasury: what the player has and gains each month, by resource ([ResourceIcon]). Recruits: each
-## unit the faction can recruit there with its picture, how many come, its name and its cost; then this month's
-## mercenaries. A row that cannot be bought now is greyed out, the reason in its tooltip; clicking one recruits.
+## Recruiting, in a window of its own (B, or the Recruit button in the top bar), in two columns. On the left Recruit Location: an
+## icon for each of the player's sites that recruit (click one to recruit there), which one is chosen, how many recruitments are left
+## there this month, the free people around it and who is there to take the recruits (without a commander they stand guard); and
+## Treasury: what the player has and gains each month, by resource ([ResourceIcon]). On the right, as high as the screen allows (at
+## least ten units), Recruits: each unit the faction can recruit there with its picture, how many come, its name and what it costs,
+## people too; then this month's mercenaries. What an icon stands for is in its tooltip. A row that cannot be bought now is greyed
+## out, the reason in its tooltip; clicking one recruits.
 
-## Width of the window's sections.
-const WIDTH: float = 560.0
+## Width of the list of recruits, and of the column beside it.
+const WIDTH: float = 690.0
+const SIDE_WIDTH: float = 340.0
+const ROW_HEIGHT: float = 42.0
+## Room for the costs on the right of a row.
+const COST_WIDTH: float = 240.0
+## What the window takes above and below the list.
+const AROUND_LIST: float = 200.0
 
 var site_id: int = -1
 ## The commander's army selected on the map: it takes the recruits in when it stands at the site ([method Leadership.takes]).
@@ -50,11 +58,20 @@ func refresh() -> void:
 		site = sites[0]
 		site_id = site.id
 	var player: PlayerState = state.current()
-	body.add_child(ModalPanel.header(Lang.t("Recruit Location")))
-	body.add_child(Parchment.box(_location(state, site, sites)))
-	body.add_child(ModalPanel.header(Lang.t("Treasury")))
-	body.add_child(Parchment.box(_treasury(state, player)))
-	body.add_child(ModalPanel.header(Lang.t("Recruits")))
+	var columns: HBoxContainer = HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 12)
+	body.add_child(columns)
+	var side: VBoxContainer = VBoxContainer.new()
+	side.add_theme_constant_override("separation", 8)
+	columns.add_child(side)
+	side.add_child(ModalPanel.header(Lang.t("Recruit Location")))
+	side.add_child(Parchment.box(_location(state, site, sites)))
+	side.add_child(ModalPanel.header(Lang.t("Treasury")))
+	side.add_child(Parchment.box(_treasury(state, player)))
+	var main: VBoxContainer = VBoxContainer.new()
+	main.add_theme_constant_override("separation", 8)
+	columns.add_child(main)
+	main.add_child(ModalPanel.header(Lang.t("Recruits")))
 	var list: VBoxContainer = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 1)
 	list.custom_minimum_size = Vector2(WIDTH, 0)
@@ -63,11 +80,11 @@ func refresh() -> void:
 		_list_mercenaries(list, state, player, site)
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	# The list scrolls when it would not fit the window (everything else takes about 552 px).
-	var room: float = maxf(get_viewport_rect().size.y - 552.0, 140.0)
-	scroll.custom_minimum_size = Vector2(WIDTH + 20.0, minf(list.get_combined_minimum_size().y + 6.0, room))
+	# The list scrolls only when it is longer than the screen has room for.
+	var room: float = maxf(get_viewport_rect().size.y - AROUND_LIST, 140.0)
+	scroll.custom_minimum_size = Vector2(WIDTH + 14.0, minf(list.get_combined_minimum_size().y, room))
 	scroll.add_child(list)
-	body.add_child(Parchment.box(scroll))
+	main.add_child(Parchment.box(scroll))
 	_add_exit()
 
 
@@ -80,7 +97,7 @@ func _add_exit() -> void:
 ## The sites to pick from, the one chosen, its slots this month and the commanders there.
 func _location(state: GameState, site: SiteState, sites: Array[SiteState]) -> VBoxContainer:
 	var column: VBoxContainer = VBoxContainer.new()
-	column.custom_minimum_size = Vector2(WIDTH, 0)
+	column.custom_minimum_size = Vector2(SIDE_WIDTH, 0)
 	var icons: HFlowContainer = HFlowContainer.new()
 	icons.add_theme_constant_override("h_separation", 4)
 	for each: SiteState in sites:
@@ -92,28 +109,51 @@ func _location(state: GameState, site: SiteState, sites: Array[SiteState]) -> VB
 	var named: String = def.name
 	if state.worlds.size() > 1:
 		named = Lang.t("%s (%s)") % [def.name, MapView.world_name(site.pos.world)]
-	column.add_child(Parchment.label(Lang.t("Recruiting in %s") % named, Parchment.INK, 18))
-	column.add_child(Parchment.label(Lang.n("%d recruitment left this month, of %d.", "%d recruitments left this month, of %d.", slots) % [slots, all]))
+	column.add_child(Parchment.label(named, Parchment.INK, 18))
+	var facts: HBoxContainer = HBoxContainer.new()
+	facts.add_theme_constant_override("separation", 22)
+	column.add_child(facts)
+	facts.add_child(_fact("recruits", "%d / %d" % [slots, all],
+		Lang.n("%d recruitment left this month, of %d.", "%d recruitments left this month, of %d.", slots) % [slots, all]))
 	var region: RegionMap.Region = Population.region_at(state, site.pos)
 	if region != null:
-		column.add_child(Parchment.label(Lang.t("Free people here: %d. Soldiers you recruit are taken from them, mercenaries are not.") % region.free_people()))
-	var here: PackedStringArray = PackedStringArray()
+		facts.add_child(_fact("people", "%d" % region.free_people(),
+			Lang.t("Free people here: %d. Soldiers you recruit are taken from them, mercenaries are not.") % region.free_people()))
+	var chosen: ArmyState = state.get_army(army_id)
+	var anyone: bool = false
 	for army: ArmyState in state.armies_at(site.pos):
 		if army.owner != state.current().id or army.leaderless() or Builders.leads(Game.content, army):
 			continue
+		anyone = true
 		var leader: UnitDef = Game.content.get_unit(army.commander().def_id)
-		here.append(Lang.t("%s (%d / %d)") % [leader.name if leader != null else "?", Leadership.used(Game.content, army), Leadership.of(Game.content, army)])
-	var who: Label = Parchment.label(Lang.t("Here: %s.") % ", ".join(here) if not here.is_empty() \
-		else Lang.t("No commander here: troops stand guard until one takes them in."), Parchment.FADED_INK, 14)
-	who.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(who)
-	var chosen: ArmyState = state.get_army(army_id)
-	if chosen != null and not chosen.leaderless() and not Builders.leads(Game.content, chosen) and chosen.pos.equals(site.pos) and chosen.owner == state.current().id:
-		var leader: UnitDef = Game.content.get_unit(chosen.commander().def_id)
-		var free: int = Leadership.room(Game.content, chosen)
-		var said: String = Lang.t("Recruits join %s, who has room for %d more.") if free > 0 else Lang.t("%s, whom you selected, has no room left (%d): recruits join another commander here or stand guard.")
-		column.add_child(Parchment.label(said % [leader.name if leader != null else "?", free], Parchment.INK, 14))
+		var named_leader: String = leader.name if leader != null else "?"
+		var free: int = Leadership.room(Game.content, army)
+		var tip: String = Lang.t("A commander here: leads %d of %d.") % [Leadership.used(Game.content, army), Leadership.of(Game.content, army)]
+		if army == chosen:
+			tip = (Lang.t("Recruits join %s, who has room for %d more.") if free > 0
+				else Lang.t("%s, whom you selected, has no room left (%d): recruits join another commander here or stand guard.")) % [named_leader, free]
+		# The one you selected, who takes the recruits in first, has an arrow before them.
+		column.add_child(_fact("order_advance" if army == chosen and free > 0 else "leader", "%s   %d / %d" % [named_leader,
+			Leadership.used(Game.content, army), Leadership.of(Game.content, army)], tip))
+	if not anyone:
+		column.add_child(_fact("strength", Lang.t("They stand guard"), Lang.t("No commander here: troops stand guard until one takes them in.")))
 	return column
+
+
+## An icon and a few words or a number, explained when the mouse rests on them.
+static func _fact(icon: String, text: String, tip: String) -> HBoxContainer:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_STOP
+	row.tooltip_text = tip
+	var picture: TextureRect = TileBar.icon(icon, 22.0)
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(picture)
+	var said: Label = Parchment.label(text)
+	said.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(said)
+	return row
 
 
 ## A site's picture, ringed when chosen; clicking it recruits there.
@@ -143,8 +183,9 @@ func _site_icon(site: SiteState, chosen: bool) -> Button:
 ## Each resource: its icon, what the player has and what they gain each month.
 func _treasury(state: GameState, player: PlayerState) -> GridContainer:
 	var grid: GridContainer = GridContainer.new()
-	grid.columns = 5
-	grid.add_theme_constant_override("h_separation", 24)
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.custom_minimum_size = Vector2(SIDE_WIDTH, 0)
 	var income: Dictionary[String, int] = Economy.income_of(Game.content, state, player.id)
 	for resource_id: String in Economy.shown_to(Game.content, player):
 		var gained: int = income[resource_id] if income.has(resource_id) else 0
@@ -173,15 +214,20 @@ func _list_recruits(list: VBoxContainer, state: GameState, player: PlayerState, 
 		var command: RecruitCommand = RecruitCommand.create(player.id, site.id, unit_id, army_id)
 		# The command's own check: slots and money.
 		var check: CommandResult = command.validate(Game.content, state)
-		var count: String = "#%d" % unit.recruit_count if not unit.commander else Lang.t("new army")
-		if unit.builder:
-			count = Lang.t("%d people") % unit.people
-		list.add_child(_row(unit_id, count, unit.name, unit.cost, check, func() -> void: Game.submit(command)))
+		var people: int = 0
+		if Population.region_at(state, site.pos) != null and not Population.race_of(Game.content, unit).is_empty():
+			people = unit.recruit_count * unit.people
+		var row: Button = _row(unit, unit.recruit_count, unit.name, unit.cost, people, check, func() -> void: Game.submit(command))
+		if check.ok and unit.commander:
+			row.tooltip_text = Lang.t("Builds, and leads no troops.") if unit.builder else Lang.t("Leads a new army on this site.")
+		list.add_child(row)
 
 
 ## This month's mercenary offers: hired at this site, into the army here.
 func _list_mercenaries(list: VBoxContainer, state: GameState, player: PlayerState, site: SiteState) -> void:
-	list.add_child(Parchment.band(Lang.t("Mercenaries this month") if not player.offers.is_empty() else Lang.t("No mercenaries this month")))
+	var band: PanelContainer = Parchment.band(Lang.t("Mercenaries this month") if not player.offers.is_empty() else Lang.t("No mercenaries this month"))
+	band.tooltip_text = Lang.t("They come for gold alone and are no people of yours. Other bands, sizes and prices each month; veterans cost more.")
+	list.add_child(band)
 	for offer_id: String in player.offers:
 		var offer: MercenaryDef = Game.content.get_mercenary(offer_id)
 		if offer == null:
@@ -189,20 +235,23 @@ func _list_mercenaries(list: VBoxContainer, state: GameState, player: PlayerStat
 		var command: HireMercenaryCommand = HireMercenaryCommand.create(player.id, offer_id, site.id, army_id)
 		var check: CommandResult = command.validate(Game.content, state)
 		var hired: UnitDef = Game.content.get_unit(offer.unit)
-		var row: Button = _row(offer.unit, Lang.t("hire"), Mercenaries.describe(Game.content, offer), {}, check,
+		if hired == null:
+			continue
+		var now: Mercenaries.Terms = Mercenaries.terms(Game.content, state, player.id, offer)
+		var row: Button = _row(hired, now.count, Mercenaries.name_of(Game.content, hired, now.level), now.cost(), 0, check,
 			func() -> void: Game.submit(command))
-		var joins: String = Lang.t("Leads a new army on this site.") if hired != null and hired.commander else Lang.t("Joins a commander here who can lead them, or stands guard.")
+		var joins: String = Lang.t("Leads a new army on this site.") if hired.commander else Lang.t("Joins a commander here who can lead them, or stands guard.")
 		row.tooltip_text = joins + Lang.t(" Gone once hired, or when the month ends.") if check.ok else check.reason
 		list.add_child(row)
 
 
-## One row: the unit's picture, how many come, its name and its cost; greyed out with the reason when
-## [param check] fails.
-func _row(unit_id: String, count: String, named: String, cost: Dictionary[String, int], check: CommandResult, action: Callable) -> Button:
+## One row: the unit's picture, how many come (a commander's or builder's icon for those who come alone), its name and what it
+## costs, with [param people] of the region; greyed out with the reason when [param check] fails.
+func _row(unit: UnitDef, count: int, named: String, cost: Dictionary[String, int], people: int, check: CommandResult, action: Callable) -> Button:
 	var row: Button = Button.new()
 	row.flat = true
 	row.focus_mode = Control.FOCUS_NONE
-	row.custom_minimum_size = Vector2(0, 44)
+	row.custom_minimum_size = Vector2(0, ROW_HEIGHT)
 	row.disabled = not check.ok
 	row.tooltip_text = "" if check.ok else check.reason
 	var ink: Color = Parchment.INK if check.ok else Parchment.FADED_INK
@@ -210,19 +259,33 @@ func _row(unit_id: String, count: String, named: String, cost: Dictionary[String
 	columns.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	columns.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	columns.add_theme_constant_override("separation", 10)
-	var picture: TextureRect = Parchment.portrait(unit_id, 40.0)
+	var picture: TextureRect = Parchment.portrait(unit.id, 38.0)
 	picture.modulate = Color.WHITE if check.ok else Color(1, 1, 1, 0.5)
 	columns.add_child(picture)
-	var number: Label = Parchment.label(count, ink)
-	number.custom_minimum_size = Vector2(76, 0)
+	var number: HBoxContainer = HBoxContainer.new()
+	number.custom_minimum_size = Vector2(38, 0)
+	number.alignment = BoxContainer.ALIGNMENT_CENTER
+	if unit.commander and count == 1:
+		number.add_child(TileBar.icon("hammer" if unit.builder else "leader", 20.0))
+	else:
+		number.add_child(Parchment.label("%d ×" % count, ink))
+	number.modulate = Color.WHITE if check.ok else Color(1, 1, 1, 0.55)
 	columns.add_child(number)
 	var title: Label = Parchment.label(named, ink)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	columns.add_child(title)
-	var price: HBoxContainer = ResourceIcon.amounts(cost, ink)
-	price.custom_minimum_size = Vector2(170, 0)
+	var price: HBoxContainer = ResourceIcon.amounts(cost, ink) if people == 0 or not cost.is_empty() else HBoxContainer.new()
+	if people > 0:
+		var soul: TextureRect = TileBar.icon("people", 20.0)
+		price.add_child(soul)
+		price.move_child(soul, 0)
+		var souls: Label = Parchment.label("%d" % people, ink)
+		souls.custom_minimum_size = Vector2(30, 0)
+		price.add_child(souls)
+		price.move_child(souls, 1)
+	price.custom_minimum_size = Vector2(COST_WIDTH, 0)
 	price.modulate = Color.WHITE if check.ok else Color(1, 1, 1, 0.55)
 	columns.add_child(price)
 	for child: Node in columns.get_children():

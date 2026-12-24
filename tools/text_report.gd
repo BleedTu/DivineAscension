@@ -108,8 +108,6 @@ func _from_content(texts: Dictionary[String, bool]) -> int:
 		resources.append_array([site.income, site.bounty])
 	for ritual: RitualDef in content.rituals.values():
 		resources.append_array([ritual.cost, ritual.gain])
-	for offer: MercenaryDef in content.mercenaries.values():
-		resources.append(offer.cost)
 	for amounts: Dictionary in resources:
 		for resource_id: Variant in amounts:
 			texts[Economy.resource_name(str(resource_id))] = true

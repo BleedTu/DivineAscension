@@ -804,12 +804,12 @@ func _on_events(events: Array[GameEvent]) -> void:
 					for offer_id: String in DictRead.get_string_array(event.data, "offers"):
 						var offer: MercenaryDef = Game.content.get_mercenary(offer_id)
 						if offer != null:
-							offers.append(Mercenaries.describe(Game.content, offer))
+							offers.append(Mercenaries.describe(Game.content, Game.core.state, human, offer))
 					_say(Lang.t("Mercenaries offer their swords (hire them at a citadel): %s.") % "; ".join(offers))
 			GameEvent.MERCENARY_HIRED:
 				if player_id == human:
 					var hired: UnitDef = Game.content.get_unit(DictRead.get_string(event.data, "unit"))
-					var told: String = Lang.t("Hired %d x %s.") % [DictRead.get_int(event.data, "count"), hired.name if hired != null else "mercenaries"]
+					var told: String = Lang.t("Hired %d x %s.") % [DictRead.get_int(event.data, "count"), Mercenaries.name_of(Game.content, hired, DictRead.get_int(event.data, "level")) if hired != null else "mercenaries"]
 					_say(told)
 					_chronicle.add(told)
 			GameEvent.RITUAL_CAST:

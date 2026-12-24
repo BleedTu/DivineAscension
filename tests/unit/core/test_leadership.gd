@@ -46,10 +46,13 @@ func test_recruits_join_only_an_army_with_room() -> void:
 
 func test_hired_knights_take_two_points_each() -> void:
 	var citadel: SiteState = TestFixtures.add_site(core, "citadel", Vector2i(0, 0), 0)
-	var herald: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), {"dawn_herald": 1, "dawn_spearman": 77})
+	core.state.players[0].resources["gold"] = 1000
+	# How many come changes from month to month.
+	var knights: int = Mercenaries.terms(core.content, core.state, 0, core.content.get_mercenary("silver_knight_2")).count
+	var herald: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), {"dawn_herald": 1, "dawn_spearman": 81 - knights * 2})
 	core.state.players[0].offers = PackedStringArray(["silver_knight_2"])
 	assert_true(core.submit(HireMercenaryCommand.create(0, "silver_knight_2", citadel.id)).ok)
-	assert_eq(herald.units.size(), 78, "4 points, 3 free: they stand guard")
+	assert_eq(herald.units.size(), 82 - knights * 2, "one point too few free: they stand guard")
 	core.state.players[0].offers = PackedStringArray(["silver_knight_2"])
 	herald.units.remove_at(herald.units.size() - 1)
 	assert_true(core.submit(HireMercenaryCommand.create(0, "silver_knight_2", citadel.id)).ok)

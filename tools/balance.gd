@@ -271,7 +271,7 @@ func _price_units() -> void:
 	var hired: Dictionary[String, float] = {}
 	for offer_id: String in content.mercenary_order:
 		var offer: MercenaryDef = content.mercenaries[offer_id]
-		var each: float = _gold(offer.cost) / offer.count
+		var each: float = offer.each
 		hired[offer.unit] = minf(hired[offer.unit], each) if hired.has(offer.unit) else each
 	var gold_per_power: float = 0.0
 	var priced: int = 0
