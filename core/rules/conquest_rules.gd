@@ -135,7 +135,7 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 		for defender: ArmyState in defenders:
 			if taker != null:
 				events.append_array(_loot(content, defender, taker, spoils))
-			events.append_array(Rebellions.scatter(content, state, defender))
+			events.append_array(Rebellions.scatter(content, state, defender, owner))
 			events.append(_destroy(state, defender, "defeated"))
 	else:
 		for defender: ArmyState in defenders:

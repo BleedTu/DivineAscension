@@ -74,7 +74,7 @@ func refresh() -> void:
 	_bar.most = Rebellions.most_of(Game.content, state, shown)
 	_bar.queue_redraw()
 	var faction: String = state.players[shown.rebellion.against].faction_id
-	tooltip_text = Lang.t("The %s of %s rebel against you. Click: go to their camp.") % [Game.content.classes.of(faction, shown.rebellion.class_id).name, region]
+	tooltip_text = (Lang.t("The %s of %s raid your sites. Click: go where they were seen last.") if EliteRaids.runs(shown) else Lang.t("The %s of %s rebel against you. Click: go to their camp.")) % [Game.content.classes.of(faction, shown.rebellion.class_id).name, region]
 	_percent.text = "%d%%" % _bar.strength
 
 
@@ -96,11 +96,17 @@ static func title_of(who: PlayerState) -> String:
 	return Lang.t("Rebellion in %s: %s") % [RegionInfo.name_of(rebellion.place.x, rebellion.place.y), Game.content.classes.of(faction, rebellion.class_id).name]
 
 
-## Where to look for the rebels of [param who]: their camp, else a site or band of theirs, else null.
+## Where to look for the rebels of [param who]: their camp, else a site or band of theirs, else null. Of elites, who hide, a band the player
+## sees, else where they were seen last.
 static func heart_of(who: PlayerState) -> WorldPos:
 	if who == null:
 		return null
 	var state: GameState = Game.core.state
+	if EliteRaids.runs(who):
+		for army: ArmyState in state.armies_of(who.id, true):
+			if not Stealth.hidden_from(Game.content, state, state.current().id, army):
+				return army.pos
+		return who.rebellion.seen
 	var camp: SiteState = state.get_site(who.rebellion.camp)
 	if camp != null and camp.owner == who.id:
 		return camp.pos

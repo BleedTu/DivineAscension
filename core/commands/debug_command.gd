@@ -201,9 +201,12 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		"rebellion":
 			var place: RegionMap.Region = Population.region_at(state, army.pos)
 			if place != null:
-				if not place.moods.has(ClassesDef.COMMONERS):
-					place.moods[ClassesDef.COMMONERS] = Classes.fresh(content, state.players[player].faction_id, ClassesDef.COMMONERS)
-				var mood: ClassMood = place.moods[ClassesDef.COMMONERS]
+				var class_id: String = ClassesDef.ELITES if def_id == ClassesDef.ELITES else ClassesDef.COMMONERS
+				if class_id == ClassesDef.ELITES and place.elite_people() < 8:
+					place.elites[content.regions.people_race] = 8
+				if not place.moods.has(class_id):
+					place.moods[class_id] = Classes.fresh(content, state.players[player].faction_id, class_id)
+				var mood: ClassMood = place.moods[class_id]
 				mood.happiness = 5
 				mood.loyalty = 0
 				mood.rebellion = Classes.FULL_REBELLION

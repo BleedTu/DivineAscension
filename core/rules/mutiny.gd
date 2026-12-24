@@ -259,11 +259,15 @@ static func desert(content: ContentDB, state: GameState, seat: PlayerState, coun
 ## Whether the rebels of [param seat] would plunder [param site]: their old ruler's, unguarded, outside the region they want, with
 ## something to take.
 static func _tempting(content: ContentDB, state: GameState, seat: PlayerState, site: SiteState) -> bool:
+	return Vector2i(site.pos.world, state.worlds[site.pos.world].regions.region_at(site.pos.cell)) != seat.rebellion.place and worth_robbing(content, state, seat, site) \
+		and content.get_site(site.def_id).garrison.is_empty() and state.armies_at(site.pos).is_empty()
+
+
+## Whether raiders of [param seat] would rob [param site] if they could: their old ruler's, not the home, with something to take.
+static func worth_robbing(content: ContentDB, state: GameState, seat: PlayerState, site: SiteState) -> bool:
 	var def: SiteDef = content.get_site(site.def_id)
-	return site.owner == seat.rebellion.against and def != null and def.capturable and def.garrison.is_empty() and site.building == 0 \
-		and (not def.income.is_empty() or def.housing > 0) and site.id != state.players[site.owner].home_site \
-		and Vector2i(site.pos.world, state.worlds[site.pos.world].regions.region_at(site.pos.cell)) != seat.rebellion.place \
-		and state.armies_at(site.pos).is_empty()
+	return site.owner == seat.rebellion.against and def != null and def.capturable and site.building == 0 \
+		and (not def.income.is_empty() or def.housing > 0) and site.id != state.players[site.owner].home_site
 
 
 ## [param army] of the rebels of [param seat] plunders one tempting site beside it, none of [param robbed] (site ids) again this

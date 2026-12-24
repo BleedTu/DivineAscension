@@ -21,6 +21,19 @@ class Kind:
 	var camp: bool = true
 	## Percent of the slaves set free who go away.
 	var leaves: int = 0
+	## Elites ([EliteRaids]): the fewest who rise; from how near they are seen (tiles); the months a band rests between raids (least, most);
+	## it takes so many months of a site's goods and so many captives for every 100 riders, but no more than this percent of the region's commoners; all captives are sold within so many months, for
+	## this much gold each; and a band hires at most so many men a month, for this much gold each.
+	var least: int = 3
+	var seen: int = 2
+	var rest: Vector2i = Vector2i(2, 3)
+	var loot_months: int = 2
+	var captives: int = 100
+	var captives_most: int = 10
+	var sale_months: int = 6
+	var sale_price: int = 5
+	var hires: int = 3
+	var hire_price: int = 12
 
 	## What the [param index]th of them fights as.
 	func troop_at(index: int) -> String:
@@ -122,6 +135,18 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> Rebellions
 		kind.price = _numbers(DictRead.get_dict(entry, "price"))
 		kind.camp = DictRead.get_bool(entry, "camp", true)
 		kind.leaves = clampi(DictRead.get_int(entry, "leaves"), 0, 100)
+		kind.least = maxi(DictRead.get_int(entry, "least", kind.least), 1)
+		kind.seen = maxi(DictRead.get_int(entry, "seen", kind.seen), 0)
+		kind.rest = _span(entry, "rest", kind.rest)
+		kind.loot_months = maxi(DictRead.get_int(entry, "loot_months", kind.loot_months), 0)
+		kind.captives = maxi(DictRead.get_int(entry, "captives", kind.captives), 0)
+		kind.captives_most = clampi(DictRead.get_int(entry, "captives_most", kind.captives_most), 0, 100)
+		var sale: Dictionary = DictRead.get_dict(entry, "sale")
+		kind.sale_months = maxi(DictRead.get_int(sale, "months", kind.sale_months), 1)
+		kind.sale_price = maxi(DictRead.get_int(sale, "price", kind.sale_price), 0)
+		var hire: Dictionary = DictRead.get_dict(entry, "hire")
+		kind.hires = maxi(DictRead.get_int(hire, "most", kind.hires), 0)
+		kind.hire_price = maxi(DictRead.get_int(hire, "price", kind.hire_price), 1)
 		if kind.troops.is_empty():
 			errors.append("rebellions.json: '%s' fight as nothing (troops)" % kind.class_id)
 		def.kinds[kind.class_id] = kind

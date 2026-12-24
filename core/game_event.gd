@@ -181,6 +181,10 @@ const REBELS_GAVE_UP: String = "rebels_gave_up"
 ## Loyal soldiers joined the rebels, and rebels plundered a site they came past ([Mutiny]).
 const SOLDIERS_DESERTED: String = "soldiers_deserted"
 const REBELS_PLUNDERED: String = "rebels_plundered"
+## Rebelling elites ([EliteRaids]) sold "count" captives and hold "left" more; and one of their bands was beaten by player "victor": so many
+## captives ("people") go home, and the victor gets the goods ("taken").
+const CAPTIVES_SOLD: String = "captives_sold"
+const LOOT_RECOVERED: String = "loot_recovered"
 ## A rebellion lasts: unrest spreads from it now, or its rebels raid and others may rise too.
 const REBELLION_LASTS: String = "rebellion_lasts"
 ## "player" destroyed the camp of the rebels "by" at "pos".
