@@ -112,14 +112,14 @@ func look() -> Array[Row]:
 			row.happiness = mood.happiness
 			row.prosperity = Classes.prosperity(row.kind, mood)
 			row.rebellion = mood.rebellion
-			row.pace = Classes.unrest(Game.content, mood.happiness, 50, Rebellions.boldness(state, player))
+			row.pace = Classes.unrest(Game.content, mood.happiness, 50, Rebellions.boldness(Game.content, state, player))
 			row.reasons = Classes.reasons(Game.content, state, player, id, Classes.ALL, threats)
 			var loyal: int = 0
 			for leader: UnitState in Classes.leaders_of(Game.content, state, player.id) if id == ClassesDef.LEADERS else ([] as Array[UnitState]):
 				var risk: int = Classes.risk_of(Game.content, mood, leader)
 				if risk > row.rebellion:
 					row.rebellion = risk
-					row.pace = Classes.unrest(Game.content, mood.happiness, Classes.loyalty_of(Game.content, leader), Rebellions.boldness(state, player))
+					row.pace = Classes.unrest(Game.content, mood.happiness, Classes.loyalty_of(Game.content, leader), Rebellions.boldness(Game.content, state, player))
 				loyal += Classes.loyalty_of(Game.content, leader)
 			if id == ClassesDef.LEADERS:
 				row.loyalty = roundi(loyal / float(row.people))
@@ -151,7 +151,7 @@ func _average(row: Row, player: PlayerState, id: String, threats: Dictionary[Vec
 		loyalty += mood.loyalty * heads
 		if mood.rebellion > rebellion:
 			rebellion = mood.rebellion
-			row.pace = Classes.unrest(Game.content, mood.happiness, mood.loyalty, Rebellions.boldness(state, player))
+			row.pace = Classes.unrest(Game.content, mood.happiness, mood.loyalty, Rebellions.boldness(Game.content, state, player))
 			row.worst = at
 		for reason: Classes.Reason in Classes.reasons(Game.content, state, player, id, at, threats):
 			if not weights.has(reason.cause):
@@ -277,9 +277,14 @@ static func _ready_text(row: Row) -> String:
 	var player: PlayerState = state.current()
 	if not Game.content.rebellions.kinds.has(row.kind.id):
 		return Lang.t("They are ready to rise up")
-	var rebels: PlayerState = Rebellions.against(state, player.id)
-	if rebels != null:
-		return Lang.t("They are in open rebellion") if rebels.rebellion.class_id == row.kind.id and (row.kind.id != ClassesDef.COMMONERS or rebels.rebellion.place == row.worst) else Lang.t("They will rise up when the other rebellion is over")
+	for rebels: PlayerState in Rebellions.all_against(state, player.id):
+		if rebels.rebellion.class_id == row.kind.id and (row.kind.id != ClassesDef.COMMONERS or rebels.rebellion.place == row.worst):
+			return Lang.t("They are in open rebellion")
+	var wait: int = Rebellions.may_break_out(Game.content, state, player.id)
+	if wait < 0:
+		return Lang.t("They will rise up when another rebellion is over")
+	if wait > 0:
+		return Lang.n("They rise up in %d month even if the other rebellion goes on", "They rise up in %d months even if the other rebellion goes on", wait) % wait
 	var calm: int = player.calm_until - state.turn
 	if calm > 0:
 		return Lang.n("They will rise up when the calm is over, in %d month", "They will rise up when the calm is over, in %d months", calm) % calm
@@ -566,7 +571,7 @@ func _slaves_pace() -> int:
 		people += Housing.people_in(Game.content, state, at)
 	var in_armies: int = Classes.count(Game.content, state, state.current().id, ClassesDef.SLAVES, Classes.ALL, [])
 	return Classes.stir(Game.content, Classes.slave_share(in_regions, in_armies, people), floori(outside * 100.0 / maxi(in_regions + in_armies, 1)),
-		Rebellions.boldness(state, state.current()))
+		Rebellions.boldness(Game.content, state, state.current()))
 
 
 func _add_slaves(facts: VBoxContainer, row: Row) -> void:

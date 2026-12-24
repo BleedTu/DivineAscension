@@ -1,7 +1,7 @@
 class_name HudLayout
 extends RefCounted
-## Where things are on the map screen: the inspector ([TileBar]) in the middle of the bottom edge, the bar of a rebellion
-## ([RebellionBar]) upright on its left, and the items, messages and other lines around them.
+## Where things are on the map screen: the inspector ([TileBar]) in the middle of the bottom edge, the bars of rebellions
+## ([RebellionBars]) upright on its left, and the items, messages and other lines around them.
 
 const EDGE: float = 8.0
 const GAP: float = 6.0
@@ -11,7 +11,9 @@ const HELP: float = 46.0
 const LEAST: float = 150.0
 
 var root: Control
-var rebellion: RebellionBar
+var rebellion: Control
+## The last of the buttons in the lower left corner: the bars stand above it when they reach that far.
+var corner: Control
 var inspector: TileBar
 ## The item panel's column at the right edge.
 var items: Control
@@ -28,7 +30,10 @@ func place() -> void:
 	var bottom: float = -EDGE - (HELP if help.visible else 0.0)
 	_corner(inspector, Control.PRESET_CENTER_BOTTOM, Vector2(0.0, bottom), Control.GROW_DIRECTION_BOTH)
 	rebellion.custom_minimum_size = Vector2(0.0, maxf(inspector.size.y, LEAST))
-	_corner(rebellion, Control.PRESET_CENTER_BOTTOM, Vector2(-inspector.size.x / 2.0 - GAP, bottom), Control.GROW_DIRECTION_BEGIN)
+	var beside: float = -inspector.size.x / 2.0 - GAP
+	var reaches: float = root.size.x / 2.0 + beside - rebellion.get_combined_minimum_size().x
+	var lifted: float = minf(bottom, corner.position.y - root.size.y - GAP) if reaches < corner.position.x + corner.size.x + GAP else bottom
+	_corner(rebellion, Control.PRESET_CENTER_BOTTOM, Vector2(beside, lifted), Control.GROW_DIRECTION_BEGIN)
 	# On narrow screens the items would reach behind the inspector: then they stand above it.
 	var narrow: bool = inspector.visible and (root.size.x + inspector.size.x) / 2.0 + GAP > root.size.x - EDGE - items.get_combined_minimum_size().x
 	var over: float = minf(bottom - inspector.size.y - GAP, -64.0) if narrow else -64.0

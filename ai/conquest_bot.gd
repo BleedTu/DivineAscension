@@ -1087,7 +1087,8 @@ static func _site_value(content: ContentDB, state: GameState, site: SiteState, p
 	if not def.traits.is_empty() and not def.is_camp():
 		value += TRAIT_VALUE
 	if _our_rebels(state, player_id, site.owner):
-		value += REBEL_CAMP_VALUE if def.id == content.rebellions.camp else REBEL_VALUE
+		# The longer they have fought, the more it hurts to let them go on.
+		value += (REBEL_CAMP_VALUE if def.id == content.rebellions.camp else REBEL_VALUE) * (1.0 + Rebellions.age_of(state, state.players[site.owner]) / 12.0)
 	return value
 
 

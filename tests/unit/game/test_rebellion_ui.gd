@@ -124,3 +124,31 @@ func test_the_news_of_a_rebellion() -> void:
 	for type: String in [GameEvent.REBELS_FLED, GameEvent.REBELS_GAVE_UP, GameEvent.REBEL_CAMP_DESTROYED, GameEvent.PROMISE_KEPT, GameEvent.PROMISE_BROKEN]:
 		texts[hud.rebellion_text(GameEvent.make(type, data))] = true
 	assert_eq(texts.size(), 10, "each its own")
+
+
+func test_several_rebellions_have_a_bar_and_a_window_each() -> void:
+	var state: GameState = Game.core.state
+	_seat.rebellion.began = state.turn - 20
+	var other: PlayerState = Rebellions._new_seat(Game.content, state, 0, _seat.rebellion.place)
+	Rebellions._begin(state, other, 0, ClassesDef.SOLDIERS, _seat.rebellion.place)
+	var bars: RebellionBars = RebellionBars.new()
+	add_child_autofree(bars)
+	bars.refresh()
+	assert_eq([bars._bars[0].seat, bars._bars[1].seat], [_seat.id, other.id], "the oldest first")
+	watch_signals(bars)
+	_button(bars._bars[1], "Demands").pressed.emit()
+	assert_signal_emitted_with_parameters(bars, "window_requested", [other.id])
+	var window: RebellionWindow = RebellionWindow.new()
+	add_child_autofree(window)
+	window.open(other.id)
+	assert_string_contains(_texts(window), "They do not negotiate")
+	assert_string_contains(_texts(window), "rebel 50% faster")
+	assert_string_contains(_texts(window), "when your last rebellion is over")
+	assert_null(_button(window, "Give in"))
+	window.open()
+	assert_not_null(_button(window, "Give in"), "the oldest: commoners")
+	other.eliminated = true
+	bars.refresh()
+	assert_false(bars._bars[1].visible)
+	window.open(other.id)
+	assert_false(window.visible)

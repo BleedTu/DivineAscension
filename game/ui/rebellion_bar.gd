@@ -1,6 +1,6 @@
 class_name RebellionBar
 extends PanelContainer
-## The rebellion the player fights ([Rebellions]), where [HudLayout] puts it: who rose up where, and a bar with how strong they are in
+## One rebellion the player fights ([Rebellions]), among the others in [RebellionBars]: who rose up where, and a bar with how strong they are in
 ## percent of what they started with, marked at 100. A click goes to their camp; the button shows what they want
 ## ([RebellionWindow]). Hidden in calm times.
 
@@ -8,6 +8,12 @@ signal goto_requested(pos: WorldPos)
 signal window_requested
 
 const TITLE: Color = Color(1.0, 0.86, 0.76)
+
+## The seat of its rebels; [constant OLDEST]: whoever has fought the player longest, [constant NONE]: nobody.
+const OLDEST: int = -1
+const NONE: int = -2
+
+var seat: int = OLDEST
 
 ## The strength as a number, under the bar.
 var _percent: Label
@@ -29,7 +35,7 @@ func _ready() -> void:
 	gui_input.connect(func(event: InputEvent) -> void:
 		var click: InputEventMouseButton = event as InputEventMouseButton
 		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
-			var at: WorldPos = heart_of(Rebellions.against(Game.core.state, Game.core.state.current().id))
+			var at: WorldPos = heart_of(rebels(seat))
 			if at != null:
 				goto_requested.emit(at)
 			accept_event())
@@ -59,37 +65,48 @@ func _build() -> void:
 
 func refresh() -> void:
 	var state: GameState = Game.core.state
-	var seat: PlayerState = Rebellions.against(state, state.current().id)
-	visible = seat != null
-	if seat == null:
+	var shown: PlayerState = rebels(seat)
+	visible = shown != null
+	if shown == null:
 		return
-	var region: String = RegionInfo.name_of(seat.rebellion.place.x, seat.rebellion.place.y)
-	_bar.strength = Rebellions.percent_of(Game.content, state, seat)
-	_bar.most = Game.content.rebellions.most
+	var region: String = RegionInfo.name_of(shown.rebellion.place.x, shown.rebellion.place.y)
+	_bar.strength = Rebellions.percent_of(Game.content, state, shown)
+	_bar.most = Rebellions.most_of(Game.content, state, shown)
 	_bar.queue_redraw()
-	var faction: String = state.players[seat.rebellion.against].faction_id
-	tooltip_text = Lang.t("The %s of %s rebel against you. Click: go to their camp.") % [Game.content.classes.of(faction, seat.rebellion.class_id).name, region]
+	var faction: String = state.players[shown.rebellion.against].faction_id
+	tooltip_text = Lang.t("The %s of %s rebel against you. Click: go to their camp.") % [Game.content.classes.of(faction, shown.rebellion.class_id).name, region]
 	_percent.text = "%d%%" % _bar.strength
 
 
+## The rebels of seat [param id] when they fight the current player now ([constant OLDEST]: those who have longest), else null.
+static func rebels(id: int) -> PlayerState:
+	var state: GameState = Game.core.state
+	if id == OLDEST:
+		return Rebellions.against(state, state.current().id)
+	for one: PlayerState in Rebellions.all_against(state, state.current().id):
+		if one.id == id:
+			return one
+	return null
+
+
 ## "Rebellion in Swanbury: Commoners".
-static func title_of(seat: PlayerState) -> String:
-	var rebellion: RebellionState = seat.rebellion
+static func title_of(who: PlayerState) -> String:
+	var rebellion: RebellionState = who.rebellion
 	var faction: String = Game.core.state.players[rebellion.against].faction_id
 	return Lang.t("Rebellion in %s: %s") % [RegionInfo.name_of(rebellion.place.x, rebellion.place.y), Game.content.classes.of(faction, rebellion.class_id).name]
 
 
-## Where to look for the rebels of [param seat]: their camp, else a site or band of theirs, else null.
-static func heart_of(seat: PlayerState) -> WorldPos:
-	if seat == null:
+## Where to look for the rebels of [param who]: their camp, else a site or band of theirs, else null.
+static func heart_of(who: PlayerState) -> WorldPos:
+	if who == null:
 		return null
 	var state: GameState = Game.core.state
-	var camp: SiteState = state.get_site(seat.rebellion.camp)
-	if camp != null and camp.owner == seat.id:
+	var camp: SiteState = state.get_site(who.rebellion.camp)
+	if camp != null and camp.owner == who.id:
 		return camp.pos
-	for site: SiteState in state.sites_of(seat.id):
+	for site: SiteState in state.sites_of(who.id):
 		return site.pos
-	for army: ArmyState in state.armies_of(seat.id, true):
+	for army: ArmyState in state.armies_of(who.id, true):
 		return army.pos
 	return null
 

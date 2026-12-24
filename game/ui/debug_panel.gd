@@ -222,6 +222,10 @@ func _cheats_tab() -> Control:
 		var command: DebugCommand = _army_cheat("rebellion")
 		command.def_id = ClassesDef.SOLDIERS
 		Game.submit(command), "Your soldiers (at least 34) rise up when this month ends, garrisons first"))
+	people_row.add_child(_button("Rebellions +1 year", func() -> void:
+		var command: DebugCommand = _army_cheat("rebellion")
+		command.def_id = "older"
+		Game.submit(command), "Every rebellion against you has lasted 12 months more: unrest spreads, they raid, and others may rise up"))
 	var items: HBoxContainer = HBoxContainer.new()
 	tab.add_child(items)
 	_item_pick = _picker(Game.content.items.keys(), func(id: String) -> String: return Game.content.get_item(id).name)

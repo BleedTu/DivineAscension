@@ -2,7 +2,7 @@ class_name Hud
 extends CanvasLayer
 ## The on-screen interface: month and player bar with income and the Chaos level, turn, save and window buttons;
 ## the economy ([EconomyWindow]), the land and its people ([LandWindow]), one region ([RegionWindow]) and one tile
-## ([TileWindow]); the worlds as planets under it ([WorldBar], right click: [WorldInfo]) and a rebellion upright beside the status bar ([RebellionBar], placed by [HudLayout]); the recruit window ([RecruitWindow]); the
+## ([TileWindow]); the worlds as planets under it ([WorldBar], right click: [WorldInfo]) and rebellions upright beside the status bar ([RebellionBars], placed by [HudLayout]); the recruit window ([RecruitWindow]); the
 ## ritual and item panels for a selected army, the banner for players counting months toward a win, the ways to
 ## win, the chronicle of events, the status bar about the focused tile or the one under the mouse ([TileBar]), the map views ([MapVision]), messages, the key help (F1, hidden at first), the new
 ## game dialog and the end screen; the list of your armies on the selected tile; the report of the last month
@@ -23,7 +23,7 @@ var _status: Label
 var _treasury: HBoxContainer
 var _world_bar: WorldBar
 var _world_info: WorldInfo
-var _rebellion_bar: RebellionBar
+var _rebellion_bars: RebellionBars
 var _rebellion_window: RebellionWindow
 var _tile_info: TileBar
 ## Where the inspector and the rebellion bar stand.
@@ -241,10 +241,10 @@ func _build() -> void:
 	_world_bar.map_view = map_view
 	_world_bar.describe = wilds_line
 	root.add_child(_world_bar)
-	_rebellion_bar = RebellionBar.new()
-	root.add_child(_rebellion_bar)
-	_rebellion_bar.goto_requested.connect(_go_to)
-	_rebellion_bar.window_requested.connect(open_rebellion)
+	_rebellion_bars = RebellionBars.new()
+	root.add_child(_rebellion_bars)
+	_rebellion_bars.goto_requested.connect(_go_to)
+	_rebellion_bars.window_requested.connect(open_rebellion)
 
 	commander_panel = CommanderPanel.new()
 	root.add_child(commander_panel)
@@ -375,13 +375,14 @@ func _build() -> void:
 func _build_layout(root: Control, side: Control) -> void:
 	_layout = HudLayout.new()
 	_layout.root = root
-	_layout.rebellion = _rebellion_bar
+	_layout.rebellion = _rebellion_bars
+	_layout.corner = _vision_button
 	_layout.inspector = _tile_info
 	_layout.items = side
 	_layout.goals = _goal_banner
 	_layout.help = _help
 	_layout.message = _message
-	for moved: Control in [root, side, _rebellion_bar, _tile_info]:
+	for moved: Control in [root, side, _rebellion_bars, _tile_info]:
 		moved.resized.connect(_place_soon)
 	_tile_info.visibility_changed.connect(_place_soon)
 	_layout.place()
@@ -572,7 +573,7 @@ func _refresh() -> void:
 	_vision_button.visible = state.regions
 	_show_vision_choice()
 	_world_bar.refresh()
-	_rebellion_bar.refresh()
+	_rebellion_bars.refresh()
 	if _rebellion_window.visible:
 		_rebellion_window.refresh()
 	_status.text = Lang.t("  %s, Year %d  | ") % [month.name, Game.content.year_for_turn(state.turn)]
@@ -664,10 +665,10 @@ func open_place(pos: WorldPos, tile: bool) -> void:
 		_region_window.open(pos.world, Game.core.state.worlds[pos.world].regions.region_at(pos.cell))
 
 
-## Opens the window about the rebellion the player fights.
-func open_rebellion() -> void:
+## Opens the window about the rebels of seat [param seat] (-1: those who have fought the player longest).
+func open_rebellion(seat: int = RebellionBar.OLDEST) -> void:
 	if Game.core != null and not Game.core.state.is_over():
-		_rebellion_window.open()
+		_rebellion_window.open(seat)
 
 
 func _close_land_windows() -> void:
@@ -956,7 +957,7 @@ func _on_events(events: Array[GameEvent]) -> void:
 					var restless: String = unrest_text(event)
 					_say(restless)
 					_chronicle.add(restless)
-			GameEvent.REBELLION_STARTED, GameEvent.REBELLION_ENDED, GameEvent.SOLDIERS_DESERTED, GameEvent.REBELS_PLUNDERED, GameEvent.REBELS_FLED, GameEvent.REBELS_GAVE_UP, GameEvent.REBEL_CAMP_DESTROYED, \
+			GameEvent.REBELLION_STARTED, GameEvent.REBELLION_ENDED, GameEvent.REBELLION_LASTS, GameEvent.SOLDIERS_DESERTED, GameEvent.REBELS_PLUNDERED, GameEvent.REBELS_FLED, GameEvent.REBELS_GAVE_UP, GameEvent.REBEL_CAMP_DESTROYED, \
 					GameEvent.PROMISE_KEPT, GameEvent.PROMISE_BROKEN:
 				var uproar: String = rebellion_text(event) if player_id == human else ""
 				if not uproar.is_empty():
@@ -1129,6 +1130,10 @@ func rebellion_text(event: GameEvent) -> String:
 				Rebellions.WON:
 					return Lang.t("The rebels have won: %s belongs to its people now, and they will defend it.") % called
 			return Lang.t("The rebels of %s no longer fight you: you do not rule there any more.") % called
+		GameEvent.REBELLION_LASTS:
+			if DictRead.get_bool(event.data, "raids"):
+				return Lang.t("The rebellion in %s has lasted a year: its rebels start to raid the regions beside it, and others may rise up too.") % called
+			return Lang.t("The rebellion in %s goes on: unrest spreads to all your other people, more every month.") % called
 		GameEvent.SOLDIERS_DESERTED:
 			return Lang.n("%d soldier in %s deserts to the rebels.", "%d soldiers in %s desert to the rebels.", count) % [count, called]
 		GameEvent.REBELS_PLUNDERED:
@@ -1137,7 +1142,7 @@ func rebellion_text(event: GameEvent) -> String:
 			for good: Variant in DictRead.get_dict(event.data, "taken"):
 				goods[str(good)] = DictRead.get_int(DictRead.get_dict(event.data, "taken"), str(good))
 			var where: String = Game.content.get_site(robbed.def_id).name if robbed != null else Lang.t("a site")
-			return Lang.t("Rebel soldiers plunder your %s at (%d, %d): %s.") % [where, at.x, at.y, Economy.describe(goods) if not goods.is_empty() else Lang.t("there was nothing to take")]
+			return Lang.t("Rebels plunder your %s at (%d, %d): %s.") % [where, at.x, at.y, Economy.describe(goods) if not goods.is_empty() else Lang.t("there was nothing to take")]
 		GameEvent.REBELS_FLED:
 			return Lang.n("%d beaten rebel flees to the others.", "%d beaten rebels flee to the others.", count) % count
 		GameEvent.REBELS_GAVE_UP:

@@ -1,6 +1,6 @@
 class_name RebellionWindow
 extends ModalPanel
-## The rebellion the player fights ([Rebellions]): how strong the rebels are and what makes them stronger or weaker, how it
+## One rebellion the player fights ([Rebellions]): how strong the rebels are and what makes them stronger or weaker, how it
 ## ends, what they want, and the button to give in ([GiveInCommand]). Opened from the [RebellionBar].
 
 signal goto_requested(pos: WorldPos)
@@ -8,7 +8,12 @@ signal goto_requested(pos: WorldPos)
 const WIDE: float = 560.0
 
 
-func open() -> void:
+## The seat of the rebels shown ([member RebellionBar.seat]).
+var rebels: int = RebellionBar.OLDEST
+
+
+func open(seat: int = RebellionBar.OLDEST) -> void:
+	rebels = seat
 	refresh()
 
 
@@ -16,17 +21,23 @@ func open() -> void:
 func refresh() -> void:
 	clear_body()
 	var state: GameState = Game.core.state
-	var seat: PlayerState = Rebellions.against(state, state.current().id)
+	var seat: PlayerState = RebellionBar.rebels(rebels)
 	visible = seat != null
 	if seat == null:
 		return
+	rebels = seat.id
 	set_title(RebellionBar.title_of(seat))
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	column.add_child(ModalPanel.header(Lang.t("Their strength")))
 	column.add_child(Parchment.box(_strength(state, seat)))
+	column.add_child(ModalPanel.header(Lang.t("The longer it lasts")))
+	column.add_child(Parchment.box(_lasting(state, seat)))
 	column.add_child(ModalPanel.header(Lang.t("How it ends")))
-	column.add_child(Parchment.box(_ends(seat)))
+	var ends: VBoxContainer = _ends(seat)
+	if Rebellions.all_against(state, state.current().id).size() > 1:
+		ends.add_child(TileWindow.told("happy", Lang.t("The calm months begin only when your last rebellion is over")))
+	column.add_child(Parchment.box(ends))
 	column.add_child(ModalPanel.header(Lang.t("What they want")))
 	column.add_child(Parchment.box(_wants(state, seat)))
 	add_scrolled(column, WIDE)
@@ -49,13 +60,13 @@ func refresh() -> void:
 
 
 func _strength(state: GameState, seat: PlayerState) -> VBoxContainer:
-	var rules: RebellionsDef = Game.content.rebellions
 	var rebellion: RebellionState = seat.rebellion
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
 	var bar: RebellionBar.Strength = RebellionBar.Strength.new()
 	bar.strength = Rebellions.percent_of(Game.content, state, seat)
-	bar.most = rules.most
+	var most: int = Rebellions.most_of(Game.content, state, seat)
+	bar.most = most
 	bar.custom_minimum_size = Vector2(0, 20)
 	column.add_child(bar)
 	var fighters: int = Rebellions.fighters_of(state, seat.id)
@@ -72,7 +83,7 @@ func _strength(state: GameState, seat: PlayerState) -> VBoxContainer:
 	var slaves: bool = rebellion.class_id == ClassesDef.SLAVES
 	if slaves:
 		column.add_child(TileWindow.told("growth", Lang.n("%d more slave joins them this month: more, the more land they control", "%d more slaves join them this month: more, the more land they control", more) % more if more > 0
-			else Lang.t("Nobody joins them now: they can grow only while they hold a site and slaves are left in the region, to %d%% at most") % rules.most))
+			else Lang.t("Nobody joins them now: they can grow only while they hold a site and slaves are left in the region, to %d%% at most") % most))
 		return column
 	if rebellion.class_id == ClassesDef.SOLDIERS:
 		column.add_child(TileWindow.told("growth", Lang.n("%d soldier of yours in the region deserts to them this month. Happy soldiers (50 or more) stay: pay them", "%d soldiers of yours in the region desert to them this month. Happy soldiers (50 or more) stay: pay them", more) % more if more > 0
@@ -80,7 +91,28 @@ func _strength(state: GameState, seat: PlayerState) -> VBoxContainer:
 		return column
 	column.add_child(TileWindow.told("growth", Lang.n("%d more joins them this month: more, the more land they control and the unhappier the people are",
 		"%d more join them this month: more, the more land they control and the unhappier the people are", more) % more if more > 0
-		else Lang.t("Nobody joins them now: they can grow only while they hold their camp or a site, to %d%% at most") % rules.most))
+		else Lang.t("Nobody joins them now: they can grow only while they hold their camp or a site, to %d%% at most") % most))
+	return column
+
+
+## What gets worse with time, and when.
+func _lasting(state: GameState, seat: PlayerState) -> VBoxContainer:
+	var rules: RebellionsDef = Game.content.rebellions
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	var spreads: int = Rebellions.spreading(Game.content, state, state.current().id)
+	if spreads >= rules.unrest_most:
+		column.add_child(TileWindow.told("unhappy", Lang.t("Unrest has spread: all your other people rebel %d%% faster") % spreads))
+	elif spreads > 0:
+		column.add_child(TileWindow.told("unhappy", Lang.t("Unrest spreads: all your other people rebel %d%% faster, more every month, up to %d%%") % [spreads, rules.unrest_most]))
+	else:
+		var left: int = maxi(rules.unrest_from - 1 - Rebellions.age_of(state, seat), 1)
+		column.add_child(TileWindow.told("unhappy", Lang.n("In %d month unrest starts to spread to all your other people", "In %d months unrest starts to spread to all your other people", left) % left))
+	if Rebellions.lasts(Game.content, state, seat):
+		column.add_child(TileWindow.told("swords", Lang.t("They raid your sites without troops in the regions beside theirs, and can grow to %d%%") % rules.lasting_most))
+	else:
+		var wait: int = maxi(rules.raids_from - Rebellions.age_of(state, seat), 1)
+		column.add_child(TileWindow.told("swords", Lang.n("In %d month they start to raid the regions beside theirs, and others may rise up too", "In %d months they start to raid the regions beside theirs, and others may rise up too", wait) % wait))
 	return column
 
 

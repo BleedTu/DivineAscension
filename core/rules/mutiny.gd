@@ -36,11 +36,13 @@ static func heart(content: ContentDB, state: GameState, player: int) -> Vector2i
 			or moods[ClassesDef.SOLDIERS].rebellion < Classes.FULL_REBELLION:
 		return Classes.ALL
 	var best: Vector2i = Classes.ALL
-	var most: int = -1
+	var most: int = -Rebellions.BURNING - 1
 	for place: Vector2i in Classes.regions_of(content, state, player):
 		var here: int = 0
 		for army: ArmyState in armies_in(content, state, player, place):
 			here += soldiers_of(content, army).size()
+		# Where others fight already only when there is no other region.
+		here -= Rebellions.BURNING if Rebellions.burns(state, place) else 0
 		if here > most:
 			most = here
 			best = place
@@ -273,7 +275,7 @@ static func plunder(content: ContentDB, state: GameState, seat: PlayerState, arm
 			continue
 		robbed[site.id] = true
 		var taken: Dictionary[String, int] = {}
-		var takes: Dictionary[String, int] = content.rebellions.kinds[ClassesDef.SOLDIERS].plunder
+		var takes: Dictionary[String, int] = content.rebellions.plunder
 		for good: String in takes:
 			var amount: int = mini(takes[good] * army.units.size(), holder.resources[good] if holder.resources.has(good) else 0)
 			if amount > 0:
@@ -283,7 +285,7 @@ static func plunder(content: ContentDB, state: GameState, seat: PlayerState, arm
 	return []
 
 
-## Soldiers who won send one of [param bands] at a time to plunder the regions beside theirs, every so many months. Marks it in
+## Soldiers who won, and all rebels who have fought for long ([method Rebellions.lasts]), send one of [param bands] at a time to plunder the regions beside theirs, every so many months. Marks it in
 ## [param busy].
 static func raid(content: ContentDB, state: GameState, seat: PlayerState, bands: Array[ArmyState], reaches: Dictionary[int, Pathfinder.Reach],
 		busy: Dictionary[int, bool], robbed: Dictionary[int, bool]) -> Array[GameEvent]:
@@ -294,7 +296,7 @@ static func raid(content: ContentDB, state: GameState, seat: PlayerState, bands:
 			raider = band
 	if raider == null:
 		rebellion.raider = 0
-		if state.turn < rebellion.raided + content.rebellions.kinds[ClassesDef.SOLDIERS].raids:
+		if state.turn < rebellion.raided + content.rebellions.raids:
 			return []
 		for band: ArmyState in bands:
 			if raider == null or band.units.size() > raider.units.size():

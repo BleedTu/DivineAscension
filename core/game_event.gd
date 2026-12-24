@@ -177,6 +177,8 @@ const REBELS_GAVE_UP: String = "rebels_gave_up"
 ## Loyal soldiers joined the rebels, and rebels plundered a site they came past ([Mutiny]).
 const SOLDIERS_DESERTED: String = "soldiers_deserted"
 const REBELS_PLUNDERED: String = "rebels_plundered"
+## A rebellion lasts: unrest spreads from it now, or its rebels raid and others may rise too.
+const REBELLION_LASTS: String = "rebellion_lasts"
 ## "player" destroyed the camp of the rebels "by" at "pos".
 const REBEL_CAMP_DESTROYED: String = "rebel_camp_destroyed"
 ## What "player" promised the people of "region" of "world" was done, or not in time.

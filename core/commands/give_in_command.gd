@@ -22,8 +22,8 @@ func type_name() -> String:
 
 
 func validate(content: ContentDB, state: GameState) -> CommandResult:
-	var seat: PlayerState = Rebellions.against(state, player)
-	if seat == null or seat.id != rebels:
+	var seat: PlayerState = state.players[rebels] if rebels >= 0 and rebels < state.players.size() else null
+	if seat == null or not Rebellions.all_against(state, player).has(seat):
 		return CommandResult.refused(Lang.t("Nobody there rebels against you."))
 	if content.rebellions.kinds[seat.rebellion.class_id].price.is_empty():
 		return CommandResult.refused(Lang.t("They do not negotiate."))

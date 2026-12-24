@@ -286,12 +286,12 @@ func test_giving_in_costs_goods_a_promise_and_makes_others_bolder() -> void:
 	assert_eq(_all_people(core), people, "everybody went home")
 	assert_eq(core.state.sites_of(0).size(), 6)
 	assert_eq(core.state.players[0].calm_until, 0, "no calm months")
-	assert_eq(Rebellions.boldness(core.state, core.state.players[0]), 10)
+	assert_eq(Rebellions.boldness(core.content, core.state, core.state.players[0]), 10)
 	assert_eq([Classes.unrest(core.content, 20), Classes.unrest(core.content, 20, 50, 10)], [600, 660])
 	assert_eq(_region(core).moods["commoners"].promised, core.state.turn + 24)
 	assert_false(GiveInCommand.create(0, seat.id).validate(core.content, core.state).ok, "it is over")
 	core.state.turn += 24
-	assert_eq(Rebellions.boldness(core.state, core.state.players[0]), 0)
+	assert_eq(Rebellions.boldness(core.content, core.state, core.state.players[0]), 0)
 
 
 func test_a_promise_is_kept_or_broken() -> void:
@@ -459,7 +459,7 @@ func test_giving_in_to_slaves_sets_them_free_and_some_leave() -> void:
 	assert_eq(_slave_count(core), 0)
 	assert_eq(_all_people(core), people - 30, "no region beside this one: they are gone")
 	assert_eq(core.state.players[0].calm_until, 0)
-	assert_eq(Rebellions.boldness(core.state, core.state.players[0]), 10)
+	assert_eq(Rebellions.boldness(core.content, core.state, core.state.players[0]), 10)
 	assert_false(_region(core).moods.has("commoners") and _region(core).moods["commoners"].promised > 0, "nothing is promised")
 	assert_eq(army.units.size(), 6)
 
@@ -506,3 +506,129 @@ func test_slaves_never_control_the_home_or_the_tiles_of_troops() -> void:
 	for held: ArmyState in [army, guard]:
 		assert_eq(map.strength_at(0, map.tile_of(held.pos.cell)), 100)
 		assert_eq(map.strength_at(Rebellions.against(core.state, 0).id, map.tile_of(held.pos.cell)), 0)
+
+
+# --- Rebellions that last ---
+
+## Two regions of player 0, the second with 100 people beside the first; both furious.
+func _two_lands() -> GameCore:
+	var core: GameCore = _land()
+	var map: RegionMap = core.state.worlds[0].regions
+	var second: RegionMap.Region = RegionMap.Region.new()
+	second.centre = Vector2i(12, 1)
+	second.middle = second.centre
+	second.land = HIGH * 4
+	second.obeys = 0
+	second.free = {"human": 100}
+	second.start = 100
+	map.list.append(second)
+	for index: int in map.tiles.size():
+		if index % WIDE >= 10:
+			map.tiles[index] = 1
+	# Worked out from the tiles before.
+	map.cells.clear()
+	map.beside.clear()
+	map.open_sea.clear()
+	map.index_key = Vector2i(-1, -1)
+	map.control_key = Vector3i(-1, -1, -1)
+	_obey(core, 0)
+	Classes.start(core.content, core.state)
+	for region: RegionMap.Region in map.list:
+		var mood: ClassMood = Classes.fresh(core.content, "", "commoners")
+		mood.happiness = 10
+		mood.rebellion = Classes.FULL_REBELLION
+		region.moods["commoners"] = mood
+	return core
+
+
+func _later(core: GameCore, months: int) -> void:
+	core.state.turn += months
+
+
+func test_another_rises_after_a_year_but_no_more_than_three() -> void:
+	var core: GameCore = _two_lands()
+	_month(core)
+	assert_eq(Rebellions.all_against(core.state, 0).size(), 1)
+	assert_eq(Rebellions.may_break_out(core.content, core.state, 0), 12)
+	_later(core, 11)
+	_month(core)
+	assert_eq(Rebellions.all_against(core.state, 0).size(), 1, "not yet")
+	_later(core, 1)
+	_month(core)
+	var all: Array[PlayerState] = Rebellions.all_against(core.state, 0)
+	assert_eq(all.size(), 2, "the other region rises too")
+	assert_ne(all[0].rebellion.place, all[1].rebellion.place)
+	assert_lt(all[0].rebellion.began, all[1].rebellion.began, "the oldest first")
+	assert_false(Relations.at_war(core.content, core.state, all[0].id, all[1].id), "they leave each other alone")
+	_later(core, 12)
+	_slaves(core, 60, 0)
+	_month(core)
+	assert_eq(Rebellions.all_against(core.state, 0).size(), 3)
+	assert_eq(Rebellions.may_break_out(core.content, core.state, 0), -1, "three at most")
+	_later(core, 40)
+	core.state.players[0].moods["soldiers"] = core.state.players[0].moods["slaves"]
+	_month(core)
+	assert_lte(Rebellions.all_against(core.state, 0).size(), 3)
+
+
+func test_the_calm_begins_when_the_last_is_over() -> void:
+	var core: GameCore = _two_lands()
+	_month(core)
+	_later(core, 12)
+	_month(core)
+	var all: Array[PlayerState] = Rebellions.all_against(core.state, 0)
+	Rebellions._end(core.content, core.state, all[0], Rebellions.BEATEN)
+	assert_eq(core.state.players[0].calm_until, 0, "the other goes on")
+	Rebellions._end(core.content, core.state, all[1], Rebellions.BEATEN)
+	assert_eq(core.state.players[0].calm_until, core.state.turn + 6)
+
+
+func test_unrest_spreads_the_longer_it_lasts() -> void:
+	var core: GameCore = _land()
+	_risen(core)
+	var began: int = core.state.turn
+	for expected: Vector2i in [Vector2i(5, 0), Vector2i(6, 5), Vector2i(7, 10), Vector2i(15, 50), Vector2i(40, 50)]:
+		core.state.turn = began + expected.x
+		assert_eq(Rebellions.boldness(core.content, core.state, core.state.players[0]), expected.y, "after %d months" % expected.x)
+	assert_eq(Rebellions.boldness(core.content, core.state, core.state.players[1]), 0)
+	core.state.turn = began + 6
+	assert_false(DictRead.get_bool(_find(_month(core), GameEvent.REBELLION_LASTS).data, "raids"), "the player is told")
+	GiveInCommand.create(0, Rebellions.against(core.state, 0).id).apply(core.content, core.state)
+	assert_eq(core.state.players[0].bold, 10, "only what giving in brings stays")
+
+
+func test_after_a_year_they_raid_the_region_beside_and_grow_further() -> void:
+	var core: GameCore = _two_lands()
+	core.state.worlds[0].regions.list[1].moods.clear()
+	_month(core)
+	var seat: PlayerState = Rebellions.against(core.state, 0)
+	assert_eq(seat.rebellion.place, Vector2i(0, 0))
+	assert_eq(Rebellions.most_of(core.content, core.state, seat), 300)
+	var early: Array[GameEvent] = RebelMoves.month_passed(core.content, core.state)
+	assert_null(_find(early, GameEvent.REBELS_PLUNDERED))
+	_later(core, 12)
+	assert_eq(Rebellions.most_of(core.content, core.state, seat), 400)
+	var raids: int = 0
+	for _count: int in 12:
+		for army: ArmyState in core.state.armies_of(seat.id, true):
+			army.rest(core.content)
+		for event: GameEvent in RebelMoves.month_passed(core.content, core.state):
+			raids += 1 if event.type == GameEvent.REBELS_PLUNDERED else 0
+		_later(core, 1)
+	assert_between(raids, 1, 3, "one band every five months")
+
+
+func test_giving_in_to_one_of_several() -> void:
+	var core: GameCore = _two_lands()
+	_month(core)
+	var cheat: DebugCommand = DebugCommand.create(0, "rebellion")
+	cheat.def_id = "older"
+	cheat.army_id = _army(core, 0, Vector2i(7, 4), 1).id
+	cheat.apply(core.content, core.state)
+	_month(core)
+	var all: Array[PlayerState] = Rebellions.all_against(core.state, 0)
+	assert_eq(all.size(), 2)
+	assert_true(GiveInCommand.create(0, all[1].id).validate(core.content, core.state).ok)
+	GiveInCommand.create(0, all[1].id).apply(core.content, core.state)
+	assert_eq(Rebellions.all_against(core.state, 0), [all[0]] as Array[PlayerState])
+	assert_false(GiveInCommand.create(0, all[1].id).validate(core.content, core.state).ok, "over")
