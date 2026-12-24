@@ -58,9 +58,16 @@ func test_a_unit_never_gets_a_wound_it_has() -> void:
 func test_survivors_of_a_battle_keep_wounds_from_heavy_blows() -> void:
 	var attackers: ArmyState = _army(0, {"dawn_herald": 1, "dawn_swordsman": 30} as Dictionary[String, int])
 	var defenders: ArmyState = _army(GameState.NEUTRAL, {"militia": 30, "brute": 4} as Dictionary[String, int])
-	var report: Battle.Report = Battle.fight(core.content, GameRng.from_seed(4), [attackers] as Array[ArmyState],
-		[defenders] as Array[ArmyState], Battle.Setting.of("plains"))
-	assert_false(report.wounds.is_empty(), "a big battle leaves wounds")
+	# About three such battles in four leave a wound.
+	var report: Battle.Report = null
+	for battle_seed: int in range(1, 11):
+		report = Battle.fight(core.content, GameRng.from_seed(battle_seed), [attackers] as Array[ArmyState],
+			[defenders] as Array[ArmyState], Battle.Setting.of("plains"))
+		if not report.wounds.is_empty():
+			break
+	assert_false(report.wounds.is_empty(), "big battles leave wounds")
+	if report.wounds.is_empty():
+		return
 	for entry: Dictionary in report.wounds:
 		assert_false(report.dead.has(DictRead.get_int(entry, "unit")), "only survivors keep wounds")
 	assert_true(report.to_dict().has("wounds"), "the report carries them")

@@ -1,8 +1,8 @@
 extends GutTest
-## Looking around on the battle screen: zooming out never shifts the field sideways, with or without a panel
-## over it, and a small field can be moved out from under the panel.
+## Looking around on the battle screen: zooming out never shifts the field sideways, and it stays between the bars at the top and
+## bottom.
 
-const PANEL: float = 420.0
+const BOTTOM: float = 67.0
 
 var replay: BattleReplay
 var screen: Vector2
@@ -20,16 +20,16 @@ func _middle() -> float:
 
 
 func test_zooming_out_keeps_the_field_centred() -> void:
-	for sides: Vector2 in [Vector2.ZERO, Vector2(0, PANEL), Vector2(PANEL, 0)]:
-		replay.keep_clear(sides.x, sides.y)
+	for below: float in [0.0, BOTTOM] as Array[float]:
+		replay.bottom = below
 		replay.look_at_middle(60.0)
 		var fitted: int = 0
 		for _step: int in 40:
 			replay._zoom_at(screen * Vector2(0.7, 0.4), 1.0 / 1.15)
 			if replay._field_size.x * replay._cell <= screen.x:
 				fitted += 1
-				assert_almost_eq(_middle(), screen.x * 0.5, 0.01, "panel %s, %.1f px a square" % [sides, replay._cell])
-		assert_gt(fitted, 5, "small enough to fit beside the panel in the end")
+				assert_almost_eq(_middle(), screen.x * 0.5, 0.01, "bottom bar %s, %.1f px a square" % [below, replay._cell])
+		assert_gt(fitted, 5, "small enough to fit in the end")
 
 
 ## A battle of an oracle, whose cast is long, against [param foes] militia, on the screen.
@@ -74,16 +74,55 @@ func test_the_fight_waits_for_a_long_cast_and_ends_the_same() -> void:
 		assert_lt(replay._timer, BattleReplay.FIGHT_SECONDS + 0.01)
 
 
-func test_a_small_field_can_be_moved_out_from_under_the_panel() -> void:
-	replay.keep_clear(0.0, PANEL)
+func test_the_field_stays_between_the_bars() -> void:
+	replay.bottom = BOTTOM
+	var seen: Rect2 = replay.open_view()
+	assert_eq(seen, Rect2(0.0, BattleReplay.BAR_HEIGHT, screen.x, screen.y - BattleReplay.BAR_HEIGHT - BOTTOM))
 	replay.look_at_middle(0.0)
-	var width: float = replay._field_size.x * replay._cell
-	replay._origin.x -= 5000.0
-	replay._clamp_view(true)
-	assert_almost_eq(replay._origin.x + width, screen.x - PANEL, 0.01, "as far as clear of the panel")
-	replay._origin.x += 5000.0
-	replay._clamp_view(true)
-	assert_almost_eq(_middle(), screen.x * 0.5, 0.01, "and back to the middle")
+	var tall: float = replay._field_size.y * replay._cell
+	assert_almost_eq(replay._origin.y + tall * 0.5, seen.get_center().y, 0.01, "a field that fits is in the middle between them")
+	assert_true(replay._origin.y >= seen.position.y - 0.01 and replay._origin.y + tall <= seen.end.y + 0.01, "nothing under a bar")
+	replay.look_at_middle(60.0)
+	replay._origin.y -= 5000.0
+	replay._clamp_view()
+	assert_almost_eq(replay._origin.y + replay._field_size.y * replay._cell, seen.end.y, 0.01, "a big one can be moved until its last row is clear of the bottom bar")
+
+
+func test_the_strength_bar_is_in_the_middle_of_the_top_bar() -> void:
+	replay.top_bar.for_battle(PackedStringArray(["You", "Rival"]), [Color.BLUE, Color.RED] as Array[Color])
+	replay.top_bar.show_counts(40, 38)
+	replay.top_bar.show_round(12, 60)
+	for wide: float in [1152.0, 1280.0, 1920.0] as Array[float]:
+		replay.top_bar.fit(wide)
+		var strength: Rect2 = replay.top_bar.strength_rect()
+		assert_almost_eq(strength.get_center().x, wide * 0.5, 0.01)
+		assert_gt(strength.size.x, 300.0, "room for both names on a screen %d wide" % int(wide))
+		assert_lt(strength.end.y, BattleTopBar.HEIGHT, "inside the bar")
+		assert_gt(strength.position.x, replay.top_bar._left.position.x + replay.top_bar._left.size.x, "clear of the buttons on the left")
+		assert_lt(strength.end.x, replay.top_bar._right.position.x, "and on the right")
+
+
+func test_every_button_says_what_it_does() -> void:
+	replay.top_bar.for_battle(PackedStringArray(["You", "Rival"]), [Color.BLUE, Color.RED] as Array[Color])
+	var seen: int = 0
+	for button: IconButton in replay.top_bar.find_children("*", "IconButton", true, false) + _formation_buttons():
+		assert_ne(button.title, "", "%s has a name" % button.icon_id)
+		assert_ne(button.about, "", "%s is explained" % button.title)
+		if not button is FormationButton:
+			assert_not_null(PlaceholderArt.texture("ui", button.icon_id), "a picture for %s" % button.icon_id)
+		seen += 1
+	assert_gt(seen, 16)
+	for icon: String in ArmyBar.ORDER_ICONS + ArmyBar.FOCUS_ICONS + PackedStringArray(["give", "leave_here", "undo", "army_up", "army_down", "second_line", "merge", "miss"]):
+		assert_not_null(PlaceholderArt.texture("ui", icon), "a picture for %s" % icon)
+	assert_eq([ArmyBar.ORDER_ICONS.size(), ArmyBar.FOCUS_ICONS.size()], [ArmyState.ORDERS.size(), ArmyState.FOCUSES.size()])
+
+
+func _formation_buttons() -> Array[Node]:
+	var found: Array[Node] = []
+	for shape: String in ArmyState.SHAPES:
+		found.append(FormationButton.of(shape, true, Callable()))
+		autofree(found[-1])
+	return found
 
 
 func test_banners_are_faint_until_asked_for() -> void:

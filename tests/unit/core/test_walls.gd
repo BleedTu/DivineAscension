@@ -123,9 +123,10 @@ func test_a_sortie_charges_closes_the_gate_and_comes_back() -> void:
 	var closed_behind: int = 0
 	var came_back: int = 0
 	var left: int = 0
-	for game_seed: int in 12:
+	# Somebody is left outside in about one sortie of ten or twenty.
+	for game_seed: int in 40:
 		var defenders: ArmyState = _army(1, {"captain": 1, "dawn_swordsman": 14, "dawn_archer": 8}, ArmyState.ORDER_SORTIE)
-		var report: Battle.Report = _fight(_army(0, {"captain": 1, "dawn_archer": 12, "dawn_swordsman": 18 + game_seed}), defenders, STONE, game_seed + 1)
+		var report: Battle.Report = _fight(_army(0, {"captain": 1, "dawn_archer": 12, "dawn_swordsman": 18 + game_seed % 12}), defenders, STONE, game_seed + 1)
 		var gates: Array[Dictionary] = _kinds(report, "gate")
 		assert_false(gates.is_empty(), "seed %d: they charge" % game_seed)
 		assert_true(DictRead.get_bool(gates[0], "open"))

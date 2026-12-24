@@ -120,9 +120,34 @@ func test_set_places_and_merging() -> void:
 	first.merged = true
 	second.merged = true
 	report = Battle.muster(core.content, core.state.rng, [first, second] as Array[ArmyState], [enemy] as Array[ArmyState])
-	var together: Vector2i = _army_rows(report, first.id)
-	var other: Vector2i = _army_rows(report, second.id)
-	assert_true(together.x <= other.y and other.x <= together.y, "merged armies share their rows")
+	assert_lt(absi(_square_of(report, "captain").y - _square_of(report, "dawn_herald").y), 2, "merged, their commanders stand side by side")
+	assert_eq(_square_of(report, "captain").x, _square_of(report, "dawn_herald").x)
+
+
+func _square_of(report: Battle.Report, def_id: String) -> Vector2i:
+	for unit: Dictionary in report.units:
+		if DictRead.get_string(unit, "def") == def_id:
+			return Vector2i(DictRead.get_int(unit, "x"), DictRead.get_int(unit, "y"))
+	return Vector2i(-1, -1)
+
+
+func test_commanders_stand_in_the_middle_of_their_army() -> void:
+	var core: GameCore = TestFixtures.arena(PackedStringArray(["ppp"]), 1)
+	var army: ArmyState = _army(core, 0, {"captain": 1, "dawn_spearman": 11, "dawn_archer": 11} as Dictionary[String, int])
+	var enemy: ArmyState = _army(core, GameState.NEUTRAL, {"militia": 20} as Dictionary[String, int])
+	for unit_id: String in core.content.units:
+		var def: UnitDef = core.content.units[unit_id]
+		if def.commander:
+			assert_eq(def.rank, UnitDef.MID, "%s: the middle, as no commander sets another place yet" % unit_id)
+	var report: Battle.Report = Battle.muster(core.content, core.state.rng, [army] as Array[ArmyState], [enemy] as Array[ArmyState])
+	var captain: Vector2i = _square_of(report, "captain")
+	var rows: Vector2i = _army_rows(report, army.id)
+	assert_lt(absi(captain.y * 2 - rows.x - rows.y), 3, "half way between the first and the last row")
+	assert_lt(captain.x, _square_of(report, "dawn_spearman").x, "behind the front")
+	assert_gt(captain.x, _square_of(report, "dawn_archer").x, "before the archers")
+	# One of them can be given another place.
+	assert_eq(UnitDef.from_dict({"id": "x", "commander": true, "rank": "back"}, PackedStringArray()).rank, UnitDef.BACK)
+	assert_eq(UnitDef.from_dict({"id": "x"}, PackedStringArray()).rank, UnitDef.FRONT, "soldiers stand in front unless told otherwise")
 
 
 func test_break_points() -> void:
