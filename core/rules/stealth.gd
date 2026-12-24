@@ -4,6 +4,8 @@ extends RefCounted
 ##
 ## - An army on such terrain, not on a site, is seen only by its owner, by players it may not be attacked by
 ##   (friends and allies), and by anyone with an army or a site next to it.
+## - Rebelling elites ([EliteRaids]) hide anywhere: those they fight see them only from near by ([member RebellionsDef.Kind.seen]), or from a
+##   site that sees far, such as a Guard Tower with its soldiers ([method Sight.far_of]). They lay no ambush by that.
 ## - Nobody knows of an army they cannot see: it does not block the way shown to them. An army walking into one
 ##   stops in front of it ([MoveCommand]).
 ## - A hidden army fighting one that stands (or comes from) outside such terrain ambushes it: the battle starts at
@@ -30,8 +32,11 @@ static func hidden_from(content: ContentDB, state: GameState, viewer: int, army:
 		return false
 	if state.fog and not Sight.sees(content, state, viewer, army.pos):
 		return true
-	if not concealed(content, state, army) or not Relations.can_attack(content, state, viewer, army.owner):
+	var lurking: bool = army.owner >= 0 and EliteRaids.runs(state.players[army.owner])
+	if not (lurking or concealed(content, state, army)) or not Relations.can_attack(content, state, viewer, army.owner):
 		return false
+	if lurking:
+		return not _finds(content, state, viewer, army)
 	for dy: int in range(-SPOTTING_RANGE, SPOTTING_RANGE + 1):
 		for dx: int in range(-SPOTTING_RANGE, SPOTTING_RANGE + 1):
 			var near: WorldPos = WorldPos.at(army.pos.world, army.pos.cell + Vector2i(dx, dy))
@@ -42,6 +47,25 @@ static func hidden_from(content: ContentDB, state: GameState, viewer: int, army:
 				if other.owner == viewer:
 					return false
 	return true
+
+
+## Whether player [param viewer] finds [param army] of elites who hide.
+static func _finds(content: ContentDB, state: GameState, viewer: int, army: ArmyState) -> bool:
+	var near: int = content.rebellions.kinds[ClassesDef.ELITES].seen
+	var around: Rect2i = Rect2i(army.pos.cell - Vector2i.ONE * near, Vector2i.ONE * (near * 2 + 1))
+	for other: ArmyState in state.armies_within(army.pos.world, around):
+		if other.owner == viewer:
+			return true
+	for site: SiteState in state.sites_of(viewer):
+		if site.pos.world != army.pos.world:
+			continue
+		var away: Vector2i = army.pos.cell - site.pos.cell
+		if around.has_point(site.pos.cell):
+			return true
+		var far: int = Sight.far_of(content, site.def_id)
+		if far > content.sight_site and Sight.reaches(far, away) and Garrisons.mans(content, state, site):
+			return true
+	return false
 
 
 ## Which side ambushes the other when [param attackers] attack [param target]: [constant Battle.ATTACKER],

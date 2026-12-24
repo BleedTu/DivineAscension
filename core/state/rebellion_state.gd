@@ -24,12 +24,25 @@ var fleeing: Array[int] = []
 var inside: Array[int] = []
 var raider: int = 0
 var raided: int = 0
+## Elites ([EliteRaids]): what each of their bands (army id) carries, the last tile they were seen at, and how many people they sold.
+var hauls: Dictionary[int, HaulState] = {}
+var seen: WorldPos = null
+var sold: int = 0
 
 
 func to_dict() -> Dictionary:
-	return {"against": against, "class": class_id, "world": place.x, "region": place.y, "camp": camp, "began": began,
+	var data: Dictionary = {"against": against, "class": class_id, "world": place.x, "region": place.y, "camp": camp, "began": began,
 		"start": start, "strength": strength, "holding": holding, "free": free, "fleeing": fleeing.duplicate(),
 		"inside": inside.duplicate(), "raider": raider, "raided": raided}
+	if class_id == ClassesDef.ELITES:
+		var carried: Dictionary = {}
+		for army_id: int in hauls:
+			carried[str(army_id)] = hauls[army_id].to_dict()
+		data["hauls"] = carried
+		data["sold"] = sold
+		if seen != null:
+			data["seen"] = seen.to_dict()
+	return data
 
 
 static func from_dict(data: Dictionary) -> RebellionState:
@@ -49,4 +62,10 @@ static func from_dict(data: Dictionary) -> RebellionState:
 		made.inside.append(roundi(DictRead.to_float(army_id)))
 	made.raider = DictRead.get_int(data, "raider")
 	made.raided = DictRead.get_int(data, "raided")
+	var carried: Dictionary = DictRead.get_dict(data, "hauls")
+	for army_id: Variant in carried:
+		made.hauls[str(army_id).to_int()] = HaulState.from_dict(DictRead.get_dict(carried, str(army_id)))
+	made.sold = maxi(DictRead.get_int(data, "sold"), 0)
+	if data.has("seen"):
+		made.seen = WorldPos.from_dict(DictRead.get_dict(data, "seen"))
 	return made

@@ -10,7 +10,8 @@ extends RefCounted
 ## - one band always stays at their camp. A band near a stronger enemy goes back to the camp; one with nothing to attack
 ##   guards a site of theirs without a guard, or marches on the next one they want;
 ## - soldiers ([Mutiny]) plunder what they come past outside the region, and raid from it once they have won;
-## - all rebels raid the regions beside theirs once they have fought for long ([method Rebellions.lasts]).
+## - elites hold nothing: they hide and raid ([EliteRaids]);
+## - all other rebels raid the regions beside theirs once they have fought for long ([method Rebellions.lasts]).
 
 ## Points a month those who flee walk with, at most.
 const FLIGHT: int = 2
@@ -32,7 +33,10 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 		if seat.rebellion == null or seat.eliminated:
 			continue
 		_flee_on(content, state, seat, events)
-		_march(content, state, seat, events)
+		if EliteRaids.runs(seat):
+			EliteRaids.march(content, state, seat, events)
+		else:
+			_march(content, state, seat, events)
 	return events
 
 
@@ -58,6 +62,7 @@ static func _flee_on(content: ContentDB, state: GameState, seat: PlayerState, ev
 				continue
 		if walked.is_empty():
 			events.append(GameEvent.make(GameEvent.REBELS_GAVE_UP, {"player": seat.rebellion.against, "by": seat.id, "count": army.units.size(), "pos": army.pos.to_dict()}))
+			events.append_array(EliteRaids.drop(content, state, seat, army.id, seat.rebellion.against))
 			Rebellions.go_home(content, state, seat, army.units)
 			seat.rebellion.fleeing.erase(army.id)
 			state.remove_army(army.id)
@@ -83,6 +88,7 @@ static func _join(content: ContentDB, state: GameState, seat: PlayerState, army:
 		army.units = staying
 		if staying.is_empty():
 			Items.loot(content, army, other)
+			EliteRaids.hand_over(seat, army.id, other.id)
 			seat.rebellion.fleeing.erase(army.id)
 			state.remove_army(army.id)
 			return true

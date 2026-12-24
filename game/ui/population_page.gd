@@ -278,8 +278,11 @@ static func _ready_text(row: Row) -> String:
 	if not Game.content.rebellions.kinds.has(row.kind.id):
 		return Lang.t("They are ready to rise up")
 	for rebels: PlayerState in Rebellions.all_against(state, player.id):
-		if rebels.rebellion.class_id == row.kind.id and (row.kind.id != ClassesDef.COMMONERS or rebels.rebellion.place == row.worst):
+		if rebels.rebellion.class_id == row.kind.id and (not [ClassesDef.COMMONERS, ClassesDef.ELITES].has(row.kind.id) or rebels.rebellion.place == row.worst):
 			return Lang.t("They are in open rebellion")
+		if rebels.rebellion.class_id == ClassesDef.ELITES and row.kind.id == ClassesDef.ELITES:
+			# One region of elites at a time.
+			return Lang.t("They will rise up when another rebellion is over")
 	var wait: int = Rebellions.may_break_out(Game.content, state, player.id)
 	if wait < 0:
 		return Lang.t("They will rise up when another rebellion is over")

@@ -222,6 +222,10 @@ func _cheats_tab() -> Control:
 		var command: DebugCommand = _army_cheat("rebellion")
 		command.def_id = ClassesDef.SOLDIERS
 		Game.submit(command), "Your soldiers (at least 34) rise up when this month ends, garrisons first"))
+	people_row.add_child(_button("Elite rebellion", func() -> void:
+		var command: DebugCommand = _army_cheat("rebellion")
+		command.def_id = ClassesDef.ELITES
+		Game.submit(command), "The elites of the region where the army stands (at least 8 then) rise up when this month ends"))
 	people_row.add_child(_button("Rebellions +1 year", func() -> void:
 		var command: DebugCommand = _army_cheat("rebellion")
 		command.def_id = "older"

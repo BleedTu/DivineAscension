@@ -71,6 +71,9 @@ func _strength(state: GameState, seat: PlayerState) -> VBoxContainer:
 	column.add_child(bar)
 	var fighters: int = Rebellions.fighters_of(state, seat.id)
 	column.add_child(TileWindow.told("soldier", Lang.n("%d fighters in %d band", "%d fighters in %d bands", state.armies_of(seat.id, true).size()) % [fighters, state.armies_of(seat.id, true).size()]))
+	if EliteRaids.runs(seat):
+		_add_elites(column, seat)
+		return column
 	var camp: SiteState = state.get_site(rebellion.camp)
 	var has_camp: bool = camp != null and camp.owner == seat.id
 	column.add_child(TileWindow.told("flag", Lang.t("They hold %d sites and control %d%% of the region") % [
@@ -95,6 +98,17 @@ func _strength(state: GameState, seat: PlayerState) -> VBoxContainer:
 	return column
 
 
+## What is known of rebelling elites: that they hide, whom and what they carry, and how they grow.
+static func _add_elites(column: VBoxContainer, seat: PlayerState) -> void:
+	var kind: RebellionsDef.Kind = Game.content.rebellions.kinds[ClassesDef.ELITES]
+	column.add_child(TileWindow.told("hidden", Lang.t("They hide in the regions beside theirs. Armies and sites see them only from %d tiles away, a Guard Tower with its soldiers as far as it sees") % kind.seen))
+	column.add_child(TileWindow.told("slave", Lang.t("They hold %d of your people, and have sold %d so far. All they take are sold within %d months") % [
+		EliteRaids.captives_of(Game.content, seat), seat.rebellion.sold, kind.sale_months]))
+	var goods: Dictionary[String, int] = EliteRaids.goods_of(seat)
+	column.add_child(TileWindow.told("moving", Lang.t("They carry %s") % Economy.describe(goods) if not goods.is_empty() else Lang.t("They carry no goods of yours")))
+	column.add_child(TileWindow.told("growth", Lang.t("They hire men with their gold, to %d%% at most") % Rebellions.most_of(Game.content, Game.core.state, seat)))
+
+
 ## What gets worse with time, and when.
 func _lasting(state: GameState, seat: PlayerState) -> VBoxContainer:
 	var rules: RebellionsDef = Game.content.rebellions
@@ -108,7 +122,11 @@ func _lasting(state: GameState, seat: PlayerState) -> VBoxContainer:
 	else:
 		var left: int = maxi(rules.unrest_from - 1 - Rebellions.age_of(state, seat), 1)
 		column.add_child(TileWindow.told("unhappy", Lang.n("In %d month unrest starts to spread to all your other people", "In %d months unrest starts to spread to all your other people", left) % left))
-	if Rebellions.lasts(Game.content, state, seat):
+	if EliteRaids.runs(seat):
+		var months: int = maxi(rules.raids_from - Rebellions.age_of(state, seat), 1)
+		column.add_child(TileWindow.told("swords", Lang.t("They raid up to two regions away, and can grow to %d%%") % rules.lasting_most if Rebellions.lasts(Game.content, state, seat)
+			else Lang.n("They raid their region and those beside it. In %d month they ride farther, and others may rise up too", "They raid their region and those beside it. In %d months they ride farther, and others may rise up too", months) % months))
+	elif Rebellions.lasts(Game.content, state, seat):
 		column.add_child(TileWindow.told("swords", Lang.t("They raid your sites without troops in the regions beside theirs, and can grow to %d%%") % rules.lasting_most))
 	else:
 		var wait: int = maxi(rules.raids_from - Rebellions.age_of(state, seat), 1)
@@ -120,6 +138,11 @@ func _ends(seat: PlayerState) -> VBoxContainer:
 	var rules: RebellionsDef = Game.content.rebellions
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
+	if EliteRaids.runs(seat):
+		column.add_child(TileWindow.told("swords", Lang.t("Beaten down to %d%% they give up: %d calm months follow. The elites live in their region again, their hired men leave") % [rules.give_up, rules.calm]))
+		column.add_child(TileWindow.told("people", Lang.t("A band you beat loses all it carries: people not sold yet go home, and you get the goods")))
+		column.add_child(TileWindow.told("crown", Lang.t("They want no land and cannot win, but they never stop by themselves")))
+		return column
 	if seat.rebellion.class_id == ClassesDef.SLAVES:
 		column.add_child(TileWindow.told("swords", Lang.t("Beaten down to %d%% they give up and are slaves again: %d calm months follow. Survivors of a lost battle flee to the others") % [rules.give_up, rules.calm]))
 		column.add_child(TileWindow.told("crown", Lang.t("If they control %d%% of the region for %d months, they are free and it is theirs (so far: %d)") % [rules.win_control, rules.win_months, seat.rebellion.holding]))
@@ -153,6 +176,9 @@ func _wants(state: GameState, seat: PlayerState) -> VBoxContainer:
 	if seat.rebellion.class_id == ClassesDef.SLAVES:
 		column.add_child(TileWindow.told("people", Lang.t("Freedom: they and all slaves in your regions become commoners. About %d%% of them move away. Slaves still in your armies stay") % rules.kinds[ClassesDef.SLAVES].leaves))
 		column.add_child(TileWindow.told("loyal", Lang.t("They give back what they took. But no calm months follow, and all rebellion among your people grows %d%% faster for %d months") % [rules.bold, rules.bold_months]))
+		return column
+	if EliteRaids.runs(seat):
+		column.add_child(TileWindow.told("loyal", Lang.t("Then they go home and free the people not sold yet, but keep the goods. No calm months follow, and all rebellion among your people grows %d%% faster for %d months") % [rules.bold, rules.bold_months]))
 		return column
 	match Rebellions.wish_of(Game.content, state, seat.rebellion.place):
 		Rebellions.ROOM:
