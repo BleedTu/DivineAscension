@@ -108,7 +108,7 @@ func test_it_does_something_only_with_ten_soldiers() -> void:
 	army.pos = WorldPos.at(0, Vector2i(9, 2))
 	assert_true(core.submit(recruit).ok, "the ten who stay are enough")
 	assert_eq(_reason(recruit), "This site has recruited all it can this month.", "one group a month")
-	assert_eq(_reason(RecruitCommand.create(0, tower.id, "chronomancer")), "This site has recruited all it can this month.")
+	assert_eq(_reason(RecruitCommand.create(0, tower.id, "builder")), "This site has recruited all it can this month.")
 	var left: ArmyState = Leadership.guard_on(core.state, tower.pos, 0)
 	var sent: Array[int] = []
 	for index: int in left.units.size() - 9:

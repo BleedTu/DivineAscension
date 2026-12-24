@@ -8,7 +8,7 @@
 			"commander": "dawn_herald",
 			"start_units": [ { "unit": "dawn_spearman", "count": 6 }, { "unit": "dawn_archer", "count": 2 } ],
 			"start_resources": { "gold": 100, "food": 40, "wood": 20, "stone": 10, "iron": 10, "white_gems": 4 },
-			"recruits": ["dawn_spearman", "dawn_swordsman", "dawn_archer", "imperial_legionarius", "chronomancer", "builder"], "start_builders": ["builder"],
+			"recruits": ["dawn_spearman", "dawn_swordsman", "dawn_archer", "imperial_legionarius", "builder"], "start_builders": ["builder"],
 			"relations": { "dusk_conclave": "hostile" },
 			"gathers": {
 				"citadel": { "white_gems": 1 }, "shrine": { "white_gems": 1 }

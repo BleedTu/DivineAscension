@@ -109,19 +109,15 @@ func test_lava_burns_whoever_stands_on_it_but_not_the_immortal() -> void:
 	assert_eq([army.leaderless(), army.commander().def_id], [false, "debug_hero"], "its commander burned: the Debug Hero leads now")
 
 
-func test_the_debug_hero_is_for_humans_while_debug_units_are_on() -> void:
+func test_the_debug_hero_comes_only_by_the_cheats() -> void:
 	var core: GameCore = TestFixtures.new_core(1)
-	var citadel: SiteState = null
-	for site_id: int in core.state.site_ids_sorted():
-		var site: SiteState = core.state.sites[site_id]
-		if site.owner == 0 and site.def_id == "citadel":
-			citadel = site
-	assert_not_null(citadel)
-	assert_true(core.content.debug_units)
-	core.state.players[0].is_ai = true
-	assert_false(RecruitCommand.create(0, citadel.id, "debug_hero").validate(core.content, core.state).ok, "never for the AI")
-	core.state.players[0].is_ai = false
-	var result: CommandResult = core.submit(RecruitCommand.create(0, citadel.id, "debug_hero"))
+	core.content.debug_tools = true
+	var home: SiteState = core.state.get_site(core.state.players[0].home_site)
+	assert_false(RecruitCommand.create(0, home.id, "debug_hero").validate(core.content, core.state).ok, "nobody recruits it")
+	var cheat: DebugCommand = DebugCommand.create(0, "spawn_units")
+	cheat.def_id = "debug_hero"
+	cheat.pos = home.pos.duplicate_pos()
+	var result: CommandResult = core.submit(cheat)
 	assert_true(result.ok, result.reason)
 
 

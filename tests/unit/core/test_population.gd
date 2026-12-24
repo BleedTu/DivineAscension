@@ -199,7 +199,7 @@ func test_recruits_come_from_the_free_people_and_dismissed_ones_settle() -> void
 	_region(core).free["human"] = 4
 	assert_string_contains(_reason(core, RecruitCommand.create(0, home.id, "dawn_spearman")), "only 4 free people")
 	assert_true(RecruitCommand.create(0, home.id, "dawn_archer").validate(core.content, core.state).ok)
-	assert_true(RecruitCommand.create(0, home.id, "chronomancer").validate(core.content, core.state).ok, "a god is not one of the people")
+	assert_eq(Population.race_of(core.content, core.content.get_unit("chronomancer")), "", "a god is not one of the people")
 	_hold(core, 0, 0)
 	_hold(core, 1, 90)
 	assert_true(RecruitCommand.create(0, home.id, "dawn_archer").validate(core.content, core.state).ok, "always at your own home")
@@ -216,7 +216,7 @@ func test_a_town_recruits_troops_where_the_people_obey() -> void:
 	var core: GameCore = _strip()
 	_rich(core)
 	var town: SiteState = TestFixtures.add_site(core, "town", Vector2i(2, 1), 0)
-	assert_eq(_reason(core, RecruitCommand.create(0, town.id, "chronomancer")), "Commanders are recruited at your home only.")
+	assert_eq(_reason(core, RecruitCommand.create(0, town.id, "builder")), "Commanders are recruited at your home only.")
 	for _group: int in 2:
 		assert_true(core.submit(RecruitCommand.create(0, town.id, "dawn_archer")).ok)
 	assert_eq(_reason(core, RecruitCommand.create(0, town.id, "dawn_archer")), "This site has recruited all it can this month.")

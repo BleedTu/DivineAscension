@@ -100,6 +100,14 @@ func test_numbers_prices_and_experience_change_from_month_to_month() -> void:
 	assert_gt(a_head[3] / levels[3], 1.2 * a_head[2] / levels[2], "veterans cost the most")
 
 
+func test_the_chronomancer_is_on_standby() -> void:
+	for offer: MercenaryDef in core.content.mercenaries.values():
+		assert_ne(offer.unit, "chronomancer", offer.id)
+	for faction_id: String in core.content.faction_order:
+		assert_false(core.content.get_faction(faction_id).recruits.has("chronomancer"), faction_id)
+	assert_not_null(core.content.get_unit("chronomancer"), "but still in the game, for the deities to come")
+
+
 func test_veterans_say_so_and_are_veterans() -> void:
 	var citadel: SiteState = TestFixtures.add_site(core, "citadel", Vector2i(1, 1), 0)
 	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 1), {"dawn_herald": 1, "dawn_spearman": 1})
