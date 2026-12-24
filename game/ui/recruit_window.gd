@@ -6,7 +6,7 @@ extends ModalPanel
 ## Treasury: what the player has and gains each month, by resource ([ResourceIcon]); and below a map of the land discovered, which goes
 ## to the chosen place ([PlacesMap]). On the right, as high as the screen allows (at
 ## least ten units), Recruits: each unit the faction can recruit there with its picture, how many come, its name and what it costs,
-## people too; then this month's mercenaries. What an icon stands for is in its tooltip. A row that cannot be bought now is greyed
+## people too, under a header naming the columns; then this month's mercenaries. What an icon stands for is in its tooltip. A row that cannot be bought now is greyed
 ## out, the reason in its tooltip; clicking one recruits.
 
 ## Width of the list of recruits, and of the column beside it.
@@ -16,8 +16,15 @@ const ROW_HEIGHT: float = 42.0
 ## Room for the costs on the right of a row.
 const COST_WIDTH: float = 240.0
 ## What the window takes above and below the list.
-const AROUND_LIST: float = 200.0
+const AROUND_LIST: float = 230.0
+## The list is as high as the screen allows, at most this much.
+const LIST_HEIGHT: float = 560.0
+## The columns of the list, the same in its header and in every row.
+const PICTURE_WIDTH: float = 38.0
+const NUMBER_WIDTH: float = 68.0
+const COLUMN_GAP: int = 10
 ## The least the map is high, and the most the sites to pick from are before they scroll.
+const HEADER_INK: Color = Color(0.42, 0.27, 0.12)
 const MAP_HEIGHT: float = 170.0
 const ICONS_HEIGHT: float = 96.0
 
@@ -93,11 +100,18 @@ func refresh() -> void:
 		_list_mercenaries(list, state, player, site)
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	# The list scrolls only when it is longer than the screen has room for.
-	var room: float = maxf(get_viewport_rect().size.y - AROUND_LIST, 140.0)
-	scroll.custom_minimum_size = Vector2(WIDTH + 14.0, minf(list.get_combined_minimum_size().y, room))
+	# Always as high, however long the list is, so the window keeps its size from place to place; a longer list scrolls.
+	scroll.custom_minimum_size = Vector2(WIDTH + 14.0, clampf(get_viewport_rect().size.y - AROUND_LIST, 140.0, LIST_HEIGHT))
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
-	main.add_child(Parchment.box(scroll))
+	var table: VBoxContainer = VBoxContainer.new()
+	table.add_theme_constant_override("separation", 3)
+	table.add_child(_table_header())
+	table.add_child(scroll)
+	# Ends level with the map beside it.
+	var sheet: PanelContainer = Parchment.box(table)
+	sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	main.add_child(sheet)
 	_add_exit()
 
 
@@ -239,9 +253,6 @@ static func region_less(state: GameState, site: SiteState) -> bool:
 func _list_recruits(list: VBoxContainer, state: GameState, player: PlayerState, site: SiteState) -> void:
 	var faction: FactionDef = Game.content.get_faction(player.faction_id)
 	var offered: PackedStringArray = faction.recruits.duplicate() if faction != null else PackedStringArray()
-	for candidate: UnitDef in Game.content.units.values():
-		if RecruitCommand.debug_recruit(Game.content, state, player.id, candidate):
-			offered.append(candidate.id)
 	for unit_id: String in offered:
 		var unit: UnitDef = Game.content.get_unit(unit_id)
 		if unit == null or (unit.commander and not Game.content.get_site(site.def_id).recruit) or (unit.builder and region_less(state, site)):
@@ -261,7 +272,7 @@ func _list_recruits(list: VBoxContainer, state: GameState, player: PlayerState, 
 ## This month's mercenary offers: hired at this site, into the army here.
 func _list_mercenaries(list: VBoxContainer, state: GameState, player: PlayerState, site: SiteState) -> void:
 	var band: PanelContainer = Parchment.band(Lang.t("Mercenaries this month") if not player.offers.is_empty() else Lang.t("No mercenaries this month"))
-	band.tooltip_text = Lang.t("They come for gold alone and are no people of yours. Other bands, sizes and prices each month; veterans cost more.")
+	band.tooltip_text = Lang.t("They come for gold, mages for gems too, and are no people of yours. Other bands, sizes and prices each month; veterans cost more.")
 	list.add_child(band)
 	for offer_id: String in player.offers:
 		var offer: MercenaryDef = Game.content.get_mercenary(offer_id)
@@ -280,6 +291,73 @@ func _list_mercenaries(list: VBoxContainer, state: GameState, player: PlayerStat
 		list.add_child(row)
 
 
+## The names of the columns above the list, over a line; they stay when the list scrolls.
+static func _table_header() -> VBoxContainer:
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 2)
+	column.custom_minimum_size = Vector2(WIDTH, 0)
+	column.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var names: HBoxContainer = HBoxContainer.new()
+	names.add_theme_constant_override("separation", COLUMN_GAP)
+	column.add_child(names)
+	var gap: Control = Control.new()
+	gap.custom_minimum_size = Vector2(PICTURE_WIDTH, 0)
+	names.add_child(gap)
+	var titles: PackedStringArray = [Lang.t("Quantity"), Lang.t("Name"), Lang.t("Cost")]
+	var widths: PackedFloat32Array = [NUMBER_WIDTH, 0.0, COST_WIDTH]
+	for index: int in 3:
+		var said: Label = Parchment.label(titles[index], HEADER_INK, 15)
+		said.custom_minimum_size = Vector2(widths[index], 0)
+		if index == 0:
+			said.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		elif index == 1:
+			said.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		names.add_child(said)
+	var line: ColorRect = ColorRect.new()
+	line.color = Color(HEADER_INK, 0.55)
+	line.custom_minimum_size = Vector2(0, 1.5)
+	column.add_child(line)
+	return column
+
+
+## One amount of a price: its icon and the number, and in words what it is and how much of it there is to spend.
+static func _cost_cell(icon: Control, amount: int, tip: String, ink: Color) -> HBoxContainer:
+	var cell: HBoxContainer = HBoxContainer.new()
+	cell.add_theme_constant_override("separation", 4)
+	cell.tooltip_text = tip
+	# Shows its tooltip, and lets a click through to the row.
+	cell.mouse_filter = Control.MOUSE_FILTER_PASS
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cell.add_child(icon)
+	var number: Label = Parchment.label("%d" % amount, ink)
+	number.custom_minimum_size = Vector2(30, 0)
+	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cell.add_child(number)
+	return cell
+
+
+## What a row costs: people first, then goods, each with its tooltip; "free" for nothing.
+func _price(cost: Dictionary[String, int], people: int, ink: Color) -> HBoxContainer:
+	var price: HBoxContainer = HBoxContainer.new()
+	price.add_theme_constant_override("separation", 4)
+	price.custom_minimum_size = Vector2(COST_WIDTH, 0)
+	var state: GameState = Game.core.state
+	if people > 0:
+		var region: RegionMap.Region = Population.region_at(state, state.get_site(site_id).pos)
+		price.add_child(_cost_cell(TileBar.icon("people", 20.0), people, Lang.t("Population: %d") % people + "\n"
+			+ Lang.t("They leave the free people of this region: %d now.") % (region.free_people() if region != null else 0), ink))
+	for resource_id: String in cost:
+		if cost[resource_id] <= 0:
+			continue
+		var held: int = state.current().resources[resource_id] if state.current().resources.has(resource_id) else 0
+		price.add_child(_cost_cell(ResourceIcon.make(resource_id, 20.0), cost[resource_id], "%s: %d" % [Economy.resource_name(resource_id).capitalize(), cost[resource_id]]
+			+ "\n" + (Lang.t("You have %d.") % held if held >= cost[resource_id] else Lang.t("You have %d: %d are missing.") % [held, cost[resource_id] - held]), ink))
+	if price.get_child_count() == 0:
+		price.add_child(Parchment.label(Lang.t("free"), ink))
+	return price
+
+
 ## One row: the unit's picture, how many come (a commander's or builder's icon for those who come alone), its name and what it
 ## costs, with [param people] of the region; greyed out with the reason when [param check] fails.
 func _row(unit: UnitDef, count: int, named: String, cost: Dictionary[String, int], people: int, check: CommandResult, action: Callable) -> Button:
@@ -293,12 +371,12 @@ func _row(unit: UnitDef, count: int, named: String, cost: Dictionary[String, int
 	var columns: HBoxContainer = HBoxContainer.new()
 	columns.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	columns.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	columns.add_theme_constant_override("separation", 10)
-	var picture: TextureRect = Parchment.portrait(unit.id, 38.0)
+	columns.add_theme_constant_override("separation", COLUMN_GAP)
+	var picture: TextureRect = Parchment.portrait(unit.id, PICTURE_WIDTH)
 	picture.modulate = Color.WHITE if check.ok else Color(1, 1, 1, 0.5)
 	columns.add_child(picture)
 	var number: HBoxContainer = HBoxContainer.new()
-	number.custom_minimum_size = Vector2(38, 0)
+	number.custom_minimum_size = Vector2(NUMBER_WIDTH, 0)
 	number.alignment = BoxContainer.ALIGNMENT_CENTER
 	if unit.commander and count == 1:
 		number.add_child(TileBar.icon("hammer" if unit.builder else "leader", 20.0))
@@ -311,16 +389,7 @@ func _row(unit: UnitDef, count: int, named: String, cost: Dictionary[String, int
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	columns.add_child(title)
-	var price: HBoxContainer = ResourceIcon.amounts(cost, ink) if people == 0 or not cost.is_empty() else HBoxContainer.new()
-	if people > 0:
-		var soul: TextureRect = TileBar.icon("people", 20.0)
-		price.add_child(soul)
-		price.move_child(soul, 0)
-		var souls: Label = Parchment.label("%d" % people, ink)
-		souls.custom_minimum_size = Vector2(30, 0)
-		price.add_child(souls)
-		price.move_child(souls, 1)
-	price.custom_minimum_size = Vector2(COST_WIDTH, 0)
+	var price: HBoxContainer = _price(cost, people, ink)
 	price.modulate = Color.WHITE if check.ok else Color(1, 1, 1, 0.55)
 	columns.add_child(price)
 	for child: Node in columns.get_children():

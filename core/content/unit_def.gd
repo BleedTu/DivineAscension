@@ -37,9 +37,6 @@ var people: int = 1
 var caster: bool = false
 ## Never dies: battle damage, burning and world events leave it at 1 hit point at worst.
 var immortal: bool = false
-## A tool for testing the game (the Debug Hero): recruitable by human players at any citadel while
-## data/rules.json "debug_units" is on, never by the AI.
-var debug: bool = false
 ## Letter shown on the placeholder token until assets/units/<id>.png exists.
 var symbol: String = "?"
 ## Where the unit deploys on the battlefield: front, mid or back.
@@ -103,7 +100,6 @@ static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: 
 	def.command_points = DictRead.get_int(data, "command_points", 1)
 	def.command_rank = DictRead.get_int(data, "command_rank", 1 if def.commander else 0)
 	def.immortal = DictRead.get_bool(data, "immortal", false)
-	def.debug = DictRead.get_bool(data, "debug", false)
 	def.symbol = DictRead.get_string(data, "symbol", "?")
 	# Commanders stand in the middle of their army unless their own data says otherwise.
 	def.rank = DictRead.get_string(data, "rank", MID if def.commander else FRONT)
@@ -295,7 +291,6 @@ func _copy() -> UnitDef:
 	copy.command_rank = command_rank
 	copy.caster = caster
 	copy.immortal = immortal
-	copy.debug = debug
 	copy.symbol = symbol
 	copy.rank = rank
 	copy.battle_move = battle_move

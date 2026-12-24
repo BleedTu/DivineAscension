@@ -1,6 +1,6 @@
 class_name MercenaryDef
 extends RefCounted
-## One mercenary offer from data/mercenaries.json: a band of units a faction's player may hire for gold, when it turns up at the
+## One mercenary offer from data/mercenaries.json: a band of units a faction's player may hire for gold (and gems, for mages), when it turns up at the
 ## start of a month. How many come, for how much and how experienced they are is rolled each month ([method Mercenaries.terms]).
 
 var id: String = ""
@@ -12,6 +12,8 @@ var count: int = 1
 var count_most: int = 1
 ## Gold for one of them, before the month's ups and downs.
 var each: int = 0
+## What one of them costs besides gold: gems for mages. The month and their experience do not change it.
+var goods: Dictionary[String, int] = {}
 ## Percent chance it turns up each month.
 var chance: int = 0
 ## Whether they can be experienced ([MercenaryDef.Level]).
@@ -47,6 +49,9 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> MercenaryD
 		def.count_most = def.count
 	def.chance = clampi(DictRead.get_int(data, "chance"), 0, 100)
 	def.each = DictRead.get_int(data, "each")
+	var wanted: Dictionary = DictRead.get_dict(data, "goods")
+	for key: Variant in wanted:
+		def.goods[str(key)] = DictRead.get_int(wanted, str(key))
 	def.seasoned = DictRead.get_bool(data, "seasoned", true)
 	if def.id.is_empty():
 		errors.append("mercenary offer without an id")

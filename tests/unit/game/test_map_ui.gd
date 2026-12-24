@@ -81,6 +81,15 @@ func test_ten_units_are_in_sight_in_the_recruit_window() -> void:
 		seen += 1 if scroll.get_global_rect().encloses(row.get_global_rect()) else 0
 	assert_gte(seen, 10, "of %d" % _rows(scroll).size())
 	assert_lte(window._panel.size.y, window.get_viewport_rect().size.y, "and the window fits the screen")
+	# With few or many to recruit it has one size, and the list ends level with the map.
+	var tall: float = window._panel.size.y
+	player.offers = PackedStringArray()
+	window.refresh()
+	await wait_process_frames(3)
+	assert_eq(window._panel.size.y, tall)
+	var map: Control = window.body.find_children("*", "PlacesMap", true, false)[0]
+	scroll = window.body.find_children("*", "ScrollContainer", true, false)[0]
+	assert_almost_eq((map.get_parent() as Control).get_global_rect().end.y, (scroll.get_parent().get_parent() as Control).get_global_rect().end.y, 0.5)
 	window.close()
 
 

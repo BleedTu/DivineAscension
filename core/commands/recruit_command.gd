@@ -43,7 +43,7 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused(Lang.t("This site has recruited all it can this month."))
 	var faction: FactionDef = content.get_faction(state.players[player].faction_id)
 	var unit: UnitDef = content.get_unit(unit_id)
-	if unit == null or faction == null or not (faction.recruits.has(unit_id) or debug_recruit(content, state, player, unit)):
+	if unit == null or faction == null or not faction.recruits.has(unit_id):
 		return CommandResult.refused(Lang.t("Your faction cannot recruit that."))
 	if unit.commander and not content.get_site(site.def_id).recruit:
 		return CommandResult.refused(Lang.t("Commanders are recruited at your home only."))
@@ -78,12 +78,6 @@ static func unique_taken(state: GameState, player_id: int, unit: UnitDef) -> boo
 			if member.def_id == unit.id:
 				return true
 	return false
-
-
-## Whether [param player_id] may recruit the testing unit [param unit] (the Debug Hero): only humans, only
-## while data/rules.json debug_units is on.
-static func debug_recruit(content: ContentDB, state: GameState, player_id: int, unit: UnitDef) -> bool:
-	return unit.debug and content.debug_units and not state.players[player_id].is_ai
 
 
 func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:

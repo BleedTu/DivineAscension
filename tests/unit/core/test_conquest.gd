@@ -199,15 +199,21 @@ func test_recruitment_is_limited_by_slots_money_and_faction() -> void:
 
 func test_a_unique_unit_is_recruited_only_while_its_player_has_none() -> void:
 	var citadel: SiteState = TestFixtures.add_site(core, "citadel", Vector2i(0, 0), 0)
-	core.state.players[0].resources["gold"] = 10000
+	# No faction recruits a unique unit at the moment: this one does for the test, which puts the shared content back.
+	var faction: FactionDef = core.content.get_faction(core.state.players[0].faction_id)
+	var recruits: PackedStringArray = faction.recruits.duplicate()
+	faction.recruits.append("chronomancer")
 	assert_true(core.content.get_unit("chronomancer").tags.has(RecruitCommand.UNIQUE_TAG))
-	assert_true(core.submit(RecruitCommand.create(0, citadel.id, "chronomancer")).ok)
+	var first: CommandResult = core.submit(RecruitCommand.create(0, citadel.id, "chronomancer"))
 	var second: CommandResult = core.submit(RecruitCommand.create(0, citadel.id, "chronomancer"))
-	assert_false(second.ok, "only one")
-	assert_string_contains(second.reason, "only one")
 	for army: ArmyState in core.state.armies_of(0, true):
 		army.units = army.units.filter(func(member: UnitState) -> bool: return member.def_id != "chronomancer")
-	assert_true(core.submit(RecruitCommand.create(0, citadel.id, "chronomancer")).ok, "again once he is gone")
+	var third: CommandResult = core.submit(RecruitCommand.create(0, citadel.id, "chronomancer"))
+	faction.recruits = recruits
+	assert_true(first.ok, first.reason)
+	assert_false(second.ok, "only one")
+	assert_string_contains(second.reason, "only one")
+	assert_true(third.ok, "again once they are gone")
 
 
 func test_cannot_recruit_at_someone_elses_site() -> void:
