@@ -25,7 +25,8 @@ extends Control
 ## when the field is bigger than the screen; click or drag on it to look there). Zoomed out, blows in melee
 ## draw no line, only shots and spells do. The ground, grid and obstacles are drawn on their own layer, only
 ## when the view changes. A banner shows the commander's name and how many of the army's troops are still on
-## the field; clicking a commander or its banner lights up its army (click again, or elsewhere, to stop). The
+## the field; clicking a commander or its banner lights up its army (click again, or elsewhere, to stop). Banners are see-through, not to
+## hide the fight, but for the one under the mouse and that of a chosen army or commander. The
 ## troop bar under the top strip (T) shows your troops against the enemy's, each side in its colour, its share
 ## of the bar as large as its share of the troops on the field.
 ## Pause (P) stops the replay where it is; Restart (R) plays the battle again from the start.
@@ -152,6 +153,12 @@ var _picked_army: int = -1
 ## The banners drawn last frame and their armies, to click on.
 var _banner_rects: Array[Rect2] = []
 var _banner_rect_armies: PackedInt32Array = PackedInt32Array()
+## The army whose banner the mouse is on (-1: none), and the units chosen in the Positions mode ([PlacementLayer]).
+var _banner_under: int = -1
+var chosen: Dictionary[int, bool] = {}
+## How solid a banner and its text are while nobody asks for them.
+const BANNER_FAINT: float = 0.3
+const BANNER_TEXT_FAINT: float = 0.7
 ## The side shown as yours in the troop bar: a human player's side, else the attacker.
 var _your_side: int = Battle.ATTACKER
 ## Troops of each side still on the field this frame.
@@ -866,6 +873,11 @@ func _make_patches(ground: Color, pattern: int) -> CanvasTexture:
 
 
 func _process(delta: float) -> void:
+	if visible and _show_banners:
+		var under: int = _banner_at(get_local_mouse_position())
+		if under != _banner_under:
+			_banner_under = under
+			queue_redraw()
 	if not visible:
 		return
 	var pan: Vector2 = Vector2(
@@ -1587,6 +1599,19 @@ func _draw_flashes(far: bool, view: Rect2) -> void:
 		_pen.draw_string(ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, color)
 
 
+## The army whose banner is at [param point] (-1: none): the one drawn last, on top.
+func _banner_at(point: Vector2) -> int:
+	for index: int in range(_banner_rects.size() - 1, -1, -1):
+		if _banner_rects[index].grow(2.0).has_point(point):
+			return _banner_rect_armies[index]
+	return -1
+
+
+## Whether the banner of army [param army_id] is drawn solid: under the mouse, or its army or commander chosen.
+func _banner_solid(army_id: int) -> bool:
+	return army_id == _picked_army or army_id == _banner_under or (_army_leaders.has(army_id) and chosen.has(_army_leaders[army_id]))
+
+
 ## A banner over each army with a commander: a flag in the army's colour with the commander's name and how many
 ## of the army's troops are still on the field (a light frame while the army is lit up), on a pole
 ## where the commander stands (at the middle of the army's units once the commander has fallen, the name then
@@ -1635,14 +1660,18 @@ func _draw_banners() -> void:
 		# The pole runs from the flag to the commander's feet.
 		var high: float = minf(flag.position.y, foot.y)
 		var low: float = maxf(flag.position.y, foot.y) + 3.0
-		_pen.draw_rect(Rect2(foot.x - 2.0, high, 4.0, low - high + 1.0), Color(0.1, 0.08, 0.05, 0.9))
-		_pen.draw_rect(Rect2(foot.x - 1.0, high, 2.0, low - high), Color(0.75, 0.65, 0.45))
-		_pen.draw_rect(flag.grow(1.5), Color(1, 1, 1, 0.95) if army_id == _picked_army else Color(0, 0, 0, 0.8))
-		_pen.draw_rect(flag, color.darkened(0.25 if not fallen else 0.55))
-		_pen.draw_rect(Rect2(flag.position, Vector2(flag.size.x, 3.0)), color.lightened(0.35))
-		_pen.draw_string_outline(font, flag.position + Vector2(8, 16), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color(0, 0, 0, 0.8))
+		var solid: bool = _banner_solid(army_id)
+		var strength: float = 1.0 if solid else BANNER_FAINT
+		var ink: float = 1.0 if solid else BANNER_TEXT_FAINT
+		_pen.draw_rect(Rect2(foot.x - 2.0, high, 4.0, low - high + 1.0), Color(0.1, 0.08, 0.05, 0.9 * strength))
+		_pen.draw_rect(Rect2(foot.x - 1.0, high, 2.0, low - high), Color(0.75, 0.65, 0.45, strength))
+		if solid:
+			_pen.draw_rect(flag.grow(1.5), Color(1, 1, 1, 0.95) if army_id == _picked_army else Color(0, 0, 0, 0.8))
+		_pen.draw_rect(flag, Color(color.darkened(0.25 if not fallen else 0.55), strength))
+		_pen.draw_rect(Rect2(flag.position, Vector2(flag.size.x, 3.0)), Color(color.lightened(0.35), strength))
+		_pen.draw_string_outline(font, flag.position + Vector2(8, 16), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color(0, 0, 0, 0.8 * ink))
 		_pen.draw_string(font, flag.position + Vector2(8, 16), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size,
-			Color(1, 1, 1) if not fallen else Color(0.8, 0.8, 0.8))
+			Color(1, 1, 1, ink) if not fallen else Color(0.8, 0.8, 0.8, ink))
 
 
 ## Your troops against the enemy's under the top strip: one bar, your side's share in your colour on the left,

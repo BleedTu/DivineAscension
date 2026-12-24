@@ -84,3 +84,19 @@ func test_a_small_field_can_be_moved_out_from_under_the_panel() -> void:
 	replay._origin.x += 5000.0
 	replay._clamp_view(true)
 	assert_almost_eq(_middle(), screen.x * 0.5, 0.01, "and back to the middle")
+
+
+func test_banners_are_faint_until_asked_for() -> void:
+	replay._army_leaders = {7: 70, 8: 80} as Dictionary[int, int]
+	replay._banner_rects = [Rect2(10, 10, 50, 20), Rect2(40, 10, 50, 20)]
+	replay._banner_rect_armies = PackedInt32Array([7, 8])
+	assert_eq([replay._banner_at(Vector2(15, 15)), replay._banner_at(Vector2(50, 15)), replay._banner_at(Vector2(300, 15))], [7, 8, -1], "the top one")
+	assert_false(replay._banner_solid(7))
+	replay._banner_under = 7
+	assert_true(replay._banner_solid(7), "under the mouse")
+	replay._banner_under = -1
+	replay.chosen = {80: true} as Dictionary[int, bool]
+	assert_true(replay._banner_solid(8), "its commander is chosen")
+	assert_false(replay._banner_solid(7))
+	replay._picked_army = 7
+	assert_true(replay._banner_solid(7), "its army is lit up")
