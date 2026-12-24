@@ -85,7 +85,7 @@ static func burn(content: ContentDB, state: GameState) -> Array[GameEvent]:
 				item.bearer = ItemState.BAGGAGE
 		events.append(GameEvent.make(GameEvent.ARMY_BURNED, {"army": army.id, "owner": army.owner, "pos": army.pos.to_dict(),
 			"terrain": terrain.id, "lost": lost, "hurt": survivors.size()}))
-		if army.units.is_empty() or fallen_leader:
+		if army.units.is_empty() or (fallen_leader and not Leadership.take_lead(content, army)):
 			events.append(ConquestRules.leave_behind(state, army))
 	return events
 

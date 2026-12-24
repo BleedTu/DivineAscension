@@ -671,8 +671,8 @@ func _load_units() -> void:
 
 
 ## Gives each army its own shade of its owner's colour (the first army of a side the colour itself) and finds
-## its commander for the banner: its highest-ranked commander ([member UnitDef.command_rank]), the battle's
-## leader first among equals.
+## its commander for the banner: the one who leads it, where that is known, else its highest-ranked commander ([member
+## UnitDef.command_rank]).
 func _color_armies() -> void:
 	_army_colors.clear()
 	_army_leaders.clear()
@@ -692,12 +692,14 @@ func _color_armies() -> void:
 		var def: UnitDef = Game.content.get_unit(DictRead.get_string(unit, "def"))
 		if def == null or not def.commander:
 			continue
-		if not _army_leaders.has(army_id):
+		if not _army_leaders.has(army_id) or leaders.has(unit_id):
 			_army_leaders[army_id] = unit_id
+			continue
+		if leaders.has(_army_leaders[army_id]):
 			continue
 		var holder: UnitDef = Game.content.get_unit(DictRead.get_string(_units[_army_leaders[army_id]], "def"))
 		var held: int = holder.command_rank if holder != null else 0
-		if def.command_rank > held or (def.command_rank == held and leaders.has(unit_id) and not leaders.has(_army_leaders[army_id])):
+		if def.command_rank > held:
 			_army_leaders[army_id] = unit_id
 	const SHADES: Array[float] = [0.0, 0.35, -0.35, 0.6, -0.55]
 	for side: int in 2:

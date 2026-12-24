@@ -184,7 +184,7 @@ static func _hurt_all(content: ContentDB, state: GameState, army: ArmyState, typ
 
 ## Takes [param losses] (unit id -> hit points) from [param army] and tells of it ([constant
 ## GameEvent.ARMY_WORN], with [param data]). Those it kills are gone; immortal units keep 1 hit point. An army
-## whose commander dies is left leaderless, an empty one is gone.
+## whose commander dies is led by another commander in it, else left leaderless; an empty one is gone.
 static func _hurt(content: ContentDB, state: GameState, army: ArmyState, losses: Dictionary[int, int],
 		data: Dictionary, events: Array[GameEvent]) -> void:
 	var led: bool = not army.leaderless()
@@ -203,5 +203,5 @@ static func _hurt(content: ContentDB, state: GameState, army: ArmyState, losses:
 	var told: Dictionary = {"army": army.id, "owner": army.owner, "pos": army.pos.to_dict(), "lost": before - survivors.size()}
 	told.merge(data)
 	events.append(GameEvent.make(GameEvent.ARMY_WORN, told))
-	if survivors.is_empty() or (led and army.leaderless()):
+	if survivors.is_empty() or (led and army.leaderless() and not Leadership.take_lead(content, army)):
 		events.append(ConquestRules.leave_behind(state, army))

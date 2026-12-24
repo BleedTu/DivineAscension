@@ -106,7 +106,7 @@ func test_lava_burns_whoever_stands_on_it_but_not_the_immortal() -> void:
 	for unit: UnitState in army.units:
 		left.append(unit.def_id)
 	assert_eq(left, ["debug_hero"] as Array[String], "after five months only the immortal is left")
-	assert_true(army.leaderless(), "its commander burned: the Debug Hero stands there leaderless")
+	assert_eq([army.leaderless(), army.commander().def_id], [false, "debug_hero"], "its commander burned: the Debug Hero leads now")
 
 
 func test_the_debug_hero_is_for_humans_while_debug_units_are_on() -> void:

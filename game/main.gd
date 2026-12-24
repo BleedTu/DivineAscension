@@ -330,6 +330,10 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = []) -> vo
 	for army: ArmyState in mine:
 		own += army.units.size()
 	_map_view.select_army(army_id)
+	var leaders: Array[int] = []
+	for army: ArmyState in attackers + defenders:
+		leaders.append(army.leader_id)
+	muster["leaders"] = leaders
 	_replay.show_troops(muster, army_id, dim, fresh, loose)
 	_replay.top_bar.for_troops(lead.attack_target != null, own, mine.size(), count)
 	_replay.top_bar.say(hint)
@@ -367,7 +371,7 @@ func _armies_with(lead: ArmyState) -> Array[ArmyState]:
 
 
 ## Gives the chosen units to army [param to_army], as many as its commanders can still lead, or leaves them on the tile without
-## a commander ([constant TransferUnitsCommand.LEAVE]). Whoever leads an army stays with it.
+## a commander ([constant TransferUnitsCommand.LEAVE]). Whoever leads an army goes only with all of it.
 func _give_chosen(to_army: int) -> void:
 	var state: GameState = Game.core.state
 	var lead: ArmyState = state.get_army(_troop_army)
@@ -379,17 +383,23 @@ func _give_chosen(to_army: int) -> void:
 	var given: int = 0
 	var wanted: int = 0
 	var refusal: String = ""
+	var stays: UnitState = null
 	_giving = true
 	for holder: ArmyState in _armies_with(lead):
 		if holder.id == to_army or (leaving and holder.leaderless()):
 			continue
 		var going: Array[int] = []
-		for unit: UnitState in holder.units:
-			if not _placement.chosen().has(unit.id) or unit.id == holder.leader_id:
-				continue
+		var movers: Array[UnitState] = ArmyBar.movers(holder, _placement.chosen(), leaving)
+		if not leaving and not movers.is_empty() and _placement.chosen().has(holder.leader_id) and not movers.has(holder.commander()):
+			stays = holder.commander()
+		# Commanders who join bring their leadership, whoever comes first.
+		for unit: UnitState in movers:
+			var def: UnitDef = Game.content.get_unit(unit.def_id)
+			room += def.leadership if def.commander else 0
+		for unit: UnitState in movers:
 			wanted += 1
 			var points: int = Leadership.points_of(Game.content.get_unit(unit.def_id))
-			if leaving or points <= room:
+			if leaving or points <= room or movers.has(holder.commander()):
 				room -= points
 				going.append(unit.id)
 		if going.is_empty():
@@ -406,6 +416,8 @@ func _give_chosen(to_army: int) -> void:
 	var hint: String = refusal
 	if hint.is_empty() and given < wanted:
 		hint = Lang.t("%d of %d joined: the commanders there cannot lead more.") % [given, wanted]
+	if hint.is_empty() and stays != null:
+		hint = Lang.t("%s stays: a commander joins another only with the whole army.") % Game.content.get_unit(stays.def_id).name
 	var shown: int = to_army if taker != null else _troop_army
 	if state.get_army(shown) == null:
 		shown = state.armies_at(MapView.shown_pos(lead))[0].id

@@ -39,6 +39,14 @@ func test_army_cheats() -> void:
 	add.def_id = "chronomancer"
 	add.count = 2
 	assert_true(core.submit(add).ok)
+	assert_eq(army.units.size(), 3, "commanders do not join it")
+	var beside: Array[ArmyState] = core.state.armies_at(army.pos).filter(func(other: ArmyState) -> bool: return other.id != army.id)
+	assert_eq(beside.size(), 2, "each has an army of their own")
+	for other: ArmyState in beside:
+		assert_eq([other.owner, other.leaderless(), other.ap > 0], [0, false, true], "ready to move")
+		core.state.remove_army(other.id)
+	add.def_id = "dawn_archer"
+	assert_true(core.submit(add).ok)
 	assert_eq(army.units.size(), 5)
 	army.units[1].hp = 1
 	assert_true(core.submit(_cheat("heal")).ok)
@@ -73,6 +81,10 @@ func test_units_appear_on_a_tile_as_an_army_of_yours() -> void:
 	spawn.pos = WorldPos.at(0, Vector2i(3, 2))
 	assert_true(core.submit(spawn).ok)
 	assert_eq(core.state.armies_at(spawn.pos)[0].units.size(), 1, "a commander leads himself")
+	spawn.count = 3
+	spawn.pos = WorldPos.at(0, Vector2i(4, 2))
+	assert_true(core.submit(spawn).ok)
+	assert_eq(core.state.armies_at(spawn.pos).size(), 3, "three commanders are three armies")
 	TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(4, 0), {"militia": 1})
 	spawn.pos = WorldPos.at(0, Vector2i(4, 0))
 	assert_false(core.submit(spawn).ok, "not among enemies")

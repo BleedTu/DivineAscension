@@ -90,6 +90,33 @@ static func station(content: ContentDB, state: GameState, pos: WorldPos, player_
 	return army
 
 
+## A new army on [param giver]'s tile for [param leader], one of its units who moves there next, with as much movement left.
+static func own_army(state: GameState, giver: ArmyState, leader: UnitState) -> ArmyState:
+	var army: ArmyState = ArmyState.new()
+	army.id = state.new_id()
+	army.owner = giver.owner
+	army.pos = giver.pos.duplicate_pos()
+	army.leader_id = leader.id
+	army.ap = giver.ap
+	army.acts = giver.ap
+	state.armies[army.id] = army
+	return army
+
+
+## Lets the commander with the most leadership in [param army] take the lead when nobody leads it: a commander never stands
+## among leaderless troops. False when nobody there can (a builder only when alone).
+static func take_lead(content: ContentDB, army: ArmyState) -> bool:
+	if army.owner < 0 or not army.leaderless():
+		return false
+	var best: UnitDef = null
+	for unit: UnitState in army.units:
+		var def: UnitDef = content.get_unit(unit.def_id)
+		if def != null and def.commander and (not def.builder or army.units.size() == 1) and (best == null or def.leadership > best.leadership):
+			best = def
+			army.leader_id = unit.id
+	return best != null
+
+
 ## How far over its limit [param army] would be with [param gained] units added and [param lost] ones gone
 ## (0 when within it).
 static func overload_after(content: ContentDB, army: ArmyState, gained: Array[UnitState], lost: Array[UnitState]) -> int:
