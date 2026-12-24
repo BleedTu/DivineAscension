@@ -1,7 +1,7 @@
 class_name TroopCard
 extends IconButton
 ## A card in the bar under your troops ([ArmyBar]): a commander, with a bar showing how much of its leadership is used and the
-## number of its troops, or one kind of soldier in an army and how many of them there are. Gold: the commander the bar is about;
+## number of its troops, a commander serving under them, or one kind of soldier in an army and how many of them there are. Gold: the commander the bar is about;
 ## white: these units are chosen.
 
 const LEAD_SIZE: Vector2 = Vector2(48, 48)
@@ -11,6 +11,7 @@ const LEAD_USED: Color = Color(0.5, 0.84, 0.44)
 const LEAD_FULL: Color = Color(0.95, 0.6, 0.3)
 
 var def_id: String = ""
+## Below 0: no number.
 var count: int = 0
 var chosen: int = 0
 ## A commander's card: the number is of its troops, whoever is chosen.
@@ -56,7 +57,7 @@ func _draw() -> void:
 		draw_rect(bar.grow(1.0), Color(0, 0, 0, 0.7))
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * minf(used, 1.0), bar.size.y)), LEAD_USED if used < 0.999 else LEAD_FULL)
 	var font: Font = get_theme_default_font()
-	var words: String = str(count) if whole or chosen == 0 or chosen == count else "%d/%d" % [chosen, count]
+	var words: String = "" if count < 0 else str(count) if whole or chosen == 0 or chosen == count else "%d/%d" % [chosen, count]
 	var at: Vector2 = Vector2(0, size.y - 4.0)
 	draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 3.0, 13, 5, Color(0, 0, 0, 0.9))
 	draw_string(font, at, words, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 3.0, 13, Color.WHITE)

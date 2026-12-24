@@ -2,7 +2,7 @@ class_name ArmyBar
 extends PanelContainer
 ## The bar under your troops in the troop view (and the preview of an attack), in icons; every one says what it does when the
 ## mouse rests on it. From the left: your armies here from top to bottom as they will stand ([method Battle.formation]), each a
-## commander's card and a card for each kind of its soldiers ([TroopCard]); armies merged into one band share a frame. A click
+## commander's card, one for each commander serving under them and one for each kind of its soldiers ([TroopCard]); armies merged into one band share a frame. A click
 ## on a commander makes it the one the bar is about (gold), a click on soldiers chooses all of them. Then: give the chosen units
 ## to the gold commander (G), leave them on the tile (L), undo (Z); the formations ([FormationButton], [ArrangeArmyCommand]) for
 ## the armies of the chosen units, else the gold one's, with Shift for all; and for the gold commander's band its place (up,
@@ -178,8 +178,12 @@ func _add_army_cards(row: HBoxContainer, army: ArmyState) -> void:
 	var leader: UnitState = army.commander()
 	var kinds: Array[String] = []
 	var units: Dictionary[String, Array] = {}
+	var serving: Array[UnitState] = []
 	for unit: UnitState in army.units:
 		if unit == leader:
+			continue
+		if Game.content.get_unit(unit.def_id).commander:
+			serving.append(unit)
 			continue
 		if not units.has(unit.def_id):
 			units[unit.def_id] = []
@@ -189,7 +193,7 @@ func _add_army_cards(row: HBoxContainer, army: ArmyState) -> void:
 	var all: Array[int] = []
 	for unit: UnitState in army.units:
 		all.append(unit.id)
-	var head: TroopCard = TroopCard.of(leader.def_id if leader != null else "", army.units.size() - (1 if leader != null else 0), 0,
+	var head: TroopCard = TroopCard.of(leader.def_id if leader != null else "", army.units.size() - serving.size() - (1 if leader != null else 0), 0,
 		TroopCard.LEAD_SIZE, army_requested.emit.bind(army.id))
 	head.chosen = 1 if leader != null and _chosen.has(leader.id) else 0
 	head.whole = true
@@ -199,6 +203,14 @@ func _add_army_cards(row: HBoxContainer, army: ArmyState) -> void:
 		head.used = float(Leadership.used(Game.content, army)) / Leadership.of(Game.content, army)
 	head.explain(_name_of(army), _about_army(army))
 	row.add_child(head)
+	for unit: UnitState in serving:
+		var own: Array[int] = [unit.id]
+		var under: TroopCard = TroopCard.of(unit.def_id, -1, 1 if _chosen.has(unit.id) else 0, TroopCard.KIND_SIZE,
+			func() -> void: units_picked.emit(own, Input.is_key_pressed(KEY_SHIFT)))
+		var named: UnitDef = Game.content.get_unit(unit.def_id)
+		under.explain(named.name, Lang.t("Serves under %s: adds %d leadership and takes over if they fall.") % [_name_of(army), named.leadership]
+			+ "\n" + Lang.t("Click to choose, then L: an army of their own again."))
+		row.add_child(under)
 	for def_id: String in kinds:
 		var ids: Array[int] = []
 		ids.assign(units[def_id])
@@ -237,12 +249,14 @@ func _add_giving() -> void:
 	var taker: ArmyState = _army(_lead)
 	var units: int = 0
 	var points: int = 0
+	var gained: int = 0
 	for army: ArmyState in _armies:
 		var held: ArmyState = _army(army.id)
-		for unit: UnitState in held.units:
-			if held.id != _lead and _chosen.has(unit.id) and unit.id != held.leader_id:
-				units += 1
-				points += Leadership.points_of(Game.content.get_unit(unit.def_id))
+		for unit: UnitState in (movers(held, _chosen, false) if held.id != _lead else [] as Array[UnitState]):
+			var def: UnitDef = Game.content.get_unit(unit.def_id)
+			units += 1
+			points += Leadership.points_of(def)
+			gained += def.leadership if def.commander else 0
 	var leads: bool = not taker.leaderless() and not Builders.leads(Game.content, taker)
 	_give = IconButton.make("give", BUTTON, func() -> void: give_requested.emit(_lead))
 	_give.disabled = waiting or units == 0 or not leads
@@ -252,15 +266,18 @@ func _add_giving() -> void:
 		tip = Lang.t("An army waiting to attack cannot swap units.")
 	elif not leads:
 		tip = Lang.t("Click a commander who can lead troops first.")
+	elif units == 0 and _armies.any(func(army: ArmyState) -> bool: return army.id != _lead and _chosen.has(_army(army.id).leader_id)):
+		tip = Lang.t("A commander joins only with the whole army: double click to choose all of it. A builder joins nobody.")
 	elif units > 0:
 		tip = Lang.n("%d unit joins.", "%d units join.", units) % units + "\n" + Lang.t("Leadership %d / %d") % [
-			Leadership.used(Game.content, taker) + points, Leadership.of(Game.content, taker)]
+			Leadership.used(Game.content, taker) + points, Leadership.of(Game.content, taker) + gained]
 	_give.explain(Lang.t("Give to %s") % _name_of(taker) if leads else Lang.t("Give"), tip, "G")
 	_row.add_child(_give)
 	_leave = IconButton.make("leave_here", BUTTON, func() -> void: give_requested.emit(TransferUnitsCommand.LEAVE))
 	_leave.disabled = waiting or not _movable()
 	_leave.explain(Lang.t("Leave here"), Lang.t("An army waiting to attack cannot swap units.") if waiting
-		else Lang.t("The chosen units stay on this tile without a commander."), "L")
+		else (Lang.t("The chosen commander gets an army of their own, with as many of the chosen troops as they can lead.") if _serving_chosen()
+		else Lang.t("The chosen units stay on this tile without a commander.")), "L")
 	_row.add_child(_leave)
 	var undo: IconButton = IconButton.make("undo", BUTTON, undo_requested.emit)
 	undo.disabled = _locked or not _can_undo
@@ -268,11 +285,27 @@ func _add_giving() -> void:
 	_row.add_child(undo)
 
 
+## Who of [param army] goes when the units in [param picked] are given away, or with [param leaving] left on the tile: its
+## leader only to another army and with everyone in it, a builder to none.
+static func movers(army: ArmyState, picked: Dictionary[int, bool], leaving: bool) -> Array[UnitState]:
+	var all: bool = not leaving and army.units.all(func(unit: UnitState) -> bool: return picked.has(unit.id))
+	return army.units.filter(func(unit: UnitState) -> bool:
+		return picked.has(unit.id) and (all or unit.id != army.leader_id) and (leaving or not Game.content.get_unit(unit.def_id).builder))
+
+
+## Whether a commander who serves under another is chosen.
+func _serving_chosen() -> bool:
+	for army: ArmyState in _armies:
+		if movers(_army(army.id), _chosen, true).any(func(unit: UnitState) -> bool: return Game.content.get_unit(unit.def_id).commander):
+			return true
+	return false
+
+
 ## Whether any chosen unit can be left on the tile: none that leads an army, and none there already.
 func _movable() -> bool:
 	for army: ArmyState in _armies:
 		var held: ArmyState = _army(army.id)
-		if not held.leaderless() and held.units.any(func(unit: UnitState) -> bool: return _chosen.has(unit.id) and unit.id != held.leader_id):
+		if not held.leaderless() and not movers(held, _chosen, true).is_empty():
 			return true
 	return false
 

@@ -172,7 +172,7 @@ func _choose(unit_id: int, adding: bool) -> void:
 	choice_changed.emit()
 	var unit: Dictionary = _replay.shown_units()[unit_id]
 	var def: UnitDef = Game.content.get_unit(DictRead.get_string(unit, "def"))
-	if def != null and def.commander:
+	if def != null and def.commander and _leads(unit_id, DictRead.get_int(unit, "army")):
 		army_clicked.emit(DictRead.get_int(unit, "army"))
 
 
@@ -254,7 +254,7 @@ func _choose_kind(unit_id: int, choosing: bool) -> void:
 	var def_id: String = DictRead.get_string(units[unit_id], "def")
 	var army_id: int = DictRead.get_int(units[unit_id], "army")
 	var def: UnitDef = Game.content.get_unit(def_id)
-	var whole: bool = def != null and def.commander
+	var whole: bool = def != null and def.commander and _leads(unit_id, army_id)
 	for other_id: int in units:
 		if not _mine.has(other_id):
 			continue
@@ -266,6 +266,12 @@ func _choose_kind(unit_id: int, choosing: bool) -> void:
 	if choosing:
 		_anchor = unit_id
 	choice_changed.emit()
+
+
+## Whether [param unit_id] leads army [param army_id] (another commander in it only serves there).
+static func _leads(unit_id: int, army_id: int) -> bool:
+	var army: ArmyState = Game.core.state.get_army(army_id)
+	return army != null and army.leader_id == unit_id
 
 
 ## Your units whose middle lies in [param box] (screen), added to the choice when [param adding].

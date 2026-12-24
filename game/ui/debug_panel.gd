@@ -298,7 +298,7 @@ func _units_tab() -> Control:
 		var command: DebugCommand = _army_cheat("add_units")
 		command.def_id = _spawn_unit
 		command.count = int(_spawn_count.value)
-		Game.submit(command)))
+		Game.submit(command), "Commanders appear beside it, each with an army of their own"))
 	return tab
 
 

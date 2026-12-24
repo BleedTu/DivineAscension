@@ -6,9 +6,9 @@ extends Command
 ##
 ## Actions ([member action]) and the fields each uses:
 ## - resources: [member amount] more of every resource the player has (and gold).
-## - add_units: [member count] units of [member def_id] join army [member army_id].
+## - add_units: [member count] units of [member def_id] join army [member army_id]; commanders get an army of their own beside it.
 ## - spawn_units: [member count] units of [member def_id] appear at [member pos] as a new army of the player, ready to
-##   move; units that are no commanders get one to lead them ([method _leader_for]).
+##   move; units that are no commanders get one to lead them ([method _leader_for]), commanders each an army of their own.
 ## - heal: every unit of army [member army_id] back to full health.
 ## - kill: army [member army_id] (anyone's) is removed with all it carries.
 ## - refill: army [member army_id] gets all its movement back.
@@ -81,7 +81,7 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		"add_units":
 			if content.get_unit(def_id) == null:
 				return CommandResult.refused(Lang.t("No unit '%s'.") % def_id)
-			if army.leaderless() and army.owner != GameState.NEUTRAL:
+			if army.leaderless() and not content.get_unit(def_id).commander and army.owner != GameState.NEUTRAL:
 				return CommandResult.refused(Lang.t("That army has no commander."))
 		"spawn_units":
 			if content.get_unit(def_id) == null:
@@ -123,15 +123,22 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		"add_units":
 			var def: UnitDef = content.get_unit(def_id)
 			for _i: int in maxi(count, 1):
-				army.units.append(UnitState.create(state.new_id(), def))
+				# A commander of yours comes with an army of their own.
+				if def.commander and army.owner != GameState.NEUTRAL:
+					Builders.raise(content, state, army.pos, army.owner, def)
+				else:
+					army.units.append(UnitState.create(state.new_id(), def))
+		"spawn_units" when content.get_unit(def_id).commander:
+			for _i: int in maxi(count, 1):
+				Builders.raise(content, state, pos, player, content.get_unit(def_id))
 		"spawn_units":
 			var spawned: ArmyState = ArmyState.new()
 			spawned.id = state.new_id()
 			spawned.owner = player
 			spawned.pos = pos.duplicate_pos()
 			var kind: UnitDef = content.get_unit(def_id)
-			var leader: UnitDef = kind if kind.commander else _leader_for(content, state)
-			if leader != kind and leader != null:
+			var leader: UnitDef = _leader_for(content, state)
+			if leader != null:
 				spawned.units.append(UnitState.create(state.new_id(), leader))
 			for _i: int in maxi(count, 1):
 				spawned.units.append(UnitState.create(state.new_id(), kind))
