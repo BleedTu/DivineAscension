@@ -35,10 +35,11 @@ func refresh() -> void:
 	buttons.add_theme_constant_override("separation", 12)
 	var order: GiveInCommand = GiveInCommand.create(state.current().id, seat.id)
 	var allowed: CommandResult = order.validate(Game.content, state)
-	var give: Button = ModalPanel.button(Lang.t("Give in"), func() -> void: Game.submit(order))
-	give.disabled = not allowed.ok
-	give.tooltip_text = allowed.reason
-	buttons.add_child(give)
+	if not Game.content.rebellions.kinds[seat.rebellion.class_id].price.is_empty():
+		var give: Button = ModalPanel.button(Lang.t("Give in"), func() -> void: Game.submit(order))
+		give.disabled = not allowed.ok
+		give.tooltip_text = allowed.reason
+		buttons.add_child(give)
 	var heart: WorldPos = RebellionBar.heart_of(seat)
 	if heart != null:
 		buttons.add_child(ModalPanel.button(Lang.t("Show on the map"), func() -> void: goto_requested.emit(heart)))
@@ -73,6 +74,10 @@ func _strength(state: GameState, seat: PlayerState) -> VBoxContainer:
 		column.add_child(TileWindow.told("growth", Lang.n("%d more slave joins them this month: more, the more land they control", "%d more slaves join them this month: more, the more land they control", more) % more if more > 0
 			else Lang.t("Nobody joins them now: they can grow only while they hold a site and slaves are left in the region, to %d%% at most") % rules.most))
 		return column
+	if rebellion.class_id == ClassesDef.SOLDIERS:
+		column.add_child(TileWindow.told("growth", Lang.n("%d soldier of yours in the region deserts to them this month. Happy soldiers (50 or more) stay: pay them", "%d soldiers of yours in the region desert to them this month. Happy soldiers (50 or more) stay: pay them", more) % more if more > 0
+			else Lang.t("Nobody deserts to them now: only while they hold their camp or a site and unhappy soldiers of yours stand in the region")))
+		return column
 	column.add_child(TileWindow.told("growth", Lang.n("%d more joins them this month: more, the more land they control and the unhappier the people are",
 		"%d more join them this month: more, the more land they control and the unhappier the people are", more) % more if more > 0
 		else Lang.t("Nobody joins them now: they can grow only while they hold their camp or a site, to %d%% at most") % rules.most))
@@ -87,6 +92,10 @@ func _ends(seat: PlayerState) -> VBoxContainer:
 		column.add_child(TileWindow.told("swords", Lang.t("Beaten down to %d%% they give up and are slaves again: %d calm months follow. Survivors of a lost battle flee to the others") % [rules.give_up, rules.calm]))
 		column.add_child(TileWindow.told("crown", Lang.t("If they control %d%% of the region for %d months, they are free and it is theirs (so far: %d)") % [rules.win_control, rules.win_months, seat.rebellion.holding]))
 		return column
+	if seat.rebellion.class_id == ClassesDef.SOLDIERS:
+		column.add_child(TileWindow.told("swords", Lang.t("Beaten down to %d%% they give up: %d calm months follow. Soldiers settle in the region, mercenaries leave for good") % [rules.give_up, rules.calm]))
+		column.add_child(TileWindow.told("crown", Lang.t("If they control %d%% of the region for %d months, it is theirs (so far: %d). They would make no peace and raid your regions beside it") % [rules.win_control, rules.win_months, seat.rebellion.holding]))
+		return column
 	column.add_child(TileWindow.told("swords", Lang.t("Beaten down to %d%% they give up: %d calm months follow. Survivors of a lost battle flee to the others, or go home when nobody is left") % [rules.give_up, rules.calm]))
 	column.add_child(TileWindow.told("crown", Lang.t("If they control %d%% of the region for %d months, it is theirs (so far: %d)") % [rules.win_control, rules.win_months, seat.rebellion.holding]))
 	return column
@@ -96,6 +105,10 @@ func _wants(state: GameState, seat: PlayerState) -> VBoxContainer:
 	var rules: RebellionsDef = Game.content.rebellions
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
+	if seat.rebellion.class_id == ClassesDef.SOLDIERS:
+		column.add_child(TileWindow.told("soldier", Lang.t("They do not negotiate: destroy them, or make them give up")))
+		column.add_child(TileWindow.told("flag", Lang.t("On the way to their camp they plunder your sites without troops")))
+		return column
 	var line: HBoxContainer = HBoxContainer.new()
 	line.add_theme_constant_override("separation", 6)
 	var price: Dictionary[String, int] = Rebellions.price_of(Game.content, state, seat)

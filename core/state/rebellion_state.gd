@@ -19,11 +19,17 @@ var holding: int = 0
 var free: bool = false
 ## The armies (ids) that fled from a lost battle: beaten again, they give up.
 var fleeing: Array[int] = []
+## Soldiers ([Mutiny]): the armies (ids) that attack the garrison they came from, whose walls do not stop them; and after they won, the
+## army on a raid (0: none) and the month the last raid was over.
+var inside: Array[int] = []
+var raider: int = 0
+var raided: int = 0
 
 
 func to_dict() -> Dictionary:
 	return {"against": against, "class": class_id, "world": place.x, "region": place.y, "camp": camp, "began": began,
-		"start": start, "strength": strength, "holding": holding, "free": free, "fleeing": fleeing.duplicate()}
+		"start": start, "strength": strength, "holding": holding, "free": free, "fleeing": fleeing.duplicate(),
+		"inside": inside.duplicate(), "raider": raider, "raided": raided}
 
 
 static func from_dict(data: Dictionary) -> RebellionState:
@@ -39,4 +45,8 @@ static func from_dict(data: Dictionary) -> RebellionState:
 	made.free = DictRead.get_bool(data, "free", false)
 	for army_id: Variant in DictRead.get_array(data, "fleeing"):
 		made.fleeing.append(roundi(DictRead.to_float(army_id)))
+	for army_id: Variant in DictRead.get_array(data, "inside"):
+		made.inside.append(roundi(DictRead.to_float(army_id)))
+	made.raider = DictRead.get_int(data, "raider")
+	made.raided = DictRead.get_int(data, "raided")
 	return made

@@ -174,6 +174,9 @@ const REBELLION_ENDED: String = "rebellion_ended"
 ## Rebels ("by") beaten at "pos": "count" survivors fled to the others, or gave up and went home.
 const REBELS_FLED: String = "rebels_fled"
 const REBELS_GAVE_UP: String = "rebels_gave_up"
+## Loyal soldiers joined the rebels, and rebels plundered a site they came past ([Mutiny]).
+const SOLDIERS_DESERTED: String = "soldiers_deserted"
+const REBELS_PLUNDERED: String = "rebels_plundered"
 ## "player" destroyed the camp of the rebels "by" at "pos".
 const REBEL_CAMP_DESTROYED: String = "rebel_camp_destroyed"
 ## What "player" promised the people of "region" of "world" was done, or not in time.
