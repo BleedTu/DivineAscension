@@ -360,7 +360,7 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = []) -> vo
 		leaders.append(army.leader_id)
 	muster["leaders"] = leaders
 	_replay.show_troops(muster, army_id, dim, fresh, loose)
-	_replay.top_bar.for_troops(lead.attack_target != null, own, mine.size(), count, _troop_mode)
+	_replay.top_bar.for_troops(lead.attack_target != null, own, mine.filter(func(army: ArmyState) -> bool: return not army.leaderless()).size(), count, _troop_mode)
 	_replay.top_bar.say(hint)
 	var joining: Dictionary[int, bool] = {}
 	if _troop_mode:

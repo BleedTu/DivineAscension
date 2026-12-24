@@ -109,7 +109,7 @@ func show_for(armies: Array[ArmyState], side: int, locked: bool, gold: int, troo
 		_armies.append(army.id)
 		for unit: UnitState in army.units:
 			_mine[unit.id] = true
-			if army.id == gold:
+			if army.id == gold and not army.leaderless():
 				_gold_units[unit.id] = true
 	if troops:
 		_chosen.clear()
@@ -583,7 +583,10 @@ func _swap_text(unit_id: int, def: UnitDef, army: ArmyState, gold: ArmyState, sa
 			return Lang.t("Click: an army of their own again.") if def.commander \
 				else Lang.t("Click: leaves this army and stays here.") + "\n" + Lang.t("Double click: all %d of them.") % same
 	if not TroopSwap.can_lead(gold):
-		return Lang.t("Click the card of a commander first: that army takes them in.")
+		var here: Array[ArmyState] = []
+		for army_id: int in _armies:
+			here.append(Game.core.state.get_army(army_id))
+		return TroopSwap.no_taker(here)
 	var leader: String = Game.content.get_unit(gold.commander().def_id).name
 	if not _joining.has(unit_id):
 		return Lang.t("%s cannot lead more.") % leader

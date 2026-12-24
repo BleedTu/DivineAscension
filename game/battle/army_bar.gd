@@ -130,13 +130,22 @@ func show_choice(chosen: Dictionary[int, bool]) -> void:
 	_row.add_child(_scroll)
 	var cards: HBoxContainer = HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 8)
+	cards.custom_minimum_size.y = TroopCard.LEAD_SIZE.y
 	_scroll.add_child(cards)
 	_numbers = Hotkeys.numbers(Game.content, _armies)
 	_gold_card = null
 	var together: Array[ArmyState] = []
+	var led: bool = false
 	for army: ArmyState in Hotkeys.sorted(Game.content, _armies):
 		if army.units.is_empty():
 			continue
+		if army.leaderless() and led:
+			# Troops without a commander stand apart from those above, behind a line.
+			if not together.is_empty():
+				cards.add_child(_cards_of(together))
+				together = []
+			cards.add_child(VSeparator.new())
+		led = not army.leaderless()
 		if not together.is_empty() and _number_of(together[0]) != _number_of(army):
 			cards.add_child(_cards_of(together))
 			together = []
@@ -276,14 +285,15 @@ func _cards_of(armies: Array[ArmyState]) -> Control:
 
 
 func _add_army_cards(row: HBoxContainer, army: ArmyState) -> void:
-	var leader: UnitState = army.commander()
+	# Troops without a commander have only the cards of their kinds.
+	var leader: UnitState = army.commander() if not army.leaderless() else null
 	var kinds: Array[String] = []
 	var units: Dictionary[String, Array] = {}
 	var serving: Array[UnitState] = []
 	for unit: UnitState in army.units:
 		if unit == leader:
 			continue
-		if Game.content.get_unit(unit.def_id).commander:
+		if leader != null and Game.content.get_unit(unit.def_id).commander:
 			serving.append(unit)
 			continue
 		if not units.has(unit.def_id):
@@ -291,26 +301,8 @@ func _add_army_cards(row: HBoxContainer, army: ArmyState) -> void:
 			kinds.append(unit.def_id)
 		units[unit.def_id].append(unit.id)
 	kinds.sort_custom(func(a: String, b: String) -> bool: return units[a].size() > units[b].size() or (units[a].size() == units[b].size() and a < b))
-	var all: Array[int] = []
-	for unit: UnitState in army.units:
-		all.append(unit.id)
-	var head: TroopCard = TroopCard.of(leader.def_id if leader != null else "", army.units.size() - serving.size() - (1 if leader != null else 0), 0,
-		TroopCard.LEAD_SIZE, army_requested.emit.bind(army.id))
-	head.chosen = 1 if leader != null and _chosen.has(leader.id) else 0
-	head.whole = true
-	head.lit = army.id == _lead
-	head.double_action = swap_more_requested.emit if _troops else func() -> void: units_picked.emit(all, false)
-	if Leadership.limited(army) and Leadership.of(Game.content, army) > 0:
-		head.used = float(Leadership.used(Game.content, army)) / Leadership.of(Game.content, army)
-	head.number = _number_of(army)
-	if _is_group(head.number):
-		head.number_color = GROUP_COLORS[head.number - 1]
-	for group: PackedInt32Array in _groups:
-		head.merged = head.merged or (group.size() > 1 and group.has(army.id))
-	head.explain(_name_of(army), _about_army(army), str(head.number) if head.number > 0 else "")
-	if army.id == _lead:
-		_gold_card = head
-	row.add_child(head)
+	if leader != null:
+		_add_head(row, army, leader, serving.size())
 	for unit: UnitState in serving:
 		var own: Array[int] = [unit.id]
 		var under: TroopCard = TroopCard.of(unit.def_id, -1, 1 if _chosen.has(unit.id) else 0, TroopCard.KIND_SIZE,
@@ -328,16 +320,48 @@ func _add_army_cards(row: HBoxContainer, army: ArmyState) -> void:
 			picked += 1 if _chosen.has(unit_id) else 0
 		var def: UnitDef = Game.content.get_unit(def_id)
 		var card: TroopCard = TroopCard.of(def_id, ids.size(), picked, TroopCard.KIND_SIZE,
-			_card_action(ids))
+			_card_action(ids, army.id if leader == null else -1))
 		_for_swaps(card, ids)
+		if leader == null and army.id == _lead and not _troops:
+			card.lit = true
+			_gold_card = card
 		card.explain(def.name if def != null else def_id, _swap_text(army, ids, false) if _troops else Lang.t("Click: choose them. Shift: add to the choice."))
 		row.add_child(card)
 
 
-## What a click on the card of the units [param ids] does.
-func _card_action(ids: Array[int]) -> Callable:
+## The card of [param leader], who leads [param army], with [param serving] commanders under them.
+func _add_head(row: HBoxContainer, army: ArmyState, leader: UnitState, serving: int) -> void:
+	var all: Array[int] = []
+	for unit: UnitState in army.units:
+		all.append(unit.id)
+	var head: TroopCard = TroopCard.of(leader.def_id, army.units.size() - serving - 1, 0,
+		TroopCard.LEAD_SIZE, army_requested.emit.bind(army.id))
+	head.chosen = 1 if _chosen.has(leader.id) else 0
+	head.whole = true
+	head.lit = army.id == _lead
+	head.double_action = swap_more_requested.emit if _troops else func() -> void: units_picked.emit(all, false)
+	if Leadership.limited(army) and Leadership.of(Game.content, army) > 0:
+		head.used = float(Leadership.used(Game.content, army)) / Leadership.of(Game.content, army)
+	head.number = _number_of(army)
+	if _is_group(head.number):
+		head.number_color = GROUP_COLORS[head.number - 1]
+	for group: PackedInt32Array in _groups:
+		head.merged = head.merged or (group.size() > 1 and group.has(army.id))
+	head.explain(_name_of(army), _about_army(army), str(head.number) if head.number > 0 else "")
+	if army.id == _lead:
+		_gold_card = head
+	row.add_child(head)
+
+
+## What a click on the card of the units [param ids] does; those of troops without a commander ([param band], their army; else -1)
+## also make these the ones the bar is about in Position mode, as they have no commander's card for it.
+func _card_action(ids: Array[int], band: int = -1) -> Callable:
 	if _troops:
 		return func() -> void: swap_requested.emit(ids[-1])
+	if band >= 0:
+		return func() -> void:
+			units_picked.emit(ids, Input.is_key_pressed(KEY_SHIFT))
+			army_requested.emit(band)
 	return func() -> void: units_picked.emit(ids, Input.is_key_pressed(KEY_SHIFT))
 
 
@@ -352,10 +376,10 @@ func _for_swaps(card: TroopCard, ids: Array[int]) -> void:
 func _swap_text(army: ArmyState, ids: Array[int], serving: bool) -> String:
 	if army.id == _lead:
 		if army.leaderless():
-			return Lang.t("Click the card of a commander first: that army takes them in.")
+			return TroopSwap.no_taker(_armies)
 		return Lang.t("Click: an army of their own again.") if serving else Lang.t("Click: one leaves this army. Double click: all of them.")
 	if not _joining.has(ids[-1]):
-		return Lang.t("%s cannot lead more.") % _name_of(_army(_lead)) if TroopSwap.can_lead(_army(_lead)) else Lang.t("Click the card of a commander first: that army takes them in.")
+		return Lang.t("%s cannot lead more.") % _name_of(_army(_lead)) if TroopSwap.can_lead(_army(_lead)) else TroopSwap.no_taker(_armies)
 	return Lang.t("Click: joins %s.") % _name_of(_army(_lead)) if serving else Lang.t("Click: one joins %s. Double click: all of them.") % _name_of(_army(_lead))
 
 
@@ -375,8 +399,7 @@ func _about_army(army: ArmyState) -> String:
 		var named: String = item_def.name if item_def != null else item.def_id
 		lines.append(Lang.t("Item: %s (baggage)") % named if item.bearer == ItemState.BAGGAGE else Lang.t("Item: %s") % named)
 	lines.append(Lang.t("Click: this is the army you change.") if _troops else Lang.t("Click: this army. Double click: choose all of it."))
-	if not army.leaderless():
-		lines.append(Lang.t("Ctrl + number: its new key. Shift + number: a group with that key."))
+	lines.append(Lang.t("Ctrl + number: its new key. Shift + number: a group with that key."))
 	return "\n".join(lines)
 
 
@@ -530,7 +553,7 @@ func _send_orders(index: int, order: String, focus: String) -> void:
 
 ## The army's commander by name.
 func _name_of(army: ArmyState) -> String:
-	var leader: UnitState = army.commander()
+	var leader: UnitState = army.commander() if not army.leaderless() else null
 	var def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
 	return def.name if def != null else Lang.t("Leaderless troops")
 
@@ -696,8 +719,8 @@ class LeadBar:
 		if art != null:
 			draw_texture_rect(art, Rect2(4, 9, 28, 28), false)
 		var bar: Rect2 = Rect2(40, 8, size.x - 46.0, 12)
-		draw_rect(bar.grow(1.0), Color(0, 0, 0, 0.8))
 		if _of > 0:
+			draw_rect(bar.grow(1.0), Color(0, 0, 0, 0.8))
 			var share: float = float(_used) / _of
 			draw_rect(Rect2(bar.position, Vector2(bar.size.x * minf(share, 1.0), bar.size.y)), TroopCard.LEAD_USED if share < 0.999 else TroopCard.LEAD_FULL)
 		var font: Font = ThemeDB.fallback_font

@@ -181,7 +181,7 @@ func for_troops(attacking: bool, own: int, armies: int, foes: int, troop_mode: b
 		child.queue_free()
 	_fact("order_advance" if attacking else "strength", "", Lang.t("You attack.") if attacking else Lang.t("You stand here and defend."))
 	_fact("people", str(own), Lang.t("Your units on this field."))
-	_fact("leader", str(armies), Lang.t("Your armies on this field."))
+	_fact("leader", str(armies), Lang.t("Your commanders with an army on this field."))
 	if foes > 0:
 		_fact("swords", str(foes), Lang.t("Enemy units on this field."), Color(1.0, 0.55, 0.48))
 	_switch()
