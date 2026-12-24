@@ -907,6 +907,8 @@ func _check_references() -> void:
 	for ritual: RitualDef in rituals.values():
 		_check_resources(ritual.cost, "ritual '%s'" % ritual.id)
 		_check_resources(ritual.gain, "ritual '%s'" % ritual.id)
+	for offer: MercenaryDef in mercenaries.values():
+		_check_resources(offer.goods, "mercenary offer '%s'" % offer.id)
 	for item: ItemDef in items.values():
 		_check_resources(item.income, "item '%s'" % item.id)
 	for faction: FactionDef in factions.values():

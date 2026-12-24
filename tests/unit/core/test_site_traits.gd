@@ -72,6 +72,7 @@ func test_a_hermit_can_be_hired_once() -> void:
 	tower.owner = 0
 	Mercenaries.roll_offers(core.content, core.state)
 	assert_true(core.state.players[0].offers.has("hermit"))
+	core.state.players[0].resources["blue_gems"] = 1
 	var result: CommandResult = core.submit(HireMercenaryCommand.create(0, "hermit", citadel.id))
 	assert_true(result.ok, result.reason)
 	assert_eq(core.state.armies_at(citadel.pos).size(), 1)

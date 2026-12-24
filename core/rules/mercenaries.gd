@@ -7,7 +7,7 @@ extends RefCounted
 ## Sites can help ([SiteTraitDef]): an inn makes every offer likelier for its holder, a hermit offers their service to
 ## whoever holds their tower until hired.
 ##
-## They cost gold only, more a head than recruits. How many of a band come, for how much and how experienced is rolled for the
+## They cost gold only, more a head than recruits; mages want gems too ([member MercenaryDef.goods]). How many of a band come, for how much and how experienced is rolled for the
 ## month too ([method terms]): some are battle-hardened or veterans, who say so in their name and cost more.
 ##
 ## The rolls use their own generator, made from the game's seed, the month and the player, so they never move
@@ -26,9 +26,13 @@ class Terms:
 	var gold: int = 0
 	## The level of experience they have (0: none).
 	var level: int = 0
+	## What they cost besides gold.
+	var goods: Dictionary[String, int] = {}
 
 	func cost() -> Dictionary[String, int]:
-		return {"gold": gold}
+		var all: Dictionary[String, int] = {"gold": gold}
+		all.merge(goods)
+		return all
 
 
 ## What [param offer] is for [param player_id] this month: always the same until the next.
@@ -47,6 +51,8 @@ static func terms(content: ContentDB, state: GameState, player_id: int, offer: M
 				break
 			roll -= level.chance
 	found.gold = maxi(roundi(offer.each * found.count * percent * factor / 10000.0 / ROUND_TO), 1) * ROUND_TO
+	for good: String in offer.goods:
+		found.goods[good] = offer.goods[good] * found.count
 	return found
 
 

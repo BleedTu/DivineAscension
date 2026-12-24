@@ -272,7 +272,7 @@ func _list_recruits(list: VBoxContainer, state: GameState, player: PlayerState, 
 ## This month's mercenary offers: hired at this site, into the army here.
 func _list_mercenaries(list: VBoxContainer, state: GameState, player: PlayerState, site: SiteState) -> void:
 	var band: PanelContainer = Parchment.band(Lang.t("Mercenaries this month") if not player.offers.is_empty() else Lang.t("No mercenaries this month"))
-	band.tooltip_text = Lang.t("They come for gold alone and are no people of yours. Other bands, sizes and prices each month; veterans cost more.")
+	band.tooltip_text = Lang.t("They come for gold, mages for gems too, and are no people of yours. Other bands, sizes and prices each month; veterans cost more.")
 	list.add_child(band)
 	for offer_id: String in player.offers:
 		var offer: MercenaryDef = Game.content.get_mercenary(offer_id)

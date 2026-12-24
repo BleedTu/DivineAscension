@@ -66,10 +66,11 @@ func _terms(id: String) -> Mercenaries.Terms:
 	return Mercenaries.terms(core.content, core.state, 0, core.content.get_mercenary(id))
 
 
-func test_they_cost_gold_only_and_more_than_recruits() -> void:
+func test_they_cost_gold_only_but_mages_and_more_than_recruits() -> void:
 	for offer: MercenaryDef in core.content.mercenaries.values():
-		assert_eq(Mercenaries.terms(core.content, core.state, 0, offer).cost().keys(), ["gold"], offer.id)
 		var unit: UnitDef = core.content.get_unit(offer.unit)
+		var cost: Dictionary[String, int] = Mercenaries.terms(core.content, core.state, 0, offer).cost()
+		assert_eq(cost.keys(), ["gold", "blue_gems"] if unit.tags.has("mage") else ["gold"], offer.id)
 		if unit.cost.has("gold"):
 			assert_gt(float(offer.each), 1.3 * unit.cost["gold"] / unit.recruit_count, "%s: dearer a head than a recruit" % offer.id)
 	assert_false(core.content.get_unit("dawn_spearman").cost.has("iron"), "a spear is wood")
@@ -106,6 +107,19 @@ func test_the_chronomancer_is_on_standby() -> void:
 	for faction_id: String in core.content.faction_order:
 		assert_false(core.content.get_faction(faction_id).recruits.has("chronomancer"), faction_id)
 	assert_not_null(core.content.get_unit("chronomancer"), "but still in the game, for the deities to come")
+
+
+func test_a_mage_is_paid_in_gold_and_gems() -> void:
+	var citadel: SiteState = TestFixtures.add_site(core, "citadel", Vector2i(1, 1), 0)
+	var player: PlayerState = core.state.players[0]
+	player.offers = PackedStringArray(["court_mage"])
+	player.resources["gold"] = 1000
+	player.resources["blue_gems"] = 0
+	var poor: CommandResult = core.submit(HireMercenaryCommand.create(0, "court_mage", citadel.id))
+	assert_false(poor.ok, "gold alone is not enough")
+	player.resources["blue_gems"] = 3
+	assert_true(core.submit(HireMercenaryCommand.create(0, "court_mage", citadel.id)).ok)
+	assert_eq([player.resources["blue_gems"], player.resources["gold"]], [2, 1000 - _terms("court_mage").gold])
 
 
 func test_veterans_say_so_and_are_veterans() -> void:

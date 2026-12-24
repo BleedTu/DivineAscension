@@ -1,5 +1,5 @@
 {
-	"_comment": "Mercenaries: offers that may turn up at the start of each month for a faction's player. They cost gold only, more a head than recruits. chance = percent each month. count = how many come: a number, or [fewest, most]. each = gold for one of them; the price of an offer lies up to spread percent (below) under or over it. levels (below): with chance percent a band has that level of experience (an id of data/rules.json experience levels), says so in its name and costs percent as much; seasoned false on an offer: never. Numbers, prices and levels are rolled anew each month. Each offer turns up at most once a month and can be hired once, then it is gone until it turns up again. Hired troops join the hiring player's army on a site of theirs that can recruit (a citadel), without using a recruitment slot; a hired commander leads a new army of its own there (it needs no commander on the site). Some units (the Silver Knight, the Captain, the mages) can only be had this way. An offer with faction \"\" comes only from a site that names it (data/site_traits.json offer). AI players get offers too; the AI hires commanders when it wants another army. Names and prices are placeholders for the creative lead.",
+	"_comment": "Mercenaries: offers that may turn up at the start of each month for a faction's player. They cost gold only, more a head than recruits; mages also want gems (goods = what each of them costs besides gold). chance = percent each month. count = how many come: a number, or [fewest, most]. each = gold for one of them; the price of an offer lies up to spread percent (below) under or over it. levels (below): with chance percent a band has that level of experience (an id of data/rules.json experience levels), says so in its name and costs percent as much; seasoned false on an offer: never. Numbers, prices and levels are rolled anew each month. Each offer turns up at most once a month and can be hired once, then it is gone until it turns up again. Hired troops join the hiring player's army on a site of theirs that can recruit (a citadel), without using a recruitment slot; a hired commander leads a new army of its own there (it needs no commander on the site). Some units (the Silver Knight, the Captain, the mages) can only be had this way. An offer with faction \"\" comes only from a site that names it (data/site_traits.json offer). AI players get offers too; the AI hires commanders when it wants another army. Names and prices are placeholders for the creative lead.",
 	"spread": 20,
 	"levels": [
 		{ "level": "battle_hardened", "chance": 18, "percent": 145 },
@@ -14,8 +14,8 @@
 		{ "id": "bow_band", "faction": "dawn_covenant", "unit": "dawn_archer", "count": [4, 8], "each": 16, "chance": 12 },
 		{ "id": "bow_company", "faction": "dawn_covenant", "unit": "dawn_archer", "count": [9, 18], "each": 15, "chance": 9 },
 		{ "id": "captain", "faction": "dawn_covenant", "unit": "captain", "count": 1, "each": 75, "chance": 40 },
-		{ "id": "court_mage", "faction": "dawn_covenant", "unit": "court_mage", "count": 1, "each": 95, "chance": 15 },
-		{ "id": "frost_wizard_dawn", "faction": "dawn_covenant", "unit": "frost_wizard", "count": 1, "each": 110, "chance": 10 },
+		{ "id": "court_mage", "faction": "dawn_covenant", "unit": "court_mage", "count": 1, "each": 80, "goods": { "blue_gems": 1 }, "chance": 15 },
+		{ "id": "frost_wizard_dawn", "faction": "dawn_covenant", "unit": "frost_wizard", "count": 1, "each": 95, "goods": { "blue_gems": 1 }, "chance": 10 },
 
 		{ "id": "captain_senator", "faction": "senator", "unit": "captain", "count": 1, "each": 75, "chance": 40 },
 		{ "id": "sellsword_few", "faction": "senator", "unit": "sellsword", "count": [4, 8], "each": 13, "chance": 18 },
@@ -26,8 +26,8 @@
 		{ "id": "shade_host", "faction": "dusk_conclave", "unit": "dusk_shade", "count": [11, 24], "each": 13, "chance": 12 },
 		{ "id": "sling_band", "faction": "dusk_conclave", "unit": "dusk_slinger", "count": [4, 8], "each": 13, "chance": 12 },
 		{ "id": "sling_company", "faction": "dusk_conclave", "unit": "dusk_slinger", "count": [9, 18], "each": 12, "chance": 9 },
-		{ "id": "frost_wizard_dusk", "faction": "dusk_conclave", "unit": "frost_wizard", "count": 1, "each": 110, "chance": 10 },
+		{ "id": "frost_wizard_dusk", "faction": "dusk_conclave", "unit": "frost_wizard", "count": 1, "each": 95, "goods": { "blue_gems": 1 }, "chance": 10 },
 
-		{ "id": "hermit", "faction": "", "unit": "court_mage", "count": 1, "each": 80, "chance": 0 }
+		{ "id": "hermit", "faction": "", "unit": "court_mage", "count": 1, "each": 70, "goods": { "blue_gems": 1 }, "chance": 0 }
 	]
 }
