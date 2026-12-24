@@ -25,6 +25,8 @@ var armies: Dictionary[int, ArmyState] = {}
 ## Sites by id. Iterate [method site_ids_sorted] when order matters.
 var sites: Dictionary[int, SiteState] = {}
 var rng: GameRng = GameRng.new()
+## Units moved between armies that can still be taken back, the last one last ([Swaps]). Not saved.
+var swaps: Array[Dictionary] = []
 ## Next free id for armies and units.
 var next_id: int = 1
 ## The player who won, or -1 while the game goes on.

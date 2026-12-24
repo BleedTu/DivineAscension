@@ -17,6 +17,8 @@ static func from_dict(data: Dictionary) -> Command:
 			return PlanBuildingCommand.from_fields(data)
 		TransferUnitsCommand.TYPE:
 			return TransferUnitsCommand.from_fields(data)
+		UndoTransferCommand.TYPE:
+			return UndoTransferCommand.from_fields(data)
 		HireMercenaryCommand.TYPE:
 			return HireMercenaryCommand.from_fields(data)
 		EndTurnCommand.TYPE:

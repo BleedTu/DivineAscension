@@ -19,6 +19,8 @@ var whole: bool = false
 ## How much of its leadership a commander uses (0 to 1, more when over it); below 0: no bar.
 var used: float = -1.0
 var double_action: Callable = Callable()
+## Troop mode: a click brings these units into the gold army.
+var joins: bool = false
 
 
 ## A card for [param count_of] units of [param unit_id] ("": troops without a commander), [param picked] of them chosen.
@@ -61,5 +63,7 @@ func _draw() -> void:
 	var at: Vector2 = Vector2(0, size.y - 4.0)
 	draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 3.0, 13, 5, Color(0, 0, 0, 0.9))
 	draw_string(font, at, words, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 3.0, 13, Color.WHITE)
+	if joins:
+		draw_plus(self, Vector2(size.x - 7.5, 8.5), 10.0)
 	var edge: Color = GOLD if lit else (Color.WHITE if chosen > 0 else CARD.lightened(0.35))
 	draw_rect(box.grow(-1.0), edge, false, 2.5 if lit or chosen > 0 else 1.0)

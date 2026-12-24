@@ -100,19 +100,24 @@ func _draw_badge(words: String, corner: Vector2, font_size: int, color: Color) -
 
 
 func _make_custom_tooltip(_for_text: String) -> Object:
+	return tip(title, about, key)
+
+
+## The box that explains something: [param named], [param explained] and the key [param with_key] ("" for none).
+static func tip(named: String, explained: String, with_key: String = "") -> Control:
 	var rows: VBoxContainer = VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 2)
 	var head: HBoxContainer = HBoxContainer.new()
 	head.add_theme_constant_override("separation", 10)
-	head.add_child(_line(title, 15, Color(0.95, 0.92, 0.85)))
-	if not key.is_empty():
-		head.add_child(_line(key, 15, GOLD))
+	head.add_child(_line(named, 15, Color(0.95, 0.92, 0.85)))
+	if not with_key.is_empty():
+		head.add_child(_line(with_key, 15, GOLD))
 	rows.add_child(head)
-	if not about.is_empty():
-		var told: Label = _line(about, 13, Color(0.8, 0.77, 0.68))
+	if not explained.is_empty():
+		var told: Label = _line(explained, 13, Color(0.8, 0.77, 0.68))
 		var wide: float = 0.0
-		for part: String in about.split("\n"):
-			wide = maxf(wide, get_theme_default_font().get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 2.0)
+		for part: String in explained.split("\n"):
+			wide = maxf(wide, ThemeDB.fallback_font.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 2.0)
 		told.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		told.custom_minimum_size = Vector2(minf(wide, TIP_WIDTH), 0)
 		rows.add_child(told)
@@ -135,6 +140,15 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 ## Whether an icon is being explained right now.
 static func is_explaining() -> bool:
 	return is_instance_valid(_shown) and _shown.is_visible_in_tree()
+
+
+## A small green plus on [param item], [param side] wide, its middle at [param middle]: this unit can join.
+static func draw_plus(item: CanvasItem, middle: Vector2, side: float) -> void:
+	var arm: float = side * 0.36
+	for grown: float in [1.5, 0.0] as Array[float]:
+		var color: Color = Color(0.1, 0.08, 0.05) if grown > 0.0 else Color(0.44, 0.9, 0.42)
+		item.draw_rect(Rect2(middle - Vector2(side, arm) * 0.5, Vector2(side, arm)).grow(grown), color)
+		item.draw_rect(Rect2(middle - Vector2(arm, side) * 0.5, Vector2(arm, side)).grow(grown), color)
 
 
 static func _line(words: String, font_size: int, color: Color) -> Label:

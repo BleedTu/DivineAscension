@@ -80,9 +80,10 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 
 func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var giver: ArmyState = state.get_army(from_army)
-	if to_army == LEAVE:
-		return _leave(content, state, giver)
-	return _move(state, giver, state.get_army(to_army), unit_ids)
+	var step: Dictionary = Swaps.before(state, giver, unit_ids.size() >= giver.units.size())
+	var events: Array[GameEvent] = _leave(content, state, giver) if to_army == LEAVE else _move(state, giver, state.get_army(to_army), unit_ids)
+	Swaps.remember(state, step)
+	return events
 
 
 ## The chosen units leave [param giver]: each commander among them with an army of their own and as many of the troops as they

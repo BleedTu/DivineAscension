@@ -1,16 +1,20 @@
 class_name ArmyBar
 extends PanelContainer
 ## The bar under your troops in the troop view (and the preview of an attack), in icons; every one says what it does when the
-## mouse rests on it. From the left: your armies here from top to bottom as they will stand ([method Battle.formation]), each a
-## commander's card, one for each commander serving under them and one for each kind of its soldiers ([TroopCard]); armies merged into one band share a frame. A click
-## on a commander makes it the one the bar is about (gold), a click on soldiers chooses all of them. Then: give the chosen units
-## to the gold commander (G), leave them on the tile (L), undo (Z); the formations ([FormationButton], [ArrangeArmyCommand]) for
-## the armies of the chosen units, else the gold one's, with Shift for all; and for the gold commander's band its place (up,
-## down, second line, merge), its orders and the kind of enemy it prefers ([SetBattleOrderCommand]).
+## mouse rests on it. At the left the switch between its two modes ([ModeButton], Space), then your armies here from top to
+## bottom as they will stand ([method Battle.formation]), each a commander's card, one for each commander serving under them and
+## one for each kind of its soldiers ([TroopCard]); armies merged into one band share a frame. A click on a commander makes it
+## the one the bar is about (gold).
+##
+## Troop mode: a click on a card moves one of those units into the gold army, or out of it ([TroopSwap]), a double click all of
+## them; the bar then shows the gold army's leadership and undo (Z). Position mode: a click on a card chooses the units, and the
+## bar has undo, the formations ([FormationButton], [ArrangeArmyCommand]) for the armies of the chosen units, else the gold
+## one's, with Shift for all; and for the gold commander's band its place (up, down, second line, merge), its orders and the
+## kind of enemy it prefers ([SetBattleOrderCommand]).
 ##
 ## Every change is made of commands, so the field redraws as it will be. Units placed by hand stand where they were put; a
 ## formation or a band's new place puts them back in their ranks, and undo takes back any of it. A defender's line and orders are
-## locked once an attack on it is ordered.
+## locked once an attack on it is ordered, and an army waiting to attack cannot swap units.
 
 ## The line was changed (after its commands): the troop view redraws with the units on their new squares.
 signal changed
@@ -18,8 +22,11 @@ signal changed
 signal before_change
 ## The player asked to undo the last change.
 signal undo_requested
-## The player gives the chosen units to this army ([constant TransferUnitsCommand.LEAVE]: leaves them on the tile).
-signal give_requested(to_army: int)
+## The player switched to the other mode.
+signal mode_switched
+## Troop mode: the player clicked a card, for this unit; and double clicked, for all of its kind.
+signal swap_requested(unit_id: int)
+signal swap_more_requested
 ## The player clicked this army's commander: the bar is about it now.
 signal army_requested(army_id: int)
 ## The player clicked a card: these units are chosen, besides the others when [param adding].
@@ -43,8 +50,11 @@ var _chosen: Dictionary[int, bool] = {}
 var _lead: int = 0
 var _locked: bool = false
 var _can_undo: bool = false
-var _give: IconButton
-var _leave: IconButton
+## Troop mode is on, and can be switched on and off.
+var _troops: bool = false
+var _able: bool = false
+## Troop mode: the units a click brings into the gold army, by id.
+var _joining: Dictionary[int, bool] = {}
 ## While the bar's commands go in: the troop view waits for [signal changed] to redraw once.
 var busy: bool = false
 
@@ -68,8 +78,12 @@ func _ready() -> void:
 
 ## Shows [param armies] (your armies in one battle). [param attacking]: the enemy is on the right. [param locked]: a defender
 ## attacked already, shown but not changed. [param lead]: the army the bar is about; [param chosen]: the units chosen, by id;
-## [param can_undo]: a change can be undone.
-func show_for(armies: Array[ArmyState], attacking: bool, locked: bool, lead: int, chosen: Dictionary[int, bool], can_undo: bool) -> void:
+## [param can_undo]: a change can be undone; [param troops]: in Troop mode, with [param joining] the units that can join.
+func show_for(armies: Array[ArmyState], attacking: bool, locked: bool, lead: int, chosen: Dictionary[int, bool], can_undo: bool,
+		troops: bool, joining: Dictionary[int, bool]) -> void:
+	_troops = troops
+	_joining = joining
+	_able = not attacking
 	_armies = armies.duplicate()
 	_attacking = attacking
 	_locked = locked
@@ -93,6 +107,8 @@ func show_choice(chosen: Dictionary[int, bool]) -> void:
 	for child: Node in _row.get_children():
 		_row.remove_child(child)
 		child.queue_free()
+	_row.add_child(ModeButton.of(_troops, _able, mode_switched.emit))
+	_row.add_child(VSeparator.new())
 	_scroll = ScrollContainer.new()
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -103,7 +119,12 @@ func show_choice(chosen: Dictionary[int, bool]) -> void:
 	for group: PackedInt32Array in _groups:
 		cards.add_child(_band_cards(group))
 	_row.add_child(VSeparator.new())
-	_add_giving()
+	if _troops:
+		_row.add_child(LeadBar.of(_army(_lead), _name_of(_army(_lead))))
+		_add_undo()
+		_keep_scroll.call_deferred(_scroll, scrolled)
+		return
+	_add_undo()
 	_row.add_child(VSeparator.new())
 	_add_formations()
 	var group_index: int = _lead_group()
@@ -139,14 +160,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not visible or key == null or not key.pressed or key.echo:
 		return
 	match key.physical_keycode:
-		KEY_G:
-			if not _give.disabled:
-				give_requested.emit(_lead)
-		KEY_L:
-			if not _leave.disabled:
-				give_requested.emit(TransferUnitsCommand.LEAVE)
+		KEY_SPACE:
+			if _able:
+				mode_switched.emit()
 		KEY_Z:
-			if _can_undo and not _locked:
+			if _can_undo:
 				undo_requested.emit()
 		_:
 			return
@@ -198,7 +216,7 @@ func _add_army_cards(row: HBoxContainer, army: ArmyState) -> void:
 	head.chosen = 1 if leader != null and _chosen.has(leader.id) else 0
 	head.whole = true
 	head.lit = army.id == _lead
-	head.double_action = func() -> void: units_picked.emit(all, false)
+	head.double_action = swap_more_requested.emit if _troops else func() -> void: units_picked.emit(all, false)
 	if Leadership.limited(army) and Leadership.of(Game.content, army) > 0:
 		head.used = float(Leadership.used(Game.content, army)) / Leadership.of(Game.content, army)
 	head.explain(_name_of(army), _about_army(army))
@@ -206,10 +224,11 @@ func _add_army_cards(row: HBoxContainer, army: ArmyState) -> void:
 	for unit: UnitState in serving:
 		var own: Array[int] = [unit.id]
 		var under: TroopCard = TroopCard.of(unit.def_id, -1, 1 if _chosen.has(unit.id) else 0, TroopCard.KIND_SIZE,
-			func() -> void: units_picked.emit(own, Input.is_key_pressed(KEY_SHIFT)))
+			_card_action(own))
+		_for_swaps(under, own)
 		var named: UnitDef = Game.content.get_unit(unit.def_id)
 		under.explain(named.name, Lang.t("Serves under %s: adds %d leadership and takes over if they fall.") % [_name_of(army), named.leadership]
-			+ "\n" + Lang.t("Click to choose, then L: an army of their own again."))
+			+ "\n" + (_swap_text(army, own, true) if _troops else Lang.t("Click: choose them. Shift: add to the choice.")))
 		row.add_child(under)
 	for def_id: String in kinds:
 		var ids: Array[int] = []
@@ -219,9 +238,35 @@ func _add_army_cards(row: HBoxContainer, army: ArmyState) -> void:
 			picked += 1 if _chosen.has(unit_id) else 0
 		var def: UnitDef = Game.content.get_unit(def_id)
 		var card: TroopCard = TroopCard.of(def_id, ids.size(), picked, TroopCard.KIND_SIZE,
-			func() -> void: units_picked.emit(ids, Input.is_key_pressed(KEY_SHIFT)))
-		card.explain(def.name if def != null else def_id, Lang.t("Click: choose them. Shift: add to the choice."))
+			_card_action(ids))
+		_for_swaps(card, ids)
+		card.explain(def.name if def != null else def_id, _swap_text(army, ids, false) if _troops else Lang.t("Click: choose them. Shift: add to the choice."))
 		row.add_child(card)
+
+
+## What a click on the card of the units [param ids] does.
+func _card_action(ids: Array[int]) -> Callable:
+	if _troops:
+		return func() -> void: swap_requested.emit(ids[-1])
+	return func() -> void: units_picked.emit(ids, Input.is_key_pressed(KEY_SHIFT))
+
+
+## Troop mode: the plus on a card whose units can join, and the double click for all of them.
+func _for_swaps(card: TroopCard, ids: Array[int]) -> void:
+	if _troops:
+		card.joins = _joining.has(ids[-1])
+		card.double_action = swap_more_requested.emit
+
+
+## Troop mode: what a click on the units [param ids] of [param army] does, in words.
+func _swap_text(army: ArmyState, ids: Array[int], serving: bool) -> String:
+	if army.id == _lead:
+		if army.leaderless():
+			return Lang.t("Click the card of a commander first: that army takes them in.")
+		return Lang.t("Click: an army of their own again.") if serving else Lang.t("Click: one leaves this army. Double click: all of them.")
+	if not _joining.has(ids[-1]):
+		return Lang.t("%s cannot lead more.") % _name_of(_army(_lead)) if TroopSwap.can_lead(_army(_lead)) else Lang.t("Click the card of a commander first: that army takes them in.")
+	return Lang.t("Click: joins %s.") % _name_of(_army(_lead)) if serving else Lang.t("Click: one joins %s. Double click: all of them.") % _name_of(_army(_lead))
 
 
 ## What the card of [param army] says: its numbers, wounds and items, and what a click does.
@@ -239,75 +284,15 @@ func _about_army(army: ArmyState) -> String:
 		var item_def: ItemDef = Game.content.get_item(item.def_id)
 		var named: String = item_def.name if item_def != null else item.def_id
 		lines.append(Lang.t("Item: %s (baggage)") % named if item.bearer == ItemState.BAGGAGE else Lang.t("Item: %s") % named)
-	lines.append(Lang.t("Click: this army. Double click: choose all of it."))
+	lines.append(Lang.t("Click: this is the army you change.") if _troops else Lang.t("Click: this army. Double click: choose all of it."))
 	return "\n".join(lines)
 
 
-## Give, leave and undo.
-func _add_giving() -> void:
-	var waiting: bool = not _armies.is_empty() and _army(_armies[0].id).attack_target != null
-	var taker: ArmyState = _army(_lead)
-	var units: int = 0
-	var points: int = 0
-	var gained: int = 0
-	for army: ArmyState in _armies:
-		var held: ArmyState = _army(army.id)
-		for unit: UnitState in (movers(held, _chosen, false) if held.id != _lead else [] as Array[UnitState]):
-			var def: UnitDef = Game.content.get_unit(unit.def_id)
-			units += 1
-			points += Leadership.points_of(def)
-			gained += def.leadership if def.commander else 0
-	var leads: bool = not taker.leaderless() and not Builders.leads(Game.content, taker)
-	_give = IconButton.make("give", BUTTON, func() -> void: give_requested.emit(_lead))
-	_give.disabled = waiting or units == 0 or not leads
-	_give.ready_to_go = true
-	var tip: String = Lang.t("Choose units of another army, then give them to the gold commander.")
-	if waiting:
-		tip = Lang.t("An army waiting to attack cannot swap units.")
-	elif not leads:
-		tip = Lang.t("Click a commander who can lead troops first.")
-	elif units == 0 and _armies.any(func(army: ArmyState) -> bool: return army.id != _lead and _chosen.has(_army(army.id).leader_id)):
-		tip = Lang.t("A commander joins only with the whole army: double click to choose all of it. A builder joins nobody.")
-	elif units > 0:
-		tip = Lang.n("%d unit joins.", "%d units join.", units) % units + "\n" + Lang.t("Leadership %d / %d") % [
-			Leadership.used(Game.content, taker) + points, Leadership.of(Game.content, taker) + gained]
-	_give.explain(Lang.t("Give to %s") % _name_of(taker) if leads else Lang.t("Give"), tip, "G")
-	_row.add_child(_give)
-	_leave = IconButton.make("leave_here", BUTTON, func() -> void: give_requested.emit(TransferUnitsCommand.LEAVE))
-	_leave.disabled = waiting or not _movable()
-	_leave.explain(Lang.t("Leave here"), Lang.t("An army waiting to attack cannot swap units.") if waiting
-		else (Lang.t("The chosen commander gets an army of their own, with as many of the chosen troops as they can lead.") if _serving_chosen()
-		else Lang.t("The chosen units stay on this tile without a commander.")), "L")
-	_row.add_child(_leave)
+func _add_undo() -> void:
 	var undo: IconButton = IconButton.make("undo", BUTTON, undo_requested.emit)
-	undo.disabled = _locked or not _can_undo
-	undo.explain(Lang.t("Undo"), Lang.t("Take back the last change of places or formation."), "Z")
+	undo.disabled = not _can_undo
+	undo.explain(Lang.t("Undo"), Lang.t("Take back the last change: units moved, places or formation."), "Z")
 	_row.add_child(undo)
-
-
-## Who of [param army] goes when the units in [param picked] are given away, or with [param leaving] left on the tile: its
-## leader only to another army and with everyone in it, a builder to none.
-static func movers(army: ArmyState, picked: Dictionary[int, bool], leaving: bool) -> Array[UnitState]:
-	var all: bool = not leaving and army.units.all(func(unit: UnitState) -> bool: return picked.has(unit.id))
-	return army.units.filter(func(unit: UnitState) -> bool:
-		return picked.has(unit.id) and (all or unit.id != army.leader_id) and (leaving or not Game.content.get_unit(unit.def_id).builder))
-
-
-## Whether a commander who serves under another is chosen.
-func _serving_chosen() -> bool:
-	for army: ArmyState in _armies:
-		if movers(_army(army.id), _chosen, true).any(func(unit: UnitState) -> bool: return Game.content.get_unit(unit.def_id).commander):
-			return true
-	return false
-
-
-## Whether any chosen unit can be left on the tile: none that leads an army, and none there already.
-func _movable() -> bool:
-	for army: ArmyState in _armies:
-		var held: ArmyState = _army(army.id)
-		if not held.leaderless() and not movers(held, _chosen, true).is_empty():
-			return true
-	return false
 
 
 func _add_formations() -> void:
@@ -584,3 +569,40 @@ func _army(army_id: int) -> ArmyState:
 		if shown.id == army_id:
 			return shown
 	return ArmyState.new()
+
+
+## The gold army's leadership in Troop mode: a bar with its commander's name and how much of it the troops take.
+class LeadBar:
+	extends Control
+
+	const WIDE: Vector2 = Vector2(230, 46)
+
+	var _label: String = ""
+	var _used: int = 0
+	var _of: int = 0
+
+	static func of(army: ArmyState, named: String) -> LeadBar:
+		var bar: LeadBar = LeadBar.new()
+		bar.custom_minimum_size = WIDE
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bar._label = named.trim_suffix(" (placeholder)")
+		if TroopSwap.can_lead(army):
+			bar._used = Leadership.used(Game.content, army)
+			bar._of = Leadership.of(Game.content, army)
+		bar.tooltip_text = Lang.t("The army you change, and how much of its leadership the troops take.")
+		return bar
+
+	func _draw() -> void:
+		var art: Texture2D = PlaceholderArt.texture("ui", "leader")
+		if art != null:
+			draw_texture_rect(art, Rect2(4, 9, 28, 28), false)
+		var bar: Rect2 = Rect2(40, 8, size.x - 46.0, 12)
+		draw_rect(bar.grow(1.0), Color(0, 0, 0, 0.8))
+		if _of > 0:
+			var share: float = float(_used) / _of
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * minf(share, 1.0), bar.size.y)), TroopCard.LEAD_USED if share < 0.999 else TroopCard.LEAD_FULL)
+		var font: Font = ThemeDB.fallback_font
+		var count: String = "%d / %d" % [_used, _of] if _of > 0 else ""
+		var wide: float = font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		draw_string(font, Vector2(40, 38), _label, HORIZONTAL_ALIGNMENT_LEFT, size.x - 54.0 - wide, 14, IconButton.GOLD)
+		draw_string(font, Vector2(size.x - 6.0 - wide, 38), count, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, IconButton.GOLD)
