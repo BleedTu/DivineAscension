@@ -84,13 +84,17 @@ var displaced: PackedInt32Array = PackedInt32Array()
 
 
 ## One part of a side's line: the units of one army (or of the side's merged armies) by rank, in placing order,
-## and the line it stands in (0 the front line, 1 behind it). [member top] and [member rows] are the rows it
+## the line it stands in (0 the front line, 1 behind it) and its formation. [member top] and [member rows] are the rows it
 ## was given when the field was built.
 class Band:
 	var ranks: Dictionary[String, PackedInt32Array] = {}
 	var line: int = 0
 	var top: int = 0
 	var rows: int = 0
+	var shape: String = ArmyState.SHAPE_LINE
+	## In a formation other than the line: its units' squares ([method Formations.cells]) and how deep it is.
+	var cells: Dictionary[int, Vector2i] = {}
+	var depth: int = 0
 
 	static func of(unit_ranks: Dictionary[String, PackedInt32Array], in_line: int = 0) -> Band:
 		var band: Band = Band.new()
@@ -126,6 +130,8 @@ class Placing:
 	var shooters: Dictionary[int, bool] = {}
 	## Commanders, by id: the first into a tower.
 	var leaders: Dictionary[int, bool] = {}
+	## What each unit is (its def id), by unit id.
+	var kind_of: Dictionary[int, String] = {}
 
 
 ## Builds the field for a battle on [param on_terrain] with the site layout [param with_layout] ("" for none),
@@ -193,6 +199,9 @@ static func build_bands(content: ContentDB, rng: GameRng, on_terrain: String, wi
 	# Where each band puts its units, the fronts at the front of the zones.
 	field._share_rows(attacker_bands)
 	field._share_rows(defender_bands)
+	if placing != null:
+		field._take_shape(attacker_bands, Battle.ATTACKER, placing)
+		field._take_shape(defender_bands, Battle.DEFENDER, placing)
 	var attacker_depth: int = field._side_depth(attacker_bands)
 	var defender_depth: int = field._side_depth(defender_bands)
 	field._deploy_side(attacker_bands, maxi(field.zones[0].x, field.zones[0].y - attacker_depth + 1), 1)
@@ -319,7 +328,9 @@ func _place(attacker_bands: Array[Band], defender_bands: Array[Band], placing: P
 		var army_id: int = placing.army_of[unit_id] if placing.army_of.has(unit_id) else -1
 		var target: Vector2i = defaults[unit_id] if defaults.has(unit_id) else Vector2i.ZERO
 		if blocks.has(army_id):
-			target = _beside(blocks[army_id], unit_id, side_of[unit_id], rank_of[unit_id])
+			target = _with_its_kind(unit_id, side_of[unit_id], rank_of, placing, taken)
+			if target.x < 0:
+				target = _beside(blocks[army_id], unit_id, side_of[unit_id], rank_of[unit_id])
 		targets[unit_id] = target
 		if fits(target, size_of(unit_id), side_of[unit_id], taken):
 			_stand(unit_id, target, taken)
@@ -438,6 +449,41 @@ func _place_block(ids: PackedInt32Array, side: int, placing: Placing, taken: Dic
 	return Rect2i(low + shift, squeezed)
 
 
+## The free square beside units of [param unit_id]'s kind in its army, or beside those of its rank when it is the first of its
+## kind; (-1, -1) without either. Rather in their column, making the line longer, than behind them, and near their middle.
+func _with_its_kind(unit_id: int, side: int, rank_of: Dictionary[int, String], placing: Placing, taken: Dictionary[Vector2i, bool]) -> Vector2i:
+	var footprint: int = size_of(unit_id)
+	var away: int = -1 if side == Battle.ATTACKER else 1
+	for by_rank: bool in [false, true]:
+		var kin: Array[int] = []
+		var middle: Vector2 = Vector2.ZERO
+		for other: int in deployment:
+			if placing.army_of.has(other) and placing.army_of[other] == placing.army_of[unit_id] and not placing.leaders.has(other) \
+					and (rank_of[other] == rank_of[unit_id] if by_rank else placing.kind_of[other] == placing.kind_of[unit_id]):
+				kin.append(other)
+				middle += Vector2(deployment[other])
+		if kin.is_empty():
+			continue
+		middle /= kin.size()
+		var best: Vector2i = Vector2i(-1, -1)
+		var best_score: float = INF
+		for other: int in kin:
+			for step: Vector2i in NEIGHBOURS:
+				# Next to the other's block, whatever the size of the two.
+				var cell: Vector2i = deployment[other] + Vector2i(size_of(other) if step.x > 0 else step.x * footprint,
+					size_of(other) if step.y > 0 else step.y * footprint)
+				if not fits(cell, footprint, side, taken):
+					continue
+				var score: float = (cell - deployment[other]).length() + (0.0 if step.x == 0 else (float(height) if step.x == away else height * 2.0)) \
+					+ middle.distance_to(cell)
+				if score < best_score:
+					best = cell
+					best_score = score
+		if best.x >= 0:
+			return best
+	return Vector2i(-1, -1)
+
+
 ## Where a unit without a spot stands in its army's placed [param block]: front-rank units at its front, back-rank
 ## ones at its back, the others in its middle; level with its middle row.
 func _beside(block: Rect2i, unit_id: int, side: int, rank: String) -> Vector2i:
@@ -534,6 +580,34 @@ func _share_rows(bands: Array[Band]) -> void:
 			top += band.rows + BAND_GAP
 
 
+## Lays out the formations of [param bands] that are no plain line, in their rows. Behind a wall those who shoot are left out:
+## they stand on it.
+func _take_shape(bands: Array[Band], side: int, placing: Placing) -> void:
+	var room: int = zones[side].y - zones[side].x + 1
+	if not _in_line(bands, 0).is_empty() and not _in_line(bands, 1).is_empty():
+		room = floori((room - LINE_GAP) / 2.0)
+	for band: Band in bands:
+		if band.shape == ArmyState.SHAPE_LINE or band.rows <= 0:
+			continue
+		var ranks: Dictionary[String, PackedInt32Array] = band.ranks
+		if side == Battle.DEFENDER and wall_x >= 0:
+			ranks = {}
+			for rank: String in band.ranks:
+				var staying: PackedInt32Array = PackedInt32Array()
+				for unit_id: int in band.ranks[rank]:
+					if not placing.shooters.has(unit_id):
+						staying.append(unit_id)
+				ranks[rank] = staying
+		band.cells = Formations.cells(band.shape, ranks, placing.leaders, sizes, band.rows, room)
+		band.depth = 1
+		for unit_id: int in band.cells:
+			band.depth = maxi(band.depth, band.cells[unit_id].x + size_of(unit_id))
+
+
+func _band_depth(band: Band) -> int:
+	return band.depth if band.depth > 0 else _depth(band.ranks, band.rows)
+
+
 ## Columns a side needs: its lines, each as deep as its deepest band, with the gap between lines.
 func _side_depth(bands: Array[Band]) -> int:
 	var columns: int = 0
@@ -541,7 +615,7 @@ func _side_depth(bands: Array[Band]) -> int:
 	for line: int in 2:
 		var deepest: int = 0
 		for band: Band in _in_line(bands, line):
-			deepest = maxi(deepest, _depth(band.ranks, band.rows))
+			deepest = maxi(deepest, _band_depth(band))
 		if deepest > 0:
 			columns += deepest
 			lines += 1
@@ -557,14 +631,25 @@ func _deploy_side(bands: Array[Band], edge: int, direction: int) -> int:
 		var in_line: Array[Band] = _in_line(bands, line)
 		var deepest: int = 0
 		for band: Band in in_line:
-			deepest = maxi(deepest, _depth(band.ranks, band.rows))
+			deepest = maxi(deepest, _band_depth(band))
 		if deepest == 0:
 			continue
-		for band: Band in in_line:
-			_deploy(band.ranks, x + (deepest - _depth(band.ranks, band.rows)) * direction, direction, band.top, band.rows)
 		front = x + (deepest - 1) * direction
+		for band: Band in in_line:
+			if band.depth > 0:
+				_deploy_shape(band, front, direction)
+			else:
+				_deploy(band.ranks, x + (deepest - _band_depth(band)) * direction, direction, band.top, band.rows)
 		x += (deepest + LINE_GAP) * direction
 	return front
+
+
+## Places a band in formation, its foremost units in column [param front]; those it has no square for aim at its middle.
+func _deploy_shape(band: Band, front: int, direction: int) -> void:
+	for rank: String in band.ranks:
+		for unit_id: int in band.ranks[rank]:
+			var at: Vector2i = band.cells[unit_id] if band.cells.has(unit_id) else Vector2i(floori(band.depth / 2.0), floori(band.rows / 2.0))
+			deployment[unit_id] = Vector2i(front - at.x - size_of(unit_id) + 1 if direction > 0 else front + at.x, band.top + at.y)
 
 
 ## Squares a side's units cover (a 3x3 being counts 9).

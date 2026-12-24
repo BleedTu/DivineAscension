@@ -1,9 +1,8 @@
 extends Node
 ## Main scene: builds the map view, camera, HUD and battle replay, and starts a game. It also runs the troop
-## view: right click on your army shows your armies on its tile lined up on the battlefield. Clicking a unit of
-## another army there takes it into the chosen army (Shift+click: all of that army's troops its commanders can
-## still lead), clicking one of the chosen army's troops leaves it on the tile without a commander, and clicking
-## another commander chooses that army ([TransferUnitsCommand]). Right click on any unit on a battlefield shows its stats. It also opens the
+## view: right click on your army shows your armies on its tile lined up on the battlefield, where units are
+## chosen and placed ([PlacementLayer]), given to other commanders or left on the tile ([TransferUnitsCommand]) and
+## put in formation ([FormationPanel]). Right click on any unit on a battlefield shows its stats. It also opens the
 ## commander windows (rituals, stats) from the commander panel, and after a summoning shows the army on its
 ## battlefield with the new units fading in.
 ##
@@ -52,8 +51,8 @@ var _formation: FormationPanel
 ## The army looked at in the troop view, in numbers, under the battle line panel.
 var _summary: TroopSummary
 var _placement: PlacementLayer
-## The troop view places units ([PlacementLayer]) instead of moving them between armies.
-var _positions: bool = false
+## Units are changing armies: the troop view waits to redraw once.
+var _giving: bool = false
 ## The army whose troops are shown (-1 = none).
 var _troop_army: int = -1
 var _rituals: RitualMenu
@@ -123,21 +122,25 @@ func _ready() -> void:
 	_map_view.world_changed.connect(_on_world_changed)
 	_map_view.look_requested.connect(_camera.focus)
 	_map_view.troops_requested.connect(_show_troops)
-	_replay.troop_clicked.connect(_on_troop_clicked)
 	_replay.unit_inspected.connect(_inspect)
 	Game.events_happened.connect(func(events: Array[GameEvent]) -> void:
 		var attacking: int = _attack_to_preview(events)
 		if attacking >= 0:
-			_positions = true
 			_show_troops(attacking)
 			_replay.look_at_middle(0.0)
-		elif _replay.is_showing_troops() and not _formation.busy and not _placement.busy:
+		elif _replay.is_showing_troops() and not _formation.busy and not _placement.busy and not _giving:
 			_show_troops(_troop_army))
-	_formation.changed.connect(func() -> void: _show_troops(_troop_army, "", [], false))
-	_placement.changed.connect(func() -> void: _show_troops(_troop_army, "", [], false))
-	_formation.mode_toggled.connect(func() -> void:
-		_positions = not _positions
-		_show_troops(_troop_army))
+	_formation.changed.connect(func() -> void: _show_troops(_troop_army))
+	_formation.before_change.connect(_placement.remember)
+	_formation.give_requested.connect(_give_chosen)
+	_formation.army_requested.connect(func(army_id: int) -> void: _show_troops(army_id))
+	_placement.changed.connect(func() -> void: _show_troops(_troop_army))
+	_placement.choice_changed.connect(func() -> void:
+		_formation.show_choice(_placement.chosen())
+		_place_summary())
+	_placement.army_clicked.connect(func(army_id: int) -> void:
+		if army_id != _troop_army:
+			_show_troops(army_id))
 	_formation.undo_requested.connect(_placement.undo)
 
 	var options: Dictionary[String, String] = _user_options()
@@ -267,10 +270,8 @@ func _on_world_changed(world: int) -> void:
 
 
 ## Shows [param army_id]'s troops with your other armies on its tile, lined up on the tile's battlefield.
-## [param keep_places]: shown again, units keep their squares (off after the battle line changed).
-func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = [], keep_places: bool = true) -> void:
+func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = []) -> void:
 	var state: GameState = Game.core.state
-	var again: bool = _replay.is_showing_troops() and _troop_army == army_id
 	var lead: ArmyState = state.get_army(army_id)
 	if lead == null:
 		_troop_army = -1
@@ -322,9 +323,7 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = [], keep_
 		title += Lang.t("   |   against %d %s") % [count, "defenders" if lead.attack_target != null else "attackers"]
 	var mine: Array[ArmyState] = attackers if lead.attack_target != null else defenders
 	var locked: bool = lead.attack_target == null and SetFormationCommand.under_attack(state, lead)
-	if hint.is_empty() and _positions and not locked:
-		hint = Lang.t("Click a unit, then a square.  Shift+click: add.  Double-click a commander: its army.  Drag: a box.  ") \
-			+ Lang.t("Right click: clear.  Ctrl+Z: undo.")
+	if hint.is_empty() and not locked:
 		var displaced: int = 0
 		var placed: Dictionary[int, bool] = {}
 		for army: ArmyState in mine:
@@ -335,28 +334,34 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = [], keep_
 		if displaced > 0:
 			hint = Lang.t("%d of your units had no room where you placed them: they stand on the nearest free squares.") % displaced
 	if hint.is_empty():
-		if lead.attack_target != null:
-			hint = Lang.t("Waiting to attack: troops cannot change armies until the battle is over; the battle line can still change.")
-		elif lead.leaderless():
-			hint = Lang.t("Leaderless: these troops cannot move. Choose a commander here and click them (Shift+click: all) to take them in.")
-		else:
-			hint = Lang.t("Click: faint card = take in, solid card = leave here (Shift: all), commander = choose.  Right click: stats.")
+		hint = Lang.t("Click: choose, again: let go.  Double click: all of a kind, or a commander's army.  Shift: add.  Drag: a box.  ")
+		hint += Lang.t("Click a square: place them.  Right click: stats, clear.") if not locked \
+			else Lang.t("Attacked: nobody can be placed any more.")
 	_map_view.select_army(army_id)
-	_replay.show_troops(muster, army_id, title, hint, dim, fresh, loose, keep_places)
-	if _positions:
-		_placement.show_for(mine, Battle.ATTACKER if lead.attack_target != null else Battle.DEFENDER, locked, again)
-	else:
-		_placement.stop()
-	_formation.show_for(mine, lead.attack_target != null, locked, _positions, _placement.can_undo())
-	var line_size: Vector2 = _formation.get_combined_minimum_size() if _formation.visible else Vector2.ZERO
-	# The summary goes under the battle line panel, on the same side, clear of your own units.
-	_summary.show_for(lead, Vector2.ZERO, line_size.x)
-	var summary_width: float = _summary.get_combined_minimum_size().x
-	var top: float = _formation.position.y + line_size.y + 8.0 if _formation.visible else BattleReplay.BAR_HEIGHT + 10.0
-	var left: float = _replay.size.x - summary_width - 12.0 if lead.attack_target != null else 12.0
-	_summary.position = Vector2(left, top)
-	var room: float = maxf(line_size.x, summary_width) + 24.0
-	_replay.keep_clear(0.0 if lead.attack_target != null else room, room if lead.attack_target != null else 0.0)
+	_replay.show_troops(muster, army_id, title, hint, dim, fresh, loose)
+	_placement.show_for(mine, Battle.ATTACKER if lead.attack_target != null else Battle.DEFENDER, locked)
+	_formation.show_for(mine, lead.attack_target != null, locked, army_id, _placement.chosen(), _placement.can_undo())
+	_summary.show_for(lead, Vector2.ZERO, _formation.get_combined_minimum_size().x if _formation.visible else 0.0)
+	_place_summary()
+
+
+## Puts the summary under the panel beside your troops, on the same side, clear of your own units; beside it when there is no
+## room under it.
+func _place_summary() -> void:
+	var lead: ArmyState = Game.core.state.get_army(_troop_army)
+	if lead == null:
+		return
+	var attacking: bool = lead.attack_target != null
+	var panel: Vector2 = _formation.get_combined_minimum_size() if _formation.visible else Vector2.ZERO
+	var own: Vector2 = _summary.get_combined_minimum_size()
+	var top: float = _formation.position.y + panel.y + 8.0 if _formation.visible else BattleReplay.BAR_HEIGHT + 10.0
+	var inward: float = 0.0
+	if _formation.visible and top + own.y > _replay.size.y - BattleReplay.BAR_HEIGHT - 8.0:
+		top = _formation.position.y
+		inward = panel.x + 8.0
+	_summary.position = Vector2(_replay.size.x - own.x - 12.0 - inward if attacking else 12.0 + inward, top)
+	var room: float = maxf(panel.x, own.x + inward) + 24.0
+	_replay.keep_clear(0.0 if attacking else room, room if attacking else 0.0)
 
 
 ## The preview of an attack you just ordered: the army ordered; -1 when none was, or the player turned the
@@ -388,46 +393,50 @@ func _armies_with(lead: ArmyState) -> Array[ArmyState]:
 	return found
 
 
-func _on_troop_clicked(unit_id: int, army_id: int) -> void:
+## Gives the chosen units to army [param to_army], as many as its commanders can still lead, or leaves them on the tile without
+## a commander ([constant TransferUnitsCommand.LEAVE]). Whoever leads an army stays with it.
+func _give_chosen(to_army: int) -> void:
 	var state: GameState = Game.core.state
 	var lead: ArmyState = state.get_army(_troop_army)
-	var holder: ArmyState = state.get_army(army_id)
-	if lead == null or holder == null or holder.owner != lead.owner:
+	if lead == null:
 		return
-	if holder.id != lead.id:
-		if unit_id == holder.leader_id:
-			_show_troops(holder.id)
-			return
-		var taken: Array[int] = [unit_id]
-		if Input.is_key_pressed(KEY_SHIFT):
-			# All of its troops, or as many as the chosen army's commanders can still lead.
-			taken.clear()
-			var room: int = Leadership.room(Game.content, lead)
-			for unit: UnitState in holder.units:
-				var points: int = Leadership.points_of(Game.content.get_unit(unit.def_id))
-				if unit.id != holder.leader_id and points <= room:
-					room -= points
-					taken.append(unit.id)
-			if taken.is_empty():
-				taken.append(unit_id)
-		var joining: TransferUnitsCommand = TransferUnitsCommand.create(state.current().id, holder.id, lead.id, taken)
-		var why: String = joining.validate(Game.content, state).reason
-		if not Game.submit(joining):
-			_show_troops(lead.id, why if not why.is_empty() else Lang.t("That unit cannot join this army now."))
-		return
-	if unit_id == lead.leader_id or lead.leaderless():
-		return
-	# A troop of the chosen army is left on the tile without a commander (with Shift, all of them).
-	var leaving: Array[int] = [unit_id]
-	if Input.is_key_pressed(KEY_SHIFT):
-		leaving.clear()
-		for unit: UnitState in lead.units:
-			if unit.id != lead.leader_id:
-				leaving.append(unit.id)
-	var command: TransferUnitsCommand = TransferUnitsCommand.create(state.current().id, lead.id, TransferUnitsCommand.LEAVE, leaving)
-	var refusal: String = command.validate(Game.content, state).reason
-	if not Game.submit(command):
-		_show_troops(lead.id, refusal if not refusal.is_empty() else Lang.t("That unit cannot leave this army now."))
+	var leaving: bool = to_army == TransferUnitsCommand.LEAVE
+	var taker: ArmyState = state.get_army(to_army)
+	var room: int = Leadership.room(Game.content, taker) if taker != null else 0
+	var given: int = 0
+	var wanted: int = 0
+	var refusal: String = ""
+	_giving = true
+	for holder: ArmyState in _armies_with(lead):
+		if holder.id == to_army or (leaving and holder.leaderless()):
+			continue
+		var going: Array[int] = []
+		for unit: UnitState in holder.units:
+			if not _placement.chosen().has(unit.id) or unit.id == holder.leader_id:
+				continue
+			wanted += 1
+			var points: int = Leadership.points_of(Game.content.get_unit(unit.def_id))
+			if leaving or points <= room:
+				room -= points
+				going.append(unit.id)
+		if going.is_empty():
+			continue
+		var command: TransferUnitsCommand = TransferUnitsCommand.create(state.current().id, holder.id, to_army, going)
+		var why: String = command.validate(Game.content, state).reason
+		if Game.submit(command):
+			given += going.size()
+		elif refusal.is_empty():
+			refusal = why
+	_giving = false
+	if given > 0:
+		_placement.forget()
+	var hint: String = refusal
+	if hint.is_empty() and given < wanted:
+		hint = Lang.t("%d of %d joined: the commanders there cannot lead more.") % [given, wanted]
+	var shown: int = to_army if taker != null else _troop_army
+	if state.get_army(shown) == null:
+		shown = state.armies_at(MapView.shown_pos(lead))[0].id
+	_show_troops(shown, hint)
 
 
 ## Opens the stats of a unit right-clicked on a battlefield: as it is now when it is in one of the game's
@@ -549,7 +558,6 @@ func _preview_arena(attack: String, defend: String) -> void:
 				army.owner = GameState.NEUTRAL
 				army.pos = target.duplicate_pos()
 			state.armies[army.id] = army
-	_positions = true
 	_show_troops(first)
 	_replay.look_at_middle(0.0)
 

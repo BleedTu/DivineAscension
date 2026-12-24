@@ -5,6 +5,17 @@ extends RefCounted
 ## army whose commander fell in battle stays on its tile as leaderless troops ([method leaderless]): they cannot
 ## move, but defend themselves, and another commander on the tile can take them in.
 
+## The formations ([member shape]): the first five for any battle, the last three made for defending.
+const SHAPE_LINE: String = "line"
+const SHAPE_LOOSE: String = "loose"
+const SHAPE_WEDGE: String = "wedge"
+const SHAPE_COLUMN: String = "column"
+const SHAPE_PINCER: String = "pincer"
+const SHAPE_TURTLE: String = "turtle"
+const SHAPE_MOON: String = "moon"
+const SHAPE_TWO_LINES: String = "two_lines"
+const SHAPES: PackedStringArray = [SHAPE_LINE, SHAPE_LOOSE, SHAPE_WEDGE, SHAPE_COLUMN, SHAPE_PINCER, SHAPE_TURTLE, SHAPE_MOON, SHAPE_TWO_LINES]
+
 ## Counts every change of any army's tile, so [GameState]'s tile index knows to rebuild.
 static var moves: int = 0
 
@@ -46,6 +57,8 @@ var attack_order: int = 0
 var band_order: int = -1
 var band_line: int = 0
 var merged: bool = false
+## The formation its units stand in ([ArrangeArmyCommand], [Formations]); merged armies stand in that of the first of them.
+var shape: String = SHAPE_LINE
 ## What it does in battle ([SetBattleOrderCommand], see [Battle]): [constant ORDER_AUTO] advances, but holds
 ## when defending a wall; [constant ORDER_ADVANCE] always advances; [constant ORDER_HIT_AND_RUN] falls back
 ## after a charge and charges again, and its archers keep their distance; [constant ORDER_HOLD] holds when
@@ -205,6 +218,8 @@ func to_dict() -> Dictionary:
 		data["band_line"] = band_line
 	if merged:
 		data["merged"] = true
+	if shape != SHAPE_LINE:
+		data["shape"] = shape
 	if battle_order != ORDER_AUTO:
 		data["battle_order"] = battle_order
 	if not battle_focus.is_empty():
@@ -242,6 +257,8 @@ static func from_dict(data: Dictionary) -> ArmyState:
 	army.band_order = DictRead.get_int(data, "band_order", -1)
 	army.band_line = clampi(DictRead.get_int(data, "band_line", 0), 0, 1)
 	army.merged = DictRead.get_bool(data, "merged", false)
+	var formation: String = DictRead.get_string(data, "shape", SHAPE_LINE)
+	army.shape = formation if SHAPES.has(formation) else SHAPE_LINE
 	var order: String = DictRead.get_string(data, "battle_order", ORDER_AUTO)
 	army.battle_order = order if ORDERS.has(order) else ORDER_AUTO
 	var focus: String = DictRead.get_string(data, "battle_focus")

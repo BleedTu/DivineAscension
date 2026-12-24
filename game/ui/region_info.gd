@@ -264,7 +264,7 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 
 ## How many soldiers [param site] needs and has, and what they are for.
 static func crew_text(site: SiteState) -> String:
-	return Lang.t("%d of the %d soldiers it needs are here. Without them it gives no control, sees no farther than others and recruits nobody. Leave some here with Transfer units (T).") % [
+	return Lang.t("%d of the %d soldiers it needs are here. Without them it gives no control, sees no farther than others and recruits nobody. Choose some under Troops (T) and leave them here.") % [
 		Garrisons.at(Game.content, Game.core.state, site), Game.content.get_site(site.def_id).crew]
 
 

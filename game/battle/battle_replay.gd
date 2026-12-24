@@ -32,11 +32,9 @@ extends Control
 ## Pause (P) stops the replay where it is; Restart (R) plays the battle again from the start.
 ##
 ## It also shows an army's troops ([method show_troops]): your armies on a tile lined up on its battlefield as
-## they would deploy, nothing moving. The units of the chosen army are lit, the others darkened; clicking a unit
-## emits [signal troop_clicked].
+## they would deploy, nothing moving. The units of the chosen army are lit, the others darkened. [PlacementLayer]
+## above it takes the clicks on them.
 
-## A unit was clicked while troops are shown.
-signal troop_clicked(unit_id: int, army_id: int)
 ## A unit was right-clicked, to see its stats: its id, army, kind and hit points as shown.
 signal unit_inspected(unit_id: int, army_id: int, def_id: String, hp: int, traits: PackedStringArray, level: int)
 ## The last queued battle was closed.
@@ -155,7 +153,7 @@ var _picked_army: int = -1
 ## The banners drawn last frame and their armies, to click on.
 var _banner_rects: Array[Rect2] = []
 var _banner_rect_armies: PackedInt32Array = PackedInt32Array()
-## The army whose banner the mouse is on (-1: none), and the units chosen in the Positions mode ([PlacementLayer]).
+## The army whose banner the mouse is on (-1: none), and the units chosen in the troop view ([PlacementLayer]).
 var _banner_under: int = -1
 var chosen: Dictionary[int, bool] = {}
 ## How solid a banner and its text are while nobody asks for them.
@@ -485,10 +483,9 @@ func _round_has_strike(actions: Array, striker_def: String) -> bool:
 
 
 ## Shows troops: [param muster] is a [method Battle.muster] report's data. The units of [param lit_army] are lit.
-## Shown again on the same field, units keep their squares (after a swap) unless [param keep_places] is off (after
-## the battle line changed). A battle queued meanwhile plays after this is closed.
+## A battle queued meanwhile plays after this is closed.
 func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String, dim_armies: Array[int] = [],
-		fresh: Array[int] = [], loose_armies: Array[int] = [], keep_places: bool = true) -> void:
+		fresh: Array[int] = [], loose_armies: Array[int] = []) -> void:
 	_loose_armies = loose_armies.duplicate()
 	var refresh: bool = _muster and visible
 	_fresh = fresh.duplicate()
@@ -497,16 +494,8 @@ func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String,
 	_muster = true
 	_lit_army = lit_army
 	_dim_armies = dim_armies.duplicate()
-	# Shown again on the same tile (after a swap): every unit keeps its square, only its card changes.
-	var kept: Dictionary[int, Vector2] = {}
-	if keep_places and refresh and DictRead.get_dict(muster, "field").hash() == DictRead.get_dict(_battle, "field").hash():
-		for unit_id: int in _units:
-			var was: Vector2 = _units[unit_id]["to"]
-			kept[unit_id] = was
 	_load_field(DictRead.get_dict(muster, "field"), refresh)
 	_load_units()
-	if not kept.is_empty():
-		_keep_places(kept)
 	if not refresh:
 		_reset_view()
 	_rounds.clear()
@@ -526,61 +515,6 @@ func show_troops(muster: Dictionary, lit_army: int, title: String, hint: String,
 	visible = true
 	_fit_title()
 	queue_redraw()
-
-
-## Puts units back where [param kept] (unit id -> centre) had them; units new to the view take their own
-## place, or the nearest free one when it is taken.
-func _keep_places(kept: Dictionary[int, Vector2]) -> void:
-	_snap_dirty = true
-	var taken: Dictionary[Vector2i, bool] = {}
-	var arrivals: Array[int] = []
-	for unit_id: int in _units:
-		if kept.has(unit_id):
-			_units[unit_id]["from"] = kept[unit_id]
-			_units[unit_id]["to"] = kept[unit_id]
-			_mark(taken, unit_id, true)
-		else:
-			arrivals.append(unit_id)
-	for unit_id: int in arrivals:
-		var unit: Dictionary = _units[unit_id]
-		var footprint: int = DictRead.get_int(unit, "size", 1)
-		var corner: Vector2 = unit["to"]
-		var start: Vector2i = Vector2i(roundi(corner.x - (footprint - 1) * 0.5), roundi(corner.y - (footprint - 1) * 0.5))
-		var spot: Vector2i = _free_block(taken, start, footprint)
-		var center: Vector2 = Vector2(spot) + Vector2.ONE * (footprint - 1) * 0.5
-		unit["from"] = center
-		unit["to"] = center
-		_mark(taken, unit_id, true)
-
-
-func _mark(taken: Dictionary[Vector2i, bool], unit_id: int, value: bool) -> void:
-	var unit: Dictionary = _units[unit_id]
-	var footprint: int = DictRead.get_int(unit, "size", 1)
-	var center: Vector2 = unit["to"]
-	var corner: Vector2i = Vector2i(roundi(center.x - (footprint - 1) * 0.5), roundi(center.y - (footprint - 1) * 0.5))
-	for dx: int in footprint:
-		for dy: int in footprint:
-			taken[corner + Vector2i(dx, dy)] = value
-
-
-## The free [param footprint]-square block nearest [param start] on the field (itself when free).
-func _free_block(taken: Dictionary[Vector2i, bool], start: Vector2i, footprint: int) -> Vector2i:
-	for ring: int in maxi(_field_size.x, _field_size.y):
-		for dy: int in range(-ring, ring + 1):
-			for dx: int in range(-ring, ring + 1):
-				if maxi(absi(dx), absi(dy)) != ring:
-					continue
-				var corner: Vector2i = start + Vector2i(dx, dy)
-				if corner.x < 0 or corner.y < 0 or corner.x + footprint > _field_size.x or corner.y + footprint > _field_size.y:
-					continue
-				var free: bool = true
-				for fx: int in footprint:
-					for fy: int in footprint:
-						if taken.has(corner + Vector2i(fx, fy)):
-							free = false
-				if free:
-					return corner
-	return start
 
 
 func is_showing_troops() -> bool:
@@ -631,12 +565,6 @@ func _gui_input(event: InputEvent) -> void:
 		_pick_at(click.position)
 		accept_event()
 		return
-	if not _muster or click.button_index != MOUSE_BUTTON_LEFT:
-		return
-	var clicked: int = _unit_at(click.position)
-	if clicked != 0:
-		troop_clicked.emit(clicked, DictRead.get_int(_units[clicked], "army"))
-		accept_event()
 
 
 ## The units shown, by id (for the placement layer): def, size, side, army, and "to", the middle of its block in
@@ -653,6 +581,11 @@ func shown_field() -> Dictionary:
 ## The unit drawn at [param point] on screen, or 0.
 func unit_at(point: Vector2) -> int:
 	return _unit_at(point)
+
+
+## Whether [param point] on screen lies on the overview map.
+func on_overview(point: Vector2) -> bool:
+	return _overview_shown() and _overview_rect().has_point(point)
 
 
 ## The square under [param point] on screen.
@@ -1742,7 +1675,9 @@ func _overview_shown() -> bool:
 func _overview_rect() -> Rect2:
 	var per_square: float = minf(OVERVIEW_SIZE.x / _field_size.x, OVERVIEW_SIZE.y / _field_size.y)
 	var shown: Vector2 = Vector2(_field_size) * per_square
-	return Rect2(Vector2(12.0, size.y - BAR_HEIGHT - 12.0 - shown.y), shown)
+	# On the other side of the panels beside your troops.
+	var left: float = size.x - shown.x - 12.0 if _muster and _clear.x > 0.0 else 12.0
+	return Rect2(Vector2(left, size.y - BAR_HEIGHT - 12.0 - shown.y), shown)
 
 
 ## Centres the view on the square under [param point] of the overview map.
