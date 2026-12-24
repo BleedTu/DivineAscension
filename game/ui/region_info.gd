@@ -218,6 +218,8 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 			found.append(Note.make("upkeep", unpaid_text(site)))
 		if site.owner == state.current().id and Population.works(Game.content, state, site) and Supervisors.percent(Game.content, state, site) < 100:
 			found.append(Note.make("elite", supervised_text(site)))
+		if def.crew > 0 and site.building == 0 and not Garrisons.mans(Game.content, state, site) and site.owner == state.current().id:
+			found.append(Note.make("soldier", crew_text(site)))
 		if site.link != null:
 			found.append(Note.make("portal", Lang.t("Leads to %s (%d, %d)") % [MapView.world_name(site.link.world), site.link.cell.x, site.link.cell.y]))
 		for trait_id: String in def.traits:
@@ -232,6 +234,12 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 	if not Sight.sees(Game.content, state, state.current().id, pos):
 		found.append(Note.make("unseen", Lang.t("Out of sight")))
 	return found
+
+
+## How many soldiers [param site] needs and has, and what they are for.
+static func crew_text(site: SiteState) -> String:
+	return Lang.t("%d of the %d soldiers it needs are here. Without them it gives no control, sees no farther than others and recruits nobody. Leave some here with Transfer units (T).") % [
+		Garrisons.at(Game.content, Game.core.state, site), Game.content.get_site(site.def_id).crew]
 
 
 ## Why [param site] makes nothing now; "" when it works.

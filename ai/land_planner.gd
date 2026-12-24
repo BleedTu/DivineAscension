@@ -30,6 +30,10 @@ const PURSE: int = 30
 const FULL: int = 90
 const ROOM_WORTH: float = 2.0
 const MOST_ROOM_WORTH: float = 120.0
+## It builds towers that need soldiers ([Garrisons]) once it has this many troops, one at a time and one a region; the lookout and
+## recruits there are worth this much beside the control.
+const TROOPS_FOR_TOWER: int = 40
+const TOWER_WORTH: float = 60.0
 
 ## One building it could put up, or enlarge.
 class Spot:
@@ -255,7 +259,9 @@ static func spots(core: GameCore, player_id: int) -> Array[Spot]:
 					or Population.commander_of(content, state, world, region) != player_id:
 				continue
 			for building: SiteDef in content.sites.values():
-				if building.build != null and can_spare(core, WorldPos.at(world, map.list[region].middle), building.workers) \
+				if building.build != null and building.crew > 0:
+					_add_tower(core, player_id, Vector2i(world, region), building, income, found)
+				elif building.build != null and can_spare(core, WorldPos.at(world, map.list[region].middle), building.workers) \
 						and (building.build.full == 0 or Housing.of(content, state, Vector2i(world, region)).percent_later() >= FULL):
 					_add_best_tiles(core, player_id, world, region, building, income, found)
 			if enlarges:
@@ -287,6 +293,58 @@ static func _add_larger(core: GameCore, player_id: int, place: Vector2i, income:
 		spot.value = _worth_of(core, player_id, more, income) * RegionControl.goods_of(core.state, player_id, site) / 100.0
 		if spot.value > 0.0:
 			found.append(spot)
+
+
+## Whether [param player] has everything but the gold for [param price], which it can save for.
+static func _has_goods(player: PlayerState, price: Dictionary[String, int]) -> bool:
+	for resource_id: String in price:
+		if resource_id != "gold" and (player.resources[resource_id] if player.resources.has(resource_id) else 0) < price[resource_id]:
+			return false
+	return true
+
+
+## The best tile of region [param place] for tower [param building]: where it strengthens the control of sites that pay most. Only
+## with the stone in stock, and when no tower waits for its soldiers.
+static func _add_tower(core: GameCore, player_id: int, place: Vector2i, building: SiteDef, income: Dictionary[String, int], found: Array[Spot]) -> void:
+	var state: GameState = core.state
+	var content: ContentDB = core.content
+	var force: Vector2i = content.regions.force_of(building.id)
+	if force.x <= 0 or _troops(core, player_id) < TROOPS_FOR_TOWER or not _has_goods(state.players[player_id], building.build.cost):
+		return
+	var map: RegionMap = state.worlds[place.x].regions
+	for site: SiteState in state.sites_of(player_id):
+		var def: SiteDef = content.get_site(site.def_id)
+		if def.crew > 0 and (Garrisons.staying(state, site) < def.crew or (site.pos.world == place.x and map.region_at(site.pos.cell) == place.y)):
+			return
+	# The sites it could reach, what they pay, and how much control is still missing there.
+	var near: Array[Vector2i] = []
+	var gains: Array[Vector3] = []
+	var around: Array[int] = [place.y]
+	around.append_array(map.neighbours_of(place.y))
+	for region: int in around:
+		for site: SiteState in RegionControl.paying_sites(content, state, place.x, region):
+			var parts: RegionControl.Parts = RegionControl.parts_at(content, state, player_id, place.x, site.pos.cell, null, false)
+			near.append(site.pos.cell)
+			gains.append(Vector3(_worth_of(core, player_id, content.get_site(site.def_id).income, income), parts.total(), parts.fort))
+	var best: Spot = Spot.new()
+	for tile: int in map.tiles_of(place.y):
+		var cell: Vector2i = Vector2i(tile % map.width, floori(float(tile) / map.width))
+		if not building.build.terrain.has(state.worlds[place.x].terrain_at(cell)) or state.site_at(WorldPos.at(place.x, cell)) != null:
+			continue
+		var worth: float = TOWER_WORTH
+		for index: int in near.size():
+			var there: float = force.x * maxf(1.0 - Vector2(near[index] - cell).length() / (force.y + 1.0), 0.0)
+			worth += gains[index].x * clampf(there - gains[index].z, 0.0, 100.0 - gains[index].y) / 100.0
+		if worth > best.value:
+			best.value = worth
+			best.pos = WorldPos.at(place.x, cell)
+	if best.pos == null:
+		return
+	best.building = building
+	best.cost = building.build.cost
+	best.months = maxi(building.build.months, 1)
+	best.region = place.y
+	found.append(best)
 
 
 static func _add_best_tiles(core: GameCore, player_id: int, world: int, region: int, building: SiteDef,
@@ -477,9 +535,9 @@ static func _can_pay(core: GameCore, player_id: int, spot: Spot, claimed: Dictio
 	var price: Dictionary[String, int] = claimed.duplicate()
 	for resource_id: String in spot.cost:
 		price[resource_id] = (price[resource_id] if price.has(resource_id) else 0) + spot.cost[resource_id]
-	# What it saves for homes stays, unless this makes homes or a good it lacks for them.
+	# What it saves for homes stays, unless this makes homes or a good it lacks for them, or is a tower, which costs little gold.
 	var stock: Dictionary[String, int] = core.state.players[player_id].resources
-	var helps: bool = spot.building.housing > 0
+	var helps: bool = spot.building.housing > 0 or spot.building.crew > 0
 	for resource_id: String in spot.building.income:
 		helps = helps or _lacks_for_homes(stock, resource_id)
 	for resource_id: String in _home_cost if not helps else ({} as Dictionary[String, int]):

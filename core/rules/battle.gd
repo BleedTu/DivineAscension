@@ -42,6 +42,9 @@ extends RefCounted
 ## it less often (instead of the cover's part), and it hits those below a little more often. No melee weapon reaches through
 ## or over a wall that stands, except those of units that fly or are very large ([constant GIANT]).
 ##
+## A tower: everyone in it stands above those outside it, whatever they fight with. Defenders on Auto in the tower hold it;
+## those around it wait too, until an enemy is near or strikes at them ([method _rouse]).
+##
 ## A strike: hit chance from attack against defence (better against helpless targets); damage rolled (a roll at
 ## its maximum very rarely explodes: rolls again and adds), plus strength in melee and charge on the first
 ## round of melee; minus a random part of the target's armour (halved by armour-piercing weapons, ignored by
@@ -96,6 +99,8 @@ class Fighter:
 	## hit and run falls back after melee (a [member charger]) or keeps its distance (with shots left); and the
 	## kind of enemy it prefers ([member ArmyState.battle_focus], "" none).
 	var holding: bool = false
+	## Holds only until an enemy comes near: outside a tower, on Auto.
+	var waits: bool = false
 	var hit_and_run: bool = false
 	var focus: String = ""
 	## Has a melee weapon with a charge.
@@ -194,7 +199,7 @@ class Setting:
 		setting.terrain_id = state.worlds[pos.world].terrain_at(pos.cell)
 		var site: SiteState = state.site_at(pos)
 		var site_def: SiteDef = content.get_site(site.def_id) if site != null else null
-		setting.layout_id = site_def.battle_layout if site_def != null else ""
+		setting.layout_id = site_def.battle_layout if site_def != null and site.building == 0 else ""
 		setting.ambusher = Stealth.ambusher(content, state, attackers, pos)
 		return setting
 
@@ -292,6 +297,7 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		strike.rng = rng
 		strike.round_number = round_number
 		strike.report = report
+		_rouse(strike)
 		var sallied: bool = _sally(strike, sortie)
 		if sortie != null:
 			sortie.begin_round(strike, sallied)
@@ -446,6 +452,17 @@ static func _skirmisher(fighter: Fighter, side: int, crowd: BattleCrowd) -> bool
 		and not crowd.touched(fighter)
 
 
+## Defenders waiting around their tower go for the enemy when one is within [member ContentDB.sortie_range] squares or struck at
+## them.
+static func _rouse(strike: Strike) -> void:
+	if not strike.field.tower.has_area():
+		return
+	for fighter: Fighter in strike.fighters:
+		if fighter.waits and fighter.active() and (fighter.struck_by != null or strike.crowd.any_within(fighter, strike.content.sortie_range)):
+			fighter.waits = false
+			fighter.holding = false
+
+
 ## Ends the hold of every holding defender once the attackers' strength (worth times health of those still
 ## fighting, [method UnitDef.power]) is below [member ContentDB.sally_strength] of the defenders', or after round
 ## [member ContentDB.hold_rounds].
@@ -550,7 +567,7 @@ static func _breached(side: int, field: Battlefield, fighters: Array[Fighter], w
 		if field.obstacle_at(cell) == null and not (field.gate_open and field.gate_at(cell)):
 			return true
 	for fighter: Fighter in fighters:
-		if fighter.side != side and fighter.active() and fighter.cell.x + fighter.size - 1 > field.wall_x:
+		if fighter.side != side and fighter.active() and (field.inside(fighter.cell) or field.inside(fighter.cell + Vector2i.ONE * (fighter.size - 1))):
 			return true
 	return false
 
@@ -734,13 +751,13 @@ static func _footprint_distance(fighter: Fighter, anchor: Vector2i, field: Battl
 
 ## How far [param fighter]'s melee weapon of [param reach] strikes: very large units reach over a wall to those on it.
 static func _reach_of(field: Battlefield, fighter: Fighter, reach: int) -> int:
-	return maxi(reach, 2) if fighter.size >= GIANT and field.wall_x >= 0 else reach
+	return maxi(reach, 2) if fighter.size >= GIANT and field.walled() else reach
 
 
 ## The nearest enemies [param fighter] can strike with a weapon of [param reach]: nobody behind a wall that stands, unless it
 ## flies or is very large.
 static func struck_over(field: Battlefield, crowd: BattleCrowd, fighter: Fighter, reach: int) -> Array[Fighter]:
-	if field.wall_x < 0 or fighter.flies or fighter.size >= GIANT:
+	if not field.walled() or fighter.flies or fighter.size >= GIANT:
 		return crowd.nearest_enemies(fighter, reach)
 	var open: Array[Fighter] = []
 	var least: int = reach + 1
@@ -775,6 +792,12 @@ static func _flee(fighter: Fighter, field: Battlefield, crowd: BattleCrowd, roun
 			if _fits(fighter, next, field, crowd):
 				crowd.place(fighter, next)
 				break
+			if dy == -1 and field.tower.has_area() and field.tower.grow(1).has_point(fighter.cell + Vector2i(direction, 0)):
+				# Around the tower.
+				var aside: Vector2i = fighter.cell + Vector2i(0, -1 if fighter.cell.y < field.tower.get_center().y else 1)
+				if _fits(fighter, aside, field, crowd):
+					crowd.place(fighter, aside)
+					break
 
 
 static func _flee_along(fighter: Fighter, field: Battlefield, crowd: BattleCrowd, round_number: int, report: Report) -> void:
@@ -1084,6 +1107,16 @@ static func _strike(strike: Strike, fighter: Fighter, target: Fighter, weapon: W
 ## What walls and cover add to the chance that [param fighter] shoots [param target].
 static func _shot_bonus(strike: Strike, fighter: Fighter, target: Fighter) -> float:
 	var field: Battlefield = strike.field
+	if field.tower.has_area():
+		if field.inside(target.cell) and field.inside(fighter.cell):
+			return 0.0
+		var up: int = field.above(target.cell, fighter.cell)
+		if up > 0:
+			return -up / 100.0 if not fighter.flies else 0.0
+		if field.above(fighter.cell, target.cell) > 0:
+			# Over their own walls.
+			var behind: bool = target.size == 1 and not field.tower.grow(2).has_point(target.cell) and field.has_cover(target.cell, fighter.cell)
+			return (strike.content.shoot_down if not target.flies else 0.0) - (strike.content.cover_penalty if behind else 0.0)
 	# Whoever flies shoots from above, also at a wall.
 	if on_wall(field, target) and fighter.cell.x < field.wall_x and not fighter.flies:
 		return -field.height_at(target.cell) / 100.0
@@ -1480,6 +1513,8 @@ static func _placing(content: ContentDB, attackers: Array[ArmyState], defenders:
 				var def: UnitDef = content.get_unit(unit.def_id)
 				if def != null:
 					best = maxi(best, def.command_rank)
+					if def.command_rank > 0:
+						placing.leaders[unit.id] = true
 					if def.shoots() and def.size <= 1:
 						placing.shooters[unit.id] = true
 			if keys.has(army.id):
@@ -1549,7 +1584,8 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 		# Defenders hold when ordered to, or on Auto behind a wall.
 		var order: String = orders[fighter.army_id]
 		fighter.holding = fighter.side == DEFENDER and (order == ArmyState.ORDER_HOLD
-			or ((order == ArmyState.ORDER_AUTO or order == ArmyState.ORDER_SORTIE) and field.wall_x >= 0))
+			or ((order == ArmyState.ORDER_AUTO or order == ArmyState.ORDER_SORTIE) and field.walled()))
+		fighter.waits = fighter.holding and order != ArmyState.ORDER_HOLD and field.tower.has_area() and not field.tower.has_point(fighter.cell)
 		var shown: Dictionary = {"uid": fighter.unit.id, "def": fighter.unit.def_id, "side": fighter.side,
 			"army": fighter.army_id, "rank": fighter.def.rank, "hp": fighter.hp, "max_hp": fighter.def.hp,
 			"x": fighter.cell.x, "y": fighter.cell.y, "size": fighter.size}

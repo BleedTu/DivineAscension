@@ -47,6 +47,8 @@ var grows: Grows = null
 ## Goods its holder pays for it each month there, by resource; unpaid it makes half ([Provision]).
 var upkeep: Dictionary[String, int] = {}
 var levy_slots: int = 0
+## How many soldiers of its holder must stand there for it to give control, sight and recruits ([Garrisons]); 0: none.
+var crew: int = 0
 ## Null when it cannot be built.
 var build: Build = null
 ## Independent group (data/independents.json) guarding it when the map is made; "" for none.
@@ -125,6 +127,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 	if not def.upkeep.is_empty() and def.workers <= 0:
 		errors.append("site '%s': upkeep needs workers, who make less without it" % def.id)
 	def.levy_slots = maxi(DictRead.get_int(data, "levy_slots"), 0)
+	def.crew = maxi(DictRead.get_int(data, "crew"), 0)
 	if data.has("build"):
 		var given: Dictionary = DictRead.get_dict(data, "build")
 		def.build = Build.new()

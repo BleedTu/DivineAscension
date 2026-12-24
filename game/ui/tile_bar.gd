@@ -294,6 +294,9 @@ func _show_facts(pos: WorldPos, explored: bool, site: SiteState) -> void:
 		var recruits: Vector2i = RegionInfo.recruits_left(site)
 		if recruits.y > 0:
 			_cell(_facts, icon("recruits", CELL_ICON), "%d/%d" % [recruits.x, recruits.y], Lang.t("Recruitments left here this month"))
+		if def.crew > 0 and site.building == 0 and site.owner == state.current().id:
+			var stand: int = Garrisons.at(Game.content, state, site)
+			_cell(_facts, icon("castle", CELL_ICON), "%d/%d" % [mini(stand, def.crew), def.crew], RegionInfo.crew_text(site), INK if stand >= def.crew else WARNING)
 		if def.workers > 0 and Population.region_at(state, pos) != null:
 			_cell(_facts, icon("hammer", CELL_ICON), "%d/%d" % [site.worker_count(), def.workers], Lang.t("Workers: it makes nothing without them"))
 			if def.supervisors > 0:
