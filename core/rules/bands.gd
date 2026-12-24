@@ -487,8 +487,8 @@ static func _defence(content: ContentDB, state: GameState, at: WorldPos) -> floa
 	var node: Vector3i = Pathfinder.node(at)
 	if _deciding and _defences.has(node):
 		return _defences[node]
-	var defence: float = NpcFactions.power_of(content, ConquestRules.hostile_armies_at(content, state, at, GameState.NEUTRAL)) \
-		+ ConquestRules.garrison_power(content, state, state.site_at(at), GameState.NEUTRAL)
+	var defence: float = (NpcFactions.power_of(content, ConquestRules.hostile_armies_at(content, state, at, GameState.NEUTRAL)) \
+		+ ConquestRules.garrison_power(content, state, state.site_at(at), GameState.NEUTRAL)) * ConquestRules.wall_factor(content, state.site_at(at))
 	if _deciding:
 		_defences[node] = defence
 	return defence

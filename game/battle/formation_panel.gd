@@ -157,10 +157,12 @@ func _orders_row(index: int, locked: bool) -> HBoxContainer:
 	row.add_child(indent)
 	var lead: ArmyState = _army(_groups[index][0])
 	var hold: String = Lang.t("Hold") if not _attacking else Lang.t("Hold (when defending)")
-	row.add_child(_list(ArmyState.ORDERS, [Lang.t("Auto"), Lang.t("Advance"), Lang.t("Hit and run"), hold] as Array[String], lead.battle_order, locked,
+	var sortie: String = Lang.t("Charge from the gate") if not _attacking else Lang.t("Charge from the gate (when defending)")
+	row.add_child(_list(ArmyState.ORDERS, [Lang.t("Auto"), Lang.t("Advance"), Lang.t("Hit and run"), hold, sortie] as Array[String], lead.battle_order, locked,
 		Lang.t("Auto: advance; when defending a wall, hold behind it.\nAdvance: go for the enemy at once.\n")
 		+ Lang.t("Hit and run: charging units fall back after %d rounds of melee and charge again; archers keep their distance.\n") % Game.content.run_melee_rounds
-		+ Lang.t("Hold (defenders): keep your places until the attackers are weak, or round %d. Once the wall is breached, melee units meet the enemy; archers keep their places.") % Game.content.hold_rounds,
+		+ Lang.t("Hold (defenders): keep your places until the attackers are weak, or round %d. Once the wall is breached, melee units meet the enemy; archers keep their places.") % Game.content.hold_rounds
+		+ Lang.t("\nCharge from the gate (defenders behind a wall): hold, but melee units charge out when enemies come near the gate, and it closes behind them. When %d%% of them are lost the others run back; whoever is too slow is left outside.") % Game.content.sortie_losses,
 		func(order: String) -> void: _send_orders(index, order, lead.battle_focus)))
 	row.add_child(_list(ArmyState.FOCUSES, [Lang.t("Any foe"), Lang.t("Front foes"), Lang.t("Middle foes"), Lang.t("Back foes")] as Array[String], lead.battle_focus, locked,
 		Lang.t("The kind of enemy this band prefers when it has a choice (after whoever struck at it), ")

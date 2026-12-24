@@ -76,6 +76,8 @@ func show_for(armies: Array[ArmyState], side: int, locked: bool, keep_undo: bool
 
 func stop() -> void:
 	visible = false
+	if _replay != null:
+		_replay.chosen = {}
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chosen.clear()
 	_undo.clear()
@@ -87,6 +89,9 @@ func _process(_delta: float) -> void:
 	if visible and (_replay == null or not _replay.is_showing_troops()):
 		stop()
 	elif visible:
+		if _replay.chosen != _chosen:
+			_replay.chosen = _chosen.duplicate()
+			_replay.queue_redraw()
 		# The battle screen sets its own size, so its layers follow it here.
 		position = Vector2.ZERO
 		size = _replay.size

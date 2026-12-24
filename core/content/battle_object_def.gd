@@ -14,6 +14,8 @@ var armor: int = 0
 var cover: bool = false
 ## Part of a fortification: the defender stands behind it and never breaks it.
 var wall: bool = false
+## A wall: shots from below at those standing on it hit this many percent less often.
+var height: int = 0
 ## Only these attacks break it (empty for any): "siege" for a weapon with siege power, or a damage type such as
 ## "blunt". Other units cannot get through and must find another way (a gate, flight).
 var broken_by: PackedStringArray = PackedStringArray()
@@ -38,6 +40,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> BattleObje
 	def.armor = DictRead.get_int(data, "armor")
 	def.cover = DictRead.get_bool(data, "cover", false)
 	def.wall = DictRead.get_bool(data, "wall", false)
+	def.height = clampi(DictRead.get_int(data, "height"), 0, 100)
 	def.broken_by = DictRead.get_string_array(data, "broken_by")
 	if def.id.is_empty():
 		errors.append("battle object without an id")

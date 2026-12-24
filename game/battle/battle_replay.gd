@@ -25,7 +25,8 @@ extends Control
 ## when the field is bigger than the screen; click or drag on it to look there). Zoomed out, blows in melee
 ## draw no line, only shots and spells do. The ground, grid and obstacles are drawn on their own layer, only
 ## when the view changes. A banner shows the commander's name and how many of the army's troops are still on
-## the field; clicking a commander or its banner lights up its army (click again, or elsewhere, to stop). The
+## the field; clicking a commander or its banner lights up its army (click again, or elsewhere, to stop). Banners are see-through, not to
+## hide the fight, but for the one under the mouse and that of a chosen army or commander. The
 ## troop bar under the top strip (T) shows your troops against the enemy's, each side in its colour, its share
 ## of the bar as large as its share of the troops on the field.
 ## Pause (P) stops the replay where it is; Restart (R) plays the battle again from the start.
@@ -90,6 +91,9 @@ var _battle: Dictionary = {}
 var _units: Dictionary[int, Dictionary] = {}
 ## Per object id: def, cell (Vector2), hp, max_hp, destroyed.
 var _objects: Dictionary[int, Dictionary] = {}
+## The column of the wall (-1: none), and its pieces by row: defenders who shoot stand on it right behind a piece.
+var _wall_x: int = -1
+var _wall_at: Dictionary[int, int] = {}
 ## The log split by round: entry r - 1 holds round r's actions.
 var _rounds: Array[Array] = []
 var _round: int = 0
@@ -149,6 +153,12 @@ var _picked_army: int = -1
 ## The banners drawn last frame and their armies, to click on.
 var _banner_rects: Array[Rect2] = []
 var _banner_rect_armies: PackedInt32Array = PackedInt32Array()
+## The army whose banner the mouse is on (-1: none), and the units chosen in the Positions mode ([PlacementLayer]).
+var _banner_under: int = -1
+var chosen: Dictionary[int, bool] = {}
+## How solid a banner and its text are while nobody asks for them.
+const BANNER_FAINT: float = 0.3
+const BANNER_TEXT_FAINT: float = 0.7
 ## The side shown as yours in the troop bar: a human player's side, else the attacker.
 var _your_side: int = Battle.ATTACKER
 ## Troops of each side still on the field this frame.
@@ -833,11 +843,16 @@ func _load_field(field: Dictionary, keep_view: bool = false) -> void:
 	_ground_key = hash([terrain_id, DictRead.get_array(field, "objects").size()])
 	_patches = _make_patches(_ground, terrain_id.hash()) if _ground_art == null and _ground_variants.is_empty() else null
 	_objects.clear()
+	_wall_x = DictRead.get_int(field, "wall_x", -1)
+	_wall_at.clear()
 	for object_data: Dictionary in DictRead.get_dict_array(field, "objects"):
 		var hp: int = DictRead.get_int(object_data, "hp", 1)
 		_objects[DictRead.get_int(object_data, "oid")] = {"def": DictRead.get_string(object_data, "def"),
 			"cell": Vector2(DictRead.get_float(object_data, "x"), DictRead.get_float(object_data, "y")),
-			"hp": hp, "max_hp": maxi(hp, 1), "destroyed": false}
+			"hp": hp, "max_hp": maxi(hp, 1), "destroyed": false, "open": false}
+		var wall: BattleObjectDef = Game.content.get_battle_object(DictRead.get_string(object_data, "def"))
+		if wall != null and wall.wall and wall.height > 0:
+			_wall_at[DictRead.get_int(object_data, "y")] = DictRead.get_int(object_data, "oid")
 
 
 ## Ground without art: patches of lighter and darker [param ground], one pixel per square, drawn smoothly.
@@ -858,6 +873,11 @@ func _make_patches(ground: Color, pattern: int) -> CanvasTexture:
 
 
 func _process(delta: float) -> void:
+	if visible and _show_banners:
+		var under: int = _banner_at(get_local_mouse_position())
+		if under != _banner_under:
+			_banner_under = under
+			queue_redraw()
 	if not visible:
 		return
 	var pan: Vector2 = Vector2(
@@ -1126,6 +1146,23 @@ func _fight(round_number: int) -> void:
 				_flashes.append({"from": breaker["to"], "to": object["cell"], "text": "-%d" % DictRead.get_int(action, "damage"),
 					"color": Color(0.85, 0.75, 0.6), "after": _lands_at(breaker), "melee": true,
 					"big": DictRead.get_bool(action, "destroyed")})
+			"gate":
+				for piece_id: Variant in DictRead.get_array(action, "objects"):
+					var piece: int = roundi(DictRead.to_float(piece_id))
+					if _objects.has(piece):
+						_objects[piece]["open"] = DictRead.get_bool(action, "open")
+				_ground_layer.queue_redraw()
+			"abandon":
+				for left_id: Variant in DictRead.get_array(action, "units"):
+					var left: Dictionary = _unit(roundi(DictRead.to_float(left_id)))
+					if not left.is_empty():
+						_flashes.append({"from": left["to"], "to": left["to"], "text": Lang.t("left outside"), "color": Color(1.0, 0.75, 0.4)})
+			"surrender":
+				var yielding: Dictionary = _unit(DictRead.get_int(action, "unit"))
+				if not yielding.is_empty():
+					yielding["routed"] = true
+					yielding["fled"] = true
+					_flashes.append({"from": yielding["to"], "to": yielding["to"], "text": Lang.t("gives up"), "color": Color(1, 1, 1)})
 			"rout":
 				var fleeing: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				if not fleeing.is_empty():
@@ -1224,7 +1261,41 @@ func _draw_ground_layer() -> void:
 		return def_a < def_b or (def_a == def_b and a < b))
 	for object_id: int in ids:
 		_draw_object(_objects[object_id])
+	_draw_walk()
 	_pen = self
+
+
+## The walk behind every piece of wall that stands, on which the defender's archers stand.
+func _draw_walk() -> void:
+	for y: int in _wall_at:
+		var piece: Dictionary = _objects[_wall_at[y]]
+		if DictRead.get_bool(piece, "destroyed") or DictRead.get_bool(piece, "open"):
+			continue
+		var def: BattleObjectDef = Game.content.get_battle_object(DictRead.get_string(piece, "def"))
+		var square: Rect2 = Rect2(_origin + Vector2(_wall_x + 1, y) * _cell, Vector2(_cell, _cell))
+		_pen.draw_rect(square, Color(def.color.darkened(0.35), 0.55))
+		_pen.draw_rect(Rect2(Vector2(square.end.x - _cell * 0.12, square.position.y), Vector2(_cell * 0.12, _cell)), Color(0, 0, 0, 0.35))
+
+
+## Marks everyone who stands on the wall now: a small light point up in the corner of the card.
+func _draw_raised() -> void:
+	if _wall_x < 0 or _cell < 14.0:
+		return
+	for unit_id: int in _units:
+		var unit: Dictionary = _units[unit_id]
+		var at: Vector2 = unit["to"]
+		if DictRead.get_int(unit, "side") != Battle.DEFENDER or roundi(at.x) != _wall_x + 1 or DictRead.get_int(unit, "size", 1) > 1 \
+				or not _wall_at.has(roundi(at.y)) or _gone(unit) or DictRead.get_bool(unit, "dead"):
+			continue
+		var piece: Dictionary = _objects[_wall_at[roundi(at.y)]]
+		var def: UnitDef = Game.content.get_unit(DictRead.get_string(unit, "def"))
+		if DictRead.get_bool(piece, "destroyed") or DictRead.get_bool(piece, "open") or def == null or not def.shoots():
+			continue
+		var corner: Vector2 = _screen(at) + Vector2(_cell * 0.28, -_cell * 0.3)
+		var half: float = clampf(_cell * 0.13, 3.0, 9.0)
+		var point: PackedVector2Array = PackedVector2Array([corner + Vector2(-half, half * 0.8), corner + Vector2(0, -half), corner + Vector2(half, half * 0.8)])
+		draw_colored_polygon(point, Color(1.0, 0.95, 0.7))
+		draw_polyline(PackedVector2Array([point[0], point[1], point[2], point[0]]), Color(0.1, 0.07, 0.04), 1.5)
 
 
 func _draw_ground(field_rect: Rect2) -> void:
@@ -1278,6 +1349,8 @@ func _draw_units_and_strikes() -> void:
 		_draw_blocks()
 	else:
 		_draw_cards(progress)
+		if _phase != "move":
+			_draw_raised()
 	_draw_flashes(far, view)
 
 
@@ -1526,6 +1599,19 @@ func _draw_flashes(far: bool, view: Rect2) -> void:
 		_pen.draw_string(ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, color)
 
 
+## The army whose banner is at [param point] (-1: none): the one drawn last, on top.
+func _banner_at(point: Vector2) -> int:
+	for index: int in range(_banner_rects.size() - 1, -1, -1):
+		if _banner_rects[index].grow(2.0).has_point(point):
+			return _banner_rect_armies[index]
+	return -1
+
+
+## Whether the banner of army [param army_id] is drawn solid: under the mouse, or its army or commander chosen.
+func _banner_solid(army_id: int) -> bool:
+	return army_id == _picked_army or army_id == _banner_under or (_army_leaders.has(army_id) and chosen.has(_army_leaders[army_id]))
+
+
 ## A banner over each army with a commander: a flag in the army's colour with the commander's name and how many
 ## of the army's troops are still on the field (a light frame while the army is lit up), on a pole
 ## where the commander stands (at the middle of the army's units once the commander has fallen, the name then
@@ -1574,14 +1660,18 @@ func _draw_banners() -> void:
 		# The pole runs from the flag to the commander's feet.
 		var high: float = minf(flag.position.y, foot.y)
 		var low: float = maxf(flag.position.y, foot.y) + 3.0
-		_pen.draw_rect(Rect2(foot.x - 2.0, high, 4.0, low - high + 1.0), Color(0.1, 0.08, 0.05, 0.9))
-		_pen.draw_rect(Rect2(foot.x - 1.0, high, 2.0, low - high), Color(0.75, 0.65, 0.45))
-		_pen.draw_rect(flag.grow(1.5), Color(1, 1, 1, 0.95) if army_id == _picked_army else Color(0, 0, 0, 0.8))
-		_pen.draw_rect(flag, color.darkened(0.25 if not fallen else 0.55))
-		_pen.draw_rect(Rect2(flag.position, Vector2(flag.size.x, 3.0)), color.lightened(0.35))
-		_pen.draw_string_outline(font, flag.position + Vector2(8, 16), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color(0, 0, 0, 0.8))
+		var solid: bool = _banner_solid(army_id)
+		var strength: float = 1.0 if solid else BANNER_FAINT
+		var ink: float = 1.0 if solid else BANNER_TEXT_FAINT
+		_pen.draw_rect(Rect2(foot.x - 2.0, high, 4.0, low - high + 1.0), Color(0.1, 0.08, 0.05, 0.9 * strength))
+		_pen.draw_rect(Rect2(foot.x - 1.0, high, 2.0, low - high), Color(0.75, 0.65, 0.45, strength))
+		if solid:
+			_pen.draw_rect(flag.grow(1.5), Color(1, 1, 1, 0.95) if army_id == _picked_army else Color(0, 0, 0, 0.8))
+		_pen.draw_rect(flag, Color(color.darkened(0.25 if not fallen else 0.55), strength))
+		_pen.draw_rect(Rect2(flag.position, Vector2(flag.size.x, 3.0)), Color(color.lightened(0.35), strength))
+		_pen.draw_string_outline(font, flag.position + Vector2(8, 16), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color(0, 0, 0, 0.8 * ink))
 		_pen.draw_string(font, flag.position + Vector2(8, 16), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size,
-			Color(1, 1, 1) if not fallen else Color(0.8, 0.8, 0.8))
+			Color(1, 1, 1, ink) if not fallen else Color(0.8, 0.8, 0.8, ink))
 
 
 ## Your troops against the enemy's under the top strip: one bar, your side's share in your colour on the left,
@@ -1704,6 +1794,11 @@ func _draw_object(object: Dictionary) -> void:
 	var share: float = DictRead.get_float(object, "hp") / DictRead.get_float(object, "max_hp", 1.0)
 	var broken: float = 0.6 * (1.0 - clampf(share, 0.0, 1.0))
 	var art: Texture2D = PlaceholderArt.picture("battle", def_id)
+	if DictRead.get_bool(object, "open"):
+		# An open gate: only its frame.
+		_pen.draw_rect(rect, Color(0, 0, 0, 0.25))
+		_pen.draw_rect(Rect2(rect.position, Vector2(rect.size.x, rect.size.y * 0.12)), Color(0.45, 0.33, 0.2))
+		return
 	if art != null:
 		_pen.draw_texture_rect(art, rect, false, Color.WHITE.lerp(Color(0.25, 0.2, 0.15), broken))
 		return

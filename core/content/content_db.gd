@@ -160,6 +160,16 @@ var morale_leader_lost: float = 0.15
 ## attackers' strength is below this share of its own, or after this round.
 var sally_strength: float = 0.7
 var hold_rounds: int = 40
+## Units on a wall hit those below this much more often.
+var shoot_down: float = 0.1
+## A sortie ([Sortie]): how near an enemy must come to the gate (squares), the percent of losses that calls it back, how many
+## rounds the gate waits after the first is home and stays open at most, and how much more morale those left outside have
+## than what they roll against.
+var sortie_range: int = 10
+var sortie_losses: int = 33
+var sortie_wait: int = 2
+var sortie_open: int = 12
+var sortie_nerve: int = 2
 ## Hit and run: rounds of melee before a charging unit falls back, and how far it falls back; how near an enemy
 ## may come before a ranged unit steps back.
 var run_melee_rounds: int = 2
@@ -718,6 +728,13 @@ func _read_rules(dir: String) -> void:
 	morale_leader_lost = clampf(DictRead.get_float(combat, "morale_leader_lost", 0.15), 0.0, 1.0)
 	sally_strength = clampf(DictRead.get_float(combat, "sally_strength", 0.7), 0.0, 10.0)
 	hold_rounds = clampi(DictRead.get_int(combat, "hold_rounds", 40), 0, 1000)
+	shoot_down = clampf(DictRead.get_float(combat, "shoot_down", 0.1), 0.0, 1.0)
+	var sortie: Dictionary = DictRead.get_dict(combat, "sortie")
+	sortie_range = maxi(DictRead.get_int(sortie, "range", 10), 1)
+	sortie_losses = clampi(DictRead.get_int(sortie, "losses", 33), 1, 100)
+	sortie_wait = maxi(DictRead.get_int(sortie, "wait", 2), 0)
+	sortie_open = maxi(DictRead.get_int(sortie, "open", 12), 1)
+	sortie_nerve = DictRead.get_int(sortie, "nerve", 2)
 	run_melee_rounds = clampi(DictRead.get_int(combat, "run_melee_rounds", 2), 1, 100)
 	run_back_steps = clampi(DictRead.get_int(combat, "run_back_steps", 3), 1, 100)
 	skirmish_range = clampi(DictRead.get_int(combat, "skirmish_range", 2), 1, 100)

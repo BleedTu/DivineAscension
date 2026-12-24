@@ -32,7 +32,7 @@ extends Node
 ##                        effects: A and B are "unit*count,unit*count" (attacker first), e.g.
 ##                        --arena=dawn_swordsman*6:militia*8; "/" splits a side into armies
 ##                        (captain,militia*40/captain,archer*20). Also --round=N (freeze there instead),
-##                        --zoom=90 (px a square; 10 to 90), --terrain=forest, --layout=town_palisade,
+##                        --zoom=90 (px a square; 10 to 90), --terrain=forest, --layout=town_palisade, --defend-order=sortie (or hold, advance),
 ##                        --banners=off, --numbers=big|off, --overview=off, --troop-bar=off (the battle
 ##                        screen's switches), --pick=<army number> (lights up that army, counting from 1),
 ##                        --preview (instead: A's armies join you and wait to attack B's, and the attack preview
@@ -460,7 +460,7 @@ func _arena(options: Dictionary[String, String]) -> void:
 		return
 	var armies: Array[ArmyState] = show_arena(sides[0], sides[1] if sides.size() > 1 else "militia*6",
 		options["terrain"] if options.has("terrain") else "plains", options["layout"] if options.has("layout") else "",
-		options["battle-seed"].to_int() if options.has("battle-seed") else 1)
+		options["battle-seed"].to_int() if options.has("battle-seed") else 1, options["defend-order"] if options.has("defend-order") else "auto")
 	_replay.set_switches(not options.has("banners") or options["banners"] != "off",
 		options["numbers"] if options.has("numbers") else "all", not options.has("overview") or options["overview"] != "off",
 		not options.has("troop-bar") or options["troop-bar"] != "off")
@@ -480,7 +480,7 @@ func _arena(options: Dictionary[String, String]) -> void:
 ## Shows a battle between made-up armies, [param attack] against [param defend] (each "unit*count,unit*count")
 ## on [param terrain]. The game is not touched: the armies are not added to it and the battle uses its own
 ## random numbers ([param battle_seed]). Returns the two armies. Unknown units are left out.
-func show_arena(attack: String, defend: String, terrain: String = "plains", layout: String = "", battle_seed: int = 1) -> Array[ArmyState]:
+func show_arena(attack: String, defend: String, terrain: String = "plains", layout: String = "", battle_seed: int = 1, defend_order: String = "auto") -> Array[ArmyState]:
 	var sides: PackedStringArray = [attack, defend]
 	var ids: Array[int] = [1000000]
 	var armies: Array[ArmyState] = []
@@ -488,6 +488,8 @@ func show_arena(attack: String, defend: String, terrain: String = "plains", layo
 	for index: int in 2:
 		for army_text: String in sides[index].split("/", false):
 			var army: ArmyState = _arena_army(army_text, index, ids)
+			if index == 1 and ArmyState.ORDERS.has(defend_order):
+				army.battle_order = defend_order
 			armies.append(army)
 			by_side[index].append(army)
 	var attackers: Array[ArmyState] = []

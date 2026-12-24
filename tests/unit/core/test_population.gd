@@ -209,7 +209,8 @@ func test_a_town_recruits_troops_where_the_people_obey() -> void:
 	_rich(core)
 	var town: SiteState = TestFixtures.add_site(core, "town", Vector2i(2, 1), 0)
 	assert_eq(_reason(core, RecruitCommand.create(0, town.id, "chronomancer")), "Commanders are recruited at your home only.")
-	assert_true(core.submit(RecruitCommand.create(0, town.id, "dawn_archer")).ok)
+	for _group: int in 2:
+		assert_true(core.submit(RecruitCommand.create(0, town.id, "dawn_archer")).ok)
 	assert_eq(_reason(core, RecruitCommand.create(0, town.id, "dawn_archer")), "This site has recruited all it can this month.")
 	town.recruited_count = 0
 	_hold(core, 1, 90)

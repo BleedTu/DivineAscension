@@ -27,7 +27,9 @@ extends RefCounted
 ## Large beings ([member UnitDef.size] 2 or 3) take a block of size x size squares; in each rank the biggest
 ## stand nearest the enemy, in strips as wide as they are. A unit's deployment square is its top-left square.
 ## Terrain obstacles are scattered over the middle; a site's layout adds objects in the defender's half and
-## may raise a wall line with a gate two columns in front of the defender.
+## may raise a wall line with a gate right in front of the defender's zone. Units behind it with a ranged weapon stand on the
+## wall when they stand beside it ([method height_at]); unless their player placed their army, those with one go there by
+## themselves, from the gate outward ([method _man_the_wall]).
 
 ## Distance for a square that cannot be reached.
 const BLOCKED: int = 1 << 29
@@ -59,6 +61,9 @@ var layout_id: String = ""
 var obstacles: Dictionary[Vector2i, Obstacle] = {}
 ## Column of the wall line, or -1 when there is none.
 var wall_x: int = -1
+## The pieces of its gate, and whether it stands open now ([Sortie]): then anybody can walk through.
+var gate: Array[Obstacle] = []
+var gate_open: bool = false
 ## Open columns behind each army: fleeing units leave the battle when they reach them.
 var margin: int = 0
 ## Starting square of each unit (its top-left square), by unit id.
@@ -94,6 +99,10 @@ const LINE_GAP: int = 2
 ## [constant ZONE_ROOM_MIN] columns.
 const ZONE_ROOM: float = 0.5
 const ZONE_ROOM_MIN: int = 4
+## Columns in front of a gate where nothing stands in the way, and rows beside it.
+const GATE_ROOM: Vector2i = Vector2i(8, 1)
+## A gate is as many squares wide as its layout says on a field this tall, and wider on taller ones.
+const GATE_FIELD: int = 20
 
 
 ## Where players placed their units, for [method build_bands].
@@ -104,6 +113,8 @@ class Placing:
 	var army_of: Dictionary[int, int] = {}
 	## Army ids, the first placed first: it keeps its spots when another army wants the same squares.
 	var order: PackedInt32Array = PackedInt32Array()
+	## Units of one square with a ranged weapon, by id: they belong on a wall.
+	var shooters: Dictionary[int, bool] = {}
 
 
 ## Builds the field for a battle on [param on_terrain] with the site layout [param with_layout] ("" for none),
@@ -144,12 +155,15 @@ static func build_bands(content: ContentDB, rng: GameRng, on_terrain: String, wi
 	var layout: BattleLayoutDef = content.get_battle_layout(with_layout)
 	var right_edge: int = field.zones[1].x - 2
 	if layout != null and not layout.wall.is_empty():
-		field.wall_x = field.zones[1].x - 2
+		field.wall_x = field.zones[1].x - 1
 		right_edge = field.wall_x - 1
-		var gate_start: int = floori((field.height - layout.gate_size) / 2.0)
+		var gate_size: int = maxi(layout.gate_size, floori(layout.gate_size * field.height / float(GATE_FIELD)))
+		var gate_start: int = floori((field.height - gate_size) / 2.0)
 		for y: int in field.height:
-			var is_gate: bool = y >= gate_start and y < gate_start + layout.gate_size
+			var is_gate: bool = y >= gate_start and y < gate_start + gate_size
 			field._add_obstacle(content.get_battle_object(layout.gate if is_gate else layout.wall), Vector2i(field.wall_x, y))
+			if is_gate:
+				field.gate.append(field.obstacles[Vector2i(field.wall_x, y)])
 	var terrain: TerrainDef = content.get_terrain(on_terrain)
 	var left_edge: int = field.zones[0].y + 2
 	if terrain != null:
@@ -272,10 +286,13 @@ func _place(attacker_bands: Array[Band], defender_bands: Array[Band], placing: P
 	for army_id: int in placing.order:
 		if spotted.has(army_id):
 			blocks[army_id] = _place_block(spotted[army_id], side_of[spotted[army_id][0]], placing, taken)
+	_man_the_wall(loose, side_of, blocks, placing, taken)
 	# The others: first those whose own square is free, then the rest on the nearest free one.
 	var targets: Dictionary[int, Vector2i] = {}
 	var waiting: PackedInt32Array = PackedInt32Array()
 	for unit_id: int in loose:
+		if deployment.has(unit_id):
+			continue
 		var army_id: int = placing.army_of[unit_id] if placing.army_of.has(unit_id) else -1
 		var target: Vector2i = defaults[unit_id] if defaults.has(unit_id) else Vector2i.ZERO
 		if blocks.has(army_id):
@@ -287,6 +304,31 @@ func _place(attacker_bands: Array[Band], defender_bands: Array[Band], placing: P
 			waiting.append(unit_id)
 	for unit_id: int in waiting:
 		_stand(unit_id, nearest_free(targets[unit_id], size_of(unit_id), side_of[unit_id], taken), taken)
+
+
+## Defenders behind a wall whose player placed nobody of their army send those of [param loose] who shoot onto it: beside
+## the gate first, then outward; not behind the gate itself, where the others come and go.
+func _man_the_wall(loose: PackedInt32Array, side_of: Dictionary[int, int], blocks: Dictionary[int, Rect2i], placing: Placing,
+		taken: Dictionary[Vector2i, bool]) -> void:
+	if wall_x < 0:
+		return
+	var rows: Array[int] = []
+	for y: int in height:
+		if not obstacles.has(Vector2i(wall_x, y)) or not gate.has(obstacles[Vector2i(wall_x, y)]):
+			rows.append(y)
+	var middle: float = (height - 1) / 2.0
+	rows.sort_custom(func(a: int, b: int) -> bool:
+		return absf(a - middle) < absf(b - middle) or (absf(a - middle) == absf(b - middle) and a < b))
+	var next: int = 0
+	for unit_id: int in loose:
+		if side_of[unit_id] != Battle.DEFENDER or not placing.shooters.has(unit_id) \
+				or (placing.army_of.has(unit_id) and blocks.has(placing.army_of[unit_id])):
+			continue
+		while next < rows.size() and not fits(Vector2i(wall_x + 1, rows[next]), 1, Battle.DEFENDER, taken):
+			next += 1
+		if next == rows.size():
+			return
+		_stand(unit_id, Vector2i(wall_x + 1, rows[next]), taken)
 
 
 ## Places the units [param ids] of one army on [param side] at their spots, moved onto the field as a block when
@@ -477,6 +519,48 @@ func obstacle_at(cell: Vector2i) -> Obstacle:
 	return obstacles[cell]
 
 
+## How much harder a unit on [param cell] is to hit from below, in percent: that of the wall it stands on, when it stands
+## right behind a piece that still stands; 0 on the ground.
+func height_at(cell: Vector2i) -> int:
+	if wall_x < 0 or cell.x != wall_x + 1:
+		return 0
+	var piece: Obstacle = obstacle_at(Vector2i(wall_x, cell.y))
+	return piece.def.height if piece != null and piece.def.wall else 0
+
+
+## Whether a wall that still stands lies between two units, each [param size] squares wide at its top-left square.
+func walled_off(a: Vector2i, size_a: int, b: Vector2i, size_b: int) -> bool:
+	if wall_x < 0 or (a.x > wall_x) == (b.x > wall_x):
+		return false
+	for y: int in range(mini(a.y, b.y), maxi(a.y + size_a, b.y + size_b)):
+		var piece: Obstacle = obstacle_at(Vector2i(wall_x, y))
+		if piece == null or not piece.def.wall:
+			return false
+	return true
+
+
+func gate_at(cell: Vector2i) -> bool:
+	return gate.any(func(piece: Obstacle) -> bool: return piece.cell == cell)
+
+
+func open_gate() -> void:
+	gate_open = true
+	for piece: Obstacle in gate:
+		obstacles.erase(piece.cell)
+
+
+func close_gate() -> void:
+	gate_open = false
+	for piece: Obstacle in gate:
+		if piece.hp > 0:
+			obstacles[piece.cell] = piece
+
+
+## Whether a piece of the gate was broken down: it cannot be closed any more.
+func gate_broken() -> bool:
+	return gate.any(func(piece: Obstacle) -> bool: return piece.hp <= 0)
+
+
 ## Can a unit of [param side] break [param obstacle]? Defenders never break their own walls.
 static func can_break(obstacle: Obstacle, side: int) -> bool:
 	return not (obstacle.def.wall and side == Battle.DEFENDER)
@@ -653,10 +737,17 @@ func _scatter(content: ContentDB, rng: GameRng, scatter: BattleLayoutDef.Scatter
 		if count <= 0:
 			return
 		var cell: Vector2i = Vector2i(rng.range_int(x_from, x_to), rng.range_int(0, height - 1))
-		if obstacles.has(cell):
+		if obstacles.has(cell) or _before_gate(cell):
 			continue
 		_add_obstacle(def, cell)
 		count -= 1
+
+
+## Whether [param cell] lies where people come out of the gate.
+func _before_gate(cell: Vector2i) -> bool:
+	if gate.is_empty() or cell.x >= wall_x or cell.x < wall_x - GATE_ROOM.x:
+		return false
+	return cell.y >= gate[0].cell.y - GATE_ROOM.y and cell.y <= gate[gate.size() - 1].cell.y + GATE_ROOM.y
 
 
 func _add_obstacle(def: BattleObjectDef, cell: Vector2i) -> void:

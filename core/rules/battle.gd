@@ -16,6 +16,8 @@ extends RefCounted
 ##      fighting whoever reaches them; once the wall is breached (or an enemy stands inside it) the melee units
 ##      come out to meet the enemy, while the archers keep their places. All of the side sallies once the attackers' strength falls below
 ##      [member ContentDB.sally_strength] of its own, or after round [member ContentDB.hold_rounds].
+##    - Sortie (defenders behind a wall): as Hold, but the melee units charge out of the gate when enemies come near it, and
+##      run back when it goes badly ([Sortie]).
 ##    - Hit and run: a unit with a charge falls back [member ContentDB.run_back_steps] squares after
 ##      [member ContentDB.run_melee_rounds] rounds of melee, then charges again (with its charge again). A ranged
 ##      unit with shots left steps back when an enemy comes within [member ContentDB.skirmish_range] squares.
@@ -36,6 +38,10 @@ extends RefCounted
 ## [member ArmyState.merged]). Without a set place, the armies stand with the one with the highest-ranked
 ## commander in the middle and the others above and below it in turn ([method _bands_of]).
 ##
+## Walls: a defender with a ranged weapon right behind a wall stands on it ([method Battlefield.height_at]): shots from below hit
+## it less often (instead of the cover's part), and it hits those below a little more often. No melee weapon reaches through
+## or over a wall that stands, except those of units that fly or are very large ([constant GIANT]).
+##
 ## A strike: hit chance from attack against defence (better against helpless targets); damage rolled (a roll at
 ## its maximum very rarely explodes: rolls again and adds), plus strength in melee and charge on the first
 ## round of melee; minus a random part of the target's armour (halved by armour-piercing weapons, ignored by
@@ -55,6 +61,8 @@ extends RefCounted
 
 const ATTACKER: int = 0
 const DEFENDER: int = 1
+## Units this many squares wide strike over walls, at those standing on them.
+const GIANT: int = 3
 
 ## One unit in the battle.
 class Fighter:
@@ -100,6 +108,9 @@ class Fighter:
 	## Hit and run: rounds fought in melee since its last charge, and squares still to fall back.
 	var melee_rounds: int = 0
 	var falling_back: int = 0
+	## Runs back to its gate ([Sortie]), and has turned its back on the enemies beside it already.
+	var returning: bool = false
+	var turned: bool = false
 	## How many percent of its usual damage it deals ([method Provision.damage_percent]).
 	var vigor: int = 100
 	## Flies over obstacles ([constant TraitDef.FLYING]).
@@ -206,7 +217,8 @@ class Report:
 	## fatigue {unit, spell, rounds} (a spell rests) ·
 	## break {actor, object, damage, destroyed} · rout {unit} · flee {unit} (left the field) ·
 	## effect {unit, effect, actor, rounds} (took hold) · resist {unit, effect} · tick {unit, effect, actor,
-	## damage, killed} (burning or poison) · recover {unit, effect} (wore off).
+	## damage, killed} (burning or poison) · recover {unit, effect} (wore off) · gate {open, objects} · abandon {units} (the
+	## gate closed before they were back) · surrender {unit} (gives itself up and is out of the battle).
 	var actions: Array[Dictionary] = []
 	var dead: Array[int] = []
 	## Survivors who fled (on or off the field).
@@ -260,6 +272,11 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 	for cell: Vector2i in field.obstacles:
 		if field.obstacles[cell].def.wall:
 			wall.append(cell)
+	var ordered: Dictionary[int, bool] = {}
+	for army: ArmyState in defenders:
+		if army.battle_order == ArmyState.ORDER_SORTIE:
+			ordered[army.id] = true
+	var sortie: Sortie = Sortie.of(field, fighters, ordered)
 	for round_number: int in range(1, content.max_rounds + 1):
 		if crowd.fighting[ATTACKER] == 0 or crowd.fighting[DEFENDER] == 0:
 			break
@@ -275,11 +292,13 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		strike.rng = rng
 		strike.round_number = round_number
 		strike.report = report
-		_sally(content, fighters, round_number)
+		var sallied: bool = _sally(strike, sortie)
+		if sortie != null:
+			sortie.begin_round(strike, sallied)
 		strike.surprised = 1 - where.ambusher if where.ambusher >= 0 and round_number <= content.ambush_rounds else -1
 		for side: int in 2:
 			if side != strike.surprised:
-				_move_side(strike, side, wall)
+				_move_side(strike, side, wall, sortie)
 		_attack_phase(strike)
 		_check_morale(content, fighters, crowd, start_counts, led, rng, round_number, report)
 		_wear_off(fighters, rng, round_number, report)
@@ -321,7 +340,7 @@ static func hit_chance(attack: int, defense: int) -> float:
 	return clampf(0.5 + 0.05 * (attack - defense), 0.1, 0.95)
 
 
-static func _move_side(strike: Strike, side: int, wall: Array[Vector2i]) -> void:
+static func _move_side(strike: Strike, side: int, wall: Array[Vector2i], sortie: Sortie = null) -> void:
 	var field: Battlefield = strike.field
 	var crowd: BattleCrowd = strike.crowd
 	var fighters: Array[Fighter] = strike.fighters
@@ -332,6 +351,9 @@ static func _move_side(strike: Strike, side: int, wall: Array[Vector2i]) -> void
 	var ways: Ways = Ways.new(field, crowd, side)
 	var breached: bool = _breached(side, field, fighters, wall)
 	var skirmished: Dictionary[int, bool] = _skirmish(strike, side, ways)
+	# The way home for those who run back to their gate.
+	var homeward: PackedInt32Array = field.distances(sortie.home(field), side, crowd.costs) if sortie != null and side == DEFENDER \
+		and sortie.stage == Sortie.BACK else PackedInt32Array()
 	for fighter: Fighter in _shuffled(crowd.side_standing[side], strike.rng):
 		if not skirmished.is_empty() and skirmished.has(fighter.order):
 			continue
@@ -342,6 +364,8 @@ static func _move_side(strike: Strike, side: int, wall: Array[Vector2i]) -> void
 			continue
 		if fighter.routed:
 			_flee(fighter, field, crowd, round_number, report)
+		elif fighter.returning and not homeward.is_empty():
+			_run_home(strike, fighter, homeward)
 		elif fighter.falling_back > 0 or (fighter.hit_and_run and fighter.charger and fighter.melee_rounds >= content.run_melee_rounds):
 			_fall_back(strike, fighter, ways)
 		elif fighter.holding:
@@ -425,22 +449,32 @@ static func _skirmisher(fighter: Fighter, side: int, crowd: BattleCrowd) -> bool
 ## Ends the hold of every holding defender once the attackers' strength (worth times health of those still
 ## fighting, [method UnitDef.power]) is below [member ContentDB.sally_strength] of the defenders', or after round
 ## [member ContentDB.hold_rounds].
-static func _sally(content: ContentDB, fighters: Array[Fighter], round_number: int) -> void:
+## Against weak attackers they come out of their gate, which stays open then. With a [param sortie], only that comes out.
+## Returns whether they sally now.
+static func _sally(strike: Strike, sortie: Sortie) -> bool:
+	var content: ContentDB = strike.content
+	var fighters: Array[Fighter] = strike.fighters
 	var holding: bool = false
 	for fighter: Fighter in fighters:
 		if fighter.holding and fighter.active():
 			holding = true
 			break
 	if not holding:
-		return
+		return false
 	var strength: Array[float] = [0.0, 0.0]
 	for fighter: Fighter in fighters:
 		if fighter.active():
 			strength[fighter.side] += fighter.def.power() * float(fighter.hp) / float(maxi(fighter.def.hp, 1))
-	if round_number <= content.hold_rounds and strength[ATTACKER] >= content.sally_strength * strength[DEFENDER]:
-		return
+	var weak: bool = strength[ATTACKER] < content.sally_strength * strength[DEFENDER]
+	if strike.round_number <= content.hold_rounds and not weak:
+		return false
+	if sortie != null:
+		return true
 	for fighter: Fighter in fighters:
 		fighter.holding = false
+	if weak and not strike.field.gate.is_empty() and not strike.field.gate_open and not strike.field.gate_broken():
+		Sortie.open(strike)
+	return true
 
 
 ## The distances one side moves by in one round, each worked out when a unit first asks for it: the enemies stand
@@ -460,6 +494,9 @@ class Ways:
 		_side = side
 		_enemies.assign(crowd.side_fighting[1 - side])
 		_costs = crowd.costs.duplicate()
+
+	func ground() -> Battlefield:
+		return _field
 
 	## Steps to the nearest enemy.
 	func nearest() -> PackedInt32Array:
@@ -510,12 +547,35 @@ static func _breached(side: int, field: Battlefield, fighters: Array[Fighter], w
 	if side != DEFENDER or wall.is_empty():
 		return false
 	for cell: Vector2i in wall:
-		if field.obstacle_at(cell) == null:
+		if field.obstacle_at(cell) == null and not (field.gate_open and field.gate_at(cell)):
 			return true
 	for fighter: Fighter in fighters:
 		if fighter.side != side and fighter.active() and fighter.cell.x + fighter.size - 1 > field.wall_x:
 			return true
 	return false
+
+
+## [param fighter] runs for its gate by [param homeward] (steps to the squares behind it), leaving melee once: every enemy beside
+## it gets a free strike.
+static func _run_home(strike: Strike, fighter: Fighter, homeward: PackedInt32Array) -> void:
+	if not fighter.turned:
+		fighter.turned = true
+		_free_strikes(strike, fighter)
+		if not fighter.active():
+			return
+	for _step: int in BattleEffects.battle_move_of(fighter):
+		if not _step_toward_enemy(fighter, strike.field, homeward, strike.crowd):
+			break
+
+
+## Every enemy beside [param fighter], who turns away from them, strikes it once.
+static func _free_strikes(strike: Strike, fighter: Fighter) -> void:
+	for enemy: Fighter in strike.crowd.beside(fighter):
+		var weapon: WeaponDef = enemy.def.melee_weapon()
+		if weapon != null and enemy.active() and BattleEffects.can_act(enemy):
+			_strike(strike, enemy, fighter, weapon, 0, false)
+		if not fighter.active():
+			return
 
 
 ## Hit and run: [param fighter] leaves melee (every enemy next to it gets a free strike) and falls back
@@ -525,12 +585,9 @@ static func _fall_back(strike: Strike, fighter: Fighter, ways: Ways) -> void:
 	if fighter.falling_back == 0:
 		fighter.falling_back = strike.content.run_back_steps
 		fighter.melee_rounds = 0
-		for enemy: Fighter in strike.crowd.beside(fighter):
-			var weapon: WeaponDef = enemy.def.melee_weapon()
-			if weapon != null and enemy.active() and BattleEffects.can_act(enemy):
-				_strike(strike, enemy, fighter, weapon, 0, false)
-			if not fighter.active():
-				return
+		_free_strikes(strike, fighter)
+		if not fighter.active():
+			return
 	for _step: int in BattleEffects.battle_move_of(fighter):
 		if not _step_away(fighter, strike.field, ways.away(), strike.crowd):
 			fighter.falling_back = 0
@@ -564,7 +621,8 @@ static func _step_away(fighter: Fighter, field: Battlefield, dist: PackedInt32Ar
 static func _holds_position(fighter: Fighter, crowd: BattleCrowd, ways: Ways) -> bool:
 	if _in_touch(fighter, crowd, ways):
 		return true
-	if fighter.def.melee_reach() > 1 and crowd.any_within(fighter, fighter.def.melee_reach()):
+	if (fighter.def.melee_reach() > 1 or fighter.size >= GIANT) and crowd.any_within(fighter, _reach_of(ways.ground(), fighter, fighter.def.melee_reach())) \
+			and not struck_over(ways.ground(), crowd, fighter, _reach_of(ways.ground(), fighter, fighter.def.melee_reach())).is_empty():
 		return true
 	var ranged: WeaponDef = fighter.usable_ranged()
 	return ranged != null and crowd.any_within(fighter, ranged.reach)
@@ -674,9 +732,36 @@ static func _footprint_distance(fighter: Fighter, anchor: Vector2i, field: Battl
 	return best
 
 
-## A fleeing unit runs toward its own edge and leaves the field when it gets there.
+## How far [param fighter]'s melee weapon of [param reach] strikes: very large units reach over a wall to those on it.
+static func _reach_of(field: Battlefield, fighter: Fighter, reach: int) -> int:
+	return maxi(reach, 2) if fighter.size >= GIANT and field.wall_x >= 0 else reach
+
+
+## The nearest enemies [param fighter] can strike with a weapon of [param reach]: nobody behind a wall that stands, unless it
+## flies or is very large.
+static func struck_over(field: Battlefield, crowd: BattleCrowd, fighter: Fighter, reach: int) -> Array[Fighter]:
+	if field.wall_x < 0 or fighter.flies or fighter.size >= GIANT:
+		return crowd.nearest_enemies(fighter, reach)
+	var open: Array[Fighter] = []
+	var least: int = reach + 1
+	for enemy: Fighter in crowd.foes_within(fighter, reach):
+		var away: int = gap(fighter, enemy)
+		if away > least or field.walled_off(fighter.cell, fighter.size, enemy.cell, enemy.size):
+			continue
+		if away < least:
+			least = away
+			open.clear()
+		open.append(enemy)
+	return open
+
+
+## A fleeing unit runs toward its own edge and leaves the field when it gets there. A defender outside the wall cannot get
+## there: it runs off along the wall, to the nearer side of the field.
 static func _flee(fighter: Fighter, field: Battlefield, crowd: BattleCrowd, round_number: int,
 		report: Report) -> void:
+	if fighter.side == DEFENDER and fighter.cell.x < field.wall_x:
+		_flee_along(fighter, field, crowd, round_number, report)
+		return
 	var direction: int = -1 if fighter.side == ATTACKER else 1
 	for _step: int in fighter.def.battle_move:
 		var edge: int = fighter.cell.x + (direction if direction < 0 else fighter.size - 1 + direction)
@@ -687,6 +772,21 @@ static func _flee(fighter: Fighter, field: Battlefield, crowd: BattleCrowd, roun
 			return
 		for dy: int in [0, -1, 1]:
 			var next: Vector2i = fighter.cell + Vector2i(direction, dy)
+			if _fits(fighter, next, field, crowd):
+				crowd.place(fighter, next)
+				break
+
+
+static func _flee_along(fighter: Fighter, field: Battlefield, crowd: BattleCrowd, round_number: int, report: Report) -> void:
+	var direction: int = -1 if fighter.cell.y < field.height / 2.0 else 1
+	for _step: int in fighter.def.battle_move:
+		if fighter.cell.y + direction < 0 or fighter.cell.y + fighter.size - 1 + direction >= field.height:
+			crowd.vacate(fighter)
+			fighter.fled = true
+			report.actions.append({"round": round_number, "kind": "flee", "unit": fighter.unit.id})
+			return
+		for dx: int in [0, -1, 1]:
+			var next: Vector2i = fighter.cell + Vector2i(dx, direction)
 			if _fits(fighter, next, field, crowd):
 				crowd.place(fighter, next)
 				break
@@ -716,7 +816,8 @@ static func _attack_phase(strike: Strike) -> void:
 			return
 		if not fighter.slotted.is_empty() and _cast(strike, fighter):
 			continue
-		var near: bool = crowd.touched(fighter) or (fighter.def.strikes_to() > 1 and not crowd.out_of_reach(fighter, fighter.def.strikes_to()))
+		var strikes_to: int = _reach_of(field, fighter, fighter.def.strikes_to())
+		var near: bool = crowd.touched(fighter) or (strikes_to > 1 and not crowd.out_of_reach(fighter, strikes_to))
 		if near and _melee(strike, fighter):
 			fighter.engaged = true
 			if fighter.hit_and_run and fighter.charger:
@@ -889,8 +990,9 @@ static func _melee(strike: Strike, fighter: Fighter) -> bool:
 	for weapon: WeaponDef in fighter.def.melee_weapons():
 		for _blow: int in weapon.attacks:
 			var targets: Array[Fighter] = strike.crowd.beside(fighter)
-			if targets.is_empty() and weapon.reach > 1:
-				targets = strike.crowd.nearest_enemies(fighter, weapon.reach)
+			var reach: int = _reach_of(strike.field, fighter, weapon.reach)
+			if targets.is_empty() and reach > 1:
+				targets = struck_over(strike.field, strike.crowd, fighter, reach)
 			if targets.is_empty():
 				break
 			fought = true
@@ -956,9 +1058,8 @@ static func _strike(strike: Strike, fighter: Fighter, target: Fighter, weapon: W
 	var hit: bool = weapon.magic
 	if not hit:
 		var chance: float = hit_chance(BattleEffects.attack_of(fighter), BattleEffects.defense_of(target)) + BattleEffects.hit_bonus(target)
-		# Large beings are too big to hide behind cover.
-		if weapon.ranged and target.size == 1 and strike.field.has_cover(target.cell, fighter.cell):
-			chance -= strike.content.cover_penalty
+		if weapon.ranged:
+			chance += _shot_bonus(strike, fighter, target)
 		hit = strike.rng.unit_float() < clampf(chance, 0.05, 0.98)
 	if not hit:
 		strike.report.actions.append({"round": strike.round_number, "kind": "strike", "actor": fighter.unit.id,
@@ -978,6 +1079,25 @@ static func _strike(strike: Strike, fighter: Fighter, target: Fighter, weapon: W
 		var parts: int = damage * fighter.vigor
 		damage = floori(parts / 100.0) + (1 if strike.rng.range_int(0, 99) < parts % 100 else 0)
 	_deal(strike, fighter, target, weapon, damage - penalty, {"crit": rolled[1] == 1, "area": area_hit, "spell": weapon.magic})
+
+
+## What walls and cover add to the chance that [param fighter] shoots [param target].
+static func _shot_bonus(strike: Strike, fighter: Fighter, target: Fighter) -> float:
+	var field: Battlefield = strike.field
+	# Whoever flies shoots from above, also at a wall.
+	if on_wall(field, target) and fighter.cell.x < field.wall_x and not fighter.flies:
+		return -field.height_at(target.cell) / 100.0
+	if on_wall(field, fighter) and target.cell.x < field.wall_x and not target.flies:
+		# Over the wall: only what stands before it still covers them.
+		var hidden: bool = target.size == 1 and target.cell.x + 1 != field.wall_x and field.has_cover(target.cell, fighter.cell)
+		return strike.content.shoot_down - (strike.content.cover_penalty if hidden else 0.0)
+	# Large beings are too big to hide behind cover.
+	return -strike.content.cover_penalty if target.size == 1 and field.has_cover(target.cell, fighter.cell) else 0.0
+
+
+## Whether [param fighter] stands on the wall: a defender of one square with a ranged weapon right behind a piece that stands.
+static func on_wall(field: Battlefield, fighter: Fighter) -> bool:
+	return fighter.side == DEFENDER and fighter.size == 1 and fighter.def.shoots() and field.height_at(fighter.cell) > 0
 
 
 ## Deals [param raw] damage of [param weapon] to [param target]: its armour (by the weapon's armour mode), its
@@ -1360,6 +1480,8 @@ static func _placing(content: ContentDB, attackers: Array[ArmyState], defenders:
 				var def: UnitDef = content.get_unit(unit.def_id)
 				if def != null:
 					best = maxi(best, def.command_rank)
+					if def.shoots() and def.size <= 1:
+						placing.shooters[unit.id] = true
 			if keys.has(army.id):
 				keys[army.id][0] = best
 				listed.append(army.id)
@@ -1427,7 +1549,7 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 		# Defenders hold when ordered to, or on Auto behind a wall.
 		var order: String = orders[fighter.army_id]
 		fighter.holding = fighter.side == DEFENDER and (order == ArmyState.ORDER_HOLD
-			or (order == ArmyState.ORDER_AUTO and field.wall_x >= 0))
+			or ((order == ArmyState.ORDER_AUTO or order == ArmyState.ORDER_SORTIE) and field.wall_x >= 0))
 		var shown: Dictionary = {"uid": fighter.unit.id, "def": fighter.unit.def_id, "side": fighter.side,
 			"army": fighter.army_id, "rank": fighter.def.rank, "hp": fighter.hp, "max_hp": fighter.def.hp,
 			"x": fighter.cell.x, "y": fighter.cell.y, "size": fighter.size}

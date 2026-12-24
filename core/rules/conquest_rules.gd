@@ -269,6 +269,13 @@ static func garrison_power(content: ContentDB, state: GameState, site: SiteState
 	return total
 
 
+## How much stronger the defenders of [param site] are behind its walls ([member BattleLayoutDef.worth]): 1 for no wall or site.
+static func wall_factor(content: ContentDB, site: SiteState) -> float:
+	var def: SiteDef = content.get_site(site.def_id) if site != null else null
+	var layout: BattleLayoutDef = content.get_battle_layout(def.battle_layout) if def != null else null
+	return layout.worth / 100.0 if layout != null else 1.0
+
+
 ## Takes the site under [param army], if any and not already its owner's. Clears lairs, destroys the camps of rebels. For independents: what a band does
 ## there ([Bands]). Builders take nothing.
 static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Array[GameEvent]:
