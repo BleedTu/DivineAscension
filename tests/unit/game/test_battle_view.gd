@@ -117,6 +117,25 @@ func test_every_button_says_what_it_does() -> void:
 	assert_eq([ArmyBar.ORDER_ICONS.size(), ArmyBar.FOCUS_ICONS.size()], [ArmyState.ORDERS.size(), ArmyState.FOCUSES.size()])
 
 
+func test_the_mode_switch_slides_its_light_over() -> void:
+	ModeButton._seen = -100000
+	var button: ModeButton = ModeButton.of(true, true, Callable())
+	add_child_autofree(button)
+	button._process(0.02)
+	assert_eq(ModeButton._light, 0.0, "opened: at once on the mode it is in")
+	# Switched: the bar makes a new button, which goes on where the old one was.
+	var switched: ModeButton = ModeButton.of(false, true, Callable())
+	add_child_autofree(switched)
+	button.queue_free()
+	switched._process(0.02)
+	assert_between(ModeButton._light, 0.05, 0.2, "on its way")
+	switched._process(5.0)
+	assert_lt(ModeButton._light, 0.5, "one long frame does not swallow the slide")
+	for _step: int in 10:
+		switched._process(0.02)
+	assert_eq(ModeButton._light, 1.0, "and there after a fifth of a second")
+
+
 func _formation_buttons() -> Array[Node]:
 	var found: Array[Node] = []
 	for shape: String in ArmyState.SHAPES:
