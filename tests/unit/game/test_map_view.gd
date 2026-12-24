@@ -232,6 +232,18 @@ func test_double_click_in_the_list_shows_the_army_wherever_it_is_and_right_click
 	assert_signal_emitted_with_parameters(view, "troops_requested", [army.id])
 
 
+func test_the_building_under_the_mouse_blinks_but_is_never_fainter_than_before() -> void:
+	for fits: bool in [true, false]:
+		var least: float = 1.0
+		var most: float = 0.0
+		for step: int in 200:
+			var alpha: float = MapView.ghost_alpha(fits, step * 0.05)
+			least = minf(least, alpha)
+			most = maxf(most, alpha)
+		assert_almost_eq(least, 0.8 if fits else 0.35, 0.01, "as faint as it always was at the least")
+		assert_almost_eq(most, 1.0 if fits else 0.7, 0.01)
+
+
 func test_the_list_shows_eight_commanders_and_the_wheel_scrolls_the_others() -> void:
 	var army: ArmyState = Game.core.state.get_army(view.selected_army)
 	var list: ArmyList = ArmyList.new()

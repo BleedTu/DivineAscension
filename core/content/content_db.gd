@@ -86,7 +86,12 @@ var battle_objects: Dictionary[String, BattleObjectDef] = {}
 var battle_layouts: Dictionary[String, BattleLayoutDef] = {}
 var rituals: Dictionary[String, RitualDef] = {}
 ## Mercenary offers by id, and their ids in file order.
+## Names of their own for sites, by kind ([TownNames]).
+var site_names: Dictionary[String, PackedStringArray] = {}
 var mercenaries: Dictionary[String, MercenaryDef] = {}
+## How experienced mercenaries can be, and how far their price goes up and down each month, in percent.
+var mercenary_levels: Array[MercenaryDef.Level] = []
+var mercenary_spread: int = 0
 var mercenary_order: PackedStringArray = PackedStringArray()
 ## Ritual ids in file order: the order they are listed and tried in.
 var ritual_order: PackedStringArray = PackedStringArray()
@@ -317,6 +322,9 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 		var offer: MercenaryDef = MercenaryDef.from_dict(entry, db.errors)
 		db._add(db.mercenaries, offer.id, offer, "mercenary offer")
 		db.mercenary_order.append(offer.id)
+	for entry: Dictionary in db._read_list(dir, "mercenaries.json", "levels"):
+		db.mercenary_levels.append(MercenaryDef.Level.from_dict(entry))
+	db.mercenary_spread = clampi(DictRead.get_int(db._read_file(dir.path_join("mercenaries.json")), "spread"), 0, 90)
 	for entry: Dictionary in db._read_list(dir, "items.json", "items"):
 		var item: ItemDef = ItemDef.from_dict(entry, db.errors)
 		db._add(db.items, item.id, item, "item")
@@ -372,6 +380,9 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 	for entry: Dictionary in db._read_list(dir, "sites.json", "sites"):
 		var def: SiteDef = SiteDef.from_dict(entry, db.errors)
 		db._add(db.sites, def.id, def, "site")
+	var named: Dictionary = DictRead.get_dict(db._read_file(dir.path_join("sites.json")), "names")
+	for kind: Variant in named:
+		db.site_names[str(kind)] = DictRead.get_string_array(named, str(kind))
 	for entry: Dictionary in db._read_list(dir, "site_traits.json", "site_traits"):
 		var site_trait: SiteTraitDef = SiteTraitDef.from_dict(entry, db.errors)
 		db._add(db.site_traits, site_trait.id, site_trait, "site trait")
@@ -899,8 +910,6 @@ func _check_references() -> void:
 	for ritual: RitualDef in rituals.values():
 		_check_resources(ritual.cost, "ritual '%s'" % ritual.id)
 		_check_resources(ritual.gain, "ritual '%s'" % ritual.id)
-	for offer: MercenaryDef in mercenaries.values():
-		_check_resources(offer.cost, "mercenary offer '%s'" % offer.id)
 	for item: ItemDef in items.values():
 		_check_resources(item.income, "item '%s'" % item.id)
 	for faction: FactionDef in factions.values():
@@ -1001,6 +1010,12 @@ func _check_references() -> void:
 			errors.append("mercenary offer '%s' names unknown faction '%s'" % [offer.id, offer.faction])
 		if not units.has(offer.unit):
 			errors.append("mercenary offer '%s' names unknown unit '%s'" % [offer.id, offer.unit])
+	for kind: String in site_names:
+		if not sites.has(kind):
+			errors.append("sites.json names unknown site '%s' in names" % kind)
+	for level: MercenaryDef.Level in mercenary_levels:
+		if experience_level_index(level.level) > xp_levels.size():
+			errors.append("mercenaries name unknown experience level '%s'" % level.level)
 	for ritual: RitualDef in rituals.values():
 		if not ritual.faction.is_empty() and not factions.has(ritual.faction):
 			errors.append("ritual '%s' names unknown faction '%s'" % [ritual.id, ritual.faction])

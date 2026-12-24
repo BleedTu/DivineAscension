@@ -82,6 +82,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 	_make_gates(game_content, initial, world_ids, results)
 	NpcFactions.add_seats(game_content, initial, world_ids)
 	NpcFactions.take_posts(game_content, initial)
+	TownNames.fill(game_content, initial)
 	Mercenaries.roll_offers(game_content, initial)
 	Relations.start(game_content, initial)
 	Coalitions.start(game_content, initial)
@@ -222,6 +223,7 @@ static func from_save_dict(game_content: ContentDB, saved: Dictionary) -> GameCo
 	# A save from before commanders could leave an army again may have some stuck among leaderless troops.
 	for army_id: int in core.state.army_ids_sorted():
 		Leadership.take_lead(game_content, core.state.armies[army_id])
+	TownNames.fill(game_content, core.state)
 	if core.state.regions:
 		# A save from before control was by tile, or before regions had people, has none yet.
 		RegionControl.start(game_content, core.state)

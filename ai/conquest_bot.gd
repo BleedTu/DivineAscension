@@ -581,8 +581,9 @@ static func _hire_commander(core: GameCore, player: PlayerState, site: SiteState
 		if def == null or not def.commander:
 			continue
 		var reserve: Dictionary[String, int] = {}
-		for resource_id: String in offer.cost:
-			reserve[resource_id] = offer.cost[resource_id] * (1 if needed else 3)
+		var price: Dictionary[String, int] = Mercenaries.terms(core.content, core.state, player.id, offer).cost()
+		for resource_id: String in price:
+			reserve[resource_id] = price[resource_id] * (1 if needed else 3)
 		if not Economy.can_afford(player, reserve):
 			continue
 		var result: CommandResult = core.submit(HireMercenaryCommand.create(player.id, offer_id, site.id))

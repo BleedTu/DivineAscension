@@ -61,12 +61,68 @@ func test_every_commander_may_raise_levies_but_levies_cannot_be_recruited() -> v
 	assert_false(core.content.get_faction("dawn_covenant").recruits.has("dawn_herald"), "the herald is the faction's hero")
 
 
-func test_silver_knights_come_in_three_offers() -> void:
-	var chances: Dictionary[int, int] = {}
-	for offer: MercenaryDef in core.content.mercenaries_for("dawn_covenant"):
-		if offer.unit == "silver_knight":
-			chances[offer.count] = offer.chance
-	assert_eq(chances, {1: 20, 2: 10, 5: 4} as Dictionary[int, int])
+## Offer [param id] for player 0 this month.
+func _terms(id: String) -> Mercenaries.Terms:
+	return Mercenaries.terms(core.content, core.state, 0, core.content.get_mercenary(id))
+
+
+func test_they_cost_gold_only_and_more_than_recruits() -> void:
+	for offer: MercenaryDef in core.content.mercenaries.values():
+		assert_eq(Mercenaries.terms(core.content, core.state, 0, offer).cost().keys(), ["gold"], offer.id)
+		var unit: UnitDef = core.content.get_unit(offer.unit)
+		if unit.cost.has("gold"):
+			assert_gt(float(offer.each), 1.3 * unit.cost["gold"] / unit.recruit_count, "%s: dearer a head than a recruit" % offer.id)
+	assert_false(core.content.get_unit("dawn_spearman").cost.has("iron"), "a spear is wood")
+
+
+func test_numbers_prices_and_experience_change_from_month_to_month() -> void:
+	var counts: Dictionary[int, bool] = {}
+	var prices: Dictionary[int, bool] = {}
+	var levels: Dictionary[int, int] = {0: 0, 2: 0, 3: 0}
+	var offer: MercenaryDef = core.content.get_mercenary("spear_company")
+	var a_head: Dictionary[int, float] = {0: 0.0, 2: 0.0, 3: 0.0}
+	for month: int in 400:
+		core.state.turn = month
+		var now: Mercenaries.Terms = _terms("spear_company")
+		assert_between(now.count, offer.count, offer.count_most)
+		counts[now.count] = true
+		prices[now.gold] = true
+		levels[now.level] += 1
+		a_head[now.level] += float(now.gold) / now.count
+		var again: Mercenaries.Terms = _terms("spear_company")
+		assert_eq([again.count, again.gold, again.level], [now.count, now.gold, now.level], "the same all month")
+		assert_eq(_terms("slave_market").level, 0, "slaves have fought nobody")
+	assert_eq(counts.size(), offer.count_most - offer.count + 1, "every number")
+	assert_gt(prices.size(), 30)
+	assert_between(levels[2], 45, 100, "18% battle-hardened")
+	assert_between(levels[3], 15, 55, "8% veterans")
+	assert_gt(a_head[2] / levels[2], 1.3 * a_head[0] / levels[0])
+	assert_gt(a_head[3] / levels[3], 1.2 * a_head[2] / levels[2], "veterans cost the most")
+
+
+func test_veterans_say_so_and_are_veterans() -> void:
+	var citadel: SiteState = TestFixtures.add_site(core, "citadel", Vector2i(1, 1), 0)
+	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 1), {"dawn_herald": 1, "dawn_spearman": 1})
+	var player: PlayerState = core.state.players[0]
+	for id: String in ["spear_company", "captain"]:
+		while _terms(id).level != 3:
+			core.state.turn += 1
+		var now: Mercenaries.Terms = _terms(id)
+		var unit: UnitDef = core.content.get_unit(core.content.get_mercenary(id).unit)
+		assert_string_contains(Mercenaries.describe(core.content, core.state, 0, core.content.get_mercenary(id)), "%d x Veteran %s for %d gold" % [now.count, unit.name, now.gold])
+		player.offers = PackedStringArray([id])
+		player.resources["gold"] = 2000
+		var result: CommandResult = core.submit(HireMercenaryCommand.create(0, id, citadel.id))
+		assert_true(result.ok, result.reason)
+		assert_eq(player.resources["gold"], 2000 - now.gold)
+		var joined: ArmyState = core.state.get_army(DictRead.get_int(result.events[0].data, "army"))
+		var veterans: int = 0
+		for member: UnitState in joined.units:
+			if member.def_id == unit.id and Experience.level_of(core.content, member) == 3:
+				veterans += 1
+				assert_eq(member.hp, Experience.at_level(core.content, unit, 3).hp, "in full health for a veteran")
+		assert_eq(veterans, now.count)
+	assert_eq(Experience.level_of(core.content, army.units[1]), 0, "the spearman already there learned nothing")
 
 
 func test_offers_are_rolled_each_month_for_every_player_and_leave_the_game_dice_alone() -> void:
@@ -106,14 +162,15 @@ func test_mercenaries_are_hired_once_at_a_citadel_into_the_army_there() -> void:
 	assert_true(core.submit(HireMercenaryCommand.create(0, "silver_knight_2", citadel.id)).ok)
 	var guards: ArmyState = core.state.armies_at(citadel.pos)[0]
 	assert_true(guards.leaderless(), "nobody there to lead them: they stand guard")
-	assert_eq(_count(guards, "silver_knight"), 2)
+	var now: Mercenaries.Terms = _terms("silver_knight_2")
+	assert_eq(_count(guards, "silver_knight"), now.count)
 	player.offers = PackedStringArray(["silver_knight_2"])
 	player.resources["gold"] = 500
 	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 1), {"dawn_herald": 1})
 	var slots: int = citadel.slots_left(3, core.state.turn)
 	assert_true(core.submit(HireMercenaryCommand.create(0, "silver_knight_2", citadel.id)).ok)
-	assert_eq(_count(army, "silver_knight"), 2)
-	assert_eq(player.resources["gold"], 410)
+	assert_eq(_count(army, "silver_knight"), now.count)
+	assert_eq(player.resources["gold"], 500 - now.gold)
 	assert_eq(citadel.slots_left(3, core.state.turn), slots, "no recruitment slot used")
 	assert_false(core.submit(HireMercenaryCommand.create(0, "silver_knight_2", citadel.id)).ok, "only once")
 	player.offers = PackedStringArray(["silver_knight_5"])

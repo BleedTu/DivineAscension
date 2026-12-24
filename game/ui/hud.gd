@@ -804,12 +804,12 @@ func _on_events(events: Array[GameEvent]) -> void:
 					for offer_id: String in DictRead.get_string_array(event.data, "offers"):
 						var offer: MercenaryDef = Game.content.get_mercenary(offer_id)
 						if offer != null:
-							offers.append(Mercenaries.describe(Game.content, offer))
+							offers.append(Mercenaries.describe(Game.content, Game.core.state, human, offer))
 					_say(Lang.t("Mercenaries offer their swords (hire them at a citadel): %s.") % "; ".join(offers))
 			GameEvent.MERCENARY_HIRED:
 				if player_id == human:
 					var hired: UnitDef = Game.content.get_unit(DictRead.get_string(event.data, "unit"))
-					var told: String = Lang.t("Hired %d x %s.") % [DictRead.get_int(event.data, "count"), hired.name if hired != null else "mercenaries"]
+					var told: String = Lang.t("Hired %d x %s.") % [DictRead.get_int(event.data, "count"), Mercenaries.name_of(Game.content, hired, DictRead.get_int(event.data, "level")) if hired != null else "mercenaries"]
 					_say(told)
 					_chronicle.add(told)
 			GameEvent.RITUAL_CAST:
@@ -1096,7 +1096,7 @@ func _concerns(site: SiteState, viewer: int) -> bool:
 ## The message for a building begun or finished ([BuildCommand]).
 func building_text(event: GameEvent) -> String:
 	var site: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
-	var called: String = Game.content.get_site(site.def_id).name if site != null else ""
+	var called: String = TownNames.of(Game.content, site) if site != null else ""
 	var cell: Vector2i = site.pos.cell if site != null else Vector2i.ZERO
 	if event.type == GameEvent.BUILDING_DONE:
 		return Lang.t("%s (%d, %d) is finished.") % [called, cell.x, cell.y]
@@ -1225,7 +1225,7 @@ func rebellion_text(event: GameEvent) -> String:
 		GameEvent.REBELS_PLUNDERED:
 			var robbed: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
 			var goods: Dictionary[String, int] = _taken(event)
-			var where: String = Game.content.get_site(robbed.def_id).name if robbed != null else Lang.t("a site")
+			var where: String = TownNames.of(Game.content, robbed) if robbed != null else Lang.t("a site")
 			return Lang.t("Rebels plunder your %s at (%d, %d): %s.") % [where, at.x, at.y, Economy.describe(goods) if not goods.is_empty() else Lang.t("there was nothing to take")] \
 				+ (" " + Lang.n("They carry off %d of your people.", "They carry off %d of your people.", DictRead.get_int(event.data, "people")) % DictRead.get_int(event.data, "people") if DictRead.get_int(event.data, "people") > 0 else "")
 		GameEvent.CAPTIVES_SOLD:
@@ -1282,6 +1282,9 @@ func fled_text(event: GameEvent, mine: bool) -> String:
 func growing_text(event: GameEvent) -> String:
 	var site: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
 	var cell: Vector2i = site.pos.cell if site != null else Vector2i.ZERO
+	if event.type == GameEvent.SITE_GREW and site != null and not site.name.is_empty():
+		return Lang.t("%s (%d, %d) has grown: it is a %s now, called %s.") % [Game.content.get_site(DictRead.get_string(event.data, "from")).name, cell.x, cell.y,
+			Game.content.get_site(site.def_id).name, site.name]
 	if event.type == GameEvent.SITE_GREW:
 		return Lang.t("%s (%d, %d) has grown: it is a %s now.") % [Game.content.get_site(DictRead.get_string(event.data, "from")).name, cell.x, cell.y,
 			Game.content.get_site(site.def_id).name if site != null else ""]
@@ -1292,7 +1295,7 @@ func growing_text(event: GameEvent) -> String:
 
 ## The message for a site that rumbles, erupted or ran dry ([Perils]).
 func site_text(event: GameEvent, site: SiteState) -> String:
-	var called: String = Game.content.get_site(site.def_id).name
+	var called: String = TownNames.of(Game.content, site)
 	match event.type:
 		GameEvent.SITE_RUMBLES:
 			return Lang.t("%s (%d, %d) rumbles: it will erupt at the end of this month. Get your armies away.") % [called, site.pos.cell.x, site.pos.cell.y]
@@ -1397,7 +1400,7 @@ func _threat_text(data: Dictionary, viewer: int) -> String:
 	var site: SiteState = Game.core.state.site_at(at)
 	if site != null and site.owner == viewer:
 		return Lang.t("%s are about to attack your %s (%d, %d): the battle is fought when this month ends.") % [
-			who, Game.content.get_site(site.def_id).name, at.cell.x, at.cell.y]
+			who, TownNames.of(Game.content, site), at.cell.x, at.cell.y]
 	for other: ArmyState in Game.core.state.armies_at(at):
 		if other.owner == viewer:
 			return Lang.t("%s are about to attack your army at (%d, %d): the battle is fought when this month ends.") % [

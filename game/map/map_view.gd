@@ -54,6 +54,8 @@ const TILE: int = PlaceholderArt.MAP_TILE
 const INSET: float = PlaceholderArt.MAP_INSET
 ## Line drawings (terrain marks, path ends) were laid out for 32 px tiles; this scales them.
 const BRACKET_COLOR: Color = Color(1, 0.82, 0.3)
+## How long the building under the mouse takes to blink once, in seconds.
+const GHOST_SECONDS: float = 1.1
 ## Landmarks' names: faint parchment letters with a soft dark edge, this far above the top of the landmark.
 const NAME_COLOR: Color = Color(1.0, 0.94, 0.78, 0.78)
 const NAME_SHADE: Color = Color(0.1, 0.07, 0.04, 0.45)
@@ -131,6 +133,8 @@ var _places: Dictionary[Vector2i, int] = {}
 var _routes: Dictionary[int, Route] = {}
 ## Drawn above everything and redrawn every frame: the blinking and the flash after [method go_to].
 var _overlay: Node2D
+## The building chosen under the mouse while its place is picked: on its own, as it blinks.
+var _ghost: Node2D
 ## Drawn behind everything else, in this order: the terrain; moving water ([WaterLayer]); its soft edges ([BlendLayer]); the tile grid; the
 ## trees and hills on it ([DecorLayer]). Sites, paths and army cards are drawn over them all.
 ## Every world's map as drawn, made once and kept ([WorldArt]), by world index; children of [member _worlds].
@@ -195,6 +199,10 @@ func _ready() -> void:
 	add_child(_armies)
 	_armies.draw.connect(_draw_armies)
 	add_child(regions.badges)
+	_ghost = Node2D.new()
+	_ghost.z_index = 1
+	add_child(_ghost)
+	_ghost.draw.connect(_draw_ghost)
 	_overlay = Node2D.new()
 	_overlay.z_index = 1
 	add_child(_overlay)
@@ -210,6 +218,9 @@ func _process(delta: float) -> void:
 	_flash_left = maxf(_flash_left - delta, 0.0)
 	if selected_army != -1 or _flash_left > 0.0:
 		_overlay.queue_redraw()
+	_ghost.visible = placing >= 0
+	if _ghost.visible:
+		_ghost.queue_redraw()
 	if not _slides.is_empty():
 		for army_id: int in _slides.keys():
 			var slide: Dictionary = _slides[army_id]
@@ -756,22 +767,37 @@ func _draw_plans() -> void:
 func _draw_placing() -> void:
 	var view: Rect2i = _view_tiles().grow(1)
 	for cell: Vector2i in _places:
-		if view.has_point(cell):
+		if view.has_point(cell) and cell != _hover:
 			var tile: Rect2 = Rect2(Vector2(cell * TILE), Vector2(TILE, TILE)).grow(-1.0)
 			var color: Color = ground_color(_places[cell]) if _places[cell] > 0 else Color(0.45, 1.0, 0.45)
 			_overlay.draw_rect(tile, Color(color, 0.28))
 			_overlay.draw_rect(tile, Color(color, 0.75), false, 1.5)
-			if _places[cell] > 0 and cell != _hover:
+			if _places[cell] > 0:
 				_draw_percent(tile, _places[cell], color)
 	if Game.core.state.worlds[world_index].in_bounds(_hover):
 		_canvas = _overlay
 		var rect: Rect2 = _inner(_hover)
-		_draw_site_face(_placed.id, rect, 0.8 if _places.has(_hover) else 0.35)
 		_overlay.draw_rect(rect, Color(0.55, 1.0, 0.5) if _places.has(_hover) else ATTACK_COLOR, false, 3.0)
 		if _places.has(_hover):
 			if _places[_hover] > 0:
 				_draw_percent(rect, _places[_hover], ground_color(_places[_hover]))
 			_draw_reaches(_hover, _placed.id, Game.content.regions.force_of(_placed.id))
+
+
+## The building chosen on the tile under the mouse, blinking slightly so it is easy to see.
+func _draw_ghost() -> void:
+	if placing < 0 or _placed == null or Game.core == null or not Game.core.state.worlds[world_index].in_bounds(_hover):
+		return
+	_canvas = _ghost
+	_draw_site_face(_placed.id, _inner(_hover), ghost_alpha(_places.has(_hover), _time))
+	_canvas = self
+
+
+## How solid the building under the mouse is at [param time] (seconds): it swells from its faintest, which is what it was without
+## blinking, and back, about once a second. [param fits]: it can stand there.
+static func ghost_alpha(fits: bool, time: float) -> float:
+	var swell: float = 0.5 - 0.5 * cos(time * TAU / GHOST_SECONDS)
+	return lerpf(0.8, 1.0, swell) if fits else lerpf(0.35, 0.7, swell)
 
 
 ## "120%" in the middle of [param tile], larger when the map is zoomed out.

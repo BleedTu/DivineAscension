@@ -21,7 +21,7 @@
 		{ "id": "dawn_spearman", "name": "Dawn Spearman (placeholder)", "symbol": "s", "rank": "front",
 		  "hp": 9, "attack": 10, "defense": 10, "strength": 2, "armor": 2, "morale": 8, "magic_resistance": 4, "move": 3,
 		  "weapons": ["spear"],
-		  "cost": { "gold": 35, "food": 5, "wood": 2, "iron": 4 }, "recruit_count": 5, "tags": ["human"] },
+		  "cost": { "gold": 35, "food": 5, "wood": 2 }, "recruit_count": 5, "tags": ["human"] },
 		{ "id": "dawn_swordsman", "name": "Dawn Swordsman (placeholder)", "symbol": "w", "rank": "front",
 		  "hp": 10, "attack": 11, "defense": 12, "strength": 3, "armor": 3, "morale": 10, "magic_resistance": 4, "move": 3,
 		  "weapons": ["arming_sword"],

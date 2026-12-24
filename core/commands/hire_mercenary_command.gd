@@ -41,10 +41,11 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var unit: UnitDef = content.get_unit(offer.unit)
 	if unit == null:
 		return CommandResult.refused(Lang.t("Nobody answers that offer."))
-	if not Imperium.can_take(content, state, state.players[player], offer.count):
+	var terms: Mercenaries.Terms = Mercenaries.terms(content, state, player, offer)
+	if not Imperium.can_take(content, state, state.players[player], terms.count):
 		return CommandResult.refused(Lang.t("A noble may have at most %d troops.") % Imperium.subject_def(content, state.players[player]).noble_army_cap)
-	if not Economy.can_afford(owner, offer.cost):
-		return CommandResult.refused(Lang.t("Not enough resources (%s).") % Economy.describe(offer.cost))
+	if not Economy.can_afford(owner, terms.cost()):
+		return CommandResult.refused(Lang.t("Not enough resources (%s).") % Economy.describe(terms.cost()))
 	return CommandResult.accepted()
 
 
@@ -52,25 +53,32 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var owner: PlayerState = state.players[player]
 	var offer: MercenaryDef = content.get_mercenary(offer_id)
 	var site: SiteState = state.get_site(site_id)
-	Economy.pay(owner, offer.cost)
+	var terms: Mercenaries.Terms = Mercenaries.terms(content, state, player, offer)
+	Economy.pay(owner, terms.cost())
 	owner.offers.remove_at(owner.offers.find(offer_id))
 	Mercenaries.taken(content, state, player, offer_id)
 	var unit: UnitDef = content.get_unit(offer.unit)
 	var army: ArmyState = null
 	if not unit.commander:
-		army = Leadership.station(content, state, site.pos, player, unit, offer.count, army_id)
+		army = Leadership.station(content, state, site.pos, player, unit, terms.count, army_id)
 	else:
 		army = ArmyState.new()
 		army.id = state.new_id()
 		army.owner = player
 		army.pos = site.pos.duplicate_pos()
 		state.armies[army.id] = army
-		for _i: int in offer.count:
+		for _i: int in terms.count:
 			army.units.append(UnitState.create(state.new_id(), unit))
 		army.leader_id = army.units[0].id
 		army.rest(content)
+	if terms.level > 0:
+		# They bring the experience of their level, and its hit points.
+		var gains: Array[Dictionary] = []
+		for unit_state: UnitState in army.units.slice(-terms.count):
+			gains.append({"unit": unit_state.id, "xp": Experience.needed(content, unit, terms.level)})
+		Experience.apply(content, state, gains)
 	return [GameEvent.make(GameEvent.MERCENARY_HIRED, {"player": player, "offer": offer_id, "site": site_id,
-		"unit": offer.unit, "count": offer.count, "army": army.id})]
+		"unit": offer.unit, "count": terms.count, "level": terms.level, "army": army.id})]
 
 
 func _fields() -> Dictionary:

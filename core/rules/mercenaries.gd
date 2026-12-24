@@ -7,12 +7,53 @@ extends RefCounted
 ## Sites can help ([SiteTraitDef]): an inn makes every offer likelier for its holder, a hermit offers their service to
 ## whoever holds their tower until hired.
 ##
+## They cost gold only, more a head than recruits. How many of a band come, for how much and how experienced is rolled for the
+## month too ([method terms]): some are battle-hardened or veterans, who say so in their name and cost more.
+##
 ## The rolls use their own generator, made from the game's seed, the month and the player, so they never move
 ## the game's main random numbers.
 
 
 ## However many inns someone holds, offers turn up at most this many percent more often.
 const MOST_PERCENT: int = 150
+## Prices are rounded to this many gold.
+const ROUND_TO: int = 5
+
+
+## What an offer is this month.
+class Terms:
+	var count: int = 1
+	var gold: int = 0
+	## The level of experience they have (0: none).
+	var level: int = 0
+
+	func cost() -> Dictionary[String, int]:
+		return {"gold": gold}
+
+
+## What [param offer] is for [param player_id] this month: always the same until the next.
+static func terms(content: ContentDB, state: GameState, player_id: int, offer: MercenaryDef) -> Terms:
+	var rng: GameRng = state.rng.derived([state.turn, player_id, "mercenaries", offer.id])
+	var found: Terms = Terms.new()
+	found.count = rng.range_int(offer.count, offer.count_most)
+	var percent: int = 100 + rng.range_int(-content.mercenary_spread, content.mercenary_spread)
+	var roll: int = rng.range_int(1, 100)
+	var factor: int = 100
+	if offer.seasoned:
+		for level: MercenaryDef.Level in content.mercenary_levels:
+			if roll <= level.chance:
+				found.level = content.experience_level_index(level.level)
+				factor = level.percent
+				break
+			roll -= level.chance
+	found.gold = maxi(roundi(offer.each * found.count * percent * factor / 10000.0 / ROUND_TO), 1) * ROUND_TO
+	return found
+
+
+## "Veteran Captain": the unit's name with the experience of [param level] before it.
+static func name_of(content: ContentDB, unit: UnitDef, level: int) -> String:
+	var known: ContentDB.ExperienceLevel = Experience.level_def(content, level)
+	return unit.name if known == null else Lang.t("%s %s") % [Lang.t(known.name), unit.name]
 
 
 ## Rolls every player's offers for the month that is starting; an event per player who got any.
@@ -50,7 +91,8 @@ static func taken(content: ContentDB, state: GameState, player_id: int, offer_id
 				return
 
 
-## "2 x Silver Knight for 90 gold".
-static func describe(content: ContentDB, offer: MercenaryDef) -> String:
+## "2 x Veteran Silver Knight for 220 gold": [param offer] for [param player_id] this month.
+static func describe(content: ContentDB, state: GameState, player_id: int, offer: MercenaryDef) -> String:
 	var unit: UnitDef = content.get_unit(offer.unit)
-	return Lang.t("%d x %s for %s") % [offer.count, unit.name if unit != null else offer.unit, Economy.describe(offer.cost)]
+	var now: Terms = terms(content, state, player_id, offer)
+	return Lang.t("%d x %s for %s") % [now.count, name_of(content, unit, now.level) if unit != null else offer.unit, Economy.describe(now.cost())]

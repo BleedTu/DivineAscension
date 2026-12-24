@@ -66,6 +66,24 @@ func test_recruiting_from_the_window() -> void:
 	assert_gt(_units_of(state, player.id), before, "recruits joined, or a new army came")
 
 
+func test_ten_units_are_in_sight_in_the_recruit_window() -> void:
+	var player: PlayerState = Game.core.state.current()
+	player.offers = PackedStringArray()
+	for offer: MercenaryDef in Game.content.mercenaries_for(player.faction_id):
+		player.offers.append(offer.id)
+	hud.open_recruit()
+	var window: RecruitWindow = hud._recruit_window
+	await wait_process_frames(3)
+	var scroll: ScrollContainer = window.body.find_children("*", "ScrollContainer", true, false)[0]
+	var seen: int = 0
+	for row: Button in _rows(scroll):
+		assert_lte(row.get_combined_minimum_size().x, RecruitWindow.WIDTH, "nothing sticks out")
+		seen += 1 if scroll.get_global_rect().encloses(row.get_global_rect()) else 0
+	assert_gte(seen, 10, "of %d" % _rows(scroll).size())
+	assert_lte(window._panel.size.y, window.get_viewport_rect().size.y, "and the window fits the screen")
+	window.close()
+
+
 func test_a_commander_card_shows_troops_of_its_leadership() -> void:
 	var state: GameState = Game.core.state
 	var army: ArmyState = state.armies_of(state.current().id)[0]
