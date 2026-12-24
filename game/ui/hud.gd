@@ -79,6 +79,7 @@ func _ready() -> void:
 	map_view.hover_changed.connect(_on_hover)
 	map_view.focus_changed.connect(func() -> void: _on_hover(_hovered))
 	map_view.tile_requested.connect(_tile_window.open)
+	map_view.placing_changed.connect(_on_placing)
 	map_view.routes_changed.connect(func() -> void: _on_selection_changed(map_view.selected_army))
 	commander_panel.move_requested.connect(func(_army: int) -> void: map_view.advance())
 	# Only the world bar and the status bar change with the world shown.
@@ -347,6 +348,9 @@ func _build() -> void:
 	root.add_child(_recruit_window)
 	_land_window = LandWindow.new()
 	root.add_child(_land_window)
+	_land_window.place_requested.connect(func(army: int, building: String) -> void:
+		_land_window.close()
+		map_view.start_placing(army, Game.content.get_site(building)))
 	_economy_window = EconomyWindow.new()
 	root.add_child(_economy_window)
 	_region_window = RegionWindow.new()
@@ -931,6 +935,14 @@ func _on_events(events: Array[GameEvent]) -> void:
 					var built: String = building_text(event)
 					_say(built)
 					_chronicle.add(built)
+			GameEvent.WAY_STOPPED:
+				if player_id == human:
+					_say(stopped_text(event))
+			GameEvent.BUILD_PLAN_DROPPED:
+				if player_id == human:
+					var given_up: String = Lang.t("Your builder cannot build the %s planned at (%d, %d): %s") % [Game.content.get_site(DictRead.get_string(event.data, "def")).name,
+						WorldPos.from_dict(DictRead.get_dict(event.data, "pos")).cell.x, WorldPos.from_dict(DictRead.get_dict(event.data, "pos")).cell.y, DictRead.get_string(event.data, "why")]
+					_say(given_up)
 			GameEvent.FOOD_SHORT:
 				if player_id == human:
 					_say(Lang.t("Too little food: %d of your armies and %d of your regions go hungry.") % [
@@ -1087,6 +1099,30 @@ func unrest_text(event: GameEvent) -> String:
 	if months > 0:
 		told += " " + Lang.n("At this pace it is complete in %d month.", "At this pace it is complete in %d months.", months) % months
 	return told
+
+
+## The message for an army that stopped on its planned way ([Orders]).
+static func stopped_text(event: GameEvent) -> String:
+	var army: ArmyState = Game.core.state.get_army(DictRead.get_int(event.data, "army"))
+	var leader: UnitState = army.commander() if army != null else null
+	var def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
+	var who: String = def.name if def != null else Lang.t("An army")
+	var at: Vector2i = WorldPos.from_dict(DictRead.get_dict(event.data, "pos")).cell
+	match DictRead.get_string(event.data, "why"):
+		Orders.ENEMY:
+			return Lang.t("%s stops: enemies near the way at (%d, %d). It goes on next month, unless you decide otherwise.") % [who, at.x, at.y]
+		Orders.FOE_AT_GOAL:
+			return Lang.t("%s waits in front of the enemy at (%d, %d): the attack is yours to order.") % [who, at.x, at.y]
+	return Lang.t("%s knows no way to (%d, %d) any more.") % [who, at.x, at.y]
+
+
+## While the player chooses where a building goes, the message line tells how.
+func _on_placing() -> void:
+	if map_view.placing >= 0:
+		show_message(Lang.t("Click a green tile: the builder goes there and builds.   Shift+click: plan several   Right click: done"))
+		_message_time = 1000000.0
+	else:
+		_message_time = minf(_message_time, 0.01)
 
 
 ## The message for the player about a rebellion against them ([Rebellions]).

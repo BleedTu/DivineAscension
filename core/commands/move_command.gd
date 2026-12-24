@@ -96,6 +96,10 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			goal = path[index - 1] if index > 0 else Pathfinder.node(army.pos)
 			path = path.slice(0, index)
 			break
+	# There, or on to a battle: the planned way is over. A builder sent somewhere by hand waits with their plans.
+	if army.goal != null and (attacking or army.goal.equals(target)):
+		army.goal = null
+	army.waits = not army.works.is_empty()
 	var events: Array[GameEvent] = []
 	army.walk(maxi(reach.cost_to(goal), 0))
 	var stop: Vector3i = reach.attack_from[goal] if attacking else goal

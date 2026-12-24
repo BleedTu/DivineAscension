@@ -77,8 +77,8 @@ func test_clicking_a_guarded_site_in_range_attacks_it() -> void:
 			var before: int = Game.core.command_log.size()
 			view._click(targets[0])
 			view._click(targets[0])
-			assert_eq(Game.core.command_log.size(), before + 1, "the second click sent a command")
-			var move: MoveCommand = Game.core.command_log[before] as MoveCommand
+			assert_eq(Game.core.command_log.size(), before + 2, "the first click planned the way, the second sent a command")
+			var move: MoveCommand = Game.core.command_log[before + 1] as MoveCommand
 			assert_not_null(move)
 			assert_eq(move.target.cell, targets[0])
 			return

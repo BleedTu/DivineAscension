@@ -60,6 +60,35 @@ static func refusal_at(content: ContentDB, state: GameState, player_id: int, pos
 	return ""
 
 
+## The explored tiles of world [param world] where [param player_id] can have [param building] put up now; empty when a whole region has too few
+## people or too much room, or it cannot be paid.
+static func places(content: ContentDB, state: GameState, player_id: int, world: int, building: SiteDef) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	var map: RegionMap = Population.on(state, world)
+	if map == null or building == null or building.build == null:
+		return found
+	for region: int in map.list.size():
+		if map.list[region].ocean or not map.is_present(player_id, region):
+			continue
+		var commander: int = Population.commander_of(content, state, world, region)
+		if commander != player_id and commander != GameState.NOBODY:
+			continue
+		# In a region that obeys, only the ground and other sites differ from tile to tile.
+		var asked: bool = false
+		for tile: int in map.tiles_of(region):
+			var pos: WorldPos = WorldPos.at(world, Vector2i(tile % map.width, floori(float(tile) / map.width)))
+			if not building.build.terrain.has(state.worlds[world].terrain_at(pos.cell)) or not Sight.explored(state, player_id, pos) or state.site_at(pos) != null:
+				continue
+			if not asked or commander == GameState.NOBODY:
+				if not refusal_at(content, state, player_id, pos, building).is_empty():
+					if commander == player_id:
+						break
+					continue
+				asked = true
+			found.append(pos.cell)
+	return found
+
+
 ## The names of the land [param building] stands on.
 static func ground_names(content: ContentDB, building: SiteDef) -> PackedStringArray:
 	var names: PackedStringArray = PackedStringArray()

@@ -43,6 +43,8 @@ signal light_changed
 signal look_requested(point: Vector2)
 ## The way planned for a selected army was set, dropped or changed.
 signal routes_changed
+## Choosing where a building goes began or ended ([member placing]).
+signal placing_changed
 ## The player asked to see the troops of [param army_id] and of your other armies with it.
 signal troops_requested(army_id: int)
 
@@ -116,8 +118,11 @@ const BUILD_BUDGET_USEC: int = 3000
 ## The lead army's reach (null: it cannot move), and that of every selected army that can move, by army id.
 var _reach: Pathfinder.Reach
 var _reaches: Dictionary[int, Pathfinder.Reach] = {}
-## Where armies are headed, by army id: set by a click, kept until they arrive. Not saved with the game.
-var _plans: Dictionary[int, WorldPos] = {}
+## Choosing where a building goes ([method start_placing]): the builder (army id, -1: not now), the building, and the tiles where it can
+## stand.
+var placing: int = -1
+var _placed: SiteDef = null
+var _places: Dictionary[Vector2i, bool] = {}
 ## The ways of the selected armies there, worked out when first asked for ([method route_of]).
 var _routes: Dictionary[int, Route] = {}
 ## Drawn above everything and redrawn every frame: the blinking and the flash after [method go_to].
@@ -365,6 +370,8 @@ func show_world(index: int) -> void:
 	if wrapped == world_index:
 		return
 	world_index = wrapped
+	if placing >= 0:
+		_find_places()
 	_hover = Vector2i(-1, -1)
 	_show_art()
 	world_changed.emit(world_index)
@@ -463,7 +470,7 @@ func select_next_army() -> void:
 
 func _on_game_started() -> void:
 	world_index = 0
-	_plans.clear()
+	stop_placing()
 	focus(null)
 	_make_worlds()
 	world_changed.emit(world_index)
@@ -474,7 +481,8 @@ func _on_game_started() -> void:
 
 func _on_events(events: Array[GameEvent]) -> void:
 	_start_slides(events)
-	_prune_plans()
+	if placing >= 0:
+		_find_places()
 	_show_fog(true)
 	# Sites built or lost light the map differently: each world's light map is made again if so.
 	for art: WorldArt in _arts.values():
@@ -531,19 +539,26 @@ func _can_go(place: Vector3i, armies: Array[int], fight: bool = true) -> bool:
 	return not armies.is_empty()
 
 
+## Where army [param army_id] goes by itself when the turn ends ([method Orders.goal_of]); null for nowhere.
+func _goal_of(army_id: int) -> WorldPos:
+	var army: ArmyState = Game.core.state.get_army(army_id)
+	return Orders.goal_of(Game.content, Game.core.state, army) if army != null else null
+
+
 ## The way planned for the selected army [param army_id], or null.
 func route_of(army_id: int) -> Route:
-	if not _plans.has(army_id) or not _reaches.has(army_id):
+	var goal: WorldPos = _goal_of(army_id) if _reaches.has(army_id) else null
+	if goal == null:
 		return null
 	if not _routes.has(army_id):
-		_routes[army_id] = Route.find(Game.content, Game.core.state, Game.core.state.get_army(army_id), _plans[army_id])
+		_routes[army_id] = Route.find(Game.content, Game.core.state, Game.core.state.get_army(army_id), goal)
 	return _routes[army_id]
 
 
-## Whether a selected army has a way to go on ([method advance]).
+## Whether a selected army has a way to go on ([method advance]), or a builder plans they wait with.
 func has_route() -> bool:
 	for army_id: int in movers():
-		if route_of(army_id) != null:
+		if Game.core.state.get_army(army_id).waits or route_of(army_id) != null:
 			return true
 	return false
 
@@ -561,12 +576,9 @@ func plan(here: WorldPos) -> void:
 			Game.command_refused.emit(_no_way(army, here))
 			return
 		found[army_id] = route
+	var me: int = Game.core.state.current().id
 	for army_id: int in armies:
-		_plans.erase(army_id)
-		_routes.erase(army_id)
-	for army_id: int in found:
-		_plans[army_id] = here.duplicate_pos()
-		_routes[army_id] = found[army_id]
+		Game.submit(PlanWayCommand.create(me, army_id, here if found.has(army_id) else null))
 	_overlay.queue_redraw()
 	routes_changed.emit()
 
@@ -579,12 +591,14 @@ func _no_way(army: ArmyState, here: WorldPos) -> String:
 	return barred if not barred.is_empty() else Lang.t("No way there is known.")
 
 
-## Drops the ways of the selected armies. Returns whether there were any.
+## Drops the ways of the selected armies (a builder keeps their plans). Returns whether there were any.
 func drop_routes() -> bool:
 	var dropped: bool = false
 	for army_id: int in selected_armies():
-		dropped = _plans.erase(army_id) or dropped
-		_routes.erase(army_id)
+		var army: ArmyState = Game.core.state.get_army(army_id)
+		if army != null and army.goal != null:
+			dropped = true
+			Game.submit(PlanWayCommand.create(army.owner, army_id, null))
 	if dropped:
 		_overlay.queue_redraw()
 		routes_changed.emit()
@@ -593,6 +607,9 @@ func drop_routes() -> bool:
 
 ## Sends the selected armies along their ways, as far as they get this month; those with the same target go together.
 func advance() -> void:
+	for army_id: int in movers():
+		if Game.core.state.get_army(army_id).waits:
+			_resume(army_id)
 	var parties: Dictionary[Vector3i, Array] = {}
 	for army_id: int in movers():
 		if route_of(army_id) != null:
@@ -604,7 +621,7 @@ func advance() -> void:
 		var party: Array[int] = []
 		party.assign(parties[goal])
 		if _can_go(goal, party):
-			_send(party, Pathfinder.pos_of(goal))
+			_go_on(party, Pathfinder.pos_of(goal))
 			continue
 		# Not there this month: the farthest tile of the first one's way that all of them reach.
 		var route: Route = route_of(party[0])
@@ -612,19 +629,123 @@ func advance() -> void:
 		while stop >= 0 and (route.months[stop] > 1 or route.steps[stop] == goal or not _can_go(route.steps[stop], party, false)):
 			stop -= 1
 		if stop >= 0:
-			_send(party, Pathfinder.pos_of(route.steps[stop]))
+			_go_on(party, Pathfinder.pos_of(route.steps[stop]))
 		else:
 			Game.command_refused.emit(Lang.t("Not enough movement left this month. The way stays planned for the next."))
 
 
-## Forgets the ways of armies that arrived, attack, are gone or are no longer the player's.
-func _prune_plans() -> void:
-	var state: GameState = Game.core.state
-	for army_id: int in _plans.keys():
-		var army: ArmyState = state.get_army(army_id)
-		if army == null or army.owner != state.current().id or army.attack_target != null or army.leaderless() \
-				or army.pos.equals(_plans[army_id]):
-			_plans.erase(army_id)
+## Sends [param party] on along its way; a builder on the way to a building goes on with that.
+func _go_on(party: Array[int], here: WorldPos) -> void:
+	var building: Array[int] = party.filter(func(army_id: int) -> bool:
+		var army: ArmyState = Game.core.state.get_army(army_id)
+		return army.goal == null and not army.works.is_empty())
+	_send(party, here)
+	for army_id: int in building:
+		if Game.core.state.get_army(army_id) != null:
+			_resume(army_id)
+
+
+func _resume(army_id: int) -> void:
+	Game.submit(PlanBuildingCommand.create(Game.core.state.current().id, army_id, "", WorldPos.new(), PlanBuildingCommand.RESUME))
+
+
+# --- Planning buildings ---
+
+## Builder [param army_id] is to put up [param building]: the tiles where it can stand light up, and a click on one plans it
+## ([method place_building]). A right click or Esc ends it.
+func start_placing(army_id: int, building: SiteDef) -> void:
+	var army: ArmyState = Game.core.state.get_army(army_id)
+	if army == null or building == null:
+		return
+	show_world(army.pos.world)
+	placing = army_id
+	_placed = building
+	_find_places()
+	placing_changed.emit()
+
+
+func stop_placing() -> void:
+	if placing < 0:
+		return
+	placing = -1
+	_placed = null
+	_places.clear()
+	_overlay.queue_redraw()
+	placing_changed.emit()
+
+
+func _find_places() -> void:
+	_places.clear()
+	var army: ArmyState = Game.core.state.get_army(placing)
+	if army == null or army.owner != Game.core.state.current().id:
+		stop_placing()
+		return
+	for cell: Vector2i in BuildCommand.places(Game.content, Game.core.state, army.owner, world_index, _placed):
+		_places[cell] = true
+	for other: ArmyState in Game.core.state.armies_of(army.owner):
+		for plan_there: BuildPlan in other.works:
+			if plan_there.pos.world == world_index:
+				_places.erase(plan_there.pos.cell)
+	_overlay.queue_redraw()
+
+
+## Plans the building chosen at [param here], in place of the builder's other plans or ([param more]) after them, and goes on choosing;
+## on one of their plans it drops that.
+func place_building(here: WorldPos, more: bool) -> void:
+	var army: ArmyState = Game.core.state.get_army(placing)
+	if army == null or not Game.core.state.worlds[here.world].in_bounds(here.cell):
+		return
+	if PlanBuildingCommand.plan_at(army, here) >= 0:
+		Game.submit(PlanBuildingCommand.create(army.owner, army.id, "", here, PlanBuildingCommand.REMOVE))
+		return
+	var done: bool = Game.submit(PlanBuildingCommand.create(army.owner, army.id, _placed.id, here, PlanBuildingCommand.ADD if more else PlanBuildingCommand.SET))
+	if done and not more:
+		stop_placing()
+
+
+## Drops the plan of one of the player's builders on [param here]. Returns whether there was one.
+func _drop_plan(here: WorldPos) -> bool:
+	for army: ArmyState in Game.core.state.armies_of(Game.core.state.current().id):
+		if PlanBuildingCommand.plan_at(army, here) >= 0:
+			return Game.submit(PlanBuildingCommand.create(army.owner, army.id, "", here, PlanBuildingCommand.REMOVE))
+	return false
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if placing >= 0 and key != null and key.pressed and key.physical_keycode == KEY_ESCAPE:
+		stop_placing()
+		get_viewport().set_input_as_handled()
+
+
+## The buildings the player's builders are to put up, faint, each with its number in the builder's list.
+func _draw_plans() -> void:
+	for army: ArmyState in Game.core.state.armies_of(Game.core.state.current().id):
+		for index: int in army.works.size():
+			var plan_there: BuildPlan = army.works[index]
+			if plan_there.pos.world != world_index or not _drawn.has_point(plan_there.pos.cell) or Game.core.state.site_at(plan_there.pos) != null:
+				continue
+			var rect: Rect2 = _inner(plan_there.pos.cell)
+			_draw_site_face(plan_there.def_id, rect, 0.45)
+			_canvas.draw_rect(rect, Color(1.0, 0.95, 0.75, 0.8), false, 2.0)
+			if army.works.size() > 1:
+				_canvas.draw_string_outline(ThemeDB.fallback_font, rect.position + Vector2(5, 19), str(index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 5, Color(0, 0, 0, 0.8))
+				_canvas.draw_string(ThemeDB.fallback_font, rect.position + Vector2(5, 19), str(index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1.0, 0.95, 0.75))
+
+
+## The tiles where the building chosen can stand, and its picture under the mouse.
+func _draw_placing() -> void:
+	var view: Rect2i = _view_tiles().grow(1)
+	for cell: Vector2i in _places:
+		if view.has_point(cell):
+			var tile: Rect2 = Rect2(Vector2(cell * TILE), Vector2(TILE, TILE)).grow(-1.0)
+			_overlay.draw_rect(tile, Color(0.45, 1.0, 0.45, 0.28))
+			_overlay.draw_rect(tile, Color(0.55, 1.0, 0.5, 0.75), false, 1.5)
+	if Game.core.state.worlds[world_index].in_bounds(_hover):
+		_canvas = _overlay
+		var rect: Rect2 = _inner(_hover)
+		_draw_site_face(_placed.id, rect, 0.8 if _places.has(_hover) else 0.35)
+		_overlay.draw_rect(rect, Color(0.55, 1.0, 0.5) if _places.has(_hover) else ATTACK_COLOR, false, 3.0)
 
 
 ## Sends [param army_id] (with the armies selected with it) through the way to another world on its tile: to
@@ -664,6 +785,8 @@ func _set_hover(cell: Vector2i) -> void:
 	if cell != _hover:
 		_hover = cell
 		regions.hover(cell)
+		if placing >= 0:
+			_overlay.queue_redraw()
 		hover_changed.emit(cell)
 
 
@@ -681,6 +804,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			picking = Callable()
 			if button.button_index == MOUSE_BUTTON_LEFT and Game.core.state.worlds[world_index].in_bounds(_mouse_cell()):
 				picked.call(WorldPos.at(world_index, _mouse_cell()))
+			get_viewport().set_input_as_handled()
+			return
+		if placing >= 0 and button.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			if button.button_index == MOUSE_BUTTON_RIGHT:
+				stop_placing()
+			else:
+				place_building(WorldPos.at(world_index, _mouse_cell()), button.shift_pressed)
 			get_viewport().set_input_as_handled()
 			return
 		if button.button_index == MOUSE_BUTTON_LEFT:
@@ -712,7 +842,7 @@ func _click(cell: Vector2i) -> void:
 		for army_id: int in armies:
 			var at_goal: bool = state.get_army(army_id).pos.equals(here)
 			there = there and at_goal
-			planned = planned and (at_goal or (_plans.has(army_id) and _plans[army_id].equals(here) and route_of(army_id) != null))
+			planned = planned and (at_goal or (_goal_of(army_id) != null and _goal_of(army_id).equals(here) and route_of(army_id) != null))
 		if there:
 			drop_routes()
 		elif planned:
@@ -742,13 +872,13 @@ func _shift_click(cell: Vector2i) -> void:
 			toggle_in_group(army.id)
 
 
-## Right click: selects your army there, or shows its troops when it is selected already. Elsewhere it drops the way
-## planned; without one it opens the window about the site there, and on free ground it drops the selection. The status
+## Right click: selects your army there, or shows its troops when it is selected already. Elsewhere it drops the building planned
+## there, else the way planned; without one it opens the window about the site there, and on free ground it drops the selection. The status
 ## bar follows the mouse again.
 func _right_click(cell: Vector2i) -> void:
 	var own: Array[ArmyState] = _own_armies_at(WorldPos.at(world_index, cell))
 	if own.is_empty():
-		if drop_routes():
+		if _drop_plan(WorldPos.at(world_index, cell)) or drop_routes():
 			return
 		var here: WorldPos = WorldPos.at(world_index, cell)
 		if _knows_site(here):
@@ -825,6 +955,7 @@ func _draw_sites() -> void:
 			_draw_site(site, held)
 		if not _site_cells.has(site.pos.cell):
 			_site_cells[site.pos.cell] = site
+	_draw_plans()
 
 
 ## The army cards, over the sites and paths.
@@ -915,6 +1046,8 @@ func _draw_attacks() -> void:
 func _draw_overlay() -> void:
 	if Game.core == null:
 		return
+	if placing >= 0:
+		_draw_placing()
 	_draw_routes()
 	if focused != null and focused.world == world_index:
 		_canvas = _overlay

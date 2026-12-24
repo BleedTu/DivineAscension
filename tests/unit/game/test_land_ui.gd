@@ -58,8 +58,21 @@ func test_building_and_closing_from_the_window() -> void:
 	add_child_autofree(window)
 	window.open(army.id)
 	var farm_rows: Array[Button] = _buttons(window).filter(func(button: Button) -> bool: return button.flat and not button.disabled)
-	assert_eq(farm_rows.size(), 1, "only the farm stands on this ground")
-	farm_rows[0].pressed.emit()
+	assert_gt(farm_rows.size(), 1, "all he can put up somewhere")
+	watch_signals(window)
+	for row: Button in farm_rows:
+		row.pressed.emit()
+	assert_signal_emitted_with_parameters(window, "place_requested", [army.id, "farm"], _emitted(window, "farm"))
+	var map_view: MapView = MapView.new()
+	add_child_autofree(map_view)
+	map_view.select_army(army.id)
+	map_view.start_placing(army.id, Game.content.get_site("farm"))
+	assert_true(map_view._places.has(army.pos.cell))
+	assert_false(map_view._places.has(_home().pos.cell))
+	map_view.place_building(_home().pos, false)
+	assert_eq(map_view.placing, army.id, "not there: choose on")
+	map_view.place_building(army.pos, false)
+	assert_eq(map_view.placing, -1, "done")
 	var farm: SiteState = state.site_at(army.pos)
 	assert_eq(farm.def_id if farm != null else "", "farm")
 	assert_eq(RegionInfo.site_status(farm), "Being built: 3 months left")
@@ -70,6 +83,14 @@ func test_building_and_closing_from_the_window() -> void:
 	window.refresh()
 	assert_true(_press(window, "Open"))
 	assert_eq(farm.worker_count(), 30)
+
+
+## The number of the emission of place_requested for [param building].
+func _emitted(window: LandWindow, building: String) -> int:
+	for index: int in get_signal_emit_count(window, "place_requested"):
+		if get_signal_parameters(window, "place_requested", index)[1] == building:
+			return index
+	return 0
 
 
 func test_the_window_without_an_army_shows_the_home() -> void:
@@ -126,3 +147,34 @@ func test_a_town_is_among_the_places_that_recruit() -> void:
 	assert_eq(window.site_id, town.id)
 	state.regions = false
 	assert_false(RecruitWindow.recruit_sites().has(town), "only where regions have people")
+
+
+
+func test_several_plans_on_the_map() -> void:
+	var state: GameState = Game.core.state
+	var army: ArmyState = state.armies_of(0)[-1]
+	for good: String in state.players[0].resources:
+		state.players[0].resources[good] = 900
+	var map_view: MapView = MapView.new()
+	add_child_autofree(map_view)
+	map_view.select_army(army.id)
+	map_view.start_placing(army.id, Game.content.get_site("farm"))
+	var tiles: Array[Vector2i] = map_view._places.keys().slice(0, 3)
+	for tile: Vector2i in tiles:
+		map_view.place_building(WorldPos.at(0, tile), true)
+	assert_eq(army.works.size(), 3)
+	assert_eq(map_view.placing, army.id, "with Shift it goes on")
+	assert_false(map_view._places.has(tiles[1]), "taken")
+	map_view.place_building(WorldPos.at(0, tiles[1]), true)
+	assert_eq(army.works.size(), 2, "a click on a plan drops it")
+	map_view.stop_placing()
+	assert_true(map_view.route_of(army.id) != null, "the way to the first is drawn")
+	assert_true(map_view._drop_plan(WorldPos.at(0, tiles[0])))
+	assert_false(map_view._drop_plan(WorldPos.at(0, tiles[0])))
+	state.players[0].resources["gold"] = 0
+	var window: LandWindow = LandWindow.new()
+	add_child_autofree(window)
+	window.open(army.id)
+	for row: Button in _buttons(window):
+		if row.flat and not row.tooltip_text.is_empty():
+			assert_true(row.disabled, "greyed out without the gold")
