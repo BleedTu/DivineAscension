@@ -28,7 +28,8 @@ extends Command
 ## - regions: regions and control go off, or on ([RegionControl]); a game without regions is divided into them now.
 ## - people: [member amount] more free people in the region where army [member army_id] stands ([Population]).
 ## - rebellion: the commoners of the region where army [member army_id] stands rise up when this month ends ([Rebellions]);
-##   with [member def_id] "slaves" or "soldiers" all the player's slaves, or soldiers.
+##   with [member def_id] "slaves" or "soldiers" all the player's slaves, or soldiers; with
+##   "older" every rebellion against the player has lasted 12 months more.
 ## - finish_buildings: everything the player builds is finished when this month ends.
 ## - frost: the fjords of every world with frost freeze over now, or thaw when they are frozen ([Perils]).
 
@@ -188,6 +189,9 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			var region: RegionMap.Region = Population.region_at(state, army.pos)
 			if region != null:
 				region.free[content.regions.people_race] = maxi((region.free[content.regions.people_race] if region.free.has(content.regions.people_race) else 0) + amount, 0)
+		"rebellion" when def_id == "older":
+			for seat: PlayerState in Rebellions.all_against(state, player):
+				seat.rebellion.began -= 12
 		"rebellion" when def_id == ClassesDef.SLAVES or def_id == ClassesDef.SOLDIERS:
 			state.players[player].moods[def_id] = Classes.mood_of(content, state, state.players[player], def_id, Classes.ALL)
 			state.players[player].moods[def_id].rebellion = Classes.FULL_REBELLION

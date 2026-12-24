@@ -19,9 +19,6 @@ class Kind:
 	var price: Dictionary[String, int] = {}
 	## Whether they make a camp.
 	var camp: bool = true
-	## Soldiers: what one of them takes from a site they plunder, and how many months lie between the raids of those who won.
-	var plunder: Dictionary[String, int] = {}
-	var raids: int = 6
 	## Percent of the slaves set free who go away.
 	var leaves: int = 0
 
@@ -42,6 +39,19 @@ var calm: int = 6
 ## Percent of their strength at the start: they grow to [member most], and give up at [member give_up].
 var most: int = 300
 var give_up: int = 20
+## What gets worse the longer one lasts: after so many months the next may break out, so many at once; from this month on all
+## other rebellion grows so many percent faster, more every month, up to a limit; from this month on they raid, one band every
+## so many months, and may grow to [member lasting_most].
+var stack_after: int = 12
+var at_once: int = 3
+var unrest_from: int = 7
+var unrest: int = 5
+var unrest_most: int = 50
+var raids_from: int = 12
+var raids: int = 5
+var lasting_most: int = 400
+## What one of them takes from a site they plunder.
+var plunder: Dictionary[String, int] = {}
 ## The fewest who rise up.
 var least: int = 10
 ## They have won when they control this much of the region for so many months.
@@ -70,6 +80,16 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> Rebellions
 	def.calm = maxi(DictRead.get_int(data, "calm", def.calm), 0)
 	def.most = maxi(DictRead.get_int(data, "most", def.most), 100)
 	def.give_up = clampi(DictRead.get_int(data, "give_up", def.give_up), 0, 100)
+	var lasting: Dictionary = DictRead.get_dict(data, "lasting")
+	def.stack_after = maxi(DictRead.get_int(lasting, "stack", def.stack_after), 1)
+	def.at_once = maxi(DictRead.get_int(lasting, "at_once", def.at_once), 1)
+	def.unrest_from = maxi(DictRead.get_int(lasting, "unrest_from", def.unrest_from), 1)
+	def.unrest = maxi(DictRead.get_int(lasting, "unrest", def.unrest), 0)
+	def.unrest_most = maxi(DictRead.get_int(lasting, "unrest_most", def.unrest_most), 0)
+	def.raids_from = maxi(DictRead.get_int(lasting, "raids_from", def.raids_from), 1)
+	def.raids = maxi(DictRead.get_int(lasting, "raids", def.raids), 1)
+	def.lasting_most = maxi(DictRead.get_int(lasting, "most", def.lasting_most), def.most)
+	def.plunder = _numbers(DictRead.get_dict(data, "plunder"))
 	def.least = maxi(DictRead.get_int(data, "least", def.least), 1)
 	var win: Dictionary = DictRead.get_dict(data, "win")
 	def.win_control = clampi(DictRead.get_int(win, "control", def.win_control), 1, 100)
@@ -101,8 +121,6 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> Rebellions
 		kind.troops = _numbers(DictRead.get_dict(entry, "troops"))
 		kind.price = _numbers(DictRead.get_dict(entry, "price"))
 		kind.camp = DictRead.get_bool(entry, "camp", true)
-		kind.plunder = _numbers(DictRead.get_dict(entry, "plunder"))
-		kind.raids = maxi(DictRead.get_int(entry, "raids", kind.raids), 1)
 		kind.leaves = clampi(DictRead.get_int(entry, "leaves"), 0, 100)
 		if kind.troops.is_empty():
 			errors.append("rebellions.json: '%s' fight as nothing (troops)" % kind.class_id)
@@ -126,7 +144,7 @@ func check(content: ContentDB) -> void:
 		for unit_id: String in kind.troops:
 			if content.get_unit(unit_id) == null:
 				content.errors.append("rebellions.json: unknown unit '%s'" % unit_id)
-		for good: String in kind.price.keys() + kind.plunder.keys():
+		for good: String in kind.price.keys() + plunder.keys():
 			if not content.resources.has(good):
 				content.errors.append("rebellions.json: unknown resource '%s'" % good)
 

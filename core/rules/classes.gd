@@ -480,7 +480,7 @@ static func month_passed(content: ContentDB, state: GameState, fought: Array[Gam
 					_earn(content, mood, earned.x if class_id == ClassesDef.COMMONERS else earned.y, heads)
 				var kind: ClassesDef.Kind = content.classes.of(ruler.faction_id if ruler != null else "", class_id)
 				var before: int = mood.rebellion
-				var bold: int = Rebellions.boldness(state, ruler)
+				var bold: int = Rebellions.boldness(content, state, ruler)
 				_feel(content, kind, mood, sum(reasons(content, state, ruler, class_id, place, threats_now)), mood.loyalty, bold)
 				if class_id == ClassesDef.COMMONERS and before >= FULL_REBELLION and Rebellions.burns(state, place):
 					# Until it is over.
@@ -564,7 +564,7 @@ static func _leaders_feel(content: ContentDB, state: GameState, player: PlayerSt
 	if not leaders.is_empty():
 		_earn(content, mood, kept, leaders.size())
 	_feel(content, content.classes.of(player.faction_id, ClassesDef.LEADERS), mood,
-		sum(reasons(content, state, player, ClassesDef.LEADERS, ALL, threats_now)), 50, Rebellions.boldness(state, player))
+		sum(reasons(content, state, player, ClassesDef.LEADERS, ALL, threats_now)), 50, Rebellions.boldness(content, state, player))
 	for leader: UnitState in leaders:
 		leader.loyalty = Provision.toward(loyalty_of(content, leader), mood.happiness, 1)
 	var now: int = worst_leader(content, mood, leaders)
@@ -602,7 +602,7 @@ static func _soldiers_feel(content: ContentDB, state: GameState, player: PlayerS
 	if bereft:
 		_strike(mood, RULER_DEAD, content.classes.ruler_dead)
 	_earn(content, mood, player.wages * FINE, soldiers)
-	var bold: int = Rebellions.boldness(state, player)
+	var bold: int = Rebellions.boldness(content, state, player)
 	var before: int = mood.rebellion
 	_feel(content, content.classes.of(player.faction_id, ClassesDef.SOLDIERS), mood,
 		sum(reasons(content, state, player, ClassesDef.SOLDIERS, ALL, threats_now)), 50, bold)
@@ -631,7 +631,7 @@ static func _slaves_stir(content: ContentDB, state: GameState, player: PlayerSta
 	player.moods[ClassesDef.SLAVES] = mood
 	mood.wealth = 0
 	var before: int = mood.rebellion
-	var pace: int = stir(content, slave_share(in_regions, in_armies, people), floori(outside * 100.0 / (in_regions + in_armies)), Rebellions.boldness(state, player))
+	var pace: int = stir(content, slave_share(in_regions, in_armies, people), floori(outside * 100.0 / (in_regions + in_armies)), Rebellions.boldness(content, state, player))
 	mood.rebellion = mini(mood.rebellion + pace, FULL_REBELLION)
 	_warn(content, events, player.id, ClassesDef.SLAVES, ALL, before, mood.rebellion, pace)
 

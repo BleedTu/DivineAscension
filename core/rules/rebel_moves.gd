@@ -9,7 +9,8 @@ extends RefCounted
 ##   at peace with they leave alone, until attacked;
 ## - one band always stays at their camp. A band near a stronger enemy goes back to the camp; one with nothing to attack
 ##   guards a site of theirs without a guard, or marches on the next one they want;
-## - soldiers ([Mutiny]) plunder what they come past outside the region, and raid from it once they have won.
+## - soldiers ([Mutiny]) plunder what they come past outside the region, and raid from it once they have won;
+## - all rebels raid the regions beside theirs once they have fought for long ([method Rebellions.lasts]).
 
 ## Points a month those who flee walk with, at most.
 const FLIGHT: int = 2
@@ -111,7 +112,7 @@ static func _march(content: ContentDB, state: GameState, seat: PlayerState, even
 	var busy: Dictionary[int, bool] = {}
 	var soldiers: bool = seat.rebellion.class_id == ClassesDef.SOLDIERS
 	var robbed: Dictionary[int, bool] = {}
-	if soldiers and seat.rebellion.free and keeper >= 0:
+	if ((soldiers and seat.rebellion.free) or Rebellions.lasts(content, state, seat)) and (keeper >= 0 or bands.size() > 1):
 		events.append_array(Mutiny.raid(content, state, seat, bands, reaches, busy, robbed))
 	for prey: Prey in preys:
 		_strike(content, state, seat, prey, bands, reaches, busy, events)

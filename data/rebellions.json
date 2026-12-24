@@ -1,8 +1,10 @@
 {
-	"_comment": "Rebellions (core/rules/rebellions.gd). A class whose rebellion is complete rises up: always, never by chance, but only one rebellion at a time for each player, and none for calm months after one is over (all others wait at 100 percent). So far only the classes in kinds do: commoners region by region, slaves all of a player's at once, also out of the armies; soldiers all at once, garrisons first (core/rules/mutiny.gd). The rebels are a faction of their own (faction, in data/factions.json) with leaders and mostly a camp. Their strength is counted in points: 1 for each fighter, and points for each site, for the camp and for controlling the whole region; the bar shows it in percent of what they started with. They grow up to most percent, only while they hold a site or their camp, and the rest give up at give_up percent. They win when they control win.control percent of the region for win.months months. least = the fewest who rise up. most_bands = leaders at most. odds = how many times as strong they must be to attack. give_in = after giving in, all rebellion grows bold percent faster for bold_months months (each time more), and a promise must be kept within promise_months.",
+	"_comment": "Rebellions (core/rules/rebellions.gd). A class whose rebellion is complete rises up: always, never by chance, but only one rebellion at a time for each player, and none for calm months after the last is over (all others wait at 100 percent). One that lasts gets worse (lasting): after the months in stack another may break out, up to at_once together; from month unrest_from on all other rebellion grows unrest percent faster, and as much more every month, up to unrest_most; from month raids_from on they raid sites without troops in the regions beside theirs, one band every raids months, and may grow to most percent. plunder = what each fighter takes from a site. So far only the classes in kinds do: commoners region by region, slaves all of a player's at once, also out of the armies; soldiers all at once, garrisons first (core/rules/mutiny.gd). The rebels are a faction of their own (faction, in data/factions.json) with leaders and mostly a camp. Their strength is counted in points: 1 for each fighter, and points for each site, for the camp and for controlling the whole region; the bar shows it in percent of what they started with. They grow up to most percent, only while they hold a site or their camp, and the rest give up at give_up percent. They win when they control win.control percent of the region for win.months months. least = the fewest who rise up. most_bands = leaders at most. odds = how many times as strong they must be to attack. give_in = after giving in, all rebellion grows bold percent faster for bold_months months (each time more), and a promise must be kept within promise_months.",
 	"calm": 6,
 	"most": 300,
 	"give_up": 20,
+	"lasting": { "stack": 12, "at_once": 3, "unrest_from": 7, "unrest": 5, "unrest_most": 50, "raids_from": 12, "raids": 5, "most": 400 },
+	"plunder": { "gold": 1, "food": 1 },
 	"least": 10,
 	"win": { "control": 60, "months": 3 },
 	"points": { "site": 4, "camp": 12, "control": 30 },
@@ -14,7 +16,7 @@
 	"give_in": { "bold": 10, "bold_months": 24, "promise_months": 24 },
 	"kinds": [
 		{
-			"_comment": "joins = percent of the class who take up arms; takes = percent of the region they control at once, and of the ruler's sites there by worth; band = about how many follow one leader, bands = how many leaders at the start; troops = what they fight as, in parts; grows = percent of the others who join each month (more with control and anger); price = what giving in costs for every 100 of the people; camp = whether they make one; leaves = percent of the slaves set free who go away; plunder = what each soldier takes when their band plunders a site; raids = months between the raids of soldiers who won. Without a price they never negotiate. troops of the soldiers = whom they recruit from the people once they have won.",
+			"_comment": "joins = percent of the class who take up arms; takes = percent of the region they control at once, and of the ruler's sites there by worth; band = about how many follow one leader, bands = how many leaders at the start; troops = what they fight as, in parts; grows = percent of the others who join each month (more with control and anger); price = what giving in costs for every 100 of the people; camp = whether they make one; leaves = percent of the slaves set free who go away; Without a price they never negotiate. troops of the soldiers = whom they recruit from the people once they have won.",
 			"class": "commoners", "joins": [10, 30], "takes": [30, 40], "band": 40, "bands": [2, 5],
 			"troops": { "militia": 3, "slinger": 1 }, "grows": 4, "price": { "gold": 20, "food": 15 }
 		},
@@ -23,8 +25,7 @@
 			"troops": { "slave": 1 }, "grows": 4, "price": { "gold": 10 }, "leaves": 30
 		},
 		{
-			"class": "soldiers", "joins": [10, 30], "takes": [10, 20], "troops": { "militia": 3, "slinger": 1 }, "grows": 8,
-			"plunder": { "gold": 1, "food": 1 }, "raids": 5
+			"class": "soldiers", "joins": [10, 30], "takes": [10, 20], "troops": { "militia": 3, "slinger": 1 }, "grows": 8
 		}
 	]
 }

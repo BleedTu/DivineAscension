@@ -3,7 +3,8 @@ extends RefCounted
 ## People who rise against their ruler (numbers: data/rebellions.json; where they come from: [Classes]).
 ##
 ## - Outbreak ([method break_out]): always when the rebellion of a class is complete, but only one at a time for each player,
-##   and none for some calm months after one is over. The others wait. Commoners rise up region by region;
+##   and none for some calm months after the last is over. The others wait, but not forever: when one has lasted a year, the next
+##   breaks out beside it, up to three at once ([method may_break_out]). Commoners rise up region by region;
 ##   slaves all at once, in every region of the player and out of their armies ([method _slaves_rise]). Soldiers rise all at
 ##   once too ([Mutiny]). The other classes do not yet.
 ## - The rebels are people of the region who left it. They fight for a seat of their own ([member PlayerState.rebellion]),
@@ -11,6 +12,8 @@ extends RefCounted
 ##   part of the ruler's control. Slaves have no camp. What the bands do each month: [RebelMoves].
 ## - They grow while they hold their camp or a site ([method joining]), up to a few times their strength at the start. That
 ##   strength ([method points_of]) counts fighters, sites, their camp and their control of the region.
+## - One that lasts gets worse: unrest spreads to all other people of the ruler ([method spreading]), after a year the rebels raid the
+##   regions beside theirs ([method Mutiny.raid]) and can grow further ([method most_of]).
 ## - Beaten ([method scatter]), the survivors flee to the other rebels; without any, or beaten again, they give up and go
 ##   home: they are people of the region again, and slaves are slaves again.
 ## - It ends ([method month_passed]) when they are nearly gone (they give up), when they have controlled most of the region
@@ -29,14 +32,61 @@ const ROOM: String = "room"
 const BUILDING: String = "building"
 ## Fewer slaves than this from one army or region join the others instead of making a band.
 const FEW: int = 5
+## A region in open rebellion counts as if it had so many people less when other rebels look for theirs.
+const BURNING: int = 1000000
 
 
-## The seat of the rebels who fight [param player] now; null when nobody does. Those who won are no longer rebels.
-static func against(state: GameState, player: int) -> PlayerState:
+## The seats of all rebels who fight [param player] now, the oldest rebellion first. Those who won are no longer rebels.
+static func all_against(state: GameState, player: int) -> Array[PlayerState]:
+	var found: Array[PlayerState] = []
 	for seat: PlayerState in state.players:
 		if seat.rebellion != null and not seat.eliminated and not seat.rebellion.free and seat.rebellion.against == player:
-			return seat
-	return null
+			found.append(seat)
+	found.sort_custom(func(a: PlayerState, b: PlayerState) -> bool:
+		return a.rebellion.began < b.rebellion.began or (a.rebellion.began == b.rebellion.began and a.id < b.id))
+	return found
+
+
+## The seat of the rebels who have fought [param player] longest; null when nobody does.
+static func against(state: GameState, player: int) -> PlayerState:
+	var all: Array[PlayerState] = all_against(state, player)
+	return all[0] if not all.is_empty() else null
+
+
+## For how many whole months the rebels of [param seat] have fought.
+static func age_of(state: GameState, seat: PlayerState) -> int:
+	return state.turn - seat.rebellion.began
+
+
+## In how many months another rebellion may break out against [param player], calm aside: 0 for now, -1 for not before one of
+## those now is over.
+static func may_break_out(content: ContentDB, state: GameState, player: int) -> int:
+	var all: Array[PlayerState] = all_against(state, player)
+	if all.is_empty():
+		return 0
+	if all.size() >= content.rebellions.at_once:
+		return -1
+	return maxi(content.rebellions.stack_after - age_of(state, all[-1]), 0)
+
+
+## By how many percent all rebellion grows faster among the people of [param player] because one has lasted so long.
+static func spreading(content: ContentDB, state: GameState, player: int) -> int:
+	var oldest: PlayerState = against(state, player)
+	if oldest == null:
+		return 0
+	return clampi((age_of(state, oldest) + 2 - content.rebellions.unrest_from) * content.rebellions.unrest, 0, content.rebellions.unrest_most)
+
+
+## Whether the rebels of [param seat] have fought long enough to raid and to grow further.
+static func lasts(content: ContentDB, state: GameState, seat: PlayerState) -> bool:
+	return not seat.rebellion.free and age_of(state, seat) >= content.rebellions.raids_from
+
+
+## How strong the rebels of [param seat] can get, in percent of what they started with.
+static func most_of(content: ContentDB, state: GameState, seat: PlayerState) -> int:
+	if seat.rebellion.free:
+		return 100
+	return content.rebellions.lasting_most if lasts(content, state, seat) else content.rebellions.most
 
 
 ## Whether region [param place] is in open rebellion against whoever ruled it.
@@ -47,9 +97,14 @@ static func burns(state: GameState, place: Vector2i) -> bool:
 	return false
 
 
-## By how many percent all rebellion grows faster among the people of [param player], who gave in to rebels before.
-static func boldness(state: GameState, player: PlayerState) -> int:
-	return player.bold if player != null and state.turn < player.bold_until else 0
+## By how many percent all rebellion grows faster among the people of [param player], who gave in to rebels before, or lets them
+## go on for long.
+static func boldness(content: ContentDB, state: GameState, player: PlayerState) -> int:
+	return _bold(state, player) + spreading(content, state, player.id) if player != null else 0
+
+
+static func _bold(state: GameState, player: PlayerState) -> int:
+	return player.bold if state.turn < player.bold_until else 0
 
 
 ## The month passes for all rebellions, after [param happened]: promises, growth, how they end, and new ones.
@@ -64,15 +119,18 @@ static func month_passed(content: ContentDB, state: GameState, happened: Array[G
 			events.append_array(_go_on(content, state, seat))
 	for id: int in state.players.size():
 		var player: PlayerState = state.players[id]
-		if not Provision.active(state, player) or state.turn < player.calm_until or against(state, id) != null:
+		if not Provision.active(state, player) or state.turn < player.calm_until or may_break_out(content, state, id) != 0:
 			continue
+		var risen: Array[String] = []
+		for seat: PlayerState in all_against(state, id):
+			risen.append(seat.rebellion.class_id)
 		# Slaves first, then soldiers: it takes slaves years to get this far, and unhappy commoners, who rise in every region apart, could
 		# keep both waiting forever.
-		var place: Vector2i = _slaves_heart(content, state, id)
+		var place: Vector2i = _slaves_heart(content, state, id) if not risen.has(ClassesDef.SLAVES) else Classes.ALL
 		if place != Classes.ALL:
 			events.append_array(break_out(content, state, id, ClassesDef.SLAVES, place))
 			continue
-		place = Mutiny.heart(content, state, id)
+		place = Mutiny.heart(content, state, id) if not risen.has(ClassesDef.SOLDIERS) else Classes.ALL
 		if place != Classes.ALL:
 			events.append_array(break_out(content, state, id, ClassesDef.SOLDIERS, place))
 			continue
@@ -92,7 +150,7 @@ static func _ripest(content: ContentDB, state: GameState, player: int) -> Vector
 		return best
 	for place: Vector2i in Classes.regions_of(content, state, player):
 		var moods: Dictionary[String, ClassMood] = state.worlds[place.x].regions.list[place.y].moods
-		if moods.has(ClassesDef.COMMONERS) and moods[ClassesDef.COMMONERS].rebellion >= Classes.FULL_REBELLION \
+		if not burns(state, place) and moods.has(ClassesDef.COMMONERS) and moods[ClassesDef.COMMONERS].rebellion >= Classes.FULL_REBELLION \
 				and moods[ClassesDef.COMMONERS].happiness < least and Classes.commoners_in(content, state, place) >= content.rebellions.least:
 			best = place
 			least = moods[ClassesDef.COMMONERS].happiness
@@ -117,11 +175,13 @@ static func _slaves_heart(content: ContentDB, state: GameState, player: int) -> 
 			in_armies[here] = (in_armies[here] if in_armies.has(here) else 0) + slaves
 			all += slaves
 	var best: Vector2i = Classes.ALL
-	var most: int = -1
+	var most: int = -BURNING - 1
 	for place: Vector2i in places:
 		var working: int = Classes.slaves_in(content, state, place)
 		var here: int = working + (in_armies[place] if in_armies.has(place) else 0)
 		all += working
+		# Where others fight already only when there is no other region.
+		here -= BURNING if burns(state, place) else 0
 		if here > most:
 			most = here
 			best = place
@@ -534,7 +594,7 @@ static func _others(content: ContentDB, state: GameState, rebellion: RebellionSt
 ## unhappier the people are; none without a site or camp, or when they are as strong as they can get.
 static func joining(content: ContentDB, state: GameState, seat: PlayerState) -> int:
 	var rebellion: RebellionState = seat.rebellion
-	var most: int = 100 if rebellion.free else content.rebellions.most
+	var most: int = most_of(content, state, seat)
 	var strength: int = percent_of(content, state, seat)
 	if strength >= most or _gathering(content, state, seat).is_empty():
 		return 0
@@ -578,13 +638,17 @@ static func _go_on(content: ContentDB, state: GameState, seat: PlayerState) -> A
 	# Whoever fought for their garrison is outside now.
 	rebellion.inside.clear()
 	var news: Array[GameEvent] = _grow(content, state, seat)
+	var age: int = age_of(state, seat)
+	if not rebellion.free and (age == rules.unrest_from - 1 or age == rules.raids_from):
+		news.append(GameEvent.make(GameEvent.REBELLION_LASTS, {"player": rebellion.against, "by": seat.id, "class": rebellion.class_id, "world": place.x,
+			"region": place.y, "raids": age == rules.raids_from}))
 	rebellion.strength = percent_of(content, state, seat)
 	if rebellion.free:
 		return news
 	if rebellion.strength <= rules.give_up:
 		return news + ([_end(content, state, seat, BEATEN)] as Array[GameEvent])
 	var master: int = Population.commander_of(content, state, place.x, place.y)
-	if state.players[rebellion.against].eliminated or (master >= 0 and master != seat.id and master != rebellion.against):
+	if state.players[rebellion.against].eliminated or (master >= 0 and master != seat.id and master != rebellion.against and not all_against(state, rebellion.against).has(state.players[master])):
 		return news + ([_break_free(content, state, seat, LOST)] as Array[GameEvent])
 	var theirs: bool = master == seat.id and RegionControl.control_of(content, state, seat.id, place.x, place.y) >= rules.win_control
 	rebellion.holding = rebellion.holding + 1 if theirs else 0
@@ -729,7 +793,7 @@ static func _end(content: ContentDB, state: GameState, seat: PlayerState, outcom
 	if not rebellion.free:
 		_hand_back(state, place, seat.id, ruler.id)
 		_calm_down(state, rebellion)
-		if outcome == BEATEN:
+		if outcome == BEATEN and all_against(state, ruler.id).size() <= 1:
 			ruler.calm_until = state.turn + content.rebellions.calm
 	var told: GameEvent = GameEvent.make(GameEvent.REBELLION_ENDED, {"player": rebellion.against, "by": seat.id, "class": rebellion.class_id,
 		"world": place.x, "region": place.y, "outcome": LOST if rebellion.free else outcome, "returned": returned, "free": rebellion.free})
@@ -772,7 +836,8 @@ static func _break_free(content: ContentDB, state: GameState, seat: PlayerState,
 	# Soldiers make no peace.
 	Relations.set_level(content, state, seat.id, rebellion.against, Relations.IRREDEEMABLE if soldiers else Relations.HOSTILE)
 	state.relation_acts[Relations.key(seat.id, rebellion.against)] = state.turn
-	state.players[rebellion.against].calm_until = state.turn + content.rebellions.calm
+	if all_against(state, rebellion.against).is_empty():
+		state.players[rebellion.against].calm_until = state.turn + content.rebellions.calm
 	seat.name = (Lang.t("Free soldiers of %s") if soldiers else Lang.t("Free people of %s")) % content.regions.name_of(state.worlds[rebellion.place.x].regions.list[rebellion.place.y].words)
 	return GameEvent.make(GameEvent.REBELLION_ENDED, {"player": rebellion.against, "by": seat.id, "class": rebellion.class_id,
 		"world": rebellion.place.x, "region": rebellion.place.y, "outcome": outcome, "returned": 0, "free": false})
@@ -844,7 +909,7 @@ static func appease(content: ContentDB, state: GameState, seat: PlayerState) -> 
 	var slaves: bool = _enslaved(seat.rebellion)
 	var leaves: int = rules.kinds[seat.rebellion.class_id].leaves
 	var told: GameEvent = _end(content, state, seat, APPEASED)
-	ruler.bold = boldness(state, ruler) + rules.bold
+	ruler.bold = _bold(state, ruler) + rules.bold
 	ruler.bold_until = state.turn + rules.bold_months
 	if slaves:
 		var freed: Vector2i = Vector2i.ZERO

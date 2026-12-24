@@ -113,17 +113,19 @@ static func rule_people(core: GameCore, player_id: int) -> Array[GameEvent]:
 static var _home_cost: Dictionary[String, int] = {}
 
 
-## Gives in to rebels who have grown to [constant TOO_STRONG] percent, when it can pay without emptying its stores.
+## Gives in to rebels who have grown to [constant TOO_STRONG] percent or fought for long, the oldest first, when it can pay
+## without emptying its stores.
 static func _answer_rebels(core: GameCore, player_id: int) -> Array[GameEvent]:
-	var seat: PlayerState = Rebellions.against(core.state, player_id)
-	if seat == null or seat.rebellion.strength < TOO_STRONG:
-		return []
-	var twice: Dictionary[String, int] = Rebellions.price_of(core.content, core.state, seat)
-	for good: String in twice:
-		twice[good] *= 2
-	if not Economy.can_afford(core.state.players[player_id], twice):
-		return []
-	return core.submit(GiveInCommand.create(player_id, seat.id)).events
+	var events: Array[GameEvent] = []
+	for seat: PlayerState in Rebellions.all_against(core.state, player_id):
+		if seat.rebellion.strength < TOO_STRONG and not Rebellions.lasts(core.content, core.state, seat):
+			continue
+		var twice: Dictionary[String, int] = Rebellions.price_of(core.content, core.state, seat)
+		for good: String in twice:
+			twice[good] *= 2
+		if not twice.is_empty() and Economy.can_afford(core.state.players[player_id], twice):
+			events.append_array(core.submit(GiveInCommand.create(player_id, seat.id)).events)
+	return events
 
 
 ## Lets a settlement grow in every region that is nearly full or was promised it, the cheapest one it can.
