@@ -37,7 +37,7 @@ func refresh() -> void:
 		site = null
 	var terrain: TerrainDef = Game.content.get_terrain(state.worlds[pos.world].terrain_at(pos.cell)) if explored else null
 	var def: SiteDef = Game.content.get_site(site.def_id) if site != null else null
-	set_title(def.name if def != null else (terrain.name if terrain != null else Lang.t("Unexplored")))
+	set_title(TownNames.with_kind(Game.content, site) if site != null else (terrain.name if terrain != null else Lang.t("Unexplored")))
 	var inside: VBoxContainer = VBoxContainer.new()
 	inside.add_theme_constant_override("separation", 8)
 	inside.add_child(Parchment.box(_place(terrain, site)))

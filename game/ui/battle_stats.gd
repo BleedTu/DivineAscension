@@ -79,7 +79,7 @@ static func place_name(battle: Dictionary) -> String:
 		var site: SiteState = Game.core.state.site_at(pos)
 		var site_def: SiteDef = Game.content.get_site(site.def_id) if site != null else null
 		if site_def != null:
-			place = Lang.t("the %s") % site_def.name
+			place = Lang.t("the %s") % site_def.name if site.name.is_empty() else site.name
 		else:
 			var terrain: TerrainDef = Game.content.get_terrain(Game.core.state.worlds[pos.world].terrain_at(pos.cell))
 			if terrain != null:

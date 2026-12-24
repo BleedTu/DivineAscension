@@ -86,6 +86,8 @@ var battle_objects: Dictionary[String, BattleObjectDef] = {}
 var battle_layouts: Dictionary[String, BattleLayoutDef] = {}
 var rituals: Dictionary[String, RitualDef] = {}
 ## Mercenary offers by id, and their ids in file order.
+## Names of their own for sites, by kind ([TownNames]).
+var site_names: Dictionary[String, PackedStringArray] = {}
 var mercenaries: Dictionary[String, MercenaryDef] = {}
 ## How experienced mercenaries can be, and how far their price goes up and down each month, in percent.
 var mercenary_levels: Array[MercenaryDef.Level] = []
@@ -378,6 +380,9 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 	for entry: Dictionary in db._read_list(dir, "sites.json", "sites"):
 		var def: SiteDef = SiteDef.from_dict(entry, db.errors)
 		db._add(db.sites, def.id, def, "site")
+	var named: Dictionary = DictRead.get_dict(db._read_file(dir.path_join("sites.json")), "names")
+	for kind: Variant in named:
+		db.site_names[str(kind)] = DictRead.get_string_array(named, str(kind))
 	for entry: Dictionary in db._read_list(dir, "site_traits.json", "site_traits"):
 		var site_trait: SiteTraitDef = SiteTraitDef.from_dict(entry, db.errors)
 		db._add(db.site_traits, site_trait.id, site_trait, "site trait")
@@ -1005,6 +1010,9 @@ func _check_references() -> void:
 			errors.append("mercenary offer '%s' names unknown faction '%s'" % [offer.id, offer.faction])
 		if not units.has(offer.unit):
 			errors.append("mercenary offer '%s' names unknown unit '%s'" % [offer.id, offer.unit])
+	for kind: String in site_names:
+		if not sites.has(kind):
+			errors.append("sites.json names unknown site '%s' in names" % kind)
 	for level: MercenaryDef.Level in mercenary_levels:
 		if experience_level_index(level.level) > xp_levels.size():
 			errors.append("mercenaries name unknown experience level '%s'" % level.level)

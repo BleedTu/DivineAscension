@@ -76,7 +76,7 @@ func _get_tooltip(at: Vector2) -> String:
 	if cell.x < 0 or not Sight.explored(state, state.current().id, pos):
 		return ""
 	var site: SiteState = _known_site(pos)
-	return Game.content.get_site(site.def_id).name if site != null else Game.content.get_terrain(state.worlds[_world].terrain_at(cell)).name
+	return TownNames.with_kind(Game.content, site) if site != null else Game.content.get_terrain(state.worlds[_world].terrain_at(cell)).name
 
 
 func _known_site(pos: WorldPos) -> SiteState:
@@ -104,11 +104,17 @@ func _draw() -> void:
 		draw_rect(_rect_of(_hover), Color.WHITE, false, 2.0)
 
 
-func _draw_tile(state: GameState, map: RegionMap, cell: Vector2i) -> void:
+## How bright [param cell] is: the land around the region is darker.
+func _light_of(map: RegionMap, cell: Vector2i) -> Color:
+	return Color.WHITE if map.region_at(cell) == _region else Color(0.4, 0.4, 0.42)
+
+
+## [param decorated]: with its woods, hills and the like.
+func _draw_tile(state: GameState, map: RegionMap, cell: Vector2i, decorated: bool = true) -> void:
 	if not Sight.explored(state, state.current().id, WorldPos.at(_world, cell)):
 		return
 	var rect: Rect2 = _rect_of(cell)
-	var light: Color = Color.WHITE if map.region_at(cell) == _region else Color(0.4, 0.4, 0.42)
+	var light: Color = _light_of(map, cell)
 	var terrain: String = state.worlds[_world].terrain_at(cell)
 	var ground: Texture2D = PlaceholderArt.ground_art(Game.content, terrain)
 	if ground != null:
@@ -116,7 +122,7 @@ func _draw_tile(state: GameState, map: RegionMap, cell: Vector2i) -> void:
 	else:
 		draw_rect(rect, Game.content.get_terrain(terrain).color * light)
 	var decor: Array[Texture2D] = PlaceholderArt.decor(terrain)
-	if not decor.is_empty():
+	if decorated and not decor.is_empty():
 		draw_texture_rect(decor[posmod(cell.x * 7 + cell.y * 13, decor.size())], rect, false, light)
 
 

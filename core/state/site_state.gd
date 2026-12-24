@@ -21,6 +21,8 @@ var owner: int = GameState.NOBODY:
 	set(value):
 		owner = value
 		changes += 1
+## Its own name ([TownNames]); "" for one called by its kind.
+var name: String = ""
 ## Turn this site last recruited on; -1 for never.
 var recruited_turn: int = -1
 ## Groups recruited here on [member recruited_turn].
@@ -73,6 +75,8 @@ func worker_count() -> int:
 
 func to_dict() -> Dictionary:
 	var data: Dictionary = {"id": id, "def": def_id, "pos": pos.to_dict(), "owner": owner, "recruited": recruited_turn, "recruited_count": recruited_count, "lair_age": lair_age}
+	if not name.is_empty():
+		data["name"] = name
 	if looted:
 		data["looted"] = true
 	if cleared:
@@ -104,6 +108,7 @@ static func from_dict(data: Dictionary) -> SiteState:
 	site.def_id = DictRead.get_string(data, "def")
 	site.pos = WorldPos.from_dict(DictRead.get_dict(data, "pos"))
 	site.owner = DictRead.get_int(data, "owner", GameState.NOBODY)
+	site.name = DictRead.get_string(data, "name")
 	site.recruited_turn = DictRead.get_int(data, "recruited", -1)
 	site.recruited_count = DictRead.get_int(data, "recruited_count")
 	site.lair_age = DictRead.get_int(data, "lair_age")

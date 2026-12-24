@@ -2,8 +2,9 @@ class_name RecruitWindow
 extends ModalPanel
 ## Recruiting, in a window of its own (B, or the Recruit button in the top bar), in two columns. On the left Recruit Location: an
 ## icon for each of the player's sites that recruit (click one to recruit there), which one is chosen, how many recruitments are left
-## there this month, the free people around it and who is there to take the recruits (without a commander they stand guard); and
-## Treasury: what the player has and gains each month, by resource ([ResourceIcon]). On the right, as high as the screen allows (at
+## there this month, the free people around it and who is there to take the recruits (without a commander they stand guard);
+## Treasury: what the player has and gains each month, by resource ([ResourceIcon]); and below a map of the land discovered, which goes
+## to the chosen place ([PlacesMap]). On the right, as high as the screen allows (at
 ## least ten units), Recruits: each unit the faction can recruit there with its picture, how many come, its name and what it costs,
 ## people too; then this month's mercenaries. What an icon stands for is in its tooltip. A row that cannot be bought now is greyed
 ## out, the reason in its tooltip; clicking one recruits.
@@ -16,6 +17,9 @@ const ROW_HEIGHT: float = 42.0
 const COST_WIDTH: float = 240.0
 ## What the window takes above and below the list.
 const AROUND_LIST: float = 200.0
+## The least the map is high, and the most the sites to pick from are before they scroll.
+const MAP_HEIGHT: float = 170.0
+const ICONS_HEIGHT: float = 96.0
 
 var site_id: int = -1
 ## The commander's army selected on the map: it takes the recruits in when it stands at the site ([method Leadership.takes]).
@@ -68,6 +72,15 @@ func refresh() -> void:
 	side.add_child(Parchment.box(_location(state, site, sites)))
 	side.add_child(ModalPanel.header(Lang.t("Treasury")))
 	side.add_child(Parchment.box(_treasury(state, player)))
+	var map: PlacesMap = PlacesMap.new()
+	map.custom_minimum_size = Vector2(SIDE_WIDTH, MAP_HEIGHT)
+	map.show_places(sites, site)
+	map.place_chosen.connect(func(id: int) -> void:
+		site_id = id
+		refresh())
+	var framed: PanelContainer = Parchment.box(map)
+	framed.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side.add_child(framed)
 	var main: VBoxContainer = VBoxContainer.new()
 	main.add_theme_constant_override("separation", 8)
 	columns.add_child(main)
@@ -102,14 +115,19 @@ func _location(state: GameState, site: SiteState, sites: Array[SiteState]) -> VB
 	icons.add_theme_constant_override("h_separation", 4)
 	for each: SiteState in sites:
 		icons.add_child(_site_icon(each, each.id == site.id))
-	column.add_child(icons)
-	var def: SiteDef = Game.content.get_site(site.def_id)
+	if sites.size() > 14:
+		var many: ScrollContainer = ScrollContainer.new()
+		many.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		many.custom_minimum_size = Vector2(SIDE_WIDTH, ICONS_HEIGHT)
+		icons.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		many.add_child(icons)
+		column.add_child(many)
+	else:
+		column.add_child(icons)
 	var all: int = RecruitCommand.slots_at(Game.content, state, site)
 	var slots: int = site.slots_left(all, state.turn)
-	var named: String = def.name
-	if state.worlds.size() > 1:
-		named = Lang.t("%s (%s)") % [def.name, MapView.world_name(site.pos.world)]
-	column.add_child(Parchment.label(named, Parchment.INK, 18))
+	column.add_child(Parchment.label(TownNames.with_kind(Game.content, site), Parchment.INK, 18))
+	column.add_child(Parchment.label(_whereabouts(state, site), Parchment.FADED_INK, 14))
 	var facts: HBoxContainer = HBoxContainer.new()
 	facts.add_theme_constant_override("separation", 22)
 	column.add_child(facts)
@@ -140,6 +158,15 @@ func _location(state: GameState, site: SiteState, sites: Array[SiteState]) -> VB
 	return column
 
 
+## The region and world [param site] is in: "Wychford, Mortal Realm".
+static func _whereabouts(state: GameState, site: SiteState) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	if Population.region_at(state, site.pos) != null:
+		parts.append(RegionInfo.name_of(site.pos.world, state.worlds[site.pos.world].regions.region_at(site.pos.cell)))
+	parts.append(MapView.world_name(site.pos.world))
+	return ", ".join(parts)
+
+
 ## An icon and a few words or a number, explained when the mouse rests on them.
 static func _fact(icon: String, text: String, tip: String) -> HBoxContainer:
 	var row: HBoxContainer = HBoxContainer.new()
@@ -158,13 +185,21 @@ static func _fact(icon: String, text: String, tip: String) -> HBoxContainer:
 
 ## A site's picture, ringed when chosen; clicking it recruits there.
 func _site_icon(site: SiteState, chosen: bool) -> Button:
-	var def: SiteDef = Game.content.get_site(site.def_id)
 	var icon: Button = Button.new()
 	icon.focus_mode = Control.FOCUS_NONE
 	icon.toggle_mode = true
 	icon.button_pressed = chosen
 	icon.custom_minimum_size = Vector2(44, 44)
-	icon.tooltip_text = "%s, %s (%d, %d)" % [def.name, MapView.world_name(site.pos.world), site.pos.cell.x, site.pos.cell.y]
+	if chosen:
+		# The same gold frame as on the map.
+		var ring: StyleBoxFlat = StyleBoxFlat.new()
+		ring.bg_color = Color(0.35, 0.3, 0.2)
+		ring.border_color = PlacesMap.GOLD
+		ring.set_border_width_all(3)
+		ring.set_corner_radius_all(3)
+		for look: String in ["pressed", "hover_pressed", "normal", "hover"]:
+			icon.add_theme_stylebox_override(look, ring)
+	icon.tooltip_text = "%s, %s" % [TownNames.with_kind(Game.content, site), _whereabouts(Game.core.state, site)]
 	var face: SiteFace = SiteFace.new()
 	face.def_id = site.def_id
 	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

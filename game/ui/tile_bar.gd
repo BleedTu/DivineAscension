@@ -259,7 +259,9 @@ func _show_place(pos: WorldPos, site: SiteState, known: int, explored: bool, oce
 	_name.text = terrain.name
 	_land.text = terrain.name
 	if site != null:
-		_name.text = Game.content.get_site(site.def_id).name
+		_name.text = TownNames.of(Game.content, site)
+		if not site.name.is_empty():
+			_land.text = "%s, %s" % [Game.content.get_site(site.def_id).name, terrain.name]
 	elif not ocean.is_empty():
 		_name.text = ocean
 		_land.text = Lang.t("Open ocean")

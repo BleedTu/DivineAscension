@@ -156,7 +156,7 @@ func _sites(state: GameState) -> VBoxContainer:
 		line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		line.add_theme_constant_override("separation", 10)
 		line.add_child(LandWindow.face(site.def_id, 30.0, true))
-		var named: Label = Parchment.label(Game.content.get_site(site.def_id).name)
+		var named: Label = Parchment.label(TownNames.with_kind(Game.content, site))
 		named.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(named)
 		var status: String = RegionInfo.site_status(site)
