@@ -374,10 +374,15 @@ func _add_place(index: int) -> void:
 	line.explain(Lang.t("Second line"), Lang.t("On: this army stands behind the others."))
 	var down: IconButton = _small(grid, "army_down", _move.bind(index, 1), index == _groups.size() - 1)
 	down.explain(Lang.t("Down"), Lang.t("This army stands one place lower."))
-	var merged: bool = _merged[group[0]]
-	var merge: IconButton = _small(grid, "merge", _set_merged.bind(index, not merged), _armies.size() < 2)
+	var merged: bool = _is_merged(index)
+	var partners: int = 0
+	for army: ArmyState in _armies:
+		partners += 0 if Builders.leads(Game.content, _army(army.id)) else 1
+	var merge: IconButton = _small(grid, "merge", func() -> void: _set_merged(index, not merged, Input.is_key_pressed(KEY_SHIFT)),
+		partners < 2 or Builders.leads(Game.content, _army(group[0])))
 	merge.lit = merged
-	merge.explain(Lang.t("Merge"), Lang.t("On: stands mixed with the other merged armies, as one."))
+	merge.explain(Lang.t("Merge"), Lang.t("These armies stand as one. Click: each by itself again.") if merged
+		else Lang.t("Stand as one with the next army, or with those merged already. Shift: with all armies here."))
 
 
 ## The orders of the band and the kind of enemy it prefers.
@@ -468,35 +473,76 @@ func _set_line(index: int, line: int) -> void:
 	_submit()
 
 
-func _set_merged(index: int, merge: bool) -> void:
-	if merge:
-		# Into the side's merged band, if there is one, at its place and in its line (else this band becomes it).
-		var target: int = -1
-		for other: int in _groups.size():
-			if other != index and _merged[_groups[other][0]]:
-				target = other
-				break
-		if target < 0:
-			for army_id: int in _groups[index]:
-				_merged[army_id] = true
-		else:
-			var joined: PackedInt32Array = _groups[target]
-			var line: int = _line[joined[0]]
-			joined.append_array(_groups[index])
-			for army_id: int in joined:
-				_merged[army_id] = true
+## Whether the armies of band [param index] stand with others as one: an army marked for merging whose partners are gone
+## stands alone.
+func _is_merged(index: int) -> bool:
+	return _groups[index].size() > 1
+
+
+## Merges band [param index] with the armies standing as one already, else with the next band ([param all]: with every army here),
+## in their line; or gives each of its armies a band of its own again.
+func _set_merged(index: int, merge: bool, all: bool = false) -> void:
+	var line: int = _line[_groups[index][0]]
+	var alone: PackedInt32Array = PackedInt32Array()
+	for army: ArmyState in _armies:
+		if Builders.leads(Game.content, _army(army.id)):
+			alone.append(army.id)
+	for group: PackedInt32Array in _groups:
+		if merge and group.size() > 1:
+			line = _line[group[0]]
+	_groups = merged_groups(_groups, index, all, alone) if merge else split_groups(_groups, index)
+	for group: PackedInt32Array in _groups:
+		for army_id: int in group:
+			_merged[army_id] = group.size() > 1
+			if group.size() > 1:
 				_line[army_id] = line
-			_groups[target] = joined
-			_groups.remove_at(index)
-	else:
-		var parts: Array[PackedInt32Array] = []
-		for army_id: int in _groups[index]:
-			_merged[army_id] = false
-			parts.append(PackedInt32Array([army_id]))
-		_groups.remove_at(index)
-		for offset: int in parts.size():
-			_groups.insert(index + offset, parts[offset])
 	_submit()
+
+
+## The bands [param groups] with band [param index] merged as [method _set_merged] says; armies in [param alone] never are.
+static func merged_groups(groups: Array[PackedInt32Array], index: int, all: bool, alone: PackedInt32Array) -> Array[PackedInt32Array]:
+	var free: Array[int] = []
+	var target: int = -1
+	for other: int in groups.size():
+		if alone.has(groups[other][0]):
+			continue
+		free.append(other)
+		if other != index and groups[other].size() > 1:
+			target = other
+	var going: Array[int] = [index]
+	if all:
+		going = free
+	elif target >= 0:
+		going.append(target)
+	else:
+		# The next band below, for the last one the next above.
+		var at: int = free.find(index)
+		if at >= 0 and free.size() > 1:
+			going.append(free[at + 1] if at + 1 < free.size() else free[at - 1])
+	going.sort()
+	var joined: PackedInt32Array = PackedInt32Array()
+	for other: int in going:
+		joined.append_array(groups[other])
+	var place: int = target if target >= 0 and not all else going[0]
+	var made: Array[PackedInt32Array] = []
+	for other: int in groups.size():
+		if other == place:
+			made.append(joined)
+		elif not going.has(other):
+			made.append(groups[other])
+	return made
+
+
+## The bands [param groups] with each army of band [param index] in one of its own.
+static func split_groups(groups: Array[PackedInt32Array], index: int) -> Array[PackedInt32Array]:
+	var made: Array[PackedInt32Array] = []
+	for other: int in groups.size():
+		if other != index:
+			made.append(groups[other])
+			continue
+		for army_id: int in groups[index]:
+			made.append(PackedInt32Array([army_id]))
+	return made
 
 
 ## Gives every army its band's place, line and merging, one command each; the troop view then redraws.
