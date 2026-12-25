@@ -47,6 +47,8 @@ var regions: bool = false
 ## many months yet none appear on each world.
 var roaming: bool = false
 var wildlife_rest: Dictionary[int, int] = {}
+## Tiles beneath the sea (x, y, world) where players killed something, and the month from which new life may come near again ([SeaLife]).
+var quiet_grounds: Dictionary[Vector3i, int] = {}
 ## Unique items (data/items.json) already found this game; they never appear again.
 var uniques_found: PackedStringArray = PackedStringArray()
 ## Cheats used from the debug panel ([DebugCommand]); 0 in a fair game.
@@ -362,6 +364,11 @@ func to_dict() -> Dictionary:
 	if roaming:
 		data["roaming"] = true
 		data["wildlife_rest"] = wildlife_rest.duplicate()
+	if not quiet_grounds.is_empty():
+		var grounds: Array[Array] = []
+		for at: Vector3i in quiet_grounds:
+			grounds.append([at.x, at.y, at.z, quiet_grounds[at]])
+		data["quiet_grounds"] = grounds
 	return data
 
 
@@ -388,6 +395,10 @@ static func from_dict(data: Dictionary) -> GameState:
 	var resting: Dictionary = DictRead.get_dict(data, "wildlife_rest")
 	for world: Variant in resting:
 		state.wildlife_rest[str(world).to_int()] = DictRead.get_int(resting, str(world))
+	for entry: Variant in DictRead.get_array(data, "quiet_grounds"):
+		var spot: Array = entry if entry is Array else []
+		if spot.size() == 4:
+			state.quiet_grounds[Vector3i(roundi(DictRead.to_float(spot[0])), roundi(DictRead.to_float(spot[1])), roundi(DictRead.to_float(spot[2])))] = roundi(DictRead.to_float(spot[3]))
 	state.uniques_found = DictRead.get_string_array(data, "uniques_found")
 	state.cheats = DictRead.get_int(data, "cheats")
 	var standings: Dictionary = DictRead.get_dict(data, "relations")

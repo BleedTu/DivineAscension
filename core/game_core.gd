@@ -111,7 +111,9 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 				if initial.regions and player.npc and initial.sites_of(player.id).any(func(site: SiteState) -> bool: return site.pos.world == world_index):
 					RegionControl.settle(game_content, initial, player.id)
 	if initial.roaming:
-		Bands.populate_seas(game_content, initial)
+		for world_index: int in initial.worlds.size():
+			if initial.worlds[world_index].above >= 0:
+				SeaLife.populate(game_content, initial, world_index)
 	Sight.explore_all(game_content, initial)
 	return initial
 

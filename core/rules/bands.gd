@@ -1192,22 +1192,16 @@ static func _animals_appear(content: ContentDB, state: GameState) -> void:
 		if rest > 0:
 			state.wildlife_rest[world] = rest - 1
 			continue
+		if state.worlds[world].above >= 0:
+			SeaLife.month_passed(content, state, world)
+			continue
 		if not _chance(state, content.wildlife_chance):
 			continue
 		var living: int = 0
 		for army: ArmyState in state.armies_on(world):
 			living += 1 if army.owner == GameState.NEUTRAL and is_animals(content, army) else 0
-		if living < _most(content, state, world, content.wildlife_most if state.worlds[world].above < 0 else content.wildlife_sea) and _spawn_animals(content, state, world):
+		if living < _most(content, state, world, content.wildlife_most) and _spawn_animals(content, state, world):
 			state.wildlife_rest[world] = content.wildlife_rest
-
-
-## The seas are full of life when a game begins: groups of the animals that live there, [member ContentDB.wildlife_sea_first] on a map of the
-## world's base size.
-static func populate_seas(content: ContentDB, state: GameState) -> void:
-	for world: int in state.worlds.size():
-		if state.worlds[world].above >= 0:
-			for _group: int in _most(content, state, world, content.wildlife_sea_first):
-				_spawn_animals(content, state, world)
 
 
 ## A group on some free tile of [param world] where any animals live. False when no such tile was found.
