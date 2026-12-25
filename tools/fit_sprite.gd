@@ -8,7 +8,8 @@ extends SceneTree
 ##                    (row 61 of 64), the standing figure to the middle, then up to 4 px aside if that cuts fewer
 ##                    pixels of the attack pose. Overwrites the PNGs (they are in git); run Godot's import after. Also
 ##                    gives a unit whose picture is bigger than its size the size its picture asks for in
-##                    data/units.json: 128 px = 2 x 2 squares, 256 px = 4 x 4 (PlaceholderArt.squares_for).
+##                    data/units.json: 128 px = 2 x 2 squares, 256 px = 4 x 4, one more for a flying unit that fills
+##                    its picture (PlaceholderArt.squares_for).
 ##   --sheet=out.png  also draw a contact sheet: a row per card, columns idle right, idle left, attack right,
 ##                    attack left; a green frame where all shows, red where something is cut. The attack pose
 ##                    shows only in battle, where it may reach into the next squares (drawn darker).
@@ -67,19 +68,19 @@ func _initialize() -> void:
 				attack.get_size(), idle.get_size()])
 			problems += 1
 			continue
-		var least: int = PlaceholderArt.squares_for(idle.get_width())
+		var strip_path: String = PlaceholderArt.path_of("units", unit_id + AttackAnimation.SUFFIX)
+		var strip: Image = _load(strip_path)
+		strip_top = strip.get_used_rect().position.y if strip != null and strip.get_used_rect().has_area() else -1
+		var least: int = PlaceholderArt.squares_for(idle.get_width(), _flies(def), _figure_top(idle, attack))
 		if def.size < least:
 			if options.has("fix") and _set_size(unit_id, least):
-				print("%s: now %d x %d squares, for its %d px picture" % [unit_id, least, least, idle.get_width()])
+				print("%s: now %d x %d squares, for its %d px picture%s" % [unit_id, least, least, idle.get_width(), " and to fly" if _flies(def) else ""])
 				def.size = least
 			else:
 				print("%s: a %d px picture is for %d x %d squares, not %d x %d (--fix sets it)" % [unit_id, idle.get_width(), least, least,
 					def.size, def.size])
 				problems += 1
 		var cards: Array[Card] = _cards(def)
-		var strip_path: String = PlaceholderArt.path_of("units", unit_id + AttackAnimation.SUFFIX)
-		var strip: Image = _load(strip_path)
-		strip_top = strip.get_used_rect().position.y if strip != null and strip.get_used_rect().has_area() else -1
 		if options.has("fix"):
 			var offset: Vector2i = _best_offset(idle, attack, cards)
 			if offset != Vector2i.ZERO:
@@ -131,6 +132,10 @@ func _set_size(unit_id: String, squares: int) -> bool:
 	return true
 
 
+func _flies(def: UnitDef) -> bool:
+	return content.traits_of(def.traits).any(func(held: TraitDef) -> bool: return held.rules.has(TraitDef.FLYING))
+
+
 func _cards(def: UnitDef) -> Array[Card]:
 	var cards: Array[Card] = []
 	var map: Card = Card.new()
@@ -147,7 +152,8 @@ func _cards(def: UnitDef) -> Array[Card]:
 		battle.name = "battle at %d px" % cell
 		var side: float = PlaceholderArt.battle_card(cell, def.size)
 		battle.bar = PlaceholderArt.hp_bar_width(side)
-		battle.size = Vector2(side - battle.bar, side)
+		# A flying unit is lifted within its card.
+		battle.size = Vector2(side - battle.bar, side * (1.0 - PlaceholderArt.HOVER) if _flies(def) else side)
 		battle.battle = true
 		cards.append(battle)
 	return cards

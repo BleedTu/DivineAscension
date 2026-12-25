@@ -31,7 +31,8 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
 - Give the unit a `size` in `data/units.json`: `1` (one square, the default), `2` (covers 2 × 2 battlefield
   squares, like an ogre), `3` (covers 3 × 3, like a dragon) or `4` (covers 4 × 4, an enormous being: a titan,
   a leviathan). **The picture sets the least size:** a square is 64 px of art, so 128 × 128 is at least size 2 and
-  256 × 256 size 4 (`tools/fit_sprite.gd --fix` writes it, a test checks it); an entry may ask for more (the dragons, 128 px, are 3);
+  256 × 256 size 4; a flying unit that fills its picture to the top (less than 12% free above it) gets one more,
+  because it is lifted off the ground (the 128 px angel is 3) (`tools/fit_sprite.gd --fix` writes it, a test checks it); an entry may ask for more (the dragons, 128 px, are 3);
   `templates/unit_256.png` is the guide.
 - **Battlefield:** its card covers its whole block and its sprite fills the card, so a size 3 dragon is three
   times as wide as a soldier and a size 4 titan four times. Several enemies can attack it at once from all sides, and ranged attackers hit
