@@ -194,6 +194,53 @@ func test_currents_carry_armies() -> void:
 	assert_eq(army.pos.cell, Vector2i(6, 2), "nor who holds on to attack")
 
 
+func test_a_broad_current_carries_who_is_beside_its_middle() -> void:
+	var lane: WorldMap.Current = WorldMap.Current.new()
+	lane.cells = [Vector2i(3, 2), Vector2i(4, 2), Vector2i(5, 2), Vector2i(6, 2), Vector2i(7, 2), Vector2i(8, 2)]
+	lane.beside = {Vector2i(4, 3): 1, Vector2i(5, 3): 2, Vector2i(6, 3): 3}
+	core.state.worlds[SEA].currents.append(lane)
+	assert_eq(Depths.current_at(core.state, WorldPos.at(SEA, Vector2i(5, 3))), Vector2i(0, 2))
+	assert_eq(Depths.current_at(core.state, WorldPos.at(SEA, Vector2i(5, 4))), Vector2i(-1, -1))
+	var army: ArmyState = _army(Vector2i(4, 3), ["amphibian"], SEA)
+	var events: Array[GameEvent] = Depths.flow(core.content, core.state)
+	assert_eq(str(events[0].data["path"]), str([[5, 3, SEA], [6, 3, SEA], [7, 2, SEA]]), "beside the middle as long as it is that broad")
+	assert_eq(army.pos.cell, Vector2i(7, 2))
+
+
+func test_currents_are_broad_on_stretches() -> void:
+	var game: GameCore = TestFixtures.new_core(77)
+	var below: int = game.state.world_index_of("underwater")
+	var floor_map: WorldMap = game.state.worlds[below]
+	var broad: int = 0
+	var taken: Dictionary[Vector2i, bool] = {}
+	for lane: WorldMap.Current in floor_map.currents:
+		broad += lane.beside.size()
+		for cell: Vector2i in lane.cells + lane.beside.keys():
+			assert_false(taken.has(cell), "no tile in two currents, or twice in one")
+			taken[cell] = true
+		for cell: Vector2i in lane.beside:
+			assert_true(game.content.get_terrain(floor_map.terrain_at(cell)).passable)
+			assert_null(game.state.site_at(WorldPos.at(below, cell)))
+			assert_eq((cell - lane.cells[lane.beside[cell]]).length_squared(), 1, "right beside its middle")
+	assert_gt(broad, 5)
+	var again: WorldMap = WorldMap.from_dict(floor_map.to_dict())
+	assert_eq(again.currents[0].beside, floor_map.currents[0].beside, "and it is saved")
+
+
+func test_kelp_grows_in_the_south_too() -> void:
+	var def: WorldDef = core.content.get_world("underwater")
+	var above: WorldMap = WorldMap.create("mortal_realm", 60, 60, "sea")
+	var made: WorldMap = SeaGenerator.make(def, above, GameRng.from_seed(3))
+	var kelp: int = 0
+	var coral: int = 0
+	for y: int in range(36, 60):
+		for x: int in 60:
+			var id: String = def.sea.biome_of(made.terrain_at(Vector2i(x, y))).id
+			kelp += 1 if id == "kelp_pastures" else 0
+			coral += 1 if id == "coral_gardens" else 0
+	assert_between(kelp / float(kelp + coral), 0.3, 0.55, "groves of kelp among the coral")
+
+
 func test_nobody_flies_beneath_the_sea() -> void:
 	var dragon: UnitDef = core.content.get_unit("red_dragon")
 	assert_eq(Traits.step_cost(dragon, core.content.get_terrain("kelp_forest")), 3)

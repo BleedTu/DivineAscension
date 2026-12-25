@@ -1469,6 +1469,11 @@ func _end_turn() -> void:
 		Game.end_turn()
 
 
+## The New game window.
+func open_new_game() -> void:
+	_new_game()
+
+
 func _new_game() -> void:
 	_new_game_dialog.open()
 

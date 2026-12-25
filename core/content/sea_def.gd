@@ -64,14 +64,18 @@ var smallest: int = 60
 ## The shallows of the northernmost share of the map are cold, whatever their terrain; so is all terrain in [member cold].
 var north: float = 0.4
 var cold: PackedStringArray = PackedStringArray()
+## Farther south the cold biome grows too: groves of it cover this share (percent) of the warm shallows.
+var groves: int = 0
 var biomes: Array[Biome] = []
 ## The patches of the biome that lies in patches: how many on a map of the base size (more on a wider one), and their tiles.
 var patches: int = 2
 var patch_size: Vector2i = Vector2i(20, 40)
-## The currents: how many on a map of the base size, how many tiles long, and how many tiles a month they carry.
+## The currents: how many on a map of the base size, how many tiles long, how many tiles a month they carry, and how much of their way
+## (shares) they are one, two and three tiles broad.
 var currents: int = 2
 var current_length: Vector2i = Vector2i(14, 30)
 var current_speed: int = 3
+var current_widths: PackedInt32Array = PackedInt32Array([1, 0, 0])
 
 
 static func from_dict(data: Dictionary, world_id: String, errors: PackedStringArray) -> SeaDef:
@@ -83,6 +87,7 @@ static func from_dict(data: Dictionary, world_id: String, errors: PackedStringAr
 	def.rock = DictRead.get_string(data, "rock")
 	def.smallest = maxi(DictRead.get_int(data, "smallest", def.smallest), 1)
 	def.north = clampf(DictRead.get_float(data, "north", def.north), 0.0, 1.0)
+	def.groves = clampi(DictRead.get_int(data, "groves"), 0, 100)
 	var spots: Dictionary = DictRead.get_dict(data, "patches")
 	def.patches = maxi(DictRead.get_int(spots, "count", def.patches), 0)
 	def.patch_size = _span(spots, "size", def.patch_size)
@@ -90,6 +95,13 @@ static func from_dict(data: Dictionary, world_id: String, errors: PackedStringAr
 	def.currents = maxi(DictRead.get_int(lanes, "count", def.currents), 0)
 	def.current_length = _span(lanes, "length", def.current_length)
 	def.current_speed = clampi(DictRead.get_int(lanes, "speed", def.current_speed), 0, 20)
+	if lanes.has("widths"):
+		def.current_widths.clear()
+		for share: Variant in DictRead.get_array(lanes, "widths"):
+			def.current_widths.append(maxi(roundi(DictRead.to_float(share)), 0))
+		if def.current_widths.size() != 3 or def.current_widths == PackedInt32Array([0, 0, 0]):
+			errors.append("world '%s': currents need three widths, the shares of one, two and three tiles" % world_id)
+			def.current_widths = PackedInt32Array([1, 0, 0])
 	for entry: Dictionary in DictRead.get_dict_array(data, "biomes"):
 		var biome: Biome = Biome.new()
 		biome.id = DictRead.get_string(entry, "id")

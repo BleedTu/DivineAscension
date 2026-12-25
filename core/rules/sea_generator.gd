@@ -8,12 +8,18 @@ extends RefCounted
 const GROUND_FREQUENCY: float = 0.16
 const COLD_FREQUENCY: float = 0.05
 const COLD_WANDER: float = 0.12
+## How large the cold biome's groves in the warm shallows are, and how much more of them grow toward the south.
+const GROVE_FREQUENCY: float = 0.07
+const GROVE_SOUTH: float = 0.5
 ## Tries to find room for one patch or one current before giving up on it.
 const TRIES: int = 40
 ## A current's way costs up to this much more on some tiles than on others, so it winds.
 const WINDING: int = 9
 ## Currents keep this many tiles apart where they start.
 const LANE_GAP: int = 6
+## A current keeps its breadth for this many tiles, and this many at each end stay narrow.
+const STRETCH: Vector2i = Vector2i(5, 10)
+const NARROW_ENDS: int = 2
 
 
 ## The world beneath [param above], a map of the base size or [param side] times as wide.
@@ -34,6 +40,7 @@ static func make(def: WorldDef, above: WorldMap, rng: GameRng, side: float = 1.0
 			if not tiles_of.has(biome.id):
 				tiles_of[biome.id] = []
 			tiles_of[biome.id].append(Vector2i(x, y))
+	_plant_groves(sea, tiles_of, _noise(rng, GROVE_FREQUENCY), above.height)
 	for biome: SeaDef.Biome in sea.biomes:
 		var noise: FastNoiseLite = _noise(rng, GROUND_FREQUENCY)
 		if not tiles_of.has(biome.id):
@@ -42,6 +49,26 @@ static func make(def: WorldDef, above: WorldMap, rng: GameRng, side: float = 1.0
 		cells.assign(tiles_of[biome.id])
 		_lay_ground(map, biome, cells, noise)
 	return map
+
+
+## Gives [member SeaDef.groves] percent of the warm biome's tiles in [param tiles_of] to the cold one: where [param noise] is highest,
+## rather in the south, so they are groves.
+static func _plant_groves(sea: SeaDef, tiles_of: Dictionary[String, Array], noise: FastNoiseLite, height: int) -> void:
+	var warm: String = sea.at_place(SeaDef.WARM).id
+	var cold: String = sea.at_place(SeaDef.COLD).id
+	if sea.groves <= 0 or not tiles_of.has(warm):
+		return
+	var cells: Array[Vector2i] = []
+	cells.assign(tiles_of[warm])
+	var rank: Dictionary[Vector2i, float] = {}
+	for cell: Vector2i in cells:
+		rank[cell] = noise.get_noise_2d(cell.x, cell.y) + GROVE_SOUTH * cell.y / height
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return rank[a] > rank[b] or (rank[a] == rank[b] and a < b))
+	var grown: int = roundi(cells.size() * sea.groves / 100.0)
+	if not tiles_of.has(cold):
+		tiles_of[cold] = []
+	tiles_of[cold].append_array(cells.slice(0, grown))
+	tiles_of[warm] = cells.slice(grown)
 
 
 ## Lays [param biome]'s grounds on [param cells]: ranked by the noise, each ground takes its share of them, so tiles of one lie together.
@@ -180,7 +207,31 @@ static func lay_currents(content: ContentDB, def: WorldDef, map: WorldMap, taken
 			map.currents.append(lane)
 			for cell: Vector2i in way:
 				open.erase(cell)
+			_broaden(lane, open, sea.current_widths, rng)
 			break
+
+
+## Makes [param lane] two or three tiles broad on stretches of its way, as much of it as [param widths] say, where there is [param open]
+## ground beside it. Takes that ground.
+static func _broaden(lane: WorldMap.Current, open: Dictionary[Vector2i, int], widths: PackedInt32Array, rng: GameRng) -> void:
+	var from: int = NARROW_ENDS
+	while from < lane.cells.size() - NARROW_ENDS:
+		var to: int = mini(from + rng.range_int(STRETCH.x, STRETCH.y), lane.cells.size() - NARROW_ENDS)
+		var roll: int = rng.range_int(1, widths[0] + widths[1] + widths[2])
+		var sides: Array[int] = []
+		if roll > widths[0] + widths[1]:
+			sides = [-1, 1]
+		elif roll > widths[0]:
+			sides = [-1 if rng.range_int(0, 1) == 0 else 1]
+		for index: int in range(from, to):
+			# Both before and after a bend, so its outside is covered too.
+			for step: Vector2i in [lane.cells[index] - lane.cells[index - 1], lane.cells[index + 1] - lane.cells[index]] as Array[Vector2i]:
+				for side: int in sides:
+					var cell: Vector2i = lane.cells[index] + Vector2i(-step.y, step.x) * side
+					if open.has(cell):
+						lane.beside[cell] = index
+						open.erase(cell)
+		from = to
 
 
 static func _near_current(map: WorldMap, cell: Vector2i) -> bool:

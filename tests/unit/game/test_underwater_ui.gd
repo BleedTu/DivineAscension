@@ -55,12 +55,34 @@ func test_every_biome_has_a_look_of_its_own() -> void:
 func test_currents_are_drawn_along_their_way() -> void:
 	view.show_world(below)
 	var lanes: Array[WorldMap.Current] = Game.core.state.worlds[below].currents
-	assert_eq(view._currents.get_child_count(), lanes.size())
-	var points: PackedVector2Array = CurrentLayer.smooth(lanes[0].cells)
-	assert_eq(points[0], view.cell_center(lanes[0].cells[0]))
-	assert_eq(points[-1], view.cell_center(lanes[0].cells[-1]))
+	for _frame: int in lanes.size() + 1:
+		await get_tree().process_frame
+	assert_eq(view._currents.get_child_count(), lanes.size(), "one a frame")
+	var way: CurrentLayer.Way = CurrentLayer.smooth(lanes[0])
+	assert_eq(way.points[0] * PlaceholderArt.MAP_TILE, view.cell_center(lanes[0].cells[0]))
+	assert_eq(way.points[-1] * PlaceholderArt.MAP_TILE, view.cell_center(lanes[0].cells[-1]))
 	view.show_world(0)
 	assert_eq(view._currents.get_child_count(), 0)
+
+
+func test_a_current_is_drawn_as_broad_as_it_is() -> void:
+	var lane: WorldMap.Current = WorldMap.Current.new()
+	for x: int in 20:
+		lane.cells.append(Vector2i(x + 2, 5))
+	for x: int in range(6, 16):
+		lane.beside[Vector2i(x + 2, 4)] = x
+		lane.beside[Vector2i(x + 2, 6)] = x
+	var picture: Image = CurrentLayer._picture(lane, Rect2i(0, 0, 24, 10))
+	assert_true(_flows(picture, 12.5, 4.5) and _flows(picture, 12.5, 5.5) and _flows(picture, 12.5, 6.5), "three tiles broad in the middle")
+	assert_false(_flows(picture, 12.5, 2.5) or _flows(picture, 12.5, 8.5))
+	assert_true(_flows(picture, 3.5, 5.5))
+	assert_false(_flows(picture, 3.5, 4.5) or _flows(picture, 3.5, 6.5), "one tile at its end")
+	assert_gt(picture.get_pixel(16 * CurrentLayer.PIXELS, 22).r, picture.get_pixel(8 * CurrentLayer.PIXELS, 22).r, "farther along to the right")
+
+
+## Whether the current of [param picture] flows at ([param x], [param y]), in tiles.
+func _flows(picture: Image, x: float, y: float) -> bool:
+	return absf(picture.get_pixelv(Vector2i(Vector2(x, y) * CurrentLayer.PIXELS)).g) <= 1.0
 
 
 func test_the_bar_tells_of_light_and_currents() -> void:

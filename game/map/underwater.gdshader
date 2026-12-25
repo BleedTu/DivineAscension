@@ -87,11 +87,12 @@ void fragment() {
 		float net = ripples(world / 260.0, TIME * 0.55) * 0.8 + ripples(world / 407.0 + 0.37, TIME * 0.4) * 0.55;
 		col += (0.22 + drawn * 0.95) * glimmer * net * murk.a * calm * near_enough * 0.62;
 	}
-	// Shafts of light, slanting down from the surface.
+	// Shafts of light, slanting down from the surface. Each stands at its place on the map and only swells and fades there.
 	if (life.r > 0.01) {
-		float across = (px.x + px.y * 0.42) / rect_size.y;
-		float shaft = texture(noise, vec2(across * 0.55 + TIME * 0.006, TIME * 0.011)).r * 0.6 + texture(noise, vec2(across * 1.7 - TIME * 0.009, 0.4 + TIME * 0.008)).r * 0.4;
-		col += glimmer * smoothstep(0.5, 0.78, shaft) * life.r * (0.32 - 0.2 * UV.y);
+		float across = (world.x + world.y * 0.42) / 1100.0;
+		float shaft = texture(noise, vec2(across * 0.55, TIME * 0.007)).r * 0.6 + texture(noise, vec2(across * 1.7, 0.4 + TIME * 0.010)).r * 0.4;
+		float reach = texture(noise, vec2(across * 0.4 + 0.63, (world.y - world.x * 0.42) / 3400.0)).r;
+		col += glimmer * smoothstep(0.5, 0.78, shaft) * smoothstep(0.36, 0.6, reach) * life.r * 0.32;
 	}
 	col *= bright;
 	// What glows by itself lights what is around it.

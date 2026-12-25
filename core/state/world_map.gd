@@ -27,9 +27,17 @@ var regions: RegionMap = null
 var tamed: bool = false
 
 
-## A lane of water flowing over the sea floor: its tiles from where it comes to where it goes.
+## A lane of water flowing over the sea floor.
 class Current:
+	## The middle of its way, tile by tile from where it comes to where it goes.
 	var cells: Array[Vector2i] = []
+	## Where it is broader than one tile: the tiles that flow along with it, and which of [member cells] each lies beside.
+	var beside: Dictionary[Vector2i, int] = {}
+
+
+	## How far along the current [param cell] lies (which of [member cells]); -1 when it does not flow there.
+	func along(cell: Vector2i) -> int:
+		return beside[cell] if beside.has(cell) else cells.find(cell)
 
 ## A drifting cloud: the tiles it covers and where the wind takes it next month (one tile a month).
 class Drift:
@@ -97,12 +105,18 @@ func to_dict() -> Dictionary:
 		data["above"] = above
 	if not currents.is_empty():
 		var lanes: Array[Array] = []
+		var sides: Array[Array] = []
 		for lane: Current in currents:
 			var flat: Array[int] = []
 			for cell: Vector2i in lane.cells:
 				flat.append_array([cell.x, cell.y])
 			lanes.append(flat)
+			var side: Array[int] = []
+			for cell: Vector2i in lane.beside:
+				side.append_array([cell.x, cell.y, lane.beside[cell]])
+			sides.append(side)
 		data["currents"] = lanes
+		data["current_sides"] = sides
 	if regions != null:
 		data["regions"] = regions.to_dict()
 	if tamed:
@@ -126,6 +140,12 @@ static func from_dict(data: Dictionary) -> WorldMap:
 		for i: int in range(0, flat.size() - 1, 2):
 			lane.cells.append(Vector2i(roundi(DictRead.to_float(flat[i])), roundi(DictRead.to_float(flat[i + 1]))))
 		map.currents.append(lane)
+	var sides: Array = DictRead.get_array(data, "current_sides")
+	for index: int in mini(sides.size(), map.currents.size()):
+		var side: Array = sides[index] if sides[index] is Array else []
+		for i: int in range(0, side.size() - 2, 3):
+			var cell: Vector2i = Vector2i(roundi(DictRead.to_float(side[i])), roundi(DictRead.to_float(side[i + 1])))
+			map.currents[index].beside[cell] = roundi(DictRead.to_float(side[i + 2]))
 	if data.has("regions"):
 		map.regions = RegionMap.from_dict(DictRead.get_dict(data, "regions"), map.tiles.size())
 	map.tamed = data.has("tamed")

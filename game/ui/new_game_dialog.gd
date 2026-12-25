@@ -1,11 +1,12 @@
 class_name NewGameDialog
 extends PanelContainer
-## Starts a new game against the AI: pick the map's size and the faction to play; the rival plays another. The
+## Starts a new game against the AI: pick the kind of world, the map's size and the faction to play; the rival plays another. The
 ## map is random. Random events, and regions and control, can be switched off.
 
 var _events: CheckBox
 var _regions: CheckBox
 var _size: OptionButton
+var _world: OptionButton
 
 
 func _ready() -> void:
@@ -30,6 +31,20 @@ func _ready() -> void:
 	_regions.focus_mode = Control.FOCUS_NONE
 	_regions.tooltip_text = Lang.t("The Mortal Realm is divided into regions, and every faction has a share of control on each tile. Of what a site makes, each gets as much as it controls of the site's tile. People live in the regions: they work in farms and mines you build, or become your soldiers.")
 	column.add_child(_regions)
+	var world_row: HBoxContainer = HBoxContainer.new()
+	var world_label: Label = Label.new()
+	world_label.text = Lang.t("World")
+	world_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	world_row.add_child(world_label)
+	_world = OptionButton.new()
+	_world.focus_mode = Control.FOCUS_NONE
+	for type_id: String in Game.content.world_type_order:
+		_world.add_item(Game.content.world_types[type_id].name)
+		_world.get_popup().set_item_tooltip(_world.item_count - 1, Game.content.world_types[type_id].description)
+	_world.item_selected.connect(func(_index: int) -> void: _describe_world())
+	_describe_world()
+	world_row.add_child(_world)
+	column.add_child(world_row)
 	var size_row: HBoxContainer = HBoxContainer.new()
 	var size_label: Label = Label.new()
 	size_label.text = Lang.t("Map size")
@@ -53,6 +68,7 @@ func _ready() -> void:
 		button.pressed.connect(func() -> void:
 			visible = false
 			var setup: GameSetup = Game.default_setup(randi(), faction_id, _size.get_selected_id())
+			setup.world_type = world_type()
 			setup.random_events = _events.button_pressed
 			setup.regions = _regions.button_pressed
 			Game.start_new_game(setup))
@@ -62,6 +78,15 @@ func _ready() -> void:
 	cancel.text = Lang.t("Cancel")
 	cancel.pressed.connect(func() -> void: visible = false)
 	column.add_child(cancel)
+
+
+## The kind of world picked.
+func world_type() -> String:
+	return Game.content.world_type_order[_world.selected]
+
+
+func _describe_world() -> void:
+	_world.tooltip_text = Game.content.world_types[world_type()].description
 
 
 func open() -> void:

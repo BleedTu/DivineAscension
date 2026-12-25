@@ -80,7 +80,7 @@
 		{"id": "cold_rock", "name": "Cold Rock", "move_cost": 2, "passable": true, "color": "#4a6f7a", "underwater": true, "blend": 2, "battle": [{"object": "rock", "density": 0.1}]},
 		{"id": "ruin_streets", "name": "Drowned Streets", "move_cost": 1, "passable": true, "color": "#6f8a80", "underwater": true, "blend": 3, "battle": [{"object": "rock", "density": 0.04}]},
 		{"id": "collapsed_halls", "name": "Collapsed Halls", "move_cost": 2, "passable": true, "color": "#4f6a62", "underwater": true, "blend": 2, "ground": "ruin_streets", "decor_scale": 1.35, "glow": "#7cff9a22", "battle": [{"object": "pillar", "density": 0.12}]},
-		{"id": "wrong_stone", "name": "Wrong Stone", "move_cost": 1, "passable": false, "color": "#24443c", "underwater": true, "blend": 2, "ground": "ruin_streets", "decor_scale": 1.7, "decor_front": true, "glow": "#7cff9a44"},
+		{"id": "wrong_stone", "name": "Wrong Stone", "move_cost": 1, "passable": false, "color": "#24443c", "underwater": true, "blend": 2, "ground": "ruin_streets", "decor_scale": 1.7, "decor_front": true, "glow": "#7cff9a2c"},
 		{"id": "abyssal_plain", "name": "Abyssal Plain", "move_cost": 1, "passable": true, "color": "#0e1738", "underwater": true, "blend": 3, "harm": {"type": "pressure", "percent": 8}},
 		{"id": "trench", "name": "Trench", "move_cost": 1, "passable": false, "color": "#04060f", "underwater": true, "blend": 1},
 		{"id": "vent_field", "name": "Vent Field", "move_cost": 2, "passable": true, "color": "#3a2a44", "underwater": true, "blend": 2, "decor_scale": 1.4, "glow": "#ff7a3a55", "harm": {"type": "pressure", "percent": 8}, "battle": [{"object": "rock", "density": 0.08}]},

@@ -51,9 +51,9 @@ class Result:
 ## Makes [param def]'s world for a game of [param map_size] (0: its base size; see [method ContentDB.world_size]).
 ## [param regions_on]: the game is played with regions; a world divided into them gets fewer of the sites players can
 ## build themselves or do without ([member WorldDef.SiteRule.regions_percent]), and those stand on the ground they are built on.
-## [param above]: for a sea world its parent's map (without one, one is made).
+## [param above]: for a sea world its parent's map (without one, one is made). [param type]: the kind of world a noise world becomes.
 static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_count: int, map_size: int = 0, regions_on: bool = false,
-		above: WorldMap = null) -> Result:
+		above: WorldMap = null, type: WorldTypeDef = null) -> Result:
 	var result: Result = Result.new()
 	result.regions_on = regions_on
 	if regions_on and content.regions.divisions.has(def.id):
@@ -84,7 +84,7 @@ static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_coun
 			map = made.map
 			regions = made.regions
 		else:
-			map = _make_terrain(def, rng, size, base.width)
+			map = _make_terrain(def, rng, size, base.width, type)
 		var land: Array[Vector2i] = _largest_area(content, map)
 		var enough_land: bool = land.size() >= int(def.min_land_share * map.width * map.height)
 		if enough_land or attempt == MAX_ATTEMPTS - 1:
@@ -98,13 +98,16 @@ static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_coun
 
 
 ## Terrain from noise. On a map wider than [param base_width] a third, slower layer gives it continents: the base
-## map's shape stretched over the whole map, with hills, forests and valleys as big as on the base map.
-static func _make_terrain(def: WorldDef, rng: GameRng, size: Vector2i, base_width: int) -> WorldMap:
+## map's shape stretched over the whole map, with hills, forests and valleys as big as on the base map. [param type] bends the
+## land ([LandShape]) or lays other terrain on its heights.
+static func _make_terrain(def: WorldDef, rng: GameRng, size: Vector2i, base_width: int, type: WorldTypeDef = null) -> WorldMap:
 	var map: WorldMap = WorldMap.create(def.id, size.x, size.y, def.elevation_bands[0].terrain)
 	var elevation: FastNoiseLite = _noise(rng, def.noise_frequency)
 	var moisture: FastNoiseLite = _noise(rng, def.noise_frequency * 1.3)
 	var stretch: float = float(size.x) / maxf(base_width, 1.0)
 	var continents: FastNoiseLite = _noise(rng, def.noise_frequency / stretch) if stretch > 1.01 else null
+	var shape: LandShape = LandShape.roll(type, size, rng) if type != null and type.bends() else null
+	var bands: Array[WorldDef.Band] = def.elevation_bands if type == null or type.elevation_bands.is_empty() else type.elevation_bands
 	# Two layers mixed vary less than one: spread the mix back out so the bands keep their shares.
 	var spread: float = 1.0 / sqrt(CONTINENTS * CONTINENTS + (1.0 - CONTINENTS) * (1.0 - CONTINENTS))
 	for y: int in size.y:
@@ -117,7 +120,9 @@ static func _make_terrain(def: WorldDef, rng: GameRng, size: Vector2i, base_widt
 				# 0 in the middle of the map, 1 at the border: push the border down into the sea band.
 				var edge: float = maxf(absf(x / (size.x - 1.0) * 2.0 - 1.0), absf(y / (size.y - 1.0) * 2.0 - 1.0))
 				height_value *= 1.0 - pow(edge, 6.0)
-			var terrain_id: String = _band_terrain(def.elevation_bands, height_value)
+			if shape != null:
+				height_value = shape.at(x, y, height_value)
+			var terrain_id: String = _band_terrain(bands, height_value)
 			if terrain_id == WorldDef.LOWLAND:
 				var wet: float = (moisture.get_noise_2d(x, y) + 1.0) * 0.5
 				if def.climate != null:
