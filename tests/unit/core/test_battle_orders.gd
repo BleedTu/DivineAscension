@@ -73,25 +73,30 @@ func test_units_strike_back_then_prefer_their_focus_then_commanders() -> void:
 	assert_eq(Battle._pick(_strike(7, 1), me, [archer] as Array[Battle.Fighter], true), archer, "an old blow is forgotten")
 
 
-func test_a_focus_on_the_back_reaches_the_archers_sooner() -> void:
+func test_of_two_enemies_as_near_a_unit_goes_for_the_kind_it_focuses_on() -> void:
 	var core: GameCore = TestFixtures.arena(PackedStringArray(["ppp"]), 1)
-	var mine: ArmyState = _army(core, 0, {"captain": 1, "angel": 6} as Dictionary[String, int])
-	var foes: ArmyState = _army(core, GameState.NEUTRAL, {"militia": 10, "dawn_archer": 8} as Dictionary[String, int])
-	var archers: Dictionary[int, bool] = {}
-	for unit: UnitState in foes.units:
-		if unit.def_id == "dawn_archer":
-			archers[unit.id] = true
-	var on_archers: Array[int] = []
-	for focus: String in ["", UnitDef.BACK]:
+	var mine: ArmyState = _army(core, 0, {"captain": 1} as Dictionary[String, int])
+	var foes: ArmyState = _army(core, GameState.NEUTRAL, {"militia": 1, "dawn_archer": 1} as Dictionary[String, int])
+	# The captain in the middle, a militiaman and an archer who wait as far to either side of them.
+	foes.battle_order = ArmyState.ORDER_HOLD
+	mine.units[0].spot = Vector2i(0, 4)
+	foes.units[0].spot = Vector2i(0, 1)
+	foes.units[1].spot = Vector2i(0, 7)
+	var first: Dictionary[String, PackedInt32Array] = {}
+	for focus: String in [UnitDef.FRONT, UnitDef.BACK]:
 		mine.battle_focus = focus
-		var report: Battle.Report = _fight(core, [mine] as Array[ArmyState], [foes] as Array[ArmyState])
-		var hits: int = 0
-		for action: Dictionary in report.actions:
-			if DictRead.get_int(action, "round") <= 8 and DictRead.get_string(action, "kind") == "strike" \
-					and archers.has(DictRead.get_int(action, "target")) and _ids(mine).has(DictRead.get_int(action, "actor")):
-				hits += 1
-		on_archers.append(hits)
-	assert_gt(on_archers[1], on_archers[0], "more blows on the archers in the first rounds")
+		var struck: PackedInt32Array = PackedInt32Array()
+		for game_seed: int in range(1, 9):
+			var report: Battle.Report = _fight(core, [mine] as Array[ArmyState], [foes] as Array[ArmyState], null, game_seed)
+			for action: Dictionary in report.actions:
+				if DictRead.get_string(action, "kind") == "strike" and DictRead.get_int(action, "actor") == mine.units[0].id:
+					struck.append(DictRead.get_int(action, "target"))
+					break
+		first[focus] = struck
+	for focus: String in first:
+		var wanted: int = foes.units[0 if focus == UnitDef.FRONT else 1].id
+		assert_gt(first[focus].size(), 4, "most battles come to blows")
+		assert_eq(first[focus].count(wanted), first[focus].size(), "focus on the %s" % focus)
 
 
 func test_hit_and_run_archers_keep_their_distance() -> void:

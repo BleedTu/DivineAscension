@@ -67,7 +67,8 @@ summarize() {
 echo ""
 echo "now:  $(summarize "$work/games.txt") (${seeds} seeds in $(( $(date +%s) - started ))s)"
 if [ -f "$baseline" ]; then
-	head -n "$seeds" "$baseline" >"$work/base.txt"
+	# Git may have given the file Windows line endings.
+	head -n "$seeds" "$baseline" | tr -d '\r' >"$work/base.txt"
 	echo "main: $(summarize "$work/base.txt")"
 	changed=$(diff "$work/base.txt" "$work/games.txt" | grep -c "^>" || true)
 	if [ "$changed" -gt 0 ]; then

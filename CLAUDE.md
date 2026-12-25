@@ -36,7 +36,7 @@ tools/ai_games.sh 20          # whole AI games; tools/ai_games.sh --save on main
 
 ## Adding a unit (target: 5 minutes)
 
-1. Sprites to `assets/units/<id>.png` and `<id>_attack.png` (64 x 64, facing right). `tools/fit_sprite.gd --unit=<id> --fix` puts the feet on row 61 and centres both poses; then `"$G" --headless --path . --import`.
+1. Sprites to `assets/units/<id>.png` and `<id>_attack.png` (64 x 64, facing right; 128 x 128 makes a unit of 2 x 2 squares, 256 x 256 one of 4 x 4). `tools/fit_sprite.gd --unit=<id> --fix` puts the feet on row 61, centres both poses and sets the unit's size by its picture; then `"$G" --headless --path . --import`.
 2. Weapon in `data/weapons.json` if new; the unit in `data/units.json`; add it to its faction's `recruits` in `data/factions.json`.
 3. `tools/check.sh quick`, then `tools/balance.gd --unit=<id>` as a loose check: change stats only if the unit is absurd for its price and role. Flags against other units are information, not something to fix.
 4. See that it works (a screenshot or the arena). Then `tools/check.sh full`, commit.

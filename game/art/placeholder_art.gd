@@ -52,13 +52,19 @@ static func battle_card(cell: float, squares: int = 1) -> float:
 	return cell * squares - 2.0
 
 
+## How many battlefield squares a side a unit with a picture [param width] px wide covers at least: a square is 64 px of art, so 128 px
+## make 2 x 2 and 256 px 4 x 4. tools/fit_sprite.gd --fix sets [member UnitDef.size] by it.
+static func squares_for(width: int) -> int:
+	return clampi(ceili(width / UNIT_CANVAS), 1, UnitDef.MAX_SIZE)
+
+
 ## Width of the health bar on the left of a battle card [param card_width] wide; the sprite stands right of it.
 static func hp_bar_width(card_width: float) -> float:
 	return maxf(3.0, card_width * 0.08)
 
 ## The sizes (width = height, in pixels) art of each kind may have. Terrain, sites and battlefield objects
-## may also be drawn at 2x or 3x for sharper zooming; a 128 px unit is a large or huge being, a 256 px one a huge
-## or enormous being (size 3 or 4) in finer detail. Every unit sprite is fitted to its card, whatever its size.
+## may also be drawn at 2x or 3x for sharper zooming; a 128 px unit is a large being (size 2, or 3 when its entry says so), a 256 px
+## one an enormous being (size 4; [method squares_for]). Every unit sprite is fitted to its card, whatever its size.
 const SIZES: Dictionary[String, Array] = {
 	"terrain": [32, 64, 96, 128],
 	"sites": [28, 56, 84],

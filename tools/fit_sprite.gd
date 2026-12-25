@@ -6,12 +6,14 @@ extends SceneTree
 ##   --unit=a,b       these units (default: every unit with art in assets/units)
 ##   --fix            first move both poses (and every frame of an attack animation) by the same offset: the feet onto the last row above the free space
 ##                    (row 61 of 64), the standing figure to the middle, then up to 4 px aside if that cuts fewer
-##                    pixels of the attack pose. Overwrites the PNGs (they are in git); run Godot's import after.
+##                    pixels of the attack pose. Overwrites the PNGs (they are in git); run Godot's import after. Also
+##                    gives a unit whose picture is bigger than its size the size its picture asks for in
+##                    data/units.json: 128 px = 2 x 2 squares, 256 px = 4 x 4 (PlaceholderArt.squares_for).
 ##   --sheet=out.png  also draw a contact sheet: a row per card, columns idle right, idle left, attack right,
 ##                    attack left; a green frame where all shows, red where something is cut. The attack pose
 ##                    shows only in battle, where it may reach into the next squares (drawn darker).
 ##
-## Prints "fits" or what is cut, where and by how many art pixels, so the picture only needs a look when flagged.
+## Prints "fits" or what is cut (or that the unit's size is too small for its picture), where and by how many art pixels, so the picture only needs a look when flagged.
 ## Reads the PNG files directly: new art needs no import first.
 ##
 ## Responsible for: fitting unit art to the game's cards. Changes files only with --fix or --sheet.
@@ -65,6 +67,15 @@ func _initialize() -> void:
 				attack.get_size(), idle.get_size()])
 			problems += 1
 			continue
+		var least: int = PlaceholderArt.squares_for(idle.get_width())
+		if def.size < least:
+			if options.has("fix") and _set_size(unit_id, least):
+				print("%s: now %d x %d squares, for its %d px picture" % [unit_id, least, least, idle.get_width()])
+				def.size = least
+			else:
+				print("%s: a %d px picture is for %d x %d squares, not %d x %d (--fix sets it)" % [unit_id, idle.get_width(), least, least,
+					def.size, def.size])
+				problems += 1
 		var cards: Array[Card] = _cards(def)
 		var strip_path: String = PlaceholderArt.path_of("units", unit_id + AttackAnimation.SUFFIX)
 		var strip: Image = _load(strip_path)
@@ -95,6 +106,29 @@ func _initialize() -> void:
 			_sheet(idle, attack, cards).save_png(path)
 			print("  sheet: %s" % path)
 	quit(1 if problems > 0 else 0)
+
+
+## Writes "size": [param squares] into the unit's entry in data/units.json, leaving the rest of the file as it is. Whether it could.
+func _set_size(unit_id: String, squares: int) -> bool:
+	var path: String = "res://data/units.json"
+	var text: String = FileAccess.get_file_as_string(path)
+	var start: int = text.find("\"id\": \"%s\"" % unit_id)
+	if start < 0:
+		return false
+	var next: int = text.find("\"id\":", start + 5)
+	var entry: String = text.substr(start, (next if next > 0 else text.length()) - start)
+	var changed: String = entry
+	var size_key: RegEx = RegEx.create_from_string("\"size\": *\\d+")
+	if size_key.search(entry) != null:
+		changed = size_key.sub(entry, "\"size\": %d" % squares)
+	else:
+		var id_text: String = "\"id\": \"%s\"," % unit_id
+		changed = entry.replace(id_text, id_text + " \"size\": %d," % squares)
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if changed == entry or file == null:
+		return false
+	file.store_string(text.substr(0, start) + changed + text.substr(start + entry.length()))
+	return true
 
 
 func _cards(def: UnitDef) -> Array[Card]:

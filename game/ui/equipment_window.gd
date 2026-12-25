@@ -343,11 +343,14 @@ func _submit(commands: Array[Command]) -> void:
 	refresh()
 
 
-## The unit's picture, as large as it fits, in the middle: without the empty edges the sprites have.
+## The unit's picture in the middle, without the empty edges the sprites have: as large as it fits, but not so large that the pixels of a
+## small one stand out.
 class Figure:
 	extends Control
 
 	const EDGE: float = 14.0
+	## Screen pixels for a pixel of the picture at most.
+	const LARGEST: float = 4.0
 	var art: CanvasTexture
 
 	func _draw() -> void:
@@ -360,7 +363,7 @@ class Figure:
 				image.decompress()
 			full = Rect2(image.get_used_rect())
 		var room: Vector2 = size - Vector2.ONE * EDGE * 2.0
-		var side: Vector2 = full.size * minf(room.x / full.size.x, room.y / full.size.y)
+		var side: Vector2 = full.size * minf(minf(room.x / full.size.x, room.y / full.size.y), LARGEST)
 		draw_texture_rect_region(art, Rect2((size - side) * 0.5, side), full)
 
 
