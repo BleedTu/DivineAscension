@@ -228,7 +228,15 @@ static func reasons(parts: RegionControl.Parts) -> Array[Array]:
 static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[Note]:
 	var state: GameState = Game.core.state
 	var found: Array[Note] = []
-	if terrain.harm_percent > 0:
+	var biome: SeaDef.Biome = Depths.biome_at(Game.content, state, pos)
+	if biome != null:
+		found.append(Note.make("lantern", Lang.t("%s: armies see %d tiles far") % [biome.name, biome.sight], biome.sight))
+	var lane: Vector2i = Depths.current_at(state, pos)
+	if lane.x >= 0:
+		found.append(Note.make("current", Lang.t("A current: it carries armies up to %d tiles along when the month ends") % Depths.sea_of(Game.content, state, pos.world).current_speed))
+	if terrain.harm_type == Perils.PRESSURE:
+		found.append(Note.make("pressure", Lang.t("The weight of the deep sea: armies not born to it lose %d%% a month") % terrain.harm_percent))
+	elif terrain.harm_percent > 0:
 		var cold: bool = terrain.harm_type == "cold"
 		found.append(Note.make("cold" if cold else "heat", (Lang.t("Bitter cold: armies without a shelter lose %d%% a month") if cold
 			else Lang.t("Scorching heat: armies without a shelter lose %d%% a month")) % terrain.harm_percent))
@@ -301,7 +309,7 @@ static func name_of(world: int, region: int) -> String:
 ## The goods of the held sites of [param region], as far as the current player knows.
 static func goods(world: int, region: int) -> Goods:
 	var sites: Array[SiteState] = []
-	for site: SiteState in RegionControl.paying_sites(Game.content, Game.core.state, world, region):
+	for site: SiteState in RegionControl.paying_sites(Game.content, Game.core.state, world, region) + RegionControl.sunken_sites(Game.content, Game.core.state, world, region):
 		if Sight.known_owner(Game.content, Game.core.state, Game.core.state.current().id, site) >= 0:
 			sites.append(site)
 	return _goods_of(sites)

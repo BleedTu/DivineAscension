@@ -309,7 +309,7 @@ The cost that grows is the thinking at the end of each month. The answers, in th
 ## All along
 
 - **Worlds:**
-  - The Underwater world first, joined to the Mortal Realm like the Underworld and the Cloud Realm.
+  - 🔶 The Underwater world first, joined to the Mortal Realm like the Underworld and the Cloud Realm. **Done, part 1:** the world with its five biomes, sites and looks, diving, air, pressure, light, currents, regions shared with the sea above. **Left:** 2. life (battles underwater, sea creatures, the Carapace Legion, the Naga, the ancient Deep Ones, the places that are theirs); 3. madness; 4. docks, harbours, ports, ships and wrecks; 5. the Children of the Sunken City. *WIP, creative lead:* items and pills that give Water Breathing for a time or for good (a Ring of Water Breathing), and a Water Mage with Water Breathing and Diving.
   - Then the realms one by one, each a small expansion entered through portals or events: Heavenly Realm, Primal World, Aztec world, Mount Olympus, Realm of the Dead, Dreamrealm, the Void (with The Original Sin).
 - **Factions:** added in small batches, each with its rulebook, units, hero, rituals, ways to win and endings, as the creative lead finishes them.
 - ✅ **Art tools:** the creative lead's sprites go in through `tools/fit_sprite.gd`, `cut_decor.gd` and `cut_animation.gd`.

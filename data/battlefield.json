@@ -14,6 +14,9 @@
 		{ "id": "great_gate", "name": "Great Gate", "symbol": "G", "color": "#7a6a58", "hp": 120, "armor": 10, "cover": true, "wall": true, "height": 25 },
 		{ "id": "iron_gate", "name": "Iron Gate", "symbol": "G", "color": "#5d6168", "hp": 45, "armor": 6, "cover": true, "wall": true, "height": 25 },
 		{ "id": "mushroom", "name": "Giant Mushroom", "symbol": "f", "color": "#9a7fc0", "hp": 10, "armor": 1, "cover": true },
+		{ "id": "coral", "name": "Coral", "symbol": "c", "color": "#e86a7a", "hp": 12, "armor": 2, "cover": true },
+		{ "id": "kelp", "name": "Giant Kelp", "symbol": "k", "color": "#3f6a3a", "hp": 8, "armor": 0, "cover": true },
+		{ "id": "pillar", "name": "Broken Pillar", "symbol": "I", "color": "#8aa79a", "hp": 45, "armor": 6, "cover": true },
 		{ "id": "standing_stone", "name": "Standing Stone", "symbol": "S", "color": "#7e7296", "hp": 50, "armor": 7, "cover": true }
 	],
 	"layouts": [

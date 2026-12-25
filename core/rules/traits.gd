@@ -197,7 +197,7 @@ static func step_cost(def: UnitDef, terrain: TerrainDef) -> int:
 		return -1
 	if def.terrain_cost.has(terrain.id):
 		return def.terrain_cost[terrain.id]
-	return 1 if def.has_rule(TraitDef.FLYING) else terrain.move_cost
+	return 1 if def.has_rule(TraitDef.FLYING) and not terrain.underwater else terrain.move_cost
 
 
 ## The traits [param army] and [param unit] hold for a time or for good, as trait id -> months left.

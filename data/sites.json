@@ -152,6 +152,24 @@
 		{"id": "skyreach_peak", "name": "Skyreach Peak (placeholder)", "symbol": "P", "color": "#c9d6e6", "glow": "#e8f2ffaa", "capturable": false, "landmark": "mountains_horn", "landmark_scale": 1.7, "battle_layout": "rift_stones"},
 		{"id": "cloud_hamlet", "name": "Cloud Hamlet (placeholder)", "symbol": "h", "color": "#e9eef7", "glow": "#ffe2a066", "income": { "gold": 4, "food": 2 }, "guard": "cloud_watch", "battle_layout": "village_houses"},
 		{"id": "cloud_hall", "name": "Cloud Hall (placeholder)", "symbol": "H", "color": "#dfe8f6", "glow": "#ffd89088", "income": { "gold": 9, "blue_gems": 1 }, "guard": "cloud_host", "loot": "lair_treasure", "loot_chance": 35, "battle_layout": "village_houses"},
-		{"id": "temple_of_winds", "name": "Temple of the Four Winds (placeholder)", "symbol": "W", "color": "#cfe0ff", "glow": "#d8ecffaa", "holy": true, "income": { "gold": 3, "white_gems": 2 }, "guard": "wind_priests", "loot": "ancient_treasure", "loot_chance": 60, "battle_layout": "ruins_rubble"}
+		{"id": "temple_of_winds", "name": "Temple of the Four Winds (placeholder)", "symbol": "W", "color": "#cfe0ff", "glow": "#d8ecffaa", "holy": true, "income": { "gold": 3, "white_gems": 2 }, "guard": "wind_priests", "loot": "ancient_treasure", "loot_chance": 60, "battle_layout": "ruins_rubble"},
+		{"id": "pearl_beds", "name": "Pearl Beds", "symbol": "P", "color": "#f0dcc8", "income": {"gold": 8}, "glow": "#fff4e044"},
+		{"id": "fish_shoals", "name": "Fish Shoals", "symbol": "F", "color": "#7fd0d8", "income": {"food": 8}},
+		{"id": "blood_coral_reef", "name": "Blood Coral Reef", "symbol": "B", "color": "#d8404a", "income": {"red_gems": 2}, "glow": "#ff6a6a55"},
+		{"id": "turtle_grounds", "name": "Turtle Grounds", "symbol": "T", "color": "#8fbf7a", "income": {"food": 5, "gold": 1}},
+		{"id": "kelp_beds", "name": "Kelp Beds", "symbol": "K", "color": "#5f8a4a", "income": {"food": 7}},
+		{"id": "seal_rookery", "name": "Seal Rookery", "symbol": "S", "color": "#a8b8c0", "income": {"food": 5}},
+		{"id": "sea_glass_grotto", "name": "Sea-Glass Grotto", "symbol": "G", "color": "#5ad0a0", "income": {"green_gems": 2}, "glow": "#7affc066"},
+		{"id": "whispering_stalks", "name": "Whispering Stalks", "symbol": "W", "color": "#7a9a5a", "income": {"green_gems": 1}, "holy": true, "glow": "#c8ffb044", "loot": "ancient_treasure", "loot_chance": 40},
+		{"id": "drowned_palace", "name": "Drowned Palace", "symbol": "P", "color": "#7f9a90", "income": {"gold": 8}, "glow": "#7cff9a66", "loot": "ancient_treasure", "loot_chance": 100, "battle_layout": "ruins_rubble"},
+		{"id": "temple_of_the_sleeper", "name": "Temple of the Sleeper", "symbol": "T", "color": "#5f8a7a", "income": {"blue_gems": 2}, "glow": "#7cff9a99", "loot": "ancient_treasure", "loot_chance": 60, "battle_layout": "rift_stones"},
+		{"id": "hall_of_tablets", "name": "Hall of Tablets", "symbol": "H", "color": "#8f9a80", "income": {"blue_gems": 1}, "glow": "#7cff9a55", "loot": "ancient_treasure", "loot_chance": 80, "battle_layout": "ruins_rubble"},
+		{"id": "statue_garden", "name": "Statue Garden", "symbol": "S", "color": "#a0aca4", "income": {"stone": 6}, "battle_layout": "rift_stones"},
+		{"id": "coral_market", "name": "Coral-choked Market", "symbol": "M", "color": "#c08a80", "income": {"gold": 7}, "battle_layout": "ruins_rubble"},
+		{"id": "vent_forge", "name": "Vent Forge", "symbol": "V", "color": "#6a4a50", "income": {"iron": 8}, "glow": "#ff8a4aaa"},
+		{"id": "black_pearl_oyster", "name": "Black Pearl Oyster", "symbol": "O", "color": "#3a4a6a", "income": {"blue_gems": 2}, "glow": "#6af0e877"},
+		{"id": "leviathan_grave", "name": "Leviathan Grave", "symbol": "L", "color": "#c8ccd8", "loot": "ancient_treasure", "loot_chance": 100, "battle_layout": "ruins_rubble"},
+		{"id": "jewel_workshops", "name": "Jewel Workshops", "symbol": "J", "color": "#d8b04a", "income": {"gold": 8, "stone": 2}, "glow": "#ffe0a066"},
+		{"id": "pearl_lamp_gardens", "name": "Pearl Lamp Gardens", "symbol": "L", "color": "#f4ecd0", "income": {"blue_gems": 2}, "glow": "#fff4d8bb"}
 	]
 }

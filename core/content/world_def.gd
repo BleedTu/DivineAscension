@@ -7,6 +7,7 @@ extends RefCounted
 ##   as in Hell.
 ## - "clouds": open sky with islands of lasting cloud and small clouds that drift every month ([CloudGenerator]),
 ##   as in the Cloud Realm.
+## - "sea": the ground beneath the sea of the world it is a subworld of ([SeaDef], [SeaGenerator]).
 
 ## A band of the noise range (0..1) that becomes one terrain. Bands are checked in order; the first whose
 ## [member upper] is above the value wins.
@@ -86,6 +87,7 @@ const LOWLAND: String = "@lowland"
 const NOISE: String = "noise"
 const REGIONS: String = "regions"
 const CLOUDS: String = "clouds"
+const SEA: String = "sea"
 
 ## How a count written for a world's base size grows with the map ([method scaled]): with its area (twice as
 ## wide and tall, four times as many), with its side (twice as many) or not at all.
@@ -119,6 +121,8 @@ var generator_type: String = NOISE
 var layout: RegionLayoutDef = null
 ## The clouds generator's settings; null for other worlds.
 var clouds: Clouds = null
+## The sea generator's settings and biomes; null for other worlds.
+var sea: SeaDef = null
 ## The world seen far below through this world's open sky and gaps between its clouds (same size, tile under
 ## tile); "" for none. Drawing only.
 var below: String = ""
@@ -179,6 +183,10 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 		def.layout = RegionLayoutDef.from_dict(generator, def.id, errors)
 	elif def.generator_type == CLOUDS:
 		def.clouds = Clouds.from_dict(generator, def.id, errors)
+	elif def.generator_type == SEA:
+		def.sea = SeaDef.from_dict(generator, def.id, errors)
+		if def.layer != BENEATH:
+			errors.append("world '%s': the sea generator needs a parent world to lie beneath" % def.id)
 	elif def.generator_type != NOISE:
 		errors.append("world '%s': unknown generator type '%s'" % [def.id, def.generator_type])
 	def.noise_frequency = DictRead.get_float(generator, "noise_frequency", 0.09)
@@ -234,7 +242,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 		errors.append("world entry without an id")
 	if def.width < 8 or def.height < 8:
 		errors.append("world '%s': map must be at least 8x8" % def.id)
-	if def.elevation_bands.is_empty() and def.layout == null and def.clouds == null:
+	if def.elevation_bands.is_empty() and def.layout == null and def.clouds == null and def.sea == null:
 		errors.append("world '%s': no elevation_bands" % def.id)
 	return def
 
@@ -293,6 +301,8 @@ func referenced_terrain() -> PackedStringArray:
 		ids.append_array([clouds.open, clouds.solid, clouds.drifting])
 	if layout != null:
 		ids.append_array(layout.referenced_terrain())
+	if sea != null:
+		ids.append_array(sea.referenced_terrain())
 	return ids
 
 

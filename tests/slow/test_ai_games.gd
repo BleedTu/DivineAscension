@@ -71,7 +71,9 @@ func _tame(faction_id: String) -> void:
 		var core: GameCore = GameCore.new_game(db, setup)
 		var worlds: Array[int] = []
 		for world_id: String in db.worlds_linked_from(setup.world_id, false):
-			worlds.append(core.state.world_index_of(world_id))
+			# The bots do not go beneath the sea yet.
+			if db.get_world(world_id).sea == null:
+				worlds.append(core.state.world_index_of(world_id))
 		var tamed: Dictionary[int, int] = {}
 		while core.state.turn < TAME_MONTHS and not core.state.is_over() and _wild(db, core, worlds) > 0:
 			for event: GameEvent in ConquestBot.play_turn(core, 0):

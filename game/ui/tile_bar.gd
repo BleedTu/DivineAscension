@@ -88,7 +88,8 @@ func _ready() -> void:
 	column.custom_minimum_size = Vector2(WIDTH, 0)
 	_build_tile(_half(column, func() -> void: tile_pressed.emit(_pos)))
 	_region = _half(column, func() -> void:
-		region_pressed.emit(_pos.world, Game.core.state.worlds[_pos.world].regions.region_at(_pos.cell)))
+		var land: int = RegionControl.ground_of(Game.core.state, _pos.world)
+		region_pressed.emit(land, Game.core.state.worlds[land].regions.region_at(_pos.cell)))
 	_build_region(_region)
 	_why = _column(column, 5)
 	_why.add_child(_rule())
@@ -205,14 +206,17 @@ func show_tile(pos: WorldPos, why: bool, planned: SiteDef = null) -> void:
 	var state: GameState = Game.core.state
 	var me: int = state.current().id
 	var explored: bool = Sight.explored(state, me, pos)
-	var map: RegionMap = RegionControl.on(state, pos.world) if explored else null
+	# Beneath the sea the regions are those of the world above.
+	var land: int = RegionControl.ground_of(state, pos.world)
+	var map: RegionMap = RegionControl.on(state, land) if explored else null
 	var region: int = map.region_at(pos.cell) if map != null else -1
-	var ocean: bool = map != null and map.list[region].ocean
+	var open_sea: bool = map != null and map.list[region].ocean
+	var ocean: bool = open_sea and land == pos.world
 	var site: SiteState = state.site_at(pos) if explored else null
 	var known: int = Sight.known_owner(Game.content, state, me, site) if site != null else Sight.UNKNOWN
 	if known == Sight.UNKNOWN:
 		site = null
-	_show_place(pos, site, known, explored, RegionInfo.name_of(pos.world, region) if ocean else "")
+	_show_place(pos, site, known, explored, RegionInfo.name_of(land, region) if ocean else "")
 	var goods: RegionInfo.Goods = RegionInfo.tile_goods(pos.world, pos.cell) if site != null else RegionInfo.Goods.new()
 	_fill_goods(_goods, RegionInfo.planned_goods(pos, planned) if planned != null else goods, map != null)
 	_show_planned(pos, planned)
@@ -226,17 +230,17 @@ func show_tile(pos: WorldPos, why: bool, planned: SiteDef = null) -> void:
 	_ring_slices = tile_slices(pos.world, pos.cell)
 	_ring.tooltip_text = told(Lang.t("Control of this tile"), _ring_slices)
 	_ring.queue_redraw()
-	var holder: int = RegionInfo.main_holder(pos.world, region)
-	_crown.visible = not ocean
+	var holder: int = RegionInfo.main_holder(land, region)
+	_crown.visible = not open_sea
 	_crown.modulate = MapView.owner_color(holder) if holder >= 0 else DIM
 	_crown.tooltip_text = RegionInfo.crown_text(holder)
-	_region_name.text = RegionInfo.name_of(pos.world, region)
+	_region_name.text = RegionInfo.name_of(land, region)
 	_bar.visible = not ocean
-	_bar_slices = slices_of(pos.world, region)
+	_bar_slices = slices_of(land, region)
 	_bar.tooltip_text = told(Lang.t("Control of the region"), _bar_slices)
 	_bar.queue_redraw()
-	_fill_goods(_region_goods, RegionInfo.goods(pos.world, region), true)
-	_show_people(pos.world, region)
+	_fill_goods(_region_goods, RegionInfo.goods(land, region), true)
+	_show_people(land, region)
 	if why and not ocean:
 		_show_reasons(pos)
 
@@ -403,7 +407,7 @@ static func _fill_goods(into: GridContainer, goods: RegionInfo.Goods, shared: bo
 func _show_reasons(pos: WorldPos) -> void:
 	var state: GameState = Game.core.state
 	var me: int = state.current().id
-	var map: RegionMap = state.worlds[pos.world].regions
+	var map: RegionMap = RegionControl.over(state, pos.world)
 	var now: int = map.strength_at(me, map.tile_of(pos.cell))
 	var parts: RegionControl.Parts = RegionControl.parts_at(Game.content, state, me, pos.world, pos.cell)
 	var goal: int = parts.total()
@@ -435,7 +439,7 @@ static func slices_of(world: int, region: int) -> Array[Slice]:
 static func tile_slices(world: int, cell: Vector2i) -> Array[Slice]:
 	var state: GameState = Game.core.state
 	var me: int = state.current().id
-	var map: RegionMap = state.worlds[world].regions
+	var map: RegionMap = RegionControl.over(state, world)
 	var known: bool = RegionControl.known_to(Game.content, state, me, world, map.region_at(cell)) \
 		or Sight.sees(Game.content, state, me, WorldPos.at(world, cell))
 	var found: Array[Slice] = []

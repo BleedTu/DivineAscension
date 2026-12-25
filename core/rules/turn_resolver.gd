@@ -63,6 +63,8 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	events.append_array(Perils.frost(content, state))
 	events.append_array(Independents.grow_lairs(content, state))
 	events.append_array(CloudDrift.drift(content, state))
+	events.append_array(Depths.flow(content, state))
+	events.append_array(Depths.breathe(content, state))
 	clock = _lap("world rules, lairs, clouds", clock)
 	events.append_array(WorldEvents.resolve_month(content, state))
 	clock = _lap("events", clock)

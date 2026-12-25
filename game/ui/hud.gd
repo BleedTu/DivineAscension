@@ -673,8 +673,8 @@ func open_economy(page: String = "") -> void:
 func open_place(pos: WorldPos, tile: bool) -> void:
 	if tile:
 		_tile_window.open(pos)
-	elif RegionControl.on(Game.core.state, pos.world) != null:
-		_region_window.open(pos.world, Game.core.state.worlds[pos.world].regions.region_at(pos.cell))
+	elif RegionControl.over(Game.core.state, pos.world) != null:
+		_region_window.open(RegionControl.ground_of(Game.core.state, pos.world), RegionControl.over(Game.core.state, pos.world).region_at(pos.cell))
 
 
 ## Opens the window about the rebels of seat [param seat] (-1: those who have fought the player longest).
@@ -914,11 +914,18 @@ func _on_events(events: Array[GameEvent]) -> void:
 					_chronicle.add(told_relation)
 			GameEvent.GATE_CROSSED:
 				if DictRead.get_int(event.data, "owner") == human:
-					_say(Lang.t("Your army passes through the gate into %s.") % MapView.world_name(DictRead.get_int(event.data, "to")))
+					var into: int = DictRead.get_int(event.data, "to")
+					var out_of: int = DictRead.get_int(event.data, "from")
+					var crossed: String = Lang.t("Your army passes through the gate into %s.")
+					if Game.core.state.worlds[into].above == out_of:
+						crossed = Lang.t("Your army dives down into %s.")
+					elif Game.core.state.worlds[out_of].above == into:
+						crossed = Lang.t("Your army comes up to %s again.")
+					_say(crossed % MapView.world_name(into))
 			GameEvent.ARMY_WORN, GameEvent.ARMY_BURNED:
 				if DictRead.get_int(event.data, "owner") == human:
 					var dead: bool = DictRead.get_int(event.data, "lost") > 0
-					if not dead and DictRead.get_string(event.data, "why") in ["cold", "fire"]:
+					if not dead and DictRead.get_string(event.data, "why") in ["cold", "fire", "pressure"]:
 						weathered += 1
 					else:
 						var worn: String = worn_text(event)
@@ -1040,8 +1047,8 @@ func _on_events(events: Array[GameEvent]) -> void:
 	if healed > 0:
 		_say(Lang.n("%d wound healed with rest in your armies.", "%d wounds healed with rest in your armies.", healed) % healed)
 	if weathered > 0:
-		_say(Lang.n("Cold or heat wears down %d of your armies: it needs a site of yours beside it.",
-			"Cold or heat wears down %d of your armies: they need a site of yours beside them.", weathered) % weathered)
+		_say(Lang.n("The land wears down %d of your armies. A site of yours beside it shelters from cold and heat.",
+			"The land wears down %d of your armies. A site of yours beside them shelters from cold and heat.", weathered) % weathered)
 	_collecting = false
 	if not battles.is_empty() or not _news.is_empty():
 		_report.show_report(heading, battles, _news)
@@ -1313,6 +1320,10 @@ func worn_text(event: GameEvent) -> String:
 			told = Lang.t("The cold wears down your army at (%d, %d).")
 		"fire":
 			told = Lang.t("The heat wears down your army at (%d, %d).")
+		"pressure":
+			told = Lang.t("The weight of the deep sea wears down your army at (%d, %d).")
+		"drowning":
+			told = Lang.t("Your army at (%d, %d) has run out of air and drowns: it must come up at once.")
 		"eruption":
 			told = Lang.t("The eruption burns your army at (%d, %d).")
 		"thaw":

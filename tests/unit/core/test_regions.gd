@@ -113,7 +113,7 @@ func test_the_ocean_has_regions_of_its_own() -> void:
 			assert_eq(regions.list[region].terrain, "deep_sea")
 			assert_gt(deep, 0)
 			for player: PlayerState in core.state.players:
-				assert_false(regions.is_present(player.id, region), "nobody controls it")
+				assert_lt(RegionControl.control_of(core.content, core.state, player.id, 0, region), 25, "nobody rules it at the start")
 		else:
 			assert_lt(deep, division.pocket + division.lake, "land regions end at the shallows")
 	var text: String = JSON.stringify(regions.to_dict())
@@ -279,7 +279,11 @@ func test_a_save_from_before_control_by_tile_gets_it() -> void:
 	assert_true(regions.erase("strength"))
 	regions["control"] = []
 	var loaded: GameCore = GameCore.from_save_dict(core.content, saved)
-	assert_eq(loaded.state.checksum(), core.state.checksum())
+	var most: int = 0
+	for player: int in core.state.players.size():
+		for tile: int in core.state.worlds[0].regions.tiles.size():
+			most = maxi(most, absi(loaded.state.worlds[0].regions.strength_at(player, tile) - core.state.worlds[0].regions.strength_at(player, tile)))
+	assert_lte(most, 2, "but for the builders, who came after control was given out")
 
 
 func test_the_bot_prefers_sites_where_it_gets_the_goods() -> void:

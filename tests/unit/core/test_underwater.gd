@@ -1,0 +1,248 @@
+extends GutTest
+## The world beneath the sea: how it is made ([SeaGenerator]), who can go there and stay ([Depths], [DiveCommand]), its light, its
+## currents, and the regions it shares with the sea above ([RegionControl]).
+
+const SEA: int = 1
+
+var core: GameCore
+
+
+## A sea of 12 x 6 tiles with land at its left end, and open sand beneath it.
+func before_each() -> void:
+	var rows: PackedStringArray = PackedStringArray()
+	for _y: int in 6:
+		rows.append("pp~~~~~~~~~~")
+	core = TestFixtures.arena_worlds([rows, rows])
+	var floor_map: WorldMap = WorldMap.create("underwater", 12, 6, "sand_shelf")
+	for y: int in 6:
+		floor_map.set_terrain(Vector2i(0, y), "sea_rock")
+		floor_map.set_terrain(Vector2i(1, y), "sea_rock")
+	floor_map.above = 0
+	core.state.worlds[SEA] = floor_map
+
+
+func _army(cell: Vector2i, traits: PackedStringArray, world: int = 0, units: Dictionary[String, int] = {"captain": 1, "militia": 2}) -> ArmyState:
+	var army: ArmyState = TestFixtures.add_army(core, 0, cell, units, world)
+	for trait_id: String in traits:
+		Traits.grant_army(core.content, army, trait_id, Traits.FOREVER)
+	army.rest(core.content)
+	return army
+
+
+func _dive(army: ArmyState) -> CommandResult:
+	return core.submit(DiveCommand.create(0, army.id))
+
+
+func test_the_world_beneath_the_sea_follows_the_sea_above() -> void:
+	var game: GameCore = TestFixtures.new_core(77)
+	var below: int = game.state.world_index_of("underwater")
+	assert_gt(below, 0)
+	var floor_map: WorldMap = game.state.worlds[below]
+	var above: WorldMap = game.state.worlds[floor_map.above]
+	assert_eq(above.def_id, "mortal_realm")
+	assert_eq([floor_map.width, floor_map.height], [above.width, above.height], "tile under tile")
+	var sea: SeaDef = game.content.get_world("underwater").sea
+	var under_land: int = 0
+	var places: Dictionary[String, bool] = {}
+	for y: int in above.height:
+		for x: int in above.width:
+			var cell: Vector2i = Vector2i(x, y)
+			var biome: SeaDef.Biome = sea.biome_of(floor_map.terrain_at(cell))
+			if not sea.is_sea(above.terrain_at(cell)):
+				under_land += 0 if biome == null else 1
+			elif biome != null:
+				places[biome.place] = true
+				if biome.place == SeaDef.DEEP:
+					assert_true(sea.deep.has(above.terrain_at(cell)), "the Abyss only under the deep")
+	assert_eq(under_land, 0, "rock under land")
+	assert_eq(places.size(), 5, "all five biomes: %s" % [places.keys()])
+	assert_gt(floor_map.currents.size(), 0)
+	for lane: WorldMap.Current in floor_map.currents:
+		assert_gte(lane.cells.size(), sea.current_length.x)
+		for index: int in lane.cells.size():
+			assert_true(game.content.get_terrain(floor_map.terrain_at(lane.cells[index])).passable)
+			assert_null(game.state.site_at(WorldPos.at(below, lane.cells[index])))
+			if index > 0:
+				assert_eq(Vector2(lane.cells[index]).distance_to(Vector2(lane.cells[index - 1])), 1.0)
+	assert_gt(game.state.sites_on(below).size(), 5)
+	assert_eq(TestFixtures.new_core(77).state.checksum(), game.state.checksum(), "the same seed, the same sea")
+	assert_eq(GameState.from_dict(game.state.to_dict()).checksum(), game.state.checksum(), "and it is saved")
+
+
+func test_small_waters_have_nothing_beneath_them() -> void:
+	var def: WorldDef = core.content.get_world("underwater")
+	var above: WorldMap = WorldMap.create("mortal_realm", 30, 30, "plains")
+	for y: int in range(2, 14):
+		for x: int in range(2, 28):
+			above.set_terrain(Vector2i(x, y), "sea")
+	above.set_terrain(Vector2i(20, 25), "sea")
+	var made: WorldMap = SeaGenerator.make(def, above, GameRng.from_seed(3))
+	assert_eq(made.terrain_at(Vector2i(20, 25)), "sea_rock")
+	assert_ne(made.terrain_at(Vector2i(10, 8)), "sea_rock")
+
+
+func test_who_can_dive() -> void:
+	var breather: ArmyState = _army(Vector2i(4, 1), ["water_breathing"])
+	assert_string_contains(_dive(breather).reason, "cannot dive")
+	var diver: ArmyState = _army(Vector2i(4, 2), ["diving"])
+	assert_string_contains(_dive(diver).reason, "cannot dive")
+	var both: ArmyState = _army(Vector2i(4, 3), ["diving", "water_breathing"])
+	var amphibian: ArmyState = _army(Vector2i(4, 4), ["amphibian"])
+	assert_true(_dive(both).ok)
+	assert_true(_dive(amphibian).ok)
+	assert_eq([both.pos.world, both.pos.cell, both.ap], [SEA, Vector2i(4, 3), 0], "the tile below, for the whole month")
+	assert_string_contains(_dive(both).reason, "whole month")
+	both.rest(core.content)
+	assert_true(_dive(both).ok)
+	assert_eq(both.pos.world, 0, "and up again")
+	amphibian.units.append(UnitState.create(core.state.new_id(), core.content.get_unit("militia")))
+	assert_eq(Depths.air_left(Traits.fighting_def(core.content, amphibian, amphibian.units[-1]), amphibian.units[-1]), -1, "the whole army has the trait")
+
+
+func test_where_one_cannot_dive() -> void:
+	var ashore: ArmyState = _army(Vector2i(1, 1), ["amphibian"])
+	assert_string_contains(_dive(ashore).reason, "no sea here")
+	core.state.worlds[SEA].set_terrain(Vector2i(5, 1), "trench")
+	var over_trench: ArmyState = _army(Vector2i(5, 1), ["amphibian"])
+	assert_string_contains(_dive(over_trench).reason, "no ground")
+	core.state.worlds[0].set_terrain(Vector2i(6, 1), "fjord_ice")
+	var on_ice: ArmyState = _army(Vector2i(6, 1), ["amphibian"])
+	assert_string_contains(_dive(on_ice).reason, "Ice")
+	var beneath_ice: ArmyState = _army(Vector2i(6, 1), ["amphibian"], SEA)
+	assert_string_contains(_dive(beneath_ice).reason, "Ice")
+	TestFixtures.add_army(core, 1, Vector2i(7, 1), {"captain": 1}, SEA)
+	var over_foes: ArmyState = _army(Vector2i(7, 1), ["amphibian"])
+	assert_string_contains(_dive(over_foes).reason, "Enemies")
+	var fish: ArmyState = _army(Vector2i(8, 1), ["marine"], SEA)
+	assert_string_contains(_dive(fish).reason, "out of the water")
+
+
+func test_divers_have_air_for_six_months_and_then_drown() -> void:
+	var divers: ArmyState = _army(Vector2i(4, 3), ["diving", "water_breathing"], SEA)
+	var at_home: ArmyState = _army(Vector2i(5, 3), ["amphibian"], SEA)
+	var full: int = divers.units[0].hp
+	for month: int in Depths.AIR_MONTHS:
+		assert_eq(Depths.air_left(Traits.fighting_def(core.content, divers, divers.units[0]), divers.units[0]), Depths.AIR_MONTHS - month)
+		assert_eq(Depths.breathe(core.content, core.state).size(), 0)
+	assert_eq(divers.units[0].hp, full)
+	assert_eq(GameState.from_dict(core.state.to_dict()).get_army(divers.id).units[0].under, 6, "saved")
+	var events: Array[GameEvent] = Depths.breathe(core.content, core.state)
+	assert_eq([events.size(), events[0].data["why"]], [1, "drowning"])
+	assert_eq(divers.units[0].hp, full - ceili(full / 2.0), "half of all it has")
+	Depths.breathe(core.content, core.state)
+	assert_null(core.state.get_army(divers.id), "after two months they are dead")
+	assert_eq(at_home.units.size(), 3)
+
+
+func test_all_air_is_back_above_and_none_is_left_without_the_trait() -> void:
+	var divers: ArmyState = _army(Vector2i(4, 3), ["diving", "water_breathing"], SEA)
+	for _month: int in 4:
+		Depths.breathe(core.content, core.state)
+	divers.pos = WorldPos.at(0, Vector2i(4, 3))
+	Depths.breathe(core.content, core.state)
+	assert_eq(divers.units[0].under, 0)
+	divers.pos = WorldPos.at(SEA, Vector2i(4, 3))
+	Traits.remove(core.content, divers, "water_breathing")
+	assert_eq(Depths.breathe(core.content, core.state).size(), 1, "the pill wears off: they drown at once")
+
+
+func test_the_deep_wears_down_who_is_not_born_to_it() -> void:
+	core.state.worlds[SEA].set_terrain(Vector2i(4, 3), "abyssal_plain")
+	TestFixtures.add_site(core, "vent_forge", Vector2i(4, 4), 0, SEA)
+	var army: ArmyState = _army(Vector2i(4, 3), ["amphibian"], SEA)
+	assert_eq(Perils.exposed_to(core.content, core.state, army).harm_type, "pressure", "no site shelters from it")
+	var share: float = Perils.share_for(Traits.fighting_def(core.content, army, army.units[0]), "pressure", 8)
+	assert_eq(share, 8.0)
+	Traits.grant_army(core.content, army, "deep_dweller", Traits.FOREVER)
+	assert_eq(Perils.share_for(Traits.fighting_def(core.content, army, army.units[0]), "pressure", 8), 0.0)
+	Traits.remove(core.content, army, "deep_dweller")
+	Traits.grant_army(core.content, army, "marine", Traits.FOREVER)
+	assert_eq(Perils.share_for(Traits.fighting_def(core.content, army, army.units[0]), "pressure", 8), 0.0)
+
+
+func test_how_far_one_sees_depends_on_the_biome() -> void:
+	var army: ArmyState = _army(Vector2i(6, 3), ["amphibian"], SEA)
+	assert_eq(Depths.sight_of(core.content, core.state, army), 4, "far among the corals")
+	core.state.worlds[SEA].set_terrain(Vector2i(6, 3), "abyssal_plain")
+	assert_eq(Depths.sight_of(core.content, core.state, army), 1, "almost nothing in the Abyss")
+	Traits.grant_unit(core.content, army, army.units[1], "glowing", Traits.FOREVER)
+	assert_eq(Depths.sight_of(core.content, core.state, army), core.content.sight_army, "but for who glows")
+	army.pos = WorldPos.at(0, Vector2i(6, 3))
+	assert_eq(Depths.sight_of(core.content, core.state, army), core.content.sight_army)
+
+
+func test_currents_carry_armies() -> void:
+	var lane: WorldMap.Current = WorldMap.Current.new()
+	for x: int in range(3, 9):
+		lane.cells.append(Vector2i(x, 2))
+	core.state.worlds[SEA].currents.append(lane)
+	var army: ArmyState = _army(Vector2i(3, 2), ["amphibian"], SEA)
+	var beside: ArmyState = _army(Vector2i(3, 3), ["amphibian"], SEA)
+	assert_eq(Depths.flow(core.content, core.state).size(), 1)
+	assert_eq([army.pos.cell, beside.pos.cell], [Vector2i(6, 2), Vector2i(3, 3)])
+	Depths.flow(core.content, core.state)
+	assert_eq(army.pos.cell, Vector2i(8, 2), "no farther than its end")
+	assert_eq(Depths.flow(core.content, core.state).size(), 0)
+	army.pos = WorldPos.at(SEA, Vector2i(3, 2))
+	TestFixtures.add_army(core, 1, Vector2i(5, 2), {"captain": 1}, SEA)
+	core.state.armies.values()[-1].attack_target = WorldPos.at(SEA, Vector2i(5, 3))
+	Depths.flow(core.content, core.state)
+	assert_eq(army.pos.cell, Vector2i(4, 2), "not onto a tile where enemies stand")
+	army.pos = WorldPos.at(SEA, Vector2i(6, 2))
+	army.attack_target = WorldPos.at(SEA, Vector2i(6, 3))
+	Depths.flow(core.content, core.state)
+	assert_eq(army.pos.cell, Vector2i(6, 2), "nor who holds on to attack")
+
+
+func test_nobody_flies_beneath_the_sea() -> void:
+	var dragon: UnitDef = core.content.get_unit("red_dragon")
+	assert_eq(Traits.step_cost(dragon, core.content.get_terrain("kelp_forest")), 3)
+	assert_eq(Traits.step_cost(dragon, core.content.get_terrain("glacier")), 1)
+
+
+func test_a_region_goes_on_beneath_its_sea() -> void:
+	var game: GameCore = GameCore.new_game(TestFixtures.content(), _with_regions(5))
+	var state: GameState = game.state
+	var below: int = state.world_index_of("underwater")
+	var map: RegionMap = RegionControl.over(state, below)
+	assert_eq(map, state.worlds[0].regions)
+	assert_null(state.worlds[below].regions, "it has none of its own")
+	var coast: SiteState = null
+	var deep: SiteState = null
+	for site: SiteState in state.sites_on(below):
+		if map.list[map.region_at(site.pos.cell)].ocean:
+			deep = site if deep == null and game.content.get_site(site.def_id).income.size() > 0 else deep
+		elif coast == null and game.content.get_site(site.def_id).income.size() > 0:
+			coast = site
+	assert_not_null(coast)
+	assert_not_null(deep)
+	var region: int = map.region_at(coast.pos.cell)
+	var paying: int = RegionControl.paying_sites(game.content, state, 0, region).size()
+	assert_true(RegionControl.sunken_sites(game.content, state, 0, region).has(coast))
+	assert_false(RegionControl.paying_sites(game.content, state, 0, region).has(coast), "the land above counts by its own sites")
+	for site: SiteState in [coast, deep]:
+		assert_eq(RegionControl.parts_at(game.content, state, 0, below, site.pos.cell).held, 0)
+		site.owner = 0
+		assert_eq(RegionControl.parts_at(game.content, state, 0, below, site.pos.cell).held, game.content.regions.held)
+		for _month: int in 12:
+			RegionControl.month_passed(game.content, state)
+		assert_gte(RegionControl.goods_of(state, 0, site), game.content.regions.held, "%s: holding it brings its goods" % site.def_id)
+		assert_gt(map.strength_at(0, map.tile_of(site.pos.cell)), 0, "strong on the sea above too")
+	assert_eq(RegionControl.paying_sites(game.content, state, 0, region).size(), paying)
+	assert_gt(RegionControl.control_of(game.content, state, 0, below, map.region_at(deep.pos.cell)), 0, "the open ocean is worth what lies beneath")
+	assert_null(Population.region_at(state, coast.pos), "nobody lives down there")
+	var again: GameCore = GameCore.from_save_dict(game.content, game.to_save_dict())
+	assert_eq(again.state.checksum(), state.checksum())
+
+
+func _with_regions(game_seed: int) -> GameSetup:
+	var setup: GameSetup = TestFixtures.two_humans(game_seed)
+	setup.regions = true
+	setup.map_size = 64
+	return setup
+
+
+func test_dive_orders_replay() -> void:
+	var again: Command = CommandCodec.from_dict(DiveCommand.create(0, 12).to_dict())
+	assert_true(again is DiveCommand)
+	assert_eq((again as DiveCommand).army_id, 12)

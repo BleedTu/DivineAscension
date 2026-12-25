@@ -29,12 +29,13 @@ func test_the_mortal_realm_and_its_subworlds_have_the_map_size() -> void:
 	assert_eq(_size_of(core, "mortal_realm"), Vector2i(64, 64))
 	assert_eq(_size_of(core, "cloud_realm"), Vector2i(64, 64), "a subworld is its parent's size")
 	assert_eq(_size_of(core, "underworld"), Vector2i(64, 64))
+	assert_eq(_size_of(core, "underwater"), Vector2i(64, 64))
 	assert_eq(_size_of(core, "heavenly_origin"), Vector2i(32, 32), "a world of its own takes its share")
 
 
 func test_subworlds_are_marked_as_such() -> void:
 	var content: ContentDB = TestFixtures.content()
-	assert_eq(content.subworlds_of("mortal_realm"), PackedStringArray(["cloud_realm", "underworld"]))
+	assert_eq(content.subworlds_of("mortal_realm"), PackedStringArray(["cloud_realm", "underworld", "underwater"]))
 	assert_eq(content.get_world("cloud_realm").layer, WorldDef.ABOVE)
 	assert_eq(content.get_world("underworld").layer, WorldDef.BENEATH)
 	assert_eq(content.get_world("cloud_realm").below, "mortal_realm", "the sky shows its parent below")

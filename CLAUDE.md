@@ -14,7 +14,7 @@ Godot: `G=/c/Users/Anwender/Desktop/Godot_v4.7.2-stable_win64.exe` (the scripts 
 | A unit's stats, weapons or spells | `tools/balance.gd --unit=<id>` (a sanity check, not a target) | ~15 s |
 | AI, economy or battle rules | `tools/ai_games.sh` (20 games in parallel; shows what changed from main, for finding bugs, not for evening out factions) | ~2 min |
 | Unit art | `tools/fit_sprite.gd --unit=<id>` (`--fix` to move it into place) | ~2 s |
-| An attack GIF | `"$G" --headless --path . -s res://tools/cut_animation.gd -- --gif=<file> --unit=<id>`, then fit_sprite `--fix`; check frames with the arena and `--anim-time=0.1` / `0.25` / `0.5` | ~2 s |
+| An attack GIF | `"$G" --headless --path . -s res://tools/cut_animation.gd -- --gif=<file> --unit=<id>` (`--idle=<png>` brings the standing picture too, `--flip` mirrors art that faces left, `--release=<n>` the frame of the hit), then fit_sprite `--fix`; check frames with the arena and `--anim-time=0.1` / `0.25` / `0.5` | ~2 s |
 | How something looks in battle | `"$G" --path . -- --arena=<unit>*6:militia*8 --zoom=90 --screenshot=<file>.png` | ~4 s |
 | How map art looks (terrain, trees) | `"$G" --path . -- --seed=7 --fog=off --map-size=64 --map-zoom=2 --map-focus=30,20 --screenshot=<file>.png` (games are 128 x 128 unless `--map-size` says otherwise; 64 starts fastest) | ~4 s |
 | A change in play (any cheat: resources, units, teleport, sites, test battles) | F12 in the game (the debug panel); `--debug-panel=<tab>` with `--screenshot` | — |
@@ -53,4 +53,5 @@ Look at a screenshot only when fit_sprite flags a cut or the arena view is neede
 - Every text the player sees goes through `Lang.t("...")` (`Lang.n` for counts), never built from pieces of English; check with a `--lang=pseudo` screenshot (untranslated text is the unmarked text). Content names are translated when content loads. Error messages for content writers and the debug panel stay English.
 - Battles and games are deterministic by seed. A speed-up must leave results identical: compare `Battle.Report.to_dict()` before and after.
 - Never commit `Lore - Factions - Worlds.txt` or the changed `assets/templates/*.import` files.
+- `UserAssets/` is the user's own drop folder for sprites, animations and projectiles. It is not part of the project: Git ignores it, its `.gdignore` keeps Godot from importing it, and nothing in the game, the data or the tools may load from it. Never change, rename or delete anything in it. Take art from it only for a unit that is in the game or is being made right now, and only when the design or the file name fits that unit: copy it to `assets/units/` and fit the copy (`tools/fit_sprite.gd`, `tools/cut_animation.gd`). Sprites without a unit are designs the user has not presented yet: make no units for them.
 - Branches come from `origin/main` after `git fetch`; commit messages follow `.gitmessage`.

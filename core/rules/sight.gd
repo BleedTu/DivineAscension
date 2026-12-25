@@ -89,7 +89,7 @@ static func explore(content: ContentDB, state: GameState, viewer: int, events: A
 			var place: Array = step if step is Array else []
 			if place.size() >= 3:
 				spots.append(Vector4i(roundi(DictRead.to_float(place[0])), roundi(DictRead.to_float(place[1])),
-					roundi(DictRead.to_float(place[2])), content.sight_army))
+					roundi(DictRead.to_float(place[2])), Depths.sight_of(content, state, army) if roundi(DictRead.to_float(place[2])) == army.pos.world else content.sight_army))
 	_fit(state, player.explored)
 	_mark(state, player.explored, spots)
 	for spot: Vector4i in spots:
@@ -116,12 +116,15 @@ static func _look_around(content: ContentDB, state: GameState, player: PlayerSta
 static func _spots(content: ContentDB, state: GameState, player: PlayerState) -> Array[Vector4i]:
 	var spots: Array[Vector4i] = []
 	for army: ArmyState in state.armies_of(player.id, true):
-		spots.append(Vector4i(army.pos.cell.x, army.pos.cell.y, army.pos.world, content.sight_army))
+		spots.append(Vector4i(army.pos.cell.x, army.pos.cell.y, army.pos.world, Depths.sight_of(content, state, army)))
 		var gate: SiteState = state.site_at(army.pos)
 		if gate != null and gate.link != null:
 			spots.append(Vector4i(gate.link.cell.x, gate.link.cell.y, gate.link.world, THROUGH_GATE))
 	for site: SiteState in state.sites_of(player.id):
 		var far: int = far_of(content, site.def_id) if Garrisons.mans(content, state, site) else content.sight_site
+		# Beneath the sea nobody looks farther than the light reaches.
+		var biome: SeaDef.Biome = Depths.biome_at(content, state, site.pos)
+		far = mini(far, biome.sight) if biome != null else far
 		spots.append(Vector4i(site.pos.cell.x, site.pos.cell.y, site.pos.world, far))
 	return spots
 
