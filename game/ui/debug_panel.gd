@@ -214,6 +214,10 @@ func _cheats_tab() -> Control:
 		command.amount = 100
 		Game.submit(command), "100 more free people in the region where the army stands"))
 	actions.add_child(_button("Next level", func() -> void: Game.submit(_army_cheat("level_up"))))
+	actions.add_child(_button("Madder", func() -> void:
+		var command: DebugCommand = _army_cheat("madden")
+		command.amount = Madness.STEP
+		Game.submit(command), "One more level of madness for every unit that is not immune. At the fifth they are Lost when the month ends"))
 	var people_row: HBoxContainer = HBoxContainer.new()
 	tab.add_child(people_row)
 	people_row.add_child(_button("Rebellion", func() -> void: Game.submit(_army_cheat("rebellion")), "The commoners of the region where the army stands rise up when this month ends"))

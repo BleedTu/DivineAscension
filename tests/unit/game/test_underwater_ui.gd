@@ -153,3 +153,19 @@ func test_the_bar_tells_of_light_and_currents() -> void:
 	add_child_autofree(bar)
 	bar.show_tile(pos, true)
 	assert_true(bar.visible)
+
+
+func test_tiles_that_wear_down_the_mind_say_so_and_the_news_names_the_mad() -> void:
+	var map: WorldMap = Game.core.state.worlds[below]
+	var warned: Dictionary[String, bool] = {}
+	for y: int in map.height:
+		for x: int in map.width:
+			var cell: Vector2i = Vector2i(x, y)
+			var terrain_id: String = map.terrain_at(cell)
+			if terrain_id in ["ruin_streets", "seagrass"] and not warned.has(terrain_id) and Madness.source_at(Game.content, Game.core.state, WorldPos.at(below, cell)) != 15:
+				warned[terrain_id] = RegionInfo.notes(WorldPos.at(below, cell), Game.content.get_terrain(terrain_id), null).any(func(note: RegionInfo.Note) -> bool:
+					return note.symbol == "madness")
+	assert_true(warned["ruin_streets"])
+	assert_false(warned["seagrass"])
+	var told: String = Hud.minds_text(GameEvent.make(GameEvent.MINDS_SLIPPED, {"pos": WorldPos.at(below, Vector2i(3, 4)).to_dict(), "rose": {"haunted": 2}, "turned": 1, "kept": true, "left": 0}))
+	assert_eq(told, "Madness in your army at (3, 4): 2 units are now Haunted. 1 is Lost: it became a Deep One and serves you.")

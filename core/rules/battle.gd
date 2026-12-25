@@ -124,6 +124,8 @@ class Fighter:
 	var flies: bool = false
 	## Hatched in this battle ([SpellDef]): in no army, and gone when it ends.
 	var hatched: bool = false
+	## Chance in percent each round to strike whoever is nearest ([constant TraitDef.UNHINGED]); 0 in an army that commands the corrupted.
+	var unhinged: int = 0
 	## The damage type of each heavy blow it took ([Wounds]), in order.
 	var heavy_blows: PackedStringArray = PackedStringArray()
 	## Enemies it killed and hit points of harm it dealt to enemies, for its experience ([Experience]).
@@ -882,6 +884,8 @@ static func _attack_phase(strike: Strike) -> void:
 			continue
 		if crowd.fighting[1 - fighter.side] == 0:
 			return
+		if fighter.unhinged > 0 and rng.range_int(1, 100) <= fighter.unhinged and _lash_out(strike, fighter):
+			continue
 		if not fighter.slotted.is_empty() and _cast(strike, fighter):
 			continue
 		var strikes_to: int = _reach_of(field, fighter, fighter.def.strikes_to())
@@ -904,6 +908,21 @@ static func _attack_phase(strike: Strike) -> void:
 				_attack(strike, fighter, _shot_at(strike, fighter, aim, ranged.reach), ranged)
 		elif fighter.blocked_by != null:
 			_break(field, fighter, rng, round_number, report)
+
+
+## The unhinged [param fighter] strikes at a friend when one stands nearer than any enemy; false when none does, then it fights on as ever.
+static func _lash_out(strike: Strike, fighter: Fighter) -> bool:
+	var weapon: WeaponDef = fighter.def.melee_weapon()
+	if weapon == null:
+		return false
+	var nearest: Fighter = null
+	for friend: Fighter in strike.crowd.friends_within(fighter, weapon.reach):
+		if friend.active() and (nearest == null or gap(fighter, friend) < gap(fighter, nearest)):
+			nearest = friend
+	if nearest == null or (strike.crowd.touched(fighter) and gap(fighter, nearest) >= 1 and strike.rng.range_int(0, 1) == 0):
+		return false
+	_strike(strike, fighter, nearest, weapon, 0, false)
+	return true
 
 
 ## Casts the first slotted spell that is ready and has a target. Returns whether a spell was cast.
@@ -1792,6 +1811,8 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 				var fighter: Fighter = Fighter.of(unit, Items.fighting_def(content, army, unit), army.id, side, in_water)
 				fighter.hit_and_run = army.battle_order == ArmyState.ORDER_HIT_AND_RUN
 				fighter.focus = army.battle_focus
+				if fighter.def.has_rule(TraitDef.UNHINGED) and not Madness.commanded(content, army):
+					fighter.unhinged = fighter.def.rule(TraitDef.UNHINGED)
 				if fighter.size > 1:
 					sizes[unit.id] = fighter.size
 				fighters.append(fighter)

@@ -21,6 +21,12 @@
 		"least": 60,
 		"each": 10
 	},
+	"madness": {
+		"_comment": "Hidden points that wear down minds (core/rules/madness.gd); every 25 are a level: Uneasy, Haunted, Unhinged, Broken, Lost. biomes: points for a month there (ids of a sea's biomes); sites: for a month beside such a site (only the worst source counts); battle: for a battle against units with this tag. fades: points lost a month away from all sources, below the third level. deserts: how likely a Broken soldier walks off each month, in percent. becomes: which unit a Lost one turns into, by its size and how it fought. faction: whom they join.",
+		"biomes": {"drowned_ruins": 5, "abyss": 8}, "sites": {"temple_of_the_sleeper": 15}, "battle": {"tag": "deep_one", "points": 3},
+		"fades": 3, "deserts": 10, "faction": "deep_ones",
+		"becomes": {"huge": "abyssal_behemoth", "large": "deep_one_devourer", "caster": "deep_one_tidecaller", "shooter": "deep_one_spearfisher", "shield": "deep_one_reefguard", "swift": "deep_one_lurker", "other": "deep_one_ravager"}
+	},
 	"director": {
 		"_comment": "The Game Director paces what roaming independents do to human players (core/rules/director.gd). It keeps a pressure from 0 to 100 for each: weighs = what each trouble adds (raid: a site of theirs raided; plundered: by rebels; site_lost; attacked: a battle others began; beaten: an army destroyed; rebellion: each one, every month; hunger: stores too small), eases = how much is gone each month. From peak on they get a breather of so many months (least, most), in which no new band is sent after them, and at least between months lie between two. bands: how many may be after a player at once: first, one more every so many months and every so many sites, never more than most; half as many from half the peak on. After calm months without trouble the whispers become precise, one more band may come, and camps near send raiders likelier (percent of their chance); in a breather rarer. It never more than doubles or halves a chance. near a strong army of the player it sends them rarer (rarer) as well. crowd: how much a band wants a site another is after already, in percent. luck: percent points more to find an item at a site for luck_months after a battle won against somebody about as strong or stronger; kept very small on purpose, 0 switches it off.",
 		"weighs": { "raid": 22, "plundered": 12, "site_lost": 25, "attacked": 10, "beaten": 30, "rebellion": 5, "hunger": 5 },

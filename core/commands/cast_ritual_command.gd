@@ -127,7 +127,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			data["count"] = count
 			data["units"] = summoned
 		RitualDef.HEAL:
-			var treated: int = Wounds.treat(content, army, ritual.cures)
+			var treated: int = Wounds.treat(content, army, ritual.cures) + Madness.treat(content, army, ritual.cures)
 			if treated > 0:
 				data["treated"] = treated
 			for unit_state: UnitState in army.units:
