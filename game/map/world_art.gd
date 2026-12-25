@@ -81,6 +81,7 @@ func start(game_content: ContentDB, state: GameState, world_index: int, font: Fo
 	_blend = _layer(BlendLayer.new())
 	_grid = _layer(Node2D.new())
 	_decor = _layer(DecorLayer.new())
+	_decor.set_map(content, map)
 	_names = _layer(Node2D.new())
 	_names.draw.connect(_draw_names)
 	_make_pictures(state, false)
@@ -216,6 +217,7 @@ func _start_rows(state: GameState, first: bool = true) -> void:
 	copy.width = map.width
 	copy.height = map.height
 	copy.palette = map.palette.duplicate()
+	copy.above = map.above
 	copy.tiles = map.tiles.duplicate()
 	var next_ground: GroundMap = GroundMap.of(content, copy, world)
 	var next_trees: DecorLayer.Rows = DecorLayer.prepare(content, copy, world)

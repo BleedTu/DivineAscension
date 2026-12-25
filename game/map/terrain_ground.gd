@@ -6,6 +6,9 @@ extends RefCounted
 ## tiles are looked up in a [GroundMap]. Shared by the map's ground and the blending of terrain edges
 ## ([BlendLayer]), which must agree on what each tile shows.
 
+## Ground pictures with this many pixels a tile or more are smoothed (a map tile is 64 at normal zoom).
+const FINE: float = 128.0
+
 ## The terrain whose art is shown (forest tiles show "plains"); two tiles with the same key need no blending.
 var key: String = ""
 ## Whole-tile pictures to pick from by the tile; empty when the art is [member art].
@@ -44,6 +47,12 @@ static func of_terrain(content: ContentDB, terrain_id: String) -> TerrainGround:
 			ground.art = under[0] if not under.is_empty() else PlaceholderArt.texture("terrain", terrain.ground)
 		if ground.art != null:
 			ground.sheet = PlaceholderArt.terrain_tile(ground.art) < ground.art.get_width()
+			if PlaceholderArt.terrain_tile(ground.art) >= FINE:
+				# Finer than the map: smoothed at every size.
+				var smooth: CanvasTexture = CanvasTexture.new()
+				smooth.diffuse_texture = ground.art
+				smooth.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+				ground.art = smooth
 	var shown: TerrainDef = content.get_terrain(ground.key)
 	ground.water = shown != null and not shown.water.is_empty()
 	ground.rank = (shown.blend if shown != null else 0) * 1000 + content.terrain_order.find(ground.key)

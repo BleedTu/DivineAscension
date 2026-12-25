@@ -134,14 +134,14 @@ static func biome_at(content: ContentDB, state: GameState, pos: WorldPos) -> Sea
 static func current_at(state: GameState, pos: WorldPos) -> Vector2i:
 	var lanes: Array[WorldMap.Current] = state.worlds[pos.world].currents
 	for index: int in lanes.size():
-		var along: int = lanes[index].cells.find(pos.cell)
+		var along: int = lanes[index].along(pos.cell)
 		if along >= 0:
 			return Vector2i(index, along)
 	return Vector2i(-1, -1)
 
 
 ## The currents carry every army in them along, unless it waits to attack: as far as they flow in a month, up to their end or to a tile
-## where enemies stand.
+## where enemies stand. An army beside the middle of a broad one stays beside it as long as it is that broad.
 static func flow(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for world: int in state.worlds.size():
@@ -153,16 +153,19 @@ static func flow(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			var at: Vector2i = current_at(state, army.pos)
 			if at.x < 0 or army.attack_target != null:
 				continue
-			var lane: Array[Vector2i] = map.currents[at.x].cells
+			var lane: WorldMap.Current = map.currents[at.x]
 			var path: Array[Array] = []
-			for along: int in range(at.y + 1, mini(at.y + sea.current_speed, lane.size() - 1) + 1):
-				var next: WorldPos = WorldPos.at(world, lane[along])
+			var to: WorldPos = army.pos
+			for along: int in range(at.y + 1, mini(at.y + sea.current_speed, lane.cells.size() - 1) + 1):
+				var ahead: Vector2i = to.cell + lane.cells[along] - lane.cells[along - 1]
+				var next: WorldPos = WorldPos.at(world, ahead if lane.along(ahead) == along else lane.cells[along])
 				if not ConquestRules.hostile_armies_at(content, state, next, army.owner).is_empty():
 					break
 				path.append([next.cell.x, next.cell.y, world])
+				to = next
 			if path.is_empty():
 				continue
 			var from: WorldPos = army.pos.duplicate_pos()
-			army.pos = WorldPos.at(world, lane[at.y + path.size()])
+			army.pos = to
 			events.append(GameEvent.make(GameEvent.ARMY_MOVED, {"army": army.id, "from": from.to_dict(), "to": army.pos.to_dict(), "path": path}))
 	return events

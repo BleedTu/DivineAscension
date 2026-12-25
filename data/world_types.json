@@ -1,0 +1,22 @@
+{
+	"_comment": "The kinds of world a new game can be played on (New game: World). The first is the default. Each says how the land and sea of the starting world (the first in data/worlds.json, a noise world) lie; its climate, sites and regions, and the world beneath its sea, follow from that (core/rules/land_shape.gd). Fields: id, name, description (the tooltip players choose by); elevation_bands (the heights at which each terrain begins, instead of the world's own); land: how much land there is, as a share of the usual (less: a broader ocean around it); inland_sea: a sea in the middle, size = half its breadth as a share of the map's side [least, most], channels = how many join it to the ocean, channel = how many tiles broad they are, ford = the terrain where armies cross all of them but the first (without it the land would fall apart); inlets: arms of the sea winding into the land from all around, count = how many, reach = how far from the border toward the middle (0..1) [least, most], width = tiles broad [at the inner end, at the mouth]; strait: a sea from north to south that parts the land in two, size = its breadth as a share of the map's side, bridge = tiles broad of the one bridge of land across it.",
+	"world_types": [
+		{"id": "continent", "name": "Continent",
+		  "description": "One great land with the ocean all around it, and lakes here and there. The usual world."},
+		{"id": "great_ocean", "name": "Great Ocean",
+		  "description": "A smaller land, a fifth less of it than usual, in a wide ocean. More sea to explore below, less room above.",
+		  "land": 0.8},
+		{"id": "inland_sea", "name": "Inland Sea",
+		  "description": "A wide sea lies in the middle of the land. Three narrow channels join it to the ocean; armies wade through two of them at a ford.",
+		  "inland_sea": {"size": [0.16, 0.22], "channels": 3, "channel": [2, 3], "ford": "ford"}},
+		{"id": "broken_coast", "name": "Broken Coast",
+		  "description": "Long arms of the sea wind deep into the land from every side. Headlands lie close together, but the way from one to the next is long.",
+		  "inlets": {"count": 11, "reach": [0.4, 0.75], "width": [2, 9]}},
+		{"id": "two_lands", "name": "Two Lands",
+		  "description": "A strait parts the world into a western and an eastern land. One bridge of land is the only way across on foot.",
+		  "strait": {"size": [0.11, 0.16], "bridge": 7}},
+		{"id": "highlands", "name": "Highlands",
+		  "description": "Mountains and hills wherever you look, and little sea. Armies move slowly, stone and ore are close, good farmland is rare.",
+		  "elevation_bands": [{"max": 0.12, "terrain": "deep_sea"}, {"max": 0.21, "terrain": "sea"}, {"max": 0.47, "terrain": "@lowland"}, {"max": 0.60, "terrain": "hills"}, {"max": 0.67, "terrain": "stone"}, {"max": 9.0, "terrain": "mountains"}]}
+	]
+}

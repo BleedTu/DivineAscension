@@ -26,6 +26,8 @@ var roaming: bool = false
 ## The map's size: the starting world's width and height in tiles, one of [member ContentDB.map_sizes]; 0 for the
 ## worlds' base sizes (tests and tools). See [method ContentDB.world_size].
 var map_size: int = 0
+## The kind of world: how the land and sea of the starting world lie ([WorldTypeDef]); "" for the default.
+var world_type: String = ""
 
 
 static func create(seed_value: int, world_def_id: String) -> GameSetup:
@@ -51,6 +53,8 @@ func validate(content: ContentDB) -> PackedStringArray:
 		problems.append("unknown world '%s'" % world_id)
 	if map_size != 0 and not content.map_sizes.has(map_size):
 		problems.append("map size %d is not one of %s" % [map_size, content.map_sizes])
+	if not world_type.is_empty() and content.get_world_type(world_type) == null:
+		problems.append("unknown world type '%s'" % world_type)
 	if seats.size() < 1:
 		problems.append("no players")
 	for seat: Seat in seats:
@@ -67,7 +71,7 @@ func to_dict() -> Dictionary:
 	for seat: Seat in seats:
 		seat_list.append({"name": seat.name, "faction": seat.faction_id, "ai": seat.is_ai})
 	# The seed is text: JSON numbers would lose 64-bit precision.
-	return {"seed": str(game_seed), "world": world_id, "seats": seat_list, "random_events": random_events, "fog": fog, "regions": regions, "roaming": roaming, "map_size": map_size}
+	return {"seed": str(game_seed), "world": world_id, "seats": seat_list, "random_events": random_events, "fog": fog, "regions": regions, "roaming": roaming, "map_size": map_size, "world_type": world_type}
 
 
 static func from_dict(data: Dictionary) -> GameSetup:
@@ -79,4 +83,5 @@ static func from_dict(data: Dictionary) -> GameSetup:
 	setup.regions = DictRead.get_bool(data, "regions", false)
 	setup.roaming = DictRead.get_bool(data, "roaming", false)
 	setup.map_size = DictRead.get_int(data, "map_size")
+	setup.world_type = DictRead.get_string(data, "world_type")
 	return setup

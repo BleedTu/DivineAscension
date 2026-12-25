@@ -36,9 +36,17 @@ var ground: String = ""
 ## Whether this terrain's map decorations sway in the wind and take on the grass's warm light (trees); without,
 ## they stand still and are drawn as they are (hills).
 var wind: bool = false
+## How they move instead of in the wind: "surge" (long plants that the water swings to and fro) or "steam" (they stand still, and
+## steam rises from the mouths assets/decor/<terrain id>_steam.json names); "" for neither.
+var motion: String = ""
+const SURGE: String = "surge"
+const STEAM: String = "steam"
 ## How much larger than its tile each map decoration is drawn (it stands in the tile's lower part and reaches
 ## over the tiles around it).
 var decor_scale: float = 1.3
+## How far up in its tile each decoration stands, as a share of the tile: 0 on its lower edge (trees, whose crowns reach over the tile
+## behind), more for one that should have its own ground on all sides.
+var decor_lift: float = 0.0
 ## How bright its map decorations are drawn (1 as painted; mountains a little darker, to sit on the grass).
 var decor_light: float = 1.0
 ## Its decorations are drawn in front of others they overlap, also those standing a row nearer (mountains over
@@ -84,8 +92,12 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef
 	def.conceals = DictRead.get_bool(data, "conceals")
 	def.ground = DictRead.get_string(data, "ground")
 	def.wind = DictRead.get_bool(data, "wind")
+	def.motion = DictRead.get_string(data, "motion")
+	if not def.motion.is_empty() and not [SURGE, STEAM].has(def.motion):
+		errors.append("terrain '%s': unknown motion '%s' (%s or %s)" % [def.id, def.motion, SURGE, STEAM])
 	def.decor_scale = clampf(DictRead.get_float(data, "decor_scale", 1.3), 0.5, 3.0)
 	def.blend = DictRead.get_int(data, "blend")
+	def.decor_lift = clampf(DictRead.get_float(data, "decor_lift", 0.0), 0.0, 1.0)
 	def.decor_light = clampf(DictRead.get_float(data, "decor_light", 1.0), 0.2, 2.0)
 	def.decor_front = DictRead.get_bool(data, "decor_front")
 	def.water = DictRead.get_string(data, "water")

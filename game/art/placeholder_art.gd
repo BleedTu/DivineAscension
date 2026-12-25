@@ -60,7 +60,7 @@ static func hp_bar_width(card_width: float) -> float:
 ## may also be drawn at 2x or 3x for sharper zooming; a 128 px unit is a large or huge being, a 256 px one a huge
 ## or enormous being (size 3 or 4) in finer detail. Every unit sprite is fitted to its card, whatever its size.
 const SIZES: Dictionary[String, Array] = {
-	"terrain": [32, 64, 96],
+	"terrain": [32, 64, 96, 128],
 	"sites": [28, 56, 84],
 	"units": [64, 128, 256],
 	"battle": [24, 48, 72],

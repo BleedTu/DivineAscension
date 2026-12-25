@@ -9,8 +9,8 @@
 			"ocean": 500,
 			"pocket": 60,
 			"isle": 12,
-			"water": ["sea", "deep_sea", "fjord", "fjord_ice"],
-			"cross": { "sea": 7, "deep_sea": 10, "fjord": 7, "fjord_ice": 7, "mountains": 9, "canyon_wall": 9, "glacier": 5, "stone": 4, "hills": 3, "swamp": 3 }
+			"water": ["sea", "deep_sea", "fjord", "fjord_ice", "ford"],
+			"cross": { "ford": 7, "sea": 7, "deep_sea": 10, "fjord": 7, "fjord_ice": 7, "mountains": 9, "canyon_wall": 9, "glacier": 5, "stone": 4, "hills": 3, "swamp": 3 }
 		}
 	],
 	"control": {

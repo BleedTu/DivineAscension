@@ -43,7 +43,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 		# A world beneath the sea has random numbers of its own, so the others are the same with it as without.
 		var dice: GameRng = initial.rng.derived(["sea", def.id]) if above >= 0 else initial.rng
 		results.append(WorldGenerator.generate(game_content, def, dice, starts, game_setup.map_size, game_setup.regions,
-			results[above].map if above >= 0 else null))
+			results[above].map if above >= 0 else null, game_content.get_world_type(game_setup.world_type) if world_index == 0 else null))
 		results[world_index].map.above = above
 		initial.worlds.append(results[world_index].map)
 	var world_def: WorldDef = game_content.get_world(game_setup.world_id)

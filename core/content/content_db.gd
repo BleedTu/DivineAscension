@@ -48,6 +48,9 @@ var terrain: Dictionary[String, TerrainDef] = {}
 var terrain_order: PackedStringArray = PackedStringArray()
 var worlds: Dictionary[String, WorldDef] = {}
 var world_order: PackedStringArray = PackedStringArray()
+## The kinds of world a new game can be played on ([WorldTypeDef]), and their ids in file order: the first is the default.
+var world_types: Dictionary[String, WorldTypeDef] = {}
+var world_type_order: PackedStringArray = PackedStringArray()
 ## The map sizes a new game can have (data/rules.json "map"): the Mortal Realm's width and height in tiles; the
 ## other worlds follow it ([method world_size]). [member default_map_size] is picked unless the player chooses.
 var map_sizes: Array[int] = [64, 128, 256, 512]
@@ -312,6 +315,10 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 		var def: WorldDef = WorldDef.from_dict(entry, db.errors)
 		db._add(db.worlds, def.id, def, "world")
 		db.world_order.append(def.id)
+	for entry: Dictionary in db._read_list(dir, "world_types.json", "world_types"):
+		var type: WorldTypeDef = WorldTypeDef.from_dict(entry, db.errors)
+		db._add(db.world_types, type.id, type, "world type")
+		db.world_type_order.append(type.id)
 	for entry: Dictionary in db._read_list(dir, "rituals.json", "rituals"):
 		var ritual: RitualDef = RitualDef.from_dict(entry, db.errors)
 		db._add(db.rituals, ritual.id, ritual, "ritual")
@@ -496,6 +503,13 @@ func get_unit(id: String) -> UnitDef:
 	if not units.has(id):
 		return null
 	return units[id]
+
+
+## The kind of world with [param id]; the default for "" (saves from before there were any), null for one that does not exist.
+func get_world_type(id: String) -> WorldTypeDef:
+	if id.is_empty() and not world_type_order.is_empty():
+		return world_types[world_type_order[0]]
+	return world_types[id] if world_types.has(id) else null
 
 
 func get_faction(id: String) -> FactionDef:
@@ -845,7 +859,7 @@ func _check_bands() -> void:
 ## Shows the content's names, descriptions and texts in the player's language ([Lang]); the data stays English.
 func _translate() -> void:
 	var defs: Array[Object] = []
-	for collection: Dictionary in [resources, terrain, worlds, units, weapons, spells, factions, sites, groups, battle_objects,
+	for collection: Dictionary in [resources, terrain, worlds, world_types, units, weapons, spells, factions, sites, groups, battle_objects,
 			rituals, items, events, secrets, traits, site_traits, bands]:
 		for def: Object in collection.values():
 			defs.append(def)
@@ -936,6 +950,12 @@ func _check_references() -> void:
 		for terrain_id: String in world.referenced_terrain():
 			if not terrain.has(terrain_id):
 				errors.append("world '%s' names unknown terrain '%s'" % [world.id, terrain_id])
+	for type: WorldTypeDef in world_types.values():
+		for band: WorldDef.Band in type.elevation_bands:
+			if band.terrain != WorldDef.LOWLAND and not terrain.has(band.terrain):
+				errors.append("world type '%s' names unknown terrain '%s'" % [type.id, band.terrain])
+		if not type.ford.is_empty() and not terrain.has(type.ford):
+			errors.append("world type '%s' names unknown terrain '%s'" % [type.id, type.ford])
 	for world: WorldDef in worlds.values():
 		for site_id: String in world.referenced_sites():
 			if not sites.has(site_id):

@@ -191,8 +191,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 		errors.append("world '%s': unknown generator type '%s'" % [def.id, def.generator_type])
 	def.noise_frequency = DictRead.get_float(generator, "noise_frequency", 0.09)
 	def.edge_sea = DictRead.get_bool(generator, "edge_sea", true)
-	def.elevation_bands = _read_bands(generator, "elevation_bands")
-	def.lowland_bands = _read_bands(generator, "lowland_bands")
+	def.elevation_bands = read_bands(generator, "elevation_bands")
+	def.lowland_bands = read_bands(generator, "lowland_bands")
 	if generator.has("climate"):
 		def.climate = ClimateDef.from_dict(DictRead.get_dict(generator, "climate"), def.id, errors)
 	def.start_terrain = DictRead.get_string(generator, "start_terrain")
@@ -306,7 +306,8 @@ func referenced_terrain() -> PackedStringArray:
 	return ids
 
 
-static func _read_bands(data: Dictionary, key: String) -> Array[Band]:
+## The bands under [param key] of [param data].
+static func read_bands(data: Dictionary, key: String) -> Array[Band]:
 	var bands: Array[Band] = []
 	for entry: Dictionary in DictRead.get_dict_array(data, key):
 		var band: Band = Band.new()

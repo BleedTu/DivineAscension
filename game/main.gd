@@ -21,6 +21,8 @@ extends Node
 ##   --relations          open the relations window at start, for screenshots
 ##   --empire             open the Senator's Empire window at start, for screenshots
 ##   --recruit            open the recruit window at start, for screenshots
+##   --new-game           open the New game window at start, for screenshots
+##   --world-type=ID      the kind of world to start on (data/world_types.json)
 ##   --world-info=<n>     open the window about world n (1 = the first), for screenshots
 ##   --troops             open the troop view of the selected army at start, for screenshots
 ##   --benchmark          measure how fast the map draws in several views, print it and quit ([FrameBenchmark]);
@@ -159,6 +161,7 @@ func _ready() -> void:
 	var game_seed: int = options["seed"].to_int() if options.has("seed") else randi()
 	var setup: GameSetup = Game.default_setup(game_seed, options["faction"] if options.has("faction") else "",
 		options["map-size"].to_int() if options.has("map-size") else -1)
+	setup.world_type = options["world-type"] if options.has("world-type") else ""
 	setup.fog = not options.has("fog") or options["fog"] != "off"
 	setup.regions = not options.has("regions") or options["regions"] != "off"
 	setup.roaming = not options.has("roaming") or options["roaming"] != "off"
@@ -179,6 +182,8 @@ func _ready() -> void:
 		_hud.toggle_relations()
 	if options.has("empire"):
 		_hud.toggle_imperial()
+	if options.has("new-game"):
+		_hud.open_new_game()
 	if options.has("recruit"):
 		_hud.open_recruit()
 	if options.has("land"):

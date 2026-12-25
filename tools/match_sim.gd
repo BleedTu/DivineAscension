@@ -4,9 +4,14 @@ extends SceneTree
 ## rate and how games were won, so changes to data/ can be checked against numbers. Run:
 ##   "$GODOT" --headless --path . -s res://tools/match_sim.gd -- --seeds=10 --months=200
 ##   --factions=a,b    only these factions      --quiet    only the summary
+##   --world-type=ID   on this kind of world (data/world_types.json); --map-size=64 on such a map (default: the worlds' base sizes)
 ##   --first=1         first seed (seeds first to first + seeds - 1); tools/ai_games.sh runs one seed a process
 ##
 ## Responsible for: numbers for tuning data/ (factions, units, rituals, items, events, Chaos). Changes no files.
+
+var _world_type: String = ""
+var _map_size: int = 0
+
 
 func _initialize() -> void:
 	var options: Dictionary[String, String] = {}
@@ -17,6 +22,8 @@ func _initialize() -> void:
 	var max_months: int = (options["months"] if options.has("months") else "200").to_int()
 	var first_seed: int = (options["first"] if options.has("first") else "1").to_int()
 	var quiet: bool = options.has("quiet")
+	_world_type = options["world-type"] if options.has("world-type") else ""
+	_map_size = options["map-size"].to_int() if options.has("map-size") else 0
 	var content: ContentDB = ContentDB.load_from_dir()
 	if not content.errors.is_empty():
 		print("Content errors:\n  " + "\n  ".join(content.errors))
@@ -55,6 +62,8 @@ func _initialize() -> void:
 func _play(content: ContentDB, game_seed: int, seats: PackedStringArray, max_months: int, played: Dictionary[String, int],
 		won: Dictionary[String, int], kinds: Dictionary[String, int], totals: Dictionary[String, int]) -> String:
 	var setup: GameSetup = GameSetup.create(game_seed, content.world_order[0])
+	setup.world_type = _world_type
+	setup.map_size = _map_size
 	for faction_id: String in seats:
 		setup.add_seat(faction_id, faction_id, true)
 		played[faction_id] = (played[faction_id] if played.has(faction_id) else 0) + 1

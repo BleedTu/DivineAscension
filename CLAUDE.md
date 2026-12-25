@@ -23,6 +23,7 @@ Godot: `G=/c/Users/Anwender/Desktop/Godot_v4.7.2-stable_win64.exe` (the scripts 
 | How long a month takes (after changing AI, battles or month-end rules) | `"$G" --headless --path . -s res://tools/month_benchmark.gd -- --players=8` (crowded game: AI turns and the month's end by step, against a 100 ms budget; `--players=2 --armies=0 --groups=0` for an ordinary game; `--map-size=256` for a big map, which takes longer) | ~60 s |
 | How fast the battle screen draws (after changing battle drawing) | `"$G" --path . -- --arena=<armies> --benchmark` (3 zooms; "/" splits a side into armies, e.g. `captain,militia*900/captain,archer*900:...`; `--banners=off --numbers=off --overview=off` to see what each costs) | ~15 s |
 | Placeholder art for a new terrain (another terrain's pictures in new colours) | `"$G" --headless --path . -s res://tools/recolour_art.gd -- --ground=<from>:<to> --dark=<hex> --light=<hex>` (`--decor=` for its trees or rocks), then `--import` | ~5 s |
+| **Map art in the lit style** (ruins, vents, corals, Naga halls, kelp, paving): new pictures, or polishing flat ones | `tools/lit_art.sh <name>` (e.g. `coral_reef`), look at `build/lit_art/sheet.png`, then again with `--install`. The process, step by step: `tools/lit_art/README.md` | ~10 s |
 | Map decoration art (a sheet of 256 px cells) | `"$G" --headless --path . -s res://tools/cut_decor.gd -- --sheet=<png> --terrain=<id> --dense=<row>` (single pictures: `--files=a.png,b.png`; landmarks: `--names=`) | ~2 s |
 
 Every script prints a short summary and only the failures. Read a log file in full only when a summary says something failed.
@@ -50,6 +51,7 @@ Look at a screenshot only when fit_sprite flags a cut or the arena view is neede
 - A headless script (`-s`) that hits a runtime error before `quit()` hangs: always run tools with `timeout`, and write output to a file, not a pipe, when debugging (Windows buffers piped output).
 - `QuickStart` stays the first autoload and uses none of our classes: it saves 4 seconds at every start.
 - Headless scripts cannot load `game/` screens that use the `Game` autoload; shared numbers (card sizes) live in `PlaceholderArt`.
+- When map decorations are polished or made new, use the lit style (`tools/lit_art/README.md`), the look the creative lead chose, not flat drawings with outlines. Save new models and layouts there, so every picture can be made again.
 - Every text the player sees goes through `Lang.t("...")` (`Lang.n` for counts), never built from pieces of English; check with a `--lang=pseudo` screenshot (untranslated text is the unmarked text). Content names are translated when content loads. Error messages for content writers and the debug panel stay English.
 - Battles and games are deterministic by seed. A speed-up must leave results identical: compare `Battle.Report.to_dict()` before and after.
 - Never commit `Lore - Factions - Worlds.txt` or the changed `assets/templates/*.import` files.

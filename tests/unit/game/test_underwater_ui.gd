@@ -48,19 +48,98 @@ func test_every_biome_has_a_look_of_its_own() -> void:
 	assert_eq(looks.size(), 5)
 	var map: WorldMap = Game.core.state.worlds[below]
 	var look: DepthsLook = DepthsLook.of(sea, map)
-	for picture: ImageTexture in [look.tint, look.murk, look.life, look.glimmer]:
+	for picture: ImageTexture in [look.tint, look.murk, look.life, look.glimmer, look.miasma]:
 		assert_eq(Vector2i(picture.get_size()), Vector2i(map.width, map.height), "a pixel a tile")
+
+
+func test_dark_clouds_hang_over_the_ruins_and_a_little_beyond() -> void:
+	var sea: SeaDef = Game.content.get_world("underwater").sea
+	var map: WorldMap = WorldMap.create("underwater", 60, 40, "abyssal_plain")
+	for y: int in range(15, 25):
+		for x: int in range(20, 30):
+			map.set_terrain(Vector2i(x, y), "ruin_streets")
+	var clouds: Image = DepthsLook.of(sea, map).miasma.get_image()
+	assert_gt(clouds.get_pixel(25, 20).r, 0.6, "over the city")
+	assert_between(clouds.get_pixel(31, 20).r, 0.05, 0.6, "thinner beside it")
+	assert_lt(clouds.get_pixel(50, 5).r, 0.02, "none far away")
+
+
+func test_steam_and_kelp_move() -> void:
+	assert_eq(DecorLayer._moves_of(Game.content.get_terrain("vent_field")), DecorLayer.WITH_STEAM)
+	assert_eq(DecorLayer._moves_of(Game.content.get_terrain("kelp_forest")), DecorLayer.IN_SURGE)
+	assert_eq(DecorLayer._moves_of(Game.content.get_terrain("forest")), DecorLayer.IN_WIND)
+	assert_eq(DecorLayer._moves_of(Game.content.get_terrain("collapsed_halls")), DecorLayer.STILL_ART)
+	var mouths: PackedVector4Array = DecorLayer.mouths_of("vent_field")
+	var pictures: int = PlaceholderArt.decor("vent_field").size()
+	assert_eq(mouths.size(), pictures * DecorLayer.MOUTHS, "for every picture")
+	for picture: int in pictures:
+		var first: Vector4 = mouths[picture * DecorLayer.MOUTHS]
+		assert_true(first.z > 0.0 and first.x > 0.1 and first.x < 0.9 and first.y > 0.1 and first.y < 0.9, "steam rises from picture %d" % picture)
+	assert_true(DecorLayer.mouths_of("forest").is_empty())
+
+
+func test_vents_stand_inside_their_ground_and_steam_each_in_its_own_way() -> void:
+	var map: WorldMap = WorldMap.create("underwater", 12, 12, "vent_field")
+	map.above = 0
+	var rows: DecorLayer.Rows = DecorLayer.prepare(Game.content, map, 1)
+	for _row: int in 12:
+		DecorLayer.fill_row(rows)
+	var ways: Dictionary[float, bool] = {}
+	for items: Array in rows.pieces.values():
+		for item: DecorLayer.Item in items:
+			ways[item.moves] = true
+			assert_between(item.moves, 0.2, 0.3, "still steam to the shader")
+	assert_gt(ways.size(), 5, "not all alike")
+	var lifted: Rect2 = rows.kinds[0].shapes[0]
+	var plain: Rect2 = DecorLayer.rect_of(PlaceholderArt.decor("vent_field")[0], Vector2.ZERO, Game.content.get_terrain("vent_field").decor_scale)
+	assert_almost_eq(plain.position.y - lifted.position.y, Game.content.get_terrain("vent_field").decor_lift * PlaceholderArt.MAP_TILE, 0.01)
+	assert_gt(Game.content.get_terrain("vent_field").blend, Game.content.get_terrain("abyssal_plain").blend, "its ground spreads over the plain")
+
+
+func test_nothing_stands_over_the_side_of_the_world() -> void:
+	var map: WorldMap = WorldMap.create("underwater", 6, 3, "kelp_forest")
+	map.above = 0
+	var rows: DecorLayer.Rows = DecorLayer.prepare(Game.content, map, 1)
+	for _row: int in 3:
+		DecorLayer.fill_row(rows)
+	var wide: float = 6.0 * PlaceholderArt.MAP_TILE
+	for items: Array in rows.pieces.values():
+		for item: DecorLayer.Item in items:
+			var over: float = item.rect.size.x * DecorLayer.OVER_EDGE + 0.01
+			assert_true(item.rect.position.x >= -over and item.rect.end.x <= wide + over, str(item.rect))
 
 
 func test_currents_are_drawn_along_their_way() -> void:
 	view.show_world(below)
 	var lanes: Array[WorldMap.Current] = Game.core.state.worlds[below].currents
-	assert_eq(view._currents.get_child_count(), lanes.size())
-	var points: PackedVector2Array = CurrentLayer.smooth(lanes[0].cells)
-	assert_eq(points[0], view.cell_center(lanes[0].cells[0]))
-	assert_eq(points[-1], view.cell_center(lanes[0].cells[-1]))
+	for _frame: int in lanes.size() + 1:
+		await get_tree().process_frame
+	assert_eq(view._currents.get_child_count(), lanes.size(), "one a frame")
+	var way: CurrentLayer.Way = CurrentLayer.smooth(lanes[0])
+	assert_eq(way.points[0] * PlaceholderArt.MAP_TILE, view.cell_center(lanes[0].cells[0]))
+	assert_eq(way.points[-1] * PlaceholderArt.MAP_TILE, view.cell_center(lanes[0].cells[-1]))
 	view.show_world(0)
 	assert_eq(view._currents.get_child_count(), 0)
+
+
+func test_a_current_is_drawn_as_broad_as_it_is() -> void:
+	var lane: WorldMap.Current = WorldMap.Current.new()
+	for x: int in 20:
+		lane.cells.append(Vector2i(x + 2, 5))
+	for x: int in range(6, 16):
+		lane.beside[Vector2i(x + 2, 4)] = x
+		lane.beside[Vector2i(x + 2, 6)] = x
+	var picture: Image = CurrentLayer._picture(lane, Rect2i(0, 0, 24, 10))
+	assert_true(_flows(picture, 12.5, 4.5) and _flows(picture, 12.5, 5.5) and _flows(picture, 12.5, 6.5), "three tiles broad in the middle")
+	assert_false(_flows(picture, 12.5, 2.5) or _flows(picture, 12.5, 8.5))
+	assert_true(_flows(picture, 3.5, 5.5))
+	assert_false(_flows(picture, 3.5, 4.5) or _flows(picture, 3.5, 6.5), "one tile at its end")
+	assert_gt(picture.get_pixel(16 * CurrentLayer.PIXELS, 22).r, picture.get_pixel(8 * CurrentLayer.PIXELS, 22).r, "farther along to the right")
+
+
+## Whether the current of [param picture] flows at ([param x], [param y]), in tiles.
+func _flows(picture: Image, x: float, y: float) -> bool:
+	return absf(picture.get_pixelv(Vector2i(Vector2(x, y) * CurrentLayer.PIXELS)).g) <= 1.0
 
 
 func test_the_bar_tells_of_light_and_currents() -> void:
