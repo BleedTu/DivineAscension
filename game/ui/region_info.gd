@@ -242,6 +242,9 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 			else Lang.t("Scorching heat: armies without a shelter lose %d%% a month")) % terrain.harm_percent))
 	if terrain.conceals:
 		found.append(Note.make("hidden", Lang.t("Hides armies")))
+	var lying: int = Items.on_ground(state, pos).size()
+	if lying > 0 and Sight.sees(Game.content, state, state.current().id, pos):
+		found.append(Note.make("chest", Lang.n("%d item lies here: an army on this tile can take it (U)", "%d items lie here: an army on this tile can take them (U)", lying) % lying, lying))
 	if site != null:
 		var def: SiteDef = Game.content.get_site(site.def_id)
 		var status: String = site_status(site)

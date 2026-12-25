@@ -154,6 +154,8 @@ var _cloud_fades: Dictionary[int, bool] = {}
 ## The sites (under the reach and paths MapView draws itself) and the army cards (over them).
 var _sites: Node2D
 var _armies: Node2D
+## The chests, over the armies.
+var _chests: ChestMarks
 ## Where the drawing functions of sites and army cards draw: the layer being drawn.
 var _canvas: CanvasItem
 var _name_font: SystemFont
@@ -203,6 +205,8 @@ func _ready() -> void:
 	_armies = Node2D.new()
 	add_child(_armies)
 	_armies.draw.connect(_draw_armies)
+	_chests = ChestMarks.new()
+	add_child(_chests)
 	add_child(regions.badges)
 	_ghost = Node2D.new()
 	_ghost.z_index = 1
@@ -1159,6 +1163,32 @@ func _draw_armies() -> void:
 			_draw_army(army, Rect2(_slide_point(slide) - size_px * 0.5, size_px))
 
 
+## Puts a chest wherever the player sees items lie on the ground.
+func _lay_chests() -> void:
+	_chests.clear()
+	var state: GameState = Game.core.state if Game.core != null else null
+	if state == null or state.ground.is_empty():
+		return
+	var me: int = state.current().id
+	for node: Vector3i in state.ground:
+		var pos: WorldPos = WorldPos.at(node.z, Vector2i(node.x, node.y))
+		if node.z != world_index or not _drawn.has_point(pos.cell) or not Sight.sees(Game.content, state, me, pos):
+			continue
+		var taken: bool = state.site_at(pos) != null
+		for army: ArmyState in state.armies_at(pos) + state.attacking_armies():
+			taken = taken or (shown_pos(army).equals(pos) and not Stealth.hidden_from(Game.content, state, me, army))
+		_add_chest(pos.cell, state.ground[node].size(), taken)
+
+
+## A chest for the [param count] items that lie on [param cell]; only a small one in its lower left corner when the tile is [param taken] by
+## an army or a site (their own numbers are there).
+func _add_chest(cell: Vector2i, count: int, taken: bool) -> void:
+	var rect: Rect2 = _inner(cell)
+	var side: float = rect.size.x * (0.4 if taken else 0.62)
+	var at: Vector2 = Vector2(rect.position.x + 1.0, rect.end.y - side - 1.0) if taken else rect.get_center() - Vector2(side, side) * 0.5
+	_chests.add(Rect2(at, Vector2(side, side)), cell, 0 if taken else count)
+
+
 ## Crossed swords on every tile that will be attacked when the month ends.
 func _draw_attacks() -> void:
 	var marked: Dictionary[Vector2i, bool] = {}
@@ -1205,6 +1235,7 @@ func _redraw() -> void:
 	_overlay.queue_redraw()
 	_sites.queue_redraw()
 	_armies.queue_redraw()
+	_lay_chests()
 
 
 ## Makes every world's art anew (a game started, or art read anew). Each is started at once (its pictures are made

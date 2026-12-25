@@ -1,7 +1,7 @@
 class_name HudLayout
 extends RefCounted
 ## Where things are on the map screen: the inspector ([TileBar]) in the middle of the bottom edge, the bars of rebellions
-## ([RebellionBars]) upright on its left, and the items, messages and other lines around them.
+## ([RebellionBars]) upright on its left, and the messages and other lines around them.
 
 const EDGE: float = 8.0
 const GAP: float = 6.0
@@ -15,8 +15,6 @@ var rebellion: Control
 ## The last of the buttons in the lower left corner: the bars stand above it when they reach that far.
 var corner: Control
 var inspector: TileBar
-## The item panel's column at the right edge.
-var items: Control
 var goals: Label
 var help: Control
 var message: Label
@@ -34,10 +32,6 @@ func place() -> void:
 	var reaches: float = root.size.x / 2.0 + beside - rebellion.get_combined_minimum_size().x
 	var lifted: float = minf(bottom, corner.position.y - root.size.y - GAP) if reaches < corner.position.x + corner.size.x + GAP else bottom
 	_corner(rebellion, Control.PRESET_CENTER_BOTTOM, Vector2(beside, lifted), Control.GROW_DIRECTION_BEGIN)
-	# On narrow screens the items would reach behind the inspector: then they stand above it.
-	var narrow: bool = inspector.visible and (root.size.x + inspector.size.x) / 2.0 + GAP > root.size.x - EDGE - items.get_combined_minimum_size().x
-	var over: float = minf(bottom - inspector.size.y - GAP, -64.0) if narrow else -64.0
-	_corner(items, Control.PRESET_BOTTOM_RIGHT, Vector2(-EDGE, over), Control.GROW_DIRECTION_BEGIN)
 	goals.reset_size()
 	goals.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 124)
 	if message.visible:

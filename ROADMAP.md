@@ -56,9 +56,10 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 
 **2a. Battles underwater and the Carapace Legion** (next)
 
-- Battles underwater: arrows and slings nearly useless, harpoons and spells work, Marine units move over obstacles.
+- Battles underwater: ordinary bows and slings do 10% of their damage, harpoons and spells work, Marine units move over obstacles. The trait Aquatic Adapted gives full damage and a 7% chance of a little more.
+- Sunken Cities can be captured and work like towns; their battle map is open, without walls.
 - The Legion nests in the Coral Gardens, climbs out of the sea and raids the coasts for food and people.
-- **9 units:** Scavenger, Centurion, Skitterer, Impaler, Spitter, Broodmother, Bulwark, Juggernaut, Herald.
+- **9 units:** Scavenger, Centurion, Skitterer, Impaler, Spitter, Broodmother, Bulwark, Juggernaut, Herald. Skitterers also come as weak ordinary fighters, whose shells sometimes throw back a little of the damage.
 
 **2b. Sea creatures**
 
@@ -90,8 +91,8 @@ A playable cult that starts at the docks, turns the people who drink its water i
 
 - **Its hero, the Dream-Touched Herald,** and the **Perfect Cube:** an item he carries that cannot be put away or sold. He can raise the Cube's level, and each level changes him:
   - **Level 0:** hooded. So he starts the game.
-  - **Level 1:** by a large amount of sacrifices.
-  - **Level 2:** how it is reached is still open.
+  - **Level 1:** by about 2,000 sacrifices; the Cube counts them and shows the count in its tooltip.
+  - **Level 2:** by an item hidden in a Sunken City, found with a chance of 1%. He has to go into the depths for it.
   - **Level 3:** only by achieving divinity. *WIP:* waits for divinity and the gods (step 15).
   - When he dies the Cube disappears, and swims up again months later at a port or beside a commander in the depths, who becomes the new Herald. He starts at level 0 again but keeps his veteran level.
 - **14 units, the Deep Ones and the cult:**
@@ -161,10 +162,11 @@ Workshop and a language menu come with the release (see "Release on Steam").
 
 ## Then: the item world
 
-### 5. Items reworked
-- **Five tiers:** common, rare, special, legendary, unique. Rarity decides where an item can turn up.
-- **Inventory for every unit**, not only commanders, with the army's baggage beside it.
-- **Items exist in the world:** in an army, on a site, on the ground after a battle, at a market, in a pocket dimension. Enemies and NPCs carry items, and they drop.
+### 5. 🔶 Items reworked
+- ✅ **Five tiers:** common, rare, special, legendary, unique, each with its colour. *Still to come:* rarity decides where an item can turn up.
+- ✅ **Every unit can wear items**, as many as its race's body has places for; the army's baggage holds 24, and some items add room. The equipment window with the unit, the baggage and the ground.
+- ✅ **Items lie on the ground** as chests until somebody takes them; bandits come for them. **Bound items** go with their bearer.
+- **Items exist in the world:** also on sites, at a market, in a pocket dimension. Enemies and NPCs carry items, and they drop.
 - **Items that change the rules:**
   - one-use items that turn a unit into a caster (the golden branch) or a commander;
   - items that turn a commander into a monster, or make a spirit pact;

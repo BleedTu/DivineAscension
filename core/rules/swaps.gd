@@ -73,8 +73,11 @@ static func undo(state: GameState) -> void:
 		for pair: Array in worn:
 			var item: ItemState = items[pair[0]]
 			item.bearer = pair[1]
+			item.place = pair[2]
 			army.items.append(item)
 	for id: int in here:
+		# What it carried is back with the others.
+		here[id].items = []
 		state.remove_army(id)
 	ArmyState.moves += 1
 
@@ -91,7 +94,7 @@ static func _made_up(state: GameState, pos: WorldPos, player: int) -> Array[Dict
 			spots.append(unit.spot)
 		var worn: Array[Array] = []
 		for item: ItemState in army.items:
-			worn.append([item.id, item.bearer])
+			worn.append([item.id, item.bearer, item.place])
 		found.append({"id": army.id, "leader": army.leader_id, "ap": army.ap, "acts": army.acts, "units": ids, "spots": spots, "items": worn,
 			"waits": army.attack_target != null})
 	return found

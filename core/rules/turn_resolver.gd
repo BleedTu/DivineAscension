@@ -78,6 +78,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	events.append_array(Rebellions.month_passed(content, state, events))
 	TownNames.fill(content, state)
 	clock = _lap("regions", clock)
+	events.append_array(Items.month_passed(content, state))
 	events.append_array(VictoryRules.advance_goals(content, state))
 	events.append_array(Traits.month_passed(content, state))
 	Traits.grant_at_sites(content, state)

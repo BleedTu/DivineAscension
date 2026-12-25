@@ -73,7 +73,7 @@ func refresh() -> void:
 		_show_people()
 	else:
 		_show_shares()
-	var exit: Button = ModalPanel.button(Lang.t("Exit (Esc)"), close)
+	var exit: Button = ModalPanel.exit_button(close)
 	exit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	body.add_child(exit)
 

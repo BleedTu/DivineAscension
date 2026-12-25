@@ -64,7 +64,7 @@ func refresh() -> void:
 	if map != null:
 		buttons.add_child(ModalPanel.button(Lang.t("Region"), func() -> void: region_requested.emit(pos.world, map.region_at(pos.cell))))
 	buttons.add_child(ModalPanel.button(Lang.t("Show on the map"), func() -> void: goto_requested.emit(pos)))
-	buttons.add_child(ModalPanel.button(Lang.t("Exit (Esc)"), close))
+	buttons.add_child(ModalPanel.exit_button(close))
 	body.add_child(buttons)
 
 

@@ -257,9 +257,14 @@ func test_the_list_shows_eight_commanders_and_the_wheel_scrolls_the_others() -> 
 	list.refresh()
 	assert_eq(list.rows.get_child_count(), 12)
 	await wait_physics_frames(3)
-	var row: float = (list.rows.get_child(1) as Control).position.y
-	assert_almost_eq(list.size.y, row * 8.0 - ArmyList.GAP, 1.0, "as high as eight")
-	assert_almost_eq(two, row * 2.0 - ArmyList.GAP, 1.0, "or as all there are")
+	# The selected one, the first, is higher: it shows what its commander wears.
+	var tops: Array[float] = []
+	for card: Node in list.rows.get_children():
+		tops.append((card as Control).position.y)
+	var row: float = tops[2] - tops[1]
+	assert_gt(tops[1], row)
+	assert_almost_eq(list.size.y, tops[8] - ArmyList.GAP, 1.0, "as high as eight")
+	assert_almost_eq(two, tops[2] - ArmyList.GAP, 1.0, "or as all there are")
 	var wheel: InputEventMouseButton = InputEventMouseButton.new()
 	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
 	wheel.pressed = true
@@ -277,9 +282,39 @@ func test_the_list_shows_eight_commanders_and_the_wheel_scrolls_the_others() -> 
 	view.select_army(last.id)
 	list.refresh()
 	await wait_physics_frames(3)
-	assert_almost_eq(float(list.scroll_vertical), row * 4.0, 1.0, "the one just selected is in sight")
+	var card: Control = list.rows.get_child(11)
+	assert_almost_eq(list.scroll_vertical + list.size.y, card.position.y + card.size.y, 1.0, "the one just selected is in sight")
 	wheel.button_index = MOUSE_BUTTON_LEFT
 	assert_false(list.wheel(wheel))
+
+
+func test_chests_show_where_items_lie_and_hop_now_and_then() -> void:
+	var state: GameState = Game.core.state
+	var army: ArmyState = state.get_army(view.selected_army)
+	var free: WorldPos = WorldPos.at(army.pos.world, army.pos.cell + Vector2i(1, 0))
+	state.drop(army.pos, [ItemState.create(state.new_id(), "iron_helm")] as Array[ItemState])
+	state.drop(free, [ItemState.create(state.new_id(), "iron_helm"), ItemState.create(state.new_id(), "copper_ring")] as Array[ItemState])
+	view._drawn = Rect2i(army.pos.cell - Vector2i(4, 4), Vector2i(9, 9))
+	view._lay_chests()
+	assert_eq(view._chests.marks.size(), 2)
+	var small: ChestMarks.Mark = null
+	var large: ChestMarks.Mark = null
+	for mark: ChestMarks.Mark in view._chests.marks:
+		if view._inner(army.pos.cell).encloses(mark.rect):
+			small = mark
+		elif view._inner(free.cell).encloses(mark.rect):
+			large = mark
+	assert_not_null(small)
+	assert_not_null(large)
+	if small != null and large != null:
+		assert_lt(small.rect.size.x, large.rect.size.x, "small in the corner of an army's card")
+		assert_eq([small.count, large.count], [0, 2])
+	assert_eq(ChestMarks.hop(0.0), 0.0)
+	assert_gt(ChestMarks.hop(ChestMarks.HOP * 0.3), 0.15)
+	assert_eq(ChestMarks.hop(2.0), 0.0, "still most of the time")
+	state.ground.clear()
+	view._lay_chests()
+	assert_true(view._chests.marks.is_empty())
 
 
 func test_a_moving_army_slides_and_an_attacker_is_shown_on_its_target() -> void:

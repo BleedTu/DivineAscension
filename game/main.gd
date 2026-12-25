@@ -59,6 +59,8 @@ var _giving: bool = false
 var _troop_army: int = -1
 var _rituals: RitualMenu
 var _stats: UnitStats
+var _equipment: EquipmentWindow
+var _spoils: SpoilsWindow
 var _debug: DebugPanel
 var _light: WorldLight
 ## Seconds the summoned units take to appear before the ritual menu comes back.
@@ -103,6 +105,16 @@ func _ready() -> void:
 	windows.add_child(_rituals)
 	_stats = UnitStats.new()
 	windows.add_child(_stats)
+	_equipment = EquipmentWindow.new()
+	windows.add_child(_equipment)
+	_stats.equipment_requested.connect(_equipment.open)
+	_equipment.visibility_changed.connect(func() -> void:
+		# Back in the stats it was opened from: the numbers with what is worn now.
+		if not _equipment.visible and _stats.visible and Game.core.state.get_army(_equipment.army_id) != null:
+			_stats.open(_equipment.army_id, _equipment.unit_id))
+	_spoils = SpoilsWindow.new()
+	windows.add_child(_spoils)
+	_spoils.equipment_requested.connect(func(army_id: int) -> void: _equipment.open(army_id))
 	# The debug panel (F12) stays usable over battle replays.
 	_debug = DebugPanel.new()
 	_debug.map_view = _map_view
@@ -116,6 +128,7 @@ func _ready() -> void:
 	hud.commander_panel.troops_requested.connect(func(army_id: int) -> void: _show_troops(army_id))
 	hud.commander_panel.stats_requested.connect(func(army_id: int) -> void: _stats.open(army_id))
 	hud.commander_panel.portal_requested.connect(_map_view.go_through)
+	hud.equipment_requested.connect(func(army_id: int) -> void: _equipment.open(army_id))
 	_rituals.cast_requested.connect(_cast)
 	hud.battle_view_requested.connect(_replay.show_battle)
 	Game.game_started.connect(_on_game_started)
@@ -124,6 +137,7 @@ func _ready() -> void:
 	_map_view.troops_requested.connect(_show_troops)
 	_replay.unit_inspected.connect(_inspect)
 	Game.events_happened.connect(func(events: Array[GameEvent]) -> void:
+		_spoils.show_for(events)
 		var attacking: int = _attack_to_preview(events)
 		if attacking >= 0:
 			_show_troops(attacking)
@@ -197,6 +211,10 @@ func _ready() -> void:
 		_hud.open_world_info(options["world-info"].to_int() - 1)
 	if options.has("troops") and _map_view.selected_army >= 0:
 		_show_troops(_map_view.selected_army)
+	if options.has("equipment") and _map_view.selected_army >= 0:
+		_equipment.demo(_map_view.selected_army, options["equipment"])
+	if options.has("spoils") and _map_view.selected_army >= 0:
+		_spoils.show_items(_map_view.selected_army, PackedStringArray(["shadow_dagger", "silver_ring", "hand_of_the_creator"]))
 	if options.has("debug-panel"):
 		_debug.open_tab(options["debug-panel"])
 	if options.has("stats"):
@@ -206,7 +224,7 @@ func _ready() -> void:
 			var level: int = options["stats-level"].to_int() if options.has("stats-level") else 0
 			var full: UnitDef = Experience.at_level(Game.content,
 				unit_def.with_traits(Game.content.traits_of(named.slice(1)), Game.content.weapons, Game.content.spells), level)
-			_stats.show_unit(named[0], full.hp, PackedStringArray(), named.slice(1), level)
+			_stats.show_unit(named[0], full.hp, named.slice(1), level)
 			if options.has("stats-open"):
 				_stats.open_trait(options["stats-open"])
 	if options.has("world"):
@@ -474,7 +492,7 @@ func _inspect(unit_id: int, army_id: int, def_id: String, hp: int, traits: Packe
 	if army != null and army.has_unit(unit_id) and not (_replay.visible and not _replay.is_showing_troops()):
 		_stats.open(army_id, unit_id)
 	else:
-		_stats.show_unit(def_id, hp, PackedStringArray(), traits, level)
+		_stats.show_unit(def_id, hp, traits, level)
 
 
 ## For screenshots: let the bot play the human's turns until it fights a battle, then show that battle.

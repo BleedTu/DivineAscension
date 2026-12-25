@@ -159,3 +159,27 @@ static func button(text: String, action: Callable) -> Button:
 	made.focus_mode = Control.FOCUS_NONE
 	made.pressed.connect(action)
 	return made
+
+
+## The button that closes a window.
+static func exit_button(action: Callable) -> Button:
+	var made: Button = button(Lang.t("Exit (Esc)"), action)
+	made.custom_minimum_size = Vector2(150, 38)
+	solid(made)
+	return made
+
+
+## Makes [param of] look like a button to press: a brown plate with a light edge, lighter under the mouse.
+static func solid(of: Button) -> void:
+	of.flat = false
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		var plate: StyleBoxFlat = StyleBoxFlat.new()
+		plate.bg_color = {"normal": Color("5a4a30"), "hover": Color("75603c"), "pressed": Color("43361f"), "disabled": Color("332c22")}[state]
+		plate.border_color = Color("5c5140") if state == "disabled" else Color("d8bf82")
+		plate.set_border_width_all(2)
+		plate.set_corner_radius_all(5)
+		plate.set_content_margin_all(6)
+		of.add_theme_stylebox_override(state, plate)
+	of.add_theme_color_override("font_color", Color("f2e6c4"))
+	of.add_theme_color_override("font_hover_color", Color.WHITE)
+	of.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.3))

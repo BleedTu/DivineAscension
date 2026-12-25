@@ -1773,11 +1773,13 @@ func _draw_sprite(unit: Dictionary, card: Rect2, hp_bar: float, alpha: float) ->
 		# The sprite stands right of the health bar, mirrored when facing left.
 		var room: Rect2 = Rect2(card.position + Vector2(hp_bar, 0), card.size - Vector2(hp_bar, 0))
 		if looks & LOOK_FLYING:
-			var ground: Vector2 = Vector2(room.get_center().x, room.end.y - PlaceholderArt.FOOT_SPACE)
-			_pen.draw_set_transform(ground, 0.0, Vector2(1.0, 0.3))
-			_pen.draw_circle(Vector2.ZERO, room.size.x * 0.3, Color(0, 0, 0, 0.35 * alpha))
+			# The shadow lies flat along the bottom of the card, all of it inside.
+			var wide: float = room.size.x * 0.3
+			_pen.draw_set_transform(Vector2(room.get_center().x, room.end.y - wide * 0.2 - 1.0), 0.0, Vector2(1.0, 0.2))
+			_pen.draw_circle(Vector2.ZERO, wide, Color(0, 0, 0, 0.35 * alpha))
 			_pen.draw_set_transform(Vector2.ZERO)
-			room.position.y -= room.size.y * 0.12
+			# Lifted within its card: a tall one is drawn a little smaller rather than reach over the edge.
+			room.size.y *= 1.0 - PlaceholderArt.HOVER
 		var face: int = DictRead.get_int(unit, "face", 1)
 		if spill > 0.0:
 			PlaceholderArt.draw_in_card(_pen, art, room, face, 1.0, Color(1, 1, 1, alpha), spill, frame)

@@ -1,0 +1,9 @@
+{
+	"_comment": "Races: what body a unit has, that is what it can wear. slots = how many items of each kind (weapon, shield, head, necklace, body, hands, feet, relic, ring); a kind not named cannot be worn. A unit belongs to the race its entry in data/units.json names (race), else to the first race here one of whose tags it has, else to the first race. A single unit may have more or fewer: slots in its own entry (\"slots\": {\"feet\": 0}). Which races there will be and what each can wear is the creative lead's to say (design/ITEMS.md); how a race's people live comes later.",
+	"races": [
+		{"id": "human", "name": "Human", "tags": ["human"],
+		  "slots": {"weapon": 1, "shield": 1, "head": 1, "necklace": 1, "body": 1, "hands": 1, "feet": 1, "relic": 2, "ring": 4}},
+		{"id": "beast", "name": "Beast", "tags": ["beast", "dragon"],
+		  "slots": {"necklace": 1, "relic": 1}}
+	]
+}

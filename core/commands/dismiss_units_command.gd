@@ -58,11 +58,10 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	Population.settle(content, state, army.pos, sent)
 	# A tower may lack soldiers now ([Garrisons]): what it sees is worked out again.
 	ArmyState.moves += 1
+	# What those sent home wore stays with the army, or on the ground when nobody is left.
+	Items.drop_from_dead(army)
 	if army.units.is_empty():
 		state.remove_army(army.id)
-	for item: ItemState in army.items:
-		if gone.has(item.bearer):
-			item.bearer = ItemState.BAGGAGE
 	return [GameEvent.make(GameEvent.UNITS_DISMISSED, {"player": player, "army": army_id, "units": unit_ids.duplicate()})]
 
 

@@ -6,7 +6,7 @@ rules (CoE5 modding manual).
 
 | Folder | File name | Example | Size (width × height) |
 | --- | --- | --- | --- |
-| `units/` | `<unit id>.png` from `data/units.json` | `units/dawn_herald.png` | **64 × 64**; large and huge beings **128 × 128**; size 3 and 4 also **256 × 256** |
+| `units/` | `<unit id>.png` from `data/units.json` | `units/dawn_herald.png` | **64 × 64**; a being of 2 × 2 squares **128 × 128**; one of 4 × 4 **256 × 256** |
 | `items/` | `<item id>.png` from `data/items.json` | `items/iron_helm.png` | **32 × 32** or **64 × 64** |
 | `terrain/` | `<terrain id>.png` from `data/terrain.json` | `terrain/forest.png` | **64 × 64** (or 32 × 32, 96 × 96); or a sheet of 4 × 4 tiles, **256 × 256** (or **512 × 512**, finer and smoothed; set mipmaps on in its `.import`) |
 | `decor/` | made by `tools/cut_decor.gd` from a sheet of **256 × 256** cells | `decor/forest_1.png` | one tile a cell; dense: a strip of cells. `<terrain id>_steam.json`: where steam rises from the pictures of a terrain with `"motion": "steam"` ("mouths": for each picture up to 5 of [x, y, breadth], as shares of the picture) |
@@ -30,7 +30,9 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
 
 - Give the unit a `size` in `data/units.json`: `1` (one square, the default), `2` (covers 2 × 2 battlefield
   squares, like an ogre), `3` (covers 3 × 3, like a dragon) or `4` (covers 4 × 4, an enormous being: a titan,
-  a leviathan). Draw size 2 units on a 128 × 128 canvas, size 3 and 4 on 128 × 128 or (sharper) 256 × 256;
+  a leviathan). **The picture sets the least size:** a square is 64 px of art, so 128 × 128 is at least size 2 and
+  256 × 256 size 4; a flying unit that fills its picture to the top (less than 12% free above it) gets one more,
+  because it is lifted off the ground (the 128 px angel is 3) (`tools/fit_sprite.gd --fix` writes it, a test checks it); an entry may ask for more (the dragons, 128 px, are 3);
   `templates/unit_256.png` is the guide.
 - **Battlefield:** its card covers its whole block and its sprite fills the card, so a size 3 dragon is three
   times as wide as a soldier and a size 4 titan four times. Several enemies can attack it at once from all sides, and ranged attackers hit

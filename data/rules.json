@@ -21,6 +21,10 @@
 		"least": 60,
 		"each": 10
 	},
+	"items": {
+		"_comment": "baggage: how many items an army carries that nobody wears; items with room (data/items.json) add to it. What is too much when the month ends is left on the ground.",
+		"baggage": 24
+	},
 	"sight": {
 		"_comment": "The fog of war: how many tiles around them a player's armies and sites see.",
 		"army": 3,

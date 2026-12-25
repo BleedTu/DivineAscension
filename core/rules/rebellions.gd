@@ -730,6 +730,7 @@ static func scatter(content: ContentDB, state: GameState, army: ArmyState, victo
 	band.pos = way
 	band.units = army.units.duplicate()
 	band.leader_id = army.leader_id if army.has_unit(army.leader_id) else 0
+	Items.follow(army, band)
 	state.armies[band.id] = band
 	seat.rebellion.fleeing.append(band.id)
 	return lost + ([GameEvent.make(GameEvent.REBELS_FLED, told)] as Array[GameEvent])

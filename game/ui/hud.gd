@@ -10,6 +10,8 @@ extends CanvasLayer
 ## Built in code so it needs no hand-made scene while everything is placeholder.
 
 ## The player asked to watch a battle (BATTLE event data).
+## The player wants to see what army [param army_id] wears and carries ([EquipmentWindow]).
+signal equipment_requested(army_id: int)
 signal battle_view_requested(battle: Dictionary)
 
 const MESSAGE_SECONDS: float = 3.0
@@ -56,7 +58,6 @@ var _legend_scale: TextureRect
 var _legend_keys: VBoxContainer
 ## The selected army's commander: buttons for its rituals, troops and stats (top right).
 var commander_panel: CommanderPanel
-var _item_panel: ItemPanel
 var _chronicle: Chronicle
 var _goals: GoalsPanel
 var _relations: RelationsPanel
@@ -163,6 +164,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				commander_panel.stats_requested.emit(commander_panel.army_id)
 			elif map_view.focused != null:
 				_tile_window.open(map_view.focused)
+		KEY_U:
+			if commander_panel.visible:
+				equipment_requested.emit(commander_panel.army_id)
 		KEY_M:
 			_ask_commander(commander_panel.move_requested, commander_panel.has_move_now())
 		KEY_E:
@@ -258,19 +262,9 @@ func _build() -> void:
 	commander_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 	commander_panel.offset_top = 48
 
-	var side: VBoxContainer = VBoxContainer.new()
-	side.add_theme_constant_override("separation", 6)
-	side.alignment = BoxContainer.ALIGNMENT_END
-	root.add_child(side)
-	_item_panel = ItemPanel.new()
-	side.add_child(_item_panel)
-	side.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	side.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	side.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
-	side.offset_bottom = -64
-
 	_army_list = ArmyList.new()
 	_army_list.map_view = map_view
+	_army_list.equipment_requested.connect(func(army: int) -> void: equipment_requested.emit(army))
 	root.add_child(_army_list)
 	_army_list.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 8)
 	_army_list.offset_top = 48
@@ -311,7 +305,7 @@ func _build() -> void:
 	_help = _outlined_label(12)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	_help.text = Lang.t("Right click: select an army, again: its troops, a site: all about it, on the ground: drop the way or the selection   Left click: look at a tile, or draw the way there, again: go   Shift+click: select more armies   WASD / arrows / middle drag: pan\nTab: next army   M: move on   Q / T / I / E: rituals, troops, stats, through a portal   B: recruit   V: build   K: economy   R: report   G: goals   O: relations   P: Empire   C: map view   L: chronicle   PgUp / PgDn: switch world   Wheel: zoom   F3: fps")
+	_help.text = Lang.t("Right click: select an army, again: its troops, a site: all about it, on the ground: drop the way or the selection   Left click: look at a tile, or draw the way there, again: go   Shift+click: select more armies   WASD / arrows / middle drag: pan\nTab: next army   M: move on   Q / T / U / I / E: rituals, troops, equipment, stats, through a portal   B: recruit   V: build   K: economy   R: report   G: goals   O: relations   P: Empire   C: map view   L: chronicle   PgUp / PgDn: switch world   Wheel: zoom   F3: fps")
 	root.add_child(_help)
 	_help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 	_help_button = _button(Lang.t("Controls (F1)"), func() -> void: show_controls(not _help.visible))
@@ -328,7 +322,7 @@ func _build() -> void:
 	_message.visible = false
 	root.add_child(_message)
 
-	_build_layout(root, side)
+	_build_layout(root)
 
 	_stats = BattleStats.new()
 	root.add_child(_stats)
@@ -384,17 +378,16 @@ func _build() -> void:
 
 
 ## Everything [HudLayout] places, now and whenever one of them changes its size.
-func _build_layout(root: Control, side: Control) -> void:
+func _build_layout(root: Control) -> void:
 	_layout = HudLayout.new()
 	_layout.root = root
 	_layout.rebellion = _rebellion_bars
 	_layout.corner = _vision_button
 	_layout.inspector = _tile_info
-	_layout.items = side
 	_layout.goals = _goal_banner
 	_layout.help = _help
 	_layout.message = _message
-	for moved: Control in [root, side, _rebellion_bars, _tile_info]:
+	for moved: Control in [root, _rebellion_bars, _tile_info]:
 		moved.resized.connect(_place_soon)
 	_tile_info.visibility_changed.connect(_place_soon)
 	_layout.place()
@@ -780,6 +773,11 @@ func _on_events(events: Array[GameEvent]) -> void:
 					_chronicle.add(Lang.t("Your %s was lost to %s.") % [def.name if def != null else "site", _owner_name(player_id) if player_id >= 0 else "rebels"])
 					if _are_rebels(player_id):
 						_say(Lang.t("%s took your %s (%d, %d).") % [_owner_name(player_id), def.name if def != null else "", site.pos.cell.x, site.pos.cell.y])
+			GameEvent.ITEMS_LEFT:
+				if player_id == human:
+					var left: int = DictRead.get_int(event.data, "count")
+					var lie: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+					_say(Lang.n("A full baggage: %d item was left at (%d, %d).", "A full baggage: %d items were left at (%d, %d).", left) % [left, lie.cell.x, lie.cell.y])
 			GameEvent.LAIR_CLEARED:
 				if player_id == human:
 					_say(Lang.t("Lair cleared! Bounty: %s") % Economy.describe(_int_dict(DictRead.get_dict(event.data, "bounty"))))
@@ -1064,7 +1062,6 @@ func _on_selection_changed(army_id: int) -> void:
 	_army_list.refresh()
 	commander_panel.planned = map_view.has_route()
 	commander_panel.show_for(army_id)
-	_item_panel.show_for(army_id)
 
 
 ## The mouse is on [param cell]: the status bar tells about it, unless a tile is focused.

@@ -252,10 +252,7 @@ static func _leave(content: ContentDB, state: GameState, seat: PlayerState, army
 	for unit: UnitState in gone:
 		if not band.units.has(unit):
 			army.units.append(unit)
-	for item: ItemState in army.items.duplicate():
-		if band.has_unit(item.bearer):
-			army.items.erase(item)
-			band.items.append(item)
+	Items.follow(army, band)
 	var beside: WorldPos = Rebellions._beside(content, state, army.pos)
 	band.pos = (beside if beside != null else otherwise).duplicate_pos()
 	state.armies[band.id] = band

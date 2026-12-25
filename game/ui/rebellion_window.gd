@@ -54,7 +54,7 @@ func refresh() -> void:
 	var heart: WorldPos = RebellionBar.heart_of(seat)
 	if heart != null:
 		buttons.add_child(ModalPanel.button(Lang.t("Show on the map"), func() -> void: goto_requested.emit(heart)))
-	buttons.add_child(ModalPanel.button(Lang.t("Exit (Esc)"), close))
+	buttons.add_child(ModalPanel.exit_button(close))
 	body.add_child(buttons)
 	move_to_front()
 
