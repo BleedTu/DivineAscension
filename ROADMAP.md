@@ -46,7 +46,7 @@ Made while the creative lead steers the work from afar and cannot start the game
 10. **Madness.** *Try:* F12, Cheats: "Madder" makes every unit of an army one level madder; after the fifth press end the month. Then once more with the trait "Commands the Corrupted" on the commander.
    - Do the levels come at a good pace? In the Ruins a unit is Uneasy after 5 months and Lost after 25, in the Abyss after 4 and 16.
    - Is it a good temptation to turn your own soldiers into Deep Ones?
-   - *To decide:* who gets "Commands the Corrupted" besides the cult. Until then only the cheat gives it.
+   - *Decided:* for now only the cult gets "Commands the Corrupted" (part 5). Until the cult is built, only the cheat gives it.
 
 *Made just before, in the game folder already:* bigger Outlaw Holds with two raiding parties, and camps that refill faster.
 
