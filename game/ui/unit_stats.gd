@@ -41,19 +41,24 @@ func open(army_id: int, unit_id: int = 0) -> void:
 			unit = army.units[0]
 	if unit == null:
 		return
-	_show(Traits.fighting_def(Game.content, army, unit), unit.hp, army, unit, Experience.level_of(Game.content, unit))
+	var yours: bool = army.owner == Game.core.state.current().id
+	var def: UnitDef = Traits.fighting_def(Game.content, army, unit, yours)
+	# What others wear is secret, also the hit points it adds.
+	var secret: bool = not yours and Onlook.wears(army, unit)
+	_show(def, mini(unit.hp, def.hp) if secret else unit.hp, army, unit, Experience.level_of(Game.content, unit), secret)
 
 
 ## Shows a unit of kind [param def_id] with [param hp] hit points left, having [param traits] (all its trait ids, as a battle report lists them) at experience [param level]: for
-## units that are not in the game's armies (a past battle, a site's garrison).
-func show_unit(def_id: String, hp: int, traits: PackedStringArray = PackedStringArray(), level: int = 0) -> void:
+## units that are not in the game's armies (a past battle, a site's garrison). [param secret]: it is not yours and wears something.
+func show_unit(def_id: String, hp: int, traits: PackedStringArray = PackedStringArray(), level: int = 0, secret: bool = false) -> void:
 	var def: UnitDef = Game.content.get_unit(def_id)
 	if def != null:
 		var shown: UnitDef = def.with_traits(Game.content.traits_of(traits), Game.content.weapons, Game.content.spells)
-		_show(Experience.at_level(Game.content, shown, level), hp, null, null, level)
+		shown = Experience.at_level(Game.content, shown, level)
+		_show(shown, mini(hp, shown.hp) if secret else hp, null, null, level, secret)
 
 
-func _show(def: UnitDef, hp: int, army: ArmyState, unit: UnitState, level: int) -> void:
+func _show(def: UnitDef, hp: int, army: ArmyState, unit: UnitState, level: int, secret: bool = false) -> void:
 	clear_body()
 	if def == null:
 		return
@@ -64,7 +69,9 @@ func _show(def: UnitDef, hp: int, army: ArmyState, unit: UnitState, level: int) 
 	top.add_child(_numbers(def, hp))
 	top.add_child(Parchment.portrait(def.id, 96.0))
 	body.add_child(top)
-	if unit != null:
+	if secret:
+		_add_secret()
+	elif unit != null and army.owner == Game.core.state.current().id:
 		_add_worn(army, unit)
 	var timed: Dictionary[String, int] = {}
 	if unit != null:
@@ -91,6 +98,15 @@ func _show(def: UnitDef, hp: int, army: ArmyState, unit: UnitState, level: int) 
 		_add_dismiss(army, unit)
 	footer.add_child(ModalPanel.exit_button(close))
 	visible = true
+
+
+## A bag that says the unit wears something, but not what.
+func _add_secret() -> void:
+	var sign_of: TextureRect = TileBar.icon("bag", 32.0, Color(1, 1, 1, 0.75))
+	sign_of.tooltip_text = Lang.t("It wears something you cannot see. It may be stronger than its numbers here.")
+	sign_of.mouse_filter = Control.MOUSE_FILTER_STOP
+	sign_of.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	body.add_child(sign_of)
 
 
 ## What the unit wears, as pictures; for the player's own, a bag to change it.

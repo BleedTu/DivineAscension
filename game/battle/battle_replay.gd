@@ -35,8 +35,9 @@ extends Control
 ## they would deploy, nothing moving. The units of the chosen army are lit, the others darkened. [PlacementLayer]
 ## above it takes the clicks on them.
 
-## A unit was right-clicked, to see its stats: its id, army, kind and hit points as shown.
-signal unit_inspected(unit_id: int, army_id: int, def_id: String, hp: int, traits: PackedStringArray, level: int)
+## A unit was right-clicked, to see its stats: its id, army, kind and hit points as shown. [param secret]: it is not the player's and
+## wears something, which its traits here do not tell ([Onlook]).
+signal unit_inspected(unit_id: int, army_id: int, def_id: String, hp: int, traits: PackedStringArray, level: int, secret: bool)
 ## The last queued battle was closed.
 signal finished
 ## Esc while units are chosen in the troop view: nobody is chosen any more.
@@ -469,16 +470,16 @@ func _round_has_strike(actions: Array, striker_def: String) -> bool:
 
 
 ## Shows troops: [param muster] is a [method Battle.muster] report's data. The units of [param lit_army] are lit.
-## A battle queued meanwhile plays after this is closed.
+## A battle queued meanwhile plays after this is closed. Not [param with_bar]: there is no bar under them, they are not yours.
 func show_troops(muster: Dictionary, lit_army: int, dim_armies: Array[int] = [],
-		fresh: Array[int] = [], loose_armies: Array[int] = []) -> void:
+		fresh: Array[int] = [], loose_armies: Array[int] = [], with_bar: bool = true) -> void:
 	_loose_armies = loose_armies.duplicate()
 	var refresh: bool = _muster and visible
 	_fresh = fresh.duplicate()
 	_fresh_time = 0.0
 	_battle = muster
 	_muster = true
-	bottom = ArmyBar.HEIGHT
+	bottom = ArmyBar.HEIGHT if with_bar else 0.0
 	_lit_army = lit_army
 	_dim_armies = dim_armies.duplicate()
 	_load_field(DictRead.get_dict(muster, "field"), refresh)
@@ -494,6 +495,12 @@ func show_troops(muster: Dictionary, lit_army: int, dim_armies: Array[int] = [],
 	_show_play()
 	visible = true
 	queue_redraw()
+
+
+## Closes the troops shown.
+func stop_showing() -> void:
+	if is_showing_troops():
+		_close()
 
 
 func is_showing_troops() -> bool:
@@ -536,14 +543,27 @@ func _gui_input(event: InputEvent) -> void:
 		var looked: int = _unit_at(click.position)
 		if looked != 0:
 			var seen: Dictionary = _units[looked]
+			var secret: bool = seen.has("lent") and not _is_yours(seen)
+			var lent: PackedStringArray = DictRead.get_string_array(seen, "lent") if secret else PackedStringArray()
+			var known: PackedStringArray = PackedStringArray()
+			for trait_id: String in DictRead.get_string_array(seen, "traits"):
+				if not lent.has(trait_id):
+					known.append(trait_id)
 			unit_inspected.emit(looked, DictRead.get_int(seen, "army"), DictRead.get_string(seen, "def"), DictRead.get_int(seen, "hp"),
-				DictRead.get_string_array(seen, "traits"), DictRead.get_int(seen, "level"))
+				known, DictRead.get_int(seen, "level"), secret)
 			accept_event()
 		return
 	if click.button_index == MOUSE_BUTTON_LEFT and not _muster:
 		_pick_at(click.position)
 		accept_event()
 		return
+
+
+## Whether [param unit] fights for the current player.
+func _is_yours(unit: Dictionary) -> bool:
+	var owners: Array = DictRead.get_array(_battle, "owners")
+	var side: int = DictRead.get_int(unit, "side")
+	return Game.core != null and side >= 0 and side < owners.size() and roundi(DictRead.to_float(owners[side], -1.0)) == Game.core.state.current().id
 
 
 ## The units shown, by id (for the placement layer): def, size, side, army, and "to", the middle of its block in
@@ -697,13 +717,16 @@ func _card_of(unit_data: Dictionary) -> Dictionary:
 	var footprint: int = maxi(DictRead.get_int(unit_data, "size", 1), 1)
 	var start: Vector2 = Vector2(DictRead.get_float(unit_data, "x"), DictRead.get_float(unit_data, "y")) \
 		+ Vector2.ONE * (footprint - 1) * 0.5
-	return {"def": DictRead.get_string(unit_data, "def"), "size": footprint,
+	var card: Dictionary = {"def": DictRead.get_string(unit_data, "def"), "size": footprint,
 		"side": DictRead.get_int(unit_data, "side"), "hp": DictRead.get_int(unit_data, "hp"),
 		"max_hp": DictRead.get_int(unit_data, "max_hp", 1), "from": start, "to": start,
 		"face": 1 if DictRead.get_int(unit_data, "side") == Battle.ATTACKER else -1, "striking": false,
 		"dead": false, "routed": false, "fled": false, "army": DictRead.get_int(unit_data, "army"),
 		"id": DictRead.get_int(unit_data, "uid"), "effects": {}, "traits": DictRead.get_string_array(unit_data, "traits"),
 		"level": DictRead.get_int(unit_data, "level")}
+	if unit_data.has("lent"):
+		card["lent"] = unit_data["lent"]
+	return card
 
 
 ## Gives each army its own shade of its owner's colour (the first army of a side the colour itself) and finds
@@ -737,14 +760,20 @@ func _color_armies() -> void:
 		var held: int = holder.command_rank if holder != null else 0
 		if def.command_rank > held:
 			_army_leaders[army_id] = unit_id
+	# Troops looked at may belong to several owners on one side.
+	var owner_of: Dictionary[int, int] = {}
+	var named: Dictionary = DictRead.get_dict(_battle, "army_owners")
+	for army_id: int in named:
+		owner_of[army_id] = roundi(DictRead.to_float(named[army_id], -1.0))
 	const SHADES: Array[float] = [0.0, 0.35, -0.35, 0.6, -0.55]
 	for side: int in 2:
 		var ids: PackedInt32Array = armies_of[side]
 		ids.sort()
 		var owner_value: float = DictRead.to_float(owners[side], -1.0) if side < owners.size() else -1.0
-		var base: Color = MapView.owner_color(roundi(owner_value))
+		var side_owner: int = roundi(owner_value)
 		for index: int in ids.size():
 			var shade: float = SHADES[index % SHADES.size()]
+			var base: Color = MapView.owner_color(owner_of[ids[index]] if owner_of.has(ids[index]) else side_owner)
 			_army_colors[ids[index]] = base.lightened(shade) if shade >= 0.0 else base.darkened(-shade)
 
 

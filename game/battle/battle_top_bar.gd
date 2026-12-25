@@ -42,6 +42,8 @@ var _help_box: PanelContainer
 var _muster: bool = false
 ## The troop view is in Troop mode, else in Position mode.
 var _troops: bool = false
+## The troops shown are not yours: they can only be looked at.
+var _looking: bool = false
 var _names: PackedStringArray = PackedStringArray(["", ""])
 var _colors: Array[Color] = [Color.BLUE, Color.RED]
 var _counts: Vector2i = Vector2i.ZERO
@@ -172,6 +174,7 @@ func for_battle(names: PackedStringArray, colors: Array[Color]) -> void:
 ## The bar over your troops ([param troop_mode]: in Troop mode): [param own] units in [param armies] armies, [param foes] enemies.
 func for_troops(attacking: bool, own: int, armies: int, foes: int, troop_mode: bool) -> void:
 	_muster = true
+	_looking = false
 	_troops = troop_mode
 	if _help_box.visible:
 		_fill_help()
@@ -186,6 +189,25 @@ func for_troops(attacking: bool, own: int, armies: int, foes: int, troop_mode: b
 		_fact("swords", str(foes), Lang.t("Enemy units on this field."), Color(1.0, 0.55, 0.48))
 	_switch()
 	preview.visible = attacking
+
+
+## The bar over troops that are not yours: [param named] who they are, in [param color], with [param units] units, [param leaders]
+## commanders and [param strength] fighting strength.
+func for_look(named: String, color: Color, units: int, leaders: int, strength: int) -> void:
+	_muster = true
+	_looking = true
+	if _help_box.visible:
+		_fill_help()
+	_result.visible = false
+	for child: Node in _facts.get_children():
+		_facts.remove_child(child)
+		child.queue_free()
+	_fact("far_view", named, Lang.t("You look at them from afar. Right click a unit to see its stats."), color)
+	_fact("people", str(units), Lang.t("Their units here."))
+	if leaders > 0:
+		_fact("leader", str(leaders), Lang.t("Their commanders here."))
+	_fact("swords", str(strength), Lang.t("Their fighting strength"))
+	_switch()
 
 
 func _switch() -> void:
@@ -291,13 +313,17 @@ func _fill_help() -> void:
 		PackedStringArray([Lang.t("WASD, arrows, middle drag"), Lang.t("look around")]),
 		PackedStringArray([Lang.t("Right click"), Lang.t("stats of a unit")]),
 		PackedStringArray([Lang.t("Tab"), Lang.t("hold: see the ground alone")])]
-	if _muster:
+	if _muster and _looking:
+		pass
+	elif _muster:
 		lines.append_array([
 			PackedStringArray([Lang.t("Space"), Lang.t("Troop mode or Position mode")]),
 			PackedStringArray([Lang.t("1 to 9"), Lang.t("that commander, again: the next of the group")]),
 			PackedStringArray([Lang.t("Ctrl + 1 to 9"), Lang.t("give the gold commander this number")]),
 			PackedStringArray([Lang.t("Shift + 1 to 9"), Lang.t("group the gold commander with this number")])] as Array[PackedStringArray])
-	if _muster and _troops:
+	if _looking and _muster:
+		pass
+	elif _muster and _troops:
 		lines.append_array([
 			PackedStringArray([Lang.t("Click a commander's card or flag"), Lang.t("the army you change (gold)")]),
 			PackedStringArray([Lang.t("Click a unit"), Lang.t("it joins the gold army, or leaves it")]),

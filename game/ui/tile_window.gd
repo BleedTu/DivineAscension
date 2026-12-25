@@ -11,6 +11,8 @@ signal region_requested(world: int, region: int)
 signal recruit_requested(site_id: int)
 ## The player wants to see the tile on the map.
 signal goto_requested(pos: WorldPos)
+## The player wants to look at the troops there that are not theirs ([Onlook]).
+signal onlook_requested(pos: WorldPos)
 
 const WIDTH: float = 560.0
 const COLUMN: float = 90.0
@@ -63,6 +65,8 @@ func refresh() -> void:
 		buttons.add_child(ModalPanel.button(Lang.t("Recruit"), func() -> void: recruit_requested.emit(site.id)))
 	if map != null:
 		buttons.add_child(ModalPanel.button(Lang.t("Region"), func() -> void: region_requested.emit(pos.world, map.region_at(pos.cell))))
+	if explored and not Onlook.at(Game.content, state, me, pos).is_empty():
+		buttons.add_child(ModalPanel.button(Lang.t("Look at the troops"), func() -> void: onlook_requested.emit(pos)))
 	buttons.add_child(ModalPanel.button(Lang.t("Show on the map"), func() -> void: goto_requested.emit(pos)))
 	buttons.add_child(ModalPanel.exit_button(close))
 	body.add_child(buttons)
@@ -307,9 +311,8 @@ func _troops(state: GameState, me: int) -> VBoxContainer:
 	for army: ArmyState in state.armies_at(pos):
 		if Stealth.hidden_from(Game.content, state, me, army):
 			continue
-		var leader: UnitDef = Game.content.get_unit(army.commander().def_id) if not army.leaderless() else null
 		var line: HBoxContainer = told("soldier", Lang.t("%s: %s, strength %d") % [
-			Bands.name_of(Game.content, army) if army.band != null else (leader.name if leader != null else Lang.t("Guard without a commander")),
+			RegionInfo.army_name(army),
 			Lang.n("%d soldier", "%d soldiers", army.units.size()) % army.units.size(), roundi(ConquestBot.army_power(Game.content, army))])
 		(line.get_child(0) as CanvasItem).modulate = MapView.owner_color(army.owner)
 		column.add_child(line)
