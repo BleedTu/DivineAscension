@@ -39,7 +39,12 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 	for world_index: int in world_ids.size():
 		var def: WorldDef = game_content.get_world(world_ids[world_index])
 		var starts: int = game_setup.seats.size() if world_index == 0 else 0
-		results.append(WorldGenerator.generate(game_content, def, initial.rng, starts, game_setup.map_size, game_setup.regions))
+		var above: int = world_ids.find(def.subworld_of) if def.sea != null else -1
+		# A world beneath the sea has random numbers of its own, so the others are the same with it as without.
+		var dice: GameRng = initial.rng.derived(["sea", def.id]) if above >= 0 else initial.rng
+		results.append(WorldGenerator.generate(game_content, def, dice, starts, game_setup.map_size, game_setup.regions,
+			results[above].map if above >= 0 else null))
+		results[world_index].map.above = above
 		initial.worlds.append(results[world_index].map)
 	var world_def: WorldDef = game_content.get_world(game_setup.world_id)
 	var generated: WorldGenerator.Result = results[0]
@@ -73,6 +78,8 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 		army.rest(game_content)
 		initial.armies[army.id] = army
 	for world_index: int in results.size():
+		if initial.worlds[world_index].above >= 0:
+			continue
 		for placement: WorldGenerator.Placement in results[world_index].placements:
 			var def: SiteDef = game_content.get_site(placement.site)
 			var site: SiteState = SiteState.create(initial.new_id(), def, WorldPos.at(world_index, placement.cell))
@@ -91,6 +98,14 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 		Population.start(game_content, initial)
 		Classes.start(game_content, initial)
 		Builders.start(game_content, initial)
+	# Sites beneath the sea come last, so the ids of all others are the same with them as without.
+	for world_index: int in results.size():
+		if initial.worlds[world_index].above >= 0:
+			for placement: WorldGenerator.Placement in results[world_index].placements:
+				var sunken: SiteState = SiteState.create(initial.new_id(), game_content.get_site(placement.site), WorldPos.at(world_index, placement.cell))
+				initial.sites[sunken.id] = sunken
+				if not game_content.get_site(placement.site).guard.is_empty():
+					Independents.spawn_group(game_content, initial, game_content.get_site(placement.site).guard, sunken.pos)
 	Sight.explore_all(game_content, initial)
 	return initial
 

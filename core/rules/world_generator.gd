@@ -6,7 +6,7 @@ extends RefCounted
 ## two noise layers (elevation and moisture) read through the def's bands; "regions" worlds get a fixed
 ## composition with random shapes ([RegionGenerator], as in Hell), and their sites can be placed by region;
 ## "clouds" worlds are open sky with islands of lasting cloud and drifting clouds ([CloudGenerator]), and
-## everything is placed on the islands.
+## everything is placed on the islands; "sea" worlds lie beneath the sea of their parent ([SeaGenerator]).
 ##
 ## Responsible for: the terrain,
 ## spread-out starting tiles on the largest connected land area, where each site goes, and free tiles for gate
@@ -51,7 +51,9 @@ class Result:
 ## Makes [param def]'s world for a game of [param map_size] (0: its base size; see [method ContentDB.world_size]).
 ## [param regions_on]: the game is played with regions; a world divided into them gets fewer of the sites players can
 ## build themselves or do without ([member WorldDef.SiteRule.regions_percent]), and those stand on the ground they are built on.
-static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_count: int, map_size: int = 0, regions_on: bool = false) -> Result:
+## [param above]: for a sea world its parent's map (without one, one is made).
+static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_count: int, map_size: int = 0, regions_on: bool = false,
+		above: WorldMap = null) -> Result:
 	var result: Result = Result.new()
 	result.regions_on = regions_on
 	if regions_on and content.regions.divisions.has(def.id):
@@ -59,6 +61,14 @@ static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_coun
 	var size: Vector2i = content.world_size(def.id, map_size)
 	var base: WorldDef = content.get_world(content.parent_of(def.id))
 	result.ratio = content.area_ratio(def.id, map_size)
+	if def.sea != null:
+		if above == null:
+			above = generate(content, base, rng, 0, map_size, regions_on).map
+		result.map = SeaGenerator.make(def, above, rng, sqrt(result.ratio))
+		result.land = SeaGenerator.open_cells(content, result.map)
+		result.placements = _place_sites(result.map, result, def, {}, rng)
+		SeaGenerator.lay_currents(content, def, result.map, result.taken, rng, sqrt(result.ratio))
+		return result
 	for attempt: int in MAX_ATTEMPTS:
 		var map: WorldMap
 		var regions: Dictionary[Vector2i, String] = {}

@@ -13,10 +13,11 @@ func test_every_world_has_its_own_generator_settings() -> void:
 	var content: ContentDB = TestFixtures.content()
 	for world_id: String in content.world_order:
 		var def: WorldDef = content.get_world(world_id)
-		assert_true([WorldDef.NOISE, WorldDef.REGIONS, WorldDef.CLOUDS].has(def.generator_type), world_id)
+		assert_true([WorldDef.NOISE, WorldDef.REGIONS, WorldDef.CLOUDS, WorldDef.SEA].has(def.generator_type), world_id)
 	assert_eq(content.get_world("hell").generator_type, WorldDef.REGIONS)
 	assert_eq(content.get_world("mortal_realm").generator_type, WorldDef.NOISE)
 	assert_eq(content.get_world("cloud_realm").generator_type, WorldDef.CLOUDS)
+	assert_eq(content.get_world("underwater").generator_type, WorldDef.SEA)
 
 
 func test_hell_has_its_regions_joined_by_passages_inside_an_obsidian_border() -> void:

@@ -4,6 +4,7 @@ extends RefCounted
 ## - Cold and heat ([member TerrainDef.harm_type]): an army there at the month's end does not heal and loses a
 ##   few percent of its hit points, unless a site of its own (or of a friend it may not attack) is on its tile or
 ##   next to it. Resisting cold or fire lowers the loss, a weakness raises it, and units used to it lose nothing.
+## - Pressure in the depths of the sea: the same, but no site shelters from it.
 ## - Eruptions ([member SiteDef.erupt_chance]): a site rumbles for a month, then erupts and burns every army on
 ##   it and around it.
 ## - Sites that run dry ([member SiteDef.dry_every]): every so many months of being worked they pay a little less.
@@ -14,7 +15,8 @@ extends RefCounted
 ## A site this near (tiles) shelters its owner's armies from cold and heat.
 const SHELTER_RANGE: int = 1
 ## The rule that spares a unit, by the kind of harm.
-const SPARED_BY: Dictionary[String, String] = {"cold": TraitDef.COLD_HARDY, "fire": TraitDef.HEAT_HARDY}
+const SPARED_BY: Dictionary[String, String] = {"cold": TraitDef.COLD_HARDY, "fire": TraitDef.HEAT_HARDY, "pressure": TraitDef.PRESSURE_HARDY}
+const PRESSURE: String = "pressure"
 
 
 ## The terrain that harms [param army] where it stands at the month's end; null when nothing does (mild land, a
@@ -23,7 +25,7 @@ static func exposed_to(content: ContentDB, state: GameState, army: ArmyState) ->
 	if army.owner < 0 or army.pos.world < 0 or army.pos.world >= state.worlds.size():
 		return null
 	var terrain: TerrainDef = content.get_terrain(state.worlds[army.pos.world].terrain_at(army.pos.cell))
-	if terrain == null or terrain.harm_percent <= 0 or sheltered(content, state, army):
+	if terrain == null or terrain.harm_percent <= 0 or (terrain.harm_type != PRESSURE and sheltered(content, state, army)):
 		return null
 	return terrain
 
@@ -65,7 +67,7 @@ static func wear_down(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			losses[unit.id] = floori(monthly * (state.turn + 1) + offset) - floori(monthly * state.turn + offset)
 		if losses.is_empty():
 			continue
-		_hurt(content, state, army, losses, {"why": terrain.harm_type, "terrain": terrain.id}, events)
+		hurt(content, state, army, losses, {"why": terrain.harm_type, "terrain": terrain.id}, events)
 	return events
 
 
@@ -89,7 +91,7 @@ static func erupt(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			for dx: int in range(-def.erupt_range, def.erupt_range + 1):
 				for army: ArmyState in state.armies_at(WorldPos.at(site.pos.world, site.pos.cell + Vector2i(dx, dy))):
 					if army.owner >= 0:
-						_hurt_all(content, state, army, "fire", def.erupt_percent, {"why": "eruption", "site": site.id}, events)
+						hurt_all(content, state, army, "fire", def.erupt_percent, {"why": "eruption", "site": site.id}, events)
 	return events
 
 
@@ -151,7 +153,7 @@ static func thaw(content: ContentDB, state: GameState, world: int, climate: Clim
 		army.attack_target = null
 		events.append(GameEvent.make(GameEvent.ARMY_MOVED, {"army": army.id, "from": from.to_dict(), "to": army.pos.to_dict(),
 			"path": [[shore.x, shore.y, world]]}))
-		_hurt_all(content, state, army, "cold", climate.thaw_harm, {"why": "thaw"}, events)
+		hurt_all(content, state, army, "cold", climate.thaw_harm, {"why": "thaw"}, events)
 	return events
 
 
@@ -171,7 +173,7 @@ static func _turn_terrain(state: GameState, world: int, from: String, into: Stri
 
 
 ## Every unit of [param army] loses [param percent] of its most hit points to [param type] harm.
-static func _hurt_all(content: ContentDB, state: GameState, army: ArmyState, type: String, percent: int,
+static func hurt_all(content: ContentDB, state: GameState, army: ArmyState, type: String, percent: int,
 		data: Dictionary, events: Array[GameEvent]) -> void:
 	var losses: Dictionary[int, int] = {}
 	for unit: UnitState in army.units:
@@ -179,13 +181,13 @@ static func _hurt_all(content: ContentDB, state: GameState, army: ArmyState, typ
 		var share: float = share_for(def, type, percent)
 		if share > 0.0:
 			losses[unit.id] = ceili(def.hp * share / 100.0)
-	_hurt(content, state, army, losses, data, events)
+	hurt(content, state, army, losses, data, events)
 
 
 ## Takes [param losses] (unit id -> hit points) from [param army] and tells of it ([constant
 ## GameEvent.ARMY_WORN], with [param data]). Those it kills are gone; immortal units keep 1 hit point. An army
 ## whose commander dies is led by another commander in it, else left leaderless; an empty one is gone.
-static func _hurt(content: ContentDB, state: GameState, army: ArmyState, losses: Dictionary[int, int],
+static func hurt(content: ContentDB, state: GameState, army: ArmyState, losses: Dictionary[int, int],
 		data: Dictionary, events: Array[GameEvent]) -> void:
 	var led: bool = not army.leaderless()
 	var before: int = army.units.size()

@@ -25,7 +25,7 @@ var battle: Array[BattleLayoutDef.Scatter] = []
 ## Units standing here at the end of a month lose this share of their maximum hit points (lava); 0 for none.
 var burn_percent: int = 0
 ## Cold or heat: a player's army standing here at the end of a month without a shelter does not heal and loses
-## [member harm_percent] of its hit points to [member harm_type] ("cold" or "fire", see [Perils]); 0 for none.
+## [member harm_percent] of its hit points to [member harm_type] ("cold", "fire" or "pressure", see [Perils]); 0 for none.
 var harm_type: String = ""
 var harm_percent: int = 0
 ## Armies standing here are hidden from their enemies and ambush them ([Stealth]).
@@ -58,6 +58,8 @@ var landmarks: Array[LandmarkKind] = []
 var see_through: bool = false
 ## Trait rules that let units cross it although it is impassable ("flying", "swimming": [constant TraitDef.RULES]).
 var crossed_by: PackedStringArray = PackedStringArray()
+## Ground beneath the sea ([Depths]): nobody flies over it.
+var underwater: bool = false
 ## How thick the cloud drawn on this tile is, 0..1 (0: no cloud); clouds are drawn soft-edged over the world
 ## below by the map's cloud layer.
 var cloud: float = 0.0
@@ -89,6 +91,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef
 	def.water = DictRead.get_string(data, "water")
 	if not def.water in ["", "shallow", "deep"]:
 		errors.append("terrain '%s': water must be shallow or deep" % def.id)
+	def.underwater = DictRead.get_bool(data, "underwater")
 	def.see_through = DictRead.get_bool(data, "see_through")
 	def.crossed_by = DictRead.get_string_array(data, "crossed_by")
 	for rule: String in def.crossed_by:

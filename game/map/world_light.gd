@@ -14,6 +14,8 @@ const LIGHT_LAYER: int = 1
 const DUSK_SECONDS: float = 1.5
 const SKY_SHADER: Shader = preload("res://game/map/sky.gdshader")
 const LIGHT_SHADER: Shader = preload("res://game/map/world_light.gdshader")
+## The light beneath a sea, with the look of its biomes' water ([DepthsLook]).
+const DEPTHS_SHADER: Shader = preload("res://game/map/underwater.gdshader")
 
 var map_view: MapView
 var _sky: CanvasLayer
@@ -23,6 +25,9 @@ var _light_material: ShaderMaterial
 var _night: float = 0.0
 var _night_goal: float = 0.0
 var _dark: ImageTexture
+## The water of the world shown, kept while it is the same world ([method _show_depths]).
+var _depths: DepthsLook
+var _depths_of: WorldMap
 
 
 func _ready() -> void:
@@ -57,7 +62,23 @@ func show_world() -> void:
 	_sky_material.set_shader_parameter("spark_color", look.spark_color)
 	_set_light("", look.light)
 	_set_light("night_", look.night_light())
+	_show_depths(map, def)
 	_show_light()
+
+
+## Beneath a sea the light is that of its water.
+func _show_depths(map: WorldMap, def: WorldDef) -> void:
+	var sea: SeaDef = def.sea if def != null else null
+	_light_material.shader = DEPTHS_SHADER if sea != null else LIGHT_SHADER
+	if sea == null:
+		return
+	if _depths_of != map:
+		_depths_of = map
+		_depths = DepthsLook.of(sea, map)
+	_light_material.set_shader_parameter("water_tint", _depths.tint)
+	_light_material.set_shader_parameter("water_murk", _depths.murk)
+	_light_material.set_shader_parameter("water_life", _depths.life)
+	_light_material.set_shader_parameter("water_glimmer", _depths.glimmer)
 
 
 ## Gives the light pass the light map of the world shown (made on another thread: dark until it arrives).

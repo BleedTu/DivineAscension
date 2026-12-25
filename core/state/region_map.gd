@@ -87,6 +87,10 @@ var index_key: Vector2i = Vector2i(-1, -1)
 var sites: Array[Array] = []
 var paying: Array[Array] = []
 var worth: Array[PackedFloat32Array] = []
+## The sites of each region that pay something in the world beneath its sea.
+var sunken: Array[Array] = []
+## A world lies beneath its sea: the open ocean can be controlled.
+var has_depths: bool = false
 ## Who holds the site on each region's main tile ([constant NO_CENTRE] when none stands there).
 var centre_owner: PackedInt32Array = PackedInt32Array()
 ## The forts and the sites each player holds.

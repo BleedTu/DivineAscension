@@ -23,7 +23,7 @@ func test_every_game_has_hell_the_heavenly_origin_and_the_ascended_realm() -> vo
 		var ids: PackedStringArray = PackedStringArray()
 		for map: WorldMap in core.state.worlds:
 			ids.append(map.def_id)
-		assert_eq(ids, PackedStringArray(["mortal_realm", "cloud_realm", "underworld", "hell", "heavenly_origin", "ascended_realm"]))
+		assert_eq(ids, PackedStringArray(["mortal_realm", "cloud_realm", "underworld", "hell", "heavenly_origin", "ascended_realm", "underwater"]))
 		var origin: int = core.state.world_index_of("heavenly_origin")
 		var realm: int = core.state.world_index_of("ascended_realm")
 		var throne: Array[SiteState] = _sites_of_kind(core, "heavenly_throne")

@@ -79,7 +79,7 @@ func test_a_builder_joins_nobody_but_gets_out_of_an_army() -> void:
 func test_a_serving_commander_takes_over_when_the_leader_dies_of_a_danger() -> void:
 	var army: ArmyState = _army({"dawn_herald": 1, "captain": 1, "dawn_spearman": 5})
 	var events: Array[GameEvent] = []
-	Perils._hurt(core.content, core.state, army, {army.leader_id: 9999} as Dictionary[int, int], {}, events)
+	Perils.hurt(core.content, core.state, army, {army.leader_id: 9999} as Dictionary[int, int], {}, events)
 	assert_false(army.leaderless())
 	assert_eq(army.commander().def_id, "captain")
 

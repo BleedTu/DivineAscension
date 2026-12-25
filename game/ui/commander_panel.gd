@@ -4,7 +4,8 @@ extends PanelContainer
 ## commanders' leadership ([Leadership]), and what it can do: open the ritual menu
 ## (Q), see and swap its troops (T) and see the commander's stats (I). For leaderless troops only the troops.
 ## With a way planned on the map ([member planned]), also go on along it (M). A builder ([Builders]) has a crew instead of
-## troops, and can build in a region with people (V). On a tile with a way to another world (a gate, Skyreach Peak), also go through it (E).
+## troops, and can build in a region with people (V). On a tile with a way to another world (a gate, Skyreach Peak), also go through it (E); who can dive ([Depths]) goes
+## beneath the sea and up again with the same key.
 
 signal rituals_requested(army_id: int)
 signal troops_requested(army_id: int)
@@ -20,6 +21,8 @@ var _title: Label
 var _leadership: Label
 ## How well fed the army is, when it is not simply well fed ([Provision]).
 var _fed: Label
+## How long the army can stay beneath the sea, when not for good.
+var _air: Label
 var _rituals: Button
 var _troops: Button
 var _stats: Button
@@ -47,6 +50,11 @@ func _ready() -> void:
 	_fed.add_theme_font_size_override("font_size", 13)
 	_fed.mouse_filter = Control.MOUSE_FILTER_PASS
 	column.add_child(_fed)
+	_air = Label.new()
+	_air.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_air.add_theme_font_size_override("font_size", 13)
+	_air.mouse_filter = Control.MOUSE_FILTER_PASS
+	column.add_child(_air)
 	column.add_child(HSeparator.new())
 	_move = _button(Lang.t("Move (M)"), func() -> void: move_requested.emit(army_id))
 	_move.tooltip_text = ""
@@ -90,6 +98,7 @@ func show_for(army: int) -> void:
 	_fed.text = Lang.t("Well fed: %d%%") % fed
 	_fed.tooltip_text = RegionInfo.fed_army_text(fed)
 	_fed.add_theme_color_override("font_color", Color(0.95, 0.72, 0.42) if fed < 100 else Color(0.6, 0.85, 0.55))
+	_show_air(state, shown)
 	_move.visible = led and planned
 	_move.text = Lang.t("Go on with the plans (M)") if shown.waits else Lang.t("Move (M)")
 	_move.tooltip_text = Lang.t("This builder was sent away and waits. Now they go on with what is planned.") if shown.waits \
@@ -107,6 +116,30 @@ func show_for(army: int) -> void:
 		_portal.text = Lang.t("Enter %s (E)") % (world.name if world != null else Lang.t("world %d") % (way.world + 1))
 		_portal.disabled = shown.ap <= 0
 		_portal.tooltip_text = Lang.t("No movement left this month.") if _portal.disabled else ""
+		return
+	var beyond: WorldPos = Depths.other_side(Game.content, state, shown.pos) if led and shown.attack_target == null else null
+	if beyond == null:
+		return
+	var down: bool = state.worlds[beyond.world].above >= 0
+	var why: String = Depths.refusal(Game.content, state, shown)
+	_portal.visible = true
+	_portal.text = Lang.t("Dive (E)") if down else Lang.t("Come up (E)")
+	_portal.disabled = not why.is_empty()
+	_portal.tooltip_text = why if not why.is_empty() else (Lang.t("Down into %s. It takes the whole month's movement.") if down
+		else Lang.t("Up to %s. It takes the whole month's movement.")) % MapView.world_name(beyond.world)
+
+
+## How many months of air the army has left beneath the sea: of the one with the least.
+func _show_air(state: GameState, army: ArmyState) -> void:
+	var least: int = -1
+	if Depths.sea_of(Game.content, state, army.pos.world) != null:
+		for unit: UnitState in army.units:
+			var left: int = Depths.air_left(Traits.fighting_def(Game.content, army, unit), unit)
+			least = left if left >= 0 and (least < 0 or left < least) else least
+	_air.visible = least >= 0
+	_air.text = Lang.n("Air for %d more month", "Air for %d more months", least) % least if least > 0 else Lang.t("No air left: come up!")
+	_air.tooltip_text = Lang.t("Afterwards they drown: they lose %d%% of their hit points every month until they come up.") % Depths.DROWNING
+	_air.add_theme_color_override("font_color", Color(0.6, 0.85, 0.95) if least > 2 else Color(0.98, 0.62, 0.42))
 
 
 ## Where the way on [param army]'s tile leads (its other end), or null when the tile has none.

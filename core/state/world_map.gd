@@ -16,11 +16,20 @@ var palette: PackedStringArray = PackedStringArray()
 var tiles: PackedByteArray = PackedByteArray()
 ## Clouds that drift across this world every month ([CloudDrift]); empty on most worlds.
 var drifts: Array[Drift] = []
+## For a world beneath the sea ([SeaDef]): which world lies above it, tile over tile, whose regions are its own too ([method
+## RegionControl.ground_of]); -1 for every other.
+var above: int = -1
+## The currents beneath the sea ([Depths]); empty on other worlds.
+var currents: Array[Current] = []
 ## Its regions and who controls them ([RegionMap]); null for none.
 var regions: RegionMap = null
 ## Nothing wild was left here once ([constant GameEvent.WORLD_TAMED]): said only the first time, for camps fill again.
 var tamed: bool = false
 
+
+## A lane of water flowing over the sea floor: its tiles from where it comes to where it goes.
+class Current:
+	var cells: Array[Vector2i] = []
 
 ## A drifting cloud: the tiles it covers and where the wind takes it next month (one tile a month).
 class Drift:
@@ -84,6 +93,16 @@ func to_dict() -> Dictionary:
 		for drift: Drift in drifts:
 			drift_list.append(drift.to_dict())
 		data["drifts"] = drift_list
+	if above >= 0:
+		data["above"] = above
+	if not currents.is_empty():
+		var lanes: Array[Array] = []
+		for lane: Current in currents:
+			var flat: Array[int] = []
+			for cell: Vector2i in lane.cells:
+				flat.append_array([cell.x, cell.y])
+			lanes.append(flat)
+		data["currents"] = lanes
 	if regions != null:
 		data["regions"] = regions.to_dict()
 	if tamed:
@@ -100,6 +119,13 @@ static func from_dict(data: Dictionary) -> WorldMap:
 	map.tiles = Marshalls.base64_to_raw(DictRead.get_string(data, "tiles"))
 	for entry: Dictionary in DictRead.get_dict_array(data, "drifts"):
 		map.drifts.append(Drift.from_dict(entry))
+	map.above = DictRead.get_int(data, "above", -1)
+	for entry: Variant in DictRead.get_array(data, "currents"):
+		var flat: Array = entry if entry is Array else []
+		var lane: Current = Current.new()
+		for i: int in range(0, flat.size() - 1, 2):
+			lane.cells.append(Vector2i(roundi(DictRead.to_float(flat[i])), roundi(DictRead.to_float(flat[i + 1]))))
+		map.currents.append(lane)
 	if data.has("regions"):
 		map.regions = RegionMap.from_dict(DictRead.get_dict(data, "regions"), map.tiles.size())
 	map.tamed = data.has("tamed")

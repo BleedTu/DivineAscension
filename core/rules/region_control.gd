@@ -11,7 +11,9 @@ extends RefCounted
 ## makes, every player gets their control of its tile in percent, whoever holds it; the rest is lost ([Economy]). Their
 ## control of a region ([method control_of]) sums this up; it decides whom the people there obey ([Population]).
 ##
-## Nobody has strength on the open ocean ([member RegionMap.Region.ocean]) until it gets rules of its own.
+## The world beneath the sea ([Depths]) has no regions of its own: a region goes on down there, and whoever is strong on a tile of the
+## sea is as strong on the one below ([method ground_of]). Sites and armies down there bring strength to their tile like any other, and
+## so the open ocean ([member RegionMap.Region.ocean]) can be controlled too. Without such a world nobody has strength there.
 ##
 ## A trial: only while [member GameState.regions] is on. Off, or on a world without regions, everything reaches the
 ## owner as if there were none.
@@ -53,9 +55,19 @@ static func on(state: GameState, world: int) -> RegionMap:
 	return state.worlds[world].regions if state.regions and world >= 0 and world < state.worlds.size() else null
 
 
+## The world whose regions world [param world] belongs to: the one above for a world beneath the sea, else itself.
+static func ground_of(state: GameState, world: int) -> int:
+	return state.worlds[world].above if world >= 0 and world < state.worlds.size() and state.worlds[world].above >= 0 else world
+
+
+## The regions the tiles of world [param world] lie in ([method ground_of]); null while regions are off or when it has none.
+static func over(state: GameState, world: int) -> RegionMap:
+	return on(state, ground_of(state, world))
+
+
 ## How many percent of what [param site] makes [param player] gets.
 static func goods_of(state: GameState, player: int, site: SiteState) -> int:
-	var map: RegionMap = on(state, site.pos.world)
+	var map: RegionMap = over(state, site.pos.world)
 	if map == null:
 		return 100 if site.owner == player else 0
 	return map.share_at(player, map.tile_of(site.pos.cell))
@@ -72,7 +84,7 @@ static func tapped_by(content: ContentDB, state: GameState, player: int) -> Arra
 		for region: int in map.list.size():
 			if not map.is_present(player, region):
 				continue
-			for site: SiteState in map.paying[region]:
+			for site: SiteState in map.paying[region] + map.sunken[region]:
 				if site.owner >= 0 and site.owner != player and map.strength_at(player, map.tile_of(site.pos.cell)) > 0:
 					found.append(site)
 	return found
@@ -81,6 +93,7 @@ static func tapped_by(content: ContentDB, state: GameState, player: int) -> Arra
 ## [param player]'s control of [param region] of world [param world], 0 to 100: their control at its paying sites,
 ## held or not, counted by what each pays; without such sites, over all its land.
 static func control_of(content: ContentDB, state: GameState, player: int, world: int, region: int) -> int:
+	world = ground_of(state, world)
 	var map: RegionMap = state.worlds[world].regions
 	_sum_up(content, state, map, world)
 	return map.control[player][region] if player >= 0 and player < map.control.size() else 0
@@ -143,6 +156,9 @@ static func _goals(content: ContentDB, state: GameState, map: RegionMap, world: 
 	goals.resize(map.tiles.size())
 	var size: Vector2i = Vector2i(state.worlds[world].width, state.worlds[world].height)
 	var ocean: PackedByteArray = map.ocean_tiles()
+	if map.has_depths:
+		ocean = PackedByteArray()
+		ocean.resize(goals.size())
 	if map.forts.has(player):
 		for site: SiteState in map.forts[player]:
 			if not Garrisons.mans(content, state, site):
@@ -167,7 +183,7 @@ static func _goals(content: ContentDB, state: GameState, map: RegionMap, world: 
 				goals[tile] = mini(goals[tile] + rules.held, 100)
 	var troops: Dictionary[int, int] = {}
 	for army: ArmyState in state.armies_of(player):
-		if army.pos.world != world or not _counts(content, state, map, army):
+		if ground_of(state, army.pos.world) != world or not _counts(content, state, map, army):
 			continue
 		var strength: int = _strength_of(rules, army)
 		for spot: Vector3i in _disc(rules.troop_reach):
@@ -186,11 +202,12 @@ static func _goals(content: ContentDB, state: GameState, map: RegionMap, world: 
 static func parts_at(content: ContentDB, state: GameState, player: int, world: int, cell: Vector2i,
 		with_site: SiteState = null, with_troops: bool = true) -> Parts:
 	var rules: RegionsDef = content.regions
+	world = ground_of(state, world)
 	var map: RegionMap = state.worlds[world].regions
 	_index(content, state, map, world)
 	var parts: Parts = Parts.new()
 	var region: int = map.region_at(cell)
-	if map.list[region].ocean:
+	if map.list[region].ocean and not map.has_depths:
 		return parts
 	if map.centre_owner[region] == player or (with_site != null and with_site.pos.cell == map.list[region].centre):
 		parts.centre = rules.centre
@@ -211,7 +228,7 @@ static func parts_at(content: ContentDB, state: GameState, player: int, world: i
 				parts.held = rules.held
 	if with_troops:
 		for army: ArmyState in state.armies_of(player):
-			if army.pos.world == world and _counts(content, state, map, army):
+			if ground_of(state, army.pos.world) == world and _counts(content, state, map, army):
 				parts.troops += _faded(_strength_of(rules, army), rules.troop_reach, cell - army.pos.cell)
 		parts.troops = mini(parts.troops, rules.troops_most)
 	return parts
@@ -220,6 +237,7 @@ static func parts_at(content: ContentDB, state: GameState, player: int, world: i
 ## How many percent of a site's goods on tile [param cell] [param player] would get in time, their armies not counted,
 ## with what they hold and [param with_site] too. Whoever holds [param with_site] now does not count.
 static func share_with(content: ContentDB, state: GameState, player: int, world: int, cell: Vector2i, with_site: SiteState = null) -> float:
+	world = ground_of(state, world)
 	var map: RegionMap = state.worlds[world].regions
 	var mine: int = parts_at(content, state, player, world, cell, with_site, false).total()
 	var tile: int = map.tile_of(cell)
@@ -232,6 +250,7 @@ static func share_with(content: ContentDB, state: GameState, player: int, world:
 ## Whether player [param viewer] knows who controls [param region]: in the fog of war ([Sight]) only where they have
 ## strength themselves or see its main tile.
 static func known_to(content: ContentDB, state: GameState, viewer: int, world: int, region: int) -> bool:
+	world = ground_of(state, world)
 	var map: RegionMap = state.worlds[world].regions
 	return map.is_present(viewer, region) or Sight.sees(content, state, viewer, WorldPos.at(world, map.list[region].centre))
 
@@ -239,6 +258,7 @@ static func known_to(content: ContentDB, state: GameState, viewer: int, world: i
 ## The players with any control of [param region], as far as player [param viewer] knows, the strongest first.
 static func strongest(content: ContentDB, state: GameState, viewer: int, world: int, region: int) -> Array[int]:
 	var found: Array[int] = []
+	world = ground_of(state, world)
 	if not known_to(content, state, viewer, world, region):
 		return found
 	var map: RegionMap = state.worlds[world].regions
@@ -254,7 +274,7 @@ static func strongest(content: ContentDB, state: GameState, viewer: int, world: 
 ## The players with any control of tile [param cell], as far as player [param viewer] knows, the strongest first.
 static func strongest_at(content: ContentDB, state: GameState, viewer: int, world: int, cell: Vector2i) -> Array[int]:
 	var found: Array[int] = []
-	var map: RegionMap = state.worlds[world].regions
+	var map: RegionMap = state.worlds[ground_of(state, world)].regions
 	var known: bool = known_to(content, state, viewer, world, map.region_at(cell)) or Sight.sees(content, state, viewer, WorldPos.at(world, cell))
 	var tile: int = map.tile_of(cell)
 	for player: int in map.strength.size():
@@ -276,7 +296,16 @@ static func paying_sites(content: ContentDB, state: GameState, world: int, regio
 	return found
 
 
-## All sites of [param region] of world [param world].
+## The sites that pay something beneath the sea of [param region] of world [param world], whoever holds them.
+static func sunken_sites(content: ContentDB, state: GameState, world: int, region: int) -> Array[SiteState]:
+	var map: RegionMap = state.worlds[world].regions
+	_index(content, state, map, world)
+	var found: Array[SiteState] = []
+	found.assign(map.sunken[region])
+	return found
+
+
+## All sites of [param region] of world [param world], those beneath its sea not counted.
 static func sites_in(content: ContentDB, state: GameState, world: int, region: int) -> Array[SiteState]:
 	var map: RegionMap = state.worlds[world].regions
 	_index(content, state, map, world)
@@ -342,12 +371,16 @@ static func _index(content: ContentDB, state: GameState, map: RegionMap, world: 
 	map.worth.clear()
 	map.forts.clear()
 	map.held.clear()
+	map.sunken.clear()
+	var depths: int = Depths.beneath(state, world)
+	map.has_depths = depths >= 0
 	map.centre_owner.resize(map.list.size())
 	map.centre_owner.fill(RegionMap.NO_CENTRE)
 	for _region: int in map.list.size():
 		map.sites.append([])
 		map.paying.append([])
 		map.worth.append(PackedFloat32Array())
+		map.sunken.append([])
 	for site: SiteState in state.sites_on(world):
 		var region: int = map.region_at(site.pos.cell)
 		map.sites[region].append(site)
@@ -370,6 +403,15 @@ static func _index(content: ContentDB, state: GameState, map: RegionMap, world: 
 		map.held[site.owner].append(site)
 		if content.regions.force_of(site.def_id).x > 0:
 			map.forts[site.owner].append(site)
+	for site: SiteState in state.sites_on(depths):
+		var def: SiteDef = content.get_site(site.def_id)
+		if def != null and def.capturable and not def.income.is_empty():
+			map.sunken[map.region_at(site.pos.cell)].append(site)
+		if site.owner >= 0:
+			if not map.held.has(site.owner):
+				map.held[site.owner] = []
+				map.forts[site.owner] = []
+			map.held[site.owner].append(site)
 
 
 ## Works out everyone's control of every region, unless nothing changed since.
@@ -396,7 +438,14 @@ static func _sum_up(content: ContentDB, state: GameState, map: RegionMap, world:
 		var worth: PackedFloat32Array = map.worth[region]
 		for site: SiteState in map.paying[region]:
 			at.append(map.tile_of(site.pos.cell))
-		if at.is_empty():
+		if map.list[region].ocean:
+			# The open ocean is worth what lies beneath it.
+			worth = PackedFloat32Array()
+			at = PackedInt32Array()
+			for site: SiteState in map.sunken[region]:
+				at.append(map.tile_of(site.pos.cell))
+				worth.append(1.0)
+		elif at.is_empty():
 			if land.is_empty():
 				land = RegionMaker.land_of(content, state.worlds[world])
 			worth = PackedFloat32Array()

@@ -161,6 +161,8 @@ var _name_font: SystemFont
 var _puff: GradientTexture2D
 ## The world below the one shown, seen through its open sky ([member WorldDef.below]), and the clouds over it.
 var _clouds: CloudLayer
+## The currents of a world beneath the sea, on its floor.
+var _currents: CurrentLayer
 ## The fog of war over the land and the sites.
 var fog: FogLayer
 ## The regions' borders, names and control, under the fog.
@@ -187,6 +189,9 @@ func _ready() -> void:
 	regions = RegionLayer.new()
 	regions.show_behind_parent = true
 	add_child(regions)
+	_currents = CurrentLayer.new()
+	_currents.show_behind_parent = true
+	add_child(_currents)
 	_sites = Node2D.new()
 	_sites.show_behind_parent = true
 	add_child(_sites)
@@ -868,11 +873,17 @@ func _draw_area(cell: Vector2i, most: int, inside: Callable, color: Color) -> vo
 ## the other end, or into battle there when it is held ([CommanderPanel], E).
 func go_through(army_id: int) -> void:
 	var army: ArmyState = Game.core.state.get_army(army_id) if Game.core != null else null
-	var way: WorldPos = CommanderPanel.way_out(Game.core.state, army) if army != null else null
-	if way == null:
+	if army == null:
 		return
+	var way: WorldPos = CommanderPanel.way_out(Game.core.state, army)
 	if not selected_armies().has(army_id):
 		select_army(army_id)
+	if way == null:
+		# Down from the sea or up again: every selected army that can.
+		if Depths.other_side(Game.content, Game.core.state, army.pos) != null:
+			for diver: int in [army_id] + selected_armies().filter(func(other: int) -> bool: return other != army_id):
+				Game.submit(DiveCommand.create(army.owner, diver))
+		return
 	_send(selected_armies(), way)
 
 
@@ -1235,6 +1246,7 @@ func _show_art() -> void:
 	_show_clouds(false)
 	_show_fog(false)
 	light_changed.emit()
+	_currents.show_world(Game.core.state, world_index)
 
 
 ## Shows the regions and the fog of war of the current player ([param fade]: fading from what they saw before).

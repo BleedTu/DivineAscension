@@ -22,6 +22,8 @@ var xp: int = 0
 var fed: int = 100
 ## How many months in a row it had next to nothing to eat ([method Classes.starve]).
 var hungry: int = 0
+## How many months in a row it has been beneath the sea on held breath ([method Depths.breathe]).
+var under: int = 0
 ## How loyal it is as a leader, out of 100; -1 for one that never changed ([method Classes.loyalty_of]).
 var loyalty: int = -1
 
@@ -65,6 +67,8 @@ func to_dict() -> Dictionary:
 		data["fed"] = fed
 	if hungry > 0:
 		data["hungry"] = hungry
+	if under > 0:
+		data["under"] = under
 	if loyalty >= 0:
 		data["loyalty"] = loyalty
 	return data
@@ -89,6 +93,7 @@ static func from_dict(data: Dictionary) -> UnitState:
 	unit.xp = maxi(DictRead.get_int(data, "xp"), 0)
 	unit.fed = maxi(DictRead.get_int(data, "fed", 100), 0)
 	unit.hungry = maxi(DictRead.get_int(data, "hungry"), 0)
+	unit.under = maxi(DictRead.get_int(data, "under"), 0)
 	unit.loyalty = clampi(DictRead.get_int(data, "loyalty", -1), -1, 100)
 	return unit
 
