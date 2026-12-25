@@ -1,6 +1,6 @@
 # Divine Ascension: roadmap
 
-Last updated 2026-12-23. This is the plan from here to the full game. The creative lead owns the lore, the factions, the beings and the art, and is designing the building, control, crafting, alchemy and magic systems. The engine side builds the systems. Each step below is one or a few branches, each playable and tested on its own.
+Last updated 2026-12-25. This is the plan from here to the full game. The creative lead owns the lore, the factions, the beings and the art, and is designing the building, control, crafting, alchemy and magic systems. The engine side builds the systems. Each step below is one or a few branches, each playable and tested on its own.
 
 **Status marks:** ✅ done · 🔶 started (what is left is said) · no mark: not started.
 
@@ -43,6 +43,63 @@ The roadmap grows the game in playable stages, each tested by players before the
 3. **Full release:** all factions and worlds, diplomacy and the Empire, the great storylines, translations.
 
 The exact contents of each milestone are the creative lead's call; the steps below say what each needs.
+
+## Now: the Underwater World
+
+Five parts, each one or a few branches. The sprites named here are ready: the creative lead drew them. Their stats, weapons and spells are designed when their step starts.
+
+### ✅ Part 1. The world itself
+
+The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes and their sites; diving, air, pressure, light and currents; regions shared with the sea above. With it came six world types to choose from in a new game, and the map art in the lit style (corals, kelp, Naga halls, drowned cities, vents).
+
+### Part 2. Life in it
+
+**2a. Battles underwater and the Carapace Legion** (next)
+
+- Battles underwater: arrows and slings nearly useless, harpoons and spells work, Marine units move over obstacles.
+- The Legion nests in the Coral Gardens, climbs out of the sea and raids the coasts for food and people.
+- **9 units:** Scavenger, Centurion, Skitterer, Impaler, Spitter, Broodmother, Bulwark, Juggernaut, Herald.
+
+**2b. Sea creatures**
+
+- Sirens, giant sea serpents and giant lightning eels; and the six proposed ones (Hollow Whale, Glass Swarm, Mimic Octopus, Hippocampus Herd, Hermit Titan, Thunder Shrimp).
+- Sprites so far: a Siren and a Sea Serpent.
+
+**2c. The Naga, the Drowned Dynasty**
+
+- They gather in the Kelp Pastures, raid the Drowned Ruins, attack every army with a Deep One in it, and never forget an attack.
+- **10 units:** Naga Gatherer, Guard, Bladedancer, Tidehunter (bow), Venomseer (venom), Constrictor, Shellbreaker; and three commanders: Naga Queen, Spearmaster, Elder.
+- *WIP:* ending their grudge by following Neptune (waits for the gods).
+
+**2d. The ancient Deep Ones**
+
+- They hold the Drowned Ruins, are hostile to everything and hunt what wanders in.
+- **Units from the Deep Ones' roster** (part 5): which of them are ancient is still open; two are called so, the Ancient Sentinel and the Ancient Dreamseer.
+
+### Part 3. Madness
+
+One system with the Void's corruption: places, battles and spells wear down the minds of those without protection, in five levels.
+
+### Part 4. Docks, ships and wrecks
+
+Dock, Harbour and Port; ships that carry armies over the sea; lost ships sink and become wreck sites below. Until then, islands without a bridge or a ford cannot be reached.
+
+### Part 5. The Children of the Sunken City
+
+A playable cult that starts at the docks, turns the people who drink its water into Deep Ones, and works Void magic by the stars.
+
+- **Its hero, the Dream-Touched Herald,** and the **Perfect Cube:** an item he carries that cannot be put away or sold. He can raise the Cube's level, and each level changes him:
+  - **Level 0:** hooded. So he starts the game.
+  - **Level 1:** by a large amount of sacrifices.
+  - **Level 2:** how it is reached is still open.
+  - **Level 3:** only by achieving divinity. *WIP:* waits for divinity and the gods (step 15).
+  - When he dies the Cube disappears, and swims up again months later at a port or beside a commander in the depths, who becomes the new Herald. He starts at level 0 again but keeps his veteran level.
+- **14 units, the Deep Ones and the cult:**
+  - Cultists: Lesser Cultist, Tentacle Cultist, Cultist Abomination; and the Undead Servant.
+  - Deep Ones: Ravager, Spearfisher (harpoon), Reefguard, Lurker, Tidecaller, Devourer, Abyssal Behemoth, Deep One Queen.
+  - Ancient ones: Ancient Sentinel, Ancient Dreamseer (see 2d).
+
+*WIP, creative lead:* items and pills that give Water Breathing for a time or for good (a Ring of Water Breathing); a Water Mage with Water Breathing and Diving; the cursed item in the Jewel Terraces; the Stone Saints, the Legion's enemies on land; Deep Ones as a race.
 
 ## Next: foundations (can start now)
 
@@ -309,7 +366,7 @@ The cost that grows is the thinking at the end of each month. The answers, in th
 ## All along
 
 - **Worlds:**
-  - 🔶 The Underwater world first, joined to the Mortal Realm like the Underworld and the Cloud Realm. **Done, part 1:** the world with its five biomes, sites and looks, diving, air, pressure, light, currents one to three tiles broad, regions shared with the sea above. **Left:** 2. life (battles underwater, sea creatures, the Carapace Legion, the Naga, the ancient Deep Ones, the places that are theirs); 3. madness; 4. docks, harbours, ports, ships and wrecks; 5. the Children of the Sunken City. *WIP, creative lead:* items and pills that give Water Breathing for a time or for good (a Ring of Water Breathing), and a Water Mage with Water Breathing and Diving.
+  - 🔶 The Underwater World first, joined to the Mortal Realm like the Underworld and the Cloud Realm: a section of its own, "Now: the Underwater World".
   - Then the realms one by one, each a small expansion entered through portals or events: Heavenly Realm, Primal World, Aztec world, Mount Olympus, Realm of the Dead, Dreamrealm, the Void (with The Original Sin).
 - **Factions:** added in small batches, each with its rulebook, units, hero, rituals, ways to win and endings, as the creative lead finishes them.
 - ✅ **Art tools:** the creative lead's sprites go in through `tools/fit_sprite.gd`, `cut_decor.gd` and `cut_animation.gd`.
