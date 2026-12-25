@@ -88,7 +88,7 @@ const EFFECT_MARKS: Dictionary[String, Array] = {
 	"stunned": ["S", Color(1.0, 0.9, 0.3)], "asleep": ["Z", Color(0.6, 0.6, 1.0)],
 	"held": ["H", Color(0.75, 0.6, 0.45)], "afraid": ["F", Color(0.85, 0.85, 0.85)],
 	"blessed": ["+", Color(1.0, 0.95, 0.6)], "shielded": ["A", Color(0.7, 0.75, 0.8)],
-	"hasted": [">", Color(0.5, 1.0, 0.8)]}
+	"hasted": [">", Color(0.5, 1.0, 0.8)], "blinded": ["?", Color(0.45, 0.4, 0.6)]}
 
 var _queue: Array[Dictionary] = []
 ## The battle being shown (a [method Battle.Report.to_dict] plus pos and attacker).
@@ -1078,6 +1078,11 @@ func _fight(round_number: int) -> void:
 					# Drawn from then on.
 					_when(_lands_at(mother), func() -> void: _snap_dirty = true)
 				_units[DictRead.get_int(young, "id")] = young
+			"mimic":
+				var changed: Dictionary = _unit(DictRead.get_int(action, "unit"))
+				if not changed.is_empty():
+					var shape: String = DictRead.get_string(action, "def")
+					_when(_lands_at(changed), func() -> void: changed["def"] = shape)
 			"thorns":
 				var stung: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				var shell: Dictionary = _unit(DictRead.get_int(action, "actor"))

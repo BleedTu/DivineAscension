@@ -82,6 +82,9 @@ var director: DirectorDef = DirectorDef.new()
 var wildlife_chance: int = 0
 var wildlife_rest: int = 0
 var wildlife_most: int = 0
+## The same beneath the sea, and how many are there when a game begins.
+var wildlife_sea: int = 0
+var wildlife_sea_first: int = 0
 ## Trait ids in file order.
 var trait_order: PackedStringArray = PackedStringArray()
 ## Weapons units name by id (data/weapons.json).
@@ -421,6 +424,8 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 	db.wildlife_chance = clampi(DictRead.get_int(wildlife, "chance"), 0, 100)
 	db.wildlife_rest = maxi(DictRead.get_int(wildlife, "rest"), 0)
 	db.wildlife_most = maxi(DictRead.get_int(wildlife, "most"), 0)
+	db.wildlife_sea = maxi(DictRead.get_int(wildlife, "sea_most", db.wildlife_most), 0)
+	db.wildlife_sea_first = maxi(DictRead.get_int(wildlife, "sea_first"), 0)
 	for def: SiteDef in db.sites.values():
 		for trait_id: String in def.traits:
 			if db.site_traits.has(trait_id) and not db.site_traits[trait_id].band.is_empty():

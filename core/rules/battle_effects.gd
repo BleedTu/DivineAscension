@@ -11,6 +11,7 @@ extends RefCounted
 ## - asleep: cannot move or strike; wakes when hurt, or with a small chance each round (5 rounds at most).
 ## - held: cannot move (it still strikes what is next to it); breaks free with a strength roll (4 rounds).
 ## - afraid: a morale roll at once (harder with more power); failing it, the unit flees.
+## - blinded: cannot shoot, and hits a quarter less often in melee (3 rounds).
 ## - blessed, shielded, hasted: power more attack and defence, armour, or battle movement (for spells).
 ## Units that are stunned or asleep are easier to hit; held ones a little.
 ##
@@ -29,11 +30,12 @@ const AFRAID: String = "afraid"
 const BLESSED: String = "blessed"
 const SHIELDED: String = "shielded"
 const HASTED: String = "hasted"
+const BLINDED: String = "blinded"
 const KINDS: PackedStringArray = ["burning", "poisoned", "chilled", "weakened", "stunned", "asleep", "held", "afraid",
-	"blessed", "shielded", "hasted"]
+	"blessed", "shielded", "hasted", "blinded"]
 ## Rounds each lasts when the weapon names none.
 const DEFAULT_ROUNDS: Dictionary[String, int] = {"burning": 3, "poisoned": 4, "chilled": 3, "weakened": 4, "stunned": 2,
-	"asleep": 5, "held": 4, "afraid": 1, "blessed": 5, "shielded": 5, "hasted": 5}
+	"asleep": 5, "held": 4, "afraid": 1, "blessed": 5, "shielded": 5, "hasted": 5, "blinded": 3}
 ## The damage type of effects that hurt every round.
 const DAMAGE_TYPE: Dictionary[String, String] = {"burning": "fire", "poisoned": "poison"}
 ## The stat a unit resists each with ("magic" or "strength").
@@ -44,6 +46,8 @@ const SHAKE_OFF: Dictionary[String, int] = {"stunned": 50, "asleep": 10}
 ## Extra chance to hit a unit that cannot dodge.
 const HELPLESS_HIT: float = 0.25
 const HELD_HIT: float = 0.1
+## How much less often the blinded hit.
+const BLIND_MISS: float = 0.25
 
 ## One effect on one unit.
 class Status:

@@ -165,6 +165,8 @@
 		{ "id": "carapace_nest", "name": "Carapace Nest", "symbol": "N", "color": "#5a2b3c", "glow": "#ffae3c99", "traits": ["carapace_brood"],
 		  "guard": "carapace_nest", "loot": "lair_treasure", "loot_chance": 60,
 		  "lair": { "grow_every": 3, "grow_unit": "carapace_skitterer", "max_units": 12, "bounty": { "gold": 80 } } },
+		{ "id": "sunken_tower", "name": "Sunken Tower", "symbol": "T", "color": "#8c9a94", "traits": ["titans_shell"], "guard": "hermit_titan",
+		  "income": {"stone": 2}, "loot": "ancient_treasure", "loot_chance": 100 },
 		{ "id": "naga_palace", "name": "Naga Palace", "symbol": "Q", "color": "#5fb38a", "glow": "#f4ecd0cc", "faction": "naga", "traits": ["naga_grudge"],
 		  "post": {"naga_queen": 1, "naga_elder": 1, "naga_guard": 8, "naga_tidehunter": 5, "naga_venomseer": 3, "naga_constrictor": 2, "naga_shellbreaker": 2},
 		  "income": {"gold": 12, "white_gems": 1}, "loot": "ancient_treasure", "loot_chance": 100 },

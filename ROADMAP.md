@@ -33,6 +33,10 @@ Made while the creative lead steers the work from afar and cannot start the game
    - Do the units feel right for their looks?
    - Are visits of 3 to 4 months, twelve at the most between them, a nuisance that makes you think, or only annoying?
    - Is it clear enough before you attack that the Naga never forget?
+7. **Six more sea creatures** (placeholder drawings). *Try:* F12, Battle: `hollow_whale`, `mimic_octopus*2`, `hippocampus*6`, `hermit_titan`, `glass_swarm*6`, `thunder_shrimp*8` against an army with some large units. In a game dive and look around: they roam from the start.
+   - Is it fun, or confusing, when an octopus looks like your own unit? Its card keeps its owner's colour.
+   - Is the sea too full, or still too empty?
+   - Is the treasure of a Sunken Tower worth its Titan?
 
 *Made just before, in the game folder already:* bigger Outlaw Holds with two raiding parties, and camps that refill faster.
 
@@ -94,10 +98,10 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 - ✅ **9 units,** with their pictures, animations and abilities: Scavenger, Centurion, Skitterer, Impaler, Spitter, Broodmother, Bulwark, Juggernaut, Herald. Skitterers also come as weak ordinary fighters, whose shells sometimes throw back a little of the damage.
 - *WIP, with Events 2.0 (step 14):* the Legion as a small catastrophe. It happens when the Legion is left alone for too long and no other NPC faction happens to hinder it or destroys it quickly enough.
 
-**2b. Sea creatures**
+**✅ 2b. Sea creatures**
 
 - ✅ Sirens, giant sea serpents and giant lightning eels.
-- The six proposed ones (Hollow Whale, Glass Swarm, Mimic Octopus, Hippocampus Herd, Hermit Titan, Thunder Shrimp).
+- ✅ The six proposed ones, with placeholder drawings (Hollow Whale, Glass Swarm, Mimic Octopus, Hippocampus Herd, Hermit Titan, Thunder Shrimp).
 - Sprites so far: a Siren and a Sea Serpent. The eel has a placeholder.
 
 **✅ 2c. The Naga, the Drowned Dynasty**

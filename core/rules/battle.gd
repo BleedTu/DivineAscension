@@ -160,7 +160,7 @@ class Fighter:
 
 	## Its first ranged weapon that still has shots, or null.
 	func usable_ranged() -> WeaponDef:
-		if not def.shoots():
+		if not def.shoots() or statuses.has(BattleEffects.BLINDED):
 			return null
 		for index: int in def.weapons.size():
 			var weapon: WeaponDef = def.weapons[index]
@@ -258,7 +258,7 @@ class Report:
 	## break {actor, object, damage, destroyed} · rout {unit} · flee {unit} (left the field) ·
 	## effect {unit, effect, actor, rounds} (took hold) · resist {unit, effect} · tick {unit, effect, actor,
 	## damage, killed} (burning or poison) · thorns {actor, unit, damage, killed} (a shell gave a part of the blow back) ·
-	## hatch {actor, unit: as in [member units]} (joins the battle; it is in no army and none of the other lists) · recover {unit, effect} (wore off) · gate {open, objects} · abandon {units} (the
+	## mimic {unit, def} (it looks and fights like this kind now) · hatch {actor, unit: as in [member units]} (joins the battle; it is in no army and none of the other lists) · recover {unit, effect} (wore off) · gate {open, objects} · abandon {units} (the
 	## gate closed before they were back) · surrender {unit} (gives itself up and is out of the battle).
 	var actions: Array[Dictionary] = []
 	var dead: Array[int] = []
@@ -934,6 +934,8 @@ static func _cast(strike: Strike, fighter: Fighter) -> bool:
 			for friend: Fighter in _spell_friends(strike, aim, spell):
 				_bless(strike, fighter, friend, spell)
 			_hatch(strike, fighter, spell)
+			if spell.mimic:
+				_take_shape(strike, fighter, spell)
 		return true
 	return false
 
@@ -992,7 +994,9 @@ static func _spell_target(strike: Strike, fighter: Fighter, spell: SpellDef) -> 
 			continue
 		if gap(fighter, other) > spell.reach and other != fighter:
 			continue
-		var score: float = 1.0 if not spell.hatch_unit.is_empty() else 0.0
+		var score: float = 1.0 if not spell.hatch_unit.is_empty() and fighter.hp * 100 <= spell.hatch_below * fighter.def.hp else 0.0
+		if spell.mimic and _shape(strike, fighter, spell) != null:
+			score = 1.0
 		for friend: Fighter in _spell_friends(strike, other, spell):
 			if not help.has(friend):
 				help[friend] = _help(strike, friend, spell)
@@ -1074,6 +1078,34 @@ static func _hatch(strike: Strike, fighter: Fighter, spell: SpellDef) -> void:
 			strike.start_counts[young.army_id] += 1
 		var shown: Dictionary = _shown(strike.content, young)
 		strike.report.actions.append({"round": strike.round_number, "kind": "hatch", "actor": fighter.unit.id, "unit": shown})
+
+
+## Whose shape [param fighter] takes with [param spell]: the strongest enemy it can see near that is no larger; null for none.
+static func _shape(strike: Strike, fighter: Fighter, spell: SpellDef) -> Fighter:
+	var best: Fighter = null
+	for other: Fighter in strike.crowd.side_fighting[1 - fighter.side]:
+		if other.dead or other.routed or other.size > fighter.size or gap(fighter, other) > spell.reach:
+			continue
+		if best == null or other.def.power() > best.def.power():
+			best = other
+	return best
+
+
+## [param fighter] looks and fights like the enemy it found from now on; its size, its hit points and its other spells stay its own.
+static func _take_shape(strike: Strike, fighter: Fighter, spell: SpellDef) -> void:
+	var other: Fighter = _shape(strike, fighter, spell)
+	if other == null:
+		return
+	fighter.def = other.def.shape_for(fighter.def)
+	fighter.slotted = fighter.slotted.filter(func(known: SpellDef) -> bool: return known != spell)
+	fighter.shots.clear()
+	fighter.charger = false
+	for index: int in fighter.def.weapons.size():
+		var weapon: WeaponDef = fighter.def.weapons[index]
+		if weapon.ranged and weapon.ammo > 0:
+			fighter.shots[index] = weapon.ammo
+		fighter.charger = fighter.charger or (not weapon.ranged and weapon.charge > 0)
+	strike.report.actions.append({"round": strike.round_number, "kind": "mimic", "unit": fighter.unit.id, "def": other.def.id})
 
 
 ## Whether [param fighter], not on the field yet, has room on its [member Fighter.cell].
@@ -1190,6 +1222,8 @@ static func _strike(strike: Strike, fighter: Fighter, target: Fighter, weapon: W
 	var hit: bool = weapon.magic
 	if not hit:
 		var chance: float = hit_chance(BattleEffects.attack_of(fighter), BattleEffects.defense_of(target)) + BattleEffects.hit_bonus(target)
+		if fighter.statuses.has(BattleEffects.BLINDED):
+			chance -= BattleEffects.BLIND_MISS
 		if weapon.ranged:
 			chance += _shot_bonus(strike, fighter, target)
 			if not strike.bulwarks.is_empty():

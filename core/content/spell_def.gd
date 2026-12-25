@@ -19,7 +19,9 @@ extends RefCounted
 ## - ally: heals and/or puts effects (blessed, shielded, hasted, ...) on another friend within range (never
 ##   aimed at the caster itself), and on the friends around it for a burst.
 ## - self: effects on the caster, or young it hatches ("hatch": {"unit": id, "count": [least, most]}): they appear beside it and fight
-##   for its army until the battle is over. They are no part of the army, so none of them comes along afterwards.
+##   for its army until the battle is over. They are no part of the army, so none of them comes along afterwards. With "below": percent it
+##   casts only once it has fewer hit points than that. Or "mimic": true, once: it takes the shape of the strongest enemy within range no
+##   larger than itself, with all it can do, but keeps its own hit points and spells.
 
 const ENEMY: String = "enemy"
 const ALLY: String = "ally"
@@ -45,6 +47,10 @@ var heal_max: int = 0
 var hatch_unit: String = ""
 var hatch_min: int = 0
 var hatch_max: int = 0
+## Hatches only below this many percent of its hit points.
+var hatch_below: int = 100
+## Takes the shape of an enemy.
+var mimic: bool = false
 ## Damage, damage type, area and effects, as a weapon (always a ranged one that never misses). Ally and self
 ## spells use only its area and effects.
 var strike: WeaponDef = WeaponDef.new()
@@ -71,7 +77,11 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SpellDef:
 	var count: Array = DictRead.get_array(hatch, "count")
 	if not def.hatch_unit.is_empty():
 		def.hatch_min = maxi(roundi(DictRead.to_float(count[0], 1.0)), 0) if count.size() > 0 else 1
+		def.hatch_below = clampi(DictRead.get_int(hatch, "below", 100), 1, 100)
 		def.hatch_max = maxi(roundi(DictRead.to_float(count[1], 1.0)), def.hatch_min) if count.size() > 1 else def.hatch_min
+	def.mimic = DictRead.get_bool(data, "mimic", false)
+	if def.mimic:
+		def.reach = maxi(DictRead.get_int(data, "range", 8), 1)
 	var where: String = "spell '%s'" % def.id
 	if def.id.is_empty():
 		errors.append("a spell has no id")
@@ -94,10 +104,10 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SpellDef:
 	def.strike.magic = true
 	if def.target == ENEMY and def.strike.damage_max <= 0 and def.strike.effects.is_empty():
 		errors.append("%s: an enemy spell needs damage or effects" % where)
-	if def.target != ENEMY and def.heal_max <= 0 and def.strike.effects.is_empty() and def.hatch_unit.is_empty():
+	if def.target != ENEMY and def.heal_max <= 0 and def.strike.effects.is_empty() and def.hatch_unit.is_empty() and not def.mimic:
 		errors.append("%s: a %s spell needs heal, effects or hatch" % [where, def.target])
-	if def.target != SELF and not def.hatch_unit.is_empty():
-		errors.append("%s: only a self spell can hatch" % where)
+	if def.target != SELF and (def.mimic or not def.hatch_unit.is_empty()):
+		errors.append("%s: only a self spell can hatch or mimic" % where)
 	if def.target != ENEMY and def.strike.area != WeaponDef.SINGLE and def.strike.area != WeaponDef.BURST:
 		errors.append("%s: ally and self spells can only be single or burst" % where)
 	return def
@@ -117,7 +127,7 @@ func describe() -> String:
 	if target == ALLY:
 		parts.append(Lang.t("on a friend"))
 	elif target == SELF:
-		parts.append(Lang.t("on itself") if hatch_unit.is_empty() else Lang.t("hatches %d-%d") % [hatch_min, hatch_max])
+		parts.append(Lang.t("takes the shape of an enemy") if mimic else Lang.t("on itself") if hatch_unit.is_empty() else Lang.t("hatches %d-%d") % [hatch_min, hatch_max])
 	if strike.area != WeaponDef.SINGLE:
 		parts.append("%s %d" % [strike.area, strike.area_size])
 	if strike.armor_mode == WeaponDef.PIERCING:
@@ -139,7 +149,7 @@ func timing() -> String:
 
 ## A rough value for the AI's army strength (per battle round it can be cast).
 func power() -> float:
-	var value: float = strike.average_damage() + (heal_min + heal_max) * 0.5 + strike.effects.size() * 2.0 + (hatch_min + hatch_max) * 2.0
+	var value: float = strike.average_damage() + (heal_min + heal_max) * 0.5 + strike.effects.size() * 2.0 + (hatch_min + hatch_max) * 2.0 + (12.0 if mimic else 0.0)
 	if strike.area != WeaponDef.SINGLE:
 		value *= 1.0 + 0.8 * maxi(strike.area_size, 1)
 	value /= cooldown + 1.0

@@ -71,6 +71,8 @@ class Hunts:
 	var bold: float = 0.6
 	## After so many months without a meal they are hungry: they leave the land they live on and hunt anywhere.
 	var hungry: int = 8
+	## They hunt only when they are hungry, and leave everybody alone else.
+	var only_hungry: bool = false
 	## Those who live in a camp are out for so many months at most.
 	var months: int = 5
 	## They go for armies with units of this tag first.
@@ -201,6 +203,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> BandDef:
 		def.hunts.odds = maxf(DictRead.get_float(given, "odds", 1.2), 0.1)
 		def.hunts.bold = maxf(DictRead.get_float(given, "bold", 0.6), 0.1)
 		def.hunts.hungry = maxi(DictRead.get_int(given, "hungry", 8), 1)
+		def.hunts.only_hungry = DictRead.get_bool(given, "only_hungry", false)
 		def.hunts.tastes = DictRead.get_string(given, "tastes")
 		def.hunts.shuns = DictRead.get_string_array(given, "shuns")
 		def.hunts.shun = clampi(DictRead.get_int(given, "shun", 4), 1, 12)
