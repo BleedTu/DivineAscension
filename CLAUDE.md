@@ -14,7 +14,7 @@ Godot: `G=/c/Users/Anwender/Desktop/Godot_v4.7.2-stable_win64.exe` (the scripts 
 | A unit's stats, weapons or spells | `tools/balance.gd --unit=<id>` (a sanity check, not a target) | ~15 s |
 | AI, economy or battle rules | `tools/ai_games.sh` (20 games in parallel; shows what changed from main, for finding bugs, not for evening out factions) | ~2 min |
 | Unit art | `tools/fit_sprite.gd --unit=<id>` (`--fix` to move it into place) | ~2 s |
-| An attack GIF | `"$G" --headless --path . -s res://tools/cut_animation.gd -- --gif=<file> --unit=<id>`, then fit_sprite `--fix`; check frames with the arena and `--anim-time=0.1` / `0.25` / `0.5` | ~2 s |
+| An attack GIF | `"$G" --headless --path . -s res://tools/cut_animation.gd -- --gif=<file> --unit=<id>` (`--idle=<png>` brings the standing picture too, `--flip` mirrors art that faces left, `--release=<n>` the frame of the hit), then fit_sprite `--fix`; check frames with the arena and `--anim-time=0.1` / `0.25` / `0.5` | ~2 s |
 | How something looks in battle | `"$G" --path . -- --arena=<unit>*6:militia*8 --zoom=90 --screenshot=<file>.png` | ~4 s |
 | How map art looks (terrain, trees) | `"$G" --path . -- --seed=7 --fog=off --map-size=64 --map-zoom=2 --map-focus=30,20 --screenshot=<file>.png` (games are 128 x 128 unless `--map-size` says otherwise; 64 starts fastest) | ~4 s |
 | A change in play (any cheat: resources, units, teleport, sites, test battles) | F12 in the game (the debug panel); `--debug-panel=<tab>` with `--screenshot` | — |

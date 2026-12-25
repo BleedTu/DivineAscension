@@ -7,6 +7,8 @@ extends SceneTree
 ## The release frame is when the blow lands or the spell leaves the hand: the hit shows then. By default it is
 ## the frame held longest after the first (artists pause on it); --release=N (counted from 0) sets it.
 ## The first frame should be the standing pose: the animation starts from it.
+## --idle=<file.png> copies the unit's standing picture too (assets/units/<id>.png). --flip mirrors everything: the game's units
+## face right, for art that faces left.
 ##
 ##   "$G" --headless --path . -s res://tools/cut_animation.gd -- --gif=cast.gif --unit=chronomancer
 ##
@@ -29,7 +31,7 @@ func _initialize() -> void:
 	var gif_path: String = options["gif"] if options.has("gif") else ""
 	var unit_id: String = options["unit"] if options.has("unit") else ""
 	if gif_path.is_empty() or unit_id.is_empty():
-		print("Usage: --gif=<file.gif> --unit=<unit id> [--release=<frame, from 0>]")
+		print("Usage: --gif=<file.gif> --unit=<unit id> [--release=<frame, from 0>] [--idle=<file.png>] [--flip]")
 		quit(1)
 		return
 	var bytes: PackedByteArray = FileAccess.get_file_as_bytes(gif_path)
@@ -38,6 +40,9 @@ func _initialize() -> void:
 		print("Cannot read %s as an animated GIF" % gif_path)
 		quit(1)
 		return
+	if options.has("flip"):
+		for frame: Image in animation.frames:
+			frame.flip_x()
 	var release: int = int(options["release"]) if options.has("release") else animation.longest_hold()
 	release = clampi(release, 0, animation.frames.size() - 1)
 	var size: Vector2i = animation.frames[0].get_size()
@@ -46,6 +51,16 @@ func _initialize() -> void:
 	for index: int in animation.frames.size():
 		strip.blit_rect(animation.frames[index], Rect2i(Vector2i.ZERO, size), Vector2i(index * size.x, 0))
 	var base: String = ProjectSettings.globalize_path(OUT_DIR.path_join(unit_id))
+	if options.has("idle"):
+		var standing: Image = Image.load_from_file(options["idle"])
+		if standing == null or standing.get_size() != size:
+			print("%s: %s must be %dx%d like the animation" % [unit_id, options["idle"], size.x, size.y])
+			quit(1)
+			return
+		standing.convert(Image.FORMAT_RGBA8)
+		if options.has("flip"):
+			standing.flip_x()
+		standing.save_png(base + ".png")
 	strip.save_png(base + "_attack_anim.png")
 	animation.frames[release].save_png(base + PlaceholderArt.ATTACK_POSE + ".png")
 	var timing: FileAccess = FileAccess.open(base + "_attack_anim.json", FileAccess.WRITE)
