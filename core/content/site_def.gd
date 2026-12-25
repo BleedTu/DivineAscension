@@ -12,6 +12,12 @@ class Build:
 	## How full the region must be, in percent of its places ([Housing]), before its people found this.
 	var full: int = 0
 
+## A raiding party a camp sends out, one at a time of each.
+class Party:
+	## How many go (least, most), and with how many percent a month.
+	var size: Vector2i = Vector2i.ONE
+	var chance: int = 20
+
 ## What a settlement can grow into, or a building be enlarged to ([GrowCommand]).
 class Grows:
 	## The id of the larger site.
@@ -69,8 +75,13 @@ var loot_chance: int = 0
 var battle_layout: String = ""
 ## Lair settings; [member is_lair] is false when the site is not a lair.
 var is_lair: bool = false
+## The raiding parties of this camp, the first one first; empty: as its band does it ([member BandDef.sends]). [member keeps] always stay.
+var parties: Array[Party] = []
+var keeps: int = 1
 var grow_every: int = 0
 var grow_unit: String = ""
+## How many come each time.
+var grow_count: int = 1
 var max_units: int = 0
 ## Now and then ([member rare_percent]) this unit comes instead of [member grow_unit]; "" for never.
 var rare_unit: String = ""
@@ -160,12 +171,24 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 		def.is_lair = true
 		def.grow_every = DictRead.get_int(lair, "grow_every", 3)
 		def.grow_unit = DictRead.get_string(lair, "grow_unit")
+		def.grow_count = maxi(DictRead.get_int(lair, "grow_count", 1), 1)
 		def.max_units = DictRead.get_int(lair, "max_units", 10)
 		var rare: Dictionary = DictRead.get_dict(lair, "rare")
 		def.rare_unit = DictRead.get_string(rare, "unit")
 		def.rare_percent = clampi(DictRead.get_int(rare, "percent", 15), 0, 100)
 		def.bounty = _int_dict(DictRead.get_dict(lair, "bounty"))
 		def.cleared_into = DictRead.get_string(lair, "cleared_into")
+		def.keeps = maxi(DictRead.get_int(lair, "keeps", 1), 1)
+		for given: Dictionary in DictRead.get_dict_array(lair, "parties"):
+			var party: Party = Party.new()
+			var size: Array = DictRead.get_array(given, "size")
+			if size.size() == 2:
+				var least: int = maxi(roundi(DictRead.to_float(size[0])), 1)
+				party.size = Vector2i(least, maxi(roundi(DictRead.to_float(size[1])), least))
+			else:
+				errors.append("site '%s': a raiding party needs a size [least, most]" % def.id)
+			party.chance = clampi(DictRead.get_int(given, "chance", 20), 0, 100)
+			def.parties.append(party)
 		if def.grow_every < 1:
 			errors.append("site '%s': grow_every must be at least 1" % def.id)
 	var erupts: Dictionary = DictRead.get_dict(data, "erupts")

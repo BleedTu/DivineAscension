@@ -31,6 +31,10 @@ var whisper: WorldPos = null
 var looked: int = 0
 ## The sites (ids) it remembers as worth a raid, the last one first.
 var known: Array[int] = []
+## The sites (ids) it found too strong or not worth it any more since it left its camp.
+var warned: Array[int] = []
+## Which of its camp's raiding parties it is ([member SiteDef.parties]).
+var party: int = 0
 ## The player who took its camp; -1 for nobody.
 var grudge: int = -1
 
@@ -56,9 +60,17 @@ func forget_whisper() -> void:
 
 ## Remembers site [param site_id] as worth a raid, at most [param most] of them.
 func remember(site_id: int, most: int) -> void:
+	warned.erase(site_id)
 	known.erase(site_id)
 	known.push_front(site_id)
 	known.resize(mini(known.size(), most))
+
+
+## Site [param site_id] was not worth it after all: it goes there no more, and warns its camp.
+func warn(site_id: int) -> void:
+	known.erase(site_id)
+	if not warned.has(site_id):
+		warned.append(site_id)
 
 
 ## Forgets the way it was going.
@@ -76,6 +88,10 @@ func to_dict() -> Dictionary:
 		data["looked"] = looked
 	if not known.is_empty():
 		data["known"] = known.duplicate()
+	if not warned.is_empty():
+		data["warned"] = warned.duplicate()
+	if party > 0:
+		data["party"] = party
 	if grudge >= 0:
 		data["grudge"] = grudge
 	if not route.is_empty():
@@ -98,6 +114,9 @@ static func from_dict(data: Dictionary) -> BandState:
 		band.looked = DictRead.get_int(data, "looked")
 	for site_id: Variant in DictRead.get_array(data, "known"):
 		band.known.append(roundi(DictRead.to_float(site_id)))
+	for site_id: Variant in DictRead.get_array(data, "warned"):
+		band.warned.append(roundi(DictRead.to_float(site_id)))
+	band.party = DictRead.get_int(data, "party")
 	band.grudge = DictRead.get_int(data, "grudge", -1)
 	var cells: Array = DictRead.get_array(data, "route")
 	for index: int in range(0, cells.size() - 1, 2):

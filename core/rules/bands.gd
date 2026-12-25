@@ -11,7 +11,7 @@ extends RefCounted
 ## - ants attack whoever comes near a nest ([member BandDef.ground]), sites and armies, and drive them out;
 ## - ants also walk between their nests in small patrols, and now and then a queen leaves with a large guard to dig a
 ##   new nest a few tiles away. Without her the rest go home.
-## A camp has one raiding band out at a time. One whose camp is gone joins the nearest other of its kind, or goes on
+## A camp has one raiding band out at a time, some sites more of different sizes ([member SiteDef.parties]). One whose camp is gone joins the nearest other of its kind, or goes on
 ## without one. Coming home to a camp a player left empty, it takes the camp back.
 ##
 ## How far they walk in a month depends on what they know ([method Guide.tiles_of]). From an army much stronger than theirs they run
@@ -49,6 +49,8 @@ class Order:
 	var count: int = 0
 	var errand: String = ""
 	var goal: WorldPos = null
+	## Which of the camp's raiding parties it is.
+	var party: int = 0
 
 
 ## How well each place is defended ([method _defence]) while everybody decides: nobody moves meanwhile, and several bands
@@ -65,6 +67,8 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 	# Who guards each camp, and what it has out: errands by camp id.
 	var guards: Dictionary[Vector3i, ArmyState] = {}
 	var out: Dictionary[int, PackedStringArray] = {}
+	# Which of each camp's raiding parties are under way.
+	var away: Dictionary[int, PackedInt32Array] = {}
 	for army: ArmyState in state.armies_of(GameState.NEUTRAL, true):
 		if army.band == null:
 			guards[Pathfinder.node(army.pos)] = army
@@ -72,6 +76,10 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 			if not out.has(army.band.home):
 				out[army.band.home] = PackedStringArray()
 			out[army.band.home].append(army.band.errand)
+			if army.band.errand == BandState.RAID or army.band.errand == BandState.HOME:
+				if not away.has(army.band.home):
+					away[army.band.home] = PackedInt32Array()
+				away[army.band.home].append(army.band.party)
 	# Everybody decides before anybody leaves or moves: the state's lists of who stands where are made only once.
 	_defences.clear()
 	_deciding = true
@@ -82,7 +90,7 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 		if def == null or not def.is_camp() or site.owner >= 0 or not guards.has(Pathfinder.node(site.pos)):
 			continue
 		var order: Order = _order_of(content, state, site, content.bands[def.band], guards[Pathfinder.node(site.pos)],
-			out[site_id] if out.has(site_id) else PackedStringArray())
+			out[site_id] if out.has(site_id) else PackedStringArray(), away[site_id] if away.has(site_id) else PackedInt32Array())
 		if order != null:
 			orders.append(order)
 	for order: Order in orders:
@@ -130,14 +138,24 @@ static func guard_of(state: GameState, site: SiteState) -> ArmyState:
 
 # --- Leaving the camp ---
 
-## Who leaves the camp at [param site] this month, or null for nobody. [param out]: the errands of those already away.
+## Who leaves the camp at [param site] this month, or null for nobody. [param out]: the errands of those already away; [param away]: which of
+## its raiding parties are.
 static func _order_of(content: ContentDB, state: GameState, site: SiteState, def: BandDef, guard: ArmyState,
-		out: PackedStringArray) -> Order:
+		out: PackedStringArray, away: PackedInt32Array) -> Order:
 	var home: int = guard.units.size()
 	var order: Order = Order.new()
 	order.site = site
 	order.guard = guard
-	if def.sends != null and home >= def.sends.from and not out.has(BandState.RAID) and not out.has(BandState.HOME) \
+	var kind: SiteDef = content.get_site(site.def_id)
+	for index: int in kind.parties.size():
+		var party: SiteDef.Party = kind.parties[index]
+		if away.has(index) or home < kind.keeps + party.size.x or not _chance(state, party.chance):
+			continue
+		order.errand = BandState.RAID
+		order.party = index
+		order.count = mini(state.rng.range_int(party.size.x, party.size.y), home - kind.keeps)
+		return order
+	if kind.parties.is_empty() and def.sends != null and home >= def.sends.from and not out.has(BandState.RAID) and not out.has(BandState.HOME) \
 			and (def.ground > 0 or not def.seeks.is_empty()):
 		if def.ground > 0:
 			order.goal = _intruder(content, state, site.pos, def, NpcFactions.power_of(content, [guard]) * def.sends.percent / 100.0)
@@ -175,6 +193,7 @@ static func _leave(content: ContentDB, state: GameState, order: Order) -> void:
 	army.band = BandState.create(def.id, order.site.id, order.errand)
 	army.band.goal = order.goal.duplicate_pos() if order.goal != null else null
 	army.band.known = order.site.remembers.duplicate()
+	army.band.party = order.party
 	if order.errand == BandState.QUEEN:
 		army.units.append(UnitState.create(state.new_id(), content.get_unit(def.queen.unit)))
 	for _i: int in clampi(order.count, 1, order.guard.units.size() - 1):
@@ -234,7 +253,7 @@ static func _think(content: ContentDB, state: GameState, army: ArmyState, def: B
 		# Now they see that it is too strong, or gone.
 		var site: SiteState = state.site_at(band.goal)
 		if site != null:
-			band.known.erase(site.id)
+			band.warn(site.id)
 		band.goal = null
 		band.lose_way()
 	var seen: WorldPos = _choose(content, state, army, def, eyes)
@@ -418,7 +437,7 @@ static func _go(content: ContentDB, state: GameState, army: ArmyState, def: Band
 			if foes.equals(aim) or band.idle >= PATIENCE:
 				var strong: SiteState = state.site_at(foes)
 				if strong != null:
-					band.known.erase(strong.id)
+					band.warn(strong.id)
 				band.goal = null
 				band.forget_whisper()
 				band.idle = 0
@@ -693,7 +712,7 @@ static func _arrive(content: ContentDB, state: GameState, army: ArmyState, joine
 		if taken_back:
 			events.append(come_back(site, def.id))
 		if taken_back or band.errand == BandState.HOME:
-			if _settle(state, army, site):
+			if _settle(content, state, army, site):
 				joined.append(army.id)
 		elif there and band.errand == BandState.PATROL:
 			_turn_home(state, army)
@@ -713,11 +732,15 @@ static func come_back(site: SiteState, band_id: String) -> GameEvent:
 
 ## The band stays at the camp [param site]: it joins the guard there, or becomes it. An ant queen is only one more ant.
 ## True when it joined: the army is to be removed.
-static func _settle(state: GameState, army: ArmyState, site: SiteState) -> bool:
+static func _settle(content: ContentDB, state: GameState, army: ArmyState, site: SiteState) -> bool:
 	var guard: ArmyState = guard_of(state, site)
 	if army.band.errand == BandState.HOME:
-		# What they have seen the whole camp knows.
-		site.remembers = army.band.known.duplicate()
+		# What they have seen the whole camp knows, also what others of it told before.
+		var told: Array[int] = army.band.known.duplicate()
+		for site_id: int in site.remembers:
+			if not told.has(site_id) and not army.band.warned.has(site_id):
+				told.append(site_id)
+		site.remembers = told.slice(0, content.minds.remembers)
 	if guard == null:
 		army.band = null
 		return false

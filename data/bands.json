@@ -3,7 +3,7 @@
 	"wildlife": {"chance": 12, "rest": 4, "most": 5},
 	"bands": [
 		{"id": "bandits", "name": "Bandits", "seeks": {"gold": 3, "settlement": 6, "items": 12}, "hears": 16, "stray": 35, "odds": 1.3,
-		  "takes": {"gold": 5}, "sends": {"from": 9, "percent": 60, "chance": 20}},
+		  "takes": {"gold": 5}, "sends": {"from": 9, "percent": 60, "chance": 30}},
 		{"id": "monsters", "name": "Monsters", "seeks": {"food": 3, "settlement": 5, "large": 12}, "hears": 14, "stray": 20, "odds": 1.1,
 		  "takes": {"food": 4}, "kills": 1, "sends": {"from": 7, "percent": 60, "chance": 20}},
 		{"id": "ants", "name": "Giant ants", "flees": false, "pace": {"goal": {"rest": 0, "little": 10}}, "odds": 1.2, "kills": 1, "ground": 5, "drives_out": true,

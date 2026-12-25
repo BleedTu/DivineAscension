@@ -397,3 +397,68 @@ func test_who_took_their_camp_is_told_plainly() -> void:
 	assert_true(Bands._told_plainly(core.content, band.band, def, village))
 	assert_true(Bands._told_plainly(core.content, BandState.create("monsters", -1, BandState.RAID), core.content.bands["monsters"],
 		TestFixtures.add_site(core, "town", Vector2i(20, 5), 0)), "a large city everybody knows of")
+
+
+# --- Raiding parties of their own ---
+
+func _raiders() -> Array[ArmyState]:
+	return core.state.armies_of(GameState.NEUTRAL, true).filter(func(army: ArmyState) -> bool: return army.band != null)
+
+
+func test_an_outlaw_hold_sends_two_parties_and_keeps_a_guard() -> void:
+	var sizes: Array[Vector2i] = [Vector2i(99, 0), Vector2i(99, 0)]
+	for game_seed: int in range(1, 25):
+		before_each()
+		core.state.rng = GameRng.from_seed(game_seed)
+		var hold: SiteState = TestFixtures.add_site(core, "outlaw_hold", CAMP)
+		# Nothing to rob: they look around, so both are out for a while.
+		var guard: ArmyState = TestFixtures.add_army(core, GameState.NEUTRAL, CAMP, {"bandit": 32})
+		var seen: Dictionary[int, bool] = {}
+		for _month_passes: int in 3:
+			_month()
+			var parties: Dictionary[int, bool] = {}
+			for band: ArmyState in _raiders():
+				assert_false(parties.has(band.band.party), "one of each at a time")
+				parties[band.band.party] = true
+				if not seen.has(band.id):
+					seen[band.id] = true
+					sizes[band.band.party] = Vector2i(mini(sizes[band.band.party].x, band.units.size()), maxi(sizes[band.band.party].y, band.units.size()))
+			assert_lt(parties.size(), 3)
+			if core.state.get_army(guard.id) != null:
+				assert_gte(guard.units.size(), core.content.get_site(hold.def_id).keeps)
+	assert_between(sizes[0].x, 9, 11)
+	assert_between(sizes[0].y, 12, 14)
+	assert_between(sizes[1].x, 4, 6)
+	assert_between(sizes[1].y, 7, 9)
+
+
+func test_a_small_hold_sends_only_the_small_party() -> void:
+	TestFixtures.add_site(core, "outlaw_hold", CAMP)
+	TestFixtures.add_army(core, GameState.NEUTRAL, CAMP, {"bandit": 10})
+	for _month_passes: int in 12:
+		_month()
+		for band: ArmyState in _raiders():
+			assert_eq(band.band.party, 1)
+			assert_lte(band.units.size(), 5, "five stay")
+
+
+func test_camps_fill_up_again() -> void:
+	var camp: SiteState = TestFixtures.add_site(core, "bandit_camp", CAMP)
+	var hold: SiteState = TestFixtures.add_site(core, "outlaw_hold", Vector2i(8, 6))
+	TestFixtures.add_army(core, GameState.NEUTRAL, CAMP, {"bandit": 5})
+	TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(8, 6), {"bandit": 29})
+	for _month_passes: int in 4:
+		Independents.grow_lairs(core.content, core.state)
+	assert_eq(Bands.guard_of(core.state, camp).units.size(), 7, "one every two months")
+	assert_eq(Bands.guard_of(core.state, hold).units.size(), core.content.get_site("outlaw_hold").max_units, "two every two months, up to the most")
+
+
+func test_what_one_party_learned_is_added_to_what_the_other_told() -> void:
+	var hold: SiteState = TestFixtures.add_site(core, "outlaw_hold", CAMP)
+	hold.remembers = [7, 8] as Array[int]
+	TestFixtures.add_army(core, GameState.NEUTRAL, CAMP, {"bandit": 9})
+	var party: ArmyState = _band("bandits", CAMP, {"bandit": 5}, BandState.HOME, hold.id)
+	party.band.known = [9, 7] as Array[int]
+	party.band.warn(7)
+	Bands.arrive(core.content, core.state, party)
+	assert_eq(hold.remembers, [9, 8] as Array[int], "the new one, the other's, and not what was too strong")
