@@ -1906,6 +1906,7 @@ func _draw_sprite(unit: Dictionary, card: Rect2, hp_bar: float, alpha: float) ->
 	var pose: CanvasTexture = PlaceholderArt.attack_texture(def.id) if def != null and _in_strike(unit) else null
 	var spill: float = 0.0
 	var frame: Rect2 = Rect2()
+	var canvas: Rect2 = Rect2()
 	# An attack animation plays from the strike on, into the next beat; a still pose shows while striking.
 	var animation: AttackAnimation = AttackAnimation.of(def.id, DictRead.get_bool(unit, "casting")) if def != null and art != null and not _frozen else null
 	if animation != null and unit.has("struck_at"):
@@ -1913,6 +1914,7 @@ func _draw_sprite(unit: Dictionary, card: Rect2, hp_bar: float, alpha: float) ->
 		if shown >= 0:
 			art = animation.texture
 			frame = animation.region(shown)
+			canvas = animation.canvas
 			spill = PlaceholderArt.ATTACK_SPILL
 	elif pose != null and art != null:
 		art = pose
@@ -1934,7 +1936,7 @@ func _draw_sprite(unit: Dictionary, card: Rect2, hp_bar: float, alpha: float) ->
 			room.size.y *= 1.0 - PlaceholderArt.HOVER
 		var face: int = DictRead.get_int(unit, "face", 1)
 		if spill > 0.0:
-			PlaceholderArt.draw_in_card(_pen, art, room, face, 1.0, Color(1, 1, 1, alpha), spill, frame)
+			PlaceholderArt.draw_in_card(_pen, art, room, face, 1.0, Color(1, 1, 1, alpha), spill, frame, canvas)
 			return
 		# Standing: where the sprite goes is the same for every unit of its kind at this zoom.
 		var placed: Array = _standing_part(def.id, art, room.size)

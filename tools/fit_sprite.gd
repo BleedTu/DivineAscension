@@ -93,6 +93,9 @@ func _initialize() -> void:
 					attack = _shifted(attack, offset)
 					attack.save_png(ProjectSettings.globalize_path(PlaceholderArt.path_of("units", unit_id + PlaceholderArt.ATTACK_POSE)))
 				for strip_path: String in strips:
+					if strips[strip_path].get_height() != idle.get_height():
+						_move_canvas(strip_path, offset)
+						continue
 					strips[strip_path] = _shifted_frames(strips[strip_path], idle.get_height(), offset)
 					strips[strip_path].save_png(ProjectSettings.globalize_path(strip_path))
 				strip_top = _top_of(strips)
@@ -276,9 +279,25 @@ func _shifted(image: Image, offset: Vector2i) -> Image:
 func _top_of(strips: Dictionary[String, Image]) -> int:
 	var top: int = -1
 	for strip: Image in strips.values():
+		if strip.get_height() not in [64, 128, 256]:
+			# Frames larger than the sprite reach beyond the card anyway.
+			continue
 		var here: int = strip.get_used_rect().position.y
 		top = here if top < 0 else mini(top, here)
 	return top
+
+
+## An animation whose frames are larger than the sprite: the sprite's canvas in them moves the other way when its figure moves by
+## [param offset] ([member AttackAnimation.canvas]).
+func _move_canvas(strip_path: String, offset: Vector2i) -> void:
+	var path: String = strip_path.replace(".png", ".json")
+	var read: Variant = DictRead.parse_json(FileAccess.get_file_as_string(path))
+	var timing: Dictionary = read if read is Dictionary else {}
+	var at: Array = DictRead.get_array(timing, "offset")
+	timing["offset"] = [roundi(DictRead.to_float(at[0])) - offset.x, roundi(DictRead.to_float(at[1])) - offset.y]
+	var file: FileAccess = FileAccess.open(ProjectSettings.globalize_path(path), FileAccess.WRITE)
+	file.store_string(JSON.stringify(timing, "\t") + "\n")
+	file.close()
 
 
 ## Every frame of an animation strip (frames [param side] px wide, side by side) moved by [param offset].

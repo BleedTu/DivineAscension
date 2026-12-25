@@ -764,6 +764,11 @@ func _on_events(events: Array[GameEvent]) -> void:
 				if not told.is_empty():
 					_say(told)
 					_chronicle.add(told)
+			GameEvent.SITE_BLOCKED:
+				if DictRead.get_int(event.data, "owner", -99) == human:
+					var settled: String = _blocked_text(event)
+					_say(settled)
+					_chronicle.add(settled)
 			GameEvent.SITE_CAPTURED:
 				var site: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
 				var def: SiteDef = Game.content.get_site(site.def_id) if site != null else null
@@ -1416,6 +1421,15 @@ func _threat_text(data: Dictionary, viewer: int) -> String:
 			return Lang.t("%s are about to attack your army at (%d, %d): the battle is fought when this month ends.") % [
 				who, at.cell.x, at.cell.y]
 	return ""
+
+
+## Gatherers of an NPC faction settled at a site of yours.
+func _blocked_text(event: GameEvent) -> String:
+	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+	var site: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
+	var months: int = DictRead.get_int(event.data, "months")
+	return Lang.n("%s settle at your %s (%d, %d): for %d month all it makes is theirs.", "%s settle at your %s (%d, %d): for %d months all it makes is theirs.", months) % [
+		Game.content.bands[DictRead.get_string(event.data, "band")].name, TownNames.of(Game.content, site), at.cell.x, at.cell.y, months]
 
 
 ## What [param viewer] hears about independents who raided a site, came back to a camp or founded one; "" when it does

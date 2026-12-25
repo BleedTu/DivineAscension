@@ -63,13 +63,13 @@ static func _homeless_seat(state: GameState, faction_id: String) -> PlayerState:
 	return null
 
 
-## Gives every site that names an NPC faction in this game to that faction, its post manned for free, and
-## raises its patrols for free.
+## Gives every site that names an NPC faction in this game and belongs to nobody to that faction, its post manned for free, and
+## raises its patrols for free. Called once for the land and once more when the sites beneath the sea are there.
 static func take_posts(content: ContentDB, state: GameState) -> void:
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
 		var def: SiteDef = content.get_site(site.def_id)
-		if def == null or def.faction.is_empty():
+		if def == null or def.faction.is_empty() or site.owner >= 0:
 			continue
 		var seat: PlayerState = seat_of(state, def.faction)
 		var faction: FactionDef = content.get_faction(def.faction)
@@ -95,6 +95,8 @@ static func take_posts(content: ContentDB, state: GameState) -> void:
 
 ## How much stronger than what it attacks a patrol must be.
 const PATROL_ODDS: float = 1.5
+## How often a patrol goes for a site of an enemy for good when it looks for a new goal, in percent.
+const GRUDGE_CHANCE: int = 40
 
 
 ## The month passes for every NPC faction: it refills the posts it holds, then raises and moves its patrols.
@@ -192,7 +194,7 @@ static func _walk(content: ContentDB, state: GameState, player: PlayerState, fac
 	var quiet: bool = hunt == null and _quiet(content, state, player, faction, army, eyes)
 	var goal: SiteState = null
 	if quiet:
-		goal = _goal(state, player, army)
+		goal = _goal(content, state, player, army)
 		if goal == null:
 			return []
 	var tiles: int = Director.tiles_of(content, state, MindsDef.GOAL)
@@ -207,7 +209,7 @@ static func _walk(content: ContentDB, state: GameState, player: PlayerState, fac
 			return MoveCommand.create(player.id, army.id, Pathfinder.pos_of(prey)).apply(content, state)
 		for node: Vector3i in nodes:
 			var lost: SiteState = state.site_at(Pathfinder.pos_of(node))
-			if not reach.can_reach(node) or lost == null or not _lost(content, state, player, faction, lost):
+			if not reach.can_reach(node) or lost == null or not (_lost(content, state, player, faction, lost) or _begrudged(content, state, player, faction, lost)):
 				continue
 			if not eyes.sees(lost.pos):
 				# They go and look who is there.
@@ -216,17 +218,20 @@ static func _walk(content: ContentDB, state: GameState, player: PlayerState, fac
 				return MoveCommand.create(player.id, army.id, lost.pos).apply(content, state)
 		if hunt != null:
 			return approach(content, state, player, army, reach, nodes, hunt, tiles)
-		goal = _goal(state, player, army)
+		goal = _goal(content, state, player, army)
 	if goal == null:
 		return []
 	return approach(content, state, player, army, reach, nodes, goal.pos, tiles)
 
 
 ## The site [param army] walks to: the one it was going to, or a new one once there or when it was lost.
-static func _goal(state: GameState, player: PlayerState, army: ArmyState) -> SiteState:
+static func _goal(content: ContentDB, state: GameState, player: PlayerState, army: ArmyState) -> SiteState:
 	var goal: SiteState = state.sites[player.patrols[army.id]] if state.sites.has(player.patrols[army.id]) else null
-	if goal == null or goal.owner != player.id or goal.pos.equals(army.pos):
-		goal = _next_goal(state, player, army)
+	var faction: FactionDef = content.get_faction(player.faction_id)
+	if goal == null or (goal.owner != player.id and not _begrudged(content, state, player, faction, goal)) or goal.pos.equals(army.pos):
+		goal = _enemy_site(content, state, player, army)
+		if goal == null:
+			goal = _next_goal(state, player, army)
 		player.patrols[army.id] = goal.id if goal != null else -1
 	return goal
 
@@ -240,12 +245,12 @@ static func _quiet(content: ContentDB, state: GameState, player: PlayerState, fa
 		for dx: int in range(-radius, radius + 1):
 			var at: WorldPos = WorldPos.at(army.pos.world, army.pos.cell + Vector2i(dx, dy))
 			var held: SiteState = state.site_at(at)
-			if held != null and held.owner != player.id and _lost(content, state, player, faction, held):
+			if held != null and held.owner != player.id and (_lost(content, state, player, faction, held) or _begrudged(content, state, player, faction, held)):
 				return false
 			if held != null and not _lost(content, state, player, faction, held):
 				continue
 			for other: ArmyState in state.armies_at(at):
-				if other.owner != player.id and eyes.sees_army(content, state, other) and (other.owner < 0 or Relations.LEVELS.find(Relations.level(content, state,
+				if other.owner != player.id and eyes.sees_army(content, state, other) and (other.owner < 0 or _hated(content, faction, other) or Relations.LEVELS.find(Relations.level(content, state,
 						player.id, other.owner)) <= Relations.LEVELS.find(Relations.HOSTILE)):
 					return false
 	return true
@@ -298,27 +303,43 @@ static func _prey(content: ContentDB, state: GameState, player: PlayerState, fac
 		var site: SiteState = state.site_at(pos)
 		if site != null and not _lost(content, state, player, faction, site) \
 				and not (site.owner >= 0 and state.players[site.owner].rebel and Imperium.lord_seat(content, state, state.players[site.owner]) == player) \
-				and site.id != player.feud:
+				and site.id != player.feud and not _begrudged(content, state, player, faction, site):
 			continue
 		var foes: Array[ArmyState] = state.armies_at(pos)
 		if not eyes.sees(pos) or foes.any(func(foe: ArmyState) -> bool: return not eyes.sees_army(content, state, foe)):
 			continue
 		var willing: bool = site != null
 		for foe: ArmyState in foes:
-			if foe.owner >= 0 and Relations.LEVELS.find(Relations.level(content, state, player.id, foe.owner)) \
+			if foe.owner >= 0 and not _hated(content, faction, foe) and Relations.LEVELS.find(Relations.level(content, state, player.id, foe.owner)) \
 					> Relations.LEVELS.find(Relations.HOSTILE):
 				willing = false
 				break
 			willing = true
 		if not willing:
 			continue
-		var against: float = power_of(content, foes)
+		var against: float = power_of(content, foes) + ConquestRules.garrison_power(content, state, site, player.id)
 		if own < PATROL_ODDS * against:
 			continue
 		if best == NO_NODE or reach.attack_costs[node] < best_cost:
 			best = node
 			best_cost = reach.attack_costs[node]
 	return best
+
+
+## Whether [param site] belongs to an enemy for good ([member FactionDef.never_forgives]).
+static func _begrudged(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, site: SiteState) -> bool:
+	var def: SiteDef = content.get_site(site.def_id)
+	return faction.never_forgives and site.owner >= 0 and site.owner != player.id and def != null and def.capturable \
+		and Relations.level(content, state, player.id, site.owner) == Relations.IRREDEEMABLE
+
+
+## Whether [param army] has a unit in it that the faction hates ([member FactionDef.hates]).
+static func _hated(content: ContentDB, faction: FactionDef, army: ArmyState) -> bool:
+	if faction.hates.is_empty():
+		return false
+	return army.units.any(func(unit: UnitState) -> bool:
+		var def: UnitDef = content.get_unit(unit.def_id)
+		return def != null and Array(def.tags).any(func(tag: String) -> bool: return faction.hates.has(tag)))
 
 
 ## One of the faction's own sites that someone it may take it back from holds: nobody, the wild, or a player
@@ -329,6 +350,18 @@ static func _lost(content: ContentDB, state: GameState, player: PlayerState, fac
 		return false
 	return site.owner < 0 or Relations.LEVELS.find(Relations.level(content, state, player.id, site.owner)) \
 		<= Relations.LEVELS.find(Relations.HOSTILE)
+
+
+## Now and then a site of an enemy for good on its world, the nearest: they go after them. Null for none, or for not now.
+static func _enemy_site(content: ContentDB, state: GameState, player: PlayerState, army: ArmyState) -> SiteState:
+	var faction: FactionDef = content.get_faction(player.faction_id)
+	if not faction.never_forgives:
+		return null
+	var nearest: SiteState = null
+	for site: SiteState in state.sites_on(army.pos.world):
+		if _begrudged(content, state, player, faction, site) and (nearest == null or _gap(site.pos, army.pos) < _gap(nearest.pos, army.pos)):
+			nearest = site
+	return nearest if nearest != null and state.rng.range_int(1, 100) <= GRUDGE_CHANCE else null
 
 
 ## One of the faction's sites to walk to, at random: not the one it stands on, nor (while others are left) one
@@ -370,7 +403,7 @@ static func _refill(content: ContentDB, state: GameState, player: PlayerState, f
 		def: SiteDef) -> void:
 	var army: ArmyState = null
 	for here: ArmyState in state.armies_at(site.pos):
-		if here.owner == player.id and not player.patrols.has(here.id):
+		if here.owner == player.id and not player.patrols.has(here.id) and here.band == null:
 			army = here
 			break
 	var counts: Dictionary[String, int] = {}

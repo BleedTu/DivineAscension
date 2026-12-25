@@ -321,6 +321,9 @@ func test_a_region_goes_on_beneath_its_sea() -> void:
 	var coast: SiteState = null
 	var deep: SiteState = null
 	for site: SiteState in state.sites_on(below):
+		if site.owner >= 0:
+			# The Naga live there.
+			continue
 		if map.list[map.region_at(site.pos.cell)].ocean:
 			deep = site if deep == null and game.content.get_site(site.def_id).income.size() > 0 else deep
 		elif coast == null and game.content.get_site(site.def_id).income.size() > 0:

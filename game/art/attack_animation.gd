@@ -5,6 +5,8 @@ extends RefCounted
 ##   assets/units/<id>_attack_anim.png   the frames side by side, each as large as the unit's sprite
 ##   assets/units/<id>_attack_anim.json  {"delays": seconds each frame shows, "release": frame the blow lands}
 ##
+## Frames may be larger than the sprite, so that a long thrust or a swinging tail is not cut: then the .json names their size
+## ("frame": [width, height]) and where in them the sprite's own canvas begins ("offset": [x, y]).
 ## A unit that moves differently when it casts a spell has <id>_cast_anim.png and .json too.
 ##
 ## Timing in battle ([method frame_at]): every animation lands its release frame [constant RELEASE_AT] seconds
@@ -31,6 +33,8 @@ static var _missing: Dictionary[String, bool] = {}
 ## The frames side by side, smoothly scaled like the unit's other sprites.
 var texture: Texture2D
 var frame_size: Vector2 = Vector2.ZERO
+## Where in each frame the sprite's own canvas lies; without an area when the frames are as large as the sprite.
+var canvas: Rect2 = Rect2()
 ## Seconds each frame shows, as drawn.
 var delays: PackedFloat32Array = PackedFloat32Array()
 ## The frame the blow lands or the spell leaves the hand.
@@ -72,10 +76,18 @@ static func from_timing(json_text: String, strip_size: Vector2) -> AttackAnimati
 	var value_read: Variant = DictRead.parse_json(json_text)
 	var parsed: Dictionary = value_read if value_read is Dictionary else {}
 	var listed: Array = DictRead.get_array(parsed, "delays")
-	if listed.is_empty() or strip_size.y <= 0.0 or not is_equal_approx(strip_size.x, strip_size.y * listed.size()):
+	var sized: Array = DictRead.get_array(parsed, "frame")
+	var frame: Vector2 = Vector2(strip_size.y, strip_size.y)
+	if sized.size() == 2:
+		frame = Vector2(DictRead.to_float(sized[0]), DictRead.to_float(sized[1]))
+	if listed.is_empty() or strip_size.y <= 0.0 or not is_equal_approx(strip_size.y, frame.y) or not is_equal_approx(strip_size.x, frame.x * listed.size()):
 		return null
 	var animation: AttackAnimation = AttackAnimation.new()
-	animation.frame_size = Vector2(strip_size.y, strip_size.y)
+	animation.frame_size = frame
+	var offset: Array = DictRead.get_array(parsed, "offset")
+	var side: int = DictRead.get_int(parsed, "sprite")
+	if offset.size() == 2 and side > 0:
+		animation.canvas = Rect2(DictRead.to_float(offset[0]), DictRead.to_float(offset[1]), side, side)
 	for value: Variant in listed:
 		animation.delays.append(maxf(DictRead.to_float(value, 0.1), 0.01))
 	animation.release = clampi(DictRead.get_int(parsed, "release"), 0, listed.size() - 1)

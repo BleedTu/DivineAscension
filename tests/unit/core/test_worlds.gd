@@ -29,7 +29,8 @@ func test_games_are_played_on_every_world_joined_by_gates() -> void:
 	assert_eq(ids, core.content.worlds_linked_from(core.setup.world_id))
 	assert_gt(ids.size(), 1)
 	for player: PlayerState in core.state.players:
-		assert_eq(core.state.armies_of(player.id)[0].pos.world, 0, "players start on the first world")
+		if not player.npc:
+			assert_eq(core.state.armies_of(player.id)[0].pos.world, 0, "players start on the first world")
 
 
 func test_gates_come_in_linked_pairs_on_open_ground() -> void:

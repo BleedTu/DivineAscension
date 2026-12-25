@@ -16,7 +16,7 @@ static func def_of(content: ContentDB, state: GameState, world: int) -> WorldDef
 ## ([method Population.works]), else [method full_income], less when its workers are hungry or its upkeep is not paid
 ## ([method Provision.output_percent]).
 static func site_income(content: ContentDB, state: GameState, site: SiteState, faction: FactionDef = null) -> Dictionary[String, int]:
-	if not Population.works(content, state, site):
+	if not Population.works(content, state, site) or Gatherers.at_work(state, site):
 		return {}
 	var paid: Dictionary[String, int] = full_income(content, state, site, faction)
 	var percent: int = Provision.output_percent(content, state, site)
