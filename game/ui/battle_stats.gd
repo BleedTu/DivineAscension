@@ -56,7 +56,10 @@ static func tally(battle: Dictionary, side: int) -> Array[Row]:
 	# attacks do not.
 	for action: Dictionary in DictRead.get_dict_array(battle, "actions"):
 		var kind: String = DictRead.get_string(action, "kind")
-		if (kind == "strike" or kind == "tick") and DictRead.get_bool(action, "killed"):
+		if kind == "hatch" and row_of_unit.has(DictRead.get_int(action, "actor")):
+			# What her young kill is hers.
+			row_of_unit[DictRead.get_int(DictRead.get_dict(action, "unit"), "uid")] = row_of_unit[DictRead.get_int(action, "actor")]
+		if (kind == "strike" or kind == "tick" or kind == "thorns") and DictRead.get_bool(action, "killed"):
 			var actor: int = DictRead.get_int(action, "actor")
 			var victim: int = DictRead.get_int(action, "target" if kind == "strike" else "unit")
 			if row_of_unit.has(actor) and not row_of_unit.has(victim):

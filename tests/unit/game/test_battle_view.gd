@@ -74,6 +74,38 @@ func test_the_fight_waits_for_a_long_cast_and_ends_the_same() -> void:
 		assert_lt(replay._timer, BattleReplay.FIGHT_SECONDS + 0.01)
 
 
+func test_young_that_hatch_join_the_field_and_a_skipped_battle_ends_the_same() -> void:
+	var core: GameCore = TestFixtures.arena(PackedStringArray(["ppp"]))
+	var attackers: Array[ArmyState] = [TestFixtures.add_army(core, 0, Vector2i(0, 0), {"carapace_broodmother": 1, "carapace_spitter": 2, "carapace_impaler": 2})]
+	var defenders: Array[ArmyState] = [TestFixtures.add_army(core, 1, Vector2i(1, 0), {"militia": 16})]
+	var report: Battle.Report = Battle.fight(core.content, GameRng.from_seed(5), attackers, defenders, Battle.Setting.of("plains", ""))
+	replay.show_battle(report.to_dict())
+	assert_eq(replay._units.size(), 21)
+	replay._cell = 40.0
+	var flew: bool = false
+	for _step: int in 6000:
+		replay._process(0.03)
+		flew = flew or not replay._effects.is_empty()
+		if replay._phase == "done":
+			break
+	assert_eq(replay._phase, "done")
+	assert_true(flew, "harpoons and acid fly")
+	assert_gt(replay._units.size(), 21, "the young are on the field")
+	var played: Dictionary[int, Array] = _left()
+	var fallen: int = 0
+	for unit_id: int in played:
+		fallen += 1 if unit_id < Battle.HATCHED and replay._units[unit_id]["dead"] else 0
+	assert_eq(fallen, report.dead.size())
+	replay.show_battle(report.to_dict())
+	replay._skip()
+	assert_eq(_left(), played)
+	assert_true(replay._effects.is_empty(), "nothing is left in the air")
+	for unit_id: int in replay._units:
+		var unit: Dictionary = replay._units[unit_id]
+		if unit["dead"]:
+			assert_true(replay._gone(unit), "and the dead are gone")
+
+
 func test_the_field_stays_between_the_bars() -> void:
 	replay.bottom = BOTTOM
 	var seen: Rect2 = replay.open_view()

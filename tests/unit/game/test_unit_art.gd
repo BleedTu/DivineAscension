@@ -9,7 +9,8 @@ func _unit_files() -> PackedStringArray:
 	if dir == null:
 		return files
 	for file_name: String in dir.get_files():
-		if file_name.get_extension() == "png" and not file_name.get_basename().ends_with(AttackAnimation.SUFFIX):
+		if file_name.get_extension() == "png" and not file_name.get_basename().ends_with(AttackAnimation.SUFFIX) \
+				and not file_name.get_basename().ends_with(AttackAnimation.CAST_SUFFIX):
 			files.append(file_name.get_basename())
 	return files
 
@@ -48,7 +49,31 @@ func test_every_attack_animation_belongs_to_a_unit_and_matches_its_sprite() -> v
 		assert_eq(animation.frame_size, PlaceholderArt.size_of("units", unit_id), "%s: frames as large as the sprite" % unit_id)
 		assert_eq(animation.texture.get_width(), roundi(animation.frame_size.x) * animation.delays.size(), unit_id)
 		assert_not_null(PlaceholderArt.attack_texture(unit_id), "%s: the release frame is its still attack pose" % unit_id)
+		var cast: AttackAnimation = AttackAnimation.of(unit_id, true)
+		assert_eq(cast.frame_size, animation.frame_size, "%s: casts in the same size" % unit_id)
 	assert_gt(found, 0, "the Legionarius and the Chronomancer are animated")
+
+
+func test_a_unit_that_only_moves_to_cast_stands_still_in_melee() -> void:
+	assert_null(AttackAnimation.of("carapace_broodmother"), "no attack animation of its own")
+	var cast: AttackAnimation = AttackAnimation.of("carapace_broodmother", true)
+	assert_not_null(cast, "her eggs fall when she hatches young")
+	assert_eq(cast.frame_size, PlaceholderArt.size_of("units", "carapace_broodmother"))
+
+
+func test_every_shot_and_splash_of_the_data_has_its_picture() -> void:
+	var db: ContentDB = TestFixtures.content()
+	var strikes: Array[WeaponDef] = []
+	strikes.append_array(db.weapons.values())
+	for spell: SpellDef in db.spells.values():
+		strikes.append(spell.strike)
+	var found: int = 0
+	for weapon: WeaponDef in strikes:
+		for effect_id: String in [weapon.shot, weapon.splash]:
+			if not effect_id.is_empty():
+				found += 1
+				assert_not_null(EffectArt.of(effect_id), "%s: %s" % [weapon.name, effect_id])
+	assert_gt(found, 0, "the Legion's harpoons and acid can be seen")
 
 
 func test_an_animation_lands_its_release_frame_when_the_hit_shows() -> void:

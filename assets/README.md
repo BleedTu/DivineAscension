@@ -65,6 +65,12 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
   zoomed far out. A strip wider than 16384 px keeps only every second frame
   (or third, ...). Then `tools/fit_sprite.gd --unit=<id> --fix` moves
   every frame with the sprite. Map cards stay still.
+- **A cast of its own (optional):** a unit that moves differently when it casts a spell has
+  `units/<id>_cast_anim.png` and `.json` too (`--cast`). With only that one it stands still in melee.
+- **Shots and splashes:** `effects/<id>.png` (square frames side by side) and `.json` for what flies from a weapon
+  or a spell and bursts where it lands (`shot` and `splash` in `data/weapons.json` and `data/spells.json`). Make
+  them with `tools/cut_animation.gd --effect=<id> --gif=<file>` (or `--png=`), `--squares=<n>` for how wide it is on
+  the battlefield, `--stretch` to show all frames in one flight. What flies points to the right (`--flip`).
 - Keep the feet line: the lowest solid pixel 2 px above the bottom edge (row 61 of 64), in both poses. A
   sprite whose feet sit higher floats above its base.
 - Make the body fully opaque; keep partial transparency for soft edges only.

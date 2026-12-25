@@ -12,6 +12,13 @@ extends SceneTree
 ##
 ##   "$G" --headless --path . -s res://tools/cut_animation.gd -- --gif=cast.gif --unit=chronomancer
 ##
+## --every=2 keeps only every second frame of any strip: enough for a big, long one, which plays faster in battle than it is drawn.
+## --cast writes <id>_cast_anim instead, for a unit that moves differently when it casts a spell (no still pose then).
+## --effect=<id> instead of --unit makes a shot or a splash (assets/effects/, see EffectArt) from --gif or a still --png:
+## --squares=<n> how many battlefield squares it is wide, --stretch to show all frames in one flight; what flies must point right.
+##
+##   "$G" --headless --path . -s res://tools/cut_animation.gd -- --gif=glob.gif --effect=acid_glob --squares=0.6 --flip
+##
 ## Then: tools/fit_sprite.gd --unit=<id> --fix (moves every frame with the sprite) and "$G" --headless --path . --import.
 ## A strip wider than graphics cards take ([constant MOST_WIDTH]) keeps only every second frame (or third, ...), each
 ## shown for as long as the ones it stands for; always the first and the release frame.
@@ -30,6 +37,9 @@ func _initialize() -> void:
 		options[parts[0]] = parts[1] if parts.size() > 1 else ""
 	var gif_path: String = options["gif"] if options.has("gif") else ""
 	var unit_id: String = options["unit"] if options.has("unit") else ""
+	if options.has("effect"):
+		quit(0 if _cut_effect(options) else 1)
+		return
 	if gif_path.is_empty() or unit_id.is_empty():
 		print("Usage: --gif=<file.gif> --unit=<unit id> [--release=<frame, from 0>] [--idle=<file.png>] [--flip]")
 		quit(1)
@@ -46,7 +56,8 @@ func _initialize() -> void:
 	var release: int = int(options["release"]) if options.has("release") else animation.longest_hold()
 	release = clampi(release, 0, animation.frames.size() - 1)
 	var size: Vector2i = animation.frames[0].get_size()
-	release = animation.thin(ceili(size.x * animation.frames.size() / float(MOST_WIDTH)), release)
+	var every: int = maxi(int(options["every"]) if options.has("every") else 1, ceili(size.x * animation.frames.size() / float(MOST_WIDTH)))
+	release = animation.thin(every, release)
 	var strip: Image = Image.create_empty(size.x * animation.frames.size(), size.y, false, Image.FORMAT_RGBA8)
 	for index: int in animation.frames.size():
 		strip.blit_rect(animation.frames[index], Rect2i(Vector2i.ZERO, size), Vector2i(index * size.x, 0))
@@ -61,17 +72,56 @@ func _initialize() -> void:
 		if options.has("flip"):
 			standing.flip_x()
 		standing.save_png(base + ".png")
-	strip.save_png(base + "_attack_anim.png")
-	animation.frames[release].save_png(base + PlaceholderArt.ATTACK_POSE + ".png")
-	var timing: FileAccess = FileAccess.open(base + "_attack_anim.json", FileAccess.WRITE)
+	var suffix: String = AttackAnimation.CAST_SUFFIX if options.has("cast") else AttackAnimation.SUFFIX
+	strip.save_png(base + suffix + ".png")
+	if not options.has("cast"):
+		animation.frames[release].save_png(base + PlaceholderArt.ATTACK_POSE + ".png")
+	var timing: FileAccess = FileAccess.open(base + suffix + ".json", FileAccess.WRITE)
 	timing.store_string(JSON.stringify({"delays": animation.delays, "release": release}, "\t") + "\n")
 	timing.close()
 	var total: float = 0.0
 	for delay: float in animation.delays:
 		total += delay
-	print("%s: %d frames of %dx%d, %.2f s, release on frame %d; wrote %s_attack_anim.png/.json and %s_attack.png" % [
-		unit_id, animation.frames.size(), size.x, size.y, total, release, unit_id, unit_id])
+	print("%s: %d frames of %dx%d, %.2f s, release on frame %d; wrote %s%s.png/.json%s" % [
+		unit_id, animation.frames.size(), size.x, size.y, total, release, unit_id, suffix,
+		"" if options.has("cast") else " and %s_attack.png" % unit_id])
 	quit()
+
+
+## Writes the strip and the timing of an effect (assets/effects/).
+func _cut_effect(options: Dictionary[String, String]) -> bool:
+	var pictures: Gif = null
+	if options.has("gif"):
+		pictures = Gif.decode(FileAccess.get_file_as_bytes(options["gif"]))
+	elif options.has("png"):
+		var still: Image = Image.load_from_file(options["png"])
+		if still != null:
+			still.convert(Image.FORMAT_RGBA8)
+			pictures = Gif.new()
+			pictures.frames = [still]
+			pictures.delays = [1.0]
+	if pictures == null or pictures.frames.is_empty():
+		print("Cannot read the picture of effect %s" % options["effect"])
+		return false
+	var size: Vector2i = pictures.frames[0].get_size()
+	var side: int = maxi(size.x, size.y)
+	var strip: Image = Image.create_empty(side * pictures.frames.size(), side, false, Image.FORMAT_RGBA8)
+	for index: int in pictures.frames.size():
+		var frame: Image = pictures.frames[index]
+		if options.has("flip"):
+			frame.flip_x()
+		strip.blit_rect(frame, Rect2i(Vector2i.ZERO, size), Vector2i(index * side + roundi((side - size.x) * 0.5), roundi((side - size.y) * 0.5)))
+	var base: String = ProjectSettings.globalize_path("res://assets/effects").path_join(options["effect"])
+	DirAccess.make_dir_recursive_absolute(base.get_base_dir())
+	strip.save_png(base + ".png")
+	var data: Dictionary = {"delays": pictures.delays, "squares": options["squares"].to_float() if options.has("squares") else 1.0}
+	if options.has("stretch"):
+		data["stretch"] = true
+	var timing: FileAccess = FileAccess.open(base + ".json", FileAccess.WRITE)
+	timing.store_string(JSON.stringify(data, "\t") + "\n")
+	timing.close()
+	print("%s: %d frames of %dx%d" % [options["effect"], pictures.frames.size(), side, side])
+	return true
 
 
 ## A decoded GIF: every frame as the whole picture at that moment, and how long it shows (seconds).

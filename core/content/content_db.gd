@@ -170,6 +170,9 @@ var sea_shots: int = 10
 var adapted_chance: int = 7
 var adapted_more: int = 25
 var adapted_most: int = 6
+## What a shell with thorns gives back of the damage it takes ([constant TraitDef.THORNS]): this many percent, at most so much.
+var thorns_share: int = 15
+var thorns_most: int = 4
 var ambush_rounds: int = 2
 ## How much less often ranged attacks hit a unit in cover.
 var cover_penalty: float = 0.2
@@ -800,6 +803,8 @@ func _read_rules(dir: String) -> void:
 	adapted_chance = clampi(DictRead.get_int(beneath, "adapted_chance", 7), 0, 100)
 	adapted_more = maxi(DictRead.get_int(beneath, "adapted_more", 25), 0)
 	adapted_most = maxi(DictRead.get_int(beneath, "adapted_most", 6), 0)
+	thorns_share = clampi(DictRead.get_int(combat, "thorns_share", 15), 0, 100)
+	thorns_most = maxi(DictRead.get_int(combat, "thorns_most", 4), 0)
 	ambush_rounds = clampi(DictRead.get_int(combat, "ambush_rounds", 2), 0, 10)
 	middle_gap = clampi(DictRead.get_int(combat, "middle_gap", 14), 2, 100)
 	cover_penalty = clampf(DictRead.get_float(combat, "cover_penalty", 0.2), 0.0, 1.0)
@@ -966,6 +971,9 @@ func resource_value(resource_id: String) -> float:
 
 
 func _check_references() -> void:
+	for spell: SpellDef in spells.values():
+		if not spell.hatch_unit.is_empty() and not units.has(spell.hatch_unit):
+			errors.append("spell '%s' hatches unknown unit '%s'" % [spell.id, spell.hatch_unit])
 	for unit: UnitDef in units.values():
 		_check_resources(unit.cost, "unit '%s'" % unit.id)
 	for site: SiteDef in sites.values():

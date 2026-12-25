@@ -68,9 +68,12 @@ func _initialize() -> void:
 				attack.get_size(), idle.get_size()])
 			problems += 1
 			continue
-		var strip_path: String = PlaceholderArt.path_of("units", unit_id + AttackAnimation.SUFFIX)
-		var strip: Image = _load(strip_path)
-		strip_top = strip.get_used_rect().position.y if strip != null and strip.get_used_rect().has_area() else -1
+		var strips: Dictionary[String, Image] = {}
+		for suffix: String in [AttackAnimation.SUFFIX, AttackAnimation.CAST_SUFFIX]:
+			var strip: Image = _load(PlaceholderArt.path_of("units", unit_id + suffix))
+			if strip != null and strip.get_used_rect().has_area():
+				strips[PlaceholderArt.path_of("units", unit_id + suffix)] = strip
+		strip_top = _top_of(strips)
 		var least: int = PlaceholderArt.squares_for(idle.get_width(), _flies(def), _figure_top(idle, attack))
 		if def.size < least:
 			if options.has("fix") and _set_size(unit_id, least):
@@ -89,10 +92,10 @@ func _initialize() -> void:
 				if attack != null:
 					attack = _shifted(attack, offset)
 					attack.save_png(ProjectSettings.globalize_path(PlaceholderArt.path_of("units", unit_id + PlaceholderArt.ATTACK_POSE)))
-				if strip != null:
-					strip = _shifted_frames(strip, idle.get_height(), offset)
-					strip.save_png(ProjectSettings.globalize_path(strip_path))
-					strip_top = strip.get_used_rect().position.y
+				for strip_path: String in strips:
+					strips[strip_path] = _shifted_frames(strips[strip_path], idle.get_height(), offset)
+					strips[strip_path].save_png(ProjectSettings.globalize_path(strip_path))
+				strip_top = _top_of(strips)
 			print("%s: moved both poses by %d, %d px" % [unit_id, offset.x, offset.y])
 		var lines: PackedStringArray = _verdict(idle, attack, cards)
 		if lines.is_empty():
@@ -267,6 +270,15 @@ func _shifted(image: Image, offset: Vector2i) -> Image:
 	var moved: Image = Image.create_empty(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8)
 	moved.blit_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), offset)
 	return moved
+
+
+## The highest drawn row of [param strips] (-1 without any).
+func _top_of(strips: Dictionary[String, Image]) -> int:
+	var top: int = -1
+	for strip: Image in strips.values():
+		var here: int = strip.get_used_rect().position.y
+		top = here if top < 0 else mini(top, here)
+	return top
 
 
 ## Every frame of an animation strip (frames [param side] px wide, side by side) moved by [param offset].

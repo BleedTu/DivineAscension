@@ -66,6 +66,8 @@ const ATTACKER: int = 0
 const DEFENDER: int = 1
 ## Units this many squares wide strike over walls, at those standing on them.
 const GIANT: int = 3
+## Ids of units hatched in battle start here: no unit of the game has one so high.
+const HATCHED: int = 2000000000
 
 ## One unit in the battle.
 class Fighter:
@@ -120,11 +122,32 @@ class Fighter:
 	var vigor: int = 100
 	## Flies over obstacles ([constant TraitDef.FLYING]).
 	var flies: bool = false
+	## Hatched in this battle ([SpellDef]): in no army, and gone when it ends.
+	var hatched: bool = false
 	## The damage type of each heavy blow it took ([Wounds]), in order.
 	var heavy_blows: PackedStringArray = PackedStringArray()
 	## Enemies it killed and hit points of harm it dealt to enemies, for its experience ([Experience]).
 	var kills: int = 0
 	var harm: int = 0
+
+	## [param who] of army [param in_army] on [param on_side], as [param fighting_def] says it fights, not on the field yet.
+	static func of(who: UnitState, fighting_def: UnitDef, in_army: int, on_side: int, in_water: bool) -> Fighter:
+		var fighter: Fighter = Fighter.new()
+		fighter.unit = who
+		fighter.def = fighting_def
+		fighter.army_id = in_army
+		fighter.side = on_side
+		fighter.hp = who.hp
+		fighter.vigor = Provision.damage_percent(who.fed)
+		for weapon: WeaponDef in fighting_def.melee_weapons():
+			fighter.charger = fighter.charger or weapon.charge > 0
+		fighter.size = clampi(fighting_def.size, 1, UnitDef.MAX_SIZE)
+		fighter.flies = fighting_def.has_rule(TraitDef.FLYING) or (in_water and fighting_def.has_rule(TraitDef.MARINE))
+		fighter.slotted = who.slotted(fighting_def)
+		for index: int in fighting_def.weapons.size():
+			if fighting_def.weapons[index].ranged and fighting_def.weapons[index].ammo > 0:
+				fighter.shots[index] = fighting_def.weapons[index].ammo
+		return fighter
 
 	func timer(spell_id: String) -> SpellTimer:
 		if not timers.has(spell_id):
@@ -230,11 +253,12 @@ class Report:
 	## In order, each with its round and kind:
 	## move {unit, x, y} · strike {actor, target, weapon, type, ranged, hit, damage, killed, crit (an exploding
 	## roll), area (struck by an area attack), sweep (carried over from a kill), drained (healed the actor),
-	## spell (a spell's strike)} · cast {actor, spell, target, type, friendly} · heal {actor, unit, amount, spell} ·
+	## spell (a spell's strike), shot, splash (pictures of [EffectArt])} · cast {actor, spell, target, type, friendly} · heal {actor, unit, amount, spell} ·
 	## fatigue {unit, spell, rounds} (a spell rests) ·
 	## break {actor, object, damage, destroyed} · rout {unit} · flee {unit} (left the field) ·
 	## effect {unit, effect, actor, rounds} (took hold) · resist {unit, effect} · tick {unit, effect, actor,
-	## damage, killed} (burning or poison) · recover {unit, effect} (wore off) · gate {open, objects} · abandon {units} (the
+	## damage, killed} (burning or poison) · thorns {actor, unit, damage, killed} (a shell gave a part of the blow back) ·
+	## hatch {actor, unit: as in [member units]} (joins the battle; it is in no army and none of the other lists) · recover {unit, effect} (wore off) · gate {open, objects} · abandon {units} (the
 	## gate closed before they were back) · surrender {unit} (gives itself up and is out of the battle).
 	var actions: Array[Dictionary] = []
 	var dead: Array[int] = []
@@ -282,9 +306,12 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		if fighter.def.command_rank > 0:
 			led[fighter.army_id] = true
 	var healing: Array[Fighter] = []
+	var bulwarks: Array[Fighter] = []
 	for fighter: Fighter in fighters:
 		if fighter.def.has_rule(TraitDef.REGENERATE):
 			healing.append(fighter)
+		if fighter.def.has_rule(TraitDef.BULWARK):
+			bulwarks.append(fighter)
 	# The squares of the wall, to find its breaches.
 	var wall: Array[Vector2i] = []
 	for cell: Vector2i in field.obstacles:
@@ -311,6 +338,8 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		strike.round_number = round_number
 		strike.report = report
 		strike.in_water = in_water
+		strike.bulwarks = bulwarks
+		strike.start_counts = start_counts
 		_rouse(strike)
 		var sallied: bool = _sally(strike, sortie)
 		if sortie != null:
@@ -325,6 +354,11 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		_regenerate(healing, round_number, report)
 	report.winner = ATTACKER if crowd.fighting[ATTACKER] > 0 and crowd.fighting[DEFENDER] == 0 else DEFENDER
 	for fighter: Fighter in fighters:
+		# Units that remember each other would keep each other in memory for good.
+		fighter.struck_by = null
+		fighter.seen = null
+		if fighter.hatched:
+			continue
 		if fighter.dead:
 			report.dead.append(fighter.unit.id)
 		elif fighter.routed:
@@ -335,9 +369,6 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 				report.wounds.append({"unit": fighter.unit.id, "trait": wound})
 		if not fighter.dead:
 			_gain_experience(content, fighter, report)
-		# Units that remember each other would keep each other in memory for good.
-		fighter.struck_by = null
-		fighter.seen = null
 	return report
 
 
@@ -902,6 +933,7 @@ static func _cast(strike: Strike, fighter: Fighter) -> bool:
 		else:
 			for friend: Fighter in _spell_friends(strike, aim, spell):
 				_bless(strike, fighter, friend, spell)
+			_hatch(strike, fighter, spell)
 		return true
 	return false
 
@@ -960,7 +992,7 @@ static func _spell_target(strike: Strike, fighter: Fighter, spell: SpellDef) -> 
 			continue
 		if gap(fighter, other) > spell.reach and other != fighter:
 			continue
-		var score: float = 0.0
+		var score: float = 1.0 if not spell.hatch_unit.is_empty() else 0.0
 		for friend: Fighter in _spell_friends(strike, other, spell):
 			if not help.has(friend):
 				help[friend] = _help(strike, friend, spell)
@@ -1008,6 +1040,63 @@ static func _bless(strike: Strike, fighter: Fighter, friend: Fighter, spell: Spe
 			_affect(strike, friend, on_hit.effect, on_hit.power, on_hit.rounds, fighter.unit.id)
 
 
+## The young [param spell] hatches: they take the free squares nearest to [param fighter], those toward the enemy first, and fight for
+## its army from the next round on. Where there is no room, fewer hatch.
+static func _hatch(strike: Strike, fighter: Fighter, spell: SpellDef) -> void:
+	var def: UnitDef = strike.content.get_unit(spell.hatch_unit) if not spell.hatch_unit.is_empty() else null
+	if def == null:
+		return
+	var ahead: int = 1 if fighter.side == ATTACKER else -1
+	for _number: int in strike.rng.range_int(spell.hatch_min, spell.hatch_max):
+		var young: Fighter = Fighter.of(UnitState.create(HATCHED + strike.fighters.size(), def), def, fighter.army_id,
+			fighter.side, strike.in_water)
+		young.hatched = true
+		young.focus = fighter.focus
+		var best: Vector2i = Vector2i(-1, -1)
+		var best_way: int = BattleCrowd.FAR_OFF
+		for y: int in range(fighter.cell.y - young.size - 1, fighter.cell.y + fighter.size + 2):
+			for x: int in range(fighter.cell.x - young.size - 1, fighter.cell.x + fighter.size + 2):
+				var anchor: Vector2i = Vector2i(x, y)
+				if not strike.field.in_bounds(anchor):
+					continue
+				# Twice the way from the middle, less for squares before her.
+				var way: int = absi(2 * x + young.size - 2 * fighter.cell.x - fighter.size) + absi(2 * y + young.size - 2 * fighter.cell.y - fighter.size) \
+					- ahead * signi(2 * x + young.size - 2 * fighter.cell.x - fighter.size) * 4
+				young.cell = anchor
+				if way < best_way and _fits_new(young, strike.field, strike.crowd):
+					best_way = way
+					best = anchor
+		if best.x < 0:
+			return
+		young.cell = best
+		strike.crowd.join(young)
+		if strike.start_counts.has(young.army_id):
+			strike.start_counts[young.army_id] += 1
+		var shown: Dictionary = _shown(strike.content, young)
+		strike.report.actions.append({"round": strike.round_number, "kind": "hatch", "actor": fighter.unit.id, "unit": shown})
+
+
+## Whether [param fighter], not on the field yet, has room on its [member Fighter.cell].
+static func _fits_new(fighter: Fighter, field: Battlefield, crowd: BattleCrowd) -> bool:
+	for cell: Vector2i in fighter.cells():
+		if not field.in_bounds(cell) or field.obstacle_at(cell) != null or crowd.unit_on(cell) != null:
+			return false
+	return true
+
+
+## [param fighter] as the report shows it ([member Report.units]).
+static func _shown(content: ContentDB, fighter: Fighter) -> Dictionary:
+	var shown: Dictionary = {"uid": fighter.unit.id, "def": fighter.unit.def_id, "side": fighter.side,
+		"army": fighter.army_id, "rank": fighter.def.rank, "hp": fighter.hp, "max_hp": fighter.def.hp,
+		"x": fighter.cell.x, "y": fighter.cell.y, "size": fighter.size}
+	if not fighter.def.traits.is_empty():
+		shown["traits"] = Array(fighter.def.traits)
+	var level: int = Experience.level_of(content, fighter.unit)
+	if level > 0:
+		shown["level"] = level
+	return shown
+
+
 ## Everything one attack needs to know about the battle.
 class Strike:
 	var content: ContentDB
@@ -1018,6 +1107,10 @@ class Strike:
 	var round_number: int = 0
 	## Beneath the sea ([member TerrainDef.underwater]).
 	var in_water: bool = false
+	## Everyone who shields the friends behind it ([constant TraitDef.BULWARK]).
+	var bulwarks: Array[Fighter] = []
+	## How many units each army began with, by its id, and what hatched since (for morale).
+	var start_counts: Dictionary[int, int] = {}
 	## The side caught in an ambush, which does nothing this round; -1 for none.
 	var surprised: int = -1
 	var report: Report
@@ -1088,7 +1181,7 @@ static func _attack(strike: Strike, fighter: Fighter, target: Fighter, weapon: W
 
 ## Rolls to hit [param target], then deals the damage.
 static func _strike(strike: Strike, fighter: Fighter, target: Fighter, weapon: WeaponDef, penalty: int, area_hit: bool) -> void:
-	if not target.on_field():
+	if not target.on_field() or fighter.dead:
 		return
 	if target.side != fighter.side:
 		target.struck_by = fighter
@@ -1099,11 +1192,13 @@ static func _strike(strike: Strike, fighter: Fighter, target: Fighter, weapon: W
 		var chance: float = hit_chance(BattleEffects.attack_of(fighter), BattleEffects.defense_of(target)) + BattleEffects.hit_bonus(target)
 		if weapon.ranged:
 			chance += _shot_bonus(strike, fighter, target)
+			if not strike.bulwarks.is_empty():
+				chance -= _shielded(strike, fighter, target)
 		hit = strike.rng.unit_float() < clampf(chance, 0.05, 0.98)
 	if not hit:
 		strike.report.actions.append({"round": strike.round_number, "kind": "strike", "actor": fighter.unit.id,
 			"target": target.unit.id, "weapon": weapon.name, "type": weapon.damage_type, "ranged": weapon.ranged, "hit": false,
-			"damage": 0, "killed": false, "area": area_hit})
+			"damage": 0, "killed": false, "area": area_hit}.merged(_pictures(weapon, area_hit)))
 		return
 	var rolled: Array[int] = roll_damage(weapon, strike.content.explode_chance, strike.rng)
 	var damage: int = rolled[0]
@@ -1119,7 +1214,17 @@ static func _strike(strike: Strike, fighter: Fighter, target: Fighter, weapon: W
 		damage = floori(parts / 100.0) + (1 if strike.rng.range_int(0, 99) < parts % 100 else 0)
 	if strike.in_water:
 		damage = _in_water(strike, fighter, weapon, damage)
-	_deal(strike, fighter, target, weapon, damage - penalty, {"crit": rolled[1] == 1, "area": area_hit, "spell": weapon.magic})
+	_deal(strike, fighter, target, weapon, damage - penalty, {"crit": rolled[1] == 1, "area": area_hit, "spell": weapon.magic}.merged(_pictures(weapon, area_hit)))
+
+
+## What flies and bursts in the replay when [param weapon] strikes the one it is aimed at (nothing for the others in its area).
+static func _pictures(weapon: WeaponDef, area_hit: bool) -> Dictionary:
+	var shown: Dictionary = {}
+	if not area_hit and not weapon.shot.is_empty():
+		shown["shot"] = weapon.shot
+	if not area_hit and not weapon.splash.is_empty():
+		shown["splash"] = weapon.splash
+	return shown
 
 
 ## What is left of [param damage] beneath the sea: bows, slings and the like hardly do anything ([member ContentDB.sea_shots]), harpoons
@@ -1161,6 +1266,21 @@ static func _shot_bonus(strike: Strike, fighter: Fighter, target: Fighter) -> fl
 		return strike.content.shoot_down - (strike.content.cover_penalty if hidden else 0.0)
 	# Large beings are too big to hide behind cover.
 	return -strike.content.cover_penalty if target.size == 1 and field.has_cover(target.cell, fighter.cell) else 0.0
+
+
+## How much harder [param target] is to shoot for [param fighter] behind a friend with great shields: one no smaller than it, at most one
+## square from it, on the side the shot comes from.
+static func _shielded(strike: Strike, fighter: Fighter, target: Fighter) -> float:
+	var middle: Vector2 = Vector2(target.cell) + Vector2.ONE * target.size * 0.5
+	var toward: Vector2 = (Vector2(fighter.cell) + Vector2.ONE * fighter.size * 0.5 - middle).normalized()
+	var best: int = 0
+	for shield: Fighter in strike.bulwarks:
+		if shield.side != target.side or shield == target or not shield.active() or shield.size < target.size or gap(shield, target) > 2:
+			continue
+		var there: Vector2 = Vector2(shield.cell) + Vector2.ONE * shield.size * 0.5 - middle
+		if there.normalized().dot(toward) >= 0.7:
+			best = maxi(best, shield.def.rule(TraitDef.BULWARK))
+	return best / 100.0
 
 
 ## Whether [param fighter] stands on the wall: a defender of one square with a ranged weapon right behind a piece that stands.
@@ -1221,6 +1341,24 @@ static func _deal(strike: Strike, fighter: Fighter, target: Fighter, weapon: Wea
 		var next: Array[Fighter] = strike.crowd.beside(fighter)
 		if not next.is_empty():
 			_deal(strike, fighter, next[strike.rng.range_int(0, next.size() - 1)], weapon, damage - before, {"sweep": true})
+	if damage > 0 and target.def.has_rule(TraitDef.THORNS) and fighter != target and not fighter.dead \
+			and strike.rng.range_int(1, 100) <= target.def.rule(TraitDef.THORNS):
+		_give_back(strike, target, fighter, damage)
+
+
+## The shell of [param target] throws a part of the [param damage] it took back at [param fighter], armour or not ([constant TraitDef.THORNS]).
+static func _give_back(strike: Strike, target: Fighter, fighter: Fighter, damage: int) -> void:
+	var back: int = mini(ceili(damage * strike.content.thorns_share / 100.0), strike.content.thorns_most)
+	if back <= 0:
+		return
+	var before: int = fighter.hp
+	_hurt(strike, fighter, back)
+	if fighter.side != target.side:
+		target.harm += before - maxi(fighter.hp, 0)
+		if fighter.dead:
+			target.kills += 1
+	strike.report.actions.append({"round": strike.round_number, "kind": "thorns", "actor": target.unit.id, "unit": fighter.unit.id,
+		"damage": back, "killed": fighter.dead})
 
 
 ## Takes [param damage] off [param target]; the immortal keep 1 hit point. Takes the dead off the field.
@@ -1617,23 +1755,9 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 			orders[army.id] = army.battle_order
 			steady[army.id] = Formations.holds(army.shape)
 			for unit: UnitState in army.units:
-				var fighter: Fighter = Fighter.new()
-				fighter.unit = unit
-				fighter.def = Items.fighting_def(content, army, unit)
-				fighter.army_id = army.id
-				fighter.side = side
-				fighter.hp = unit.hp
+				var fighter: Fighter = Fighter.of(unit, Items.fighting_def(content, army, unit), army.id, side, in_water)
 				fighter.hit_and_run = army.battle_order == ArmyState.ORDER_HIT_AND_RUN
 				fighter.focus = army.battle_focus
-				fighter.vigor = Provision.damage_percent(unit.fed)
-				for weapon: WeaponDef in fighter.def.melee_weapons():
-					fighter.charger = fighter.charger or weapon.charge > 0
-				fighter.size = clampi(fighter.def.size, 1, UnitDef.MAX_SIZE)
-				fighter.flies = fighter.def.has_rule(TraitDef.FLYING) or (in_water and fighter.def.has_rule(TraitDef.MARINE))
-				fighter.slotted = unit.slotted(fighter.def)
-				for index: int in fighter.def.weapons.size():
-					if fighter.def.weapons[index].ranged and fighter.def.weapons[index].ammo > 0:
-						fighter.shots[index] = fighter.def.weapons[index].ammo
 				if fighter.size > 1:
 					sizes[unit.id] = fighter.size
 				fighters.append(fighter)
@@ -1656,15 +1780,7 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 			or ((order == ArmyState.ORDER_AUTO or order == ArmyState.ORDER_SORTIE) and field.walled())
 			or (order == ArmyState.ORDER_AUTO and steady[fighter.army_id]))
 		fighter.waits = fighter.holding and order != ArmyState.ORDER_HOLD and field.tower.has_area() and not field.tower.has_point(fighter.cell)
-		var shown: Dictionary = {"uid": fighter.unit.id, "def": fighter.unit.def_id, "side": fighter.side,
-			"army": fighter.army_id, "rank": fighter.def.rank, "hp": fighter.hp, "max_hp": fighter.def.hp,
-			"x": fighter.cell.x, "y": fighter.cell.y, "size": fighter.size}
-		if not fighter.def.traits.is_empty():
-			shown["traits"] = Array(fighter.def.traits)
-		var level: int = Experience.level_of(content, fighter.unit)
-		if level > 0:
-			shown["level"] = level
-		report.units.append(shown)
+		report.units.append(_shown(content, fighter))
 	report.field = field.to_dict()
 	if where.ambusher >= 0:
 		report.field["ambusher"] = where.ambusher

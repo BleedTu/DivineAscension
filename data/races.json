@@ -4,6 +4,8 @@
 		{"id": "human", "name": "Human", "tags": ["human"],
 		  "slots": {"weapon": 1, "shield": 1, "head": 1, "necklace": 1, "body": 1, "hands": 1, "feet": 1, "relic": 2, "ring": 4}},
 		{"id": "beast", "name": "Beast", "tags": ["beast", "dragon"],
+		  "slots": {"necklace": 1, "relic": 1}},
+		{"id": "carapace", "name": "Carapace", "tags": ["legion"],
 		  "slots": {"necklace": 1, "relic": 1}}
 	]
 }

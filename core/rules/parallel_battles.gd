@@ -89,6 +89,10 @@ static func _prepare(content: ContentDB, battle: Ahead) -> void:
 			var def: UnitDef = Items.fighting_def(content, army, unit)
 			if def != null:
 				def.prepare()
+				for spell: SpellDef in def.spells:
+					var young: UnitDef = content.get_unit(spell.hatch_unit) if not spell.hatch_unit.is_empty() else null
+					if young != null:
+						young.prepare()
 
 
 static func _fight_one(content: ContentDB, battle: Ahead) -> void:
