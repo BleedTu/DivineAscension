@@ -77,6 +77,8 @@ var site_traits: Dictionary[String, SiteTraitDef] = {}
 var bands: Dictionary[String, BandDef] = {}
 ## How groups that no player leads think and walk (data/rules.json "minds").
 var minds: MindsDef = MindsDef.from_dict({})
+## How the Game Director paces what they do to the players (data/rules.json "director").
+var director: DirectorDef = DirectorDef.new()
 var wildlife_chance: int = 0
 var wildlife_rest: int = 0
 var wildlife_most: int = 0
@@ -779,6 +781,7 @@ func _read_rules(dir: String) -> void:
 	field_margin = clampi(DictRead.get_int(combat, "field_margin", 8), 0, 100)
 	baggage = maxi(DictRead.get_int(DictRead.get_dict(data, "items"), "baggage", baggage), 0)
 	minds = MindsDef.from_dict(DictRead.get_dict(data, "minds"))
+	director = DirectorDef.from_dict(DictRead.get_dict(data, "director"))
 	var sight: Dictionary = DictRead.get_dict(data, "sight")
 	sight_army = clampi(DictRead.get_int(sight, "army", 3), 1, 20)
 	sight_site = clampi(DictRead.get_int(sight, "site", 2), 1, 20)

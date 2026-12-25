@@ -25,6 +25,8 @@ var currents: Array[Current] = []
 var regions: RegionMap = null
 ## Nothing wild was left here once ([constant GameEvent.WORLD_TAMED]): said only the first time, for camps fill again.
 var tamed: bool = false
+## Which tiles are on the same land, by kind of walker ([Landmass]); worked out when asked, never saved.
+var lands: Dictionary[String, PackedInt32Array] = {}
 
 
 ## A lane of water flowing over the sea floor.
@@ -81,6 +83,7 @@ func terrain_at(cell: Vector2i) -> String:
 
 
 func set_terrain(cell: Vector2i, terrain_id: String) -> void:
+	lands.clear()
 	var index: int = palette.find(terrain_id)
 	if index == -1:
 		palette.append(terrain_id)

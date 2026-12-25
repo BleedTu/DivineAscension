@@ -15,7 +15,7 @@ extends RefCounted
 ## only when it is clearly stronger: the armies of players it is hostile to, bandits and monsters roaming off
 ## sites, and its own sites someone took. It never takes other sites, so it walks around them. It knows of foes only what any of its faction's
 ## armies and sites sees ([Eyes]); its orders, and which of the faction's sites are lost, it is told plainly. How far it walks in a month
-## varies ([method Guide.tiles_of]).
+## varies ([method Director.tiles_of]).
 
 
 ## Adds a seat for every NPC faction that has one of [param world_ids] among its worlds, after the players' seats.
@@ -195,7 +195,7 @@ static func _walk(content: ContentDB, state: GameState, player: PlayerState, fac
 		goal = _goal(state, player, army)
 		if goal == null:
 			return []
-	var tiles: int = Guide.tiles_of(content, state, MindsDef.GOAL)
+	var tiles: int = Director.tiles_of(content, state, MindsDef.GOAL)
 	if quiet and tiles == 0:
 		return []
 	var reach: Pathfinder.Reach = MovementRules.reach_of(content, state, army)
@@ -252,9 +252,9 @@ static func _quiet(content: ContentDB, state: GameState, player: PlayerState, fa
 
 
 ## Moves [param army] as near to [param goal] as it gets this month, past nobody else's sites or armies, and at most [param tiles] tiles
-## away ([method Guide.tiles_of]).
+## away ([method Director.tiles_of]).
 static func approach(content: ContentDB, state: GameState, player: PlayerState, army: ArmyState, reach: Pathfinder.Reach,
-		nodes: Array[Vector3i], goal: WorldPos, tiles: int = Guide.ALL) -> Array[GameEvent]:
+		nodes: Array[Vector3i], goal: WorldPos, tiles: int = Director.ALL) -> Array[GameEvent]:
 	var best: Vector3i = NO_NODE
 	var best_gap: int = _gap(army.pos, goal)
 	var best_cost: int = 0

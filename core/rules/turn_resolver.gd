@@ -84,6 +84,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	Traits.grant_at_sites(content, state)
 	events.append_array(Relations.month_passed(content, state))
 	clock = _lap("goals and traits", clock)
+	Director.month_passed(content, state, events)
 	state.turn += 1
 	for army_id: int in state.army_ids_sorted():
 		var army: ArmyState = state.armies[army_id]

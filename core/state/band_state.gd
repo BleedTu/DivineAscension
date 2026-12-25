@@ -25,8 +25,10 @@ var route: Array[Vector2i] = []
 var at: int = 0
 ## Months in a row it got no nearer to its goal, or found none.
 var idle: int = 0
-## Where the [Guide] whispered there might be something, while it has no goal of its own; null for nowhere.
+## Where the [Director] whispered there might be something, while it has no goal of its own; null for nowhere.
 var whisper: WorldPos = null
+## The site (id) it is after, as the [Director] knows it; the band itself may have heard of it only roughly. -1 for none.
+var mark: int = -1
 ## How many months it has looked around there.
 var looked: int = 0
 ## The sites (ids) it remembers as worth a raid, the last one first.
@@ -56,6 +58,7 @@ func aim() -> WorldPos:
 func forget_whisper() -> void:
 	whisper = null
 	looked = 0
+	mark = -1
 
 
 ## Remembers site [param site_id] as worth a raid, at most [param most] of them.
@@ -86,6 +89,8 @@ func to_dict() -> Dictionary:
 	if whisper != null:
 		data["whisper"] = whisper.to_dict()
 		data["looked"] = looked
+	if mark >= 0:
+		data["mark"] = mark
 	if not known.is_empty():
 		data["known"] = known.duplicate()
 	if not warned.is_empty():
@@ -117,6 +122,7 @@ static func from_dict(data: Dictionary) -> BandState:
 	for site_id: Variant in DictRead.get_array(data, "warned"):
 		band.warned.append(roundi(DictRead.to_float(site_id)))
 	band.party = DictRead.get_int(data, "party")
+	band.mark = DictRead.get_int(data, "mark", -1)
 	band.grudge = DictRead.get_int(data, "grudge", -1)
 	var cells: Array = DictRead.get_array(data, "route")
 	for index: int in range(0, cells.size() - 1, 2):

@@ -1,6 +1,6 @@
 class_name MindsDef
 extends RefCounted
-## How groups that no player leads think and walk ([Guide], [Bands], [RebelMoves], [NpcFactions]), from data/rules.json "minds".
+## How groups that no player leads think and walk ([Director], [Bands], [RebelMoves], [NpcFactions]), from data/rules.json "minds".
 
 ## What a group knows about where to go, from nothing to a place it sees or was told plainly.
 const NOTHING: String = "nothing"

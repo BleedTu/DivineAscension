@@ -40,6 +40,8 @@ var rebel: bool = false
 ## An NPC overlord's open decrees ([Decrees]) and the month its ruler issues the next.
 var decrees: Array[DecreeState] = []
 var next_decree: int = 0
+## What the Game Director remembers of them ([Director]; human players only).
+var director: DirectorState = null
 ## The site it started on or was given (a senator's villa); -1 for none.
 var home_site: int = -1
 ## A subject's Senate record ([Senate]): meetings missed in a row, and its vote on the coming proposal ("for",
@@ -105,6 +107,8 @@ func to_dict() -> Dictionary:
 		"feud_against": feud_against, "feud_began": feud_began,
 		"explored": explored.map(_packed_mask), "known_sites": _pairs(known_sites), "shares": _shares_told(),
 		"ruler": ruler, "taxes": taxes.duplicate(), "moods": ClassMood.told(moods), "paid": paid, "wages": wages}
+	if director != null:
+		data["director"] = director.to_dict()
 	if rebellion != null:
 		data["rebellion"] = rebellion.to_dict()
 	if calm_until > 0:
@@ -167,6 +171,8 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	player.patrols = _read_pairs(data, "patrols")
 	player.loans = _read_pairs(data, "loans")
 	player.favor = DictRead.get_int(data, "favor")
+	if data.has("director"):
+		player.director = DirectorState.from_dict(DictRead.get_dict(data, "director"))
 	player.noble = DictRead.get_bool(data, "noble", false)
 	player.taxed = DictRead.get_int(data, "taxed")
 	player.damage = _read_pairs(data, "damage")

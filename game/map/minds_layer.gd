@@ -1,7 +1,7 @@
 class_name MindsLayer
 extends Node2D
 ## A cheat of the debug panel (F12, Map): what the bands that roam the map know and want ([Bands]), over the armies. The round patch is what
-## each sees; a solid line leads to a goal it knows, a green one home; a dashed one to where the [Guide] whispered there is something, with
+## each sees; a solid line leads to a goal it knows, a green one home; a dashed one to where the [Director] whispered there is something, with
 ## the area it may be in; a question mark stands over those who know of nothing.
 
 const SEES: Color = Color(1, 1, 1, 0.1)

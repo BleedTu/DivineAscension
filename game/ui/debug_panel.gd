@@ -29,6 +29,9 @@ var _spawn_label: Label
 var _tabs: TabContainer
 var _army_label: Label
 var _tile_label: Label
+## What the Game Director thinks of the player: the pressure, and the rest in words.
+var _pressure: ProgressBar
+var _director_label: Label
 var _cheat_label: Label
 var _unit_pick: OptionButton
 var _unit_count: SpinBox
@@ -389,9 +392,23 @@ func _map_tab() -> Control:
 				if not Game.submit(command):
 					return)))
 	var minds: CheckBox = _check("Show what bands know and want", false)
-	minds.tooltip_text = "Bright patch: what a band sees. Orange line: a goal it knows. Violet, dashed: where the Guide whispered there is something. Green: on its way home. Question mark: it knows of nothing"
+	minds.tooltip_text = "Bright patch: what a band sees. Orange line: a goal it knows. Violet, dashed: where the Director whispered there is something. Green: on its way home. Question mark: it knows of nothing"
 	minds.toggled.connect(func(on: bool) -> void: map_view.minds.visible = on)
 	tab.add_child(minds)
+	tab.add_child(ModalPanel.header("Game Director"))
+	_pressure = ProgressBar.new()
+	_pressure.custom_minimum_size = Vector2(0, 22)
+	_pressure.show_percentage = false
+	for part: String in ["background", "fill"]:
+		var bar: StyleBoxFlat = StyleBoxFlat.new()
+		bar.bg_color = Color(0.8, 0.36, 0.24) if part == "fill" else Color(0.2, 0.19, 0.18)
+		bar.set_corner_radius_all(3)
+		_pressure.add_theme_stylebox_override(part, bar)
+	_pressure.tooltip_text = "Pressure: raids, lost sites and battles, rebellions and hunger raise it, every month eases it. At its peak a breather begins"
+	tab.add_child(_pressure)
+	_director_label = Label.new()
+	_director_label.add_theme_font_size_override("font_size", 14)
+	tab.add_child(_director_label)
 	tab.add_child(ModalPanel.header("Worlds"))
 	_worlds = VBoxContainer.new()
 	tab.add_child(_worlds)
@@ -503,6 +520,31 @@ func _display_tab() -> Control:
 # --- Helpers --------------------------------------------------------------------------------------------------
 
 
+## What the [Director] remembers of the player in turn, and how many bands it lets go for them.
+func _show_director(state: GameState) -> void:
+	var me: int = state.current().id
+	var memory: DirectorState = Director.memory_of(state, me)
+	_pressure.visible = memory != null
+	if memory == null:
+		_director_label.text = "It paces only human players"
+		return
+	var def: DirectorDef = Game.content.director
+	_pressure.value = memory.pressure
+	var plan: Director.Plan = Director.plan_of(state)
+	var lines: PackedStringArray = PackedStringArray()
+	lines.append("Pressure %d of 100, a breather from %d on" % [memory.pressure, def.peak])
+	lines.append("Bands after you: %d, it allows %d" % [plan.after[me] if plan.after.has(me) else 0, Director.room_for(Game.content, state, me)])
+	if memory.breather > 0:
+		lines.append("Breather: %d more months" % memory.breather)
+	elif Director.too_calm(Game.content, state, me):
+		lines.append("Too calm for %d months: it whispers precisely" % memory.calm)
+	else:
+		lines.append("Calm for %d months, too calm from %d on" % [memory.calm, def.calm])
+	if memory.luck > 0:
+		lines.append("Luck: +%d%% to find an item, %d more months" % [def.luck, memory.luck])
+	_director_label.text = "\n".join(lines)
+
+
 func _refresh() -> void:
 	if Game.core == null or not visible:
 		return
@@ -515,6 +557,7 @@ func _refresh() -> void:
 	_fog.set_pressed_no_signal(state.fog)
 	_regions.set_pressed_no_signal(state.regions)
 	_cheat_label.text = "Cheats used this game: %d" % state.cheats
+	_show_director(state)
 	_owner_pick.clear()
 	for player: PlayerState in state.players:
 		_owner_pick.add_item(player.name, player.id)
