@@ -210,17 +210,17 @@
 		  "weapons": ["scything_legs"], "commander": true, "leadership": 80, "command_rank": 3,
 		  "spells": ["shockwave", "war_cry"], "spell_slots": 2,
 		  "description": "Tall, with a horn of shell and fins like a crown. Where its call goes, the Legion follows.", "tags": ["legion", "independent"] },
-		{ "id": "siren", "name": "Abyssal Siren", "traits": ["marine"], "symbol": "S", "rank": "mid",
+		{ "id": "siren", "name": "Abyssal Siren", "traits": ["marine", "unseen"], "symbol": "S", "rank": "mid",
 		  "hp": 18, "attack": 10, "defense": 11, "strength": 2, "armor": 1, "morale": 13, "magic_resistance": 14, "move": 3, "battle_move": 2,
 		  "weapons": ["siren_claws"], "spells": ["siren_song"], "spell_slots": 1, "resist": {"cold": 50},
-		  "description": "Four pale arms, and a voice. Who listens too long walks into the deep and does not come back.", "tags": ["sea", "independent"] },
+		  "description": "Four pale arms, and a voice. Nobody sees her on her rock until it is too late. Who listens too long walks into the deep and does not come back.", "tags": ["siren", "sea", "independent"] },
 		{ "id": "lightning_eel", "name": "Giant Lightning Eel", "traits": ["marine"], "symbol": "E", "rank": "front", "size": 2,
 		  "hp": 28, "attack": 11, "defense": 9, "strength": 3, "armor": 2, "morale": 12, "magic_resistance": 6, "move": 3, "battle_move": 2,
 		  "weapons": ["discharge", "eel_bite"], "resist": {"shock": 100},
-		  "description": "As thick as a barrel and as long as a boat. It wants to be left alone in its burrow.", "tags": ["beast", "sea", "independent"] },
+		  "description": "As thick as a barrel and as long as a boat. It loves the meat of the Naga, the greatest delicacy of the sea, and now and then it comes out of its burrow to look for some. Only the Sirens frighten it.", "tags": ["beast", "sea", "independent"] },
 		{ "id": "sea_serpent", "name": "Giant Sea Serpent", "traits": ["marine"], "symbol": "S", "rank": "front", "size": 2,
 		  "hp": 85, "attack": 13, "defense": 10, "strength": 6, "armor": 5, "morale": 17, "magic_resistance": 10, "move": 3, "battle_move": 2,
 		  "weapons": ["serpent_jaws", "crushing_coils"], "spells": ["breath_of_the_deep"], "spell_slots": 1, "resist": {"cold": 75, "shock": -25},
-		  "description": "It hunts alone in the Abyss, and above all it loves the meat of the Naga. When it finds none for too long, it comes up.", "tags": ["beast", "sea", "independent"] }
+		  "description": "It hunts alone in the Abyss, and above all it loves the meat of the Naga: nothing in the sea is said to taste better. When it finds none for too long, it comes up.", "tags": ["beast", "sea", "independent"] }
 	]
 }

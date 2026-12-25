@@ -10,6 +10,8 @@ const HOME: String = "home"
 const PATROL: String = "patrol"
 ## Brings a queen to where a new camp will be.
 const QUEEN: String = "queen"
+## Comes out of its camp to hunt, and goes home full or after some months ([member BandDef.hunts]).
+const PROWL: String = "prowl"
 ## Wanders without aim (animals).
 const WANDER: String = "wander"
 

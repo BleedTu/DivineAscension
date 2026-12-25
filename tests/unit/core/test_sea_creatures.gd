@@ -105,13 +105,78 @@ func test_nobody_sings_far_away_or_where_the_sirens_are_gone() -> void:
 		assert_eq(Lures.month_passed(core.content, core.state).size(), 0, "nobody is left to sing")
 
 
-func test_eels_leave_everybody_alone() -> void:
+func test_eels_leave_those_alone_who_do_not_disturb_them() -> void:
 	TestFixtures.add_site(core, "eel_burrow", ROCKS, GameState.NOBODY, SEA)
-	var eels: ArmyState = TestFixtures.add_army(core, GameState.NEUTRAL, ROCKS, {"lightning_eel": 2}, SEA)
+	var eels: ArmyState = TestFixtures.add_army(core, GameState.NEUTRAL, ROCKS, {"lightning_eel": 1}, SEA)
 	_army(Vector2i(9, 4), {"militia": 1})
 	for _step: int in 12:
-		assert_eq(_month().size(), 0)
+		assert_eq(_month().size(), 0, "one alone never leaves its burrow")
 		assert_eq(eels.pos.cell, ROCKS)
+
+
+func test_now_and_then_an_eel_comes_out_hunts_and_goes_home() -> void:
+	TestFixtures.add_site(core, "eel_burrow", ROCKS, GameState.NOBODY, SEA)
+	var home: ArmyState = TestFixtures.add_army(core, GameState.NEUTRAL, ROCKS, {"lightning_eel": 3}, SEA)
+	var out: int = 0
+	var back: int = 0
+	var longest: int = 0
+	var months: int = 0
+	for _step: int in 240:
+		var before: int = home.units.size()
+		_month()
+		out += 1 if home.units.size() < before else 0
+		back += 1 if home.units.size() > before else 0
+		months = months + 1 if home.units.size() < 3 else 0
+		longest = maxi(longest, months)
+	assert_between(out, 5, 40, "occasionally")
+	assert_between(out - back, 0, 1, "and all come home")
+	assert_lt(longest, 25)
+	_army(Vector2i(8, 4), {"militia": 3})
+	var hunted: bool = false
+	for _step: int in 200:
+		for event: GameEvent in _month():
+			hunted = hunted or event.type == GameEvent.ATTACK_ORDERED
+	assert_true(hunted)
+
+
+func test_eels_flee_from_the_sirens() -> void:
+	TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(6, 4), {"siren": 1}, SEA)
+	TestFixtures.add_site(core, "eel_burrow", Vector2i(16, 4), GameState.NOBODY, SEA)
+	var eel: ArmyState = TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(8, 4), {"lightning_eel": 2}, SEA)
+	eel.band = BandState.create("eels", -1, BandState.PROWL)
+	eel.band.home = core.state.site_at(WorldPos.at(SEA, Vector2i(16, 4))).id
+	eel.band.hunger = 1
+	eel.rest(core.content)
+	_army(Vector2i(7, 4), {"militia": 1})
+	for event: GameEvent in _month():
+		assert_ne(event.type, GameEvent.ATTACK_ORDERED, "a meal beside a Siren is no meal")
+	assert_gt(eel.pos.cell.x, 8, "away from her")
+	assert_eq(eel.band.errand, BandState.HOME, "and home")
+
+
+func test_the_sirens_are_seen_only_from_the_next_tile() -> void:
+	core.state.fog = false
+	_rocks()
+	var sirens: ArmyState = core.state.armies_at(WorldPos.at(SEA, ROCKS))[0]
+	var army: ArmyState = _army(Vector2i(8, 4), {"militia": 5})
+	assert_true(Stealth.hidden_from(core.content, core.state, 0, sirens), "two tiles away")
+	army.pos = WorldPos.at(SEA, Vector2i(9, 4))
+	assert_false(Stealth.hidden_from(core.content, core.state, 0, sirens), "beside them")
+	army.pos = WorldPos.at(SEA, Vector2i(8, 4))
+	sirens.units.append(TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(0, 0), {"lightning_eel": 1}, SEA).units[0])
+	assert_false(Stealth.hidden_from(core.content, core.state, 0, sirens), "nobody else can hide so")
+	assert_eq(Stealth.ambusher(core.content, core.state, [army] as Array[ArmyState], WorldPos.at(SEA, ROCKS)), -1, "no ambush on their rock")
+
+
+func test_naga_meat_is_the_best_there_is() -> void:
+	for band_id: String in ["eels", "sea_serpents"]:
+		assert_eq(core.content.bands[band_id].hunts.tastes, "naga")
+	core.content.get_unit("militia").tags.append("naga")
+	var serpent: ArmyState = _serpent(Vector2i(18, 4))
+	_army(Vector2i(17, 4), {"dawn_spearman": 2})
+	var naga: ArmyState = _army(Vector2i(15, 4), {"militia": 2})
+	assert_eq(Bands._prey(core.content, core.state, serpent, core.content.bands["sea_serpents"]), naga, "farther away, but so much better")
+	core.content.get_unit("militia").tags.remove_at(core.content.get_unit("militia").tags.find("naga"))
 
 
 func test_a_serpent_hunts_what_it_smells_in_the_abyss_and_eats() -> void:

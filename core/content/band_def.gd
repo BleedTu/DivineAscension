@@ -62,7 +62,7 @@ class Animals:
 	## How many such groups a world of the base size has at most (0: only the limit for all animals counts).
 	var most: int = 0
 
-## Animals that hunt armies instead of leaving everybody alone.
+## Animals that hunt armies instead of leaving everybody alone; with a camp, some come out of it to hunt.
 class Hunts:
 	## From how far they smell their prey, whether they see it or not, in tiles.
 	var scent: int = 3
@@ -71,6 +71,8 @@ class Hunts:
 	var bold: float = 0.6
 	## After so many months without a meal they are hungry: they leave the land they live on and hunt anywhere.
 	var hungry: int = 8
+	## Those who live in a camp are out for so many months at most.
+	var months: int = 5
 	## They go for armies with units of this tag first.
 	var tastes: String = ""
 	## They keep so many tiles away from the camps of these kinds.
@@ -118,6 +120,8 @@ var patrols: Patrols = null
 var queen: Queen = null
 var animals: Animals = null
 var hunts: Hunts = null
+## It runs from armies with units of these tags, however weak ([member UnitDef.tags]).
+var fears: PackedStringArray = PackedStringArray()
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> BandDef:
@@ -200,8 +204,10 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> BandDef:
 		def.hunts.tastes = DictRead.get_string(given, "tastes")
 		def.hunts.shuns = DictRead.get_string_array(given, "shuns")
 		def.hunts.shun = clampi(DictRead.get_int(given, "shun", 4), 1, 12)
-		if def.animals == null:
-			errors.append("band '%s': only animals hunt" % def.id)
+		def.hunts.months = maxi(DictRead.get_int(given, "months", 5), 1)
+		if def.animals == null and def.sends == null:
+			errors.append("band '%s': only animals and those a camp sends out hunt" % def.id)
+	def.fears = DictRead.get_string_array(data, "fears")
 	return def
 
 

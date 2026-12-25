@@ -25,6 +25,7 @@ Made while the creative lead steers the work from afar and cannot start the game
    - Do the nests grow at the right pace? In test games the strongest had a Juggernaut in year 5 to 7, quiet ones never.
    - Is a nest worth attacking (80 gold, a chance of loot, and peace on the coast)?
 5. **Sirens, lightning eels and sea serpents.** *Try:* give an army the trait Amphibian (F12, Cheats), dive (E) and walk past Siren Rocks in the Coral Gardens, then into the Abyss. In F12, Battle: `sea_serpent`, `siren*3`, `lightning_eel*2` against any army.
+   - Nobody sees the Sirens before they are beside them. Is that a good fright?
    - Is the Sirens' song a good danger, or only annoying? Do you notice that a commander with strong magic resistance helps?
    - Is meeting a Serpent in the dark exciting? "Show what bands know and want" (F12, Map) shows what it hunts.
    - The eel has only a placeholder drawing until its sprite comes.

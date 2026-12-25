@@ -167,7 +167,7 @@
 		  "lair": { "grow_every": 3, "grow_unit": "carapace_skitterer", "max_units": 12, "bounty": { "gold": 80 } } },
 		{ "id": "siren_rocks", "name": "Siren Rocks", "symbol": "S", "color": "#5a7a86", "glow": "#9ff0ff66", "traits": ["siren_song"],
 		  "guard": "sirens", "loot": "lair_treasure", "loot_chance": 50, "battle_layout": "ruins_rubble",
-		  "lair": { "grow_every": 6, "grow_unit": "siren", "max_units": 5, "bounty": { "gold": 50 } } },
+		  "lair": { "grow_every": 6, "grow_unit": "siren", "max_units": 7, "bounty": { "gold": 50 } } },
 		{ "id": "eel_burrow", "name": "Eel Burrow", "symbol": "E", "color": "#4a5a4e", "glow": "#8fe6ff66", "traits": ["eel_burrow"],
 		  "guard": "lightning_eels", "loot": "lair_treasure", "loot_chance": 35,
 		  "lair": { "grow_every": 8, "grow_unit": "lightning_eel", "max_units": 3, "bounty": { "gold": 30 } } },
