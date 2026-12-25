@@ -16,6 +16,28 @@ class Gathering:
 	var stay: Vector2i = Vector2i(3, 4)
 	var rest: Vector2i = Vector2i(4, 12)
 
+## Bands of the faction that hunt on a certain ground ([Warbands]).
+class Warband:
+	## Its entry in data/bands.json (its name).
+	var band: String = ""
+	## What a band can be made of (unit id -> how many), one of these at random.
+	var packs: Array[Dictionary] = []
+	## The kinds of its own sites where they live: a band for each such site, or one in all.
+	var from: PackedStringArray = PackedStringArray()
+	var each: bool = false
+	## The terrain they hunt on, within so many tiles of their home (or of the site they raid).
+	var ground: PackedStringArray = PackedStringArray()
+	var radius: int = 8
+	## How much stronger than what they attack they must be.
+	var odds: float = 1.2
+	## Months out hunting, and months at home between: [least, most].
+	var stay: Vector2i = Vector2i(6, 12)
+	var rest: Vector2i = Vector2i(1, 2)
+	## A raid: only against the faction with this id, around its nearest site. "" for hunters of everybody.
+	var against: String = ""
+	## Whether they take sites of enemies on their ground.
+	var takes_sites: bool = false
+
 var id: String = ""
 var name: String = ""
 ## Placeholder colour for tokens and borders.
@@ -66,6 +88,10 @@ var patrol_units: Dictionary[String, int] = {}
 var patrol_from: PackedStringArray = PackedStringArray()
 ## Its bands that gather elsewhere; null for none.
 var gathering: Gathering = null
+## Its bands that hunt.
+var warbands: Array[Warband] = []
+## At war with everybody from the start and for good.
+var hostile_to_all: bool = false
 ## Whoever attacks it once is its enemy for good ([constant Relations.IRREDEEMABLE]); its patrols then go for their sites on its world too.
 var never_forgives: bool = false
 ## Its patrols attack every army with a unit of one of these tags, whatever its owner's standing.
@@ -125,6 +151,28 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 	for key: Variant in patrolling.keys():
 		def.patrol_units[str(key)] = DictRead.get_int(patrolling, str(key))
 	def.patrol_from = DictRead.get_string_array(patrols, "from")
+	def.hostile_to_all = DictRead.get_bool(data, "hostile_to_all", false)
+	for given: Dictionary in DictRead.get_dict_array(data, "warbands"):
+		var kind: Warband = Warband.new()
+		kind.band = DictRead.get_string(given, "band")
+		for entry: Dictionary in DictRead.get_dict_array(given, "packs"):
+			var pack: Dictionary[String, int] = {}
+			for key: Variant in entry:
+				pack[str(key)] = maxi(DictRead.get_int(entry, str(key)), 1)
+			kind.packs.append(pack)
+		kind.from = DictRead.get_string_array(given, "from")
+		kind.each = DictRead.get_bool(given, "each", false)
+		kind.ground = DictRead.get_string_array(given, "ground")
+		kind.radius = clampi(DictRead.get_int(given, "radius", 8), 1, 30)
+		kind.odds = maxf(DictRead.get_float(given, "odds", 1.2), 0.1)
+		kind.stay = _range(given, "stay", kind.stay)
+		kind.rest = _range(given, "rest", kind.rest)
+		kind.against = DictRead.get_string(given, "against")
+		kind.takes_sites = DictRead.get_bool(given, "takes_sites", false)
+		if kind.packs.is_empty():
+			errors.append("faction '%s': a warband without packs" % def.id)
+		else:
+			def.warbands.append(kind)
 	def.never_forgives = DictRead.get_bool(data, "never_forgives", false)
 	def.hates = DictRead.get_string_array(data, "hates")
 	if data.has("gathering"):

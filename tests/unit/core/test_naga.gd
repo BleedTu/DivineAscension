@@ -190,3 +190,25 @@ func test_the_naga_live_in_a_new_world() -> void:
 		assert_false(game.state.armies_at(site.pos).is_empty(), "%s is guarded" % site.def_id)
 	assert_has(Array(kinds), "naga_palace")
 	assert_eq(seat.patrols.size(), 2)
+
+
+func test_bands_with_a_goal_hold_their_course_in_a_current() -> void:
+	var lane: WorldMap.Current = WorldMap.Current.new()
+	for x: int in range(14, 4, -1):
+		lane.cells.append(Vector2i(x, 4))
+	core.state.worlds[SEA].currents.append(lane)
+	var kelp: SiteState = TestFixtures.add_site(core, "kelp_beds", KELP, GameState.NOBODY, SEA)
+	_month()
+	var band: ArmyState = _bands()[0]
+	band.pos = WorldPos.at(SEA, Vector2i(5, 4))
+	band.band.errand = BandState.GATHER
+	band.band.goal = kelp.pos.duplicate_pos()
+	for _step: int in 12:
+		Gatherers._walk(core.content, core.state, band)
+		Depths.flow(core.content, core.state)
+		band.rest(core.content)
+	assert_eq(band.pos.cell, KELP)
+	band.pos = WorldPos.at(SEA, Vector2i(12, 4))
+	band.band.goal = null
+	Depths.flow(core.content, core.state)
+	assert_lt(band.pos.cell.x, 12, "who only drifts is carried along")

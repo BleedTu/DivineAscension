@@ -40,6 +40,9 @@ Made while the creative lead steers the work from afar and cannot start the game
 8. **New life in the sea.** *Try:* a longer game with an army beneath the sea; clear a place and come back within a year.
    - Does the sea stay alive without feeling refilled behind your back?
    - Does a hunter turn up when you have had peace for long, and is that good?
+9. **The ancient Deep Ones.** *Try:* F12, Battle: `deep_one_queen,ancient_sentinel*2,ancient_dreamseer,abyssal_behemoth,deep_one_devourer,deep_one_ravager*5,deep_one_reefguard*4,deep_one_spearfisher*4,deep_one_tidecaller*3,deep_one_lurker*4` against any army. In a game dive and walk into the Drowned Ruins.
+   - Are the Ruins as frightening as you want them? Is a pack of unseen Lurkers a good fright?
+   - Is a Sunken City too hard to take now, or worth the fight?
 
 *Made just before, in the game folder already:* bigger Outlaw Holds with two raiding parties, and camps that refill faster.
 
@@ -111,13 +114,14 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 
 - ✅ They live in the Jewel Terraces, gather in the Kelp Pastures, attack every army with a Deep One in it, and never forget an attack.
 - ✅ **10 units:** Naga Gatherer, Guard, Bladedancer, Tidehunter (bow), Venomseer (venom), Constrictor, Shellbreaker; and three commanders: Naga Queen, Spearmaster, Elder.
-- *Waits for the ancient Deep Ones (2d):* their raids into the Drowned Ruins.
+- ✅ They raid the ancient Deep Ones in the Drowned Ruins now and then.
 - *WIP:* ending their grudge by following Neptune (waits for the gods).
 
-**2d. The ancient Deep Ones**
+**✅ 2d. The ancient Deep Ones**
 
-- They hold the Drowned Ruins, are hostile to everything and hunt what wanders in.
-- **Units from the Deep Ones' roster** (part 5): which of them are ancient is still open; two are called so, the Ancient Sentinel and the Ancient Dreamseer.
+- ✅ They hold the Drowned Ruins, are hostile to everything and hunt what wanders in. The Naga raid them now and then.
+- ✅ **10 units:** Ravager, Spearfisher, Reefguard, Lurker, Tidecaller, Devourer, Abyssal Behemoth, Deep One Queen, Ancient Sentinel, Ancient Dreamseer. The cultists and the Undead Servant come with the cult (part 5).
+- *Waits for the cult:* they give up and join the Dream-Touched Herald when they recognise him.
 
 ### Part 3. Madness
 

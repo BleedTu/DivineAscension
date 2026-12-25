@@ -74,6 +74,17 @@
 		{"id": "octopus_arms", "name": "Eight Arms", "damage": [1, 5], "type": "blunt", "attacks": 3, "effects": [{"effect": "held", "chance": 25, "power": 2}]},
 		{"id": "stampede", "name": "Stampede", "damage": [2, 6], "type": "blunt", "cleave": true, "charge": 6},
 		{"id": "hermit_claws", "name": "Tower Claws", "damage": [6, 14], "type": "blunt", "attacks": 2, "siege": 6, "effects": [{"effect": "held", "chance": 30, "power": 3}]},
-		{"id": "claw_snap", "name": "Claw Snap", "damage": [1, 5], "type": "blunt", "ranged": true, "range": 5, "works_in_water": true, "splash": "spark_burst", "effects": [{"effect": "stunned", "chance": 45, "power": 1}]}
+		{"id": "claw_snap", "name": "Claw Snap", "damage": [1, 5], "type": "blunt", "ranged": true, "range": 5, "works_in_water": true, "splash": "spark_burst", "effects": [{"effect": "stunned", "chance": 45, "power": 1}]},
+		{"id": "rending_tide", "name": "Rending Tide", "damage": [2, 6], "type": "slashing", "attacks": 2},
+		{"id": "barbed_harpoon", "name": "Barbed Harpoon", "damage": [3, 8], "type": "piercing", "ranged": true, "range": 7, "ammo": 9, "works_in_water": true, "shot": "barbed_harpoon", "effects": [{"effect": "held", "chance": 25, "power": 2, "rounds": 2}]},
+		{"id": "crushing_reef", "name": "Crushing Reef", "damage": [2, 6], "type": "blunt", "attacks": 2},
+		{"id": "abyssal_ambush", "name": "Abyssal Ambush", "damage": [2, 6], "type": "piercing", "attacks": 2, "armor": "piercing", "charge": 3},
+		{"id": "drowning_coil", "name": "Drowning Coil", "damage": [2, 6], "type": "cold", "ranged": true, "range": 7, "ammo": 12, "shot": "drowning_coil", "effects": [{"effect": "held", "chance": 45, "power": 3, "rounds": 2}]},
+		{"id": "deep_teeth", "name": "Teeth of the Deep", "damage": [1, 5], "type": "piercing"},
+		{"id": "insatiable_maw", "name": "Insatiable Maw", "damage": [5, 12], "type": "piercing", "drain": true},
+		{"id": "weight_of_the_deep", "name": "Weight of the Deep", "damage": [7, 14], "type": "blunt", "cleave": true, "siege": 8, "effects": [{"effect": "stunned", "chance": 25, "power": 1}]},
+		{"id": "command_the_shoal", "name": "Command the Shoal", "damage": [3, 8], "type": "shadow", "ranged": true, "range": 9, "area": {"shape": "burst", "size": 1}, "shot": "spectral_shoal"},
+		{"id": "execution_of_the_forgotten", "name": "Execution of the Forgotten", "damage": [7, 16], "type": "slashing", "armor": "piercing", "sweep": true},
+		{"id": "gaze_beyond_the_dream", "name": "Gaze Beyond the Dream", "damage": [3, 8], "type": "shadow", "ranged": true, "range": 8, "armor": "negating", "shot": "nightmare_eye", "effects": [{"effect": "asleep", "chance": 35, "power": 1, "rounds": 3}, {"effect": "afraid", "chance": 25, "power": 1}]}
 	]
 }

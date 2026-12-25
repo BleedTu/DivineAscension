@@ -141,7 +141,8 @@ static func current_at(state: GameState, pos: WorldPos) -> Vector2i:
 
 
 ## The currents carry every army in them along, unless it waits to attack: as far as they flow in a month, up to their end or to a tile
-## where enemies stand. An army beside the middle of a broad one stays beside it as long as it is that broad.
+## where enemies stand. Bands on their way to a goal ([BandState]) live here and hold their course; only those that drift about are carried.
+## An army beside the middle of a broad one stays beside it as long as it is that broad.
 static func flow(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for world: int in state.worlds.size():
@@ -151,7 +152,7 @@ static func flow(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			continue
 		for army: ArmyState in state.armies_on(world):
 			var at: Vector2i = current_at(state, army.pos)
-			if at.x < 0 or army.attack_target != null:
+			if at.x < 0 or army.attack_target != null or (army.band != null and army.band.goal != null):
 				continue
 			var lane: WorldMap.Current = map.currents[at.x]
 			var path: Array[Array] = []
