@@ -7,3 +7,6 @@
 
 # Temporary lint settings (tools/lint.sh)
 /override.cfg
+
+# The user's drop folder for sprites and animations: not part of the project (CLAUDE.md)
+/UserAssets/
