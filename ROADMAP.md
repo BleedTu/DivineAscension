@@ -245,6 +245,11 @@ Each is rich in one thing and poor in another (0 to 5; plains for comparison):
 ### ✅ Fog of war
 **Done:** armies see 3 tiles and sites 2; unexplored land lies behind stars and nebulae, explored land out of sight in shadow, with sites as last seen. The AI plays without fog. **Later:** better sight for some units, from high ground or in the air; less in ash storms and at night; allies sharing what they see; the nebulae in the player's colour, once players can choose one.
 
+**Later: what the building percentages tell of unexplored land** (small, not urgent). While choosing a place they count only explored tiles, so they do not give away what lies beyond. Three things are left:
+- At the edge of explored land they are too low, and nothing says so: about 4 in 10 building tiles at the start of a game, by 10 to 20%. *Proposed:* show them as "90%+", with a tooltip that part of the land around is unexplored.
+- The percentage of a site that stands already is the true one, also for a rival's site at the edge of explored land. It should count only what the player knows.
+- A site a rival builds on land that is explored but out of sight lowers the percentages beside it by 10%, and its tile is no longer offered. It should stay as the player last saw it.
+
 ### 8c. 🔶 Regions and control
 **Built as a trial** (new games can turn it off): regions of about 200 land tiles in the Mortal Realm only, control of every tile (everyone gets their share of the goods made there, whoever holds the site), summed up by region; outlines, names, a control bar, map views with control heat maps, and an AI that uses it. The creative lead tries it out and decides whether it stays. **Left if it stays:** what the bands allow to be built and recruited, goods lost to bandits, an AI that stations armies for control, unrest and loyal people (with 11), orders.
 
