@@ -25,6 +25,7 @@ static func train(content: ContentDB, state: GameState, army: ArmyState, ritual:
 		var unit_state: UnitState = trainees[state.rng.range_int(0, trainees.size() - 1)]
 		trainees.erase(unit_state)
 		army.units.erase(unit_state)
+	Items.drop_from_dead(army)
 	for unit_state: UnitState in trainees:
 		become(content, unit_state, into)
 	return [trainees.size(), dying]

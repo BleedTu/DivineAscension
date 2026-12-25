@@ -34,6 +34,8 @@ func validate(_content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused(Lang.t("The armies must stand on the same tile."))
 	if army.get_item(item_id) == null:
 		return CommandResult.refused(Lang.t("The army does not carry that item."))
+	if army.get_item(item_id).bound:
+		return CommandResult.refused(Lang.t("It cannot be put away or given away."))
 	return CommandResult.accepted()
 
 

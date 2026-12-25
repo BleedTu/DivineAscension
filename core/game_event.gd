@@ -76,6 +76,8 @@ const GAME_WON: String = "game_won"
 const ITEM_FOUND: String = "item_found"
 ## An item was put on, taken off or handed to another army: {player, army, item, to_army?, bearer}.
 const ITEM_MOVED: String = "item_moved"
+## {player, army, count, pos}: an army left so many items on the ground: its baggage does not hold them.
+const ITEMS_LEFT: String = "items_left"
 ## A caster's spell slots were chosen. {player, army, unit, spells}
 const SPELLS_CHOSEN: String = "spells_chosen"
 ## Troops sent home for good ([DismissUnitsCommand]): player, army, units.

@@ -149,6 +149,7 @@ func _move(state: GameState, giver: ArmyState, taker: ArmyState, going: Array[in
 	if giver.units.is_empty():
 		# Nobody is left: the baggage goes along and the army is gone.
 		taker.items.append_array(giver.items)
+		giver.items = []
 		state.remove_army(giver.id)
 	return [GameEvent.make(GameEvent.UNITS_TRANSFERRED, {"player": player, "from": from_army, "to": taker.id,
 		"units": going.duplicate()})]

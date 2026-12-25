@@ -51,6 +51,12 @@ var world_order: PackedStringArray = PackedStringArray()
 ## The kinds of world a new game can be played on ([WorldTypeDef]), and their ids in file order: the first is the default.
 var world_types: Dictionary[String, WorldTypeDef] = {}
 var world_type_order: PackedStringArray = PackedStringArray()
+## Races ([RaceDef]) and their ids in file order; what each kind of unit can wear once worked out ([method slots_of]).
+var races: Dictionary[String, RaceDef] = {}
+var race_order: PackedStringArray = PackedStringArray()
+var _bodies: Dictionary[String, Dictionary] = {}
+## How many items an army's baggage holds ([member ItemDef.room] adds to it).
+var baggage: int = 24
 ## The map sizes a new game can have (data/rules.json "map"): the Mortal Realm's width and height in tiles; the
 ## other worlds follow it ([method world_size]). [member default_map_size] is picked unless the player chooses.
 var map_sizes: Array[int] = [64, 128, 256, 512]
@@ -330,6 +336,10 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 	for entry: Dictionary in db._read_list(dir, "mercenaries.json", "levels"):
 		db.mercenary_levels.append(MercenaryDef.Level.from_dict(entry))
 	db.mercenary_spread = clampi(DictRead.get_int(db._read_file(dir.path_join("mercenaries.json")), "spread"), 0, 90)
+	for entry: Dictionary in db._read_list(dir, "races.json", "races"):
+		var race: RaceDef = RaceDef.from_dict(entry, db.errors)
+		db._add(db.races, race.id, race, "race")
+		db.race_order.append(race.id)
 	for entry: Dictionary in db._read_list(dir, "items.json", "items"):
 		var item: ItemDef = ItemDef.from_dict(entry, db.errors)
 		db._add(db.items, item.id, item, "item")
@@ -510,6 +520,31 @@ func get_world_type(id: String) -> WorldTypeDef:
 	if id.is_empty() and not world_type_order.is_empty():
 		return world_types[world_type_order[0]]
 	return world_types[id] if world_types.has(id) else null
+
+
+## The race of [param unit]: the one it names, else the first with one of its tags, else the first of all; null without any races.
+func race_of(unit: UnitDef) -> RaceDef:
+	if race_order.is_empty():
+		return null
+	if races.has(unit.race):
+		return races[unit.race]
+	for id: String in race_order:
+		for tag: String in races[id].tags:
+			if unit.tags.has(tag):
+				return races[id]
+	return races[race_order[0]]
+
+
+## How many items of each kind [param unit] can wear: its race's slots, with its own changes.
+func slots_of(unit: UnitDef) -> Dictionary[String, int]:
+	if not _bodies.has(unit.id):
+		var body: Dictionary[String, int] = {}
+		var race: RaceDef = race_of(unit)
+		if race != null:
+			body.assign(race.slots)
+		body.merge(unit.slots, true)
+		_bodies[unit.id] = body
+	return _bodies[unit.id]
 
 
 func get_faction(id: String) -> FactionDef:
@@ -740,6 +775,7 @@ func _read_rules(dir: String) -> void:
 	field_height_max = clampi(DictRead.get_int(combat, "field_height_max", 120), field_height, 200)
 	field_tallness = clampf(DictRead.get_float(combat, "field_tallness", 2.0), 0.0, 10.0)
 	field_margin = clampi(DictRead.get_int(combat, "field_margin", 8), 0, 100)
+	baggage = maxi(DictRead.get_int(DictRead.get_dict(data, "items"), "baggage", baggage), 0)
 	var sight: Dictionary = DictRead.get_dict(data, "sight")
 	sight_army = clampi(DictRead.get_int(sight, "army", 3), 1, 20)
 	sight_site = clampi(DictRead.get_int(sight, "site", 2), 1, 20)
@@ -852,14 +888,14 @@ func _check_bands() -> void:
 			if not resources.has(good):
 				errors.append("band '%s' takes unknown resource '%s'" % [band.id, good])
 		for wanted: String in band.seeks:
-			if not resources.has(wanted) and not [BandDef.SETTLEMENT, BandDef.LARGE].has(wanted):
+			if not resources.has(wanted) and not [BandDef.SETTLEMENT, BandDef.LARGE, BandDef.ITEMS].has(wanted):
 				errors.append("band '%s' seeks unknown '%s'" % [band.id, wanted])
 
 
 ## Shows the content's names, descriptions and texts in the player's language ([Lang]); the data stays English.
 func _translate() -> void:
 	var defs: Array[Object] = []
-	for collection: Dictionary in [resources, terrain, worlds, world_types, units, weapons, spells, factions, sites, groups, battle_objects,
+	for collection: Dictionary in [resources, terrain, worlds, world_types, races, units, weapons, spells, factions, sites, groups, battle_objects,
 			rituals, items, events, secrets, traits, site_traits, bands]:
 		for def: Object in collection.values():
 			defs.append(def)

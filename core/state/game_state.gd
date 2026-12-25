@@ -24,6 +24,8 @@ var worlds: Array[WorldMap] = []
 var armies: Dictionary[int, ArmyState] = {}
 ## Sites by id. Iterate [method site_ids_sorted] when order matters.
 var sites: Dictionary[int, SiteState] = {}
+## Items lying on the ground, by tile (x, y, world): left by armies nobody beat, or for want of room ([Items]).
+var ground: Dictionary[Vector3i, Array] = {}
 var rng: GameRng = GameRng.new()
 ## Units moved between armies that can still be taken back, the last one last ([Swaps]). Not saved.
 var swaps: Array[Dictionary] = []
@@ -200,8 +202,26 @@ func armies_within(world: int, tiles: Rect2i) -> Array[ArmyState]:
 	return found
 
 
+## Takes the army out of the game. What it still carries stays on the ground: whoever takes it over takes its items first.
 func remove_army(army_id: int) -> void:
+	var gone: ArmyState = get_army(army_id)
 	armies.erase(army_id)
+	if gone != null and not gone.items.is_empty():
+		drop(gone.pos, gone.items)
+		gone.items = []
+
+
+## Leaves [param items] on the ground at [param pos]; bound ones are gone.
+func drop(pos: WorldPos, items: Array[ItemState]) -> void:
+	var node: Vector3i = Vector3i(pos.cell.x, pos.cell.y, pos.world)
+	for item: ItemState in items:
+		if item.bound:
+			continue
+		item.bearer = ItemState.BAGGAGE
+		item.place = 0
+		if not ground.has(node):
+			ground[node] = []
+		ground[node].append(item)
 
 
 ## Armies on one tile, in id order.
@@ -327,6 +347,16 @@ func to_dict() -> Dictionary:
 		"armies": army_list,
 		"sites": site_list,
 	}
+	if not ground.is_empty():
+		var lying: Array[Dictionary] = []
+		var nodes: Array[Vector3i] = ground.keys()
+		nodes.sort()
+		for node: Vector3i in nodes:
+			var items: Array[Dictionary] = []
+			for item: ItemState in ground[node]:
+				items.append(item.to_dict())
+			lying.append({"x": node.x, "y": node.y, "world": node.z, "items": items})
+		data["ground"] = lying
 	if regions:
 		data["regions"] = true
 	if roaming:
@@ -350,6 +380,11 @@ static func from_dict(data: Dictionary) -> GameState:
 	state.fog = DictRead.get_bool(data, "fog", false)
 	state.regions = DictRead.get_bool(data, "regions", false)
 	state.roaming = DictRead.get_bool(data, "roaming", false)
+	for entry: Dictionary in DictRead.get_dict_array(data, "ground"):
+		var items: Array = []
+		for item: Dictionary in DictRead.get_dict_array(entry, "items"):
+			items.append(ItemState.from_dict(item))
+		state.ground[Vector3i(DictRead.get_int(entry, "x"), DictRead.get_int(entry, "y"), DictRead.get_int(entry, "world"))] = items
 	var resting: Dictionary = DictRead.get_dict(data, "wildlife_rest")
 	for world: Variant in resting:
 		state.wildlife_rest[str(world).to_int()] = DictRead.get_int(resting, str(world))

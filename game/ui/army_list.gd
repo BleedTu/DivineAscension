@@ -2,12 +2,17 @@ class_name ArmyList
 extends WheelScroll
 ## The commanders on the selected army's tile (troops without one show only on the map; armies waiting to attack count as on the tile they attack), top left: each with its portrait card, name, movement (one
 ## diamond per point, [ArmyStatus]) and crossed swords when it waits to attack; a builder has a crossed-out army instead of troops. Click one to select it, double click to look at its tile,
-## right click to see its troops; Shift+click to add it to (or take it out of) the armies that move together. The selected ones are lit.
+## right click to see its troops; the selected one shows what it wears, and a bag that opens its equipment; Shift+click to add it to (or take it out of) the armies that move together. The selected ones are lit.
 ## [constant SHOWN] of them are seen at once, the others by scrolling: the wheel on the list scrolls it and never zooms the map.
 
 const ROW_SIZE: Vector2 = Vector2(230, 50)
 const SHOWN: int = 8
+## Side of the little pictures of what the selected commander wears.
+const WORN: float = 24.0
 const GAP: int = 3
+
+## The bag on the selected commander's card was clicked.
+signal equipment_requested(army_id: int)
 
 var map_view: MapView
 ## The rows, one per commander.
@@ -58,8 +63,10 @@ func _fit() -> void:
 	var count: int = mini(rows.get_child_count(), SHOWN)
 	for index: int in count:
 		var row: Control = rows.get_child(index)
-		tall += row.get_combined_minimum_size().y + (GAP if index > 0 else 0)
-		step = row.get_combined_minimum_size().y + GAP
+		var high: float = row.get_combined_minimum_size().y
+		tall += high + (GAP if index > 0 else 0)
+		# The selected one is higher than the others.
+		step = minf(high + GAP, step if index > 0 else INF)
 	custom_minimum_size.y = tall
 	reset_size()
 
@@ -123,6 +130,8 @@ func _row(army: ArmyState, lit: bool) -> PanelContainer:
 	status.army_id = army.id
 	status.custom_minimum_size = Vector2(150, 16)
 	column.add_child(status)
+	if army.id == map_view.selected_army and leader != null:
+		column.add_child(_worn_row(army, leader))
 	var army_id: int = army.id
 	row.gui_input.connect(func(event: InputEvent) -> void:
 		var click: InputEventMouseButton = event as InputEventMouseButton
@@ -140,6 +149,32 @@ func _row(army: ArmyState, lit: bool) -> PanelContainer:
 				map_view.select_army(army_id)
 			map_view.troops_requested.emit(army_id))
 	return row
+
+
+## What [param leader] wears as little pictures, and the bag.
+func _worn_row(army: ArmyState, leader: UnitState) -> HBoxContainer:
+	var line: HBoxContainer = HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_constant_override("separation", 2)
+	var bag: Button = Button.new()
+	bag.custom_minimum_size = Vector2(WORN + 6.0, WORN)
+	bag.focus_mode = Control.FOCUS_NONE
+	bag.icon = PlaceholderArt.smooth_texture("ui", "bag")
+	bag.expand_icon = true
+	bag.tooltip_text = Lang.t("Equipment (U): %d / %d in the baggage") % [Items.baggage(army).size(), Items.room_of(Game.content, army)]
+	ModalPanel.solid(bag)
+	for state: String in ["normal", "hover", "pressed"]:
+		var plate: StyleBoxFlat = bag.get_theme_stylebox(state) as StyleBoxFlat
+		plate.set_border_width_all(1)
+		plate.set_content_margin_all(2)
+	bag.pressed.connect(func() -> void: equipment_requested.emit(army.id))
+	line.add_child(bag)
+	var worn: Array[ItemState] = []
+	for slot: String in ItemDef.SLOTS:
+		worn.append_array(Items.worn(Game.content, army, leader.id, slot))
+	for item: ItemState in worn:
+		line.add_child(ItemCell.create(ItemCell.Where.SHOWN, WORN if worn.size() <= 8 else 200.0 / worn.size() - 2.0, item))
+	return line
 
 
 ## What the diamonds of [param army] say, in words.

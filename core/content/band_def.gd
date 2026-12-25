@@ -43,6 +43,8 @@ class Animals:
 ## In [member seeks]: any place people live, and the large ones ([constant LARGE_HOUSING] places or more).
 const SETTLEMENT: String = "settlement"
 const LARGE: String = "large"
+## In [member seeks]: items lying on the ground ([member GameState.ground]).
+const ITEMS: String = "items"
 const LARGE_HOUSING: int = 300
 
 var id: String = ""

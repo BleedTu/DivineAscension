@@ -397,6 +397,8 @@ static func _loot(content: ContentDB, from: ArmyState, to: ArmyState, spoils: Ar
 	var taken: Array[ItemState] = from.items.duplicate()
 	Items.loot(content, from, to)
 	for item: ItemState in taken:
+		if item.bound:
+			continue
 		spoils.append(item.def_id)
 		if to.owner >= 0:
 			events.append(Items.found_event(to, item, "loot"))

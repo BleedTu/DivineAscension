@@ -413,6 +413,8 @@ static func _worth_going(content: ContentDB, state: GameState, army: ArmyState, 
 	var site: SiteState = state.site_at(army.band.goal)
 	if site != null and site.owner >= 0:
 		return true
+	if def.seeks.has(BandDef.ITEMS) and state.ground.has(Pathfinder.node(army.band.goal)):
+		return true
 	return def.ground > 0 and not ConquestRules.hostile_armies_at(content, state, army.band.goal, GameState.NEUTRAL).is_empty()
 
 
@@ -434,13 +436,28 @@ static func _choose(content: ContentDB, state: GameState, army: ArmyState, def: 
 		sites.append(site)
 		weights.append(maxi(floori(worth * 100.0 / (4 + _gap(army.pos, site.pos))), 1))
 		total += weights[weights.size() - 1]
-	if sites.is_empty():
+	var places: Array[WorldPos] = []
+	for site: SiteState in sites:
+		places.append(site.pos)
+	if def.seeks.has(BandDef.ITEMS):
+		# What lies on the ground where they can see it.
+		var seen: Rect2i = _square(army.pos.cell, def.sight)
+		var piles: Array[Vector3i] = state.ground.keys()
+		piles.sort()
+		for node: Vector3i in piles:
+			var pos: WorldPos = WorldPos.at(node.z, Vector2i(node.x, node.y))
+			if node.z != army.pos.world or not seen.has_point(pos.cell) or strength < def.odds * _defence(content, state, pos):
+				continue
+			places.append(pos)
+			weights.append(maxi(floori(def.seeks[BandDef.ITEMS] * mini(state.ground[node].size(), 3) * 100.0 / (4 + _gap(army.pos, pos))), 1))
+			total += weights[weights.size() - 1]
+	if places.is_empty():
 		return null
 	var roll: int = state.rng.range_int(1, total)
-	for index: int in sites.size():
+	for index: int in places.size():
 		roll -= weights[index]
 		if roll <= 0:
-			return sites[index].pos.duplicate_pos()
+			return places[index].duplicate_pos()
 	return null
 
 
@@ -515,6 +532,8 @@ static func _arrive(content: ContentDB, state: GameState, army: ArmyState, joine
 	var site: SiteState = state.site_at(army.pos)
 	var there: bool = band.goal != null and band.goal.equals(army.pos)
 	if site == null:
+		if there and band.errand == BandState.RAID and def.seeks.has(BandDef.ITEMS):
+			Items.take_all(content, state, army)
 		if there and band.errand == BandState.QUEEN and _has_queen(army, def) and _free_place(state, army.pos, def.queen):
 			events.append(_found_camp(content, state, army, def))
 		elif there and band.errand == BandState.RAID:
@@ -553,7 +572,9 @@ static func _settle(state: GameState, army: ArmyState, site: SiteState) -> bool:
 	guard.units.append_array(army.units)
 	for item: ItemState in army.items:
 		item.bearer = ItemState.BAGGAGE
+		item.place = 0
 		guard.items.append(item)
+	army.items = []
 	return true
 
 

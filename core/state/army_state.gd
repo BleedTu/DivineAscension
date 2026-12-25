@@ -118,20 +118,20 @@ func leaderless() -> bool:
 func max_ap(content: ContentDB) -> int:
 	var slowest: int = 0
 	# Ordinary units of the kind just looked at are as fast as it.
-	var plain: bool = items.is_empty() and traits.is_empty()
+	var plain: bool = traits.is_empty()
+	var bearers: Dictionary[int, bool] = {}
+	for item: ItemState in items:
+		bearers[item.bearer] = true
 	var seen: String = ""
 	for unit: UnitState in units:
-		if plain and unit.xp <= 0 and unit.traits.is_empty():
+		if plain and unit.xp <= 0 and unit.traits.is_empty() and not bearers.has(unit.id):
 			if unit.def_id == seen:
 				continue
 			seen = unit.def_id
 		var def: UnitDef = Traits.fighting_def(content, self, unit)
 		var move: int = def.move if def != null else 1
 		slowest = move if slowest == 0 else mini(slowest, move)
-	for item: ItemState in items:
-		var item_def: ItemDef = content.get_item(item.def_id)
-		if item.bearer != ItemState.BAGGAGE and item_def != null:
-			slowest += item_def.army_move
+	slowest += Items.army_move(content, self)
 	return maxi(slowest, 1) if not units.is_empty() else 0
 
 
@@ -149,11 +149,7 @@ func _own_ap(content: ContentDB, pace: int) -> int:
 	var base: UnitDef = content.get_unit(leader.def_id)
 	var now: UnitDef = Traits.fighting_def(content, self, leader)
 	var own: int = maxi(base.move if base != null else 1, now.move if now != null else 1)
-	for item: ItemState in items:
-		var item_def: ItemDef = content.get_item(item.def_id)
-		if item.bearer != ItemState.BAGGAGE and item_def != null:
-			own += item_def.army_move
-	return maxi(own, pace)
+	return maxi(own + Items.army_move(content, self), pace)
 
 
 ## Points left this month for rituals and building: those to walk with and the restricted ones.

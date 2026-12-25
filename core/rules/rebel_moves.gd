@@ -88,6 +88,7 @@ static func _join(content: ContentDB, state: GameState, seat: PlayerState, army:
 			room -= points
 			other.units.append(unit)
 		army.units = staying
+		Items.follow(army, other)
 		if staying.is_empty():
 			Items.loot(content, army, other)
 			EliteRaids.hand_over(seat, army.id, other.id)

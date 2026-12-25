@@ -64,7 +64,7 @@ func refresh() -> void:
 	if peopled and RegionInfo.people(world, region).commander == state.current().id:
 		buttons.add_child(ModalPanel.button(Lang.t("Set their food"), func() -> void: food_requested.emit()))
 	buttons.add_child(ModalPanel.button(Lang.t("Show on the map"), func() -> void: goto_requested.emit(WorldPos.at(world, lives.centre))))
-	buttons.add_child(ModalPanel.button(Lang.t("Exit (Esc)"), close))
+	buttons.add_child(ModalPanel.exit_button(close))
 	body.add_child(buttons)
 
 

@@ -49,7 +49,7 @@ func refresh() -> void:
 	scroll.custom_minimum_size = Vector2(540, minf(list.get_child_count() * 30.0 + 10.0, room))
 	scroll.add_child(list)
 	body.add_child(Parchment.box(scroll))
-	var exit: Button = ModalPanel.button(Lang.t("Exit (Esc)"), close)
+	var exit: Button = ModalPanel.exit_button(close)
 	exit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	body.add_child(exit)
 

@@ -1149,6 +1149,10 @@ func _draw_armies() -> void:
 		if site.link != null and site.pos.world == world_index and _drawn.has_point(site.pos.cell) \
 				and Sight.known_owner(Game.content, state, me, site) != Sight.UNKNOWN:
 			_draw_portal_mark(site)
+	for node: Vector3i in state.ground:
+		var lies_at: Vector2i = Vector2i(node.x, node.y)
+		if node.z == world_index and _drawn.has_point(lies_at) and Sight.sees(Game.content, state, me, WorldPos.at(node.z, lies_at)):
+			_draw_chest(_inner(lies_at), state.ground[node].size(), by_tile.has(lies_at) or _site_cells.has(lies_at))
 	_draw_attacks()
 	for army: ArmyState in sliding:
 		var slide: Dictionary = _slides[army.id]
@@ -1157,6 +1161,21 @@ func _draw_armies() -> void:
 		if DictRead.get_int(slide, "world") == world_index and (army.owner == me or _in_sight(under)):
 			var size_px: Vector2 = Vector2(TILE, TILE) - Vector2(INSET, INSET) * 2.0
 			_draw_army(army, Rect2(_slide_point(slide) - size_px * 0.5, size_px))
+
+
+## A chest and the number of items that lie on the tile [param rect]; only a small chest in its lower left corner when the tile is [param
+## taken] by an army or a site (their own numbers are there).
+func _draw_chest(rect: Rect2, count: int, taken: bool) -> void:
+	var side: float = rect.size.x * (0.4 if taken else 0.62)
+	var at: Rect2 = Rect2(Vector2(rect.position.x, rect.end.y - side), Vector2(side, side)) if taken \
+		else Rect2(rect.get_center() - Vector2(side, side) * 0.5, Vector2(side, side))
+	_canvas.draw_texture_rect(PlaceholderArt.smooth_texture("ui", "chest"), at, false)
+	if count > 1 and not taken:
+		var number: String = "%d" % count
+		var middle: Vector2 = Vector2(at.end.x - side * 0.02, at.end.y - side * 0.12)
+		_canvas.draw_circle(middle, 9.0, Color(0.07, 0.06, 0.06, 0.88))
+		var wide: float = ThemeDB.fallback_font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		_canvas.draw_string(ThemeDB.fallback_font, middle + Vector2(-wide * 0.5, 4.5), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.95, 0.82))
 
 
 ## Crossed swords on every tile that will be attacked when the month ends.

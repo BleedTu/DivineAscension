@@ -5,12 +5,28 @@ extends ModalPanel
 ## spells, and its description. For a caster of yours, clicking a spell puts it into one of its spell slots or
 ## takes it out ([SetSpellsCommand]): only slotted spells are cast in battle.
 
+## The player wants to change what this unit wears ([EquipmentWindow]).
+signal equipment_requested(army_id: int, unit_id: int)
+
 const SLOTTED_INK: Color = Color(0.25, 0.4, 0.15)
+
+## Opens the equipment; null for a unit that is not the player's.
+var _bag: Button
 
 
 func _init() -> void:
 	# One size for every unit; a long page scrolls.
 	fixed_size = true
+
+
+## U opens the equipment of the unit shown, when it is the player's.
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if visible and _bag != null and is_instance_valid(_bag) and key != null and key.pressed and not key.echo and key.physical_keycode == KEY_U:
+		_bag.pressed.emit()
+		get_viewport().set_input_as_handled()
+		return
+	super(event)
 
 
 ## Shows unit [param unit_id] of army [param army_id] (its commander when [param unit_id] is 0).
@@ -25,37 +41,31 @@ func open(army_id: int, unit_id: int = 0) -> void:
 			unit = army.units[0]
 	if unit == null:
 		return
-	var worn: PackedStringArray = PackedStringArray()
-	for item: ItemState in army.items:
-		var item_def: ItemDef = Game.content.get_item(item.def_id)
-		if item.bearer == unit.id and item_def != null:
-			worn.append(item_def.name)
-	_show(Traits.fighting_def(Game.content, army, unit), unit.hp, worn, army, unit, Experience.level_of(Game.content, unit))
+	_show(Traits.fighting_def(Game.content, army, unit), unit.hp, army, unit, Experience.level_of(Game.content, unit))
 
 
-## Shows a unit of kind [param def_id] with [param hp] hit points left, wearing [param worn] (item names) and
-## having [param traits] (all its trait ids, as a battle report lists them) at experience [param level]: for
+## Shows a unit of kind [param def_id] with [param hp] hit points left, having [param traits] (all its trait ids, as a battle report lists them) at experience [param level]: for
 ## units that are not in the game's armies (a past battle, a site's garrison).
-func show_unit(def_id: String, hp: int, worn: PackedStringArray = PackedStringArray(),
-		traits: PackedStringArray = PackedStringArray(), level: int = 0) -> void:
+func show_unit(def_id: String, hp: int, traits: PackedStringArray = PackedStringArray(), level: int = 0) -> void:
 	var def: UnitDef = Game.content.get_unit(def_id)
 	if def != null:
 		var shown: UnitDef = def.with_traits(Game.content.traits_of(traits), Game.content.weapons, Game.content.spells)
-		_show(Experience.at_level(Game.content, shown, level), hp, worn, null, null, level)
+		_show(Experience.at_level(Game.content, shown, level), hp, null, null, level)
 
 
-func _show(def: UnitDef, hp: int, worn: PackedStringArray, army: ArmyState, unit: UnitState, level: int) -> void:
+func _show(def: UnitDef, hp: int, army: ArmyState, unit: UnitState, level: int) -> void:
 	clear_body()
 	if def == null:
 		return
+	_bag = null
 	set_title(def.name)
 	var top: HBoxContainer = HBoxContainer.new()
 	top.add_theme_constant_override("separation", 24)
 	top.add_child(_numbers(def, hp))
 	top.add_child(Parchment.portrait(def.id, 96.0))
 	body.add_child(top)
-	if not worn.is_empty():
-		body.add_child(Parchment.label(Lang.t("Wears: %s") % ", ".join(worn), Color(0.9, 0.85, 0.7)))
+	if unit != null:
+		_add_worn(army, unit)
 	var timed: Dictionary[String, int] = {}
 	if unit != null:
 		timed = Traits.held(army, unit)
@@ -79,8 +89,28 @@ func _show(def: UnitDef, hp: int, worn: PackedStringArray, army: ArmyState, unit
 	body.add_child(text)
 	if army != null and unit != null and Game.core != null and army.owner == Game.core.state.current().id:
 		_add_dismiss(army, unit)
-	footer.add_child(ModalPanel.button(Lang.t("Exit (Esc)"), close))
+	footer.add_child(ModalPanel.exit_button(close))
 	visible = true
+
+
+## What the unit wears, as pictures; for the player's own, a bag to change it.
+func _add_worn(army: ArmyState, unit: UnitState) -> void:
+	var line: HBoxContainer = HBoxContainer.new()
+	line.add_theme_constant_override("separation", 4)
+	if army.owner == Game.core.state.current().id and Items.can_wear(Game.content, Game.content.get_unit(unit.def_id)):
+		var bag: Button = ModalPanel.button("", func() -> void: equipment_requested.emit(army.id, unit.id))
+		bag.custom_minimum_size = Vector2(44, 40)
+		bag.icon = PlaceholderArt.smooth_texture("ui", "bag")
+		bag.expand_icon = true
+		bag.tooltip_text = Lang.t("Equipment (U)")
+		ModalPanel.solid(bag)
+		line.add_child(bag)
+		_bag = bag
+	for slot: String in ItemDef.SLOTS:
+		for item: ItemState in Items.worn(Game.content, army, unit.id, slot):
+			line.add_child(ItemCell.create(ItemCell.Where.SHOWN, 40.0, item))
+	if line.get_child_count() > 0:
+		body.add_child(line)
 
 
 ## Whether [param unit] of [param army] is one of the player's leaders, who have a loyalty ([Classes]).

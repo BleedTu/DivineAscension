@@ -288,6 +288,8 @@ static func _senate_goal(core: GameCore, player_id: int, army: ArmyState, far: P
 
 ## What a site the overlord's decree names is worth on top of its own value (doubled).
 const DECREE_BONUS: float = 40.0
+## How many of an army's strongest units get what its leader has no use for.
+const ARMED: int = 8
 
 
 ## Whether a conquer decree of [param player_id]'s overlord names site [param site_id].
@@ -388,25 +390,56 @@ static func _power_of(core: GameCore, army: ArmyState) -> float:
 	return _powers[army]
 
 
-## Each army's leader puts on whatever in the baggage beats what it wears in that slot.
+## Each army's leader puts on whatever in the baggage beats what it wears for that; what it leaves goes to the first of its strongest
+## units with a free place.
 static func _equip_items(core: GameCore, player_id: int) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for army: ArmyState in core.state.armies_of(player_id):
 		var leader: UnitState = army.commander()
-		if leader == null or not Items.can_wear(core.content.get_unit(leader.def_id)):
+		if leader == null or army.items.is_empty():
 			continue
 		for item: ItemState in army.items.duplicate():
 			var def: ItemDef = core.content.get_item(item.def_id)
 			if item.bearer != ItemState.BAGGAGE or def == null:
 				continue
-			var worn: ItemState = Items.worn_in(core.content, army, leader.id, def.slot)
-			var worn_def: ItemDef = core.content.get_item(worn.def_id) if worn != null else null
-			if worn_def != null and worn_def.value() >= def.value():
+			var wearer: UnitState = leader
+			var place: int = _better_place(core.content, army, leader, def)
+			if place < 0:
+				for unit: UnitState in _strongest(core.content, army):
+					place = Items.free_place(core.content, army, unit, def)
+					wearer = unit
+					if place >= 0:
+						break
+			if place < 0:
 				continue
-			var result: CommandResult = core.submit(EquipItemCommand.create(player_id, army.id, item.id, leader.id))
+			var result: CommandResult = core.submit(EquipItemCommand.create(player_id, army.id, item.id, wearer.id, place))
 			if result.ok:
 				events.append_array(result.events)
 	return events
+
+
+## Where [param unit] would wear an item of kind [param def]: a free place, or that of the least worth there when this one is worth more;
+## -1 for nowhere.
+static func _better_place(content: ContentDB, army: ArmyState, unit: UnitState, def: ItemDef) -> int:
+	var free: int = Items.free_place(content, army, unit, def)
+	if free >= 0:
+		return free
+	var least: ItemState = null
+	if Items.in_the_way(content, army, unit.id, def) == null:
+		for worn: ItemState in Items.worn(content, army, unit.id, def.slot):
+			if not worn.bound and (least == null or content.get_item(worn.def_id).value() < content.get_item(least.def_id).value()):
+				least = worn
+	return least.place if least != null and content.get_item(least.def_id).value() < def.value() else -1
+
+
+## The [constant ARMED] strongest units of [param army] beside its leader.
+static func _strongest(content: ContentDB, army: ArmyState) -> Array[UnitState]:
+	var others: Array[UnitState] = army.units.filter(func(unit: UnitState) -> bool: return unit.id != army.leader_id)
+	others.sort_custom(func(a: UnitState, b: UnitState) -> bool:
+		var a_power: float = content.get_unit(a.def_id).power()
+		var b_power: float = content.get_unit(b.def_id).power()
+		return a_power > b_power or (a_power == b_power and a.id < b.id))
+	return others.slice(0, ARMED)
 
 
 ## Casts rituals with every caster army: opening the way to another world when it knows how (and plays for
@@ -481,9 +514,12 @@ static func _trait_gain(content: ContentDB, army: ArmyState, trait_id: String) -
 static func _item_gain(core: GameCore, army: ArmyState, item_id: String) -> float:
 	var def: ItemDef = core.content.get_item(item_id)
 	var leader: UnitState = army.commander()
-	if def == null or leader == null or not Items.can_wear(core.content.get_unit(leader.def_id)):
+	if def == null or leader == null:
 		return 0.0
-	var worn: ItemState = Items.worn_in(core.content, army, leader.id, def.slot)
+	var place: int = _better_place(core.content, army, leader, def)
+	if place < 0:
+		return 0.0
+	var worn: ItemState = Items.worn_in(core.content, army, leader.id, def.slot, place)
 	var worn_def: ItemDef = core.content.get_item(worn.def_id) if worn != null else null
 	return maxf(def.value() - (worn_def.value() if worn_def != null else 0.0), 0.0)
 

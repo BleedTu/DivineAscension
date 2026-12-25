@@ -746,9 +746,7 @@ static func starve(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			if not fallen.has(unit):
 				living.append(unit)
 		army.units = living
-		for item: ItemState in army.items:
-			if item.bearer != ItemState.BAGGAGE and not army.has_unit(item.bearer):
-				item.bearer = ItemState.BAGGAGE
+		Items.drop_from_dead(army)
 		dead[army.owner] = (dead[army.owner] if dead.has(army.owner) else Vector2i.ZERO) + Vector2i(0, fallen.size())
 		if army.units.is_empty():
 			events.append(ConquestRules.leave_behind(state, army))

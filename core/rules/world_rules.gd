@@ -80,9 +80,7 @@ static func burn(content: ContentDB, state: GameState) -> Array[GameEvent]:
 				lost += 1
 		var fallen_leader: bool = led and not survivors.has(army.commander())
 		army.units = survivors
-		for item: ItemState in army.items:
-			if item.bearer != ItemState.BAGGAGE and not army.has_unit(item.bearer):
-				item.bearer = ItemState.BAGGAGE
+		Items.drop_from_dead(army)
 		events.append(GameEvent.make(GameEvent.ARMY_BURNED, {"army": army.id, "owner": army.owner, "pos": army.pos.to_dict(),
 			"terrain": terrain.id, "lost": lost, "hurt": survivors.size()}))
 		if army.units.is_empty() or (fallen_leader and not Leadership.take_lead(content, army)):

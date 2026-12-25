@@ -1,5 +1,5 @@
 extends GutTest
-## The map screen ([HudLayout]): nothing covers anything else, with a rebellion and items, on wide and narrow screens.
+## The map screen ([HudLayout]): nothing covers anything else, with a rebellion, on wide and narrow screens.
 
 var _layout: HudLayout
 ## The buttons in the lower left corner.
@@ -23,13 +23,12 @@ func before_each() -> void:
 	_bars = RebellionBars.new()
 	_layout.rebellion = _bars
 	_layout.inspector = TileBar.new()
-	_layout.items = _box(Vector2(360, 60))
 	_layout.goals = Label.new()
 	_layout.help = _box(Vector2.ZERO)
 	_layout.help.visible = false
 	_layout.message = Label.new()
 	_buttons = _box(Vector2(180, 28))
-	for part: Control in [_layout.rebellion, _layout.inspector, _layout.items, _layout.goals, _layout.help, _layout.message, _buttons]:
+	for part: Control in [_layout.rebellion, _layout.inspector, _layout.goals, _layout.help, _layout.message, _buttons]:
 		_layout.root.add_child(part)
 	_stand(_buttons, Control.PRESET_BOTTOM_LEFT, Rect2(8, -36, 180, 28))
 	_layout.message.text = "A message"
@@ -73,7 +72,7 @@ func _check(many: String) -> void:
 		for _frame: int in 3:
 			_layout.place()
 			await wait_process_frames(1)
-		var parts: Dictionary[String, Control] = {"rebellion": _layout.rebellion, "inspector": _layout.inspector, "items": _layout.items,
+		var parts: Dictionary[String, Control] = {"rebellion": _layout.rebellion, "inspector": _layout.inspector,
 			"message": _layout.message, "buttons": _buttons}
 		for one: String in parts:
 			assert_true(Rect2(Vector2.ZERO, _layout.root.size).encloses(parts[one].get_rect()), "%s, %d: %s is on the screen %s" % [many, wide, one, parts[one].get_rect()])

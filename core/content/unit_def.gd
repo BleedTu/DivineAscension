@@ -82,6 +82,9 @@ var traits: PackedStringArray = PackedStringArray()
 var rules: Dictionary[String, int] = {}
 ## Action points a step on these terrains (terrain id -> cost), from its traits.
 var terrain_cost: Dictionary[String, int] = {}
+## Its race ([RaceDef]); "" when its tags tell it. And how many items of a kind it can wear other than its race (slot -> how many).
+var race: String = ""
+var slots: Dictionary[String, int] = {}
 ## Lore shown in the unit's stats window; "" until written.
 var description: String = ""
 
@@ -92,6 +95,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: 
 	var def: UnitDef = UnitDef.new()
 	def.id = DictRead.get_string(data, "id")
 	def.name = DictRead.get_string(data, "name", def.id)
+	def.race = DictRead.get_string(data, "race")
+	def.slots = RaceDef.read_slots(DictRead.get_dict(data, "slots"), "unit '%s'" % def.id, errors)
 	def.commander = DictRead.get_bool(data, "commander", false)
 	def.caster = DictRead.get_bool(data, "caster", false)
 	def.builder = DictRead.get_bool(data, "builder", false)

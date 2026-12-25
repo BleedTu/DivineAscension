@@ -257,9 +257,14 @@ func test_the_list_shows_eight_commanders_and_the_wheel_scrolls_the_others() -> 
 	list.refresh()
 	assert_eq(list.rows.get_child_count(), 12)
 	await wait_physics_frames(3)
-	var row: float = (list.rows.get_child(1) as Control).position.y
-	assert_almost_eq(list.size.y, row * 8.0 - ArmyList.GAP, 1.0, "as high as eight")
-	assert_almost_eq(two, row * 2.0 - ArmyList.GAP, 1.0, "or as all there are")
+	# The selected one, the first, is higher: it shows what its commander wears.
+	var tops: Array[float] = []
+	for card: Node in list.rows.get_children():
+		tops.append((card as Control).position.y)
+	var row: float = tops[2] - tops[1]
+	assert_gt(tops[1], row)
+	assert_almost_eq(list.size.y, tops[8] - ArmyList.GAP, 1.0, "as high as eight")
+	assert_almost_eq(two, tops[2] - ArmyList.GAP, 1.0, "or as all there are")
 	var wheel: InputEventMouseButton = InputEventMouseButton.new()
 	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
 	wheel.pressed = true
@@ -277,7 +282,8 @@ func test_the_list_shows_eight_commanders_and_the_wheel_scrolls_the_others() -> 
 	view.select_army(last.id)
 	list.refresh()
 	await wait_physics_frames(3)
-	assert_almost_eq(float(list.scroll_vertical), row * 4.0, 1.0, "the one just selected is in sight")
+	var card: Control = list.rows.get_child(11)
+	assert_almost_eq(list.scroll_vertical + list.size.y, card.position.y + card.size.y, 1.0, "the one just selected is in sight")
 	wheel.button_index = MOUSE_BUTTON_LEFT
 	assert_false(list.wheel(wheel))
 
