@@ -37,6 +37,10 @@ var known: Array[int] = []
 var warned: Array[int] = []
 ## Which of its camp's raiding parties it is ([member SiteDef.parties]).
 var party: int = 0
+## The food it carries home ([Broods]).
+var food: int = 0
+## Where it leaves the world it is on, up out of the sea or down into it, on its way to a goal on the other; null when it needs none.
+var door: WorldPos = null
 ## The player who took its camp; -1 for nobody.
 var grudge: int = -1
 
@@ -79,6 +83,7 @@ func warn(site_id: int) -> void:
 ## Forgets the way it was going.
 func lose_way() -> void:
 	route.clear()
+	door = null
 	at = 0
 
 
@@ -99,6 +104,10 @@ func to_dict() -> Dictionary:
 		data["party"] = party
 	if grudge >= 0:
 		data["grudge"] = grudge
+	if food > 0:
+		data["food"] = food
+	if door != null:
+		data["door"] = door.to_dict()
 	if not route.is_empty():
 		var cells: Array[int] = []
 		for cell: Vector2i in route:
@@ -124,6 +133,9 @@ static func from_dict(data: Dictionary) -> BandState:
 	band.party = DictRead.get_int(data, "party")
 	band.mark = DictRead.get_int(data, "mark", -1)
 	band.grudge = DictRead.get_int(data, "grudge", -1)
+	band.food = DictRead.get_int(data, "food")
+	if data.has("door"):
+		band.door = WorldPos.from_dict(DictRead.get_dict(data, "door"))
 	var cells: Array = DictRead.get_array(data, "route")
 	for index: int in range(0, cells.size() - 1, 2):
 		band.route.append(Vector2i(roundi(DictRead.to_float(cells[index])), roundi(DictRead.to_float(cells[index + 1]))))

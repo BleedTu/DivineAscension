@@ -65,6 +65,7 @@ static func grow_lairs(content: ContentDB, state: GameState) -> Array[GameEvent]
 			if def.is_camp():
 				events.append_array(_held_camp(content, state, site, def))
 			continue
+		events.append_array(Broods.month_passed(content, state, site, def))
 		site.lair_age += WorldRules.lair_speed(content, state, site.pos.world)
 		if site.lair_age < def.grow_every:
 			continue

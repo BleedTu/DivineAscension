@@ -5,6 +5,8 @@ extends RefCounted
 
 ## What a camp of this kind sends out.
 class Sends:
+	## None before so many months of the game are over.
+	var after: int = 0
 	## The camp needs this many at home; [member percent] of them leave, with [member chance] percent a month.
 	var from: int = 8
 	var percent: int = 60
@@ -32,6 +34,24 @@ class Queen:
 	## Camps of the kind a world can have before no more queens leave, on a map of the world's base size (more on
 	## bigger ones, with the map's side).
 	var most: int = 5
+
+## A camp that grows by what its raiders bring home: food, and the people they carried off.
+class Brood:
+	## How much food each of those people is.
+	var meat: int = 1
+	## The camp grows no more from so many units on.
+	var most: int = 40
+	var kinds: Array[Kind] = []
+
+## One kind of unit a [Brood] raises.
+class Kind:
+	var unit: String = ""
+	## The food it takes, and how much the camp must have eaten in all before it can raise one.
+	var food: int = 10
+	var from: int = 0
+	## How likely it is among those it can raise, and how many of them the camp has at most (0: any number).
+	var weight: int = 1
+	var most: int = 0
 
 ## Wild animals: a group of one kind may appear on this land.
 class Animals:
@@ -71,6 +91,11 @@ var kills: int = 0
 var ground: int = 0
 ## A raided site that is no fortress is lost to its holder.
 var drives_out: bool = false
+## Its camps lie beneath the sea and its raiders climb out of it: to sites at most so many tiles from the sea (0: they stay on their world).
+var climbs: int = 0
+## Units that never leave the camp.
+var stays: PackedStringArray = PackedStringArray()
+var brood: Brood = null
 var sends: Sends = null
 var patrols: Patrols = null
 var queen: Queen = null
@@ -94,9 +119,25 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> BandDef:
 	def.kills = maxi(DictRead.get_int(data, "kills"), 0)
 	def.ground = clampi(DictRead.get_int(data, "ground"), 0, 12)
 	def.drives_out = DictRead.get_bool(data, "drives_out", false)
+	def.climbs = clampi(DictRead.get_int(data, "climbs"), 0, 20)
+	def.stays = DictRead.get_string_array(data, "stays")
+	if data.has("brood"):
+		var given: Dictionary = DictRead.get_dict(data, "brood")
+		def.brood = Brood.new()
+		def.brood.meat = maxi(DictRead.get_int(given, "meat", 1), 0)
+		def.brood.most = maxi(DictRead.get_int(given, "most", 40), 1)
+		for entry: Dictionary in DictRead.get_dict_array(given, "kinds"):
+			var kind: Kind = Kind.new()
+			kind.unit = DictRead.get_string(entry, "unit")
+			kind.food = maxi(DictRead.get_int(entry, "food", 10), 1)
+			kind.from = maxi(DictRead.get_int(entry, "from"), 0)
+			kind.weight = maxi(DictRead.get_int(entry, "weight", 1), 1)
+			kind.most = maxi(DictRead.get_int(entry, "most"), 0)
+			def.brood.kinds.append(kind)
 	if data.has("sends"):
 		var given: Dictionary = DictRead.get_dict(data, "sends")
 		def.sends = Sends.new()
+		def.sends.after = maxi(DictRead.get_int(given, "after"), 0)
 		def.sends.from = maxi(DictRead.get_int(given, "from", 8), 2)
 		def.sends.percent = clampi(DictRead.get_int(given, "percent", 60), 1, 90)
 		def.sends.chance = clampi(DictRead.get_int(given, "chance", 25), 0, 100)

@@ -139,7 +139,11 @@ func test_the_chief_takes_the_next_region_with_a_town_and_part_of_his_army() -> 
 	assert_eq(core.state.get_site(seat.rebellion.camp).pos.cell, band.pos.cell, "he makes the camp")
 	assert_eq(core.state.site_at(WorldPos.at(0, Vector2i(16, 2))).owner, seat.id, "the town")
 	assert_eq(home.owner, 0)
-	assert_between(RegionControl.control_of(core.content, core.state, seat.id, 0, 1), 30, 70, "the town counts for much")
+	var control: int = RegionControl.control_of(core.content, core.state, seat.id, 0, 1)
+	if core.state.site_at(WorldPos.at(0, Vector2i(20, 6))).owner == seat.id:
+		assert_eq(control, 100, "the farm went with him too: nobody else is strong there")
+	else:
+		assert_between(control, 30, 70, "the town counts for much")
 
 
 func test_too_few_soldiers_are_filled_up_with_hired_men() -> void:
