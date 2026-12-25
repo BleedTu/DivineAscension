@@ -62,6 +62,8 @@ var drain: bool = false
 var area: String = SINGLE
 var area_size: int = 0
 var effects: Array[OnHit] = []
+## A shot that works beneath the sea as well as above, such as a harpoon.
+var works_in_water: bool = false
 ## A spell's strike ([SpellDef]): never misses, cover does not help, no less damage at long range.
 var magic: bool = false
 
@@ -88,6 +90,7 @@ static func from_dict(data: Dictionary, where: String, errors: PackedStringArray
 	def.cleave = DictRead.get_bool(data, "cleave", def.cleave)
 	def.charge = maxi(DictRead.get_int(data, "charge", def.charge), 0)
 	def.siege = maxi(DictRead.get_int(data, "siege", def.siege), 0)
+	def.works_in_water = DictRead.get_bool(data, "works_in_water", def.works_in_water)
 	def.drain = DictRead.get_bool(data, "drain", def.drain)
 	if data.has("area"):
 		var area_data: Dictionary = DictRead.get_dict(data, "area")
@@ -133,6 +136,7 @@ func copy() -> WeaponDef:
 	twin.cleave = cleave
 	twin.charge = charge
 	twin.siege = siege
+	twin.works_in_water = works_in_water
 	twin.drain = drain
 	twin.area = area
 	twin.area_size = area_size

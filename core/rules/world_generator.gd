@@ -305,6 +305,17 @@ static func _place_sites(map: WorldMap, result: Result, def: WorldDef, regions: 
 			pool = _clearest(map, roomy, rule)
 		if rule.from_starts > 0:
 			pool = _away_from_starts(pool, result.starts, rule.from_starts)
+		if rule.scale == WorldDef.EACH:
+			for stretch: Array[Vector2i] in _stretches(pool):
+				for _n: int in count:
+					var spot: Vector2i = _draw(stretch, func(at: Vector2i) -> bool: return _clear(result.taken, at, def.site_spacing + reach), rng)
+					if spot != NONE:
+						result.taken[spot] = true
+						var one: Placement = Placement.new()
+						one.site = rule.site
+						one.cell = spot
+						placements.append(one)
+			continue
 		var everywhere: Array[Vector2i] = pool
 		var within: int = rule.within
 		if not anchors.is_empty():
@@ -332,6 +343,32 @@ static func _place_sites(map: WorldMap, result: Result, def: WorldDef, regions: 
 					placements.append(part)
 					result.taken[part.cell] = true
 	return placements
+
+
+## The separate stretches of [param cells] (at most a tile lies between those that belong together), of [constant WorldDef.STRETCH] tiles or
+## more, in the order of their first tiles.
+static func _stretches(cells: Array[Vector2i]) -> Array[Array]:
+	var left: Dictionary[Vector2i, bool] = {}
+	for cell: Vector2i in cells:
+		left[cell] = true
+	var found: Array[Array] = []
+	for first: Vector2i in cells:
+		if not left.has(first):
+			continue
+		var stretch: Array[Vector2i] = [first]
+		left.erase(first)
+		var index: int = 0
+		while index < stretch.size():
+			for dy: int in range(-2, 3):
+				for dx: int in range(-2, 3):
+					var near: Vector2i = stretch[index] + Vector2i(dx, dy)
+					if left.has(near):
+						left.erase(near)
+						stretch.append(near)
+			index += 1
+		if stretch.size() >= WorldDef.STRETCH:
+			found.append(stretch)
+	return found
 
 
 ## A random tile of [param pool] that [param fits] (a Callable taking the tile, giving a bool), dropping those that

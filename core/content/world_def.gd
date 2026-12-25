@@ -39,7 +39,7 @@ class SiteRule:
 	## It stands beside one of these terrains (salt works by the sea); empty for anywhere.
 	var beside: PackedStringArray = PackedStringArray()
 	## How [member count] grows on a bigger map ([method WorldDef.scaled]): [constant AREA], [constant SIDE] or
-	## [constant FIXED].
+	## [constant FIXED]; or [constant EACH].
 	var scale: String = AREA
 	## How many percent of them are placed in a game with regions, where people build ([Population]).
 	var regions_percent: int = 100
@@ -94,6 +94,9 @@ const SEA: String = "sea"
 const AREA: String = "area"
 const SIDE: String = "side"
 const FIXED: String = "fixed"
+## One on every separate stretch of its ground, however many there are ([constant STRETCH] tiles or more).
+const EACH: String = "each"
+const STRETCH: int = 15
 ## A subworld's [member layer]: above its parent (the sky, seen from below) or beneath it (caves, the deep).
 const ABOVE: String = "above"
 const BENEATH: String = "beneath"
@@ -220,8 +223,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 		rule.beside = DictRead.get_string_array(entry, "beside")
 		rule.scale = DictRead.get_string(entry, "scale", AREA)
 		rule.regions_percent = clampi(DictRead.get_int(entry, "regions_percent", 100), 0, 100)
-		if not [AREA, SIDE, FIXED].has(rule.scale):
-			errors.append("world '%s': site '%s' scales by '%s' (area, side or fixed)" % [def.id, rule.site, rule.scale])
+		if not [AREA, SIDE, FIXED, EACH].has(rule.scale):
+			errors.append("world '%s': site '%s' scales by '%s' (area, side, fixed or each)" % [def.id, rule.site, rule.scale])
 		if not rule.regions.is_empty() and def.layout == null:
 			errors.append("world '%s': site '%s' names regions, but the world has no regions generator" % [def.id, rule.site])
 		elif def.layout != null:
@@ -257,7 +260,7 @@ func scale_income(resource_id: String, amount: int) -> int:
 ## [param count] on a map [param ratio] times the base size's area, grown as [param how] says; at least 1 when
 ## [param count] is.
 static func scaled(count: int, how: String, ratio: float) -> int:
-	if count <= 0 or how == FIXED:
+	if count <= 0 or how == FIXED or how == EACH:
 		return count
 	return maxi(roundi(count * (ratio if how == AREA else sqrt(ratio))), 1)
 
@@ -266,7 +269,7 @@ static func scaled(count: int, how: String, ratio: float) -> int:
 ## some of them fewer ([member SiteRule.regions_percent]). Only a game with [param regions_on] has room for more.
 func site_count(rule: SiteRule, ratio: float, regions_on: bool) -> int:
 	var count: int = scaled(rule.count, rule.scale, ratio)
-	if rule.scale == FIXED or ratio <= 1.0 or not regions_on:
+	if rule.scale == FIXED or rule.scale == EACH or ratio <= 1.0 or not regions_on:
 		return count
 	return roundi(count * site_percent / 100.0)
 

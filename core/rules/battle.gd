@@ -203,6 +203,11 @@ class Setting:
 		setting.ambusher = Stealth.ambusher(content, state, attackers, pos)
 		return setting
 
+	## Whether it is fought beneath the sea.
+	func in_water(content: ContentDB) -> bool:
+		var terrain: TerrainDef = content.get_terrain(terrain_id)
+		return terrain != null and terrain.underwater
+
 	## Whether all of [param attackers] are soldiers who fight for the garrison they belonged to: no wall stops them ([Mutiny]).
 	static func _from_within(state: GameState, attackers: Array[ArmyState]) -> bool:
 		for army: ArmyState in attackers:
@@ -262,6 +267,7 @@ static func muster(content: ContentDB, rng: GameRng, attackers: Array[ArmyState]
 static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState], defenders: Array[ArmyState],
 		setting: Setting = null) -> Report:
 	var where: Setting = setting if setting != null else Setting.new()
+	var in_water: bool = where.in_water(content)
 	var report: Report = Report.new()
 	report.owners = [attackers[0].owner, defenders[0].owner]
 	var lineup: Lineup = _line_up(content, rng, attackers, defenders, where, report)
@@ -304,6 +310,7 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		strike.rng = rng
 		strike.round_number = round_number
 		strike.report = report
+		strike.in_water = in_water
 		_rouse(strike)
 		var sallied: bool = _sally(strike, sortie)
 		if sortie != null:
@@ -1009,6 +1016,8 @@ class Strike:
 	var crowd: BattleCrowd
 	var rng: GameRng
 	var round_number: int = 0
+	## Beneath the sea ([member TerrainDef.underwater]).
+	var in_water: bool = false
 	## The side caught in an ambush, which does nothing this round; -1 for none.
 	var surprised: int = -1
 	var report: Report
@@ -1108,7 +1117,26 @@ static func _strike(strike: Strike, fighter: Fighter, target: Fighter, weapon: W
 		# Hungry or very well fed: the parts of a point count as the chance of one more.
 		var parts: int = damage * fighter.vigor
 		damage = floori(parts / 100.0) + (1 if strike.rng.range_int(0, 99) < parts % 100 else 0)
+	if strike.in_water:
+		damage = _in_water(strike, fighter, weapon, damage)
 	_deal(strike, fighter, target, weapon, damage - penalty, {"crit": rolled[1] == 1, "area": area_hit, "spell": weapon.magic})
+
+
+## What is left of [param damage] beneath the sea: bows, slings and the like hardly do anything ([member ContentDB.sea_shots]), harpoons
+## ([member WeaponDef.works_in_water]) and spells all of it. Who is adapted to the water shoots there as well as above, and now and then
+## does more.
+static func _in_water(strike: Strike, fighter: Fighter, weapon: WeaponDef, damage: int) -> int:
+	if weapon.magic or damage <= 0:
+		return damage
+	if fighter.def.has_rule(TraitDef.AQUATIC_ADAPTED):
+		if strike.rng.range_int(1, 100) > strike.content.adapted_chance:
+			return damage
+		return damage + clampi(ceili(damage * strike.content.adapted_more / 100.0), 0, strike.content.adapted_most)
+	if not weapon.ranged or weapon.works_in_water or not DamageTypes.PHYSICAL.has(weapon.damage_type):
+		return damage
+	# The parts of a point count as the chance of one more.
+	var parts: int = damage * strike.content.sea_shots
+	return floori(parts / 100.0) + (1 if strike.rng.range_int(0, 99) < parts % 100 else 0)
 
 
 ## What walls and cover add to the chance that [param fighter] shoots [param target].
@@ -1583,6 +1611,7 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 	var sizes: Dictionary[int, int] = {}
 	var orders: Dictionary[int, String] = {}
 	var steady: Dictionary[int, bool] = {}
+	var in_water: bool = where.in_water(content)
 	for side: int in 2:
 		for army: ArmyState in (attackers if side == ATTACKER else defenders):
 			orders[army.id] = army.battle_order
@@ -1600,7 +1629,7 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 				for weapon: WeaponDef in fighter.def.melee_weapons():
 					fighter.charger = fighter.charger or weapon.charge > 0
 				fighter.size = clampi(fighter.def.size, 1, UnitDef.MAX_SIZE)
-				fighter.flies = fighter.def.has_rule(TraitDef.FLYING)
+				fighter.flies = fighter.def.has_rule(TraitDef.FLYING) or (in_water and fighter.def.has_rule(TraitDef.MARINE))
 				fighter.slotted = unit.slotted(fighter.def)
 				for index: int in fighter.def.weapons.size():
 					if fighter.def.weapons[index].ranged and fighter.def.weapons[index].ammo > 0:

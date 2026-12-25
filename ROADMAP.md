@@ -12,6 +12,10 @@ Made while the creative lead steers the work from afar and cannot start the game
    - Do raids come often enough, and are the breathers noticeable without feeling like a gift?
    - Is there ever a time when too many bands come at once, or nothing happens for too long?
    - Do bands strike where your main army is not?
+2. **Battles underwater and Sunken Cities.** *Try:* F12, Battle, a test battle on Coral Reef, Kelp Forest, Drowned Streets or Abyssal Plain. For a Sunken City give an army the trait Amphibian (F12, Cheats), teleport it onto the sea, dive (E) and look for the ruins.
+   - Is the water beautiful, and are units and obstacles still easy to see in every biome?
+   - Do bows feel weak enough there (10% of their damage)? Should fire be weaker too? It burns there as on land for now.
+   - Is a Sunken City worth the way (12 gold a month, like a town)?
 
 *Made just before, in the game folder already:* bigger Outlaw Holds with two raiding parties, and camps that refill faster.
 
@@ -65,10 +69,10 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 
 ### Part 2. Life in it
 
-**2a. Battles underwater and the Carapace Legion** (next)
+**2a. Battles underwater ✅ and the Carapace Legion** (next)
 
-- Battles underwater: ordinary bows and slings do 10% of their damage, harpoons and spells work, Marine units move over obstacles. The trait Aquatic Adapted gives full damage and a 7% chance of a little more.
-- Sunken Cities can be captured and work like towns; their battle map is open, without walls.
+- ✅ Battles underwater: ordinary bows and slings do 10% of their damage, harpoons and spells work, Marine units move over obstacles. The trait Aquatic Adapted gives full damage and a 7% chance of 25% more, at most 6. The battlefield shows the water of its biome.
+- ✅ Sunken Cities, one in every drowned city, can be captured and work like towns; their battle map is open, without walls.
 - The Legion nests in the Coral Gardens, climbs out of the sea and raids the coasts for food and people.
 - **9 units:** Scavenger, Centurion, Skitterer, Impaler, Spitter, Broodmother, Bulwark, Juggernaut, Herald. Skitterers also come as weak ordinary fighters, whose shells sometimes throw back a little of the damage.
 
