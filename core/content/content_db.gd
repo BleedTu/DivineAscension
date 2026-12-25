@@ -950,6 +950,12 @@ func _check_references() -> void:
 		for terrain_id: String in world.referenced_terrain():
 			if not terrain.has(terrain_id):
 				errors.append("world '%s' names unknown terrain '%s'" % [world.id, terrain_id])
+	for type: WorldTypeDef in world_types.values():
+		for band: WorldDef.Band in type.elevation_bands:
+			if band.terrain != WorldDef.LOWLAND and not terrain.has(band.terrain):
+				errors.append("world type '%s' names unknown terrain '%s'" % [type.id, band.terrain])
+		if not type.ford.is_empty() and not terrain.has(type.ford):
+			errors.append("world type '%s' names unknown terrain '%s'" % [type.id, type.ford])
 	for world: WorldDef in worlds.values():
 		for site_id: String in world.referenced_sites():
 			if not sites.has(site_id):

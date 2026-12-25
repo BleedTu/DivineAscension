@@ -84,7 +84,7 @@ static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_coun
 			map = made.map
 			regions = made.regions
 		else:
-			map = _make_terrain(def, rng, size, base.width, type)
+			map = _make_terrain(content, def, rng, size, base.width, type)
 		var land: Array[Vector2i] = _largest_area(content, map)
 		var enough_land: bool = land.size() >= int(def.min_land_share * map.width * map.height)
 		if enough_land or attempt == MAX_ATTEMPTS - 1:
@@ -100,7 +100,7 @@ static func generate(content: ContentDB, def: WorldDef, rng: GameRng, start_coun
 ## Terrain from noise. On a map wider than [param base_width] a third, slower layer gives it continents: the base
 ## map's shape stretched over the whole map, with hills, forests and valleys as big as on the base map. [param type] bends the
 ## land ([LandShape]) or lays other terrain on its heights.
-static func _make_terrain(def: WorldDef, rng: GameRng, size: Vector2i, base_width: int, type: WorldTypeDef = null) -> WorldMap:
+static func _make_terrain(content: ContentDB, def: WorldDef, rng: GameRng, size: Vector2i, base_width: int, type: WorldTypeDef = null) -> WorldMap:
 	var map: WorldMap = WorldMap.create(def.id, size.x, size.y, def.elevation_bands[0].terrain)
 	var elevation: FastNoiseLite = _noise(rng, def.noise_frequency)
 	var moisture: FastNoiseLite = _noise(rng, def.noise_frequency * 1.3)
@@ -131,7 +131,24 @@ static func _make_terrain(def: WorldDef, rng: GameRng, size: Vector2i, base_widt
 			map.set_terrain(Vector2i(x, y), terrain_id)
 	if def.climate != null:
 		_apply_climate(map, def, rng, stretch)
+	if shape != null and not type.ford.is_empty():
+		shape.lay_fords(content, map, _water_of(def))
 	return map
+
+
+## The terrain of [param def]'s water: what is laid on heights below its land, and what the climate makes of it.
+static func _water_of(def: WorldDef) -> PackedStringArray:
+	var wet: PackedStringArray = PackedStringArray()
+	for band: WorldDef.Band in def.elevation_bands:
+		if band.terrain == WorldDef.LOWLAND:
+			break
+		wet.append(band.terrain)
+	if def.climate != null:
+		for biome: ClimateDef.Biome in def.climate.biomes:
+			for terrain_id: String in wet.duplicate():
+				if biome.turns.has(terrain_id) and not wet.has(biome.turns[terrain_id]):
+					wet.append(biome.turns[terrain_id])
+	return wet
 
 
 ## Turns parts of [param map] into its climate's biomes ([ClimateDef]). Every tile has a heat: 0 at the northern

@@ -241,6 +241,31 @@ func test_kelp_grows_in_the_south_too() -> void:
 	assert_between(kelp / float(kelp + coral), 0.3, 0.55, "groves of kelp among the coral")
 
 
+func test_drowned_cities_are_few_and_follow_the_water() -> void:
+	var content: ContentDB = core.content
+	var sea: SeaDef = content.get_world("underwater").sea
+	var side: float = sqrt(content.area_ratio("mortal_realm", 128))
+	var water: Dictionary[String, int] = {}
+	for type_id: String in ["continent", "great_ocean", "highlands"]:
+		var land: WorldGenerator.Result = WorldGenerator.generate(content, content.get_world("mortal_realm"), GameRng.from_seed(4), 2, 128, true, null, content.get_world_type(type_id))
+		var made: WorldMap = SeaGenerator.make(content.get_world("underwater"), land.map, GameRng.from_seed(4), side)
+		var wet: int = 0
+		for index: int in made.tiles:
+			wet += 1 if sea.biome_of(made.palette[index]) != null else 0
+		water[type_id] = SeaGenerator.patch_count(sea, wet, side)
+	assert_between(water["continent"], 3, 4, "three or four in the usual world")
+	assert_gt(water["great_ocean"], water["continent"], "more where there is more sea")
+	assert_lt(water["highlands"], water["continent"], "fewer where there is less")
+	assert_eq(SeaGenerator.patch_count(sea, 10, 1.0), 1, "never none")
+
+
+func test_a_ford_is_sea_with_water_beneath_it() -> void:
+	var ford: TerrainDef = core.content.get_terrain("ford")
+	assert_true(ford.passable, "armies wade through")
+	var sea: SeaDef = core.content.get_world("underwater").sea
+	assert_true(sea.is_sea("ford"), "and divers go down there")
+
+
 func test_nobody_flies_beneath_the_sea() -> void:
 	var dragon: UnitDef = core.content.get_unit("red_dragon")
 	assert_eq(Traits.step_cost(dragon, core.content.get_terrain("kelp_forest")), 3)

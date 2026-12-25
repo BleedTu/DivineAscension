@@ -16,6 +16,16 @@ extends Node2D
 
 const WIND: Shader = preload("res://game/map/decor_wind.gdshader")
 const STILL: Shader = preload("res://game/map/decor_still.gdshader")
+## How a picture moves (the red of the colour it is drawn with): not at all, in the wind with the warm light on it, swung by the water,
+## or standing still with steam rising from it.
+const STILL_ART: float = 0.0
+const IN_WIND: float = 1.0
+const IN_SURGE: float = 0.5
+const WITH_STEAM: float = 0.25
+## Most mouths one picture's steam may rise from.
+const MOUTHS: int = 5
+## How far a picture at the side of a world beneath the sea may reach over its edge, as a share of the picture (its free margin).
+const OVER_EDGE: float = 0.05
 ## Pixels of decoration art per map tile: a grove's cell and the dense strip's height.
 const ART_TILE: int = 256
 ## Pictures across a terrain's decoration atlas.
@@ -36,8 +46,8 @@ enum Edge { TOP = 1, RIGHT = 2, BOTTOM = 4, LEFT = 8 }
 ## One picture to draw: where it stands (to sort by), the art and which part of it, and where on the map.
 class Item:
 	var stands: Vector2 = Vector2.ZERO
-	## Drawn as it is, without wind or warm light (the terrain's "wind" is off).
-	var still: bool = false
+	## How it moves: [constant STILL_ART], [constant IN_WIND], [constant IN_SURGE] or [constant WITH_STEAM].
+	var moves: float = STILL_ART
 	## How bright it is drawn (the terrain's decor_light).
 	var light: float = 1.0
 	## Drawn as if it stood this much nearer (in map pixels): the terrain's decor_front.
@@ -80,7 +90,7 @@ class Kind:
 	var dense_pieces: int = 1
 	## Whether a landmark can stand on it (one of its kinds has art).
 	var landmarks: bool = false
-	var still: bool = true
+	var moves: float = STILL_ART
 	var grown: float = 1.3
 	var light: float = 1.0
 	var ahead: float = 0.0
@@ -112,6 +122,11 @@ static var _strips: Dictionary[String, Image] = {}
 static var _batches: Array[Batch] = []
 static var _making: Dictionary[String, bool] = {}
 
+## The part of the map decorations are drawn on (left, top, right, bottom, in map pixels), and the mouths steam rises from.
+const EVERYWHERE: Vector4 = Vector4(-1e6, -1e6, 1e6, 1e6)
+var _shown: Vector4 = EVERYWHERE
+var _mouths: PackedVector4Array = PackedVector4Array()
+
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -122,7 +137,55 @@ func _ready() -> void:
 func set_wind(on: bool) -> void:
 	var look: ShaderMaterial = ShaderMaterial.new()
 	look.shader = WIND if on else STILL
+	look.set_shader_parameter("shown", _shown)
+	if on:
+		look.set_shader_parameter("noise", BlendLayer.noise_texture())
+		look.set_shader_parameter("mouths", _mouths)
 	material = look
+
+
+## Tells the layer about [param map]: a world beneath the sea ends in a straight edge, its water does not reach what stands over it; and
+## where the steam rises from its pictures.
+func set_map(content: ContentDB, map: WorldMap) -> void:
+	_shown = Vector4(0.0, 0.0, map.width, map.height) * PlaceholderArt.MAP_TILE if map.above >= 0 else EVERYWHERE
+	_mouths = PackedVector4Array()
+	for terrain_id: String in map.palette:
+		var terrain: TerrainDef = content.get_terrain(terrain_id)
+		if terrain != null and terrain.motion == TerrainDef.STEAM and _mouths.is_empty():
+			_mouths = mouths_of(terrain_id)
+	var look: ShaderMaterial = material
+	look.set_shader_parameter("shown", _shown)
+	look.set_shader_parameter("mouths", _mouths)
+
+
+## Where steam rises from the pictures of [param terrain_id] (assets/decor/<id>_steam.json, "mouths": for each picture up to [constant
+## MOUTHS] of them, each x and y in the picture and its breadth, as shares of the picture): [constant MOUTHS] for every picture, those it
+## does not have with a breadth of 0.
+static func mouths_of(terrain_id: String) -> PackedVector4Array:
+	var found: PackedVector4Array = PackedVector4Array()
+	var path: String = "res://assets/decor/%s_steam.json" % terrain_id
+	var parsed: Variant = DictRead.parse_json(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	if not parsed is Dictionary:
+		return found
+	var data: Dictionary = parsed
+	for entry: Variant in DictRead.get_array(data, "mouths"):
+		var picture: Array = entry if entry is Array else []
+		for index: int in MOUTHS:
+			var mouth: Array = picture[index] if index < picture.size() and picture[index] is Array else []
+			found.append(Vector4(DictRead.to_float(mouth[0]), DictRead.to_float(mouth[1]), DictRead.to_float(mouth[2]), 0.0) if mouth.size() == 3
+				else Vector4.ZERO)
+	return found
+
+
+static func _moves_of(terrain: TerrainDef) -> float:
+	if terrain == null:
+		return STILL_ART
+	match terrain.motion:
+		TerrainDef.SURGE:
+			return IN_SURGE
+		TerrainDef.STEAM:
+			return WITH_STEAM
+	return IN_WIND if terrain.wind else STILL_ART
 
 
 ## Draws the items of [param rows] standing on the piece [param part] onto [param canvas], back rows first.
@@ -141,10 +204,10 @@ static func draw_part(canvas: CanvasItem, rows: Rows, part: Rect2i) -> void:
 				continue
 			item.art = _faded[item.faded]
 			item.region = Rect2(Vector2.ZERO, item.art.get_size())
-		# The shader reads the colour's red as "sway and warm light", its green as brightness and its blue and
+		# The shader reads the colour's red as how the picture moves, its green as brightness and its blue and
 		# alpha as the atlas grid: the colour does not tint the picture.
 		canvas.draw_texture_rect_region(item.art, item.rect, item.region,
-			Color(0.0 if item.still else 1.0, item.light, item.grid.x / 8.0, item.grid.y / 8.0))
+			Color(item.moves, item.light, item.grid.x / 8.0, item.grid.y / 8.0))
 
 
 ## The piece of the map ([MapChunks]) holding tile [param cell].
@@ -205,7 +268,7 @@ static func prepare(content: ContentDB, map: WorldMap, world: int) -> Rows:
 		if kind.dense != null:
 			kind.dense_pieces = maxi(roundi(float(kind.dense.get_width()) / kind.dense.get_height()), 1)
 		kind.landmarks = terrain != null and terrain.landmark_percent > 0 and not terrain.landmarks.is_empty()
-		kind.still = terrain == null or not terrain.wind
+		kind.moves = _moves_of(terrain)
 		kind.grown = terrain.decor_scale if terrain != null else 1.3
 		kind.light = terrain.decor_light if terrain != null else 1.0
 		# A row and a little more: over the decorations of the row in front, not of its own terrain's.
@@ -297,7 +360,12 @@ static func fill_row(rows: Rows) -> void:
 			choice = (choice + 3) % kind.groves.size()
 		left = choice
 		row[x] = choice
-		_add(rows, _grove_of_kind(kind, choice, corner + Vector2(0.5, 1.0) * tile))
+		var grove: Item = _grove_of_kind(kind, choice, corner + Vector2(0.5, 1.0) * tile)
+		if map.above >= 0:
+			# Beneath the sea it stays inside the map's sides: the water ends there.
+			var over: float = grove.rect.size.x * OVER_EDGE
+			grove.rect.position.x = clampf(grove.rect.position.x, -over, map.width * tile - grove.rect.size.x + over)
+		_add(rows, grove)
 	rows.above = row
 	rows.rows_done += 1
 
@@ -315,7 +383,7 @@ static func _grove_of_kind(kind: Kind, index: int, stands: Vector2) -> Item:
 ## [param item] with [param kind]'s look: still or swaying, its light, how far ahead it is drawn, and its atlas
 ## [param grid].
 static func _item(item: Item, kind: Kind, grid: Vector2i) -> Item:
-	item.still = kind.still
+	item.moves = kind.moves
 	item.light = kind.light
 	item.ahead = kind.ahead
 	item.grid = grid

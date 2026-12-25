@@ -204,7 +204,7 @@ The game stays on tiles. **A region is a named group of neighbouring tiles**, li
 - **Shown:** thin borders and names, a region summary on a tile, a map mode coloured by control. Unexplored regions stay unnamed.
 
 ### 8. Bigger worlds and climate
-- **Map generation 2.0:** built like a climate map. Snow in the north, deserts and savanna in the south; mountain ranges as long chains; redwood and magic forests; civilized lands; northern barbarian lands; every biome at least once, grass and forest as the default. ✅ Map sizes up to 512 x 512 are done, and world types to choose from in a new game (Continent, Inland Sea, Broken Coast, Two Lands, Highlands).
+- **Map generation 2.0:** built like a climate map. Snow in the north, deserts and savanna in the south; mountain ranges as long chains; redwood and magic forests; civilized lands; northern barbarian lands; every biome at least once, grass and forest as the default. ✅ Map sizes up to 512 x 512 are done, and world types to choose from in a new game (Continent, Great Ocean, Inland Sea, Broken Coast, Two Lands, Highlands).
 - **Speed:** AI turn time and drawing speed are measured at each size.
 
 ### 9. Seasons and winter

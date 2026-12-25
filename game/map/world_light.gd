@@ -79,6 +79,7 @@ func _show_depths(map: WorldMap, def: WorldDef) -> void:
 	_light_material.set_shader_parameter("water_murk", _depths.murk)
 	_light_material.set_shader_parameter("water_life", _depths.life)
 	_light_material.set_shader_parameter("water_glimmer", _depths.glimmer)
+	_light_material.set_shader_parameter("water_miasma", _depths.miasma)
 
 
 ## Gives the light pass the light map of the world shown (made on another thread: dark until it arrives).

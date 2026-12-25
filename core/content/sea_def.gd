@@ -26,6 +26,8 @@ class Water:
 	## Specks and glimmers of this colour; pulse: how much it swells and fades like something breathing (0 to 1).
 	var glimmer: Color = Color.WHITE
 	var pulse: float = 0.0
+	## Dark clouds that hang over the biome and creep a little way beyond it: how thick (0 to 1).
+	var miasma: float = 0.0
 
 	static func from_dict(data: Dictionary) -> Water:
 		var water: Water = Water.new()
@@ -38,6 +40,7 @@ class Water:
 		water.sway = clampf(DictRead.get_float(data, "sway", water.sway), 0.0, 1.0)
 		water.glimmer = Color.from_string(DictRead.get_string(data, "glimmer"), water.glimmer)
 		water.pulse = clampf(DictRead.get_float(data, "pulse", 0.0), 0.0, 1.0)
+		water.miasma = clampf(DictRead.get_float(data, "miasma", 0.0), 0.0, 1.0)
 		return water
 
 
@@ -67,8 +70,9 @@ var cold: PackedStringArray = PackedStringArray()
 ## Farther south the cold biome grows too: groves of it cover this share (percent) of the warm shallows.
 var groves: int = 0
 var biomes: Array[Biome] = []
-## The patches of the biome that lies in patches: how many on a map of the base size (more on a wider one), and their tiles.
-var patches: int = 2
+## The patches of the biome that lies in patches: one for this many tiles of water on a map of the base size (on a wider map as many
+## more tiles each, so their number grows with its side; always at least one), and how many tiles each has.
+var patch_waters: int = 520
 var patch_size: Vector2i = Vector2i(20, 40)
 ## The currents: how many on a map of the base size, how many tiles long, how many tiles a month they carry, and how much of their way
 ## (shares) they are one, two and three tiles broad.
@@ -89,7 +93,7 @@ static func from_dict(data: Dictionary, world_id: String, errors: PackedStringAr
 	def.north = clampf(DictRead.get_float(data, "north", def.north), 0.0, 1.0)
 	def.groves = clampi(DictRead.get_int(data, "groves"), 0, 100)
 	var spots: Dictionary = DictRead.get_dict(data, "patches")
-	def.patches = maxi(DictRead.get_int(spots, "count", def.patches), 0)
+	def.patch_waters = maxi(DictRead.get_int(spots, "waters", def.patch_waters), 1)
 	def.patch_size = _span(spots, "size", def.patch_size)
 	var lanes: Dictionary = DictRead.get_dict(data, "currents")
 	def.currents = maxi(DictRead.get_int(lanes, "count", def.currents), 0)

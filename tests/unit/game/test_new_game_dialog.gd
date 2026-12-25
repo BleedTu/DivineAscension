@@ -23,7 +23,7 @@ func test_every_kind_of_world_says_what_it_is() -> void:
 
 
 func test_the_picked_world_is_played() -> void:
-	dialog._world.select(3)
+	dialog._world.select(Game.content.world_type_order.find("two_lands"))
 	dialog._size.select(0)
 	for child: Node in dialog.get_child(0).get_children():
 		var button: Button = child as Button

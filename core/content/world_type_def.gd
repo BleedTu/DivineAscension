@@ -9,10 +9,15 @@ var name: String = ""
 var description: String = ""
 ## The heights at which each terrain begins, instead of the world's own ([member WorldDef.elevation_bands]); empty: its own.
 var elevation_bands: Array[WorldDef.Band] = []
-## A sea in the middle of the land: half its breadth, as a share of the map's side (least and most; 0: none), and how many tiles broad
-## the channel is that joins it to the ocean.
+## How much land there is, as a share of what the world would have: less leaves a broader ocean around it.
+var land: float = 1.0
+## A sea in the middle of the land: half its breadth, as a share of the map's side (least and most; 0: none), how many channels join it
+## to the ocean and how many tiles broad they are. Armies wade through all channels but the first at a ford, so the land stays joined;
+## [member ford] is the terrain there.
 var inland_sea: Vector2 = Vector2.ZERO
+var channels: int = 1
 var channel: Vector2i = Vector2i(2, 3)
+var ford: String = ""
 ## Arms of the sea that wind into the land from all around: how many (0: none), how far they reach from the map's border toward its middle
 ## (a share of the way, least and most), and how many tiles broad they are at their inner end and at their mouth.
 var inlets: int = 0
@@ -30,7 +35,10 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldTypeD
 	def.name = DictRead.get_string(data, "name", def.id)
 	def.description = DictRead.get_string(data, "description")
 	def.elevation_bands = WorldDef.read_bands(data, "elevation_bands")
+	def.land = clampf(DictRead.get_float(data, "land", 1.0), 0.3, 1.0)
 	var middle: Dictionary = DictRead.get_dict(data, "inland_sea")
+	def.channels = clampi(DictRead.get_int(middle, "channels", 1), 0, 8)
+	def.ford = DictRead.get_string(middle, "ford")
 	def.inland_sea = _span(middle, "size", 0.4)
 	var broad: Vector2 = _span(middle, "channel", 20.0)
 	if broad != Vector2.ZERO:
@@ -46,6 +54,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldTypeD
 	def.bridge = clampi(DictRead.get_int(parting, "bridge", def.bridge), 1, 40)
 	if def.id.is_empty():
 		errors.append("world type without an id")
+	if def.channels > 1 and def.ford.is_empty():
+		errors.append("world type '%s': more than one channel needs a ford, or the land falls apart" % def.id)
 	if def.description.is_empty():
 		errors.append("world type '%s' needs a description: players choose by it" % def.id)
 	return def
@@ -53,7 +63,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldTypeD
 
 ## Whether it bends the land at all.
 func bends() -> bool:
-	return inland_sea.y > 0.0 or inlets > 0 or strait.y > 0.0
+	return land < 1.0 or inland_sea.y > 0.0 or inlets > 0 or strait.y > 0.0
 
 
 ## Two numbers from 0 to [param most]; (0, 0) when there are none.

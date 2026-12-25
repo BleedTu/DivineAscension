@@ -1,7 +1,7 @@
 class_name LandShape
 extends RefCounted
 ## Bends the heights of a world's land into the shape its type asks for ([WorldTypeDef]), before terrain is laid on them: a sea in the
-## middle with one channel to the ocean, arms of the sea winding into the land, or a strait with one bridge. Heights run from 0 (the
+## middle with channels to the ocean, arms of the sea winding into the land, a strait with one bridge, or a broader ocean. Heights run from 0 (the
 ## deepest sea) to 1 (the highest peaks). Uses only the [GameRng] it is given.
 
 ## Heights: the middle of a sea, its shallows, land just above the water, and the highest a bridge of land rises.
@@ -13,10 +13,16 @@ const BRIDGE_TOP: float = 0.58
 ## map's side.
 const RAGGED: float = 0.42
 const WINDING: float = 0.10
+## The land ends a little inside the line where the ocean's drop begins; this makes up for it.
+const COAST: float = 1.045
 ## How far an arm of the sea winds, as a share of its length.
 const ARM_WINDING: float = 0.16
 ## Beyond this share of the way from the middle of the map to its border no coast is raised: the ocean is there.
 const OCEAN: float = 0.84
+## A ford is this many tiles longer (along the channel) than the channel is broad.
+const FORD_LONG: float = 1.0
+## Pieces of land smaller than this share of all of it are not worth a ford.
+const LARGE: float = 0.05
 
 var _type: WorldTypeDef
 var _size: Vector2i
@@ -25,8 +31,10 @@ var _coast: FastNoiseLite
 var _lines: FastNoiseLite
 var _middle: Vector2 = Vector2.ZERO
 var _reach: Vector2 = Vector2.ONE
-## The tiles of the channel and of the sea's arms (1).
+## The tiles of the channels and of the sea's arms (1).
 var _dug: PackedByteArray = PackedByteArray()
+## The ways of the channels, a point every half tile.
+var _ways: Array[PackedVector2Array] = []
 var _strait_half: float = 0.0
 var _bridge_at: float = 0.0
 
@@ -42,7 +50,11 @@ static func roll(type: WorldTypeDef, size: Vector2i, rng: GameRng) -> LandShape:
 	shape._middle = Vector2(size) * Vector2(0.5 + rng.range_int(-7, 7) / 100.0, 0.5 + rng.range_int(-7, 7) / 100.0)
 	if type.inland_sea.y > 0.0:
 		shape._reach = Vector2(size) * Vector2(_between(type.inland_sea, rng), _between(type.inland_sea, rng))
-		shape._dig_channel(rng)
+		var toward: float = rng.range_int(0, 359)
+		for index: int in type.channels:
+			# Around the sea, but not evenly.
+			var turn: float = toward + (index * 360.0 + (rng.range_int(-60, 60) if index > 0 else 0)) / type.channels
+			shape._ways.append(shape._dig_channel(Vector2.from_angle(deg_to_rad(turn)), 777.0 + index * 90.0, rng))
 	if type.inlets > 0:
 		shape._dig_inlets(rng)
 	if type.strait.y > 0.0:
@@ -54,6 +66,10 @@ static func roll(type: WorldTypeDef, size: Vector2i, rng: GameRng) -> LandShape:
 ## The height at tile ([param x], [param y]), where it would be [param height].
 func at(x: int, y: int, height: float) -> float:
 	var bent: float = height
+	if _type.land < 1.0:
+		# The ocean's border drop ([WorldGenerator]) again, nearer the middle.
+		var out: float = maxf(absf(x / (_size.x - 1.0) * 2.0 - 1.0), absf(y / (_size.y - 1.0) * 2.0 - 1.0)) / (sqrt(_type.land) * COAST)
+		bent *= maxf(1.0 - pow(out, 7.0), 0.0)
 	if _type.strait.y > 0.0:
 		bent = _with_strait(x, y, bent)
 	if _type.inland_sea.y > 0.0:
@@ -79,22 +95,96 @@ func _with_strait(x: int, y: int, height: float) -> float:
 	return _with_sea(away, height, 1.4 if absf(y / (_size.y - 1.0) * 2.0 - 1.0) < OCEAN else 0.0)
 
 
-## The way of the channel: from the inland sea to the border on one side, winding.
-func _dig_channel(rng: GameRng) -> void:
-	var toward: Vector2 = Vector2.from_angle(rng.range_int(0, 359) * PI / 180.0)
+## Digs a channel from the inland sea to the border of the map, winding [param toward] there; [param own] tells its bends from others'.
+## Returns its way.
+func _dig_channel(toward: Vector2, own: float, rng: GameRng) -> PackedVector2Array:
+	var way: PackedVector2Array = PackedVector2Array()
 	var gone: float = 0.0
 	var broad: float = _type.channel.x
 	var last: Vector2 = _middle
 	while true:
 		# It starts inside the sea and ends far out in the ocean, and winds most in between.
-		var here: Vector2 = _middle + toward * gone + _bend(toward, gone, 777.0) * WINDING * minf(_size.x, _size.y) * smoothstep(0.0, _reach.length(), gone)
+		var here: Vector2 = _middle + toward * gone + _bend(toward, gone, own) * WINDING * minf(_size.x, _size.y) * smoothstep(0.0, _reach.length(), gone)
 		if not Rect2(Vector2.ZERO, _size).has_point(here):
 			break
 		if fmod(gone, 6.0) < 0.5:
 			broad = rng.range_int(_type.channel.x, _type.channel.y)
 		_dig(last, here, broad)
+		way.append(here)
 		last = here
 		gone += 0.5
+	return way
+
+
+## Joins the pieces of land the channels part, on [param map] once it has its terrain: a ford across each channel but the first where it
+## joins two of them, as near the middle of its way as possible; across the first too when the land is in pieces even so. [param wet]:
+## the terrain that is water.
+func lay_fords(content: ContentDB, map: WorldMap, wet: PackedStringArray) -> void:
+	for index: int in range(1, _ways.size()):
+		_lay_ford(content, map, wet, _ways[index])
+	if not _ways.is_empty():
+		_lay_ford(content, map, wet, _ways[0])
+
+
+## One ford across [param way], where it joins two large pieces of land; none when there is no such place.
+func _lay_ford(content: ContentDB, map: WorldMap, wet: PackedStringArray, way: PackedVector2Array) -> void:
+	var sizes: PackedInt32Array = PackedInt32Array()
+	var pieces: PackedInt32Array = _pieces(content, map, sizes)
+	var land: int = 0
+	for size: int in sizes:
+		land += size
+	var fitting: PackedInt32Array = PackedInt32Array()
+	for index: int in range(1, way.size() - 1):
+		var aside: Vector2 = (way[index + 1] - way[index - 1]).normalized().orthogonal()
+		var left: int = _bank(map, pieces, way[index], aside)
+		var right: int = _bank(map, pieces, way[index], -aside)
+		if left >= 0 and right >= 0 and left != right and mini(sizes[left], sizes[right]) >= land * LARGE:
+			fitting.append(index)
+	if fitting.is_empty():
+		return
+	var spot: Vector2 = way[fitting[floori(fitting.size() * 0.5)]]
+	var half: float = (_type.channel.y + FORD_LONG) * 0.5 + 0.6
+	for y: int in range(floori(spot.y - half), ceili(spot.y + half) + 1):
+		for x: int in range(floori(spot.x - half), ceili(spot.x + half) + 1):
+			var cell: Vector2i = Vector2i(x, y)
+			if map.in_bounds(cell) and wet.has(map.terrain_at(cell)) and Vector2(x + 0.5, y + 0.5).distance_to(spot) <= half:
+				map.set_terrain(cell, _type.ford)
+
+
+## Which piece of land lies on the side [param aside] of a channel at [param here], where a ford there would reach it; -1 for none.
+func _bank(map: WorldMap, pieces: PackedInt32Array, here: Vector2, aside: Vector2) -> int:
+	for off: float in [_type.channel.y * 0.5 + 0.6, _type.channel.y * 0.5 + 1.1] as Array[float]:
+		var cell: Vector2i = Vector2i((here + aside * off).floor())
+		if map.in_bounds(cell) and pieces[cell.y * map.width + cell.x] >= 0:
+			return pieces[cell.y * map.width + cell.x]
+	return -1
+
+
+## The pieces of land armies can walk about in on [param map]: which one each tile belongs to (-1 for none); [param sizes] gets their tiles.
+static func _pieces(content: ContentDB, map: WorldMap, sizes: PackedInt32Array) -> PackedInt32Array:
+	var walkable: PackedByteArray = PackedByteArray()
+	for terrain_id: String in map.palette:
+		walkable.append(1 if content.get_terrain(terrain_id).passable else 0)
+	var found: PackedInt32Array = PackedInt32Array()
+	found.resize(map.tiles.size())
+	found.fill(-1)
+	for first: int in map.tiles.size():
+		if found[first] >= 0 or walkable[map.tiles[first]] == 0:
+			continue
+		var piece: PackedInt32Array = PackedInt32Array([first])
+		found[first] = sizes.size()
+		var index: int = 0
+		while index < piece.size():
+			var here: Vector2i = Vector2i(piece[index] % map.width, floori(float(piece[index]) / map.width))
+			index += 1
+			for step: Vector2i in Pathfinder.STRAIGHT:
+				var next: Vector2i = here + step
+				var tile: int = next.y * map.width + next.x
+				if map.in_bounds(next) and found[tile] < 0 and walkable[map.tiles[tile]] == 1:
+					found[tile] = sizes.size()
+					piece.append(tile)
+		sizes.append(piece.size())
+	return found
 
 
 ## The sea's arms: spread around the map, each from the border inward, winding and ever narrower.

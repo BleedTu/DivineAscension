@@ -13,7 +13,7 @@ func _land(type_id: String, game_seed: int, side: int = 64) -> WorldGenerator.Re
 
 
 func _is_sea(map: WorldMap, cell: Vector2i) -> bool:
-	return ["sea", "deep_sea", "fjord"].has(map.terrain_at(cell))
+	return ["sea", "deep_sea", "fjord", "ford"].has(map.terrain_at(cell))
 
 
 ## Every tile joined to [param from] over tiles that are sea, or that are not.
@@ -31,7 +31,7 @@ func _joined(map: WorldMap, from: Vector2i, sea: bool) -> Dictionary[Vector2i, b
 
 
 func test_the_kinds_on_offer() -> void:
-	assert_eq(content.world_type_order, PackedStringArray(["continent", "inland_sea", "broken_coast", "two_lands", "highlands"]))
+	assert_eq(content.world_type_order, PackedStringArray(["continent", "great_ocean", "inland_sea", "broken_coast", "two_lands", "highlands"]))
 	assert_eq(content.get_world_type("").id, "continent", "the usual world is the default")
 	assert_null(content.get_world_type("flat"))
 	for type_id: String in content.world_type_order:
@@ -51,12 +51,70 @@ func test_every_kind_gives_a_playable_land() -> void:
 			var what: String = "%s, seed %d" % [type_id, game_seed]
 			assert_gte(made.land.size(), int(0.35 * 64 * 64), what)
 			assert_eq(made.starts.size(), 2, what)
-			assert_true(_joined(made.map, made.starts[0], false).has(made.starts[1]) and made.starts[0] != made.starts[1], what)
+			assert_true(made.land.has(made.starts[0]) and made.land.has(made.starts[1]) and made.starts[0] != made.starts[1], what)
 			assert_gt(made.placements.size(), 80, what)
 			assert_eq(_land(type_id, game_seed).map.tiles, made.map.tiles, "the same seed, the same land: " + what)
 
 
-func test_the_inland_sea_reaches_the_ocean_through_one_channel() -> void:
+func test_the_great_ocean_leaves_a_fifth_less_land() -> void:
+	var usual: int = 0
+	var less: int = 0
+	for game_seed: int in 4:
+		for cell: int in 128 * 128:
+			var at: Vector2i = Vector2i(cell % 128, floori(cell / 128.0))
+			usual += 0 if _is_sea(_kept("continent", game_seed), at) else 1
+			less += 0 if _is_sea(_kept("great_ocean", game_seed), at) else 1
+	assert_between(less / float(usual), 0.76, 0.84)
+
+
+## A map of 128 x 128 tiles, made once.
+var _maps: Dictionary[String, WorldMap] = {}
+
+
+func _kept(type_id: String, game_seed: int) -> WorldMap:
+	var key: String = "%s %d" % [type_id, game_seed]
+	if not _maps.has(key):
+		_maps[key] = _land(type_id, game_seed, 128).map
+	return _maps[key]
+
+
+func test_armies_wade_through_two_of_the_inland_seas_three_channels() -> void:
+	for game_seed: int in 6:
+		var made: WorldGenerator.Result = _land("inland_sea", game_seed, 128)
+		var what: String = "seed %d" % game_seed
+		# The fords, each a few tiles that hang together.
+		var left: Dictionary[Vector2i, bool] = {}
+		for y: int in 128:
+			for x: int in 128:
+				if made.map.terrain_at(Vector2i(x, y)) == "ford":
+					left[Vector2i(x, y)] = true
+		var fords: int = 0
+		while not left.is_empty():
+			fords += 1
+			var line: Array[Vector2i] = [left.keys()[0]]
+			while not line.is_empty():
+				var here: Vector2i = line.pop_back()
+				left.erase(here)
+				for step: Vector2i in Pathfinder.STRAIGHT:
+					if left.has(here + step):
+						line.append(here + step)
+		assert_between(fords, 2, 3, what)
+		# Without them the land falls into pieces; with them it hangs together.
+		var land: int = 0
+		for tile: int in 128 * 128:
+			land += 0 if _is_sea(made.map, Vector2i(tile % 128, floori(tile / 128.0))) else 1
+		assert_gt(made.land.size(), roundi(land * 0.9), "the land is joined, " + what)
+		var dry: int = _joined(made.map, made.starts[0], false).size()
+		assert_lt(dry, roundi(land * 0.9), "only by the fords, " + what)
+
+
+func test_more_than_one_channel_needs_a_ford() -> void:
+	var errors: PackedStringArray = PackedStringArray()
+	WorldTypeDef.from_dict({"id": "x", "description": "x", "inland_sea": {"size": [0.1, 0.2], "channels": 3}}, errors)
+	assert_eq(errors.size(), 1)
+
+
+func test_the_inland_sea_reaches_the_ocean() -> void:
 	for game_seed: int in 6:
 		var map: WorldMap = _land("inland_sea", game_seed, 128).map
 		var ocean: Dictionary[Vector2i, bool] = _joined(map, Vector2i.ZERO, true)

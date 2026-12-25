@@ -132,6 +132,11 @@ static func _waters(sea: SeaDef, above: WorldMap) -> PackedByteArray:
 	return wet
 
 
+## How many patches a sea of [param wet] tiles has ([member SeaDef.patch_waters]) on a map [param side] times as wide as the base size.
+static func patch_count(sea: SeaDef, wet: int, side: float) -> int:
+	return maxi(roundi(wet / (sea.patch_waters * maxf(side, 0.1))), 1)
+
+
 ## The tiles of the biome that lies in patches (1): blobs grown from spots in the deep near its edge, far from each other.
 static func _patches(sea: SeaDef, above: WorldMap, wet: PackedByteArray, rng: GameRng, side: float) -> PackedByteArray:
 	var taken: PackedByteArray = PackedByteArray()
@@ -143,7 +148,7 @@ static func _patches(sea: SeaDef, above: WorldMap, wet: PackedByteArray, rng: Ga
 		if wet[tile] == 1 and sea.deep.has(above.palette[above.tiles[tile]]):
 			spots.append(Vector2i(tile % above.width, floori(float(tile) / above.width)))
 	var middles: Array[Vector2i] = []
-	var count: int = maxi(roundi(sea.patches * side), 1)
+	var count: int = patch_count(sea, wet.count(1), side)
 	var apart: float = maxf(above.width / (count + 1.0), 8.0)
 	for _patch: int in count:
 		for _try: int in TRIES:

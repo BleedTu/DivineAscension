@@ -25,6 +25,9 @@ uniform sampler2D water_tint : filter_linear;
 uniform sampler2D water_murk : filter_linear;
 uniform sampler2D water_life : filter_linear;
 uniform sampler2D water_glimmer : filter_linear;
+// How thick dark clouds hang there (red).
+uniform sampler2D water_miasma : filter_linear;
+uniform vec3 miasma_colour : source_color = vec3(0.05, 0.065, 0.115);
 
 // Sunlight gathered by waves: bright nets that never repeat to the eye.
 float ripples(vec2 at, float time) {
@@ -90,9 +93,21 @@ void fragment() {
 	// Shafts of light, slanting down from the surface. Each stands at its place on the map and only swells and fades there.
 	if (life.r > 0.01) {
 		float across = (world.x + world.y * 0.42) / 1100.0;
-		float shaft = texture(noise, vec2(across * 0.55, TIME * 0.007)).r * 0.6 + texture(noise, vec2(across * 1.7, 0.4 + TIME * 0.010)).r * 0.4;
+		float shaft = texture(noise, vec2(across * 0.55, TIME * 0.0032)).r * 0.6 + texture(noise, vec2(across * 1.7, 0.4 + TIME * 0.0045)).r * 0.4;
 		float reach = texture(noise, vec2(across * 0.4 + 0.63, (world.y - world.x * 0.42) / 3400.0)).r;
 		col += glimmer * smoothstep(0.5, 0.78, shaft) * smoothstep(0.36, 0.6, reach) * life.r * 0.32;
+	}
+	// Miasma: dark clouds creeping over the ground in slow tongues, thin enough in places to see what stands there.
+	float foul = texture(water_miasma, at).r * calm;
+	if (foul > 0.02) {
+		vec2 there = world / 1350.0;
+		vec2 turn = vec2(texture(noise, there * 0.8 + vec2(TIME * 0.0045, TIME * 0.003)).r, texture(noise, there * 0.8 + vec2(0.37 - TIME * 0.004, 0.61)).r) - 0.5;
+		float thick = texture(noise, there + turn * 0.42 + vec2(-TIME * 0.0065, TIME * 0.004)).r * 0.62
+			+ texture(noise, there * 2.9 + turn * 0.9 + vec2(TIME * 0.011, -TIME * 0.007)).r * 0.38;
+		float cloud = smoothstep(0.66 - 0.30 * foul, 0.90 - 0.34 * foul, thick);
+		float rim = cloud * (1.0 - cloud) * 4.0;
+		col = mix(col, miasma_colour * (0.45 + 0.8 * thick), cloud * min(foul * 1.35, 0.90));
+		col += glimmer * rim * foul * 0.035;
 	}
 	col *= bright;
 	// What glows by itself lights what is around it.

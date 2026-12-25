@@ -48,8 +48,47 @@ func test_every_biome_has_a_look_of_its_own() -> void:
 	assert_eq(looks.size(), 5)
 	var map: WorldMap = Game.core.state.worlds[below]
 	var look: DepthsLook = DepthsLook.of(sea, map)
-	for picture: ImageTexture in [look.tint, look.murk, look.life, look.glimmer]:
+	for picture: ImageTexture in [look.tint, look.murk, look.life, look.glimmer, look.miasma]:
 		assert_eq(Vector2i(picture.get_size()), Vector2i(map.width, map.height), "a pixel a tile")
+
+
+func test_dark_clouds_hang_over_the_ruins_and_a_little_beyond() -> void:
+	var sea: SeaDef = Game.content.get_world("underwater").sea
+	var map: WorldMap = WorldMap.create("underwater", 60, 40, "abyssal_plain")
+	for y: int in range(15, 25):
+		for x: int in range(20, 30):
+			map.set_terrain(Vector2i(x, y), "ruin_streets")
+	var clouds: Image = DepthsLook.of(sea, map).miasma.get_image()
+	assert_gt(clouds.get_pixel(25, 20).r, 0.6, "over the city")
+	assert_between(clouds.get_pixel(31, 20).r, 0.05, 0.6, "thinner beside it")
+	assert_lt(clouds.get_pixel(50, 5).r, 0.02, "none far away")
+
+
+func test_steam_and_kelp_move() -> void:
+	assert_eq(DecorLayer._moves_of(Game.content.get_terrain("vent_field")), DecorLayer.WITH_STEAM)
+	assert_eq(DecorLayer._moves_of(Game.content.get_terrain("kelp_forest")), DecorLayer.IN_SURGE)
+	assert_eq(DecorLayer._moves_of(Game.content.get_terrain("forest")), DecorLayer.IN_WIND)
+	assert_eq(DecorLayer._moves_of(Game.content.get_terrain("collapsed_halls")), DecorLayer.STILL_ART)
+	var mouths: PackedVector4Array = DecorLayer.mouths_of("vent_field")
+	var pictures: int = PlaceholderArt.decor("vent_field").size()
+	assert_eq(mouths.size(), pictures * DecorLayer.MOUTHS, "for every picture")
+	for picture: int in pictures:
+		var first: Vector4 = mouths[picture * DecorLayer.MOUTHS]
+		assert_true(first.z > 0.0 and first.x > 0.1 and first.x < 0.9 and first.y > 0.1 and first.y < 0.9, "steam rises from picture %d" % picture)
+	assert_true(DecorLayer.mouths_of("forest").is_empty())
+
+
+func test_nothing_stands_over_the_side_of_the_world() -> void:
+	var map: WorldMap = WorldMap.create("underwater", 6, 3, "kelp_forest")
+	map.above = 0
+	var rows: DecorLayer.Rows = DecorLayer.prepare(Game.content, map, 1)
+	for _row: int in 3:
+		DecorLayer.fill_row(rows)
+	var wide: float = 6.0 * PlaceholderArt.MAP_TILE
+	for items: Array in rows.pieces.values():
+		for item: DecorLayer.Item in items:
+			var over: float = item.rect.size.x * DecorLayer.OVER_EDGE + 0.01
+			assert_true(item.rect.position.x >= -over and item.rect.end.x <= wide + over, str(item.rect))
 
 
 func test_currents_are_drawn_along_their_way() -> void:

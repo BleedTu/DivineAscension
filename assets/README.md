@@ -8,8 +8,8 @@ rules (CoE5 modding manual).
 | --- | --- | --- | --- |
 | `units/` | `<unit id>.png` from `data/units.json` | `units/dawn_herald.png` | **64 × 64**; large and huge beings **128 × 128**; size 3 and 4 also **256 × 256** |
 | `items/` | `<item id>.png` from `data/items.json` | `items/iron_helm.png` | **32 × 32** or **64 × 64** |
-| `terrain/` | `<terrain id>.png` from `data/terrain.json` | `terrain/forest.png` | **64 × 64** (or 32 × 32, 96 × 96); or a sheet of 4 × 4 tiles, **256 × 256** |
-| `decor/` | made by `tools/cut_decor.gd` from a sheet of **256 × 256** cells | `decor/forest_1.png` | one tile a cell; dense: a strip of cells |
+| `terrain/` | `<terrain id>.png` from `data/terrain.json` | `terrain/forest.png` | **64 × 64** (or 32 × 32, 96 × 96); or a sheet of 4 × 4 tiles, **256 × 256** (or **512 × 512**, finer and smoothed; set mipmaps on in its `.import`) |
+| `decor/` | made by `tools/cut_decor.gd` from a sheet of **256 × 256** cells | `decor/forest_1.png` | one tile a cell; dense: a strip of cells. `<terrain id>_steam.json`: where steam rises from the pictures of a terrain with `"motion": "steam"` ("mouths": for each picture up to 5 of [x, y, breadth], as shares of the picture) |
 | `sites/` | `<site id>.png` from `data/sites.json` | `sites/citadel.png` | **56 × 56** (or 28 × 28, 84 × 84) |
 | `battle/` | `<object id>.png` from `data/battlefield.json` | `battle/tree.png` | **24 × 24** (or 48 × 48, 72 × 72) |
 | `ui/` | `portal.png`: the mark in the top left corner of a tile with a way to another world | `ui/portal.png` | **20 × 20** (or 40 × 40) |
