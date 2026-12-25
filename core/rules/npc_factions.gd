@@ -13,7 +13,9 @@ extends RefCounted
 ## kind of site in [member FactionDef.patrol_from] it holds, and every patrol walks with the movement it has
 ## toward one of the faction's sites picked at random, then the next. A patrol attacks what it meets within reach
 ## only when it is clearly stronger: the armies of players it is hostile to, bandits and monsters roaming off
-## sites, and its own sites someone took. It never takes other sites, so it walks around them.
+## sites, and its own sites someone took. It never takes other sites, so it walks around them. It knows of foes only what any of its faction's
+## armies and sites sees ([Eyes]); its orders, and which of the faction's sites are lost, it is told plainly. How far it walks in a month
+## varies ([method Guide.tiles_of]).
 
 
 ## Adds a seat for every NPC faction that has one of [param world_ids] among its worlds, after the players' seats.
@@ -127,8 +129,9 @@ static func _patrol(content: ContentDB, state: GameState, player: PlayerState, f
 		player.patrols[raised.id] = -1
 	ids = player.patrols.keys()
 	ids.sort()
+	var eyes: Eyes = Eyes.of_player(content, state, player) if not ids.is_empty() else null
 	for army_id: int in ids:
-		events.append_array(_walk(content, state, player, faction, state.armies[army_id]))
+		events.append_array(_walk(content, state, player, faction, state.armies[army_id], eyes))
 	return events
 
 
@@ -178,38 +181,45 @@ static func raise(content: ContentDB, state: GameState, owner_id: int, pos: Worl
 
 
 ## Moves [param army] for the month: an attack it is sure of within reach, else on toward its goal.
-static func _walk(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, army: ArmyState) -> Array[GameEvent]:
+static func _walk(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, army: ArmyState, eyes: Eyes) -> Array[GameEvent]:
 	if army.attack_target != null or army.ap <= 0:
 		return []
-	var hunt: WorldPos = Imperium.hunted(content, state, player, army)
+	var hunt: WorldPos = Imperium.hunted(content, state, player, army, eyes)
 	if hunt == null and state.sites.has(player.feud):
 		hunt = state.sites[player.feud].pos
 	# Working out where it can go is the costly part: a patrol with nothing to attack within a month's march and
 	# nowhere to go (an NPC senator's at its only villa) skips it.
-	var quiet: bool = hunt == null and _quiet(content, state, player, faction, army)
+	var quiet: bool = hunt == null and _quiet(content, state, player, faction, army, eyes)
 	var goal: SiteState = null
 	if quiet:
 		goal = _goal(state, player, army)
 		if goal == null:
 			return []
+	var tiles: int = Guide.tiles_of(content, state, MindsDef.GOAL)
+	if quiet and tiles == 0:
+		return []
 	var reach: Pathfinder.Reach = MovementRules.reach_of(content, state, army)
 	var nodes: Array[Vector3i] = reach.costs.keys()
 	nodes.sort()
 	if not quiet:
-		var prey: Vector3i = _prey(content, state, player, faction, army, reach)
+		var prey: Vector3i = _prey(content, state, player, faction, army, reach, eyes)
 		if prey != NO_NODE:
 			return MoveCommand.create(player.id, army.id, Pathfinder.pos_of(prey)).apply(content, state)
 		for node: Vector3i in nodes:
 			var lost: SiteState = state.site_at(Pathfinder.pos_of(node))
-			if reach.can_reach(node) and lost != null and _lost(content, state, player, faction, lost) \
-					and state.armies_at(lost.pos).is_empty():
+			if not reach.can_reach(node) or lost == null or not _lost(content, state, player, faction, lost):
+				continue
+			if not eyes.sees(lost.pos):
+				# They go and look who is there.
+				return approach(content, state, player, army, reach, nodes, lost.pos)
+			if state.armies_at(lost.pos).is_empty():
 				return MoveCommand.create(player.id, army.id, lost.pos).apply(content, state)
 		if hunt != null:
-			return approach(content, state, player, army, reach, nodes, hunt)
+			return approach(content, state, player, army, reach, nodes, hunt, tiles)
 		goal = _goal(state, player, army)
 	if goal == null:
 		return []
-	return approach(content, state, player, army, reach, nodes, goal.pos)
+	return approach(content, state, player, army, reach, nodes, goal.pos, tiles)
 
 
 ## The site [param army] walks to: the one it was going to, or a new one once there or when it was lost.
@@ -221,10 +231,10 @@ static func _goal(state: GameState, player: PlayerState, army: ArmyState) -> Sit
 	return goal
 
 
-## Whether nothing [param army] could attack (an army of independents or of a player it is hostile to, off a site
+## Whether nothing that [param army] knows of and could attack (an army of independents or of a player it is hostile to, off a site
 ## or on one of its faction's sites someone took) is within a
 ## month's march of it: its movement points in tiles, each step costing at least one, plus the tile it attacks.
-static func _quiet(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, army: ArmyState) -> bool:
+static func _quiet(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, army: ArmyState, eyes: Eyes) -> bool:
 	var radius: int = army.ap + 1
 	for dy: int in range(-radius, radius + 1):
 		for dx: int in range(-radius, radius + 1):
@@ -235,15 +245,16 @@ static func _quiet(content: ContentDB, state: GameState, player: PlayerState, fa
 			if held != null and not _lost(content, state, player, faction, held):
 				continue
 			for other: ArmyState in state.armies_at(at):
-				if other.owner != player.id and (other.owner < 0 or Relations.LEVELS.find(Relations.level(content, state,
+				if other.owner != player.id and eyes.sees_army(content, state, other) and (other.owner < 0 or Relations.LEVELS.find(Relations.level(content, state,
 						player.id, other.owner)) <= Relations.LEVELS.find(Relations.HOSTILE)):
 					return false
 	return true
 
 
-## Moves [param army] as near to [param goal] as it gets this month, past nobody else's sites or armies.
+## Moves [param army] as near to [param goal] as it gets this month, past nobody else's sites or armies, and at most [param tiles] tiles
+## away ([method Guide.tiles_of]).
 static func approach(content: ContentDB, state: GameState, player: PlayerState, army: ArmyState, reach: Pathfinder.Reach,
-		nodes: Array[Vector3i], goal: WorldPos) -> Array[GameEvent]:
+		nodes: Array[Vector3i], goal: WorldPos, tiles: int = Guide.ALL) -> Array[GameEvent]:
 	var best: Vector3i = NO_NODE
 	var best_gap: int = _gap(army.pos, goal)
 	var best_cost: int = 0
@@ -252,7 +263,7 @@ static func approach(content: ContentDB, state: GameState, player: PlayerState, 
 			continue
 		var pos: WorldPos = Pathfinder.pos_of(node)
 		var site: SiteState = state.site_at(pos)
-		if site != null and site.owner != player.id:
+		if site != null and site.owner != player.id or _gap(pos, army.pos) > tiles:
 			continue
 		var crowded: bool = false
 		for other: ArmyState in state.armies_at(pos):
@@ -272,9 +283,9 @@ static func approach(content: ContentDB, state: GameState, player: PlayerState, 
 const NO_NODE: Vector3i = Vector3i(-1, -1, -1)
 
 
-## What within reach [param army] is sure to beat and may attack (see the class notes), or [constant NO_NODE].
+## What within reach [param army] sees, is sure to beat and may attack (see the class notes), or [constant NO_NODE].
 static func _prey(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, army: ArmyState,
-		reach: Pathfinder.Reach) -> Vector3i:
+		reach: Pathfinder.Reach, eyes: Eyes) -> Vector3i:
 	var own: float = power_of(content, [army])
 	var best: Vector3i = NO_NODE
 	var best_cost: int = 0
@@ -290,6 +301,8 @@ static func _prey(content: ContentDB, state: GameState, player: PlayerState, fac
 				and site.id != player.feud:
 			continue
 		var foes: Array[ArmyState] = state.armies_at(pos)
+		if not eyes.sees(pos) or foes.any(func(foe: ArmyState) -> bool: return not eyes.sees_army(content, state, foe)):
+			continue
 		var willing: bool = site != null
 		for foe: ArmyState in foes:
 			if foe.owner >= 0 and Relations.LEVELS.find(Relations.level(content, state, player.id, foe.owner)) \

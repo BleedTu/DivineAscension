@@ -156,6 +156,8 @@ var _sites: Node2D
 var _armies: Node2D
 ## The chests, over the armies.
 var _chests: ChestMarks
+## What the bands know and want, a cheat (hidden unless the debug panel shows it).
+var minds: MindsLayer
 ## Where the drawing functions of sites and army cards draw: the layer being drawn.
 var _canvas: CanvasItem
 var _name_font: SystemFont
@@ -207,6 +209,9 @@ func _ready() -> void:
 	_armies.draw.connect(_draw_armies)
 	_chests = ChestMarks.new()
 	add_child(_chests)
+	minds = MindsLayer.new()
+	minds.visible = false
+	add_child(minds)
 	add_child(regions.badges)
 	_ghost = Node2D.new()
 	_ghost.z_index = 1
@@ -1236,6 +1241,8 @@ func _redraw() -> void:
 	_sites.queue_redraw()
 	_armies.queue_redraw()
 	_lay_chests()
+	minds.world_index = world_index
+	minds.queue_redraw()
 
 
 ## Makes every world's art anew (a game started, or art read anew). Each is started at once (its pictures are made

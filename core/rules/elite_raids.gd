@@ -7,7 +7,7 @@ extends RefCounted
 ## - They have no camp and hold nothing. They hide in the regions beside theirs, and are seen only from near by, or by towers
 ##   that see far ([method Stealth.hidden_from]).
 ## - Every few months each band rides out to a site of their old ruler whose guards are too weak to stop them ([method open_to]), in their
-##   own region or one beside it (after a year up to two away), takes goods and carries off commoners ([method _rob]), and hides again.
+##   own region or one beside it (how strong they are they only guess until they see them, [method Guide.guess]; after a year up to two away), takes goods and carries off commoners ([method _rob]), and hides again.
 ## - The captives are sold bit by bit, from the first month on ([method _sell]). With the gold they hire more men ([method _hire]).
 ## - A band beaten in battle loses everything it carries ([method drop]): the captives not sold yet go home, and the victor gets the goods.
 ## - They cannot win and never stop by themselves. Those who give up are elites of their region again; hired men leave.
@@ -86,6 +86,7 @@ static func march(content: ContentDB, state: GameState, seat: PlayerState, event
 	# The sites (ids) others ride to already.
 	var claimed: Dictionary[int, bool] = {}
 	var lands: Array[int] = hunting_grounds(content, state, seat)
+	var eyes: Eyes = Eyes.of_player(content, state, seat)
 	for army: ArmyState in state.armies_of(seat.id).duplicate():
 		if rebellion.fleeing.has(army.id) or army.attack_target != null:
 			continue
@@ -94,7 +95,7 @@ static func march(content: ContentDB, state: GameState, seat: PlayerState, event
 		var haul: HaulState = rebellion.hauls[army.id]
 		var target: SiteState = null
 		if state.turn >= haul.next and not RebelMoves.outmatched(content, state, seat, army):
-			target = _target(content, state, seat, army, haul, lands, claimed)
+			target = _target(content, state, seat, army, haul, lands, claimed, eyes)
 		if target == null:
 			_go_hide(content, state, seat, army, haul, events)
 			continue
@@ -105,6 +106,10 @@ static func march(content: ContentDB, state: GameState, seat: PlayerState, event
 			haul.last = target.id
 			continue
 		if Rebellions._gap(target.pos.cell, army.pos.cell) > 1:
+			continue
+		if not open_to(content, state, seat, army, target, Eyes.of_army(content, state, army)):
+			# From near by they see that it is too strong.
+			haul.last = target.id
 			continue
 		events.append(_rob(content, state, seat, army, haul, target))
 		haul.last = target.id
@@ -126,14 +131,14 @@ static func hunting_grounds(content: ContentDB, state: GameState, seat: PlayerSt
 
 ## The site [param army] raids: one open to it that pays most for the way, none of [param claimed], and not the one it raided last if there is
 ## another; null for none.
-static func _target(content: ContentDB, state: GameState, seat: PlayerState, army: ArmyState, haul: HaulState, lands: Array[int], claimed: Dictionary[int, bool]) -> SiteState:
+static func _target(content: ContentDB, state: GameState, seat: PlayerState, army: ArmyState, haul: HaulState, lands: Array[int], claimed: Dictionary[int, bool], eyes: Eyes) -> SiteState:
 	var best: SiteState = null
 	var most: float = 0.0
 	if army.pos.world != seat.rebellion.place.x:
 		return null
 	for region: int in lands:
 		for site: SiteState in RegionControl.sites_in(content, state, army.pos.world, region):
-			if claimed.has(site.id) or not open_to(content, state, seat, army, site):
+			if claimed.has(site.id) or not open_to(content, state, seat, army, site, eyes):
 				continue
 			var def: SiteDef = content.get_site(site.def_id)
 			var worth: float = (5.0 + Rebellions.worth_of(content, def) + (10.0 if def.housing > 0 else 0.0)) / (3.0 + Rebellions._gap(site.pos.cell, army.pos.cell))
@@ -145,17 +150,19 @@ static func _target(content: ContentDB, state: GameState, seat: PlayerState, arm
 
 
 ## Whether [param army] can rob [param site]: it is worth it, and the troops and garrison there, behind their walls, are too weak to stop it, and no
-## stronger army is near by.
-static func open_to(content: ContentDB, state: GameState, seat: PlayerState, army: ArmyState, site: SiteState) -> bool:
+## stronger army is near by. What [param eyes] do not see they only guess; null: they see everything.
+static func open_to(content: ContentDB, state: GameState, seat: PlayerState, army: ArmyState, site: SiteState, eyes: Eyes = null) -> bool:
 	if not Mutiny.worth_robbing(content, state, seat, site):
 		return false
 	var own: float = NpcFactions.power_of(content, [army])
 	var guards: float = NpcFactions.power_of(content, ConquestRules.hostile_armies_at(content, state, site.pos, seat.id)) + ConquestRules.garrison_power(content, state, site, seat.id)
+	if eyes != null and not eyes.sees(site.pos):
+		guards = Guide.guess(content, state, guards, [site.id])
 	if guards > 0.0 and own < guards * ConquestRules.wall_factor(content, site) * content.rebellions.odds:
 		return false
 	var patrols: float = 0.0
 	for foe: ArmyState in state.armies_within(site.pos.world, Rect2i(site.pos.cell - Vector2i.ONE * PATROL, Vector2i.ONE * (PATROL * 2 + 1))):
-		if foe.owner == seat.rebellion.against and not foe.leaderless() and not Builders.leads(content, foe):
+		if foe.owner == seat.rebellion.against and (eyes == null or eyes.sees_army(content, state, foe)) and not foe.leaderless() and not Builders.leads(content, foe):
 			patrols += NpcFactions.power_of(content, [foe])
 	return patrols <= own
 

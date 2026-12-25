@@ -9,6 +9,8 @@ extends RefCounted
 ##   at peace with they leave alone, until attacked;
 ## - one band always stays at their camp. A band near a stronger enemy goes back to the camp; one with nothing to attack
 ##   guards a site of theirs without a guard, or marches on the next one they want;
+## - they know the sites of their region, but of the armies there only those they see ([Eyes]); how strong a site is that nobody of theirs
+##   sees they only guess ([method Guide.guess]), and they attack nothing they have not seen;
 ## - soldiers ([Mutiny]) plunder what they come past outside the region, and raid from it once they have won;
 ## - elites hold nothing: they hide and raid ([EliteRaids]);
 ## - leaders ([Usurpers]) march on their old ruler's home once they are strong enough; given a region of their own, they take land nobody
@@ -23,8 +25,9 @@ const NEAR: int = 3
 ## Something in the region they want.
 class Prey:
 	var pos: WorldPos = null
-	## The power that defends it, and how much they want it.
+	## The power that defends it (a guess unless it is [member seen]), and how much they want it.
 	var power: float = 0.0
+	var seen: bool = true
 	var worth: float = 0.0
 
 
@@ -121,7 +124,7 @@ static func _march(content: ContentDB, state: GameState, seat: PlayerState, even
 		reaches[keeper] = MovementRules.reach_of(content, state, bands[0])
 	if bands.is_empty():
 		return
-	var preys: Array[Prey] = _preys(content, state, seat)
+	var preys: Array[Prey] = _preys(content, state, seat, Eyes.of_player(content, state, seat))
 	var busy: Dictionary[int, bool] = {}
 	var soldiers: bool = seat.rebellion.class_id == ClassesDef.SOLDIERS
 	var robbed: Dictionary[int, bool] = {}
@@ -138,13 +141,15 @@ static func _march(content: ContentDB, state: GameState, seat: PlayerState, even
 			continue
 		var goal: WorldPos = _goal(content, state, seat, army, camp, preys)
 		if goal != null and not goal.equals(army.pos):
-			events.append_array(NpcFactions.approach(content, state, seat, army, reaches[army.id], _sorted(reaches[army.id].costs), goal))
+			# From a stronger enemy they go as fast as they can.
+			var tiles: int = Guide.ALL if outmatched(content, state, seat, army) else Guide.tiles_of(content, state, MindsDef.GOAL)
+			events.append_array(NpcFactions.approach(content, state, seat, army, reaches[army.id], _sorted(reaches[army.id].costs), goal, tiles))
 		if soldiers and not seat.rebellion.free:
 			events.append_array(Mutiny.plunder(content, state, seat, army, robbed))
 
 
 ## What there is to take or beat in the region, the best first; for leaders with a region of their own also land beside it nobody holds.
-static func _preys(content: ContentDB, state: GameState, seat: PlayerState) -> Array[Prey]:
+static func _preys(content: ContentDB, state: GameState, seat: PlayerState, eyes: Eyes) -> Array[Prey]:
 	var place: Vector2i = seat.rebellion.place
 	var map: RegionMap = state.worlds[place.x].regions
 	var found: Array[Prey] = []
@@ -156,6 +161,7 @@ static func _preys(content: ContentDB, state: GameState, seat: PlayerState) -> A
 		prey.pos = site.pos
 		prey.power = (NpcFactions.power_of(content, ConquestRules.hostile_armies_at(content, state, site.pos, seat.id)) \
 			+ ConquestRules.garrison_power(content, state, site, seat.id)) * ConquestRules.wall_factor(content, site)
+		_look_at(content, state, prey, eyes, site)
 		prey.worth = 5.0 + Rebellions.worth_of(content, def) + (20.0 if site.pos.cell == map.list[place.y].centre else 0.0)
 		found.append(prey)
 	for region: int in map.neighbours_of(place.y) if Usurpers.settled(seat) else PackedInt32Array():
@@ -166,12 +172,13 @@ static func _preys(content: ContentDB, state: GameState, seat: PlayerState) -> A
 			var prey: Prey = Prey.new()
 			prey.pos = site.pos
 			prey.power = NpcFactions.power_of(content, ConquestRules.hostile_armies_at(content, state, site.pos, seat.id))
+			_look_at(content, state, prey, eyes, site)
 			prey.worth = 1.0 + Rebellions.worth_of(content, def) / 10.0
 			found.append(prey)
 	for army: ArmyState in state.armies_on(place.x):
 		if army.owner == seat.id or map.region_at(army.pos.cell) != place.y or state.site_at(army.pos) != null \
 				or (army.band == null if army.owner < 0 else not Relations.at_war(content, state, seat.id, army.owner)) \
-				or found.any(func(other: Prey) -> bool: return other.pos.equals(army.pos)):
+				or not eyes.sees_army(content, state, army) or found.any(func(other: Prey) -> bool: return other.pos.equals(army.pos)):
 			continue
 		var prey: Prey = Prey.new()
 		prey.pos = army.pos
@@ -183,9 +190,18 @@ static func _preys(content: ContentDB, state: GameState, seat: PlayerState) -> A
 	return found
 
 
+## Whether [param eyes] see [param prey], the site [param site]; if not, its power is only a guess.
+static func _look_at(content: ContentDB, state: GameState, prey: Prey, eyes: Eyes, site: SiteState) -> void:
+	prey.seen = eyes.sees(prey.pos)
+	if not prey.seen:
+		prey.power = Guide.guess(content, state, prey.power, [site.id])
+
+
 ## Sends as many of the free [param bands] against [param prey] as it takes, when they get there this month and are enough.
 static func _strike(content: ContentDB, state: GameState, seat: PlayerState, prey: Prey, bands: Array[ArmyState],
 		reaches: Dictionary[int, Pathfinder.Reach], busy: Dictionary[int, bool], events: Array[GameEvent]) -> void:
+	if not prey.seen:
+		return
 	var node: Vector3i = Pathfinder.node(prey.pos)
 	var sent: Array[ArmyState] = []
 	var power: float = 0.0

@@ -276,3 +276,124 @@ func test_the_beasts_of_an_event_roam() -> void:
 	assert_eq(beasts.band.def_id, "monsters")
 	var guards: ArmyState = Independents.spawn_band(core.content, core.state, "village_militia", WorldPos.at(0, Vector2i(5, 5)))
 	assert_null(guards.band)
+
+
+# --- What they know ---
+
+## A wide field with a camp at one end; the band of [param units] stands at [param cell].
+func _wide(cell: Vector2i, units: Dictionary[String, int] = {"bandit": 6}) -> ArmyState:
+	var row: String = "p".repeat(30)
+	core = TestFixtures.arena(PackedStringArray([row, row, row, row, row, row, row, row, row, row]))
+	core.state.roaming = true
+	core.state.armies.clear()
+	core.state.wildlife_rest[0] = 100000
+	return _band("bandits", cell, units, BandState.RAID)
+
+
+func _think(band: ArmyState) -> void:
+	Bands._think(core.content, core.state, band, core.content.bands[band.band.def_id], Eyes.of_army(core.content, core.state, band))
+
+
+func test_a_band_sees_as_far_as_any_army_and_hears_only_whispers_of_the_rest() -> void:
+	var band: ArmyState = _wide(Vector2i(3, 5))
+	var village: SiteState = TestFixtures.add_site(core, "village", Vector2i(14, 5), 0)
+	_think(band)
+	assert_null(band.band.goal, "too far away to see")
+	assert_not_null(band.band.whisper, "but it hears that there is something")
+	band.pos = WorldPos.at(0, Vector2i(14 - core.content.sight_army, 5))
+	_think(band)
+	assert_true(band.band.goal != null and band.band.goal.equals(village.pos), "now it sees it")
+	assert_null(band.band.whisper)
+
+
+func test_whispers_are_rough_and_now_and_then_wrong() -> void:
+	var band: ArmyState = _wide(Vector2i(3, 5))
+	var truth: WorldPos = WorldPos.at(0, Vector2i(16, 5))
+	var costs: Dictionary[String, int] = Bands._costs(core.content, band)
+	var exact: int = 0
+	var wrong: int = 0
+	for _time: int in 300:
+		var off: int = Bands._gap(Guide.whisper(core.content, core.state, band.pos, truth, costs), truth)
+		exact += 1 if off == 0 else 0
+		wrong += 1 if off > core.content.minds.blur.y else 0
+	assert_lt(exact, 90, "mostly not the very tile")
+	assert_between(wrong, 10, 75, "one in seven or so leads elsewhere")
+
+
+func test_what_is_too_strong_they_learn_only_when_they_see_it() -> void:
+	var band: ArmyState = _wide(Vector2i(3, 5))
+	var village: SiteState = TestFixtures.add_site(core, "village", Vector2i(14, 5), 0)
+	band.band.goal = village.pos.duplicate_pos()
+	band.band.known = [village.id] as Array[int]
+	var guards: ArmyState = TestFixtures.add_army(core, 0, Vector2i(14, 5), {"dawn_herald": 1, "dawn_spearman": 40})
+	_think(band)
+	assert_not_null(band.band.goal, "from afar they know nothing of the guards")
+	band.pos = WorldPos.at(0, Vector2i(12, 5))
+	_think(band)
+	assert_null(band.band.goal, "now they see them")
+	assert_does_not_have(band.band.known, village.id, "and remember")
+	assert_not_null(core.state.get_army(guards.id))
+
+
+func test_a_camp_remembers_where_raids_paid() -> void:
+	core.state.rng = GameRng.from_seed(5)
+	var camp: SiteState = TestFixtures.add_site(core, "bandit_camp", CAMP)
+	var village: SiteState = TestFixtures.add_site(core, "village", Vector2i(8, 5), 0)
+	TestFixtures.add_army(core, GameState.NEUTRAL, CAMP, {"bandit": 12})
+	var robber: ArmyState = _band("bandits", Vector2i(8, 5), {"bandit": 5}, BandState.RAID, camp.id)
+	robber.band.goal = village.pos.duplicate_pos()
+	Bands.arrive(core.content, core.state, robber)
+	assert_eq(robber.band.known, [village.id] as Array[int])
+	robber.pos = camp.pos.duplicate_pos()
+	Bands.arrive(core.content, core.state, robber)
+	assert_eq(camp.remembers, [village.id] as Array[int], "home again, the others hear of it")
+	var order: Bands.Order = Bands.Order.new()
+	order.site = camp
+	order.guard = Bands.guard_of(core.state, camp)
+	order.count = 6
+	order.errand = BandState.RAID
+	Bands._leave(core.content, core.state, order)
+	var next: ArmyState = core.state.armies_of(GameState.NEUTRAL, true).filter(func(army: ArmyState) -> bool: return army.band != null)[0]
+	assert_eq(next.band.known, [village.id] as Array[int])
+	var data: Dictionary = DictRead.parse_json(JSON.stringify(core.state.to_dict()))
+	assert_eq(GameState.from_dict(data).checksum(), core.state.checksum())
+
+
+func test_they_run_from_a_much_stronger_army_they_see() -> void:
+	var band: ArmyState = _wide(Vector2i(14, 5))
+	var hunters: ArmyState = TestFixtures.add_army(core, 0, Vector2i(16, 5), {"dawn_herald": 1, "dawn_spearman": 40})
+	for _time: int in 3:
+		var before: int = Bands._gap(band.pos, hunters.pos)
+		if before <= core.content.sight_army:
+			_month()
+			assert_gt(Bands._gap(band.pos, hunters.pos), before)
+	hunters.pos = WorldPos.at(0, Vector2i(29, 0))
+	hunters.units = hunters.units.slice(0, 1)
+	hunters.pos = band.pos.duplicate_pos()
+	hunters.pos.cell.x += 2
+	assert_null(Bands._danger(core.content, core.state, band, Eyes.of_army(core.content, core.state, band)), "not from a lone commander")
+
+
+func test_they_do_not_always_walk_the_whole_way() -> void:
+	var lengths: Dictionary[int, int] = {}
+	for _time: int in 60:
+		var band: ArmyState = _wide(Vector2i(2, 5))
+		core.state.rng = GameRng.from_seed(_time + 1)
+		band.band.goal = WorldPos.at(0, Vector2i(25, 5))
+		_month()
+		var walked: int = Bands._gap(band.pos, WorldPos.at(0, Vector2i(2, 5)))
+		lengths[walked] = (lengths[walked] if lengths.has(walked) else 0) + 1
+	assert_gt(lengths.size(), 2, "%s" % lengths)
+	var most: int = lengths.keys().max()
+	assert_gt(lengths[most], 25, "with a goal they march most months")
+
+
+func test_who_took_their_camp_is_told_plainly() -> void:
+	var band: ArmyState = _wide(Vector2i(3, 5))
+	var village: SiteState = TestFixtures.add_site(core, "village", Vector2i(14, 5), 1)
+	var def: BandDef = core.content.bands["bandits"]
+	assert_false(Bands._told_plainly(core.content, band.band, def, village))
+	band.band.grudge = 1
+	assert_true(Bands._told_plainly(core.content, band.band, def, village))
+	assert_true(Bands._told_plainly(core.content, BandState.create("monsters", -1, BandState.RAID), core.content.bands["monsters"],
+		TestFixtures.add_site(core, "town", Vector2i(20, 5), 0)), "a large city everybody knows of")

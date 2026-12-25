@@ -173,6 +173,10 @@ Workshop and a language menu come with the release (see "Release on Steam").
   - items that grant traits, spells or rituals.
 - **Unique items** are actors in the world: gods hold them, some are sealed away, and some trigger events.
 
+### 5b. 🔶 Enemies with eyes of their own
+- ✅ **Bands, rebels and NPC factions** see only as far as the players' armies, remember where raids paid, walk at different paces and run from what is much stronger. The Guide, who knows everything, whispers to them roughly where to go.
+- **Later:** the AI rivals too, with their own exploring; and habits for the kinds to come, such as the Naga's gatherers in the Kelp Pastures and the Carapace Legion's raids for food.
+
 ### 6. Spell books, ritual scrolls and learning
 - **Magic schools.** Casters are born with magic. A spell book is learned by a caster of its school, at a cost in time and resources, with a chance to succeed. Higher spells are harder.
 - **Better odds:** a master who teaches, or items.
