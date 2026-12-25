@@ -92,6 +92,12 @@ func test_the_population_page_tells_what_happens_next() -> void:
 	var place: Vector2i = _seat.rebellion.place
 	var mood: ClassMood = state.worlds[0].regions.list[place.y].moods[ClassesDef.COMMONERS]
 	mood.rebellion = Classes.FULL_REBELLION
+	# However much the rebels took: the people still obey the ruler.
+	var map: RegionMap = state.worlds[0].regions
+	var levels: PackedByteArray = map.strength[0].duplicate()
+	for tile: int in map.tiles_of(place.y):
+		levels[tile] = 100
+	map.set_strength(0, levels)
 	assert_string_contains(_page(place), "They are in open rebellion")
 	Economy.add(state.players[0], {"gold": 1000, "food": 1000} as Dictionary[String, int])
 	Rebellions.appease(Game.content, state, _seat)

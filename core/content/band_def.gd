@@ -59,6 +59,23 @@ class Animals:
 	var count: Vector2i = Vector2i.ONE
 	var weight: int = 1
 	var terrain: PackedStringArray = PackedStringArray()
+	## How many such groups a world of the base size has at most (0: only the limit for all animals counts).
+	var most: int = 0
+
+## Animals that hunt armies instead of leaving everybody alone.
+class Hunts:
+	## From how far they smell their prey, whether they see it or not, in tiles.
+	var scent: int = 3
+	## How much stronger than their prey they must be; hungry they are bolder.
+	var odds: float = 1.2
+	var bold: float = 0.6
+	## After so many months without a meal they are hungry: they leave the land they live on and hunt anywhere.
+	var hungry: int = 8
+	## They go for armies with units of this tag first.
+	var tastes: String = ""
+	## They keep so many tiles away from the camps of these kinds.
+	var shuns: PackedStringArray = PackedStringArray()
+	var shun: int = 4
 
 ## In [member seeks]: any place people live, and the large ones ([constant LARGE_HOUSING] places or more).
 const SETTLEMENT: String = "settlement"
@@ -100,6 +117,7 @@ var sends: Sends = null
 var patrols: Patrols = null
 var queen: Queen = null
 var animals: Animals = null
+var hunts: Hunts = null
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> BandDef:
@@ -169,8 +187,21 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> BandDef:
 			def.animals.count = Vector2i(least, maxi(roundi(DictRead.to_float(count[1])), least))
 		def.animals.weight = maxi(DictRead.get_int(given, "weight", 1), 0)
 		def.animals.terrain = DictRead.get_string_array(given, "terrain")
+		def.animals.most = maxi(DictRead.get_int(given, "most"), 0)
 		if def.animals.terrain.is_empty():
 			errors.append("band '%s': animals need terrain to live on" % def.id)
+	if data.has("hunts"):
+		var given: Dictionary = DictRead.get_dict(data, "hunts")
+		def.hunts = Hunts.new()
+		def.hunts.scent = clampi(DictRead.get_int(given, "scent", 3), 1, 12)
+		def.hunts.odds = maxf(DictRead.get_float(given, "odds", 1.2), 0.1)
+		def.hunts.bold = maxf(DictRead.get_float(given, "bold", 0.6), 0.1)
+		def.hunts.hungry = maxi(DictRead.get_int(given, "hungry", 8), 1)
+		def.hunts.tastes = DictRead.get_string(given, "tastes")
+		def.hunts.shuns = DictRead.get_string_array(given, "shuns")
+		def.hunts.shun = clampi(DictRead.get_int(given, "shun", 4), 1, 12)
+		if def.animals == null:
+			errors.append("band '%s': only animals hunt" % def.id)
 	return def
 
 

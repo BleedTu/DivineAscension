@@ -4,7 +4,9 @@ extends RefCounted
 ## bursts where it lands ("splash"). Made from a GIF or a picture by tools/cut_animation.gd --effect:
 ##   assets/effects/<id>.png    the frames side by side, each square; what flies points to the right
 ##   assets/effects/<id>.json   {"delays": seconds each frame shows, "squares": how many squares of the battlefield a frame is wide,
-##                               "stretch": true when a flight shows all frames once, however long it takes}
+##                               "stretch": true when a flight shows all frames once, however long it takes,
+##                               "beam": true for a ray that reaches from the one to the other as long as it lasts (its frames side by side
+##                               along the way), "from": where on the unit's card it begins, from the middle, in cards [toward its front, down]}
 
 static var _loaded: Dictionary[String, EffectArt] = {}
 
@@ -12,6 +14,8 @@ var texture: Texture2D
 var delays: PackedFloat32Array = PackedFloat32Array()
 var squares: float = 1.0
 var stretch: bool = false
+var beam: bool = false
+var from: Vector2 = Vector2.ZERO
 ## Seconds from the first frame to the end of the last.
 var length: float = 0.0
 
@@ -34,6 +38,10 @@ static func of(effect_id: String) -> EffectArt:
 			art.texture = strip
 			art.squares = maxf(DictRead.get_float(parsed, "squares", 1.0), 0.1)
 			art.stretch = DictRead.get_bool(parsed, "stretch")
+			art.beam = DictRead.get_bool(parsed, "beam")
+			var begins: Array = DictRead.get_array(parsed, "from")
+			if begins.size() == 2:
+				art.from = Vector2(DictRead.to_float(begins[0]), DictRead.to_float(begins[1]))
 			for value: Variant in listed:
 				art.delays.append(maxf(DictRead.to_float(value, 0.05), 0.01))
 				art.length += art.delays[-1]

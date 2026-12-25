@@ -16,6 +16,8 @@ extends SceneTree
 ## --cast writes <id>_cast_anim instead, for a unit that moves differently when it casts a spell (no still pose then).
 ## --effect=<id> instead of --unit makes a shot or a splash (assets/effects/, see EffectArt) from --gif or a still --png:
 ## --squares=<n> how many battlefield squares it is wide, --stretch to show all frames in one flight; what flies must point right.
+## A part of the picture and only some frames of it: --crop=x,y,width,height and --frames=16-27; --beam for a ray from the one to the other,
+## --from=0.45,-0.2 for where on the unit's card it leaves (see EffectArt).
 ##
 ##   "$G" --headless --path . -s res://tools/cut_animation.gd -- --gif=glob.gif --effect=acid_glob --squares=0.6 --flip
 ##
@@ -103,6 +105,17 @@ func _cut_effect(options: Dictionary[String, String]) -> bool:
 	if pictures == null or pictures.frames.is_empty():
 		print("Cannot read the picture of effect %s" % options["effect"])
 		return false
+	if options.has("frames"):
+		# Only these frames, "16-27", counted from 0.
+		var first: int = options["frames"].get_slice("-", 0).to_int()
+		var last: int = options["frames"].get_slice("-", 1).to_int()
+		pictures.frames = pictures.frames.slice(first, last + 1)
+		pictures.delays = pictures.delays.slice(first, last + 1)
+	if options.has("crop"):
+		# Only this part of them, "x,y,width,height".
+		var part: PackedStringArray = options["crop"].split(",")
+		for index: int in pictures.frames.size():
+			pictures.frames[index] = pictures.frames[index].get_region(Rect2i(part[0].to_int(), part[1].to_int(), part[2].to_int(), part[3].to_int()))
 	var size: Vector2i = pictures.frames[0].get_size()
 	var side: int = maxi(size.x, size.y)
 	var strip: Image = Image.create_empty(side * pictures.frames.size(), side, false, Image.FORMAT_RGBA8)
@@ -117,6 +130,10 @@ func _cut_effect(options: Dictionary[String, String]) -> bool:
 	var data: Dictionary = {"delays": pictures.delays, "squares": options["squares"].to_float() if options.has("squares") else 1.0}
 	if options.has("stretch"):
 		data["stretch"] = true
+	if options.has("beam"):
+		data["beam"] = true
+	if options.has("from"):
+		data["from"] = [options["from"].get_slice(",", 0).to_float(), options["from"].get_slice(",", 1).to_float()]
 	var timing: FileAccess = FileAccess.open(base + ".json", FileAccess.WRITE)
 	timing.store_string(JSON.stringify(data, "\t") + "\n")
 	timing.close()

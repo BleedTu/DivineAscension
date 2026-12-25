@@ -903,6 +903,10 @@ func _check_bands() -> void:
 			lands.append_array(band.animals.terrain)
 			if not units.has(band.animals.unit):
 				errors.append("band '%s': unknown animal '%s'" % [band.id, band.animals.unit])
+		if band.hunts != null:
+			for shunned: String in band.hunts.shuns:
+				if not bands.has(shunned):
+					errors.append("band '%s' shuns unknown band '%s'" % [band.id, shunned])
 		for terrain_id: String in lands:
 			if not terrain.has(terrain_id):
 				errors.append("band '%s' names unknown terrain '%s'" % [band.id, terrain_id])

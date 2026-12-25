@@ -24,6 +24,10 @@ Made while the creative lead steers the work from afar and cannot start the game
    - Is it a good fright when they climb out of the water? Is one month of warning at the coast enough?
    - Do the nests grow at the right pace? In test games the strongest had a Juggernaut in year 5 to 7, quiet ones never.
    - Is a nest worth attacking (80 gold, a chance of loot, and peace on the coast)?
+5. **Sirens, lightning eels and sea serpents.** *Try:* give an army the trait Amphibian (F12, Cheats), dive (E) and walk past Siren Rocks in the Coral Gardens, then into the Abyss. In F12, Battle: `sea_serpent`, `siren*3`, `lightning_eel*2` against any army.
+   - Is the Sirens' song a good danger, or only annoying? Do you notice that a commander with strong magic resistance helps?
+   - Is meeting a Serpent in the dark exciting? "Show what bands know and want" (F12, Map) shows what it hunts.
+   - The eel has only a placeholder drawing until its sprite comes.
 
 *Made just before, in the game folder already:* bigger Outlaw Holds with two raiding parties, and camps that refill faster.
 
@@ -87,8 +91,9 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 
 **2b. Sea creatures**
 
-- Sirens, giant sea serpents and giant lightning eels; and the six proposed ones (Hollow Whale, Glass Swarm, Mimic Octopus, Hippocampus Herd, Hermit Titan, Thunder Shrimp).
-- Sprites so far: a Siren and a Sea Serpent.
+- ✅ Sirens, giant sea serpents and giant lightning eels.
+- The six proposed ones (Hollow Whale, Glass Swarm, Mimic Octopus, Hippocampus Herd, Hermit Titan, Thunder Shrimp).
+- Sprites so far: a Siren and a Sea Serpent. The eel has a placeholder.
 
 **2c. The Naga, the Drowned Dynasty**
 

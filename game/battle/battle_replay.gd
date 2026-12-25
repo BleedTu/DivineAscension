@@ -991,6 +991,14 @@ func _send(action: Dictionary, actor: Dictionary, target: Dictionary) -> float:
 	var from: Vector2 = actor["to"]
 	var to: Vector2 = target["to"]
 	if shot != null:
+		if shot.from != Vector2.ZERO:
+			var wide: float = DictRead.get_int(actor, "size", 1)
+			from += Vector2(shot.from.x * wide * (1.0 if to.x >= from.x else -1.0), shot.from.y * wide)
+		if shot.beam:
+			# A ray is there at once, and stays for a moment.
+			_effects.append({"art": shot, "from": from, "to": to, "begins": leaves, "flight": shot.length})
+			actor["shot_lands"] = lands
+			return lands
 		var flight: float = minf(FLIGHT_SECONDS + FLIGHT_PER_SQUARE * from.distance_to(to), FLIGHT_MOST)
 		lands += flight
 		actor["shot_lands"] = lands
@@ -1060,7 +1068,7 @@ func _fight(round_number: int) -> void:
 				_turn_toward(caster, aim["to"])
 				# The spell's name over the caster, and a line to where it lands.
 				_flashes.append({"from": aim["to"], "to": caster["to"], "text": DictRead.get_string(action, "spell"),
-					"color": SPELL_FLASH, "after": _lands_at(caster), "big": true})
+					"color": SPELL_FLASH, "after": _lands_at(caster), "big": true, "seen": action.has("shot") and not _frozen})
 			"hatch":
 				var mother: Dictionary = _unit(DictRead.get_int(action, "actor"))
 				var young: Dictionary = _card_of(DictRead.get_dict(action, "unit"))
@@ -1598,15 +1606,29 @@ func _draw_effects(view: Rect2) -> void:
 		var at: Vector2 = _screen(from_cell.lerp(to_cell, since / flight) if flight > 0.0 else to_cell)
 		var side: float = art.squares * _cell
 		var part: Rect2 = art.region_at(since, flight)
-		if not part.has_area() or not view.grow(side).has_point(at):
+		if not part.has_area() or (not view.grow(side).has_point(at) and not art.beam):
 			continue
 		var way: Vector2 = to_cell - from_cell
+		if art.beam:
+			_draw_beam(art, _screen(from_cell), _screen(to_cell), side, part)
+			continue
 		# What flies points along its way, never upside down.
 		var turned: bool = flight > 0.0 and way.x < 0.0
 		_pen.draw_set_transform(at, way.angle() if flight > 0.0 else 0.0, Vector2(1.0, -1.0 if turned else 1.0))
 		_pen.draw_texture_rect_region(art.texture, Rect2(Vector2(-side, -side) * 0.5, Vector2(side, side)), part)
 	_pen.draw_set_transform(Vector2.ZERO)
 	_effects = lasting
+
+
+## A ray from [param from] to [param to] on the screen, [param side] wide: its picture [param part] again and again along the way.
+func _draw_beam(art: EffectArt, from: Vector2, to: Vector2, side: float, part: Rect2) -> void:
+	var length: float = from.distance_to(to)
+	_pen.draw_set_transform(from, (to - from).angle())
+	var done: float = 0.0
+	while done < length:
+		var piece: float = minf(side, length - done)
+		_pen.draw_texture_rect_region(art.texture, Rect2(done, -side * 0.5, piece, side), Rect2(part.position, Vector2(part.size.x * piece / side, part.size.y)))
+		done += side
 
 
 ## This beat's strikes: a line from striker to target and the number over the target, as the numbers switch

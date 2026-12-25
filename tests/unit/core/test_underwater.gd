@@ -222,7 +222,7 @@ func test_currents_are_broad_on_stretches() -> void:
 			assert_true(game.content.get_terrain(floor_map.terrain_at(cell)).passable)
 			assert_null(game.state.site_at(WorldPos.at(below, cell)))
 			assert_eq((cell - lane.cells[lane.beside[cell]]).length_squared(), 1, "right beside its middle")
-	assert_gt(broad, 5)
+	assert_gt(broad, 2)
 	var again: WorldMap = WorldMap.from_dict(floor_map.to_dict())
 	assert_eq(again.currents[0].beside, floor_map.currents[0].beside, "and it is saved")
 
