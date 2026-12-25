@@ -78,6 +78,24 @@ func test_steam_and_kelp_move() -> void:
 	assert_true(DecorLayer.mouths_of("forest").is_empty())
 
 
+func test_vents_stand_inside_their_ground_and_steam_each_in_its_own_way() -> void:
+	var map: WorldMap = WorldMap.create("underwater", 12, 12, "vent_field")
+	map.above = 0
+	var rows: DecorLayer.Rows = DecorLayer.prepare(Game.content, map, 1)
+	for _row: int in 12:
+		DecorLayer.fill_row(rows)
+	var ways: Dictionary[float, bool] = {}
+	for items: Array in rows.pieces.values():
+		for item: DecorLayer.Item in items:
+			ways[item.moves] = true
+			assert_between(item.moves, 0.2, 0.3, "still steam to the shader")
+	assert_gt(ways.size(), 5, "not all alike")
+	var lifted: Rect2 = rows.kinds[0].shapes[0]
+	var plain: Rect2 = DecorLayer.rect_of(PlaceholderArt.decor("vent_field")[0], Vector2.ZERO, Game.content.get_terrain("vent_field").decor_scale)
+	assert_almost_eq(plain.position.y - lifted.position.y, Game.content.get_terrain("vent_field").decor_lift * PlaceholderArt.MAP_TILE, 0.01)
+	assert_gt(Game.content.get_terrain("vent_field").blend, Game.content.get_terrain("abyssal_plain").blend, "its ground spreads over the plain")
+
+
 func test_nothing_stands_over_the_side_of_the_world() -> void:
 	var map: WorldMap = WorldMap.create("underwater", 6, 3, "kelp_forest")
 	map.above = 0

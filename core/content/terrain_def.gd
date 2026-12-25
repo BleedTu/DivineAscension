@@ -44,6 +44,9 @@ const STEAM: String = "steam"
 ## How much larger than its tile each map decoration is drawn (it stands in the tile's lower part and reaches
 ## over the tiles around it).
 var decor_scale: float = 1.3
+## How far up in its tile each decoration stands, as a share of the tile: 0 on its lower edge (trees, whose crowns reach over the tile
+## behind), more for one that should have its own ground on all sides.
+var decor_lift: float = 0.0
 ## How bright its map decorations are drawn (1 as painted; mountains a little darker, to sit on the grass).
 var decor_light: float = 1.0
 ## Its decorations are drawn in front of others they overlap, also those standing a row nearer (mountains over
@@ -94,6 +97,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef
 		errors.append("terrain '%s': unknown motion '%s' (%s or %s)" % [def.id, def.motion, SURGE, STEAM])
 	def.decor_scale = clampf(DictRead.get_float(data, "decor_scale", 1.3), 0.5, 3.0)
 	def.blend = DictRead.get_int(data, "blend")
+	def.decor_lift = clampf(DictRead.get_float(data, "decor_lift", 0.0), 0.0, 1.0)
 	def.decor_light = clampf(DictRead.get_float(data, "decor_light", 1.0), 0.2, 2.0)
 	def.decor_front = DictRead.get_bool(data, "decor_front")
 	def.water = DictRead.get_string(data, "water")

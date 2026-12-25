@@ -39,19 +39,17 @@ varying float brightness;
 // A terrain's pictures are packed into one atlas (columns, rows: the draw colour's blue and alpha times 8), so
 // they batch into few draw calls; the sway is reckoned from where a pixel lies in its own picture.
 varying vec2 grid;
-// Which picture on the map this is (its corner), the same all over it.
-varying flat vec2 stands;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
 	moves = COLOR.r;
 	brightness = COLOR.g;
 	grid = max(round(COLOR.ba * 8.0), vec2(1.0));
-	stands = floor(world / 64.0);
 }
 
-// The steam over one spot of a picture ([param local], its shares) with the mouths from [param first] on: colour and how thick it is.
-vec4 steam(vec2 local, int first, vec2 spot) {
+// The steam over one spot of a picture ([param local], its shares) with the mouths from [param first] on, [param spot] telling pictures
+// apart (from -10 to 10): colour and how thick it is.
+vec4 steam(vec2 local, int first, float spot) {
 	vec4 all = vec4(0.0);
 	for (int index = 0; index < 5; index++) {
 		vec4 mouth = mouths[first + index];
@@ -59,7 +57,7 @@ vec4 steam(vec2 local, int first, vec2 spot) {
 		if (mouth.z <= 0.0 || off.y < -0.03 || off.y > 0.5) {
 			continue;
 		}
-		float own = fract(sin(dot(vec2(float(first + index), spot.x + spot.y * 57.0), vec2(12.9898, 78.233))) * 43758.5);
+		float own = fract(sin(dot(vec2(float(first + index), spot), vec2(12.9898, 78.233))) * 43758.5);
 		float rise = off.y / (0.26 + mouth.z * 4.5);
 		// It leans with the water, and wavers more the higher it is.
 		float lean = rise * rise * 0.05 + sin(off.y * 13.0 - TIME * 1.1 + own * 6.3) * 0.016 * smoothstep(0.0, 0.6, rise);
@@ -102,7 +100,7 @@ void fragment() {
 	colour.rgb *= mix(vec3(1.0), light, windy) * brightness;
 	if (moves > 0.15 && moves < 0.35) {
 		vec2 cell = floor(UV * grid);
-		vec4 rising = steam(local, int(cell.y * grid.x + cell.x + 0.5) * 5, stands);
+		vec4 rising = steam(local, int(cell.y * grid.x + cell.x + 0.5) * 5, round((moves - 0.25) / 0.004));
 		rising.a *= within;
 		float cover = rising.a + colour.a * (1.0 - rising.a);
 		colour = vec4(mix(colour.rgb, rising.rgb, cover > 0.0 ? rising.a / cover : 0.0), cover);

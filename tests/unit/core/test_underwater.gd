@@ -259,6 +259,45 @@ func test_drowned_cities_are_few_and_follow_the_water() -> void:
 	assert_eq(SeaGenerator.patch_count(sea, 10, 1.0), 1, "never none")
 
 
+## The world beneath the usual one, 128 x 128 tiles.
+func _floor(game_seed: int, above: WorldMap) -> WorldMap:
+	return SeaGenerator.make(core.content.get_world("underwater"), above, GameRng.from_seed(game_seed), sqrt(core.content.area_ratio("mortal_realm", 128)))
+
+
+func test_towns_cities_and_stray_corals_lie_where_they_should() -> void:
+	var sea: SeaDef = core.content.get_world("underwater").sea
+	for game_seed: int in [1, 2, 3]:
+		var above: WorldMap = WorldGenerator.generate(core.content, core.content.get_world("mortal_realm"), GameRng.from_seed(game_seed), 2, 128).map
+		var made: WorldMap = _floor(game_seed, above)
+		var from_land: PackedInt32Array = SeaGenerator._from_land(sea, above)
+		var halls: int = 0
+		var alone: int = 0
+		var coral: int = 0
+		var kelp: int = 0
+		var nearest: int = 999
+		for y: int in 128:
+			for x: int in 128:
+				var cell: Vector2i = Vector2i(x, y)
+				var biome: SeaDef.Biome = sea.biome_of(made.terrain_at(cell))
+				if biome == null:
+					continue
+				if biome.place == SeaDef.PATCHES:
+					nearest = mini(nearest, from_land[y * 128 + x])
+				if made.terrain_at(cell) == "serpent_halls":
+					halls += 1
+					alone += 0 if Pathfinder.STRAIGHT.any(func(step: Vector2i) -> bool:
+						return made.in_bounds(cell + step) and made.terrain_at(cell + step) == "serpent_halls") else 1
+				if y < 32:
+					coral += 1 if biome.place == SeaDef.WARM else 0
+					kelp += 1 if biome.place == SeaDef.COLD else 0
+		var what: String = "seed %d" % game_seed
+		assert_gte(nearest, 4, "no drowned city near land, " + what)
+		assert_between(halls, 20, 70, "few serpent halls, " + what)
+		assert_between(alone, 1, 6, "hardly any alone, " + what)
+		assert_between(coral / float(kelp + coral), 0.02, 0.12, "a little coral in the north, " + what)
+		assert_eq(_floor(game_seed, above).tiles, made.tiles, "the same seed, the same sea floor, " + what)
+
+
 func test_a_ford_is_sea_with_water_beneath_it() -> void:
 	var ford: TerrainDef = core.content.get_terrain("ford")
 	assert_true(ford.passable, "armies wade through")

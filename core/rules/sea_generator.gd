@@ -13,6 +13,11 @@ const GROVE_FREQUENCY: float = 0.07
 const GROVE_SOUTH: float = 0.5
 ## Tries to find room for one patch or one current before giving up on it.
 const TRIES: int = 40
+## A patch that found room for less than this share of its size is laid elsewhere.
+const ROOM: float = 0.7
+## Settlements keep this many tiles apart, and those that stand alone this many from any other.
+const TOWNS_APART: int = 14
+const ALONE_APART: int = 9
 ## A current's way costs up to this much more on some tiles than on others, so it winds.
 const WINDING: int = 9
 ## Currents keep this many tiles apart where they start.
@@ -27,7 +32,7 @@ static func make(def: WorldDef, above: WorldMap, rng: GameRng, side: float = 1.0
 	var sea: SeaDef = def.sea
 	var map: WorldMap = WorldMap.create(def.id, above.width, above.height, sea.rock)
 	var wet: PackedByteArray = _waters(sea, above)
-	var patchy: PackedByteArray = _patches(sea, above, wet, rng, side)
+	var patchy: PackedByteArray = _patches(sea, above, wet, _from_land(sea, above), rng, side)
 	var chill: FastNoiseLite = _noise(rng, COLD_FREQUENCY)
 	# A noise of its own for each biome, and the values between which each of its grounds lies, so shares come out as asked.
 	var tiles_of: Dictionary[String, Array] = {}
@@ -40,6 +45,7 @@ static func make(def: WorldDef, above: WorldMap, rng: GameRng, side: float = 1.0
 			if not tiles_of.has(biome.id):
 				tiles_of[biome.id] = []
 			tiles_of[biome.id].append(Vector2i(x, y))
+	var stray: Array[Vector2i] = _take_strays(sea, tiles_of, above, rng)
 	_plant_groves(sea, tiles_of, _noise(rng, GROVE_FREQUENCY), above.height)
 	for biome: SeaDef.Biome in sea.biomes:
 		var noise: FastNoiseLite = _noise(rng, GROUND_FREQUENCY)
@@ -48,7 +54,121 @@ static func make(def: WorldDef, above: WorldMap, rng: GameRng, side: float = 1.0
 		var cells: Array[Vector2i] = []
 		cells.assign(tiles_of[biome.id])
 		_lay_ground(map, biome, cells, noise)
+	# Mostly the warm biome's first ground (coral): a spot of sand alone would not tell.
+	var warm: SeaDef.Biome = sea.at_place(SeaDef.WARM)
+	for cell: Vector2i in stray:
+		map.set_terrain(cell, warm.ground[0 if rng.range_int(1, 100) <= 70 else rng.range_int(0, warm.ground.size() - 1)])
+	for biome: SeaDef.Biome in sea.biomes:
+		if biome.settlements != null and tiles_of.has(biome.id):
+			var edge: Array[Vector2i] = []
+			edge.assign(tiles_of[biome.id])
+			_settle(map, biome.settlements, edge, wet, patchy, maxi(roundi(wet.count(1) / (biome.settlements.waters * maxf(side, 0.1))), 1), rng)
 	return map
+
+
+## How many steps each tile of [param above] is from the nearest land (0 on land itself; a map without land: as far as can be).
+static func _from_land(sea: SeaDef, above: WorldMap) -> PackedInt32Array:
+	var far: PackedInt32Array = PackedInt32Array()
+	far.resize(above.tiles.size())
+	far.fill(1 << 20)
+	var line: PackedInt32Array = PackedInt32Array()
+	for tile: int in above.tiles.size():
+		if not sea.is_sea(above.palette[above.tiles[tile]]):
+			far[tile] = 0
+			line.append(tile)
+	var index: int = 0
+	while index < line.size():
+		var here: Vector2i = Vector2i(line[index] % above.width, floori(float(line[index]) / above.width))
+		for dy: int in range(-1, 2):
+			for dx: int in range(-1, 2):
+				var next: Vector2i = here + Vector2i(dx, dy)
+				var tile: int = next.y * above.width + next.x
+				if above.in_bounds(next) and far[tile] > far[line[index]] + 1:
+					far[tile] = far[line[index]] + 1
+					line.append(tile)
+		index += 1
+	return far
+
+
+## A round blob of up to [param size] tiles grown from [param from] over tiles that are 1 in [param open], and takes them (0). Fewer when
+## there is no more room.
+static func _grow(from: Vector2i, size: int, open: PackedByteArray, map: WorldMap, rng: GameRng) -> Array[Vector2i]:
+	var blob: Array[Vector2i] = [from]
+	open[from.y * map.width + from.x] = 0
+	var stuck: int = 0
+	while blob.size() < size and stuck < size * 20:
+		# From one of the older tiles more often, so it grows round.
+		var here: Vector2i = blob[mini(rng.range_int(0, blob.size() - 1), rng.range_int(0, blob.size() - 1))]
+		var next: Vector2i = here + Pathfinder.STRAIGHT[rng.range_int(0, 3)]
+		var tile: int = next.y * map.width + next.x
+		if not map.in_bounds(next) or open[tile] == 0:
+			stuck += 1
+			continue
+		open[tile] = 0
+		blob.append(next)
+	return blob
+
+
+## Takes [member SeaDef.strays] percent of the cold biome's tiles in [param tiles_of] out of it, in small spots, for the warm one.
+static func _take_strays(sea: SeaDef, tiles_of: Dictionary[String, Array], above: WorldMap, rng: GameRng) -> Array[Vector2i]:
+	var cold: String = sea.at_place(SeaDef.COLD).id
+	var taken: Array[Vector2i] = []
+	if sea.strays <= 0 or not tiles_of.has(cold):
+		return taken
+	var cells: Array[Vector2i] = []
+	cells.assign(tiles_of[cold])
+	var open: PackedByteArray = PackedByteArray()
+	open.resize(above.tiles.size())
+	for cell: Vector2i in cells:
+		open[cell.y * above.width + cell.x] = 1
+	var wanted: int = roundi(cells.size() * sea.strays / 100.0)
+	for _try: int in wanted * 4:
+		if taken.size() >= wanted:
+			break
+		var from: Vector2i = cells[rng.range_int(0, cells.size() - 1)]
+		if open[from.y * above.width + from.x] == 1:
+			taken.append_array(_grow(from, mini(rng.range_int(sea.stray_size.x, sea.stray_size.y), wanted - taken.size()), open, above, rng))
+	# What is taken is no longer open.
+	tiles_of[cold] = cells.filter(func(cell: Vector2i) -> bool: return open[cell.y * above.width + cell.x] == 1)
+	return taken
+
+
+## Lays [param count] of [param towns] on [param map], each around a tile of [param edge] (its biome), over any water but the patches; then
+## the few tiles that lie alone.
+static func _settle(map: WorldMap, towns: SeaDef.Settlements, edge: Array[Vector2i], wet: PackedByteArray, patchy: PackedByteArray, count: int,
+		rng: GameRng) -> void:
+	var open: PackedByteArray = PackedByteArray()
+	open.resize(wet.size())
+	for tile: int in wet.size():
+		open[tile] = 1 if wet[tile] == 1 and patchy[tile] == 0 else 0
+	var middles: Array[Vector2i] = []
+	for _town: int in count:
+		var from: Vector2i = _far_spot(edge, middles, TOWNS_APART, open, map, rng)
+		if from == WorldGenerator.NONE:
+			break
+		middles.append(from)
+		var halls: int = rng.range_int(towns.size.x, towns.size.y)
+		# The first to grow lie in the middle: the halls. Those around them are open ground, so one can walk between.
+		var blob: Array[Vector2i] = _grow(from, roundi(halls * 1.8), open, map, rng)
+		for index: int in blob.size():
+			map.set_terrain(blob[index], towns.ground if index < halls else towns.around)
+	for _hall: int in roundi(count * towns.alone / 100.0):
+		var from: Vector2i = _far_spot(edge, middles, ALONE_APART, open, map, rng)
+		if from == WorldGenerator.NONE:
+			break
+		middles.append(from)
+		map.set_terrain(from, towns.ground)
+
+
+## A random tile of [param cells] that is still [param open] and at least [param apart] tiles from all [param others]; [constant
+## WorldGenerator.NONE] when none was found.
+static func _far_spot(cells: Array[Vector2i], others: Array[Vector2i], apart: int, open: PackedByteArray, map: WorldMap, rng: GameRng) -> Vector2i:
+	for _try: int in TRIES:
+		var spot: Vector2i = cells[rng.range_int(0, cells.size() - 1)]
+		if open[spot.y * map.width + spot.x] == 1 and not others.any(func(other: Vector2i) -> bool:
+				return maxi(absi(other.x - spot.x), absi(other.y - spot.y)) < apart):
+			return spot
+	return WorldGenerator.NONE
 
 
 ## Gives [member SeaDef.groves] percent of the warm biome's tiles in [param tiles_of] to the cold one: where [param noise] is highest,
@@ -137,42 +257,40 @@ static func patch_count(sea: SeaDef, wet: int, side: float) -> int:
 	return maxi(roundi(wet / (sea.patch_waters * maxf(side, 0.1))), 1)
 
 
-## The tiles of the biome that lies in patches (1): blobs grown from spots in the deep near its edge, far from each other.
-static func _patches(sea: SeaDef, above: WorldMap, wet: PackedByteArray, rng: GameRng, side: float) -> PackedByteArray:
+## The tiles of the biome that lies in patches (1): blobs in the deep, far from each other and at least [member SeaDef.patch_shore] tiles from
+## land ([param from_land]); nearer only where the sea has no such room.
+static func _patches(sea: SeaDef, above: WorldMap, wet: PackedByteArray, from_land: PackedInt32Array, rng: GameRng, side: float) -> PackedByteArray:
 	var taken: PackedByteArray = PackedByteArray()
 	taken.resize(wet.size())
 	if sea.at_place(SeaDef.PATCHES) == null:
 		return taken
-	var spots: Array[Vector2i] = []
-	for tile: int in wet.size():
-		if wet[tile] == 1 and sea.deep.has(above.palette[above.tiles[tile]]):
-			spots.append(Vector2i(tile % above.width, floori(float(tile) / above.width)))
 	var middles: Array[Vector2i] = []
 	var count: int = patch_count(sea, wet.count(1), side)
 	var apart: float = maxf(above.width / (count + 1.0), 8.0)
-	for _patch: int in count:
+	for shore: int in range(sea.patch_shore, -1, -1):
+		var spots: Array[Vector2i] = []
+		var open: PackedByteArray = PackedByteArray()
+		open.resize(wet.size())
+		for tile: int in wet.size():
+			if wet[tile] == 1 and taken[tile] == 0 and from_land[tile] >= shore:
+				open[tile] = 1
+				if sea.deep.has(above.palette[above.tiles[tile]]):
+					spots.append(Vector2i(tile % above.width, floori(float(tile) / above.width)))
 		for _try: int in TRIES:
-			if spots.is_empty():
+			if spots.is_empty() or middles.size() >= count:
 				break
 			var spot: Vector2i = spots[rng.range_int(0, spots.size() - 1)]
-			if middles.any(func(other: Vector2i) -> bool: return Vector2(other).distance_to(Vector2(spot)) < apart):
+			if open[spot.y * above.width + spot.x] == 0 or middles.any(func(other: Vector2i) -> bool:
+					return Vector2(other).distance_to(Vector2(spot)) < apart):
+				continue
+			var size: int = rng.range_int(sea.patch_size.x, sea.patch_size.y)
+			var blob: Array[Vector2i] = _grow(spot, size, open, above, rng)
+			if blob.size() < size * ROOM and shore > 0:
+				# Its tiles stay closed: no other patch fits there either.
 				continue
 			middles.append(spot)
-			var blob: Array[Vector2i] = [spot]
-			taken[spot.y * above.width + spot.x] = 1
-			var size: int = rng.range_int(sea.patch_size.x, sea.patch_size.y)
-			var stuck: int = 0
-			while blob.size() < size and stuck < size * 20:
-				# From one of the older tiles more often, so it grows round.
-				var from: Vector2i = blob[mini(rng.range_int(0, blob.size() - 1), rng.range_int(0, blob.size() - 1))]
-				var next: Vector2i = from + Pathfinder.STRAIGHT[rng.range_int(0, 3)]
-				var tile: int = next.y * above.width + next.x
-				if not above.in_bounds(next) or wet[tile] == 0 or taken[tile] == 1:
-					stuck += 1
-					continue
-				taken[tile] = 1
-				blob.append(next)
-			break
+			for cell: Vector2i in blob:
+				taken[cell.y * above.width + cell.x] = 1
 	return taken
 
 

@@ -22,10 +22,16 @@ const STILL_ART: float = 0.0
 const IN_WIND: float = 1.0
 const IN_SURGE: float = 0.5
 const WITH_STEAM: float = 0.25
+## Steam rises a little differently from every picture: the red of its colour lies up to so many of these steps to either side of [constant
+## WITH_STEAM]. (The shader cannot tell pictures apart otherwise: what it works out at their corners differs between their two triangles.)
+const STEAMS: int = 10
+const STEAM_STEP: float = 0.004
 ## Most mouths one picture's steam may rise from.
 const MOUTHS: int = 5
 ## How far a picture at the side of a world beneath the sea may reach over its edge, as a share of the picture (its free margin).
 const OVER_EDGE: float = 0.05
+## How far a picture that stands loose in its tile may be off its place, as shares of the tile.
+const LOOSE: Vector2 = Vector2(0.09, 0.08)
 ## Pixels of decoration art per map tile: a grove's cell and the dense strip's height.
 const ART_TILE: int = 256
 ## Pictures across a terrain's decoration atlas.
@@ -94,6 +100,8 @@ class Kind:
 	var grown: float = 1.3
 	var light: float = 1.0
 	var ahead: float = 0.0
+	## Its pictures stand clear of their tile's lower edge (the terrain's decor_lift): each a little off the middle.
+	var loose: bool = false
 	## Each grove's place around the spot it stands on, and its whole picture ([method _grove]).
 	var shapes: Array[Rect2] = []
 	var regions: Array[Rect2] = []
@@ -269,12 +277,15 @@ static func prepare(content: ContentDB, map: WorldMap, world: int) -> Rows:
 			kind.dense_pieces = maxi(roundi(float(kind.dense.get_width()) / kind.dense.get_height()), 1)
 		kind.landmarks = terrain != null and terrain.landmark_percent > 0 and not terrain.landmarks.is_empty()
 		kind.moves = _moves_of(terrain)
+		kind.loose = terrain != null and terrain.decor_lift > 0.0
 		kind.grown = terrain.decor_scale if terrain != null else 1.3
 		kind.light = terrain.decor_light if terrain != null else 1.0
 		# A row and a little more: over the decorations of the row in front, not of its own terrain's.
 		kind.ahead = PlaceholderArt.MAP_TILE + 0.5 if terrain != null and terrain.decor_front else 0.0
 		for art: Texture2D in kind.groves:
 			var shape: Item = _grove(art, Vector2.ZERO, kind.grown)
+			if terrain != null:
+				shape.rect.position.y -= terrain.decor_lift * PlaceholderArt.MAP_TILE
 			kind.shapes.append(shape.rect)
 			kind.regions.append(shape.region)
 		rows.kinds.append(kind)
@@ -360,7 +371,13 @@ static func fill_row(rows: Rows) -> void:
 			choice = (choice + 3) % kind.groves.size()
 		left = choice
 		row[x] = choice
-		var grove: Item = _grove_of_kind(kind, choice, corner + Vector2(0.5, 1.0) * tile)
+		var stands: Vector2 = Vector2(0.5, 1.0)
+		if kind.loose:
+			var off: int = hash([world, x, y, "off"]) & 0x7fffffff
+			stands += Vector2(off % 101 - 50, floori(off / 101.0) % 101 - 50) / 50.0 * LOOSE
+		var grove: Item = _grove_of_kind(kind, choice, corner + stands * tile)
+		if kind.moves == WITH_STEAM:
+			grove.moves += ((hash([world, x, y, "steam"]) & 0x7fffffff) % (STEAMS * 2 + 1) - STEAMS) * STEAM_STEP
 		if map.above >= 0:
 			# Beneath the sea it stays inside the map's sides: the water ends there.
 			var over: float = grove.rect.size.x * OVER_EDGE

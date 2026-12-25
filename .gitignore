@@ -10,3 +10,6 @@
 
 # The user's drop folder for sprites and animations: not part of the project (CLAUDE.md)
 /UserAssets/
+
+# Python leftovers of tools/lit_art
+__pycache__/
