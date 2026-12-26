@@ -46,7 +46,9 @@ func test_every_attack_animation_belongs_to_a_unit_and_matches_its_sprite() -> v
 		if animation == null:
 			continue
 		found += 1
-		assert_eq(animation.frame_size, PlaceholderArt.size_of("units", unit_id), "%s: frames as large as the sprite" % unit_id)
+		var own: Vector2 = animation.canvas.size if animation.canvas.has_area() else animation.frame_size
+		assert_eq(own, PlaceholderArt.size_of("units", unit_id), "%s: frames as large as the sprite, or with its canvas in them" % unit_id)
+		assert_true(not animation.canvas.has_area() or Rect2(Vector2.ZERO, animation.frame_size).encloses(animation.canvas), unit_id)
 		assert_eq(animation.texture.get_width(), roundi(animation.frame_size.x) * animation.delays.size(), unit_id)
 		assert_not_null(PlaceholderArt.attack_texture(unit_id), "%s: the release frame is its still attack pose" % unit_id)
 		var cast: AttackAnimation = AttackAnimation.of(unit_id, true)

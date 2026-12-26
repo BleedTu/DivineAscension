@@ -65,6 +65,9 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
   zoomed far out. A strip wider than 16384 px keeps only every second frame
   (or third, ...). Then `tools/fit_sprite.gd --unit=<id> --fix` moves
   every frame with the sprite. Map cards stay still.
+- **Frames larger than the sprite (optional):** a long thrust or a swinging tail is cut at the sprite's edge. With a second GIF
+  that has room around it (`--extended=<file> --offset=<x>,<y>`: where the sprite's own canvas begins in it) the attack is
+  drawn beyond the card. The standing picture and the still pose stay as they are.
 - **A cast of its own (optional):** a unit that moves differently when it casts a spell has
   `units/<id>_cast_anim.png` and `.json` too (`--cast`). With only that one it stands still in melee.
 - **Shots and splashes:** `effects/<id>.png` (square frames side by side) and `.json` for what flies from a weapon

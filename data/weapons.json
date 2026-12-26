@@ -56,6 +56,17 @@
 		{"id": "eel_bite", "name": "Eel Bite", "damage": [2, 6], "type": "piercing"},
 		{"id": "discharge", "name": "Discharge", "damage": [3, 8], "type": "shock", "ranged": true, "range": 4, "ammo": 5, "area": {"shape": "burst", "size": 1}, "splash": "spark_burst", "effects": [{"effect": "stunned", "chance": 35, "power": 1}]},
 		{"id": "serpent_jaws", "name": "Serpent Jaws", "damage": [5, 11], "type": "piercing"},
-		{"id": "crushing_coils", "name": "Crushing Coils", "damage": [3, 7], "type": "blunt", "effects": [{"effect": "held", "chance": 35, "power": 3}]}
+		{"id": "crushing_coils", "name": "Crushing Coils", "damage": [3, 7], "type": "blunt", "effects": [{"effect": "held", "chance": 35, "power": 3}]},
+		{"id": "harvesting_hook", "name": "Harvesting Hook", "damage": [1, 5], "type": "slashing"},
+		{"id": "royal_discipline", "name": "Royal Discipline", "damage": [2, 5], "type": "slashing", "attacks": 2},
+		{"id": "twin_fang", "name": "Twin Fang", "damage": [2, 6], "type": "slashing", "attacks": 2, "sweep": true},
+		{"id": "piercing_current", "name": "Piercing Current", "damage": [2, 7], "type": "piercing", "ranged": true, "range": 9, "ammo": 14, "shot": "barbed_arrow"},
+		{"id": "venom_spit", "name": "Venom Spit", "damage": [1, 5], "type": "poison", "ranged": true, "range": 7, "ammo": 12, "shot": "venom_glob", "effects": [{"effect": "poisoned", "chance": 65, "power": 2, "rounds": 3}]},
+		{"id": "tail_lash", "name": "Tail Lash", "damage": [1, 4], "type": "blunt"},
+		{"id": "crushing_coil", "name": "Crushing Coil", "damage": [4, 9], "type": "blunt", "effects": [{"effect": "held", "chance": 60, "power": 4}]},
+		{"id": "abyssal_rupture", "name": "Abyssal Rupture", "damage": [5, 12], "type": "blunt", "armor": "piercing", "sweep": true, "siege": 8, "effects": [{"effect": "stunned", "chance": 20, "power": 1}]},
+		{"id": "seven_fangs", "name": "Seven Fangs", "damage": [1, 4], "type": "piercing", "attacks": 7, "reach": 2},
+		{"id": "sovereigns_decree", "name": "Sovereign's Decree", "damage": [4, 10], "type": "radiant", "ranged": true, "range": 9, "shot": "spectral_cobra", "effects": [{"effect": "poisoned", "chance": 50, "power": 2, "rounds": 3}, {"effect": "held", "chance": 30, "power": 3}]},
+		{"id": "severed_destiny", "name": "Severed Destiny", "damage": [3, 8], "type": "shadow", "ranged": true, "range": 8, "armor": "negating", "shot": "fate_pearl", "effects": [{"effect": "weakened", "chance": 60, "power": 2}]}
 	]
 }

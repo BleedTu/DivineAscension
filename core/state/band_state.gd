@@ -12,6 +12,9 @@ const PATROL: String = "patrol"
 const QUEEN: String = "queen"
 ## Comes out of its camp to hunt, and goes home full or after some months ([member BandDef.hunts]).
 const PROWL: String = "prowl"
+## Gatherers of an NPC faction ([Gatherers]): they rest at home, or go to a site and work there.
+const REST: String = "rest"
+const GATHER: String = "gather"
 ## Wanders without aim (animals).
 const WANDER: String = "wander"
 
@@ -41,6 +44,8 @@ var warned: Array[int] = []
 var party: int = 0
 ## Animals that hunt ([member BandDef.hunts]): months since their last meal.
 var hunger: int = 0
+## What gatherers carry home, by resource ([Gatherers]).
+var goods: Dictionary[String, int] = {}
 ## The food it carries home ([Broods]).
 var food: int = 0
 ## Where it leaves the world it is on, up out of the sea or down into it, on its way to a goal on the other; null when it needs none.
@@ -110,6 +115,8 @@ func to_dict() -> Dictionary:
 		data["grudge"] = grudge
 	if hunger > 0:
 		data["hunger"] = hunger
+	if not goods.is_empty():
+		data["goods"] = goods.duplicate()
 	if food > 0:
 		data["food"] = food
 	if door != null:
@@ -140,6 +147,9 @@ static func from_dict(data: Dictionary) -> BandState:
 	band.mark = DictRead.get_int(data, "mark", -1)
 	band.grudge = DictRead.get_int(data, "grudge", -1)
 	band.hunger = DictRead.get_int(data, "hunger")
+	var carried: Dictionary = DictRead.get_dict(data, "goods")
+	for good: Variant in carried:
+		band.goods[str(good)] = DictRead.get_int(carried, str(good))
 	band.food = DictRead.get_int(data, "food")
 	if data.has("door"):
 		band.door = WorldPos.from_dict(DictRead.get_dict(data, "door"))

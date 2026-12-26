@@ -230,15 +230,21 @@ static func draw_clipped(item: CanvasItem, art: Texture2D, dest: Rect2, clip: Re
 ## Draws a unit's sprite in [param card] on [param item]: card-sized whatever the sprite's size, feet on the
 ## card's bottom, cut at the card's edges, mirrored when [param face] is -1. [param fill] scales it.
 ## [param spill]: card widths it may reach past each side ([constant ATTACK_SPILL] for an attack pose).
-## [param frame]: the part of [param art] to draw, for one frame of an animation strip ([AttackAnimation]).
+## [param frame]: the part of [param art] to draw, for one frame of an animation strip ([AttackAnimation]); [param canvas]: where in it the
+## sprite's own canvas lies when the frame is larger: then it is drawn beyond the card on every side.
 static func draw_in_card(item: CanvasItem, art: Texture2D, card: Rect2, face: int = 1, fill: float = 1.0,
-		modulate: Color = Color.WHITE, spill: float = 0.0, frame: Rect2 = Rect2()) -> void:
+		modulate: Color = Color.WHITE, spill: float = 0.0, frame: Rect2 = Rect2(), canvas: Rect2 = Rect2()) -> void:
 	var feet: Vector2 = Vector2(card.get_center().x, card.end.y - FOOT_SPACE)
 	item.draw_set_transform(feet, 0.0, Vector2(face, 1.0))
-	var art_size: Vector2 = frame.size if frame.has_area() else art.get_size()
+	var art_size: Vector2 = canvas.size if canvas.has_area() else (frame.size if frame.has_area() else art.get_size())
 	var width: float = card_scale(art_size, figure_top(art), figure_reach(art), card.size, fill) * art_size.x
 	var dest: Rect2 = token_rect(art_size, Vector2.ZERO, width)
 	var side: float = card.size.x * spill
+	if canvas.has_area():
+		var scale: float = dest.size.x / canvas.size.x
+		item.draw_texture_rect_region(art, Rect2(dest.position - canvas.position * scale, frame.size * scale), frame, modulate)
+		item.draw_set_transform(Vector2.ZERO)
+		return
 	draw_clipped(item, art, dest, Rect2(card.position - feet - Vector2(side, 0.0), card.size + Vector2(side * 2.0, 0.0)), modulate,
 		frame)
 	item.draw_set_transform(Vector2.ZERO)
@@ -288,7 +294,8 @@ static func figure_top(art: Texture2D) -> int:
 			path.replace(".png", AttackAnimation.CAST_SUFFIX + ".png")]:
 		if pose != path and pose != source.resource_path and _art_exists(pose):
 			var other: Texture2D = _load_art(pose)
-			if other != null:
+			# Larger frames reach beyond the card anyway.
+			if other != null and other.get_height() == source.get_height():
 				top = mini(top, _top_row(other))
 	if not path.is_empty():
 		_tops[path] = top

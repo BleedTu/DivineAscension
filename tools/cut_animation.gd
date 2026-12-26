@@ -12,6 +12,8 @@ extends SceneTree
 ##
 ##   "$G" --headless --path . -s res://tools/cut_animation.gd -- --gif=cast.gif --unit=chronomancer
 ##
+## --extended=<file.gif> --offset=x,y takes the frames from a GIF with room around the sprite (the same animation, each frame larger), with
+## the sprite's own canvas at x,y in it: swings and thrusts are not cut then. The still pose comes from --gif.
 ## --every=2 keeps only every second frame of any strip: enough for a big, long one, which plays faster in battle than it is drawn.
 ## --cast writes <id>_cast_anim instead, for a unit that moves differently when it casts a spell (no still pose then).
 ## --effect=<id> instead of --unit makes a shot or a splash (assets/effects/, see EffectArt) from --gif or a still --png:
@@ -60,9 +62,19 @@ func _initialize() -> void:
 	var size: Vector2i = animation.frames[0].get_size()
 	var every: int = maxi(int(options["every"]) if options.has("every") else 1, ceili(size.x * animation.frames.size() / float(MOST_WIDTH)))
 	release = animation.thin(every, release)
-	var strip: Image = Image.create_empty(size.x * animation.frames.size(), size.y, false, Image.FORMAT_RGBA8)
-	for index: int in animation.frames.size():
-		strip.blit_rect(animation.frames[index], Rect2i(Vector2i.ZERO, size), Vector2i(index * size.x, 0))
+	var drawn: Array[Image] = animation.frames
+	var wide: Vector2i = size
+	if options.has("extended"):
+		var larger: Gif = Gif.decode(FileAccess.get_file_as_bytes(options["extended"]))
+		if larger == null or larger.frames.size() != animation.frames.size():
+			print("%s: %s does not have the same frames" % [unit_id, options["extended"]])
+			quit(1)
+			return
+		drawn = larger.frames
+		wide = drawn[0].get_size()
+	var strip: Image = Image.create_empty(wide.x * drawn.size(), wide.y, false, Image.FORMAT_RGBA8)
+	for index: int in drawn.size():
+		strip.blit_rect(drawn[index], Rect2i(Vector2i.ZERO, wide), Vector2i(index * wide.x, 0))
 	var base: String = ProjectSettings.globalize_path(OUT_DIR.path_join(unit_id))
 	if options.has("idle"):
 		var standing: Image = Image.load_from_file(options["idle"])
@@ -79,7 +91,12 @@ func _initialize() -> void:
 	if not options.has("cast"):
 		animation.frames[release].save_png(base + PlaceholderArt.ATTACK_POSE + ".png")
 	var timing: FileAccess = FileAccess.open(base + suffix + ".json", FileAccess.WRITE)
-	timing.store_string(JSON.stringify({"delays": animation.delays, "release": release}, "\t") + "\n")
+	var told: Dictionary = {"delays": animation.delays, "release": release}
+	if options.has("extended"):
+		told["frame"] = [wide.x, wide.y]
+		told["offset"] = [options["offset"].get_slice(",", 0).to_int(), options["offset"].get_slice(",", 1).to_int()]
+		told["sprite"] = size.x
+	timing.store_string(JSON.stringify(told, "\t") + "\n")
 	timing.close()
 	var total: float = 0.0
 	for delay: float in animation.delays:

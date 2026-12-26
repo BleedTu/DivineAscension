@@ -2,6 +2,20 @@ class_name FactionDef
 extends RefCounted
 ## One playable faction from data/factions.json.
 
+## How bands of the faction fetch goods from sites that are not its own ([Gatherers]).
+class Gathering:
+	## Its entry in data/bands.json (its name).
+	var band: String = ""
+	var count: int = 1
+	## Unit id -> how many; mostly no soldiers.
+	var units: Dictionary[String, int] = {}
+	## The kinds of its own sites where they live, in order of preference, and the kinds of sites where they gather.
+	var from: PackedStringArray = PackedStringArray()
+	var sites: PackedStringArray = PackedStringArray()
+	## How many months they stay at one, and how many they rest at home before they set out again: [least, most].
+	var stay: Vector2i = Vector2i(3, 4)
+	var rest: Vector2i = Vector2i(4, 12)
+
 var id: String = ""
 var name: String = ""
 ## Placeholder colour for tokens and borders.
@@ -50,6 +64,12 @@ var prices: Dictionary[String, Dictionary] = {}
 var patrol_count: int = 0
 var patrol_units: Dictionary[String, int] = {}
 var patrol_from: PackedStringArray = PackedStringArray()
+## Its bands that gather elsewhere; null for none.
+var gathering: Gathering = null
+## Whoever attacks it once is its enemy for good ([constant Relations.IRREDEEMABLE]); its patrols then go for their sites on its world too.
+var never_forgives: bool = false
+## Its patrols attack every army with a unit of one of these tags, whatever its owner's standing.
+var hates: PackedStringArray = PackedStringArray()
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef:
@@ -105,6 +125,20 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 	for key: Variant in patrolling.keys():
 		def.patrol_units[str(key)] = DictRead.get_int(patrolling, str(key))
 	def.patrol_from = DictRead.get_string_array(patrols, "from")
+	def.never_forgives = DictRead.get_bool(data, "never_forgives", false)
+	def.hates = DictRead.get_string_array(data, "hates")
+	if data.has("gathering"):
+		var given: Dictionary = DictRead.get_dict(data, "gathering")
+		def.gathering = Gathering.new()
+		def.gathering.band = DictRead.get_string(given, "band")
+		def.gathering.count = maxi(DictRead.get_int(given, "count", 1), 0)
+		var members: Dictionary = DictRead.get_dict(given, "units")
+		for key: Variant in members:
+			def.gathering.units[str(key)] = maxi(DictRead.get_int(members, str(key)), 0)
+		def.gathering.from = DictRead.get_string_array(given, "from")
+		def.gathering.sites = DictRead.get_string_array(given, "sites")
+		def.gathering.stay = _range(given, "stay", def.gathering.stay)
+		def.gathering.rest = _range(given, "rest", def.gathering.rest)
 	var standing: Dictionary = DictRead.get_dict(data, "relations")
 	for key: Variant in standing.keys():
 		var shown: String = DictRead.get_string(standing, str(key))
@@ -117,6 +151,14 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 	if def.commander.is_empty():
 		errors.append("faction '%s': no commander" % def.id)
 	return def
+
+
+static func _range(data: Dictionary, key: String, fallback: Vector2i) -> Vector2i:
+	var given: Array = DictRead.get_array(data, key)
+	if given.size() != 2:
+		return fallback
+	var least: int = maxi(roundi(DictRead.to_float(given[0])), 1)
+	return Vector2i(least, maxi(roundi(DictRead.to_float(given[1])), least))
 
 
 ## What it pays for one unit [param def]: its price here, else the unit's own cost.

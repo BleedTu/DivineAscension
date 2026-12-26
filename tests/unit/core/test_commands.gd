@@ -26,7 +26,8 @@ func _some_target(army: ArmyState) -> Vector2i:
 func test_new_game_gives_each_player_an_army() -> void:
 	assert_eq(core.state.contestants(), 2)
 	assert_eq(core.state.players[2].faction_id, "empire", "and the Empire's seat (an NPC faction) after them")
-	for seat: PlayerState in core.state.players.slice(3):
+	assert_eq(core.state.players[core.state.players.size() - 1].faction_id, "naga", "the Naga last")
+	for seat: PlayerState in core.state.players.slice(3, -1):
 		assert_eq(seat.faction_id, "npc_senator", "then a seat for every NPC senator")
 	assert_true(core.state.players[2].npc)
 	for player: PlayerState in core.state.players:

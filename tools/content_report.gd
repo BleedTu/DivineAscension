@@ -179,7 +179,8 @@ func _art(content: ContentDB, lines: PackedStringArray) -> void:
 				var animated: String = file_name.get_basename().trim_suffix(suffix)
 				if kind == "units" and animated != file_name.get_basename() and ids[kind].has(animated):
 					var strip: Vector2 = PlaceholderArt.size_of(kind, animated + suffix)
-					if strip.y != PlaceholderArt.size_of(kind, animated).y or AttackAnimation.of(animated, casting) == null:
+					var moves: AttackAnimation = AttackAnimation.of(animated, casting)
+					if moves == null or (strip.y != PlaceholderArt.size_of(kind, animated).y and not moves.canvas.has_area()):
 						problems.append("%s does not match %s.png or its .json" % [file_name, animated])
 					continue
 				var unit_id: String = file_name.get_basename().trim_suffix(PlaceholderArt.ATTACK_POSE)

@@ -165,6 +165,9 @@
 		{ "id": "carapace_nest", "name": "Carapace Nest", "symbol": "N", "color": "#5a2b3c", "glow": "#ffae3c99", "traits": ["carapace_brood"],
 		  "guard": "carapace_nest", "loot": "lair_treasure", "loot_chance": 60,
 		  "lair": { "grow_every": 3, "grow_unit": "carapace_skitterer", "max_units": 12, "bounty": { "gold": 80 } } },
+		{ "id": "naga_palace", "name": "Naga Palace", "symbol": "Q", "color": "#5fb38a", "glow": "#f4ecd0cc", "faction": "naga", "traits": ["naga_grudge"],
+		  "post": {"naga_queen": 1, "naga_elder": 1, "naga_guard": 8, "naga_tidehunter": 5, "naga_venomseer": 3, "naga_constrictor": 2, "naga_shellbreaker": 2},
+		  "income": {"gold": 12, "white_gems": 1}, "loot": "ancient_treasure", "loot_chance": 100 },
 		{ "id": "siren_rocks", "name": "Siren Rocks", "symbol": "S", "color": "#5a7a86", "glow": "#9ff0ff66", "traits": ["siren_song"],
 		  "guard": "sirens", "loot": "lair_treasure", "loot_chance": 50, "battle_layout": "ruins_rubble",
 		  "lair": { "grow_every": 6, "grow_unit": "siren", "max_units": 7, "bounty": { "gold": 50 } } },
@@ -181,7 +184,7 @@
 		{"id": "vent_forge", "name": "Vent Forge", "symbol": "V", "color": "#6a4a50", "income": {"iron": 8}, "glow": "#ff8a4aaa"},
 		{"id": "black_pearl_oyster", "name": "Black Pearl Oyster", "symbol": "O", "color": "#3a4a6a", "income": {"blue_gems": 2}, "glow": "#6af0e877"},
 		{"id": "leviathan_grave", "name": "Leviathan Grave", "symbol": "L", "color": "#c8ccd8", "loot": "ancient_treasure", "loot_chance": 100, "battle_layout": "ruins_rubble"},
-		{"id": "jewel_workshops", "name": "Jewel Workshops", "symbol": "J", "color": "#d8b04a", "income": {"gold": 8, "stone": 2}, "glow": "#ffe0a066"},
-		{"id": "pearl_lamp_gardens", "name": "Pearl Lamp Gardens", "symbol": "L", "color": "#f4ecd0", "income": {"blue_gems": 2}, "glow": "#fff4d8bb"}
+		{"id": "jewel_workshops", "name": "Jewel Workshops", "faction": "naga", "traits": ["naga_grudge"], "post": {"naga_guard": 4, "naga_tidehunter": 2}, "symbol": "J", "color": "#d8b04a", "income": {"gold": 8, "stone": 2}, "glow": "#ffe0a066"},
+		{"id": "pearl_lamp_gardens", "name": "Pearl Lamp Gardens", "faction": "naga", "traits": ["naga_grudge"], "post": {"naga_guard": 3, "naga_venomseer": 1}, "symbol": "L", "color": "#f4ecd0", "income": {"blue_gems": 2}, "glow": "#fff4d8bb"}
 	]
 }

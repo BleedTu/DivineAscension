@@ -50,6 +50,15 @@ static func start(content: ContentDB, state: GameState) -> void:
 				map.regions.set_strength(player.id, _goals(content, state, map.regions, world, player.id))
 
 
+## Player [param player] has their strength at once wherever they hold something: for those who got their sites after [method start].
+static func settle(content: ContentDB, state: GameState, player: int) -> void:
+	for world: int in state.worlds.size():
+		var map: RegionMap = state.worlds[world].regions
+		if map != null:
+			map.fit(state.players.size())
+			map.set_strength(player, _goals(content, state, map, world, player))
+
+
 ## The regions of world [param world]; null while regions are off or when it has none.
 static func on(state: GameState, world: int) -> RegionMap:
 	return state.worlds[world].regions if state.regions and world >= 0 and world < state.worlds.size() else null

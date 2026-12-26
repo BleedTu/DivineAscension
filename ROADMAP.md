@@ -29,6 +29,10 @@ Made while the creative lead steers the work from afar and cannot start the game
    - Is the Sirens' song a good danger, or only annoying? Do you notice that a commander with strong magic resistance helps?
    - Is meeting a Serpent in the dark exciting? "Show what bands know and want" (F12, Map) shows what it hunts.
    - The eel has only a placeholder drawing until its sprite comes.
+6. **The Naga, the Drowned Dynasty.** *Try:* F12, Battle: `naga_spearmaster,naga_queen,naga_elder,naga_guard*6,naga_bladedancer*4,naga_tidehunter*5,naga_venomseer*3,naga_constrictor*2,naga_shellbreaker*2` against any army. In a game look at the Jewel Terraces with the world buttons, take some Kelp Beds and wait for the gatherers; then attack them once and see what happens.
+   - Do the units feel right for their looks?
+   - Are visits of 3 to 4 months, twelve at the most between them, a nuisance that makes you think, or only annoying?
+   - Is it clear enough before you attack that the Naga never forget?
 
 *Made just before, in the game folder already:* bigger Outlaw Holds with two raiding parties, and camps that refill faster.
 
@@ -96,10 +100,11 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 - The six proposed ones (Hollow Whale, Glass Swarm, Mimic Octopus, Hippocampus Herd, Hermit Titan, Thunder Shrimp).
 - Sprites so far: a Siren and a Sea Serpent. The eel has a placeholder.
 
-**2c. The Naga, the Drowned Dynasty**
+**✅ 2c. The Naga, the Drowned Dynasty**
 
-- They gather in the Kelp Pastures, raid the Drowned Ruins, attack every army with a Deep One in it, and never forget an attack.
-- **10 units:** Naga Gatherer, Guard, Bladedancer, Tidehunter (bow), Venomseer (venom), Constrictor, Shellbreaker; and three commanders: Naga Queen, Spearmaster, Elder.
+- ✅ They live in the Jewel Terraces, gather in the Kelp Pastures, attack every army with a Deep One in it, and never forget an attack.
+- ✅ **10 units:** Naga Gatherer, Guard, Bladedancer, Tidehunter (bow), Venomseer (venom), Constrictor, Shellbreaker; and three commanders: Naga Queen, Spearmaster, Elder.
+- *Waits for the ancient Deep Ones (2d):* their raids into the Drowned Ruins.
 - *WIP:* ending their grudge by following Neptune (waits for the gods).
 
 **2d. The ancient Deep Ones**
