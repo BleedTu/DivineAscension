@@ -427,15 +427,11 @@ static func _refill(content: ContentDB, state: GameState, player: PlayerState, f
 		if here.owner == player.id and not player.patrols.has(here.id) and here.band == null:
 			army = here
 			break
-	var counts: Dictionary[String, int] = {}
-	if army != null:
-		for unit: UnitState in army.units:
-			counts[unit.def_id] = (counts[unit.def_id] if counts.has(unit.def_id) else 0) + 1
 	for unit_id: String in def.post:
 		var unit_def: UnitDef = content.get_unit(unit_id)
 		if unit_def == null:
 			continue
-		var missing: int = def.post[unit_id] - (counts[unit_id] if counts.has(unit_id) else 0)
+		var missing: int = def.post[unit_id] - (army.count_of(unit_id) if army != null else 0)
 		# Where the post has a commander, troops follow him: none are bought until he is there.
 		if not unit_def.commander and _has_commander(content, def) and (army == null or army.leaderless()):
 			continue
@@ -520,8 +516,8 @@ static func _new_army(state: GameState, owner_id: int, pos: WorldPos) -> ArmySta
 static func _enlist(content: ContentDB, state: GameState, army: ArmyState, def: UnitDef) -> void:
 	if def == null:
 		return
-	var unit: UnitState = UnitState.create(state.new_id(), def)
-	army.units.append(unit)
+	var unit_id: int = state.new_id()
+	army.join(def, unit_id)
 	if def.commander and army.leaderless():
-		army.leader_id = unit.id
+		army.leader_id = unit_id
 	army.rest(content)

@@ -331,6 +331,9 @@ func own_ap(content: ContentDB) -> int:
 func _own_ap(content: ContentDB, pace: int) -> int:
 	if owner < 0 or leaderless():
 		return pace
+	if asleep() and items.is_empty() and traits.is_empty():
+		var kind: UnitDef = content.get_unit(face())
+		return maxi(kind.move if kind != null else 1, pace)
 	var leader: UnitState = commander()
 	var base: UnitDef = content.get_unit(leader.def_id)
 	var now: UnitDef = Traits.fighting_def(content, self, leader)

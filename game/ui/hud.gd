@@ -792,6 +792,11 @@ func _on_events(events: Array[GameEvent]) -> void:
 				if not realm_news.is_empty():
 					_say(realm_news)
 					_chronicle.add(realm_news)
+			GameEvent.PEOPLE_TAKEN, GameEvent.CAPTIVES_FREED:
+				var horde_news: String = horde_text(event, human)
+				if not horde_news.is_empty():
+					_say(horde_news)
+					_chronicle.add(horde_news)
 			GameEvent.EGGS_TAKEN:
 				if player_id == human:
 					var eaten: int = DictRead.get_int(event.data, "food")
@@ -1532,6 +1537,30 @@ static func realm_text(event: GameEvent, viewer: int) -> String:
 			var folk: int = DictRead.get_int(event.data, "folk")
 			return Lang.n("%d person flees from %s to %s.", "%d people flee from %s to %s.", folk) % [folk, place, TownNames.of(Game.content, to)]
 	return Lang.t("%s have rebuilt %s (%d, %d).") % [seat.name, place, at.cell.x, at.cell.y] if Sight.explored(state, viewer, at) else ""
+
+
+## The message for people whom the ancient Deep Ones drag off, or who are free again ([Horde]); "" for what the viewer does not see.
+static func horde_text(event: GameEvent, viewer: int) -> String:
+	var state: GameState = Game.core.state
+	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+	var seen: bool = Sight.sees(Game.content, state, viewer, at)
+	if event.type == GameEvent.PEOPLE_TAKEN:
+		var count: int = DictRead.get_int(event.data, "count")
+		if not seen or count <= 0:
+			return ""
+		return Lang.n("%s take %d person captive at (%d, %d): %s.", "%s take %d people captive at (%d, %d): %s.", count) % [
+			state.players[DictRead.get_int(event.data, "by")].name, count, at.cell.x, at.cell.y, RegionInfo.race_name(DictRead.get_string(event.data, "race"))]
+	var freed: Dictionary = DictRead.get_dict(event.data, "freed")
+	var all: int = 0
+	var who: PackedStringArray = PackedStringArray()
+	for race: Variant in freed:
+		all += DictRead.get_int(freed, str(race))
+		who.append(RegionInfo.race_name(str(race)))
+	if all <= 0:
+		return ""
+	if DictRead.get_int(event.data, "player") == viewer:
+		return Lang.n("You set %d captive free (%s). They go home.", "You set %d captives free (%s). They go home.", all) % [all, ", ".join(who)]
+	return Lang.n("%d captive is free again at (%d, %d): %s.", "%d captives are free again at (%d, %d): %s.", all) % [all, at.cell.x, at.cell.y, ", ".join(who)] if seen else ""
 
 
 ## The message for an alarm shell that sounded against the viewer ([Swarm]).

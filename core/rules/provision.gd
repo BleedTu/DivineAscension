@@ -188,8 +188,8 @@ static func _plan(content: ContentDB, state: GameState, player: PlayerState, obe
 		var claim: Claim = _claim(content, player, army_key(army.id))
 		claim.army = army
 		var eaters: int = 0
-		for unit: UnitState in army.units:
-			eaters += 1 if eats(content, unit) else 0
+		for squad: ArmyState.Squad in army.squads():
+			eaters += squad.count if kind_eats(content, squad.def_id) else 0
 		claim.need = floori(eaters * 100.0 / rules.food_soldiers)
 		claim.extra = floori(claim.need * rules.food_army_extra / 100.0)
 		if eaters > 0:
@@ -271,7 +271,11 @@ static func need_of(content: ContentDB, region: RegionMap.Region, people: int) -
 
 ## Whether [param unit] needs food: not spirits, angels, demons and the like.
 static func eats(content: ContentDB, unit: UnitState) -> bool:
-	var def: UnitDef = content.get_unit(unit.def_id)
+	return kind_eats(content, unit.def_id)
+
+
+static func kind_eats(content: ContentDB, unit_id: String) -> bool:
+	var def: UnitDef = content.get_unit(unit_id)
 	if def == null:
 		return false
 	for tag: String in def.tags:

@@ -998,6 +998,8 @@ func _check_bands() -> void:
 			errors.append("faction '%s': its dynasty names an unknown unit or site" % faction.id)
 		if faction.realm != null:
 			_check_realm(faction.id, faction.realm)
+		if faction.horde != null:
+			_check_horde(faction.id, faction.horde)
 		if faction.relic != null and (get_item(faction.relic.item) == null or get_site(faction.relic.temple) == null):
 			errors.append("faction '%s': its relic names an unknown item or temple" % faction.id)
 	for site: SiteDef in sites.values():
@@ -1300,6 +1302,24 @@ func _find_ground() -> void:
 		while def != null and def.workers > 0 and def.ground.is_empty():
 			def.ground = first.build.terrain
 			def = sites[def.grows.into] if def.grows != null and sites.has(def.grows.into) else null
+
+
+## The units, sites, bands and terrain that the "horde" of faction [param faction_id] names must exist, and its seer must be a commander.
+func _check_horde(faction_id: String, horde: HordeDef) -> void:
+	for band: String in [horde.circle, horde.lost]:
+		if not bands.has(band):
+			errors.append("faction '%s': unknown band '%s' in its horde" % [faction_id, band])
+	for site_id: String in horde.homes:
+		if get_site(site_id) == null:
+			errors.append("faction '%s': unknown site '%s' in its horde" % [faction_id, site_id])
+	for unit_id: String in horde.kinds.keys() + horde.changed.keys() + [horde.seer]:
+		if get_unit(unit_id) == null:
+			errors.append("faction '%s': unknown unit '%s' in its horde" % [faction_id, unit_id])
+	if get_unit(horde.seer) != null and not get_unit(horde.seer).commander:
+		errors.append("faction '%s': the seer '%s' of its horde is no commander" % [faction_id, horde.seer])
+	for terrain_id: String in Array(horde.ground) + Array(horde.deep_ground) + Array(horde.hunt_ground) + Array(horde.take_ground):
+		if not terrain.has(terrain_id):
+			errors.append("faction '%s': unknown terrain '%s' in its horde" % [faction_id, terrain_id])
 
 
 ## The units, sites, bands and terrain that the "realm" of faction [param faction_id] names must exist.

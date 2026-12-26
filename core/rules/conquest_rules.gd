@@ -129,6 +129,8 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 		if state.get_army(army.id) == army and not fought.has(army):
 			fought.append(army)
 	fought.sort_custom(func(a: ArmyState, b: ArmyState) -> bool: return a.id < b.id)
+	var won: bool = report.winner == Battle.ATTACKER
+	events.append_array(Horde.after_battle(content, state, attackers if won else defenders, defenders if won else attackers, report.dead))
 	_remove_dead(fought, report)
 	Wounds.apply(content, fought, report.wounds)
 	Experience.apply(content, state, fought, report.experience)
@@ -324,6 +326,7 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	site.lair_age = 0
 	var eggs: GameEvent = Hive.take_eggs(state, site, army)
 	Broods.forget(site)
+	var freed: GameEvent = Horde.set_free(state, site.captives, site.pos, previous, army.owner) if not site.captives.is_empty() else null
 	var fled: GameEvent = Settlers.flee(content, state, site, army)
 	site.owner = army.owner
 	events.append(GameEvent.make(GameEvent.SITE_CAPTURED, {"site": site.id, "player": army.owner, "from": previous}))
@@ -331,6 +334,8 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 		events.append(eggs)
 	if fled != null:
 		events.append(fled)
+	if freed != null:
+		events.append(freed)
 	var hidden: GameEvent = Relics.found(content, state, army, site)
 	if hidden != null:
 		events.append(hidden)

@@ -132,13 +132,19 @@
 			{"band": "naga_searchers", "packs": [{"naga_spearmaster": 2, "naga_shellbreaker": 4, "naga_constrictor": 3, "naga_guard": 10, "naga_bladedancer": 8, "naga_tidehunter": 6, "naga_venomseer": 3}],
 			"from": ["naga_palace"], "ground": ["ruin_streets", "collapsed_halls"], "radius": 6, "odds": 1.1, "stay": [8, 12], "rest": [12, 30], "against": "deep_ones", "searches": true}] },
 		{ "id": "deep_ones", "name": "The Ancient Deep Ones", "color": "#5a3f7a", "npc": true, "worlds": ["underwater"], "commander": "deep_one_queen",
-		  "start_resources": {"gold": 400},
 		  "recruits": ["deep_one_ravager", "deep_one_spearfisher", "deep_one_reefguard", "deep_one_lurker", "deep_one_tidecaller", "deep_one_devourer", "abyssal_behemoth", "ancient_sentinel", "ancient_dreamseer"],
-		  "prices": {"deep_one_ravager": {"gold": 12}, "deep_one_spearfisher": {"gold": 12}, "deep_one_reefguard": {"gold": 15}, "deep_one_lurker": {"gold": 14}, "deep_one_tidecaller": {"gold": 16},
-			"deep_one_devourer": {"gold": 45}, "abyssal_behemoth": {"gold": 60}, "ancient_sentinel": {"gold": 80}, "ancient_dreamseer": {"gold": 70}},
 		  "hostile_to_all": true,
-		  "warbands": [{"band": "deep_hunters", "each": true, "from": ["sunken_city"], "ground": ["ruin_streets", "collapsed_halls"], "radius": 9, "odds": 1.1, "stay": [6, 12], "rest": [1, 2], "takes_sites": true,
-			"packs": [{"deep_one_ravager": 5, "deep_one_spearfisher": 3, "deep_one_tidecaller": 1, "deep_one_devourer": 1}, {"deep_one_lurker": 7},
-				{"deep_one_ravager": 3, "deep_one_reefguard": 3, "deep_one_tidecaller": 1, "abyssal_behemoth": 1}]}] }
+		  "horde": {
+			"_comment": "Nobody is born among them, they eat nothing and buy nobody (core/rules/horde.gd). people = so many live around each home at the start, of these kinds (shares). guard: percent of them in the city; above most a pack wanders off. circles: those around a sane seer. lost: the others; odds = how much stronger than their prey they must be; moves = percent of the months in which they move; deep = percent of their ways that lead out there. hunts: chance a month for each home that a pack goes that far to hunt, for so many months; catches = percent of the fallen dragged off alive. taking: one circle of each home, rested so many months, stays so many in a region with at least from people and takes percent of them a month at full control, or least people for 100 warriors when that is more; flee = percent who flee where it has none. changing: percent of the captives a month who become one of them.",
+			"homes": ["sunken_city"],
+			"people": [300, 400],
+			"kinds": {"deep_one_ravager": 39, "deep_one_spearfisher": 18, "deep_one_reefguard": 14, "deep_one_lurker": 15, "deep_one_tidecaller": 4, "deep_one_devourer": 5, "abyssal_behemoth": 3, "ancient_sentinel": 2},
+			"guard": {"percent": 30, "least": 60, "most": 160},
+			"circles": {"band": "deep_circle", "seer": "ancient_dreamseer", "count": [2, 3], "size": [38, 52], "radius": 4},
+			"lost": {"band": "deep_hunters", "size": [10, 18], "ground": ["ruin_streets", "collapsed_halls"], "radius": 8, "odds": 1.0, "moves": 40, "deep": {"ground": ["abyssal_plain"], "radius": 14, "percent": 25}},
+			"hunts": {"ground": ["kelp_forest", "kelp_clearing"], "chance": 3, "reach": 50, "stay": [4, 8], "catches": 50},
+			"taking": {"rest": [8, 20], "stay": [3, 6], "odds": 1.2, "reach": 70, "from": 15, "percent": 20, "least": 12, "flee": 3, "ground": ["terrace_steps", "serpent_halls", "kelp_clearing", "kelp_forest", "cold_rock", "sand_shelf", "seagrass", "abyssal_plain"]},
+			"changing": {"percent": 10, "kinds": {"deep_one_ravager": 5, "deep_one_spearfisher": 3, "deep_one_lurker": 2, "deep_one_reefguard": 1}}
+		  } }
 	]
 }

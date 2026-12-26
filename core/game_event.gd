@@ -63,6 +63,10 @@ const QUEEN_TRAVELS: String = "queen_travels"
 const SWARM_CALLED: String = "swarm_called"
 ## The eggs of a nest became food of whoever took it ([Hive]): player, site, food, pos.
 const EGGS_TAKEN: String = "eggs_taken"
+## The horde of an NPC faction ([Horde]) takes people out of a region: by (player), race, count, fled (to other regions), world, region, pos. Captives were set
+## free: player (who freed them), by (whose captives they were), freed (race -> how many go home), pos.
+const PEOPLE_TAKEN: String = "people_taken"
+const CAPTIVES_FREED: String = "captives_freed"
 ## Gatherers of an NPC faction settled at somebody's site ([Gatherers]): site, owner, by (player), band, months, pos.
 const SITE_BLOCKED: String = "site_blocked"
 ## A site began to rumble (it erupts when the month ends), erupted, or has run dry: site, owner, pos.

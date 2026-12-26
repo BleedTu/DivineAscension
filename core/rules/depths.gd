@@ -89,7 +89,17 @@ static func air_left(def: UnitDef, unit: UnitState) -> int:
 ## without air lose hit points. Whoever is up again has all their air.
 static func breathe(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
+	# Kinds of units that live beneath the sea as long as they like.
+	var at_home: Dictionary[String, bool] = {}
 	for army: ArmyState in state.owned_armies():
+		if army.asleep() and army.items.is_empty() and army.traits.is_empty():
+			var easy: bool = sea_of(content, state, army.pos.world) == null
+			for squad: ArmyState.Squad in army.squads() if not easy else ([] as Array[ArmyState.Squad]):
+				if not at_home.has(squad.def_id):
+					var kind: UnitDef = content.get_unit(squad.def_id)
+					at_home[squad.def_id] = kind == null or kind.has_rule(TraitDef.AMPHIBIAN) or kind.has_rule(TraitDef.MARINE)
+			if easy or army.squads().all(func(squad: ArmyState.Squad) -> bool: return at_home[squad.def_id]):
+				continue
 		if sea_of(content, state, army.pos.world) == null:
 			for unit: UnitState in army.units:
 				unit.under = 0
@@ -113,6 +123,10 @@ static func sight_of(content: ContentDB, state: GameState, army: ArmyState) -> i
 	var biome: SeaDef.Biome = biome_at(content, state, army.pos)
 	if biome == null:
 		return content.sight_army
+	if army.asleep() and army.items.is_empty() and army.traits.is_empty():
+		var glows: bool = army.squads().any(func(squad: ArmyState.Squad) -> bool:
+			return content.get_unit(squad.def_id) != null and content.get_unit(squad.def_id).has_rule(TraitDef.GLOWING))
+		return maxi(content.sight_army, biome.sight) if glows else biome.sight
 	for unit: UnitState in army.units:
 		var def: UnitDef = Traits.fighting_def(content, army, unit)
 		if def != null and def.has_rule(TraitDef.GLOWING):

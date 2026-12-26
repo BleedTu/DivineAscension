@@ -104,7 +104,7 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 - ✅ The Naga alive: warnings around the heart of their realm, an alarm that gathers them before they strike, caravans and starving places, refugees, settlers who rebuild, the Queen's journey every two years.
 - ✅ The Legion at home: coral spires with hundreds of Carapace, patrols from spire to spire, pursuit and the alarm. *Waits for sprites:* the spire.
 - ✅ The Legion's growth: Broodmothers, eggs and food, coral farms and hunts, new nests and spires, abandoned nests and lone squads; raids on the coasts only when a nest is hungry. *Waits for sprites:* the farm and the abandoned nest.
-- The ancient Deep Ones: 300 to 400 in each city, and how they carry off Naga.
+- ✅ The ancient Deep Ones: 300 to 400 around each Sunken City, circles around the few sane Dreamseers, packs of the lost, and how they carry off Naga and turn them. *Waits for the cult:* eating the dead and the living, and the Herald's call.
 - Ruling over other races.
 
 ### ✅ Part 3. Madness

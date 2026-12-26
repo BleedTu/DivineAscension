@@ -729,6 +729,9 @@ static func starve(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			if region.obeys >= 0 and lost > 0:
 				dead[region.obeys] = (dead[region.obeys] if dead.has(region.obeys) else Vector2i.ZERO) + Vector2i(lost, 0)
 	for army: ArmyState in state.owned_armies():
+		if army.asleep():
+			# Those who are only counted have always had enough.
+			continue
 		var starving: Array[UnitState] = []
 		for unit: UnitState in army.units:
 			unit.hungry = unit.hungry + 1 if unit.fed < rules.starve_below else 0

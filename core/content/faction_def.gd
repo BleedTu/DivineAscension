@@ -120,6 +120,8 @@ var relic: Relic = null
 var from_people: bool = false
 ## How its people live and defend their land; null for those without.
 var realm: RealmDef = null
+## It is never born and grows only by turning others; null for everyone else.
+var horde: HordeDef = null
 ## Its patrols attack every army with a unit of one of these tags, whatever its owner's standing.
 var hates: PackedStringArray = PackedStringArray()
 
@@ -204,6 +206,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 	def.never_forgives = DictRead.get_bool(data, "never_forgives", false)
 	def.hates = DictRead.get_string_array(data, "hates")
 	def.from_people = DictRead.get_bool(data, "from_people", false)
+	if data.has("horde"):
+		def.horde = HordeDef.from_dict(DictRead.get_dict(data, "horde"))
 	if data.has("realm"):
 		def.realm = RealmDef.from_dict(DictRead.get_dict(data, "realm"))
 	if data.has("dynasty"):

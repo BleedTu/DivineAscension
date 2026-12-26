@@ -314,7 +314,7 @@
 		  "hp": 10, "attack": 14, "defense": 11, "strength": 2, "armor": 0, "morale": 13, "magic_resistance": 9, "move": 4,
 		  "weapons": ["abyssal_ambush"], "battle_move": 3, "resist": {"cold": 50, "shadow": 25},
 		  "description": "Nobody sees it until it is beside them.", "tags": ["deep_one", "sea"] },
-		{ "id": "deep_one_tidecaller", "name": "Deep One Tidecaller", "traits": ["amphibian", "deep_dweller", "marked_by_madness", "aquatic_adapted"], "symbol": "D", "rank": "back",
+		{ "id": "deep_one_tidecaller", "name": "Deep One Tidecaller", "traits": ["amphibian", "deep_dweller", "marked_by_madness", "aquatic_adapted"], "symbol": "D", "rank": "mid", "commander": true, "leadership": 40, "command_rank": 2,
 		  "hp": 10, "attack": 11, "defense": 9, "strength": 1, "armor": 0, "morale": 13, "magic_resistance": 14, "move": 3,
 		  "weapons": ["drowning_coil", "deep_teeth"], "resist": {"cold": 50, "shadow": 25},
 		  "description": "The water does what it asks.", "tags": ["deep_one", "sea"] },
@@ -334,9 +334,9 @@
 		  "hp": 56, "attack": 14, "defense": 14, "strength": 5, "armor": 7, "morale": 19, "magic_resistance": 13, "move": 2,
 		  "weapons": ["execution_of_the_forgotten"], "command_points": 4, "resist": {"cold": 50, "shadow": 25},
 		  "description": "It has guarded the city since before anybody can remember, and has forgotten for whom.", "tags": ["deep_one", "sea"] },
-		{ "id": "ancient_dreamseer", "name": "Ancient Dreamseer", "traits": ["amphibian", "deep_dweller", "marked_by_madness", "aquatic_adapted"], "symbol": "D", "rank": "back", "size": 2,
+		{ "id": "ancient_dreamseer", "name": "Ancient Dreamseer", "traits": ["amphibian", "deep_dweller", "marked_by_madness", "aquatic_adapted"], "symbol": "D", "rank": "mid", "size": 2, "commander": true, "leadership": 120, "command_rank": 5,
 		  "hp": 42, "attack": 13, "defense": 11, "strength": 1, "armor": 1, "morale": 18, "magic_resistance": 18, "move": 2,
-		  "weapons": ["gaze_beyond_the_dream", "deep_teeth"], "command_points": 3, "resist": {"cold": 50, "shadow": 25},
+		  "weapons": ["gaze_beyond_the_dream", "deep_teeth"], "resist": {"cold": 50, "shadow": 25},
 		  "description": "Who meets its gaze dreams of the deep, and does not want to wake.", "tags": ["deep_one", "sea"] }
 	]
 }

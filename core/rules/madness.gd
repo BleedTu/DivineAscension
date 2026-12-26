@@ -56,7 +56,15 @@ static func source_at(content: ContentDB, state: GameState, pos: WorldPos) -> in
 static func month_passed(content: ContentDB, state: GameState, fought: Array[GameEvent]) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	var horrors: Dictionary[int, int] = _battles(content, fought)
+	# Kinds of units whom nothing here can harm.
+	var safe: Dictionary[String, bool] = {}
 	for army: ArmyState in state.owned_armies():
+		if army.asleep() and army.items.is_empty() and army.traits.is_empty():
+			for squad: ArmyState.Squad in army.squads():
+				if not safe.has(squad.def_id):
+					safe[squad.def_id] = content.get_unit(squad.def_id) == null or immune(content.get_unit(squad.def_id))
+			if army.squads().all(func(squad: ArmyState.Squad) -> bool: return safe[squad.def_id]):
+				continue
 		var here: int = source_at(content, state, army.pos)
 		var touched: bool = here > 0
 		for unit: UnitState in army.units:

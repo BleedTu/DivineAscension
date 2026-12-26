@@ -169,3 +169,14 @@ func test_tiles_that_wear_down_the_mind_say_so_and_the_news_names_the_mad() -> v
 	assert_false(warned["seagrass"])
 	var told: String = Hud.minds_text(GameEvent.make(GameEvent.MINDS_SLIPPED, {"pos": WorldPos.at(below, Vector2i(3, 4)).to_dict(), "rose": {"haunted": 2}, "turned": 1, "kept": true, "left": 0}))
 	assert_eq(told, "Madness in your army at (3, 4): 2 units are now Haunted. 1 is Lost: it became a Deep One and serves you.")
+
+
+func test_an_army_with_captives_wears_a_chain() -> void:
+	var state: GameState = Game.core.state
+	var deep: PlayerState = NpcFactions.seat_of(state, "deep_ones")
+	var pack: ArmyState = state.armies_of(deep.id, true).filter(func(one: ArmyState) -> bool: return one.band != null)[0]
+	assert_eq(RegionInfo.captives_of(pack), 0)
+	assert_false(MapView._any_captives([pack]), "on its way it shows nothing")
+	pack.band.captives["naga"] = 6
+	assert_eq(RegionInfo.captives_of(pack), 6)
+	assert_true(MapView._any_captives([pack]))
