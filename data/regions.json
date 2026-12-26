@@ -30,7 +30,7 @@
 		"troops_most": 40,
 		"troop_reach": 3,
 		"through_water": 50,
-		"weights": { "citadel": 4, "villa": 4, "senator_villa": 4, "capitolum_palace": 5, "imperial_fortress": 4, "imperial_castle": 3, "imperial_camp": 2, "town": 3, "deep_ironworks": 2, "naga_palace": 6, "drowned_palace": 5, "sunken_city": 4, "carapace_nest": 3 },
+		"weights": { "citadel": 4, "villa": 4, "senator_villa": 4, "capitolum_palace": 5, "imperial_fortress": 4, "imperial_castle": 3, "imperial_camp": 2, "town": 3, "deep_ironworks": 2, "naga_palace": 6, "naga_town": 4, "drowned_palace": 5, "sunken_city": 4, "carapace_nest": 3 },
 		"forts": ["citadel", "villa", "senator_villa", "capitolum_palace", "imperial_fortress", "imperial_castle", "naga_palace", "drowned_palace"],
 		"towers": { "rebel_camp": { "strength": 50, "reach": 5 }, "guard_tower": { "strength": 40, "reach": 5 }, "sentinel_pillars": { "strength": 40, "reach": 5 } },
 		"bands": [
@@ -44,7 +44,7 @@
 		"_comment": "The people of the regions. A region starts with start people and those of its settlements (data/sites.json people), all of race race, and there is no limit to how many it may hold but their food (below). Each month growth percent of its free people of a race are born (parts of a person are kept for later); whoever works in a site or marches with an army adds none. Workers and recruits come from the free people. A unit is of the race one of its tags names; units with a tag of outside (slaves are bought elsewhere), and those of no race (spirits, gods), are not taken from the people. obey = the people obey the faction with the most control of their region, if it has at least this much; where nobody has, the one with the most control of the tile, if it is as much.",
 		"start": 40,
 		"race": "human",
-		"races": { "human": { "growth": 2 } },
+		"races": { "human": { "growth": 2 }, "naga": { "growth": 1 } },
 		"outside": ["slave"],
 		"obey": 25
 	},

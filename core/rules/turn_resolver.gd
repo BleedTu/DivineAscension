@@ -46,6 +46,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	events.append_array(Perils.work_sites(content, state))
 	Economy.heal_units(content, state)
 	clock = _lap("income and healing", clock)
+	events.append_array(Dynasty.month_passed(content, state))
 	events.append_array(NpcSenators.month_passed(content, state))
 	events.append_array(NpcFactions.month_passed(content, state))
 	events.append_array(Gatherers.month_passed(content, state))

@@ -149,6 +149,8 @@ func test_a_beaten_pack_goes_home_and_is_filled_up() -> void:
 func test_the_naga_raid_the_ruins_and_go_home() -> void:
 	TestFixtures.add_site(core, "naga_palace", PALACE, naga.id, SEA)
 	deep.resources["gold"] = 0
+	# Nobody looks for the Trident any more: only the raiders go.
+	core.state.relics_home.append("naga")
 	var kind: FactionDef.Warband = core.content.get_faction("naga").warbands[0]
 	var there: bool = false
 	var back: bool = false

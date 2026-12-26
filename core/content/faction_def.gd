@@ -37,6 +37,24 @@ class Warband:
 	var against: String = ""
 	## Whether they take sites of enemies on their ground.
 	var takes_sites: bool = false
+	## It looks for the faction's lost treasure ([Relics]) instead of raiding the nearest place.
+	var searches: bool = false
+
+## Its rulers ([Dynasty]): the units a queen and an heir are, the site where they are crowned, and how many months the throne stands empty:
+## [least, most].
+class Line:
+	var queen: String = ""
+	var heir: String = ""
+	var palace: String = ""
+	var months: Vector2i = Vector2i(2, 4)
+
+## A treasure it lost ([Relics]): the item, the site it belongs to, the kinds of site one of which hides it, and the standing whoever brings it
+## back wins.
+class Relic:
+	var item: String = ""
+	var temple: String = ""
+	var hidden_in: PackedStringArray = PackedStringArray()
+	var standing: int = 50
 
 var id: String = ""
 var name: String = ""
@@ -94,6 +112,10 @@ var warbands: Array[Warband] = []
 var hostile_to_all: bool = false
 ## Whoever attacks it once is its enemy for good ([constant Relations.IRREDEEMABLE]); its patrols then go for their sites on its world too.
 var never_forgives: bool = false
+## Null for those without. And whether each soldier it pays for comes from the people of its race ([method NpcFactions.take_people]).
+var dynasty: Line = null
+var relic: Relic = null
+var from_people: bool = false
 ## Its patrols attack every army with a unit of one of these tags, whatever its owner's standing.
 var hates: PackedStringArray = PackedStringArray()
 
@@ -169,12 +191,28 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 		kind.rest = _range(given, "rest", kind.rest)
 		kind.against = DictRead.get_string(given, "against")
 		kind.takes_sites = DictRead.get_bool(given, "takes_sites", false)
+		kind.searches = DictRead.get_bool(given, "searches", false)
 		if kind.packs.is_empty():
 			errors.append("faction '%s': a warband without packs" % def.id)
 		else:
 			def.warbands.append(kind)
 	def.never_forgives = DictRead.get_bool(data, "never_forgives", false)
 	def.hates = DictRead.get_string_array(data, "hates")
+	def.from_people = DictRead.get_bool(data, "from_people", false)
+	if data.has("dynasty"):
+		var given: Dictionary = DictRead.get_dict(data, "dynasty")
+		def.dynasty = Line.new()
+		def.dynasty.queen = DictRead.get_string(given, "queen")
+		def.dynasty.heir = DictRead.get_string(given, "heir")
+		def.dynasty.palace = DictRead.get_string(given, "palace")
+		def.dynasty.months = _range(given, "months", def.dynasty.months)
+	if data.has("relic"):
+		var given: Dictionary = DictRead.get_dict(data, "relic")
+		def.relic = Relic.new()
+		def.relic.item = DictRead.get_string(given, "item")
+		def.relic.temple = DictRead.get_string(given, "temple")
+		def.relic.hidden_in = DictRead.get_string_array(given, "hidden_in")
+		def.relic.standing = clampi(DictRead.get_int(given, "standing", 50), 0, 100)
 	if data.has("gathering"):
 		var given: Dictionary = DictRead.get_dict(data, "gathering")
 		def.gathering = Gathering.new()

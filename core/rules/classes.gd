@@ -518,6 +518,9 @@ static func month_passed(content: ContentDB, state: GameState, fought: Array[Gam
 				var before: int = mood.rebellion
 				var bold: int = Rebellions.boldness(content, state, ruler)
 				_feel(content, kind, mood, sum(reasons(content, state, ruler, class_id, place, threats_now)), mood.loyalty, bold)
+				if not Population.main_race(region) in ["", content.regions.people_race, SLAVE]:
+					# How other races rebel comes with the laws about them.
+					mood.rebellion = 0
 				if class_id == ClassesDef.COMMONERS and before >= FULL_REBELLION and Rebellions.burns(state, place):
 					# Until it is over.
 					mood.rebellion = FULL_REBELLION

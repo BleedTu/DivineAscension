@@ -42,6 +42,11 @@ var decrees: Array[DecreeState] = []
 var next_decree: int = 0
 ## What the Game Director remembers of them ([Director]; human players only).
 var director: DirectorState = null
+## An NPC faction with a dynasty ([Dynasty]): the month its next queen is crowned while the throne is empty (0: it is not), and whether nobody is
+## left to rule. And the places where it looked for its lost treasure already ([Relics]; site ids).
+var crowned_at: int = 0
+var fallen: bool = false
+var searched: Array[int] = []
 ## The site it started on or was given (a senator's villa); -1 for none.
 var home_site: int = -1
 ## A subject's Senate record ([Senate]): meetings missed in a row, and its vote on the coming proposal ("for",
@@ -122,6 +127,12 @@ func to_dict() -> Dictionary:
 		data["traitors"] = traitors
 	if usurped > 0:
 		data["usurped"] = usurped
+	if crowned_at > 0:
+		data["crowned_at"] = crowned_at
+	if fallen:
+		data["fallen"] = true
+	if not searched.is_empty():
+		data["searched"] = searched.duplicate()
 	return data
 
 
@@ -214,6 +225,10 @@ static func from_dict(data: Dictionary) -> PlayerState:
 		player.prisoners.append(UnitState.from_dict(told_unit))
 	player.traitors = maxi(DictRead.get_int(data, "traitors"), 0)
 	player.usurped = maxi(DictRead.get_int(data, "usurped"), 0)
+	player.crowned_at = maxi(DictRead.get_int(data, "crowned_at"), 0)
+	player.fallen = DictRead.get_bool(data, "fallen", false)
+	for site_id: Variant in DictRead.get_array(data, "searched"):
+		player.searched.append(roundi(DictRead.to_float(site_id)))
 	var set_taxes: Dictionary = DictRead.get_dict(data, "taxes")
 	for key: Variant in set_taxes:
 		player.taxes[str(key)] = clampi(DictRead.get_int(set_taxes, str(key)), 0, 100)

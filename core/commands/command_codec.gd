@@ -11,6 +11,8 @@ static func from_dict(data: Dictionary) -> Command:
 			return MoveCommand.from_fields(data)
 		DiveCommand.TYPE:
 			return DiveCommand.from_fields(data)
+		OfferRelicCommand.TYPE:
+			return OfferRelicCommand.from_fields(data)
 		GroupMoveCommand.TYPE:
 			return GroupMoveCommand.from_fields(data)
 		PlanWayCommand.TYPE:

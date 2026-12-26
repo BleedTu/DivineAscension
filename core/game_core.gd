@@ -112,6 +112,9 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 				# Now that something lies beneath the ocean, strength reaches out over it and through the water.
 				for player: PlayerState in initial.players:
 					RegionControl.settle(game_content, initial, player.id)
+				Population.start(game_content, initial)
+				Classes.start(game_content, initial)
+			Relics.hide(game_content, initial)
 	if initial.roaming:
 		for world_index: int in initial.worlds.size():
 			if initial.worlds[world_index].above >= 0:

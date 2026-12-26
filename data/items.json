@@ -5,6 +5,7 @@
 		{ "id": "shadow_dagger", "name": "Shadow Dagger (placeholder)", "tier": "rare", "slot": "weapon", "bonus": { "attack": 4, "strength": 1 } },
 		{ "id": "wooden_leg", "name": "Wooden Leg (placeholder)", "slot": "feet", "treats": ["lost_leg"] },
 		{ "id": "iron_hand", "name": "Iron Hand (placeholder)", "slot": "hands", "treats": ["lost_arm"], "bonus": { "strength": 1 } },
+		{ "id": "neptunes_trident", "name": "Two-Pronged Trident", "tier": "unique", "slot": "weapon", "two_handed": true, "bonus": { "attack": 5, "strength": 6, "defense": 2 }, "traits": ["touched_by_divinity"] },
 		{ "id": "iron_helm", "name": "Iron Helm (placeholder)", "slot": "head", "bonus": { "armor": 1, "defense": 1 } },
 		{ "id": "circlet_of_focus", "name": "Circlet of Focus (placeholder)", "tier": "special", "slot": "head", "bonus": { "magic_resistance": 4, "morale": 2 } },
 		{ "id": "scale_mail", "name": "Scale Mail (placeholder)", "tier": "rare", "slot": "body", "bonus": { "armor": 3 } },

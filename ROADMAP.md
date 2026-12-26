@@ -54,6 +54,11 @@ Made while the creative lead steers the work from afar and cannot start the game
    - Do the regions make sense, and is half of a strength through the water right?
    - Is the Angler a good fright, and the reward of the Silent Monolith worth the madness?
 
+12. **The Naga people and the Trident.** *Try:* F12, give your commander the Two-Pronged Trident and the trait Amphibian, teleport beside the Temple of Neptune (terraces, near the palace) and offer it. In another game take a Sunken City, or kill the Queen and wait.
+   - Is it clear enough that something was lost, and where to bring it?
+   - Is the Trident too tempting to give away, or not tempting enough?
+   - The Naga find it themselves after 7 to 12 years. Too soon, too late?
+
 *Made just before, in the game folder already:* bigger Outlaw Holds with two raiding parties, and camps that refill faster.
 
 ## What the game is to become
@@ -136,7 +141,7 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 **🔶 2e. A sea floor with room, and its peoples** (decided on 2026-12-26; each step is a branch)
 
 - ✅ A wider shelf, regions of its own, three times as many animals, and nine more sites with their inhabitants. More water in two world types: Continent 42%, Great Ocean 60%.
-- The Naga people: gatherers, guardians, elders, the Queen and her princesses, with homes.
+- ✅ The Naga people: gatherers, guardians, elders, the Queen and her three princesses, with settlements; the Temple of Neptune, the lost Trident, the search for it and the gift. *Waits for sprites:* the princess. *Waits for religion:* the marriage.
 - The Legion at home: coral spires with hundreds of Carapace, patrols, pursuit and the alarm.
 - The Legion's growth: queens, eggs, food and new nests, abandoned nests and lone squads.
 - The ancient Deep Ones: 300 to 400 in each city, and how they carry off Naga.

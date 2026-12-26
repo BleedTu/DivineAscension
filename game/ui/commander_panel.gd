@@ -13,6 +13,8 @@ signal stats_requested(army_id: int)
 signal portal_requested(army_id: int)
 signal build_requested(army_id: int)
 signal move_requested(army_id: int)
+## The army brings an NPC faction its lost treasure ([OfferRelicCommand]).
+signal offer_requested(army_id: int)
 
 var army_id: int = -1
 ## Whether a way is planned for the selected armies ([method MapView.has_route]); set before [method show_for].
@@ -29,6 +31,7 @@ var _stats: Button
 var _portal: Button
 var _build: Button
 var _move: Button
+var _offer: Button
 
 
 func _ready() -> void:
@@ -67,6 +70,9 @@ func _ready() -> void:
 	column.add_child(_stats)
 	_build = _button(Lang.t("Build (V)"), func() -> void: build_requested.emit(army_id))
 	column.add_child(_build)
+	_offer = _button("", func() -> void: offer_requested.emit(army_id))
+	_offer.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	column.add_child(_offer)
 	_portal = _button("", func() -> void: portal_requested.emit(army_id))
 	column.add_child(_portal)
 	visible = false
@@ -109,6 +115,12 @@ func show_for(army: int) -> void:
 	_rituals.disabled = not led or not has_rituals(state, shown)
 	_rituals.tooltip_text = "" if not _rituals.disabled else Lang.t("This commander knows no rituals.")
 	_build.visible = builds and LandWindow.has_people()
+	var taker: PlayerState = Relics.taker(Game.content, state, shown) if led else null
+	_offer.visible = taker != null
+	if taker != null:
+		var treasure: ItemDef = Game.content.get_item(Game.content.get_faction(taker.faction_id).relic.item)
+		_offer.text = Lang.t("Offer the %s") % treasure.name
+		_offer.tooltip_text = Lang.t("Give it back at the temple. You lose it for good, and %s are your friends, whatever was before.") % taker.name
 	var way: WorldPos = way_out(state, shown)
 	_portal.visible = way != null
 	if way != null:

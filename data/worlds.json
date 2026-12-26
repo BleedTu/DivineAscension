@@ -232,6 +232,8 @@
 			],
 			"sites": [
 				{"site": "naga_palace", "count": 1, "scale": "fixed", "terrain": ["serpent_halls"]},
+				{"site": "temple_of_neptune", "count": 1, "scale": "fixed", "terrain": ["serpent_halls", "terrace_steps"], "near": "naga_palace", "within": 9},
+				{"site": "naga_town", "count": 3, "scale": "fixed", "terrain": ["serpent_halls", "terrace_steps"]},
 				{"site": "carapace_nest", "count": 1, "scale": "side", "terrain": ["coral_reef"]},
 				{"site": "pearl_beds", "count": 2, "scale": "side", "terrain": ["sand_shelf"]},
 				{"site": "fish_shoals", "count": 2, "scale": "side", "terrain": ["coral_reef", "seagrass"]},

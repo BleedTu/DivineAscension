@@ -28,7 +28,10 @@ static func start(content: ContentDB, state: GameState) -> void:
 	var rules: RegionsDef = content.regions
 	for world: int in state.worlds.size():
 		var map: RegionMap = RegionControl.on(state, world)
-		if map == null or map.peopled or map.seabed:
+		if map == null or map.peopled:
+			continue
+		if map.seabed:
+			_settle_seabed(content, state, world, map)
 			continue
 		map.peopled = true
 		for region: RegionMap.Region in map.list:
@@ -52,6 +55,36 @@ static func start(content: ContentDB, state: GameState) -> void:
 		for site: SiteState in sites:
 			site.workers.clear()
 			hire(content, state, site)
+
+
+## Beneath the sea people live only where a site says so, and of which race ([member SiteDef.race]): those regions are no empty sea any more.
+static func _settle_seabed(content: ContentDB, state: GameState, world: int, map: RegionMap) -> void:
+	for site: SiteState in state.sites_on(world):
+		var def: SiteDef = content.get_site(site.def_id)
+		if def == null or def.race.is_empty() or def.people <= 0:
+			continue
+		var region: RegionMap.Region = map.list[map.region_at(site.pos.cell)]
+		region.ocean = false
+		region.free[def.race] = (region.free[def.race] if region.free.has(def.race) else 0) + def.people
+		if def.elites > 0:
+			region.elites[def.race] = (region.elites[def.race] if region.elites.has(def.race) else 0) + def.elites
+		map.peopled = true
+	map.beside.clear()
+	for region: RegionMap.Region in map.list:
+		region.start = region.free_people()
+		region.fed = 100
+		region.history.clear()
+		if not region.ocean:
+			region.remember(region.free_people())
+
+
+## The race most people of [param region] are of; "" when nobody lives there.
+static func main_race(region: RegionMap.Region) -> String:
+	var most: String = ""
+	for race: String in region.free:
+		if region.free[race] > 0 and (most.is_empty() or region.free[race] > region.free[most]):
+			most = race
+	return most
 
 
 ## Some of the people around each player's home on [param world] are elites from the start ([member ClassesDef.elite_start]).

@@ -63,7 +63,10 @@ static func _raise(content: ContentDB, state: GameState, player: PlayerState, fa
 		var price: Dictionary[String, int] = faction.price_of(content.get_unit(unit_id))
 		for good: String in price:
 			total[good] = (total[good] if total.has(good) else 0) + price[good] * faction.gathering.units[unit_id]
-	if not Economy.can_afford(player, total):
+	var many: int = 0
+	for unit_id: String in faction.gathering.units:
+		many += faction.gathering.units[unit_id]
+	if not Economy.can_afford(player, total) or not NpcFactions.take_people(content, state, player, faction, many):
 		return null
 	Economy.pay(player, total)
 	var army: ArmyState = NpcFactions.raise(content, state, player.id, home.pos, faction.gathering.units)
@@ -145,7 +148,7 @@ static func _refill(content: ContentDB, state: GameState, player: PlayerState, f
 			missing -= 1 if unit.def_id == unit_id else 0
 		for _i: int in missing:
 			var price: Dictionary[String, int] = faction.price_of(def)
-			if not Economy.can_afford(player, price):
+			if not Economy.can_afford(player, price) or not NpcFactions.take_people(content, state, player, faction, 1):
 				return
 			Economy.pay(player, price)
 			army.units.append(UnitState.create(state.new_id(), def))

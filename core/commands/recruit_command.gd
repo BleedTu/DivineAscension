@@ -66,7 +66,7 @@ static func slots_at(content: ContentDB, state: GameState, site: SiteState) -> i
 		return 0
 	if def.recruit:
 		return def.recruit_slots
-	return def.levy_slots if site.building == 0 and Population.on(state, site.pos.world) != null else 0
+	return def.levy_slots if site.building == 0 and Population.region_at(state, site.pos) != null else 0
 
 
 ## Whether [param unit] is unique and [param player_id] already has it in one of their armies.

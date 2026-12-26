@@ -31,6 +31,8 @@ var recruited_count: int = 0
 var lair_age: int = 0
 ## Its loot (data/sites.json "loot") has been rolled; it is only rolled once.
 var looted: bool = false
+## An item hidden here that whoever takes the place finds ([Relics]); "" for none.
+var treasure: String = ""
 ## The sites (ids) those of a camp remember as worth a raid, the last one first ([Bands]).
 var remembers: Array[int] = []
 ## A camp that grows by what its raiders bring home ([Broods]): the food it has, all it ever ate, and what it saves for ("" for nothing yet).
@@ -85,6 +87,8 @@ func to_dict() -> Dictionary:
 		data["name"] = name
 	if looted:
 		data["looted"] = true
+	if not treasure.is_empty():
+		data["treasure"] = treasure
 	if not remembers.is_empty():
 		data["remembers"] = remembers.duplicate()
 	if eaten > 0:
@@ -125,6 +129,7 @@ static func from_dict(data: Dictionary) -> SiteState:
 	site.recruited_count = DictRead.get_int(data, "recruited_count")
 	site.lair_age = DictRead.get_int(data, "lair_age")
 	site.looted = DictRead.get_bool(data, "looted", false)
+	site.treasure = DictRead.get_string(data, "treasure")
 	site.offer_taken = DictRead.get_bool(data, "offer_taken", false)
 	site.store = maxi(DictRead.get_int(data, "store"), 0)
 	site.eaten = maxi(DictRead.get_int(data, "eaten"), 0)
