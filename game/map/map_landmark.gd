@@ -41,6 +41,14 @@ static func arts_of(content: ContentDB, map: WorldMap) -> Dictionary[String, Tex
 	return arts
 
 
+## Loads the pictures of [param terrain_id]'s landmarks that are not loaded yet.
+static func load_pictures(content: ContentDB, terrain_id: String) -> void:
+	var terrain: TerrainDef = content.get_terrain(terrain_id)
+	if terrain != null:
+		for option: TerrainDef.LandmarkKind in terrain.landmarks:
+			PlaceholderArt.texture("decor", "%s_%s" % [terrain_id, option.id])
+
+
 ## The landmarks of row [param y] of [method of_map], added to [param found]; the rows above must be done, and
 ## [param used] holds the names given so far. [param arts]: [method arts_of]. Reads nothing else that may change,
 ## so it can run on another thread.

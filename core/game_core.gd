@@ -14,19 +14,20 @@ var command_log: Array[Command] = []
 
 
 ## Starts a new game. Returns null when the setup does not fit the content (see [method GameSetup.validate]).
-static func new_game(game_content: ContentDB, game_setup: GameSetup) -> GameCore:
+## Tells [param progress] how far it is.
+static func new_game(game_content: ContentDB, game_setup: GameSetup, progress: Progress = Progress.new()) -> GameCore:
 	if not game_content.errors.is_empty() or not game_setup.validate(game_content).is_empty():
 		return null
 	var core: GameCore = GameCore.new()
 	core.content = game_content
 	core.setup = game_setup
-	core.state = _initial_state(game_content, game_setup)
+	core.state = _initial_state(game_content, game_setup, progress)
 	return core
 
 
 ## Makes the starting world and every world joined to it by gates (see [method ContentDB.worlds_linked_from]),
 ## the gates between them, the players on the starting world, and every world's sites with their guards.
-static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> GameState:
+static func _initial_state(game_content: ContentDB, game_setup: GameSetup, progress: Progress) -> GameState:
 	var initial: GameState = GameState.new()
 	initial.rng = GameRng.from_seed(game_setup.game_seed)
 	initial.chaos = game_content.chaos_start
@@ -35,17 +36,8 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 	initial.regions = game_setup.regions
 	initial.roaming = game_setup.roaming
 	var world_ids: PackedStringArray = game_content.worlds_linked_from(game_setup.world_id)
-	var results: Array[WorldGenerator.Result] = []
-	for world_index: int in world_ids.size():
-		var def: WorldDef = game_content.get_world(world_ids[world_index])
-		var starts: int = game_setup.seats.size() if world_index == 0 else 0
-		var above: int = world_ids.find(def.subworld_of) if def.sea != null else -1
-		# A world beneath the sea has random numbers of its own, so the others are the same with it as without.
-		var dice: GameRng = initial.rng.derived(["sea", def.id]) if above >= 0 else initial.rng
-		results.append(WorldGenerator.generate(game_content, def, dice, starts, game_setup.map_size, game_setup.regions,
-			results[above].map if above >= 0 else null, game_content.get_world_type(game_setup.world_type) if world_index == 0 else null))
-		results[world_index].map.above = above
-		initial.worlds.append(results[world_index].map)
+	var results: Array[WorldGenerator.Result] = _make_worlds(game_content, game_setup, initial, world_ids, progress)
+	progress.reach(Progress.GATES)
 	var world_def: WorldDef = game_content.get_world(game_setup.world_id)
 	var generated: WorldGenerator.Result = results[0]
 	for seat_index: int in game_setup.seats.size():
@@ -93,11 +85,13 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 	Mercenaries.roll_offers(game_content, initial)
 	Relations.start(game_content, initial)
 	Coalitions.start(game_content, initial)
+	progress.reach(Progress.REGIONS)
 	if initial.regions:
 		RegionControl.start(game_content, initial, false)
 		Population.start(game_content, initial)
 		Classes.start(game_content, initial)
 		Builders.start(game_content, initial)
+	progress.reach(Progress.SEABED)
 	# Sites beneath the sea come last, so the ids of all others are the same with them as without.
 	for world_index: int in results.size():
 		if initial.worlds[world_index].above >= 0:
@@ -125,6 +119,39 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 	return initial
 
 
+## The lands of all worlds [param world_ids], in their order.
+static func _make_worlds(game_content: ContentDB, game_setup: GameSetup, initial: GameState, world_ids: PackedStringArray,
+		progress: Progress) -> Array[WorldGenerator.Result]:
+	var results: Array[WorldGenerator.Result] = []
+	results.resize(world_ids.size())
+	var above: PackedInt32Array = PackedInt32Array()
+	for world_id: String in world_ids:
+		var def: WorldDef = game_content.get_world(world_id)
+		above.append(world_ids.find(def.subworld_of) if def.sea != null else -1)
+	# A world beneath the sea has random numbers of its own, so the others are the same with it as without: and so it can be made on another core
+	# while they are, as soon as the world above it is there.
+	var tasks: PackedInt64Array = PackedInt64Array()
+	for world_index: int in world_ids.size():
+		if above[world_index] >= 0:
+			continue
+		progress.reach(Progress.WORLD, world_index)
+		results[world_index] = WorldGenerator.generate(game_content, game_content.get_world(world_ids[world_index]), initial.rng,
+			game_setup.seats.size() if world_index == 0 else 0, game_setup.map_size, game_setup.regions, null,
+			game_content.get_world_type(game_setup.world_type) if world_index == 0 else null)
+		for beneath: int in world_ids.size():
+			if above[beneath] == world_index:
+				var dice: GameRng = initial.rng.derived(["sea", world_ids[beneath]])
+				tasks.append(WorkerThreadPool.add_task(func() -> void:
+					results[beneath] = WorldGenerator.generate(game_content, game_content.get_world(world_ids[beneath]), dice, 0, game_setup.map_size,
+						game_setup.regions, results[world_index].map), true, "sea"))
+	for task: int in tasks:
+		WorkerThreadPool.wait_for_task_completion(task)
+	for world_index: int in world_ids.size():
+		results[world_index].map.above = above[world_index]
+		initial.worlds.append(results[world_index].map)
+	return results
+
+
 ## Places each gate link's pairs between the worlds of this game, each end guarded as its link says.
 static func _make_gates(game_content: ContentDB, initial: GameState, world_ids: PackedStringArray,
 		results: Array[WorldGenerator.Result]) -> void:
@@ -135,11 +162,12 @@ static func _make_gates(game_content: ContentDB, initial: GameState, world_ids: 
 		var site_def: SiteDef = game_content.get_site(link.site)
 		var lower_def: WorldDef = game_content.get_world(world_ids[ends[0]])
 		var upper_def: WorldDef = game_content.get_world(world_ids[ends[1]])
+		var pools: Dictionary[PackedStringArray, Array] = {}
 		for _pair: int in WorldDef.scaled(link.count, link.scale, results[ends[0]].ratio):
 			var cells: Array[Vector2i] = []
 			if link.stacked:
 				var cell: Vector2i = WorldGenerator.place_stacked_gate(results[ends[0]], lower_def, results[ends[1]], upper_def,
-					link, initial.rng)
+					link, initial.rng, pools)
 				if cell != WorldGenerator.NONE:
 					WorldGenerator.raise_ground(results[ends[1]], upper_def, cell, initial.rng)
 				cells = [cell, cell]

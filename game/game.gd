@@ -7,6 +7,10 @@ extends Node
 
 ## A new or loaded game is ready; scenes should redraw everything.
 signal game_started
+## A game is being made or read on another thread; [param progress] says how far it is. Until [signal loading_ended] the running game stands still.
+signal loading_started(progress: Progress)
+## It is there (after [signal game_started]), or could not be made.
+signal loading_ended
 ## Commands were accepted; [param events] says what happened, for animations and messages.
 signal events_happened(events: Array[GameEvent])
 ## A command was refused; [param reason] is shown to the player.
@@ -18,6 +22,10 @@ const QUICK_SLOT: String = "quicksave"
 var content: ContentDB
 ## The running game; null before the first game starts.
 var core: GameCore
+## A game is being made or read on another thread.
+var loading: bool = false
+## The thread it is made on; null for none.
+var _maker: Thread = null
 
 
 func _ready() -> void:
@@ -61,14 +69,68 @@ func default_setup(game_seed: int, faction_id: String = "", map_size: int = -1) 
 
 
 func start_new_game(setup: GameSetup) -> bool:
-	var started: GameCore = GameCore.new_game(content, setup)
-	if started == null:
-		push_error("Could not start a game: %s" % ", ".join(setup.validate(content) + content.errors))
+	return begin(_make_game(setup, Progress.new()))
+
+
+## [method start_new_game] on another thread, while a screen shows how far it is ([signal loading_started]): to be awaited.
+func begin_new_game(setup: GameSetup) -> bool:
+	if loading:
 		return false
-	core = started
-	ConquestBot.run_ai_turns(core)
-	game_started.emit()
-	return true
+	return begin(await prepare_new_game(setup))
+
+
+## Makes a game on another thread (to be awaited) but does not start it yet ([method begin]); null when it cannot be made.
+func prepare_new_game(setup: GameSetup) -> GameCore:
+	var progress: Progress = Progress.new()
+	progress.worlds = content.worlds_linked_from(setup.world_id)
+	var made: Array[GameCore] = [null]
+	await _in_background(progress, func() -> void: made[0] = _make_game(setup, progress))
+	return made[0]
+
+
+## Makes [param made] the running game; false when it is null.
+func begin(made: GameCore) -> bool:
+	if made != null:
+		core = made
+		game_started.emit()
+	loading = false
+	loading_ended.emit()
+	return made != null
+
+
+## A new game up to the first turn of a person; null when it cannot be made.
+func _make_game(setup: GameSetup, progress: Progress) -> GameCore:
+	var made: GameCore = GameCore.new_game(content, setup, progress)
+	if made == null:
+		push_error("Could not start a game: %s" % ", ".join(setup.validate(content) + content.errors))
+		return null
+	ConquestBot.run_ai_turns(made)
+	return made
+
+
+## Does [param work] on another thread, to be awaited. The scenes stand still meanwhile: nothing reads what the rules remember while they are at work.
+func _in_background(progress: Progress, work: Callable) -> void:
+	var tree: SceneTree = get_tree()
+	loading = true
+	loading_started.emit(progress)
+	var was_paused: bool = tree.paused
+	tree.paused = true
+	# The screen is drawn once before.
+	await tree.process_frame
+	await tree.process_frame
+	_maker = Thread.new()
+	_maker.start(work)
+	while _maker.is_alive():
+		await tree.process_frame
+	_maker.wait_to_finish()
+	_maker = null
+	tree.paused = was_paused
+
+
+## The program ends while a game is being made.
+func _exit_tree() -> void:
+	if _maker != null and _maker.is_started():
+		_maker.wait_to_finish()
 
 
 ## Submits a command from the local player; returns whether it was accepted. AI turns that follow run at once.
@@ -102,22 +164,52 @@ func save_game(slot: String = QUICK_SLOT) -> String:
 
 ## Loads a save slot and makes it the running game. Returns an error message, or "" on success.
 func load_game(slot: String = QUICK_SLOT) -> String:
+	var found: Found = _read_save(slot, Progress.of_reading())
+	begin(found.core)
+	return found.problem
+
+
+## [method load_game] on another thread, while a screen shows it: to be awaited.
+func begin_loading(slot: String = QUICK_SLOT) -> String:
+	if loading:
+		return ""
+	if not FileAccess.file_exists(_slot_path(slot)):
+		return load_game(slot)
+	var progress: Progress = Progress.of_reading()
+	var found: Array[Found] = [Found.new()]
+	await _in_background(progress, func() -> void: found[0] = _read_save(slot, progress))
+	begin(found[0].core)
+	return found[0].problem
+
+
+## What reading a save gave: a game, or what is wrong.
+class Found:
+	var core: GameCore = null
+	var problem: String = ""
+
+	static func nothing(why: String) -> Found:
+		var found: Found = Found.new()
+		found.problem = why
+		return found
+
+
+func _read_save(slot: String, progress: Progress) -> Found:
 	var path: String = _slot_path(slot)
 	if not FileAccess.file_exists(path):
-		return Lang.t("No save in slot '%s'.") % slot
+		return Found.nothing(Lang.t("No save in slot '%s'.") % slot)
 	var parsed: Variant = DictRead.parse_json(FileAccess.get_file_as_string(path))
 	if not parsed is Dictionary:
-		return Lang.t("The save is damaged.")
+		return Found.nothing(Lang.t("The save is damaged."))
 	var data: Dictionary = parsed
 	var problem: String = GameCore.save_problem(data, content)
 	if not problem.is_empty():
-		return problem
-	var loaded: GameCore = GameCore.from_save_dict(content, data)
-	if loaded == null:
-		return Lang.t("The save is damaged.")
-	core = loaded
-	game_started.emit()
-	return ""
+		return Found.nothing(problem)
+	progress.reach(Progress.BUILDING)
+	var found: Found = Found.new()
+	found.core = GameCore.from_save_dict(content, data)
+	if found.core == null:
+		found.problem = Lang.t("The save is damaged.")
+	return found
 
 
 ## The game's content with the installed mods ([ModList]), in the player's language (the setting, or

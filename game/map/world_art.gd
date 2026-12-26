@@ -95,6 +95,18 @@ func is_done() -> bool:
 		and _rows_task < 0
 
 
+## Whether what every tile shows is worked out (nothing has to be waited for).
+func is_worked_out() -> bool:
+	return _built or _rows_task < 0 or WorkerThreadPool.is_task_completed(_rows_task)
+
+
+## Loads the pictures of [param terrain_id] that are not loaded yet, for a moment when nobody waits ([LoadingScreen]).
+static func load_pictures(game_content: ContentDB, terrain_id: String) -> void:
+	TerrainGround.of_terrain(game_content, terrain_id)
+	DecorLayer.load_pictures(terrain_id)
+	MapLandmark.load_pictures(game_content, terrain_id)
+
+
 ## Whether the world is worked out and drawn on every tile of [param view].
 func ready_around(view: Rect2i) -> bool:
 	if not _built:

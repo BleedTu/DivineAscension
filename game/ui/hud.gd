@@ -178,7 +178,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_F5:
 			_save()
 		KEY_F9:
-			_load()
+			get_viewport().set_input_as_handled()
+			await _load()
+			return
 		_:
 			return
 	get_viewport().set_input_as_handled()
@@ -497,7 +499,7 @@ func _on_game_menu(id: int) -> void:
 	elif id == 1:
 		_save()
 	elif id == 2:
-		_load()
+		await _load()
 
 
 func _outlined_label(font_size: int) -> Label:
@@ -1650,5 +1652,5 @@ func _save() -> void:
 
 
 func _load() -> void:
-	var error: String = Game.load_game()
+	var error: String = await Game.begin_loading()
 	show_message(error if not error.is_empty() else Lang.t("Game loaded."))

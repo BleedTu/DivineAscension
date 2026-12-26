@@ -198,18 +198,29 @@ static func _pieces(zones: PackedByteArray, zone: int, width: int) -> Array[Pack
 	var pieces: Array[PackedInt32Array] = []
 	var seen: PackedByteArray = PackedByteArray()
 	seen.resize(zones.size())
-	for start: int in zones.size():
+	var count: int = zones.size()
+	for start: int in count:
 		if seen[start] == 1 or zones[start] != zone:
 			continue
 		var piece: PackedInt32Array = PackedInt32Array([start])
 		seen[start] = 1
 		var at: int = 0
 		while at < piece.size():
-			for next: int in _beside(piece[at], width, zones.size()):
-				if seen[next] == 0 and zones[next] == zone:
-					seen[next] = 1
-					piece.append(next)
+			var here: int = piece[at]
 			at += 1
+			var x: int = here % width
+			if x > 0 and seen[here - 1] == 0 and zones[here - 1] == zone:
+				seen[here - 1] = 1
+				piece.append(here - 1)
+			if x < width - 1 and seen[here + 1] == 0 and zones[here + 1] == zone:
+				seen[here + 1] = 1
+				piece.append(here + 1)
+			if here >= width and seen[here - width] == 0 and zones[here - width] == zone:
+				seen[here - width] = 1
+				piece.append(here - width)
+			if here + width < count and seen[here + width] == 0 and zones[here + width] == zone:
+				seen[here + width] = 1
+				piece.append(here + width)
 		pieces.append(piece)
 	return pieces
 
@@ -277,18 +288,30 @@ static func _big_lands(map: WorldMap, land: PackedByteArray, smallest: int) -> P
 	big.resize(land.size())
 	var seen: PackedByteArray = PackedByteArray()
 	seen.resize(land.size())
-	for start: int in land.size():
+	var width: int = map.width
+	var count: int = land.size()
+	for start: int in count:
 		if land[start] == 0 or seen[start] == 1:
 			continue
 		var mass: PackedInt32Array = PackedInt32Array([start])
 		seen[start] = 1
 		var at: int = 0
 		while at < mass.size():
-			for next: int in _beside(mass[at], map.width, land.size()):
-				if land[next] == 1 and seen[next] == 0:
-					seen[next] = 1
-					mass.append(next)
+			var here: int = mass[at]
 			at += 1
+			var x: int = here % width
+			if x > 0 and land[here - 1] == 1 and seen[here - 1] == 0:
+				seen[here - 1] = 1
+				mass.append(here - 1)
+			if x < width - 1 and land[here + 1] == 1 and seen[here + 1] == 0:
+				seen[here + 1] = 1
+				mass.append(here + 1)
+			if here >= width and land[here - width] == 1 and seen[here - width] == 0:
+				seen[here - width] = 1
+				mass.append(here - width)
+			if here + width < count and land[here + width] == 1 and seen[here + width] == 0:
+				seen[here + width] = 1
+				mass.append(here + width)
 		if mass.size() >= smallest:
 			for tile: int in mass:
 				big[tile] = 1
@@ -377,6 +400,8 @@ static func _grow(content: ContentDB, map: WorldMap, division: RegionsDef.Divisi
 		regions[tile] = index
 		reached[tile] = 0
 		ring[0].append(tile)
+	var width: int = map.width
+	var steps: PackedInt32Array = PackedInt32Array([-1, 1, -width, width])
 	var distance: int = 0
 	while waiting > 0:
 		var now: PackedInt32Array = ring[distance % ring_size]
@@ -386,6 +411,8 @@ static func _grow(content: ContentDB, map: WorldMap, division: RegionsDef.Divisi
 			if reached[tile] != distance:
 				continue
 			var region: int = regions[tile]
+			var zone: int = zones[tile]
+			var x: int = tile % width
 			var here: int = lake_at[tile]
 			if here >= 0 and lake_of[here] < 0:
 				lake_of[here] = region
@@ -393,8 +420,9 @@ static func _grow(content: ContentDB, map: WorldMap, division: RegionsDef.Divisi
 					if regions[wet] != region:
 						regions[wet] = -1
 						reached[wet] = FAR
-			for next: int in _beside(tile, map.width, count):
-				if zones[next] != zones[tile]:
+			for side: int in 4:
+				var next: int = tile + steps[side]
+				if (side == 0 and x == 0) or (side == 1 and x == width - 1) or next < 0 or next >= count or zones[next] != zone:
 					continue
 				if lake_at[next] >= 0 and lake_of[lake_at[next]] >= 0 and lake_of[lake_at[next]] != region:
 					continue
@@ -419,13 +447,16 @@ static func _join_small(made: RegionMap, land: PackedByteArray, zones: PackedByt
 	for tile: int in tiles.size():
 		sizes[tiles[tile]] += land[tile]
 	var into: PackedInt32Array = PackedInt32Array(range(centres.size()))
+	var count: int = tiles.size()
 	for _pass: int in 8:
 		var borders: Dictionary[int, Dictionary] = {}
 		for tile: int in tiles.size():
-			for next: int in [tile + 1 if tile % made.width < made.width - 1 else -1, tile + made.width]:
-				if next < 0 or next >= tiles.size() or tiles[next] == tiles[tile] or zones[next] != zones[tile]:
+			var own: int = tiles[tile]
+			for side: int in 2:
+				var next: int = tile + (1 if side == 0 else made.width)
+				if next >= count or tiles[next] == own or zones[next] != zones[tile] or (side == 0 and next % made.width == 0):
 					continue
-				for pair: Vector2i in [Vector2i(tiles[tile], tiles[next]), Vector2i(tiles[next], tiles[tile])]:
+				for pair: Vector2i in [Vector2i(own, tiles[next]), Vector2i(tiles[next], own)]:
 					if sizes[pair.x] >= smallest[pair.x] or homes.has(centres[pair.x]):
 						continue
 					if not borders.has(pair.x):
@@ -469,23 +500,29 @@ static func describe(content: ContentDB, made: RegionMap, state: GameState, worl
 	var map: WorldMap = state.worlds[world]
 	var sums: PackedVector2Array = PackedVector2Array()
 	sums.resize(centres.size())
-	var ground: Array[Dictionary] = []
+	# How many tiles each region has, and of each terrain.
+	var sizes: PackedInt32Array = PackedInt32Array()
+	sizes.resize(centres.size())
+	var kinds: int = map.palette.size()
+	var ground: PackedInt32Array = PackedInt32Array()
+	ground.resize(centres.size() * kinds)
 	for centre: Vector2i in centres:
 		var region: RegionMap.Region = RegionMap.Region.new()
 		region.centre = centre
 		region.middle = centre
 		region.ocean = zones[centre.y * map.width + centre.x] == OCEAN
 		made.list.append(region)
-		ground.append({})
 	for tile: int in made.tiles.size():
 		if land[tile] == 0:
 			continue
 		var index: int = made.tiles[tile]
-		made.list[index].land += 1
+		sizes[index] += 1
 		sums[index] += Vector2(tile % map.width, floorf(float(tile) / map.width))
-		var kind: int = map.tiles[tile]
-		var known: int = ground[index][kind] if ground[index].has(kind) else 0
-		ground[index][kind] = known + 1
+		ground[index * kinds + map.tiles[tile]] += 1
+	var middles: PackedVector2Array = PackedVector2Array()
+	for index: int in centres.size():
+		made.list[index].land = sizes[index]
+		middles.append(sums[index] / maxi(sizes[index], 1))
 	# A name is about three tiles wide: tiles this near a site are only taken when a region has no others.
 	var covered: PackedByteArray = PackedByteArray()
 	covered.resize(land.size())
@@ -500,7 +537,7 @@ static func describe(content: ContentDB, made: RegionMap, state: GameState, worl
 			continue
 		var index: int = made.tiles[tile]
 		var cell: Vector2 = Vector2(tile % map.width, floorf(float(tile) / map.width))
-		var away: float = cell.distance_squared_to(sums[index] / made.list[index].land) + covered[tile] * 100000.0
+		var away: float = cell.distance_squared_to(middles[index]) + covered[tile] * 100000.0
 		if away < nearest[index]:
 			nearest[index] = away
 			made.list[index].middle = Vector2i(cell)
@@ -509,7 +546,7 @@ static func describe(content: ContentDB, made: RegionMap, state: GameState, worl
 		var region: RegionMap.Region = made.list[index]
 		var most: int = 0
 		for kind: int in map.palette.size():
-			var tiles_of: int = ground[index][kind] if ground[index].has(kind) else 0
+			var tiles_of: int = ground[index * kinds + kind]
 			if tiles_of > most:
 				most = tiles_of
 				region.terrain = map.palette[kind]

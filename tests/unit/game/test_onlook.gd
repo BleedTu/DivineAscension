@@ -128,6 +128,7 @@ func test_the_unit_window_shows_a_bag_instead_of_their_items() -> void:
 func test_a_right_click_shows_them_on_the_battlefield_until_they_are_gone() -> void:
 	var screen: Node = (load("res://game/main.tscn") as PackedScene).instantiate()
 	add_child_autofree(screen)
+	await Game.loading_ended
 	Game.start_new_game(Game.default_setup(4242, "", 128))
 	var view: MapView = screen.get("_map_view")
 	var replay: BattleReplay = screen.get("_replay")

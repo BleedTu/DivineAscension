@@ -30,5 +30,7 @@ func test_the_picked_world_is_played() -> void:
 		if button != null and not button is CheckBox and button.text == Game.content.get_faction(Game.content.faction_order[0]).name:
 			button.pressed.emit()
 			break
+	assert_true(Game.loading, "made while a screen shows how far it is")
+	await Game.loading_ended
 	assert_eq(Game.core.setup.world_type, "two_lands")
 	assert_eq(Game.core.setup.map_size, 64)

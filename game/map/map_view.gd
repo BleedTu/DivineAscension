@@ -99,6 +99,8 @@ const SLIDE_MAX_SECONDS: float = 1.2
 
 ## Index of the world being shown.
 var world_index: int = 0
+## The loading screen still hides the map ([LoadingScreen]): then no frame waits for what other threads are working out.
+var _covered: bool = false
 ## Set before the view enters the tree: it only draws the terrain of world [member world_index] (ground, water,
 ## soft edges, trees), as the world seen far below another one; no sites, armies or input.
 ## Set by the debug panel: the next left click on the map picks that tile for it (called with a [WorldPos])
@@ -503,6 +505,7 @@ func select_next_army() -> void:
 
 func _on_game_started() -> void:
 	world_index = 0
+	_covered = Game.loading
 	stop_placing()
 	focus(null)
 	_make_worlds()
@@ -1338,6 +1341,15 @@ func light_map() -> Texture2D:
 	return _arts[world_index].light_map if _arts.has(world_index) else null
 
 
+## Whether all the view shows is drawn: of the world shown and of the one seen below it.
+func is_drawn() -> bool:
+	var view: Rect2i = _view_tiles().grow(1)
+	for index: int in [world_index, _below_index]:
+		if _arts.has(index) and not _arts[index].ready_around(view):
+			return false
+	return true
+
+
 ## Works on the worlds' art each frame within a time, so neither switching worlds nor the game stalls: what the view
 ## shows of the world shown (and of the world below it) first, whatever the time when it is missing; then the rest
 ## of them, then the other worlds, a little each frame, until every world is made.
@@ -1355,6 +1367,7 @@ func _build_worlds() -> void:
 	var missing: bool = false
 	for index: int in front:
 		missing = missing or (_arts.has(index) and not _arts[index].ready_around(view))
+	_covered = _covered and missing
 	var budget: int = FRONT_BUDGET_USEC if missing else BUILD_BUDGET_USEC
 	# Half the time at most: a piece dearer than the time still gets drawn, one a frame.
 	var cost: float = minf(_piece_cost, budget * 0.5)
@@ -1368,7 +1381,8 @@ func _build_worlds() -> void:
 		var deadline: int = began + budget - roundi(_started_last * cost)
 		if Time.get_ticks_usec() >= deadline and not (missing and index in front):
 			break
-		_started_last += _arts[index].step(deadline, view if index in front else Rect2i(), cost, missing and index in front)
+		var urgent: bool = missing and index in front and (not _covered or _arts[index].is_worked_out())
+		_started_last += _arts[index].step(deadline, view if index in front else Rect2i(), cost, urgent)
 
 
 func _exit_tree() -> void:

@@ -82,6 +82,74 @@ func terrain_at(cell: Vector2i) -> String:
 	return palette[tiles[cell.y * width + cell.x]]
 
 
+## For each terrain of the [member palette] whether it is one of [param terrains] (1): for looking at many tiles by their number instead of their name.
+func flags_of(terrains: PackedStringArray) -> PackedByteArray:
+	var flags: PackedByteArray = PackedByteArray()
+	for terrain_id: String in palette:
+		flags.append(1 if terrains.has(terrain_id) else 0)
+	return flags
+
+
+## Which tiles have one of the terrains [param flags] says ([method flags_of]): 1, all others 0.
+func mask_of(flags: PackedByteArray) -> PackedByteArray:
+	var mask: PackedByteArray = PackedByteArray()
+	mask.resize(tiles.size())
+	for tile: int in tiles.size():
+		if flags[tiles[tile]] == 1:
+			mask[tile] = 1
+	return mask
+
+
+## How many steps (the diagonal ones too) each tile of a map [param wide] tiles wide is from the nearest that is 1 in [param from]; [constant FAR] when there
+## is none. Two sweeps over the map are enough: what is nearest comes from above and the left, or from below and the right.
+static func steps_to(from: PackedByteArray, wide: int) -> PackedInt32Array:
+	var steps: PackedInt32Array = PackedInt32Array()
+	steps.resize(from.size())
+	steps.fill(FAR)
+	if wide <= 0:
+		return steps
+	var last: int = wide - 1
+	var tile: int = 0
+	for y: int in floori(from.size() / float(wide)):
+		for x: int in wide:
+			if from[tile] == 1:
+				steps[tile] = 0
+			else:
+				var least: int = steps[tile - 1] if x > 0 else FAR
+				if y > 0:
+					var up: int = tile - wide
+					least = mini(least, steps[up])
+					if x > 0:
+						least = mini(least, steps[up - 1])
+					if x < last:
+						least = mini(least, steps[up + 1])
+				if least < FAR:
+					steps[tile] = least + 1
+			tile += 1
+	var tall: int = floori(from.size() / float(wide))
+	for y: int in range(tall - 1, -1, -1):
+		for x: int in range(last, -1, -1):
+			tile -= 1
+			var now: int = steps[tile]
+			if now == 0:
+				continue
+			var least: int = steps[tile + 1] if x < last else FAR
+			if y < tall - 1:
+				var down: int = tile + wide
+				least = mini(least, steps[down])
+				if x > 0:
+					least = mini(least, steps[down - 1])
+				if x < last:
+					least = mini(least, steps[down + 1])
+			if least + 1 < now:
+				steps[tile] = least + 1
+	return steps
+
+
+## Farther than any map is wide.
+const FAR: int = 1 << 20
+
+
 func set_terrain(cell: Vector2i, terrain_id: String) -> void:
 	lands.clear()
 	var index: int = palette.find(terrain_id)

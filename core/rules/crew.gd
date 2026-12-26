@@ -15,6 +15,22 @@ class Part:
 	var found: Array[ArmyState] = []
 
 
+## Shares [param count] pieces of work out among the cores: [param work] (int, int, int -> void) gets the number of its share, its first piece and the
+## one after its last. How many shares there are at most is [method shares].
+static func share(count: int, work: Callable) -> void:
+	var parts: int = shares()
+	if parts < 2:
+		work.call(0, 0, count)
+		return
+	var task: int = WorkerThreadPool.add_group_task(func(number: int) -> void:
+		work.call(number, floori(count * number / float(parts)), floori(count * (number + 1) / float(parts))), parts, -1, true, "share")
+	WorkerThreadPool.wait_for_group_task_completion(task)
+
+
+static func shares() -> int:
+	return maxi(mini(OS.get_processor_count() - 1, CORES), 1)
+
+
 ## What [param pick] (Array[ArmyState], Array[ArmyState] -> void: it adds those of the first list it picks to the second) picks from [param armies], in
 ## their order.
 static func sift(armies: Array[ArmyState], pick: Callable) -> Array[ArmyState]:

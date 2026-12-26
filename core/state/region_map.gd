@@ -193,8 +193,12 @@ func neighbours_of(region: int) -> PackedInt32Array:
 func closed_tiles() -> PackedByteArray:
 	if closed.is_empty():
 		closed.resize(tiles.size())
+		var shut: PackedByteArray = PackedByteArray()
+		for region: int in list.size():
+			shut.append(1 if region == rock or (is_open_ocean(region) and not has_depths) else 0)
 		for tile: int in tiles.size():
-			closed[tile] = 1 if tiles[tile] == rock or (is_open_ocean(tiles[tile]) and not has_depths) else 0
+			if shut[tiles[tile]] == 1:
+				closed[tile] = 1
 	return closed
 
 
