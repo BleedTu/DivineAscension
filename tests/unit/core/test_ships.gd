@@ -155,8 +155,7 @@ func test_a_battle_at_sea_is_fought_with_the_ships_and_the_loser_gives_them_up()
 	var weak: ArmyState = _aboard(1, Vector2i(4, 1), {"captain": 1, "militia": 4})
 	var events: Array[GameEvent] = ConquestRules.attack(content, state, [strong] as Array[ArmyState], weak.pos.duplicate_pos())
 	var battle: Dictionary = events.filter(func(event: GameEvent) -> bool: return event.type == GameEvent.BATTLE)[0].data
-	var fought: Array = battle["units"]
-	assert_true(fought.any(func(unit: Dictionary) -> bool: return unit["def"] == "ship"))
+	assert_eq(DictRead.get_array(DictRead.get_dict(DictRead.get_dict(battle, "field"), "decks"), "ships").size(), 2, "on both ships")
 	assert_eq(DictRead.get_int(battle, "winner", -1), Battle.ATTACKER)
 	assert_eq(strong.pos.cell, Vector2i(4, 1))
 	assert_eq(_ships_at(Vector2i(4, 1), 1), 0)

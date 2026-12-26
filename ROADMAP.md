@@ -115,7 +115,7 @@ One system with the Void's corruption: places and battles wear down the minds of
 
 ### Part 4. Docks, ships and wrecks
 
-✅ Dock, Harbour and Port; ships that carry armies over the sea and can be stolen; lost ships sink and become wreck sites below. *Waits:* computer players who sail; sailing into the Void.
+✅ Dock, Harbour and Port; ships that carry armies over the sea and can be stolen; battles at sea on their decks, over planks, with the water between them; lost ships sink and become wreck sites below. *Waits:* computer players who sail; sailing into the Void.
 
 ### Part 5. The Children of the Sunken City
 
