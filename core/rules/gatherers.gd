@@ -244,7 +244,15 @@ static func _plan(content: ContentDB, state: GameState, army: ArmyState, costs: 
 	for other: ArmyState in state.armies_within(army.pos.world, Rect2i(army.pos.cell - Vector2i.ONE * DANGER_TILES, Vector2i.ONE * (DANGER_TILES * 2 + 1))):
 		if _is_foe(content, state, army, other):
 			blocked[Pathfinder.node(other.pos)] = true
-	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, Pathfinder.node(army.pos), FAR, blocked)
+	# Around other sites if there is such a way: it cannot rest there, and a slow band could not get past one.
+	var free: Dictionary[Vector3i, bool] = {}
+	for site: SiteState in state.sites_on(army.pos.world):
+		free[Pathfinder.node(site.pos)] = true
+	free.erase(Pathfinder.node(band.goal))
+	free.merge(blocked)
+	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, Pathfinder.node(army.pos), FAR, free)
+	if not reach.can_reach(Pathfinder.node(band.goal)):
+		reach = Pathfinder.reachable(graph, Pathfinder.node(army.pos), FAR, blocked)
 	if not reach.can_reach(Pathfinder.node(band.goal)):
 		return false
 	band.route.append(army.pos.cell)

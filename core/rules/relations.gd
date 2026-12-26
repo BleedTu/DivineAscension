@@ -87,6 +87,10 @@ static func start(content: ContentDB, state: GameState) -> void:
 			var first: String = _start_level(content, state.players[a].faction_id, state.players[b].faction_id)
 			var second: String = _start_level(content, state.players[b].faction_id, state.players[a].faction_id)
 			var chosen: String = first if LEVELS.find(first) <= LEVELS.find(second) else second
+			for side: int in [a, b]:
+				var faction: FactionDef = content.get_faction(state.players[side].faction_id)
+				if faction != null and faction.hostile_to_all:
+					chosen = IRREDEEMABLE
 			set_level(content, state, a, b, chosen)
 
 

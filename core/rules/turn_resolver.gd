@@ -49,6 +49,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	events.append_array(NpcSenators.month_passed(content, state))
 	events.append_array(NpcFactions.month_passed(content, state))
 	events.append_array(Gatherers.month_passed(content, state))
+	events.append_array(Warbands.month_passed(content, state))
 	clock = _lap("NPC factions", clock)
 	events.append_array(Bands.month_passed(content, state))
 	events.append_array(RebelMoves.month_passed(content, state))

@@ -329,6 +329,11 @@ static func _prey(content: ContentDB, state: GameState, player: PlayerState, fac
 ## Whether [param site] belongs to an enemy for good ([member FactionDef.never_forgives]).
 static func _begrudged(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, site: SiteState) -> bool:
 	var def: SiteDef = content.get_site(site.def_id)
+	if site.owner >= 0:
+		# Those who are at war with everybody bear no grudge, and nobody bears them one.
+		var holder: FactionDef = content.get_faction(state.players[site.owner].faction_id)
+		if holder != null and holder.hostile_to_all:
+			return false
 	return faction.never_forgives and site.owner >= 0 and site.owner != player.id and def != null and def.capturable \
 		and Relations.level(content, state, player.id, site.owner) == Relations.IRREDEEMABLE
 

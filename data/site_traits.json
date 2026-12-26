@@ -9,6 +9,7 @@
 		{"id": "eel_burrow", "name": "Eels in the dark", "description": "Lightning eels guard it. They leave everybody alone who does not disturb them, but now and then some come out to hunt.", "band": "eels"},
 		{"id": "naga_grudge", "name": "The Naga never forget", "description": "The Naga leave everybody alone who leaves them alone. Whoever attacks them once is their enemy for good."},
 		{"id": "titans_shell", "name": "It moves", "description": "Something lives in this tower and carries it like a shell. It leaves everybody alone who does not enter. What was in the tower is still in it."},
+		{"id": "deep_watch", "name": "Home of the ancient Deep Ones", "description": "They attack everybody who comes into the Drowned Ruins. A pack from here is always out hunting."},
 		{"id": "far_view", "name": "Far view", "description": "Whoever holds it sees 7 tiles around it.", "sight": 7},
 		{"id": "healing_waters", "name": "Healing waters", "description": "Armies of its holder that end the month here heal half of their hit points.", "heal": 50},
 		{"id": "fresh_horses", "name": "Fresh horses", "description": "Armies of its holder that end the month here are swift for the next 2 months.", "grants": {"trait": "swift", "months": 2}},

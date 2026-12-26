@@ -814,7 +814,7 @@ static func _walk_to(content: ContentDB, state: GameState, army: ArmyState, to: 
 	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, Pathfinder.node(army.pos), army.ap * WALK_MONTHS, {})
 	if not reach.can_reach(Pathfinder.node(to)):
 		return null
-	var foes: bool = not ConquestRules.hostile_armies_at(content, state, to, GameState.NEUTRAL).is_empty()
+	var foes: bool = not ConquestRules.hostile_armies_at(content, state, to, army.owner).is_empty()
 	var way: Array[Vector2i] = []
 	for node: Vector3i in reach.path_to(Pathfinder.node(to)):
 		way.append(Vector2i(node.x, node.y))
@@ -830,7 +830,8 @@ static func _walk_to(content: ContentDB, state: GameState, army: ArmyState, to: 
 		if spent > army.ap:
 			break
 		steps.append(cell)
-		if _open(state, WorldPos.at(army.pos.world, cell), taken):
+		# Free tiles only, but for the goal itself when nobody stands there.
+		if _open(state, WorldPos.at(army.pos.world, cell), taken) or (not foes and cell == to.cell and state.armies_at(to).is_empty()):
 			move.path.assign(steps)
 			move.cost = spent
 	if foes and move.path.size() == way.size():
