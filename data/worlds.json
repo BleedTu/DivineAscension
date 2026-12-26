@@ -222,7 +222,7 @@
 			}
 		},
 		{"id": "underwater", "name": "Underwater World (placeholder)", "description": "The ground beneath the Mortal Realm's sea, tile under tile. Only who can breathe and dive there may go: bright coral under the warm shallows, kelp under the cold ones, a drowned city, and the black Abyss, whose weight crushes the unprepared. (placeholder)", "subworld": {"of": "mortal_realm", "layer": "beneath"}, "look": {"sky": {"top": "#03101a", "bottom": "#0a3040", "clouds": "#1c5a6e", "cloud_amount": 0.3, "sparks": 0.45, "spark_color": "#bfeaf2"}, "light": {"tint": "#ffffff", "brightness": 1.0, "saturation": 1.0, "contrast": 1.0, "shadows": 0.0, "glow": 0.9}},
-		 "generator": {"type": "sea", "shallow": ["sea", "fjord", "ford"], "deep": ["deep_sea"], "closed": ["fjord_ice"], "cold": ["fjord"], "north": 0.4, "groves": 35, "strays": {"percent": 6, "size": [3, 7]}, "rock": "sea_rock", "smallest": 60, "shelf": {"reach": 3.0, "edge": 3.0, "bend": 1.4, "shelf_most": 13, "edge_most": 32}, "patches": {"waters": 520, "size": [50, 85], "shore": 5}, "currents": {"count": 2, "length": [14, 34], "speed": 3, "widths": [25, 40, 35]}, "site_spacing": 2, "site_percent": 100,
+		 "generator": {"type": "sea", "shallow": ["sea", "fjord", "ford"], "deep": ["deep_sea"], "closed": ["fjord_ice"], "cold": ["fjord"], "north": 0.4, "groves": 35, "strays": {"percent": 6, "size": [3, 7]}, "rock": "sea_rock", "smallest": 60, "shelf": {"reach": 3.0, "edge": 3.0, "bend": 1.4, "shelf_most": 13, "edge_most": 32}, "patches": {"waters": 520, "size": [50, 85], "rim": 2}, "currents": {"count": 2, "length": [14, 34], "speed": 3, "widths": [25, 40, 35]}, "site_spacing": 2, "site_percent": 100,
 			"biomes": [
 				{"id": "coral_gardens", "name": "Coral Gardens", "place": "warm", "sight": 4, "ground": {"coral_reef": 38, "sand_shelf": 36, "seagrass": 26}, "water": {"tint": "#f0fffc", "murk": "#2fb8b0", "haze": 0.1, "ripples": 0.95, "shafts": 0.35, "specks": 0.12, "sway": 0.45, "glimmer": "#fff6d8"}},
 				{"id": "kelp_pastures", "name": "Kelp Pastures", "place": "cold", "sight": 2, "ground": {"kelp_forest": 46, "kelp_clearing": 34, "cold_rock": 20}, "water": {"tint": "#9fd0c8", "murk": "#1d5468", "haze": 0.34, "ripples": 0.3, "shafts": 0.9, "specks": 0.3, "sway": 1.0, "glimmer": "#c8f0b0"}},
@@ -237,9 +237,9 @@
 				{"site": "naga_bastion", "count": 3, "scale": "fixed", "terrain": ["terrace_steps", "serpent_halls"], "near": "naga_city", "within": 7},
 				{"site": "naga_town", "count": 3, "scale": "fixed", "terrain": ["serpent_halls", "terrace_steps"]},
 				{"site": "naga_outpost", "count": 2, "scale": "side", "terrain": ["kelp_clearing", "cold_rock", "abyssal_plain", "sand_shelf"]},
-				{"site": "carapace_nest", "count": 1, "scale": "side", "terrain": ["coral_reef"]},
+				{"site": "carapace_nest", "count": 1, "scale": "side", "terrain": ["coral_reef"], "amid": {"terrain": ["coral_reef", "seagrass", "sand_shelf"], "within": 9, "least": 100}},
 				{"site": "abandoned_nest", "count": 1, "scale": "side", "terrain": ["coral_reef"]},
-				{"site": "coral_spire", "count": 3, "scale": "side", "terrain": ["coral_reef"], "near": "carapace_nest", "within": 9, "chain": true, "apart": 5},
+				{"site": "coral_spire", "count": 3, "scale": "side", "terrain": ["coral_reef", "seagrass", "sand_shelf"], "near": "carapace_nest", "within": 9, "chain": true, "apart": 5},
 				{"site": "pearl_beds", "count": 2, "scale": "side", "terrain": ["sand_shelf"]},
 				{"site": "fish_shoals", "count": 2, "scale": "side", "terrain": ["coral_reef", "seagrass"]},
 				{"site": "blood_coral_reef", "count": 1, "scale": "side", "terrain": ["coral_reef"]},

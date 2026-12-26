@@ -13,7 +13,7 @@ func before_each() -> void:
 
 
 func after_all() -> void:
-	Game.start_new_game(Game.default_setup(4242))
+	Game.start_new_game(Game.default_setup(4242, "", 128))
 
 
 func _seen(at: Vector2i = HERE) -> Array[int]:
@@ -109,7 +109,7 @@ func _cells(node: Node) -> int:
 func test_the_unit_window_shows_a_bag_instead_of_their_items() -> void:
 	var window: UnitStats = UnitStats.new()
 	add_child_autofree(window)
-	Game.start_new_game(Game.default_setup(4242))
+	Game.start_new_game(Game.default_setup(4242, "", 128))
 	var state: GameState = Game.core.state
 	var mine: ArmyState = state.armies_of(state.current().id)[0]
 	Items.give(Game.content, state, mine, "iron_helm").bearer = mine.leader_id
@@ -128,7 +128,7 @@ func test_the_unit_window_shows_a_bag_instead_of_their_items() -> void:
 func test_a_right_click_shows_them_on_the_battlefield_until_they_are_gone() -> void:
 	var screen: Node = (load("res://game/main.tscn") as PackedScene).instantiate()
 	add_child_autofree(screen)
-	Game.start_new_game(Game.default_setup(4242))
+	Game.start_new_game(Game.default_setup(4242, "", 128))
 	var view: MapView = screen.get("_map_view")
 	var replay: BattleReplay = screen.get("_replay")
 	var state: GameState = Game.core.state

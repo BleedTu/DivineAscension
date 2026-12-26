@@ -303,6 +303,8 @@ static func _place_sites(map: WorldMap, result: Result, def: WorldDef, regions: 
 			var roomy: Array[Vector2i] = pool.filter(func(at: Vector2i) -> bool:
 				return _clear(result.taken, at, def.site_spacing + reach))
 			pool = _clearest(map, roomy, rule)
+		if not rule.amid.is_empty():
+			pool = _amid(map, pool, rule)
 		if rule.from_starts > 0:
 			pool = _away_from_starts(pool, result.starts, rule.from_starts)
 		if rule.scale == WorldDef.EACH:
@@ -317,7 +319,7 @@ static func _place_sites(map: WorldMap, result: Result, def: WorldDef, regions: 
 						placements.append(one)
 			continue
 		if rule.chain:
-			placements.append_array(_chain(result, rule, pool, anchors, count, def.site_spacing, rng))
+			placements.append_array(_chain(map, result, rule, pool, anchors, count, def.site_spacing, rng))
 			continue
 		var everywhere: Array[Vector2i] = pool
 		var within: int = rule.within
@@ -374,6 +376,30 @@ static func _stretches(cells: Array[Vector2i]) -> Array[Array]:
 	return found
 
 
+## Those of [param pool] with enough of the terrains [param rule] wants to stand amid ([member WorldDef.SiteRule.amid]).
+static func _amid(map: WorldMap, pool: Array[Vector2i], rule: WorldDef.SiteRule) -> Array[Vector2i]:
+	# How many such tiles lie above and to the left of each corner, so any square is counted at once.
+	var row: int = map.width + 1
+	var sums: PackedInt32Array = PackedInt32Array()
+	sums.resize(row * (map.height + 1))
+	for y: int in map.height:
+		for x: int in map.width:
+			sums[(y + 1) * row + x + 1] = sums[y * row + x + 1] + sums[(y + 1) * row + x] - sums[y * row + x] + int(rule.amid.has(map.terrain_at(Vector2i(x, y))))
+	var count: Dictionary[Vector2i, int] = {}
+	for cell: Vector2i in pool:
+		var low: Vector2i = (cell - Vector2i.ONE * rule.amid_within).max(Vector2i.ZERO)
+		var high: Vector2i = (cell + Vector2i.ONE * (rule.amid_within + 1)).min(Vector2i(map.width, map.height))
+		count[cell] = sums[high.y * row + high.x] - sums[low.y * row + high.x] - sums[high.y * row + low.x] + sums[low.y * row + low.x]
+	var enough: Array[Vector2i] = pool.filter(func(cell: Vector2i) -> bool: return count[cell] >= rule.amid_least)
+	if not enough.is_empty():
+		return enough
+	var best: Array[Vector2i] = pool.duplicate()
+	best.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return count[a] > count[b] or (count[a] == count[b] and a < b))
+	best = best.slice(0, ceili(best.size() / 4.0))
+	best.sort()
+	return best
+
+
 ## A random tile of [param pool] that [param fits] (a Callable taking the tile, giving a bool), dropping those that
 ## do not on the way: what is placed only grows, so they never fit again. Each fitting tile is as likely; [constant
 ## NONE] when none is left.
@@ -388,8 +414,9 @@ static func _draw(pool: Array[Vector2i], fits: Callable, rng: GameRng) -> Vector
 	return NONE
 
 
-## Places [param count] sites of [param rule] ([member WorldDef.SiteRule.chain]) on [param pool]: one near each of [param anchors], then on from those.
-static func _chain(result: Result, rule: WorldDef.SiteRule, pool: Array[Vector2i], anchors: Array[Vector2i], count: int, spacing: int, rng: GameRng) -> Array[Placement]:
+## Places [param count] sites of [param rule] ([member WorldDef.SiteRule.chain]) on [param pool]: one near each of [param anchors], then on from those;
+## on the first terrain of the rule where there is room, else on any of them.
+static func _chain(map: WorldMap, result: Result, rule: WorldDef.SiteRule, pool: Array[Vector2i], anchors: Array[Vector2i], count: int, spacing: int, rng: GameRng) -> Array[Placement]:
 	var placed: Array[Placement] = []
 	var links: Array[Vector2i] = []
 	for index: int in maxi(count, anchors.size()):
@@ -399,8 +426,14 @@ static func _chain(result: Result, rule: WorldDef.SiteRule, pool: Array[Vector2i
 			if not _far_from(anchors[index], links, rule.within):
 				# One stands near enough already.
 				continue
-		var cell: Vector2i = _draw(_near(pool, from, rule.within), func(at: Vector2i) -> bool:
-			return _clear(result.taken, at, spacing) and (links.is_empty() or _far_from(at, links, rule.apart)), rng)
+		var free: Callable = func(at: Vector2i) -> bool:
+			return _clear(result.taken, at, spacing) and (links.is_empty() or _far_from(at, links, rule.apart))
+		var near: Array[Vector2i] = _near(pool, from, rule.within)
+		var cell: Vector2i = NONE
+		if not rule.terrain.is_empty():
+			cell = _draw(near.filter(func(at: Vector2i) -> bool: return map.terrain_at(at) == rule.terrain[0]), free, rng)
+		if cell == NONE:
+			cell = _draw(near, free, rng)
 		if cell == NONE:
 			continue
 		var one: Placement = Placement.new()

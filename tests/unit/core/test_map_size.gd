@@ -20,7 +20,7 @@ func _size_of(core: GameCore, world_id: String) -> Vector2i:
 func test_the_sizes_on_offer() -> void:
 	var content: ContentDB = TestFixtures.content()
 	assert_eq(content.map_sizes, [64, 128, 256, 512] as Array[int])
-	assert_eq(content.default_map_size, 128)
+	assert_eq(content.default_map_size, 256)
 
 
 func test_the_mortal_realm_and_its_subworlds_have_the_map_size() -> void:

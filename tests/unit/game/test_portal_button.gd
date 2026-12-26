@@ -13,7 +13,7 @@ func before_each() -> void:
 	hud.map_view = view
 	add_child_autofree(hud)
 	hud.commander_panel.portal_requested.connect(view.go_through)
-	Game.start_new_game(Game.default_setup(4242))
+	Game.start_new_game(Game.default_setup(4242, "", 128))
 
 
 func test_the_button_shows_on_a_portal_and_takes_the_army_through() -> void:

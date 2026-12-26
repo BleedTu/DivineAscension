@@ -7,7 +7,7 @@ var view: MapView
 func before_each() -> void:
 	view = MapView.new()
 	add_child_autofree(view)
-	Game.start_new_game(Game.default_setup(4242))
+	Game.start_new_game(Game.default_setup(4242, "", 128))
 
 
 func test_new_game_selects_the_players_army() -> void:

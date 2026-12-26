@@ -2,7 +2,7 @@ class_name SeaGenerator
 extends RefCounted
 ## Makes the world beneath another one's sea ([SeaDef]), tile under tile: rock under land, and under the water the biome the sea above
 ## calls for: the shelf, warm or cold, that reaches from the shallows out beneath the deep sea, the edge where it drops, the deep itself, and
-## a few patches of their own. Then
+## in the middle of the deep a few patches of their own (the drowned cities). Then
 ## the currents: lanes winding from one end of the sea to another ([WorldMap.Current]). Uses only the [GameRng] it is given.
 
 ## How fast grounds change from tile to tile, and how far the line between cold and warm wanders (a share of the map's height).
@@ -35,9 +35,11 @@ static func make(def: WorldDef, above: WorldMap, rng: GameRng, side: float = 1.0
 	var sea: SeaDef = def.sea
 	var map: WorldMap = WorldMap.create(def.id, above.width, above.height, sea.rock)
 	var wet: PackedByteArray = _waters(sea, above)
-	var patchy: PackedByteArray = _patches(sea, above, wet, _from_land(sea, above), rng, side)
 	var out: PackedFloat32Array = _out_at_sea(sea, above, _noise(rng, RIM_FREQUENCY))
-	var rims: Vector2 = _rims(sea, wet, patchy, out)
+	var rims: Vector2 = _rims(sea, wet, out)
+	var patchy: PackedByteArray = _patches(sea, above, wet, _depths(wet, out, rims.y), _depths(wet, out, 0.0), rng, side)
+	# The deep reaches this far around each patch, whatever else would lie there.
+	var from_patch: PackedInt32Array = _steps_to(patchy, above)
 	var chill: FastNoiseLite = _noise(rng, COLD_FREQUENCY)
 	# A noise of its own for each biome, and the values between which each of its grounds lies, so shares come out as asked.
 	var tiles_of: Dictionary[String, Array] = {}
@@ -46,7 +48,7 @@ static func make(def: WorldDef, above: WorldMap, rng: GameRng, side: float = 1.0
 			var tile: int = y * above.width + x
 			if wet[tile] == 0:
 				continue
-			var biome: SeaDef.Biome = _biome_at(sea, above, Vector2i(x, y), patchy[tile] == 1, chill, out[tile], rims)
+			var biome: SeaDef.Biome = _biome_at(sea, above, Vector2i(x, y), from_patch[tile], chill, out[tile], rims)
 			if not tiles_of.has(biome.id):
 				tiles_of[biome.id] = []
 			tiles_of[biome.id].append(Vector2i(x, y))
@@ -67,16 +69,17 @@ static func make(def: WorldDef, above: WorldMap, rng: GameRng, side: float = 1.0
 		if biome.settlements != null and tiles_of.has(biome.id):
 			var edge: Array[Vector2i] = []
 			edge.assign(tiles_of[biome.id])
-			_settle(map, biome.settlements, edge, wet, patchy, maxi(roundi(wet.count(1) / (biome.settlements.waters * maxf(side, 0.1))), 1), rng)
+			_settle(map, biome.settlements, edge, wet, patchy, sea.patch_rim, maxi(roundi(wet.count(1) / (biome.settlements.waters * maxf(side, 0.1))), 1), rng)
 	return map
 
 
-## How many steps each tile of [param above] is from the nearest land (0 on land itself; a map without land: as far as can be).
-static func _from_land(sea: SeaDef, above: WorldMap) -> PackedInt32Array:
-	var land: PackedByteArray = PackedByteArray()
-	for terrain_id: String in above.palette:
-		land.append(0 if sea.is_sea(terrain_id) else 1)
-	return _steps_from(land, above)
+## Which tiles are the deep itself (1): water farther out ([method _out_at_sea]) than [param edge].
+static func _depths(wet: PackedByteArray, out: PackedFloat32Array, edge: float) -> PackedByteArray:
+	var deep: PackedByteArray = PackedByteArray()
+	deep.resize(wet.size())
+	for tile: int in wet.size():
+		deep[tile] = 1 if wet[tile] == 1 and out[tile] > edge else 0
+	return deep
 
 
 ## How far out each tile of [param above] lies beyond the shallows and the land, in tiles (0 there), wandering a little with [param rim].
@@ -95,10 +98,10 @@ static func _out_at_sea(sea: SeaDef, above: WorldMap, rim: FastNoiseLite) -> Pac
 
 ## How far out ([method _out_at_sea]) the shelf ends (x) and the edge does (y): as [member SeaDef.shelf] and [member SeaDef.slope] say, but
 ## no more than their share of the deep sea.
-static func _rims(sea: SeaDef, wet: PackedByteArray, patchy: PackedByteArray, out: PackedFloat32Array) -> Vector2:
+static func _rims(sea: SeaDef, wet: PackedByteArray, out: PackedFloat32Array) -> Vector2:
 	var deep: PackedFloat32Array = PackedFloat32Array()
 	for tile: int in wet.size():
-		if wet[tile] == 1 and patchy[tile] == 0 and out[tile] > 0.0:
+		if wet[tile] == 1 and out[tile] > 0.0:
 			deep.append(out[tile])
 	if deep.is_empty():
 		return Vector2.ZERO
@@ -110,12 +113,21 @@ static func _rims(sea: SeaDef, wet: PackedByteArray, patchy: PackedByteArray, ou
 
 ## How many steps each tile of [param above] is from the nearest one whose terrain is 1 in [param starts] (by its place in the palette).
 static func _steps_from(starts: PackedByteArray, above: WorldMap) -> PackedInt32Array:
+	var from: PackedByteArray = PackedByteArray()
+	from.resize(above.tiles.size())
+	for tile: int in above.tiles.size():
+		from[tile] = starts[above.tiles[tile]]
+	return _steps_to(from, above)
+
+
+## How many steps each tile of [param above] is from the nearest that is 1 in [param from]; as far as can be when there is none.
+static func _steps_to(from: PackedByteArray, above: WorldMap) -> PackedInt32Array:
 	var far: PackedInt32Array = PackedInt32Array()
 	far.resize(above.tiles.size())
 	far.fill(1 << 20)
 	var line: PackedInt32Array = PackedInt32Array()
 	for tile: int in above.tiles.size():
-		if starts[above.tiles[tile]] == 1:
+		if from[tile] == 1:
 			far[tile] = 0
 			line.append(tile)
 	var index: int = 0
@@ -175,14 +187,15 @@ static func _take_strays(sea: SeaDef, tiles_of: Dictionary[String, Array], above
 	return taken
 
 
-## Lays [param count] of [param towns] on [param map], each around a tile of [param edge] (its biome), over any water but the patches; then
-## the few tiles that lie alone.
-static func _settle(map: WorldMap, towns: SeaDef.Settlements, edge: Array[Vector2i], wet: PackedByteArray, patchy: PackedByteArray, count: int,
+## Lays [param count] of [param towns] on [param map], each around a tile of [param edge] (its biome), over any water but the patches and [param rim]
+## tiles around them; then the few tiles that lie alone.
+static func _settle(map: WorldMap, towns: SeaDef.Settlements, edge: Array[Vector2i], wet: PackedByteArray, patchy: PackedByteArray, rim: int, count: int,
 		rng: GameRng) -> void:
 	var open: PackedByteArray = PackedByteArray()
 	open.resize(wet.size())
+	var from_patch: PackedInt32Array = _steps_to(patchy, map)
 	for tile: int in wet.size():
-		open[tile] = 1 if wet[tile] == 1 and patchy[tile] == 0 else 0
+		open[tile] = 1 if wet[tile] == 1 and from_patch[tile] > rim else 0
 	var middles: Array[Vector2i] = []
 	for _town: int in count:
 		var from: Vector2i = _far_spot(edge, middles, TOWNS_APART, open, map, rng)
@@ -252,12 +265,13 @@ static func _lay_ground(map: WorldMap, biome: SeaDef.Biome, cells: Array[Vector2
 		from = to
 
 
-static func _biome_at(sea: SeaDef, above: WorldMap, cell: Vector2i, patchy: bool, chill: FastNoiseLite, out: float,
+## The biome of [param cell], [param from_patch] steps from the nearest patch (0: in it) and [param out] tiles out at sea.
+static func _biome_at(sea: SeaDef, above: WorldMap, cell: Vector2i, from_patch: int, chill: FastNoiseLite, out: float,
 		rims: Vector2) -> SeaDef.Biome:
-	if patchy:
+	if from_patch == 0:
 		return sea.at_place(SeaDef.PATCHES)
 	var terrain_id: String = above.terrain_at(cell)
-	if out > rims.y:
+	if out > rims.y or from_patch <= sea.patch_rim:
 		return sea.at_place(SeaDef.DEEP)
 	if out > rims.x:
 		return sea.at_place(SeaDef.EDGE)
@@ -299,35 +313,47 @@ static func patch_count(sea: SeaDef, wet: int, side: float) -> int:
 	return maxi(roundi(wet / (sea.patch_waters * maxf(side, 0.1))), 1)
 
 
-## The tiles of the biome that lies in patches (1): blobs in the deep, far from each other and at least [member SeaDef.patch_shore] tiles from
-## land ([param from_land]); nearer only where the sea has no such room.
-static func _patches(sea: SeaDef, above: WorldMap, wet: PackedByteArray, from_land: PackedInt32Array, rng: GameRng, side: float) -> PackedByteArray:
+## The tiles of the biome that lies in patches (1): blobs in the deep ([param depths]: 1), far from each other and rather in its middle than at its
+## edge. Where the deep has no room for one, the last of them start in it and grow on beneath the open sea ([param open_sea]: 1): the deep follows them
+## ([method make]).
+static func _patches(sea: SeaDef, above: WorldMap, wet: PackedByteArray, depths: PackedByteArray, open_sea: PackedByteArray, rng: GameRng,
+		side: float) -> PackedByteArray:
 	var taken: PackedByteArray = PackedByteArray()
 	taken.resize(wet.size())
 	if sea.at_place(SeaDef.PATCHES) == null:
 		return taken
+	# Water so narrow that it has no deep: anywhere in it.
+	var room: PackedByteArray = depths if depths.has(1) else wet
+	var outside: PackedByteArray = PackedByteArray()
+	outside.resize(wet.size())
+	for tile: int in wet.size():
+		outside[tile] = 1 - room[tile]
+	var inside: PackedInt32Array = _steps_to(outside, above)
 	var middles: Array[Vector2i] = []
 	var count: int = patch_count(sea, wet.count(1), side)
 	var apart: float = maxf(above.width / (count + 1.0), 8.0)
-	for shore: int in range(sea.patch_shore, -1, -1):
+	# From deep inside to its edge, and once more with less room between them and beneath all of the open sea.
+	for depth: int in range(sea.patch_rim * 2, -2, -1):
+		var last: bool = depth < 0
 		var spots: Array[Vector2i] = []
 		var open: PackedByteArray = PackedByteArray()
 		open.resize(wet.size())
 		for tile: int in wet.size():
-			if wet[tile] == 1 and taken[tile] == 0 and from_land[tile] >= shore:
-				open[tile] = 1
-				if sea.deep.has(above.palette[above.tiles[tile]]):
-					spots.append(Vector2i(tile % above.width, floori(float(tile) / above.width)))
+			if taken[tile] == 1:
+				continue
+			open[tile] = 1 if room[tile] == 1 or (last and open_sea[tile] == 1) else 0
+			if room[tile] == 1 and inside[tile] > depth:
+				spots.append(Vector2i(tile % above.width, floori(float(tile) / above.width)))
 		for _try: int in TRIES:
 			if spots.is_empty() or middles.size() >= count:
 				break
 			var spot: Vector2i = spots[rng.range_int(0, spots.size() - 1)]
 			if open[spot.y * above.width + spot.x] == 0 or middles.any(func(other: Vector2i) -> bool:
-					return Vector2(other).distance_to(Vector2(spot)) < apart):
+					return Vector2(other).distance_to(Vector2(spot)) < (apart / 2.0 if last else apart)):
 				continue
 			var size: int = rng.range_int(sea.patch_size.x, sea.patch_size.y)
 			var blob: Array[Vector2i] = _grow(spot, size, open, above, rng)
-			if blob.size() < size * ROOM and shore > 0:
+			if blob.size() < size * ROOM and not last:
 				# Its tiles stay closed: no other patch fits there either.
 				continue
 			middles.append(spot)

@@ -12,7 +12,7 @@ func before_each() -> void:
 	hud = Hud.new()
 	hud.map_view = view
 	add_child_autofree(hud)
-	Game.start_new_game(Game.default_setup(4242))
+	Game.start_new_game(Game.default_setup(4242, "", 128))
 
 
 func test_the_first_world_stands_in_the_middle_with_its_subworlds_beside_it() -> void:

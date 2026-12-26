@@ -30,7 +30,12 @@ class SiteRule:
 	## around the Capitolum); farther away only when there is no more room, anywhere when none was placed.
 	var near: String = ""
 	var within: int = 0
-	## One within [member within] of each of those sites first, then each of the others as near to one placed already, as a chain; [member apart]
+	## It stands amid much of these terrains: at least [member amid_least] tiles of them within [member amid_within] tiles; where no place has as many,
+	## among the quarter of all places with the most. Empty for anywhere.
+	var amid: PackedStringArray = PackedStringArray()
+	var amid_within: int = 9
+	var amid_least: int = 1
+	## One within [member within] of each of those sites first (rather on the first terrain than on the others), then each of the others as near to one placed already, as a chain; [member apart]
 	## tiles from each other. None where there is no room.
 	var chain: bool = false
 	var apart: int = 0
@@ -222,6 +227,10 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 		rule.near = DictRead.get_string(entry, "near")
 		rule.within = maxi(DictRead.get_int(entry, "within"), 0)
 		rule.chain = DictRead.get_bool(entry, "chain", false)
+		var around: Dictionary = DictRead.get_dict(entry, "amid")
+		rule.amid = DictRead.get_string_array(around, "terrain")
+		rule.amid_within = clampi(DictRead.get_int(around, "within", rule.amid_within), 1, 60)
+		rule.amid_least = maxi(DictRead.get_int(around, "least", rule.amid_least), 1)
 		rule.apart = maxi(DictRead.get_int(entry, "apart"), 0)
 		rule.clear_of = DictRead.get_string_array(entry, "clear_of")
 		rule.clear = clampi(DictRead.get_int(entry, "clear", 3), 1, 12)
