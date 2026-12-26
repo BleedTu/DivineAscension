@@ -119,6 +119,13 @@ static func control_of(content: ContentDB, state: GameState, player: int, world:
 	return map.control[player][region] if player >= 0 and player < map.control.size() else 0
 
 
+## The regions of world [param world] with everyone's control of them worked out ([member RegionMap.control]).
+static func up_to_date(content: ContentDB, state: GameState, world: int) -> RegionMap:
+	var map: RegionMap = state.worlds[world].regions
+	_sum_up(content, state, map, world)
+	return map
+
+
 ## Every player's strength moves a step toward what they have on each tile. Returns an event for each region that
 ## enters another band for a human player.
 static func month_passed(content: ContentDB, state: GameState) -> Array[GameEvent]:
@@ -159,9 +166,11 @@ static func _step(content: ContentDB, state: GameState, map: RegionMap, world: i
 		goals = _goals(content, state, map, world, player.id, known)
 	if levels == goals:
 		return
-	for region: int in map.list.size():
-		var cells: PackedInt32Array = map.tiles_of(region)
-		for tile: int in cells:
+	# Row by row: most rows stay as they are.
+	for row: int in range(0, levels.size(), map.width):
+		if levels.slice(row, row + map.width) == goals.slice(row, row + map.width):
+			continue
+		for tile: int in range(row, row + map.width):
 			var level: int = levels[tile]
 			var goal: int = goals[tile]
 			if level < goal:
@@ -501,3 +510,5 @@ static func _sum_up(content: ContentDB, state: GameState, map: RegionMap, world:
 		for slot: int in here.size():
 			summed[here[slot]][region] = roundi(100.0 * sums[slot] / all) if all > 0.0 else 0
 	map.control = summed
+	map.commanders.resize(map.list.size())
+	map.commanders.fill(RegionMap.NO_CENTRE)

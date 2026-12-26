@@ -130,6 +130,7 @@ class Reach:
 ## The cost of a tile no way was found to, and of one that may not be entered.
 const FAR: int = 1 << 30
 const CLOSED: int = -1
+const ANYWHERE: Vector3i = Vector3i(-1, -1, -1)
 const STRAIGHT: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const DIAGONAL: Array[Vector2i] = [Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
 ## [constant STRAIGHT] and [constant DIAGONAL] as separate x and y steps, for the fast search.
@@ -149,13 +150,15 @@ static func pos_of(at: Vector3i) -> WorldPos:
 
 ## Every node reachable from [param start] for at most [param budget] action points.
 ## [param blocked] nodes cannot be passed; those next to a reached node become attack options.
-## Ties are broken the same way every run.
-static func reachable(graph: Graph, start: Vector3i, budget: int, blocked: Dictionary[Vector3i, bool]) -> Reach:
+## Ties are broken the same way every run. With [param until] the search ends once the best way there is known: only that node may be asked
+## about then, and what lies on the way.
+static func reachable(graph: Graph, start: Vector3i, budget: int, blocked: Dictionary[Vector3i, bool], until: Vector3i = ANYWHERE) -> Reach:
 	budget = maxi(budget, 0)
 	var reach: Reach = _blank(graph, start, blocked)
 	var first: int = reach._index(start)
 	if first < 0:
 		return reach
+	var last: int = reach._index(until)
 	# Local names for the arrays: the loop below runs for every tile of the map in a long search.
 	var dist: PackedInt32Array = reach._dist
 	var from: PackedInt32Array = reach._from
@@ -183,11 +186,14 @@ static func reachable(graph: Graph, start: Vector3i, budget: int, blocked: Dicti
 	var cost: int = 0
 	while cost < buckets.size():
 		var index: int = 0
-		while index < buckets[cost].size():
+		while cost < buckets.size() and index < buckets[cost].size():
 			var here: int = buckets[cost][index]
 			index += 1
 			if dist[here] != cost:
 				continue
+			if here == last:
+				buckets.clear()
+				break
 			if here < world_start or here >= world_end:
 				var world: int = 0
 				while here >= reach._first[world + 1]:

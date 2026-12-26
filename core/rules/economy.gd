@@ -75,9 +75,12 @@ static func collect_income(content: ContentDB, state: GameState) -> Array[GameEv
 ## Every wounded unit regains its world's healing share of its maximum hit points (at least 1, none at 0%). Units
 ## the land wears down with cold or heat do not heal there ([method Perils.exposed_to]), nor do hungry ones ([Provision]).
 static func heal_units(content: ContentDB, state: GameState) -> void:
+	var by_world: PackedInt32Array = PackedInt32Array()
+	for world: int in state.worlds.size():
+		by_world.append(WorldRules.heal_percent(content, state, world))
 	for army_id: int in state.army_ids_sorted():
 		var army: ArmyState = state.armies[army_id]
-		var percent: int = WorldRules.heal_percent(content, state, army.pos.world)
+		var percent: int = by_world[army.pos.world]
 		var site: SiteState = state.site_at(army.pos)
 		if site != null and site.owner == army.owner and army.owner >= 0:
 			for site_trait: SiteTraitDef in content.traits_of_site(site.def_id):
@@ -89,14 +92,29 @@ static func heal_units(content: ContentDB, state: GameState) -> void:
 		var ordinary: UnitDef = null
 		var harsh: TerrainDef = null
 		var looked: bool = false
+		# The kind just looked at, and its full health.
+		var kind: String = ""
+		var full: int = 0
 		for unit: UnitState in army.units:
+			if unit.def_id == kind and unit.hp >= full and unit.xp <= 0 and unit.traits.is_empty():
+				continue
 			if unit.fed < 100:
 				continue
 			var def: UnitDef = ordinary
-			if not plain or ordinary == null or unit.def_id != ordinary.id or unit.xp > 0 or not unit.traits.is_empty():
+			if plain and unit.xp <= 0 and unit.traits.is_empty():
+				# Fights as its kind says, nothing added.
+				def = content.get_unit(unit.def_id)
+				ordinary = def
+				if def != null:
+					kind = def.id
+					full = def.hp
+			elif not plain or ordinary == null or unit.def_id != ordinary.id or unit.xp > 0 or not unit.traits.is_empty():
 				def = Traits.fighting_def(content, army, unit)
 				if plain and unit.xp <= 0 and unit.traits.is_empty():
 					ordinary = def
+					if def != null:
+						kind = def.id
+						full = def.hp
 			if def == null or unit.hp >= def.hp:
 				continue
 			if not looked:

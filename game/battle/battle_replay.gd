@@ -207,6 +207,15 @@ var _snap_face: PackedInt32Array = PackedInt32Array()
 var _snap_falls: PackedFloat32Array = PackedFloat32Array()
 var _snap_kind: PackedInt32Array = PackedInt32Array()
 var _snap_banner: PackedInt32Array = PackedInt32Array()
+## For the cards close up: which slot each unit has, by its id; its army's colour, how solid it is itself, its share of health, and the
+## colours of its card and of the light and dark edges of its frame.
+var _snap_slots: Dictionary[int, int] = {}
+var _snap_color: PackedColorArray = PackedColorArray()
+var _snap_solid: PackedFloat32Array = PackedFloat32Array()
+var _snap_share: PackedFloat32Array = PackedFloat32Array()
+var _snap_back: PackedColorArray = PackedColorArray()
+var _snap_light: PackedColorArray = PackedColorArray()
+var _snap_dark: PackedColorArray = PackedColorArray()
 ## Slots sorted by kind (smallest beings first), so each kind's sprites go to the screen together.
 var _snap_by_kind: PackedInt32Array = PackedInt32Array()
 ## The kinds of unit (def ids) and their sprites; the armies that have a banner.
@@ -1447,6 +1456,13 @@ func _make_snapshot() -> void:
 	_snap_block.clear()
 	_snap_alpha.clear()
 	_snap_falls.clear()
+	_snap_slots.clear()
+	_snap_color.clear()
+	_snap_back.clear()
+	_snap_light.clear()
+	_snap_dark.clear()
+	_snap_solid.clear()
+	_snap_share.clear()
 	_banner_armies.clear()
 	var kind_of: Dictionary[String, int] = {}
 	var kind_size: PackedInt32Array = PackedInt32Array()
@@ -1486,6 +1502,16 @@ func _make_snapshot() -> void:
 		if army_id == _picked_army:
 			block = block.lightened(PICKED_LIGHT)
 		_snap_block.append(Color(block, alpha))
+		var color: Color = _army_color(unit)
+		if army_id == _picked_army:
+			color = color.lightened(PICKED_LIGHT)
+		_snap_slots[unit_id] = _snap_units.size() - 1
+		_snap_color.append(color)
+		_snap_solid.append(0.45 if DictRead.get_bool(unit, "routed") else 1.0)
+		_snap_share.append(share)
+		_snap_back.append(Color(color.darkened(0.35), alpha))
+		_snap_light.append(Color(color.lightened(0.3), alpha))
+		_snap_dark.append(Color(color.darkened(0.7), alpha))
 		_snap_side.append(DictRead.get_int(unit, "side"))
 		_snap_alpha.append(alpha)
 		_snap_face.append(DictRead.get_int(unit, "face", 1))
@@ -1549,22 +1575,27 @@ func _place_units(progress: float, shown: Rect2) -> void:
 ## Close up: the units on screen as cards, back rows first, so sprites standing lower on the field overlap the
 ## ones behind them.
 func _draw_cards(progress: float) -> void:
-	var order: Array[int] = []
-	var depth: Dictionary[int, float] = {}
+	# Sorted by how low they stand, then by id: pairs of numbers sort themselves.
+	var order: PackedVector2Array = PackedVector2Array()
 	for slot: int in _seen:
-		var unit_id: int = _snap_units[slot]
-		depth[unit_id] = _snap_from[slot].lerp(_snap_to[slot], progress).y - (0.0 if is_inf(_snap_falls[slot]) else 1000.0)
-		order.append(unit_id)
-	order.sort_custom(func(a: int, b: int) -> bool: return depth[a] < depth[b] or (depth[a] == depth[b] and a < b))
+		order.append(Vector2(_snap_from[slot].lerp(_snap_to[slot], progress).y - (0.0 if is_inf(_snap_falls[slot]) else 1000.0), _snap_units[slot]))
+	order.sort()
+	var slots: PackedInt32Array = PackedInt32Array()
+	var cards: Array[Rect2] = []
+	for place: Vector2 in order:
+		var slot: int = _snap_slots[int(place.y)]
+		# A large being's card covers its size x size block; its centre is that of the block.
+		var side: float = PlaceholderArt.battle_card(_cell, _snap_size[slot])
+		slots.append(slot)
+		cards.append(Rect2(_centres[slot] - Vector2(side, side) * 0.5, Vector2(side, side)))
 	# In three layers (all cards, all sprites, then frames and health bars), so each layer goes to the screen
 	# in few batches.
-	for layer: int in 3:
-		for unit_id: int in order:
-			var unit: Dictionary = _units[unit_id]
-			var color: Color = _army_color(unit)
-			if DictRead.get_int(unit, "army") == _picked_army:
-				color = color.lightened(PICKED_LIGHT)
-			_draw_unit(unit, color, progress, layer)
+	for index: int in slots.size():
+		_pen.draw_rect(cards[index], _snap_back[slots[index]])
+	for index: int in slots.size():
+		_draw_sprite(_units[_snap_units[slots[index]]], cards[index], PlaceholderArt.hp_bar_width(cards[index].size.x), _snap_solid[slots[index]])
+	for index: int in slots.size():
+		_draw_frame(slots[index], cards[index])
 
 
 ## Zoomed out: every unit on screen as a block in its army's colour, darker as it is hurt, then the sprites
@@ -1886,37 +1917,23 @@ func _draw_object(object: Dictionary) -> void:
 			rect.size.x, int(_cell * 0.6), Color(0, 0, 0, 0.6))
 
 
-## Draws one layer of [param unit]'s card: 0 the card, 1 the sprite, 2 the frame, health bar and marks.
-func _draw_unit(unit: Dictionary, color: Color, progress: float, layer: int) -> void:
-	if _gone(unit):
-		return
-	var from: Vector2 = unit["from"]
-	var to: Vector2 = unit["to"]
-	var pos: Vector2 = _screen(from.lerp(to, progress))
-	# A large being's card covers its size x size block; [param pos] is the centre of that block.
-	var side: float = PlaceholderArt.battle_card(_cell, DictRead.get_int(unit, "size", 1))
-	var card: Rect2 = Rect2(pos - Vector2(side, side) * 0.5, Vector2(side, side))
-	var alpha: float = 0.45 if DictRead.get_bool(unit, "routed") else 1.0
-	# In the troop view the card shows whose a unit is: solid for the chosen army, faint for your other
-	# commanders' troops, fainter for troops without a commander. The unit itself stays as it is.
-	var card_alpha: float = alpha * _card_alpha(unit)
-	if layer == 0:
-		_pen.draw_rect(card, Color(color.darkened(0.35), card_alpha))
-		return
+## The frame, health bar and marks of the unit in [param slot] on its [param card].
+func _draw_frame(slot: int, card: Rect2) -> void:
+	var unit: Dictionary = _units[_snap_units[slot]]
+	var alpha: float = _snap_solid[slot]
 	var hp_bar: float = PlaceholderArt.hp_bar_width(card.size.x)
-	if layer == 1:
-		_draw_sprite(unit, card, hp_bar, alpha)
-		return
 	# A bevelled frame in the owner's colour, brighter while the unit strikes.
-	var light: Color = Color(color.lightened(0.6 if _in_strike(unit) else 0.3), card_alpha)
-	var dark: Color = Color(color.darkened(0.7), card_alpha)
+	var light: Color = _snap_light[slot]
+	if _in_strike(unit):
+		light = Color(_snap_color[slot].lightened(0.6), light.a)
+	var dark: Color = _snap_dark[slot]
 	# As thin rectangles, like the card and its health bar, so the whole layer goes to the screen in one batch.
 	_pen.draw_rect(Rect2(card.position - Vector2(0.75, 0.75), Vector2(card.size.x + 1.5, 1.5)), light)
 	_pen.draw_rect(Rect2(card.position - Vector2(0.75, 0.75), Vector2(1.5, card.size.y + 1.5)), light)
 	_pen.draw_rect(Rect2(Vector2(card.position.x - 0.75, card.end.y - 0.75), Vector2(card.size.x + 1.5, 1.5)), dark)
 	_pen.draw_rect(Rect2(Vector2(card.end.x - 0.75, card.position.y - 0.75), Vector2(1.5, card.size.y + 1.5)), dark)
 	# Health: a red bar down the left edge, emptying from the top.
-	var share: float = clampf(DictRead.get_float(unit, "hp") / maxf(DictRead.get_float(unit, "max_hp", 1.0), 1.0), 0.0, 1.0)
+	var share: float = _snap_share[slot]
 	var bar: Rect2 = Rect2(card.position + Vector2(1.5, 2), Vector2(hp_bar - 1.5, card.size.y - 4))
 	_pen.draw_rect(bar, Color(0.05, 0.02, 0.02, 0.8 * alpha))
 	var filled: float = maxf(bar.size.y * share, 0.0)

@@ -10,10 +10,7 @@ static func graph_of(content: ContentDB, state: GameState) -> Pathfinder.Graph:
 	graph.content = content
 	graph.worlds = state.worlds
 	graph.gate_cost = content.gate_cost
-	for site_id: int in state.site_ids_sorted():
-		var site: SiteState = state.sites[site_id]
-		if site.link != null:
-			graph.gates[Pathfinder.node(site.pos)] = Pathfinder.node(site.link)
+	graph.gates = state.gates()
 	return graph
 
 

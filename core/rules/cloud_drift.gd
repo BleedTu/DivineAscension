@@ -52,13 +52,17 @@ static func drift(content: ContentDB, state: GameState) -> Array[GameEvent]:
 ## [method repaint] after the clouds moved off [param was] (every tile they covered before): only those tiles can
 ## have been drifting cloud, so the rest of the map is left unread.
 static func _repaint_moved(map: WorldMap, def: WorldDef, was: Array[Vector2i]) -> void:
-	for cell: Vector2i in was:
-		if map.in_bounds(cell) and map.terrain_at(cell) == def.clouds.drifting:
-			map.set_terrain(cell, def.clouds.open)
+	var now: Dictionary[Vector2i, bool] = {}
 	for cloud: WorldMap.Drift in map.drifts:
 		for cell: Vector2i in cloud.cells:
-			if map.in_bounds(cell) and map.terrain_at(cell) == def.clouds.open:
-				map.set_terrain(cell, def.clouds.drifting)
+			now[cell] = true
+	# Most tiles have a cloud before and after: those stay as they are.
+	for cell: Vector2i in was:
+		if not now.has(cell) and map.in_bounds(cell) and map.terrain_at(cell) == def.clouds.drifting:
+			map.set_terrain(cell, def.clouds.open)
+	for cell: Vector2i in now:
+		if map.in_bounds(cell) and map.terrain_at(cell) == def.clouds.open:
+			map.set_terrain(cell, def.clouds.drifting)
 
 
 ## Sets every drifting cloud's tiles to drifting cloud and every other tile that was drifting cloud back to
@@ -80,13 +84,12 @@ static func _riders(state: GameState, map: WorldMap, def: WorldDef, world_index:
 	var riders: Array[Array] = []
 	for _cloud: WorldMap.Drift in map.drifts:
 		riders.append([])
-	for army_id: int in state.army_ids_sorted():
-		var army: ArmyState = state.armies[army_id]
-		if army.pos.world != world_index or map.terrain_at(army.pos.cell) != def.clouds.drifting:
+	for army: ArmyState in state.armies_on(world_index):
+		if map.terrain_at(army.pos.cell) != def.clouds.drifting:
 			continue
 		for index: int in map.drifts.size():
 			if map.drifts[index].cells.has(army.pos.cell):
-				riders[index].append(army_id)
+				riders[index].append(army.id)
 				break
 	return riders
 

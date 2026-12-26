@@ -103,6 +103,8 @@ var held: Dictionary[int, Array] = {}
 ## Each player's control of each region, by player id, then region.
 var control: Array[PackedInt32Array] = []
 var control_key: Vector3i = Vector3i(-1, -1, -1)
+## Whom the people of each region obey ([method Population.commander_of]), worked out when first asked for; [constant NO_CENTRE]: not yet.
+var commanders: PackedInt32Array = PackedInt32Array()
 
 const NO_CENTRE: int = -99
 const UNKNOWN_MASTER: int = -99
@@ -147,11 +149,13 @@ func set_strength(player: int, levels: PackedByteArray) -> void:
 	version += 1
 	var here: PackedByteArray = PackedByteArray()
 	here.resize(list.size())
-	for region: int in list.size():
-		for tile: int in tiles_of(region):
+	# Row by row: most players are nowhere on most of them.
+	for row: int in range(0, levels.size(), width):
+		if levels.slice(row, row + width).count(0) == width:
+			continue
+		for tile: int in range(row, row + width):
 			if levels[tile] > 0:
-				here[region] = 1
-				break
+				here[tiles[tile]] = 1
 	present[player] = here
 
 

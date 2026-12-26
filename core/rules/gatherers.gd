@@ -250,9 +250,9 @@ static func _plan(content: ContentDB, state: GameState, army: ArmyState, costs: 
 		free[Pathfinder.node(site.pos)] = true
 	free.erase(Pathfinder.node(band.goal))
 	free.merge(blocked)
-	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, Pathfinder.node(army.pos), FAR, free)
+	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, Pathfinder.node(army.pos), FAR, free, Pathfinder.node(band.goal))
 	if not reach.can_reach(Pathfinder.node(band.goal)):
-		reach = Pathfinder.reachable(graph, Pathfinder.node(army.pos), FAR, blocked)
+		reach = Pathfinder.reachable(graph, Pathfinder.node(army.pos), FAR, blocked, Pathfinder.node(band.goal))
 	if not reach.can_reach(Pathfinder.node(band.goal)):
 		return false
 	band.route.append(army.pos.cell)

@@ -73,6 +73,8 @@ class Order:
 ## look at the same places. Not used otherwise.
 static var _defences: Dictionary[Vector3i, float] = {}
 static var _deciding: bool = false
+## The camps of each kind of band on each world, found meanwhile ([method _camps]).
+static var _camps_now: Dictionary[String, Array] = {}
 ## What the bands are after while they decide, for the [Director]; null when it has not been worked out.
 static var _aims_now: Director.Plan = null
 
@@ -100,6 +102,7 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 				away[army.band.home].append(army.band.party)
 	# Everybody decides before anybody leaves or moves: the state's lists of who stands where are made only once.
 	_defences.clear()
+	_camps_now.clear()
 	_deciding = true
 	_aims_now = Director.plan_of(state)
 	var orders: Array[Order] = []
@@ -648,7 +651,8 @@ static func _plan(content: ContentDB, state: GameState, army: ArmyState, aim: Wo
 		if other.owner >= 0 and eyes.sees_army(content, state, other) and not other.pos.equals(aim):
 			blocked[Pathfinder.node(other.pos)] = true
 	var far: int = maxi(absi(past.x - aim.cell.x), absi(past.y - aim.cell.y))
-	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, Vector3i(past.x, past.y, army.pos.world), clampi(far * 2 + 8, 10, 48) if not swims else FAR_SWIM, blocked)
+	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, Vector3i(past.x, past.y, army.pos.world), clampi(far * 2 + 8, 10, 48) if not swims else FAR_SWIM, blocked,
+		Pathfinder.node(aim) if past == army.pos.cell else Pathfinder.ANYWHERE)
 	if not reach.can_reach(Pathfinder.node(aim)):
 		return _plan(content, state, army, aim, costs, eyes, false, swims) if past != army.pos.cell else false
 	if past != army.pos.cell:
@@ -814,7 +818,7 @@ static func _walk_to(content: ContentDB, state: GameState, army: ArmyState, to: 
 	graph.content = content
 	graph.worlds = state.worlds
 	graph.costs = _costs(content, army)
-	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, Pathfinder.node(army.pos), army.ap * WALK_MONTHS, {})
+	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, Pathfinder.node(army.pos), army.ap * WALK_MONTHS, {}, Pathfinder.node(to))
 	if not reach.can_reach(Pathfinder.node(to)):
 		return null
 	var foes: bool = not ConquestRules.hostile_armies_at(content, state, to, army.owner).is_empty()
@@ -1130,9 +1134,15 @@ static func _is_camp_of(content: ContentDB, site: SiteState, band_id: String) ->
 
 static func _camps(content: ContentDB, state: GameState, world: int, band_id: String) -> Array[SiteState]:
 	var found: Array[SiteState] = []
+	var key: String = "%d %s" % [world, band_id]
+	if _deciding and _camps_now.has(key):
+		found.assign(_camps_now[key])
+		return found
 	for site: SiteState in state.sites_on(world):
 		if _is_camp_of(content, site, band_id):
 			found.append(site)
+	if _deciding:
+		_camps_now[key] = found.duplicate()
 	return found
 
 

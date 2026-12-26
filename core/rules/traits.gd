@@ -158,7 +158,8 @@ static func move_costs(content: ContentDB, army: ArmyState) -> Dictionary[String
 	var changed: bool = false
 	for unit: UnitState in army.units:
 		var def: UnitDef = fighting_def(content, army, unit)
-		if def == null:
+		if def == null or defs.has(def):
+			# Of a kind already looked at.
 			continue
 		defs.append(def)
 		changed = changed or not def.terrain_cost.is_empty() or def.has_rule(TraitDef.FLYING) or def.has_rule(TraitDef.SWIMMING)
