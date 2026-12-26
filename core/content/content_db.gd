@@ -77,6 +77,16 @@ var site_traits: Dictionary[String, SiteTraitDef] = {}
 var bands: Dictionary[String, BandDef] = {}
 ## How groups that no player leads think and walk (data/rules.json "minds").
 var minds: MindsDef = MindsDef.from_dict({})
+## Madness ([Madness]): points for a month in a biome of the sea (its id) or beside a site (its kind), and for a battle against units of a
+## tag; how many fade a month; how likely the Broken walk off, in percent; what the Lost become; whom they join.
+var madness_biomes: Dictionary[String, int] = {}
+var madness_sites: Dictionary[String, int] = {}
+var madness_battle: int = 0
+var madness_tag: String = ""
+var madness_fades: int = 3
+var madness_deserts: int = 10
+var madness_becomes: Dictionary[String, String] = {}
+var madness_faction: String = ""
 ## How the Game Director paces what they do to the players (data/rules.json "director").
 var director: DirectorDef = DirectorDef.new()
 var wildlife_chance: int = 0
@@ -810,6 +820,21 @@ func _read_rules(dir: String) -> void:
 	field_margin = clampi(DictRead.get_int(combat, "field_margin", 8), 0, 100)
 	baggage = maxi(DictRead.get_int(DictRead.get_dict(data, "items"), "baggage", baggage), 0)
 	minds = MindsDef.from_dict(DictRead.get_dict(data, "minds"))
+	var madness: Dictionary = DictRead.get_dict(data, "madness")
+	var points: Dictionary = DictRead.get_dict(madness, "biomes")
+	for key: Variant in points:
+		madness_biomes[str(key)] = maxi(DictRead.get_int(points, str(key)), 0)
+	points = DictRead.get_dict(madness, "sites")
+	for key: Variant in points:
+		madness_sites[str(key)] = maxi(DictRead.get_int(points, str(key)), 0)
+	madness_battle = maxi(DictRead.get_int(DictRead.get_dict(madness, "battle"), "points"), 0)
+	madness_tag = DictRead.get_string(DictRead.get_dict(madness, "battle"), "tag")
+	madness_fades = maxi(DictRead.get_int(madness, "fades", 3), 0)
+	madness_deserts = clampi(DictRead.get_int(madness, "deserts", 10), 0, 100)
+	madness_faction = DictRead.get_string(madness, "faction")
+	var becomes: Dictionary = DictRead.get_dict(madness, "becomes")
+	for key: Variant in becomes:
+		madness_becomes[str(key)] = DictRead.get_string(becomes, str(key))
 	director = DirectorDef.from_dict(DictRead.get_dict(data, "director"))
 	var sight: Dictionary = DictRead.get_dict(data, "sight")
 	sight_army = clampi(DictRead.get_int(sight, "army", 3), 1, 20)
@@ -1002,6 +1027,9 @@ func resource_value(resource_id: String) -> float:
 
 
 func _check_references() -> void:
+	for kind: String in ["huge", "large", "caster", "shooter", "shield", "swift", "other"]:
+		if not madness_becomes.is_empty() and (not madness_becomes.has(kind) or not units.has(madness_becomes[kind])):
+			errors.append("rules.json madness: becomes names no unit for '%s'" % kind)
 	for spell: SpellDef in spells.values():
 		if not spell.hatch_unit.is_empty() and not units.has(spell.hatch_unit):
 			errors.append("spell '%s' hatches unknown unit '%s'" % [spell.id, spell.hatch_unit])

@@ -261,6 +261,9 @@ static func _decide(content: ContentDB, state: GameState, army: ArmyState, def: 
 	if band.errand == BandState.WANDER:
 		return _stray(content, state, army, def, taken, Director.little(content, state)) if _chance(state, def.stray) else null
 	var eyes: Eyes = Eyes.of_army(content, state, army, def.sight)
+	if band.errand == BandState.LURED:
+		# Their way is another one ([method Madness.wander]).
+		return null
 	var dread: ArmyState = _dreaded(content, state, army, def) if band.errand != BandState.HOME else null
 	if dread != null:
 		if band.errand == BandState.PROWL:

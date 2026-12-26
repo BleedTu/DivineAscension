@@ -43,6 +43,10 @@ Made while the creative lead steers the work from afar and cannot start the game
 9. **The ancient Deep Ones.** *Try:* F12, Battle: `deep_one_queen,ancient_sentinel*2,ancient_dreamseer,abyssal_behemoth,deep_one_devourer,deep_one_ravager*5,deep_one_reefguard*4,deep_one_spearfisher*4,deep_one_tidecaller*3,deep_one_lurker*4` against any army. In a game dive and walk into the Drowned Ruins.
    - Are the Ruins as frightening as you want them? Is a pack of unseen Lurkers a good fright?
    - Is a Sunken City too hard to take now, or worth the fight?
+10. **Madness.** *Try:* F12, Cheats: "Madder" makes every unit of an army one level madder; after the fifth press end the month. Then once more with the trait "Commands the Corrupted" on the commander.
+   - Do the levels come at a good pace? In the Ruins a unit is Uneasy after 5 months and Lost after 25, in the Abyss after 4 and 16.
+   - Is it a good temptation to turn your own soldiers into Deep Ones?
+   - *Decided:* for now only the cult gets "Commands the Corrupted" (part 5). Until the cult is built, only the cheat gives it.
 
 *Made just before, in the game folder already:* bigger Outlaw Holds with two raiding parties, and camps that refill faster.
 
@@ -123,9 +127,9 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 - ✅ **10 units:** Ravager, Spearfisher, Reefguard, Lurker, Tidecaller, Devourer, Abyssal Behemoth, Deep One Queen, Ancient Sentinel, Ancient Dreamseer. The cultists and the Undead Servant come with the cult (part 5).
 - *Waits for the cult:* they give up and join the Dream-Touched Herald when they recognise him.
 
-### Part 3. Madness
+### ✅ Part 3. Madness
 
-One system with the Void's corruption: places, battles and spells wear down the minds of those without protection, in five levels.
+One system with the Void's corruption: places and battles wear down the minds of those without protection, in five levels. Who can command the corrupted makes use of it: their Lost become Deep Ones who serve on. *Waits:* the cult's spells and the other gods of the Void as sources, the Fanatic Believers, a god of Healing.
 
 ### Part 4. Docks, ships and wrecks
 

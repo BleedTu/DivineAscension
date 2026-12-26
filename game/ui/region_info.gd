@@ -231,6 +231,8 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 	var biome: SeaDef.Biome = Depths.biome_at(Game.content, state, pos)
 	if biome != null:
 		found.append(Note.make("lantern", Lang.t("%s: armies see %d tiles far") % [biome.name, biome.sight], biome.sight))
+	if Madness.source_at(Game.content, state, pos) > 0:
+		found.append(Note.make("madness", Lang.t("It wears down the mind: every month here brings madness nearer to those who are not at home in the deep")))
 		found.append(Note.make("weak_shots", Lang.t("Bows and slings do only %d%% of their damage in a battle here") % Game.content.sea_shots))
 	var lane: Vector2i = Depths.current_at(state, pos)
 	if lane.x >= 0:

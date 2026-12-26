@@ -16,6 +16,8 @@ var chose_spells: bool = false
 var spot: Vector2i = NO_SPOT
 ## Traits it holds itself, beyond those of its kind (data/traits.json id -> months left, 0: for good; [Traits]).
 var traits: Dictionary[String, int] = {}
+## Hidden points of madness ([Madness]).
+var madness: int = 0
 ## Experience from battles; its level follows from it ([Experience]).
 var xp: int = 0
 ## How well fed it is, in percent ([Provision]): hungry it does not heal and deals less damage.
@@ -59,6 +61,8 @@ func to_dict() -> Dictionary:
 		data["spells"] = Array(spells)
 	if has_spot():
 		data["spot"] = [spot.x, spot.y]
+	if madness > 0:
+		data["madness"] = madness
 	if not traits.is_empty():
 		data["traits"] = traits.duplicate()
 	if xp > 0:
@@ -89,6 +93,7 @@ static func from_dict(data: Dictionary) -> UnitState:
 	var place: Array = DictRead.get_array(data, "spot")
 	if place.size() == 2:
 		unit.spot = Vector2i(roundi(DictRead.to_float(place[0], -1.0)), roundi(DictRead.to_float(place[1])))
+	unit.madness = DictRead.get_int(data, "madness")
 	unit.traits = traits_from(DictRead.get_dict(data, "traits"))
 	unit.xp = maxi(DictRead.get_int(data, "xp"), 0)
 	unit.fed = maxi(DictRead.get_int(data, "fed", 100), 0)

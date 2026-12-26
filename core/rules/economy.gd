@@ -104,7 +104,8 @@ static func heal_units(content: ContentDB, state: GameState) -> void:
 				harsh = Perils.exposed_to(content, state, army)
 			if harsh != null and Perils.share_for(def, harsh.harm_type, harsh.harm_percent) > 0.0:
 				continue
-			unit.hp = mini(def.hp, unit.hp + maxi(ceili(def.hp * percent / 100.0), 1))
+			var healed: float = def.hp * percent / (100.0 if not def.has_rule(TraitDef.HALF_HEALING) else 200.0)
+			unit.hp = mini(def.hp, unit.hp + maxi(ceili(healed), 1))
 
 
 ## A new player's stock: what their faction starts with, and none yet of every other shared resource.

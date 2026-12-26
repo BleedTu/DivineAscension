@@ -15,6 +15,8 @@ const PROWL: String = "prowl"
 ## Gatherers of an NPC faction ([Gatherers]): they rest at home, or go to a site and work there.
 const REST: String = "rest"
 const GATHER: String = "gather"
+## Mad ones on their way to the Drowned Ruins ([Madness]).
+const LURED: String = "lured"
 ## Wanders without aim (animals).
 const WANDER: String = "wander"
 

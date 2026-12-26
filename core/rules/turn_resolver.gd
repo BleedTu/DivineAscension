@@ -52,6 +52,9 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	events.append_array(Warbands.month_passed(content, state))
 	clock = _lap("NPC factions", clock)
 	events.append_array(Bands.month_passed(content, state))
+	for army: ArmyState in state.armies_of(GameState.NEUTRAL, true).duplicate():
+		if army.band != null and army.band.errand == BandState.LURED:
+			events.append_array(Madness.wander(content, state, army))
 	events.append_array(RebelMoves.month_passed(content, state))
 	clock = _lap("bands", clock)
 	events.append_array(Imperium.month_passed(content, state))
@@ -81,6 +84,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	events.append_array(Rebellions.month_passed(content, state, events))
 	TownNames.fill(content, state)
 	clock = _lap("regions", clock)
+	events.append_array(Madness.month_passed(content, state, events))
 	events.append_array(Items.month_passed(content, state))
 	events.append_array(VictoryRules.advance_goals(content, state))
 	events.append_array(Traits.month_passed(content, state))

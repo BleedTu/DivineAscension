@@ -20,10 +20,12 @@ const STATS: PackedStringArray = ["hp", "attack", "defense", "strength", "armor"
 ## shots work beneath the sea, and its blows there now and then do more ([Battle]).
 ## thorns (a number): that chance in percent to give a part of the damage it takes back to whoever dealt it. bulwark (a number): friends
 ## right behind it are that many percent harder to shoot. lurks: an army of such units alone is seen only from the next tile ([Stealth]).
+## unshaken: cannot go mad. commands_corrupted: loses nobody to madness, whose Lost serve on as Deep Ones ([Madness]). half_healing: heals at half
+## speed. unhinged (a number): that chance in percent each battle round to strike whoever is nearest, friend or foe.
 ## treacherous: a leader who joins every rebellion of leaders and makes all people of their ruler rebel faster ([Usurpers]). An army uses a map rule only when every unit in it has it.
 const RULES: PackedStringArray = ["flying", "swimming", "ethereal", "fearless", "regenerate", "unhealable",
 	"cold_hardy", "heat_hardy", "devoted", "treacherous", "amphibian", "water_breathing", "diving", "marine", "glowing", "pressure_hardy",
-	"aquatic_adapted", "thorns", "bulwark", "lurks"]
+	"aquatic_adapted", "thorns", "bulwark", "lurks", "unshaken", "commands_corrupted", "half_healing", "unhinged"]
 const FLYING: String = "flying"
 const SWIMMING: String = "swimming"
 const ETHEREAL: String = "ethereal"
@@ -44,6 +46,10 @@ const AQUATIC_ADAPTED: String = "aquatic_adapted"
 const THORNS: String = "thorns"
 const BULWARK: String = "bulwark"
 const LURKS: String = "lurks"
+const UNSHAKEN: String = "unshaken"
+const COMMANDS_CORRUPTED: String = "commands_corrupted"
+const HALF_HEALING: String = "half_healing"
+const UNHINGED: String = "unhinged"
 
 var id: String = ""
 var name: String = ""

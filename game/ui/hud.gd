@@ -764,6 +764,11 @@ func _on_events(events: Array[GameEvent]) -> void:
 				if not told.is_empty():
 					_say(told)
 					_chronicle.add(told)
+			GameEvent.MINDS_SLIPPED:
+				if DictRead.get_int(event.data, "owner", -99) == human:
+					var slipped: String = minds_text(event)
+					_say(slipped)
+					_chronicle.add(slipped)
 			GameEvent.SITE_BLOCKED:
 				if DictRead.get_int(event.data, "owner", -99) == human:
 					var settled: String = _blocked_text(event)
@@ -1421,6 +1426,25 @@ func _threat_text(data: Dictionary, viewer: int) -> String:
 			return Lang.t("%s are about to attack your army at (%d, %d): the battle is fought when this month ends.") % [
 				who, at.cell.x, at.cell.y]
 	return ""
+
+
+## The message for madness that took hold in an army of yours ([Madness]).
+static func minds_text(event: GameEvent) -> String:
+	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+	var parts: PackedStringArray = PackedStringArray()
+	var rose: Dictionary = DictRead.get_dict(event.data, "rose")
+	for trait_id: String in Madness.TRAITS:
+		var count: int = DictRead.get_int(rose, trait_id)
+		if count > 0:
+			parts.append(Lang.n("%d unit is now %s.", "%d units are now %s.", count) % [count, Game.content.get_trait(trait_id).name])
+	var turned: int = DictRead.get_int(event.data, "turned")
+	if turned > 0:
+		parts.append((Lang.n("%d is Lost: it became a Deep One and serves you.", "%d are Lost: they became Deep Ones and serve you.", turned) if DictRead.get_bool(event.data, "kept")
+			else Lang.n("%d is Lost: it became a Deep One and left you.", "%d are Lost: they became Deep Ones and left you.", turned)) % turned)
+	var left: int = DictRead.get_int(event.data, "left")
+	if left > 0:
+		parts.append(Lang.n("%d walked off toward the Drowned Ruins.", "%d walked off toward the Drowned Ruins.", left) % left)
+	return Lang.t("Madness in your army at (%d, %d): %s") % [at.cell.x, at.cell.y, " ".join(parts)]
 
 
 ## Gatherers of an NPC faction settled at a site of yours.
