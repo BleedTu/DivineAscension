@@ -43,9 +43,8 @@ func refresh() -> void:
 	var chosen: Array[int] = map_view.selected_armies()
 	var at: WorldPos = MapView.shown_pos(lead)
 	var selected: Control = null
-	for army_id: int in state.army_ids_sorted():
-		var army: ArmyState = state.armies[army_id]
-		if army.owner == lead.owner and not army.leaderless() and MapView.shown_pos(army).equals(at):
+	for army: ArmyState in state.armies_of(lead.owner):
+		if MapView.shown_pos(army).equals(at):
 			var row: PanelContainer = _row(army, chosen.has(army.id))
 			rows.add_child(row)
 			if army.id == lead.id:

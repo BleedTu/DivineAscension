@@ -194,10 +194,9 @@ func terrain_changed(state: GameState) -> void:
 
 
 ## Makes the light map again on another thread when the lit sites or the glowing terrain changed since it was made;
-## the old one shows meanwhile.
-func refresh_light(state: GameState) -> void:
+## the old one shows meanwhile. [param lit]: the lit sites of this world ([method LightMap.glows_by_world]).
+func refresh_light(lit: Array[Array]) -> void:
 	var glows: PackedColorArray = LightMap.glows_of(content, map)
-	var lit: Array[Array] = LightMap.site_glows(content, state, world)
 	if lit == _lit and glows == _glows and map.tiles == _lit_tiles:
 		return
 	_lit = lit
@@ -268,31 +267,26 @@ func _take_rows() -> void:
 ## Marks the pieces whose tiles in [param tiles] differ from those drawn, or lie next to such tiles.
 func _mark_changed(tiles: PackedByteArray) -> void:
 	# Rows compared whole first: a drift changes a few rows of a big map.
-	var marked: Dictionary[Rect2i, bool] = {}
+	var marked: Dictionary[Vector2i, bool] = {}
+	var last_x: int = floori((map.width - 1) / float(MapChunks.SIZE))
+	var last_y: int = floori((map.height - 1) / float(MapChunks.SIZE))
 	for y: int in map.height:
 		var first: int = y * map.width
 		if tiles.slice(first, first + map.width) == _tiles_drawn.slice(first, first + map.width):
 			continue
+		var above: int = maxi(floori((y - 2) / float(MapChunks.SIZE)), 0)
+		var below: int = mini(floori((y + 2) / float(MapChunks.SIZE)), last_y)
 		for x: int in map.width:
 			if tiles[first + x] == _tiles_drawn[first + x]:
 				continue
-			for part: Rect2i in _parts_touching(Rect2i(x - 2, y - 2, 5, 5)):
-				marked[part] = true
-	for part: Rect2i in marked:
+			for py: int in range(above, below + 1):
+				for px: int in range(maxi(floori((x - 2) / float(MapChunks.SIZE)), 0), mini(floori((x + 2) / float(MapChunks.SIZE)), last_x) + 1):
+					marked[Vector2i(px, py)] = true
+	for piece: Vector2i in marked:
+		var corner: Vector2i = piece * MapChunks.SIZE
+		var part: Rect2i = Rect2i(corner, Vector2i(mini(MapChunks.SIZE, map.width - corner.x), mini(MapChunks.SIZE, map.height - corner.y)))
 		if not _pending.has(part) and not _again.has(part):
 			_again.append(part)
-
-
-## The pieces holding any of [param tiles].
-func _parts_touching(tiles: Rect2i) -> Array[Rect2i]:
-	var found: Array[Rect2i] = []
-	var size: int = MapChunks.SIZE
-	var inside: Rect2i = tiles.intersection(Rect2i(Vector2i.ZERO, _tiles()))
-	for py: int in range(floori(inside.position.y / float(size)), floori((inside.end.y - 1) / float(size)) + 1):
-		for px: int in range(floori(inside.position.x / float(size)), floori((inside.end.x - 1) / float(size)) + 1):
-			var corner: Vector2i = Vector2i(px, py) * size
-			found.append(Rect2i(corner, Vector2i(mini(size, map.width - corner.x), mini(size, map.height - corner.y))))
-	return found
 
 
 ## The rows are done: every piece waits to be drawn.
@@ -335,7 +329,7 @@ func _make_pictures(state: GameState, again: bool) -> void:
 		var kinds: PackedByteArray = WaterLayer.kinds_of(content, map)
 		var detail: int = WaterLayer.mask_scale(width)
 		_start_task("water", func() -> Image: return WaterLayer.mask_of(tiles, width, height, kinds, detail))
-	refresh_light(state)
+	refresh_light(LightMap.glows_by_world(content, state)[world])
 	var def: WorldDef = content.get_world(map.def_id)
 	if def != null and def.clouds != null or again:
 		var clouds: PackedFloat32Array = PackedFloat32Array()

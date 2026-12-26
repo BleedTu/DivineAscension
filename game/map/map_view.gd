@@ -101,6 +101,8 @@ const SLIDE_MAX_SECONDS: float = 1.2
 var world_index: int = 0
 ## The loading screen still hides the map ([LoadingScreen]): then no frame waits for what other threads are working out.
 var _covered: bool = false
+## The worlds whose terrain changed and whose art does not know it yet.
+var _drifted: Array[int] = []
 ## Set before the view enters the tree: it only draws the terrain of world [member world_index] (ground, water,
 ## soft edges, trees), as the world seen far below another one; no sites, armies or input.
 ## Set by the debug panel: the next left click on the map picks that tile for it (called with a [WorldPos])
@@ -121,6 +123,8 @@ var _site_cells: Dictionary[Vector2i, SiteState] = {}
 var _drawn: Rect2i = Rect2i()
 ## Tiles drawn past the edge of the view each way.
 const VIEW_MARGIN: int = 8
+## The same while the map stands still for the month's end, for the camera may still move ([method draw_farther]).
+const FAR_MARGIN: int = 24
 ## Microseconds a frame may spend making the worlds' art ([method _build_worlds]): when the view lacks some, and
 ## otherwise (the rest of the world shown, then the other worlds, in the background).
 const FRONT_BUDGET_USEC: int = 12000
@@ -230,6 +234,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if not _drifted.is_empty():
+		# One a frame: working out a big world anew takes a while.
+		_arts[_drifted.pop_front()].terrain_changed(Game.core.state)
 	if Game.core != null:
 		_build_worlds()
 	if Game.core != null and not _drawn.encloses(_view_tiles()):
@@ -246,7 +253,9 @@ func _process(delta: float) -> void:
 			slide["time"] = DictRead.get_float(slide, "time") + delta
 			if DictRead.get_float(slide, "time") >= DictRead.get_float(slide, "length"):
 				_slides.erase(army_id)
-		_redraw()
+		# Only the cards move: the sites under them stay as they are.
+		_armies.queue_redraw()
+		_overlay.queue_redraw()
 
 
 ## Whether armies are walking on the screen now.
@@ -521,15 +530,17 @@ func _on_events(events: Array[GameEvent]) -> void:
 		_find_places()
 	_show_fog(true)
 	# Sites built or lost light the map differently: each world's light map is made again if so.
-	for art: WorldArt in _arts.values():
-		art.refresh_light(Game.core.state)
+	var lit: Array[Array] = LightMap.glows_by_world(Game.content, Game.core.state)
+	for index: int in _arts:
+		_arts[index].refresh_light(lit[index])
 	for event: GameEvent in events:
 		var drifted: int = DictRead.get_int(event.data, "world", -1)
 		if event.type == GameEvent.CLOUDS_DRIFTED and _arts.has(drifted):
-			_arts[drifted].terrain_changed(Game.core.state)
 			_cloud_fades[drifted] = true
-		elif event.type == GameEvent.TERRAIN_CHANGED and _arts.has(drifted):
-			_arts[drifted].terrain_changed(Game.core.state)
+		elif event.type != GameEvent.TERRAIN_CHANGED or not _arts.has(drifted):
+			continue
+		if not _drifted.has(drifted):
+			_drifted.append(drifted)
 	_redraw()
 	var state: GameState = Game.core.state
 	var me: int = state.current().id
@@ -1164,10 +1175,11 @@ func _draw_armies() -> void:
 				shown = army
 		_draw_army(shown, _inner(cell), here.size() - 1)
 	# Ways to other worlds are marked over the cards, so the mark shows even with an army on it.
-	for site_id: int in state.site_ids_sorted():
-		var site: SiteState = state.sites[site_id]
-		if site.link != null and site.pos.world == world_index and _drawn.has_point(site.pos.cell) \
-				and Sight.known_owner(Game.content, state, me, site) != Sight.UNKNOWN:
+	for gate: Vector3i in state.gates():
+		if gate.z != world_index or not _drawn.has_point(Vector2i(gate.x, gate.y)):
+			continue
+		var site: SiteState = state.site_at(WorldPos.at(world_index, Vector2i(gate.x, gate.y)))
+		if site != null and site.link != null and Sight.known_owner(Game.content, state, me, site) != Sight.UNKNOWN:
 			_draw_portal_mark(site)
 	_draw_attacks()
 	for army: ArmyState in sliding:
@@ -1245,8 +1257,13 @@ func _draw_overlay() -> void:
 
 ## Redraws what changes as the game goes on: sites, armies, paths. Done on every selection, event and frame of an
 ## army's move; moving the mouse redraws only the path ([method queue_redraw]).
-func _redraw() -> void:
-	_drawn = _view_tiles().grow(VIEW_MARGIN)
+## Draws what is around the view too: for a while nothing will be drawn anew, wherever the camera goes.
+func draw_farther() -> void:
+	_redraw(FAR_MARGIN)
+
+
+func _redraw(margin: int = VIEW_MARGIN) -> void:
+	_drawn = _view_tiles().grow(margin)
 	queue_redraw()
 	_overlay.queue_redraw()
 	_sites.queue_redraw()
@@ -1262,6 +1279,7 @@ func _make_worlds() -> void:
 	for art: WorldArt in _arts.values():
 		art.queue_free()
 	_arts.clear()
+	_drifted.clear()
 	_below_index = -1
 	_cloud_fades.clear()
 	if Game.core == null:

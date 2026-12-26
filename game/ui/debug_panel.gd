@@ -431,7 +431,7 @@ func _map_tab() -> Control:
 
 func _time_tab() -> Control:
 	var tab: VBoxContainer = _tab("Time")
-	tab.add_child(_button("End the month now", func() -> void: Game.end_turn()))
+	tab.add_child(_button("End the month now", func() -> void: await Game.begin_end_turn()))
 	var row: HBoxContainer = HBoxContainer.new()
 	tab.add_child(row)
 	_months = _spin(1, 200, 5)

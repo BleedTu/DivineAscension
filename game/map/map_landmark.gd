@@ -82,9 +82,8 @@ static func fill_row(content: ContentDB, map: WorldMap, world: int, y: int, take
 ## The tiles of world [param world] where a site stands that is drawn as a landmark ([member SiteDef.landmark]).
 static func site_cells(content: ContentDB, state: GameState, world: int) -> Dictionary[Vector2i, bool]:
 	var cells: Dictionary[Vector2i, bool] = {}
-	for site: SiteState in state.sites.values():
-		var def: SiteDef = content.get_site(site.def_id)
-		if site.pos.world == world and def != null and not def.landmark.is_empty():
+	for site: SiteState in state.sites_of_kinds(content.sites_that(func(def: SiteDef) -> bool: return not def.landmark.is_empty())):
+		if site.pos.world == world:
 			cells[site.pos.cell] = true
 	return cells
 

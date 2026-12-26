@@ -11,6 +11,9 @@ signal game_started
 signal loading_started(progress: Progress)
 ## It is there (after [signal game_started]), or could not be made.
 signal loading_ended
+## The month is being worked out on another thread. Until [signal month_worked_out] every scene but those that never look at the game stands still.
+signal month_began
+signal month_worked_out
 ## Commands were accepted; [param events] says what happened, for animations and messages.
 signal events_happened(events: Array[GameEvent])
 ## A command was refused; [param reason] is shown to the player.
@@ -24,7 +27,11 @@ var content: ContentDB
 var core: GameCore
 ## A game is being made or read on another thread.
 var loading: bool = false
-## The thread it is made on; null for none.
+## Another thread is at work on a game (one being made or read, or a month being worked out): nobody may look at it or change it meanwhile.
+var busy: bool = false
+## [signal events_happened] is on its way: who hears it brings everything up to date once, at the end of it.
+var telling: bool = false
+## The thread at work; null for none.
 var _maker: Thread = null
 
 
@@ -74,7 +81,7 @@ func start_new_game(setup: GameSetup) -> bool:
 
 ## [method start_new_game] on another thread, while a screen shows how far it is ([signal loading_started]): to be awaited.
 func begin_new_game(setup: GameSetup) -> bool:
-	if loading:
+	if busy:
 		return false
 	return begin(await prepare_new_game(setup))
 
@@ -84,7 +91,9 @@ func prepare_new_game(setup: GameSetup) -> GameCore:
 	var progress: Progress = Progress.new()
 	progress.worlds = content.worlds_linked_from(setup.world_id)
 	var made: Array[GameCore] = [null]
-	await _in_background(progress, func() -> void: made[0] = _make_game(setup, progress))
+	loading = true
+	loading_started.emit(progress)
+	await _in_background(func() -> void: made[0] = _make_game(setup, progress))
 	return made[0]
 
 
@@ -109,13 +118,12 @@ func _make_game(setup: GameSetup, progress: Progress) -> GameCore:
 
 
 ## Does [param work] on another thread, to be awaited. The scenes stand still meanwhile: nothing reads what the rules remember while they are at work.
-func _in_background(progress: Progress, work: Callable) -> void:
+func _in_background(work: Callable) -> void:
 	var tree: SceneTree = get_tree()
-	loading = true
-	loading_started.emit(progress)
+	busy = true
 	var was_paused: bool = tree.paused
 	tree.paused = true
-	# The screen is drawn once before.
+	# What the scenes still have to draw they draw before.
 	await tree.process_frame
 	await tree.process_frame
 	_maker = Thread.new()
@@ -125,9 +133,10 @@ func _in_background(progress: Progress, work: Callable) -> void:
 	_maker.wait_to_finish()
 	_maker = null
 	tree.paused = was_paused
+	busy = false
 
 
-## The program ends while a game is being made.
+## The program ends while a thread is at work.
 func _exit_tree() -> void:
 	if _maker != null and _maker.is_started():
 		_maker.wait_to_finish()
@@ -135,18 +144,53 @@ func _exit_tree() -> void:
 
 ## Submits a command from the local player; returns whether it was accepted. AI turns that follow run at once.
 func submit(command: Command) -> bool:
+	return not busy and _tell(_carry_out(command))
+
+
+## Carries out [param command] and the AI turns that follow; the result tells what happened in all of them.
+func _carry_out(command: Command) -> CommandResult:
 	var result: CommandResult = core.submit(command)
+	if result.ok:
+		result.events.append_array(ConquestBot.run_ai_turns(core))
+	return result
+
+
+## What the scenes ask for first when a month is over, and the rules remember once they were asked: what the player sees, and who controls what.
+func _work_ahead() -> void:
+	var state: GameState = core.state
+	for world: int in state.worlds.size():
+		Sight.seen_mask(content, state, state.current().id, world)
+		if RegionControl.on(state, world) != null:
+			Population.commander_of(content, state, world, 0)
+
+
+## Tells the scenes what came of a command; whether it was accepted.
+func _tell(result: CommandResult) -> bool:
 	if not result.ok:
 		command_refused.emit(result.reason)
 		return false
-	var events: Array[GameEvent] = result.events
-	events.append_array(ConquestBot.run_ai_turns(core))
-	events_happened.emit(events)
+	telling = true
+	events_happened.emit(result.events)
+	telling = false
 	return true
 
 
 func end_turn() -> bool:
 	return submit(EndTurnCommand.create(core.state.current().id))
+
+
+## [method end_turn] on another thread, to be awaited: the picture goes on while the month is worked out ([signal month_began]). What comes of it is the same.
+func begin_end_turn() -> bool:
+	if busy:
+		return false
+	month_began.emit()
+	var command: EndTurnCommand = EndTurnCommand.create(core.state.current().id)
+	var done: Array[CommandResult] = [null]
+	await _in_background(func() -> void:
+		done[0] = _carry_out(command)
+		_work_ahead())
+	month_worked_out.emit()
+	return _tell(done[0])
 
 
 ## Writes the game to a save slot. Returns an error message, or "" on success.
@@ -171,13 +215,15 @@ func load_game(slot: String = QUICK_SLOT) -> String:
 
 ## [method load_game] on another thread, while a screen shows it: to be awaited.
 func begin_loading(slot: String = QUICK_SLOT) -> String:
-	if loading:
+	if busy:
 		return ""
 	if not FileAccess.file_exists(_slot_path(slot)):
 		return load_game(slot)
 	var progress: Progress = Progress.of_reading()
 	var found: Array[Found] = [Found.new()]
-	await _in_background(progress, func() -> void: found[0] = _read_save(slot, progress))
+	loading = true
+	loading_started.emit(progress)
+	await _in_background(func() -> void: found[0] = _read_save(slot, progress))
 	begin(found[0].core)
 	return found[0].problem
 
