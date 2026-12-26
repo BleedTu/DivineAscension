@@ -300,11 +300,14 @@ func test_a_pack_goes_far_to_hunt_and_comes_back() -> void:
 	assert_true(horde.hunt_ground.has(state.worlds[below].terrain_at(pack.band.goal.cell)))
 	assert_lte(Bands._gap(pack.band.goal, pack.pos), horde.hunt_reach)
 	var there: bool = false
+	var back: bool = false
 	for _step: int in 80:
 		_month()
 		there = there or horde.hunt_ground.has(state.worlds[below].terrain_at(pack.pos.cell))
+		# It may set out again later.
+		back = back or (there and pack.band.errand != BandState.PROWL)
 	assert_true(there)
-	assert_ne(pack.band.errand, BandState.PROWL, "and home again")
+	assert_true(back, "and home again")
 
 
 func test_captives_are_saved() -> void:

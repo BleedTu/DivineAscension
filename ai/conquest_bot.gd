@@ -74,7 +74,7 @@ const REBEL_CAMP_VALUE: float = 250.0
 static func _gather_leaderless(core: GameCore, player_id: int) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for band: ArmyState in core.state.armies_of(player_id, true):
-		if not band.leaderless():
+		if not band.leaderless() or band.band != null:
 			continue
 		var post: SiteState = core.state.site_at(band.pos)
 		if post != null and post.owner == player_id and post.building == 0 and core.content.get_site(post.def_id).crew >= band.size():

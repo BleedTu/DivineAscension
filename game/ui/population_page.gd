@@ -190,6 +190,7 @@ func _build() -> void:
 		line.add_child(Parchment.label(Lang.t("Kin by marriage")))
 		line.mouse_filter = Control.MOUSE_FILTER_PASS
 		line.tooltip_text = Lang.t("Their Queen married into your faction: they have every right and serve you gladly.")
+		_add_caravans(line)
 		add_child(line)
 	add_child(HSeparator.new())
 	for row: Row in rows:
@@ -251,7 +252,37 @@ func _stranger_line(race: String, people: int) -> HBoxContainer:
 		crown.add_child(TileBar.icon("crown", 20.0))
 		crown.add_child(Parchment.label("-%d" % Game.content.classes.dynasty, BAD))
 		line.add_child(crown)
+	_add_caravans(line)
 	return line
+
+
+## Whether their towns send caravans for kelp, to switch with a click ([SetCaravansCommand]), and how long the kelp lasts where it is shortest.
+func _add_caravans(line: HBoxContainer) -> void:
+	var state: GameState = Game.core.state
+	var player: PlayerState = state.current()
+	var faction: FactionDef = Caravans.served(Game.content, state, player)
+	if faction == null:
+		return
+	var least: SiteState = null
+	for site: SiteState in state.sites_of(player.id):
+		if faction.realm.fed.has(site.def_id) and site.larder != SiteState.NO_LARDER and (least == null or site.larder < least.larder):
+			least = site
+	var send: CheckButton = CheckButton.new()
+	send.focus_mode = Control.FOCUS_NONE
+	send.button_pressed = not player.no_caravans
+	send.tooltip_text = Lang.t("Send caravans to the kelp farms. They are taken from the people of the towns, paid from your store, and swim by themselves: guard their way. While a town has kelp it needs no food from your store.")
+	send.toggled.connect(func(on: bool) -> void: Game.submit(SetCaravansCommand.create(player.id, on)))
+	line.add_child(TileBar.icon("gatherers", 22.0))
+	line.add_child(send)
+	if least != null:
+		var months: int = maxi(least.larder, 0)
+		var lasts: HBoxContainer = HBoxContainer.new()
+		lasts.mouse_filter = Control.MOUSE_FILTER_PASS
+		lasts.tooltip_text = Lang.n("%s has kelp for %d more month, the least of your towns.", "%s has kelp for %d more months, the least of your towns.", months) % [
+			TownNames.of(Game.content, least), months]
+		lasts.add_child(TileBar.icon("food", 20.0))
+		lasts.add_child(Parchment.label("%d" % months, BAD if months <= Caravans.DESPERATE else Parchment.INK))
+		line.add_child(lasts)
 
 
 static func _standing_symbol(standing: ClassesDef.Standing) -> String:

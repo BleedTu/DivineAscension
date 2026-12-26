@@ -27,6 +27,8 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var army: ArmyState = state.get_army(army_id)
 	if army == null or army.owner != player:
 		return CommandResult.refused(Lang.t("That army is not yours."))
+	if army.band != null:
+		return CommandResult.refused(Lang.t("A caravan goes its own way."))
 	if army.attack_target != null:
 		return CommandResult.refused(Lang.t("An army waiting to attack cannot dismiss troops."))
 	if unit_ids.is_empty():

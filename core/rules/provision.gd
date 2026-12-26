@@ -185,6 +185,9 @@ static func _plan(content: ContentDB, state: GameState, player: PlayerState, obe
 	plan.player = player.id
 	var rules: RegionsDef = content.regions
 	for army: ArmyState in state.armies_of(player.id, true):
+		if army.band != null:
+			# Caravans live on what they cut.
+			continue
 		var claim: Claim = _claim(content, player, army_key(army.id))
 		claim.army = army
 		var eaters: int = 0
@@ -200,7 +203,7 @@ static func _plan(content: ContentDB, state: GameState, player: PlayerState, obe
 		claim.place = place
 		claim.region = region
 		var people: int = region.residents() + Population.workers_in(content, state, place.x, place.y)
-		claim.need = governed_need(content, state, region, people)
+		claim.need = governed_need(content, state, place, people)
 		claim.extra = floori(people * 100.0 / rules.food_people_extra)
 		plan.food.append(claim)
 	var kinds: Dictionary[String, Array] = {}
@@ -270,13 +273,24 @@ static func need_of(content: ContentDB, region: RegionMap.Region, people: int) -
 
 
 ## The same where a player governs: some races eat more ([member RaceDef.eats_people]).
-static func governed_need(content: ContentDB, state: GameState, region: RegionMap.Region, people: int) -> int:
-	return floori(unfed(content, state, region, people) * 100.0 / content.regions.food_people)
+static func governed_need(content: ContentDB, state: GameState, place: Vector2i, people: int) -> int:
+	return floori(unfed(content, state, place, people) * 100.0 / content.regions.food_people)
 
 
-## How many meals the land of [param region] does not give [param people] living there.
-static func unfed(content: ContentDB, state: GameState, region: RegionMap.Region, people: int) -> int:
-	return maxi(ceili(people * appetite(content, state, region) / 100.0) - region.start, 0)
+## How many meals [param people] living in region [param place] do not get there: what the land does not give, less what
+## caravans brought ([Caravans]).
+static func unfed(content: ContentDB, state: GameState, place: Vector2i, people: int) -> int:
+	var region: RegionMap.Region = state.worlds[place.x].regions.list[place.y]
+	var brought: int = Caravans.fed_percent(content, state, place.x, place.y)
+	var missing: int = maxi(ceili(people * appetite(content, state, region) / 100.0) - from_land(content, state, region), 0)
+	return ceili(missing * (100 - maxi(brought, 0)) / 100.0)
+
+
+## How many meals the land of [param region] gives.
+static func from_land(content: ContentDB, state: GameState, region: RegionMap.Region) -> int:
+	if appetite(content, state, region) == 100:
+		return region.start
+	return floori(region.start * content.races[Population.main_race(region)].land_feeds / 100.0)
 
 
 ## How much the people of [param region] eat, in percent of what humans do. Those who live as they always did, under nobody who governs, find

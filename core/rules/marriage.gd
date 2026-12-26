@@ -23,6 +23,7 @@ static func refusal(content: ContentDB, state: GameState, player: PlayerState, s
 ## The queen of [param seat] marries into [param player]'s faction. Check [method refusal] first.
 static func wed(content: ContentDB, state: GameState, player: PlayerState, seat: PlayerState) -> Array[GameEvent]:
 	var race: String = Governance.race_of(content, seat)
+	var faction: FactionDef = content.get_faction(seat.faction_id)
 	player.kin[race] = seat.faction_id
 	player.standings.erase(race)
 	player.standings_set.erase(race)
@@ -30,12 +31,15 @@ static func wed(content: ContentDB, state: GameState, player: PlayerState, seat:
 	seat.resources.clear()
 	for site: SiteState in state.sites_of(seat.id).duplicate():
 		site.owner = player.id
+	# The caravans swim on as before ([Caravans]); everybody else waits for orders.
 	for army: ArmyState in state.armies_of(seat.id, true).duplicate():
 		army.owner = player.id
-		army.band = null
+		if army.band != null and (faction.realm == null or army.band.def_id != faction.realm.caravan):
+			army.band = null
 		army.attack_target = null
 		army.goal = null
-		Leadership.take_lead(content, army)
+		if army.band == null:
+			Leadership.take_lead(content, army)
 	seat.patrols.clear()
 	seat.crowned_at = 0
 	seat.eliminated = true

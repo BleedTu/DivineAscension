@@ -747,7 +747,7 @@ static func starve(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			var unfed: int = region.residents() + Population.workers_in(content, state, world, index) - region.start
 			if Provision.appetite(content, state, region) > 100:
 				# Those who eat more are more than the land feeds sooner.
-				unfed = ceili(Provision.unfed(content, state, region, unfed + region.start) * 100.0 / Provision.appetite(content, state, region))
+				unfed = ceili(Provision.unfed(content, state, Vector2i(world, index), unfed + region.start) * 100.0 / Provision.appetite(content, state, region))
 			var lost: int = bury(content, state, Vector2i(world, index), ceili(maxi(unfed, 0) * rules.starve_die / 100.0))
 			if region.obeys >= 0 and lost > 0:
 				dead[region.obeys] = (dead[region.obeys] if dead.has(region.obeys) else Vector2i.ZERO) + Vector2i(lost, 0)

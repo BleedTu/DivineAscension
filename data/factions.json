@@ -116,7 +116,7 @@
 			"heartland": {"core": ["naga_palace", "naga_city", "temple_of_neptune"], "sacred": ["naga_palace", "temple_of_neptune"], "around": 8, "close": 2},
 			"alarm": {"near": 3, "within": 14, "odds": 1.3, "patience": 6},
 			"caravans": {"band": "naga_caravan", "to": ["naga_palace", "naga_city", "naga_town"], "units": {"naga_gatherer": 6, "naga_guard": 3, "naga_tidehunter": 1},
-				"ground": ["kelp_clearing", "kelp_forest", "seagrass"], "cutting": [2, 3], "feeds": 18, "start": 14, "most": 20, "goods": {"food": 12}},
+				"farms": ["kelp_farm", "kelp_beds"], "ground": ["kelp_clearing", "kelp_forest", "seagrass"], "cutting": [2, 3], "feeds": 18, "wild": 6, "start": 14, "most": 20, "goods": {"food": 12}},
 			"refugees": {"band": "naga_refugees", "unit": "naga_gatherer", "to": ["naga_city", "naga_palace", "naga_town"], "percent": 75},
 			"settlers": {"band": "naga_settlers", "escort": {"naga_guard": 4, "naga_tidehunter": 2}, "most": 60, "cost_each": {"gold": 400, "stone": 120, "food": 100}},
 			"journey": {"band": "naga_journey", "to": "temple_of_neptune", "every": 24, "stay": 2, "share": 65, "cost": {"gold": 60, "food": 30}}},

@@ -15,14 +15,16 @@ var near: int = 3
 var within: int = 0
 var odds: float = 1.3
 var patience: int = 6
-## Caravans ([Caravans]): the kinds of site that live on what they bring, the band, whom it is made of, on which terrain they cut kelp and for how
+## Caravans ([Caravans]): the kinds of site that live on what they bring, the band, whom it is made of, the kinds of site that are kelp farms, on which terrain it grows wild, for how kelp and for how
 ## many months, how many months a load feeds a place, how many it has at the start and at most, and the goods whoever robs one gets.
 var fed: PackedStringArray = PackedStringArray()
 var caravan: String = ""
 var caravan_units: Dictionary[String, int] = {}
+var caravan_farms: PackedStringArray = PackedStringArray()
 var caravan_ground: PackedStringArray = PackedStringArray()
 var cutting: Vector2i = Vector2i(2, 3)
 var load_months: int = 14
+var wild_months: int = 6
 var larder_start: int = 12
 var larder_most: int = 24
 var load_goods: Dictionary[String, int] = {}
@@ -62,9 +64,11 @@ static func from_dict(data: Dictionary) -> RealmDef:
 	def.fed = DictRead.get_string_array(trade, "to")
 	def.caravan = DictRead.get_string(trade, "band")
 	def.caravan_units = _counts(trade, "units")
+	def.caravan_farms = DictRead.get_string_array(trade, "farms")
 	def.caravan_ground = DictRead.get_string_array(trade, "ground")
 	def.cutting = _range(trade, "cutting", def.cutting)
 	def.load_months = maxi(DictRead.get_int(trade, "feeds", def.load_months), 1)
+	def.wild_months = maxi(DictRead.get_int(trade, "wild", def.wild_months), 1)
 	def.larder_start = maxi(DictRead.get_int(trade, "start", def.larder_start), 0)
 	def.larder_most = maxi(DictRead.get_int(trade, "most", def.larder_most), def.larder_start)
 	def.load_goods = _counts(trade, "goods")

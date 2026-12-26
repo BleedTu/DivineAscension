@@ -19,6 +19,8 @@ var levies: PackedStringArray = PackedStringArray()
 ## How much its people and its soldiers eat, in percent of what humans do ([Provision]).
 var eats_people: int = 100
 var eats_soldiers: int = 100
+## How many of the people a region started with its own land feeds under such a ruler, in percent: the rest lives on what is brought.
+var land_feeds: int = 100
 ## What they rebel as ([Rebellions]): who leads each band, and the others in parts (unit id -> parts). "": like everybody.
 var rebel_leader: String = ""
 var rebel_troops: Dictionary[String, int] = {}
@@ -39,6 +41,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RaceDef:
 	def.levies = DictRead.get_string_array(data, "levies")
 	var eats: Dictionary = DictRead.get_dict(data, "eats")
 	def.eats_people = maxi(DictRead.get_int(eats, "people", 100), 0)
+	def.land_feeds = clampi(DictRead.get_int(eats, "land", 100), 0, 100)
 	def.eats_soldiers = maxi(DictRead.get_int(eats, "soldiers", 100), 0)
 	var rebels: Dictionary = DictRead.get_dict(data, "rebels")
 	def.rebel_leader = DictRead.get_string(rebels, "leader")

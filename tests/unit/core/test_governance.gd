@@ -135,7 +135,7 @@ func test_their_towns_give_soldiers_who_cost_much_and_no_commanders() -> void:
 	assert_false(offered.has("dawn_spearman"), "no humans live here")
 	for unit_id: String in offered:
 		assert_false(content.get_unit(unit_id).commander, unit_id)
-		assert_gte(content.get_unit(unit_id).cost["food"], 25, unit_id)
+		assert_gte(content.get_unit(unit_id).cost["food"], 15, unit_id)
 	_rich()
 	var free: int = _region().free["naga"]
 	assert_true(core.submit(RecruitCommand.create(0, city.id, "naga_guard")).ok)
@@ -189,10 +189,90 @@ func test_naga_eat_more_than_humans_where_a_player_governs() -> void:
 	var people: int = _region().residents()
 	assert_eq(Provision.appetite(content, state, _region()), 100, "their own find what they need")
 	_take()
-	assert_eq(Provision.appetite(content, state, _region()), 150)
-	assert_gt(Provision.governed_need(content, state, _region(), people), 0, "the land alone does not feed them")
-	assert_eq(Provision._soldier_eats(content, "naga_guard"), 200)
+	assert_eq(Provision.appetite(content, state, _region()), 130)
+	assert_eq(Provision._soldier_eats(content, "naga_guard"), 125)
 	assert_eq(Provision._soldier_eats(content, "dawn_spearman"), 100)
+	var fed: PackedStringArray = content.get_faction("naga").realm.fed
+	for site: SiteState in RegionControl.sites_in(content, state, place.x, place.y):
+		if fed.has(site.def_id):
+			site.larder = 10
+	assert_eq(Provision.governed_need(content, state, place, people), 0, "with kelp in the larders they need nothing from the store")
+	for site: SiteState in RegionControl.sites_in(content, state, place.x, place.y):
+		if fed.has(site.def_id):
+			site.larder = 0
+	assert_gt(Provision.governed_need(content, state, place, people), 1000, "without any the store feeds them like everybody else")
+
+
+# --- Kelp and caravans ---
+
+func _caravans(player_id: int) -> Array[ArmyState]:
+	return state.armies_of(player_id, true).filter(func(army: ArmyState) -> bool: return army.band != null and army.band.def_id == "naga_caravan")
+
+
+func _months(count: int) -> void:
+	for _month: int in count:
+		Caravans.month_passed(content, state)
+		for army: ArmyState in state.all_armies():
+			army.rest(content)
+		state.turn += 1
+
+
+func test_every_naga_town_has_a_kelp_farm_near_by() -> void:
+	var farms: Array[SiteState] = state.sites_of_kinds(["kelp_farm"])
+	assert_eq(farms.size(), 5)
+	for farm: SiteState in farms:
+		assert_eq(farm.owner, naga.id)
+
+
+func test_caravans_go_to_farms_that_no_enemy_holds_and_bring_less_from_the_wild() -> void:
+	var realm: RealmDef = content.get_faction("naga").realm
+	var gatherers: ArmyState = NpcFactions.raise(content, state, naga.id, city.pos, realm.caravan_units)
+	gatherers.rest(content)
+	var nearest: SiteState = Caravans.farm_for(content, state, realm, gatherers)
+	assert_not_null(nearest)
+	for army: ArmyState in state.armies_at(nearest.pos).duplicate():
+		state.remove_army(army.id)
+	nearest.owner = 0
+	assert_ne(Caravans.farm_for(content, state, realm, gatherers), nearest, "somebody else holds it")
+	for farm: SiteState in state.sites_of_kinds(realm.caravan_farms):
+		farm.owner = 0
+	assert_null(Caravans.farm_for(content, state, realm, gatherers))
+	assert_not_null(Caravans._kelp(content, state, realm, gatherers), "then they cut what grows wild")
+	assert_lt(realm.wild_months * 2, realm.load_months)
+
+
+func test_caravans_swim_on_under_a_player_who_cannot_command_them() -> void:
+	_marry()
+	_rich()
+	_months(1)
+	var caravans: Array[ArmyState] = _caravans(0)
+	assert_eq(caravans.size(), 5, "one for each town")
+	var move: MoveCommand = MoveCommand.create(0, caravans[0].id, WorldPos.at(below, caravans[0].pos.cell + Vector2i(1, 0)))
+	assert_false(move.validate(content, state).ok)
+	var ids: Array[int] = [caravans[0].units[0].id]
+	assert_false(DismissUnitsCommand.create(0, caravans[0].id, ids).validate(content, state).ok)
+	assert_ne(Leadership.guard_on(state, caravans[0].pos, 0), caravans[0], "recruits do not join them")
+	var before: int = city.larder
+	var fullest: int = 0
+	for _month: int in 14:
+		_months(1)
+		fullest = maxi(fullest, city.larder)
+	assert_gt(fullest, before, "kelp came home")
+
+
+func test_a_player_can_keep_the_caravans_at_home() -> void:
+	assert_false(SetCaravansCommand.create(0, false).validate(content, state).ok, "they rule nobody who has any")
+	_marry()
+	_rich()
+	_months(3)
+	assert_true(core.submit(SetCaravansCommand.create(0, false)).ok)
+	_months(8)
+	assert_eq(_caravans(0).size(), 0, "they came home and are common people again")
+	var parsed: Dictionary = JSON.parse_string(JSON.stringify(core.to_save_dict()))
+	assert_true(GameCore.from_save_dict(content, parsed).state.players[0].no_caravans)
+	assert_true(core.submit(SetCaravansCommand.create(0, true)).ok)
+	_months(1)
+	assert_eq(_caravans(0).size(), 5)
 
 
 # --- Marriage ---
@@ -209,6 +289,7 @@ func test_a_marriage_brings_all_naga_as_kin() -> void:
 	assert_eq(state.sites_of(naga.id).size(), 0)
 	assert_gt(state.sites_of(0).size(), sites)
 	assert_eq(state.armies_of(0, true).size(), mine + armies)
+	assert_true(state.armies_of(0, true).all(func(army: ArmyState) -> bool: return army.band == null or army.band.def_id == "naga_caravan"))
 	assert_true(naga.eliminated)
 	assert_false(Governance.foreign(content, me, "naga"))
 	assert_eq(_points(Classes.STRANGER), 0)

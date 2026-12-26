@@ -808,6 +808,9 @@ func _on_events(events: Array[GameEvent]) -> void:
 					var wed: String = Lang.t("The Queen of the %s is your faction's now, with all her land, people and armies.") % RegionInfo.race_name(DictRead.get_string(event.data, "race"))
 					_say(wed)
 					_chronicle.add(wed)
+			GameEvent.CARAVANS_SET:
+				if player_id == human:
+					_say(Lang.t("The Naga send caravans for kelp again.") if DictRead.get_bool(event.data, "on") else Lang.t("The caravans come home. Your store feeds the Naga now."))
 			GameEvent.STANDING_SET:
 				if player_id == human:
 					_chronicle.add(Lang.t("The %s in your regions live as %s from now on.") % [RegionInfo.race_name(DictRead.get_string(event.data, "race")),
@@ -1538,8 +1541,13 @@ static func dynasty_text(event: GameEvent, viewer: int) -> String:
 static func realm_text(event: GameEvent, viewer: int) -> String:
 	var state: GameState = Game.core.state
 	if event.type == GameEvent.BAND_ROBBED:
+		var from: SiteState = state.get_site(DictRead.get_int(event.data, "home", -1))
 		if DictRead.get_int(event.data, "player") != viewer:
-			return ""
+			if from == null or from.owner != viewer or from.larder == SiteState.NO_LARDER:
+				return ""
+			var left: int = maxi(from.larder, 0)
+			return Lang.n("The kelp caravan of %s was robbed. It has food for %d more month, then your store must feed it.",
+				"The kelp caravan of %s was robbed. It has food for %d more months, then your store must feed it.", left) % [TownNames.of(Game.content, from), left]
 		var goods: Dictionary[String, int] = {}
 		var held: Dictionary = DictRead.get_dict(event.data, "goods")
 		for good: Variant in held:
@@ -1569,6 +1577,8 @@ static func realm_text(event: GameEvent, viewer: int) -> String:
 				return ""
 			return Lang.t("%s raise the alarm against your army at (%d, %d): they gather at %s (%d, %d).") % [seat.name, at.cell.x, at.cell.y, place, site.pos.cell.x, site.pos.cell.y]
 		GameEvent.PLACE_STARVES:
+			if seat.id == viewer:
+				return Lang.t("%s (%d, %d) has no kelp left: your store must feed its people now.") % [place, at.cell.x, at.cell.y] if site != null and site.larder == 0 else ""
 			return Lang.t("The people of %s (%d, %d) begin to starve.") % [place, at.cell.x, at.cell.y] if site != null and site.larder == 0 and Sight.explored(state, viewer, at) else ""
 		GameEvent.PLACE_FLED:
 			var to: SiteState = state.get_site(DictRead.get_int(event.data, "to", -1))
