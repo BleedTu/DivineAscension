@@ -11,6 +11,14 @@ class Build:
 	var months: int = 1
 	## How full the region must be, in percent of its places ([Housing]), before its people found this.
 	var full: int = 0
+	## On how many of its four sides there must be water a ship can sail on ([Ships]).
+	var water: int = 0
+
+## The ships built there ([BuildShipCommand]).
+class Yard:
+	var kinds: PackedStringArray = PackedStringArray()
+	## Only with a builder on the spot.
+	var builder: bool = false
 
 ## A raiding party a camp sends out, one at a time of each.
 class Party:
@@ -69,6 +77,8 @@ var levy_slots: int = 0
 var crew: int = 0
 ## Null when it cannot be built.
 var build: Build = null
+## Null when no ships are built there.
+var ships: Yard = null
 ## The terrain around it that makes it earn more ([Yields]): what it, or the smaller building it grew from, is built on. Only of
 ## those with workers.
 var ground: PackedStringArray = PackedStringArray()
@@ -169,8 +179,14 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 		def.build.cost = _int_dict(DictRead.get_dict(given, "cost"))
 		def.build.months = maxi(DictRead.get_int(given, "months", 1), 1)
 		def.build.full = maxi(DictRead.get_int(given, "full"), 0)
+		def.build.water = clampi(DictRead.get_int(given, "water"), 0, 4)
 		if def.build.terrain.is_empty():
 			errors.append("site '%s': build needs terrain to stand on" % def.id)
+	if data.has("ships"):
+		var yard: Dictionary = DictRead.get_dict(data, "ships")
+		def.ships = Yard.new()
+		def.ships.kinds = DictRead.get_string_array(yard, "kinds")
+		def.ships.builder = DictRead.get_bool(yard, "builder", false)
 	def.guard = DictRead.get_string(data, "guard")
 	def.guard_chance = clampi(DictRead.get_int(data, "guard_chance", 100), 0, 100)
 	def.buried = DictRead.get_bool(data, "buried", false)

@@ -338,6 +338,7 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 	var sortie: Sortie = Sortie.of(field, fighters, ordered)
 	var shells: Array[Fighter] = fighters.filter(func(fighter: Fighter) -> bool: 
 		return fighter.def.has_rule(TraitDef.ALARM_SHELL) or (where.shell and fighter.side == DEFENDER))
+	var ships: Array[Fighter] = fighters.filter(func(fighter: Fighter) -> bool: return fighter.def.carries > 0)
 	for round_number: int in range(1, content.max_rounds + 1):
 		if crowd.fighting[ATTACKER] == 0 or crowd.fighting[DEFENDER] == 0:
 			break
@@ -372,6 +373,8 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		_check_morale(content, fighters, crowd, start_counts, led, rng, round_number, report)
 		if not shells.is_empty() and report.alarm == 0 and round_number >= content.alarm_from:
 			_sound(strike, shells)
+		if not ships.is_empty():
+			_strike_colours(ships, crowd, round_number, report)
 		_wear_off(fighters, rng, round_number, report)
 		_regenerate(healing, round_number, report)
 	report.winner = ATTACKER if crowd.fighting[ATTACKER] > 0 and crowd.fighting[DEFENDER] == 0 else DEFENDER
@@ -1665,6 +1668,17 @@ static func break_point(content: ContentDB, own_rank: int, support_rank: int, le
 
 
 ## Morale, army by army (see the class notes): the units of each army past its break point roll to flee.
+## Ships with nobody left to fight for them give themselves up ([Ships]).
+static func _strike_colours(ships: Array[Fighter], crowd: BattleCrowd, round_number: int, report: Report) -> void:
+	for side: int in 2:
+		var afloat: Array[Fighter] = ships.filter(func(ship: Fighter) -> bool: return ship.side == side and ship.active() and not ship.routed)
+		if afloat.is_empty() or afloat.size() < crowd.fighting[side]:
+			continue
+		for ship: Fighter in afloat:
+			crowd.rout(ship)
+			report.actions.append({"round": round_number, "kind": "surrender", "unit": ship.unit.id})
+
+
 static func _check_morale(content: ContentDB, fighters: Array[Fighter], crowd: BattleCrowd, start_counts: Dictionary[int, int],
 		led: Dictionary[int, bool], rng: GameRng, round_number: int, report: Report) -> void:
 	var fighting: Dictionary[int, int] = {}
@@ -1910,11 +1924,15 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 	# The traits lent by what a unit wears, by its id, for everyone who wears something: hidden from others who look on.
 	var lent: Dictionary[int, PackedStringArray] = {}
 	var in_water: bool = where.in_water(content)
+	var at_sea: bool = Ships.is_water(content.get_terrain(where.terrain_id))
 	for side: int in 2:
 		for army: ArmyState in (attackers if side == ATTACKER else defenders):
 			orders[army.id] = army.battle_order
 			steady[army.id] = Formations.holds(army.shape)
 			for unit: UnitState in army.units:
+				if not at_sea and Ships.is_ship(content, unit.def_id):
+					# It waits offshore.
+					continue
 				var fighter: Fighter = Fighter.of(unit, Items.fighting_def(content, army, unit), army.id, side, in_water)
 				fighter.hit_and_run = army.battle_order == ArmyState.ORDER_HIT_AND_RUN
 				fighter.focus = army.battle_focus

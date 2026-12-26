@@ -45,6 +45,8 @@ static func refusal_at(content: ContentDB, state: GameState, player_id: int, pos
 		return Lang.t("Nobody lives here who could build.")
 	if not building.build.terrain.has(state.worlds[pos.world].terrain_at(pos.cell)):
 		return Lang.t("Only on: %s.") % ", ".join(ground_names(content, building))
+	if Ships.wet_sides(content, state, pos) < building.build.water:
+		return Lang.t("Only beside the sea.")
 	if state.site_at(pos) != null:
 		return Lang.t("There is a site on this tile already.")
 	if not Population.obey(content, state, player_id, pos):
@@ -77,7 +79,8 @@ static func places(content: ContentDB, state: GameState, player_id: int, world: 
 		var asked: bool = false
 		for tile: int in map.tiles_of(region):
 			var pos: WorldPos = WorldPos.at(world, Vector2i(tile % map.width, floori(float(tile) / map.width)))
-			if not building.build.terrain.has(state.worlds[world].terrain_at(pos.cell)) or not Sight.explored(state, player_id, pos) or state.site_at(pos) != null:
+			if not building.build.terrain.has(state.worlds[world].terrain_at(pos.cell)) or not Sight.explored(state, player_id, pos) or state.site_at(pos) != null \
+					or Ships.wet_sides(content, state, pos) < building.build.water:
 				continue
 			if not asked or commander == GameState.NOBODY:
 				if not refusal_at(content, state, player_id, pos, building).is_empty():

@@ -278,10 +278,11 @@ static func changed_since(since: int) -> Variant:
 	return _log.slice(since - _logged_from)
 
 
-## Action points the army gets each month: the slowest unit sets the pace, and worn items can add to it.
+## Action points the army gets each month: the slowest unit sets the pace, and worn items can add to it. At sea the slowest ship does.
 ## (Leaderless troops keep theirs too, though they cannot move: a commander who takes them in is held to it.)
 func max_ap(content: ContentDB) -> int:
 	var slowest: int = 0
+	var ship: int = 0
 	# Ordinary units of the kind just looked at are as fast as it.
 	var plain: bool = traits.is_empty()
 	var bearers: Dictionary[int, bool] = {}
@@ -302,10 +303,16 @@ func max_ap(content: ContentDB) -> int:
 			var as_it_is: UnitDef = content.get_unit(unit.def_id)
 			var its_move: int = as_it_is.move if as_it_is != null else 1
 			slowest = its_move if slowest == 0 else mini(slowest, its_move)
+			if as_it_is != null and as_it_is.carries > 0:
+				ship = its_move if ship == 0 else mini(ship, its_move)
 			continue
 		var def: UnitDef = Traits.fighting_def(content, self, unit)
 		var move: int = def.move if def != null else 1
 		slowest = move if slowest == 0 else mini(slowest, move)
+		if def != null and def.carries > 0:
+			ship = move if ship == 0 else mini(ship, move)
+	if ship > 0:
+		slowest = ship
 	slowest += Items.army_move(content, self)
 	return maxi(slowest, 1) if not is_empty() else 0
 
@@ -313,11 +320,14 @@ func max_ap(content: ContentDB) -> int:
 ## [method max_ap] while its units are only counted and nothing but their kinds decides it.
 func pace_asleep(content: ContentDB) -> int:
 	if _pace == 0:
+		var ship: int = 0
 		for squad: Squad in _squads:
 			var kind: UnitDef = content.get_unit(squad.def_id)
 			var its_pace: int = kind.move if kind != null else 1
 			_pace = its_pace if _pace == 0 else mini(_pace, its_pace)
-		_pace = maxi(_pace, 1)
+			if kind != null and kind.carries > 0:
+				ship = its_pace if ship == 0 else mini(ship, its_pace)
+		_pace = maxi(ship if ship > 0 else _pace, 1)
 	return _pace
 
 

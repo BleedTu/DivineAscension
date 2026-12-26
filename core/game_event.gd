@@ -36,7 +36,7 @@ const ARMY_REGROUPED: String = "army_regrouped"
 ## that burned to death), hurt (units hurt).
 const ARMY_BURNED: String = "army_burned"
 ## Cold, heat, an eruption or breaking ice hurt an army ([Perils]): army, owner, pos, lost (units that died), why
-## ("cold", "fire", "eruption", "thaw", "drowning", "siren"), and terrain or site.
+## ("cold", "fire", "eruption", "thaw", "drowning", "water", "siren"), and terrain or site.
 const ARMY_WORN: String = "army_worn"
 ## Madness took hold of units of an army ([Madness]): army, owner, pos, rose (trait id -> units that reached that level), turned (became
 ## Deep Ones), kept (these serve on), left (walked off).
@@ -114,6 +114,11 @@ const CARAVAN_LOST: String = "caravan_lost"
 ## An NPC faction pays a player back ([Vengeance]): player, faction, what (hunters and raid: they set out; ashore: they came onto the land; left: they go
 ## home), count, pos.
 const VENGEANCE: String = "vengeance"
+## A dock built a ship ([BuildShipCommand]): player, site, unit, army (the ships it lies with), pos.
+const SHIP_BUILT: String = "ship_built"
+## A player took ships of another ([Ships]): player, from, count, pos. And a ship went down: owner, unit, pos, wreck (the site it became, -1: none).
+const SHIPS_TAKEN: String = "ships_taken"
+const SHIP_SUNK: String = "ship_sunk"
 ## A player sends the caravans of those they rule, or keeps them at home ([Caravans]): player, on.
 const CARAVANS_SET: String = "caravans_set"
 ## An army got an item: {player, army, item, def, source (site, event, ritual, loot)}.

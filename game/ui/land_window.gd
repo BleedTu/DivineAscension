@@ -170,11 +170,11 @@ func _building_row(state: GameState, army: ArmyState, building: SiteDef) -> Butt
 	columns.add_child(words)
 	for amounts: Dictionary[String, int] in [building.income, building.build.cost]:
 		var goods: HBoxContainer = ResourceIcon.amounts(amounts, ink, 15, 18.0)
-		if amounts.is_empty() and building.crew > 0:
-			# A tower makes no goods, but control.
+		if amounts.is_empty() and (building.crew > 0 or building.ships != null):
+			# A tower makes no goods, but control; a dock ships.
 			goods.free()
 			goods = HBoxContainer.new()
-			goods.add_child(Parchment.label(Lang.t("control, sight"), ink, 14))
+			goods.add_child(Parchment.label(Lang.t("control, sight") if building.ships == null else Lang.t("ships"), ink, 14))
 		goods.custom_minimum_size = Vector2(GOODS_WIDTH, 0)
 		goods.modulate.a = 1.0 if check.ok else 0.55
 		goods.size_flags_vertical = Control.SIZE_SHRINK_CENTER

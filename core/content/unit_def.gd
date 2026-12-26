@@ -35,6 +35,10 @@ var command_rank: int = 0
 var builder: bool = false
 ## How many people of the region each of them is when recruited or dismissed ([Population]): a builder counts with the crew.
 var people: int = 1
+## A ship ([Ships]): how many places it has for others, one for each square they cover; 0 for everyone else. And the kind of site it
+## leaves on the sea floor when it sinks: biome id -> site id, "other" for all other biomes; empty for none.
+var carries: int = 0
+var wreck: Dictionary[String, String] = {}
 ## This commander can cast rituals.
 var caster: bool = false
 ## Never dies: battle damage, burning and world events leave it at 1 hit point at worst.
@@ -107,6 +111,12 @@ static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: 
 	def.command_points = DictRead.get_int(data, "command_points", 1)
 	def.command_rank = DictRead.get_int(data, "command_rank", 1 if def.commander else 0)
 	def.immortal = DictRead.get_bool(data, "immortal", false)
+	def.carries = maxi(DictRead.get_int(data, "carries"), 0)
+	var wrecks: Dictionary = DictRead.get_dict(data, "wreck")
+	for biome_id: Variant in wrecks:
+		def.wreck[str(biome_id)] = DictRead.get_string(wrecks, str(biome_id))
+	if not def.wreck.is_empty() and not def.wreck.has("other"):
+		errors.append("unit '%s': wreck needs a site for \"other\" biomes" % def.id)
 	def.symbol = DictRead.get_string(data, "symbol", "?")
 	# Commanders stand in the middle of their army unless their own data says otherwise.
 	def.rank = DictRead.get_string(data, "rank", MID if def.commander else FRONT)
@@ -331,6 +341,8 @@ func _copy() -> UnitDef:
 	copy.command_rank = command_rank
 	copy.caster = caster
 	copy.immortal = immortal
+	copy.carries = carries
+	copy.wreck = wreck
 	copy.symbol = symbol
 	copy.rank = rank
 	copy.battle_move = battle_move

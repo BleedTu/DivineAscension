@@ -133,6 +133,10 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 	fought.sort_custom(func(a: ArmyState, b: ArmyState) -> bool: return a.id < b.id)
 	var won: bool = report.winner == Battle.ATTACKER
 	events.append_array(Horde.after_battle(content, state, attackers if won else defenders, defenders if won else attackers, report.dead))
+	for army: ArmyState in fought:
+		for unit: UnitState in army.units:
+			if Ships.is_ship(content, unit.def_id) and report.dead.has(unit.id):
+				events.append(Ships.sink(content, state, army.owner, army.pos, unit.def_id))
 	_remove_dead(fought, report)
 	Wounds.apply(content, fought, report.wounds)
 	Experience.apply(content, state, fought, report.experience)
@@ -142,6 +146,7 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 	if report.winner == Battle.ATTACKER:
 		var taker: ArmyState = _first_standing(state, attackers)
 		for defender: ArmyState in defenders:
+			events.append_array(Ships.take_over(content, state, defender, owner))
 			if taker != null:
 				events.append_array(_loot(content, state, defender, taker, spoils))
 			events.append_array(Rebellions.scatter(content, state, defender, owner))
@@ -200,7 +205,7 @@ static func _regroup(content: ContentDB, state: GameState, armies: Array[ArmySta
 			var moved: Dictionary[int, bool] = {}
 			for unit: UnitState in army.units:
 				var points: int = Leadership.points_of(content.get_unit(unit.def_id))
-				if points > room:
+				if points > room or Ships.is_ship(content, unit.def_id):
 					staying.append(unit)
 					continue
 				room -= points
@@ -231,11 +236,20 @@ static func _regroup(content: ContentDB, state: GameState, armies: Array[ArmySta
 ## [param army] steps onto [param target] (next to it, or through its gate) and takes any site there.
 static func _move_in(content: ContentDB, state: GameState, army: ArmyState, target: WorldPos) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
+	if Ships.on_water(content, state, target):
+		# Nobody walks on the water: they stay on the shore, or where their ship went down.
+		if Ships.needs(content, army) > Ships.places(content, army):
+			return events
+	elif army.leaderless() and Ships.places(content, army) > 0:
+		return events
+	else:
+		Ships.leave(content, state, army)
 	var from: WorldPos = army.pos.duplicate_pos()
 	army.pos = target.duplicate_pos()
 	events.append(GameEvent.make(GameEvent.ARMY_MOVED, {"army": army.id, "from": from.to_dict(), "to": target.to_dict(), "path": [[target.cell.x, target.cell.y, target.world]]}))
 	if from.world != target.world:
 		events.append(gate_crossed(army, from.world))
+	events.append_array(Ships.board(content, state, army))
 	events.append_array(enter(content, state, army))
 	return events
 
@@ -373,11 +387,11 @@ static func gate_crossed(army: ArmyState, from_world: int) -> GameEvent:
 
 
 ## Armies on [param pos] that [param owner] may attack ([method Relations.can_attack]: not its own, not its
-## friends' or allies'; independents always).
+## friends' or allies'; independents always). Ships with nobody aboard are no enemies ([Ships]).
 static func hostile_armies_at(content: ContentDB, state: GameState, pos: WorldPos, owner: int) -> Array[ArmyState]:
 	var found: Array[ArmyState] = []
 	for army: ArmyState in state.armies_at(pos):
-		if Relations.can_attack(content, state, owner, army.owner):
+		if Relations.can_attack(content, state, owner, army.owner) and not Ships.adrift(content, army):
 			found.append(army)
 	return found
 

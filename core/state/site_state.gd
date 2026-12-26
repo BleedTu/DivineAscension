@@ -33,6 +33,8 @@ var name: String = ""
 var recruited_turn: int = -1
 ## Groups recruited here on [member recruited_turn].
 var recruited_count: int = 0
+## Turn a ship was last built here ([BuildShipCommand]); -1 for never.
+var ship_turn: int = -1
 ## Months since a lair last grew.
 var lair_age: int = 0
 ## Its loot (data/sites.json "loot") has been rolled; it is only rolled once.
@@ -129,6 +131,8 @@ func to_dict() -> Dictionary:
 		data["name"] = name
 	if looted:
 		data["looted"] = true
+	if ship_turn >= 0:
+		data["ship"] = ship_turn
 	if not treasure.is_empty():
 		data["treasure"] = treasure
 	if not remembers.is_empty():
@@ -191,6 +195,7 @@ static func from_dict(data: Dictionary) -> SiteState:
 	if data.size() == ALWAYS.size() and data.has_all(ALWAYS):
 		return site
 	site.looted = DictRead.get_bool(data, "looted", false)
+	site.ship_turn = DictRead.get_int(data, "ship", -1)
 	site.treasure = DictRead.get_string(data, "treasure")
 	site.offer_taken = DictRead.get_bool(data, "offer_taken", false)
 	site.store = maxi(DictRead.get_int(data, "store"), 0)

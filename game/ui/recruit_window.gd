@@ -48,7 +48,7 @@ static func recruit_sites() -> Array[SiteState]:
 		return found
 	var state: GameState = Game.core.state
 	for site: SiteState in state.sites_of(state.current().id):
-		if Game.content.get_site(site.def_id) != null and RecruitCommand.slots_at(Game.content, state, site) > 0:
+		if Game.content.get_site(site.def_id) != null and (RecruitCommand.slots_at(Game.content, state, site) > 0 or BuildShipCommand.builds_at(Game.content, site)):
 			found.append(site)
 	return found
 
@@ -93,7 +93,10 @@ func refresh() -> void:
 	var list: VBoxContainer = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 1)
 	list.custom_minimum_size = Vector2(WIDTH, 0)
-	_list_recruits(list, state, player, site)
+	if RecruitCommand.slots_at(Game.content, state, site) > 0:
+		_list_recruits(list, state, player, site)
+	if BuildShipCommand.builds_at(Game.content, site):
+		_list_ships(list, state, player, site)
 	if Game.content.get_site(site.def_id).recruit or Array(player.offers).any(func(id: String) -> bool:
 			var known: MercenaryDef = Game.content.get_mercenary(id)
 			return known != null and Mercenaries.come_to(Game.content, state, known, site)):
@@ -145,8 +148,9 @@ func _location(state: GameState, site: SiteState, sites: Array[SiteState]) -> VB
 	var facts: HBoxContainer = HBoxContainer.new()
 	facts.add_theme_constant_override("separation", 22)
 	column.add_child(facts)
-	facts.add_child(_fact("recruits", "%d / %d" % [slots, all],
-		Lang.n("%d recruitment left this month, of %d.", "%d recruitments left this month, of %d.", slots) % [slots, all]))
+	if all > 0:
+		facts.add_child(_fact("recruits", "%d / %d" % [slots, all],
+			Lang.n("%d recruitment left this month, of %d.", "%d recruitments left this month, of %d.", slots) % [slots, all]))
 	var region: RegionMap.Region = Population.region_at(state, site.pos)
 	if region != null:
 		facts.add_child(_fact("people", "%d" % region.free_people(),
@@ -268,6 +272,22 @@ func _list_recruits(list: VBoxContainer, state: GameState, player: PlayerState, 
 		var row: Button = _row(unit, unit.recruit_count, unit.name, unit.cost, people, check, func() -> void: Game.submit(command))
 		if check.ok and unit.commander:
 			row.tooltip_text = Lang.t("Builds, and leads no troops.") if unit.builder else Lang.t("Leads a new army on this site.")
+		list.add_child(row)
+
+
+## The ships built at this dock.
+func _list_ships(list: VBoxContainer, state: GameState, player: PlayerState, site: SiteState) -> void:
+	var yard: SiteDef.Yard = Game.content.get_site(site.def_id).ships
+	var band: PanelContainer = Parchment.band(Lang.t("Ships"))
+	band.tooltip_text = Lang.t("One a month. It takes a builder on the spot, for the rest of their month.") if yard.builder else Lang.t("One a month.")
+	list.add_child(band)
+	for unit_id: String in yard.kinds:
+		var ship: UnitDef = Game.content.get_unit(unit_id)
+		var command: BuildShipCommand = BuildShipCommand.create(player.id, site.id, unit_id)
+		var check: CommandResult = command.validate(Game.content, state)
+		var row: Button = _row(ship, 1, ship.name, ship.cost, 0, check, func() -> void: Game.submit(command))
+		if check.ok:
+			row.tooltip_text = Lang.t("Room for %d. It waits on the water beside the dock; go aboard from the coast.") % ship.carries
 		list.add_child(row)
 
 

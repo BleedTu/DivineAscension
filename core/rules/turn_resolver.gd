@@ -75,6 +75,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	clock = _lap("the Empire", clock)
 	events.append_array(WorldRules.burn(content, state))
 	events.append_array(Perils.wear_down(content, state))
+	events.append_array(Ships.month_passed(content, state))
 	events.append_array(Perils.erupt(content, state))
 	events.append_array(Perils.frost(content, state))
 	events.append_array(Independents.grow_lairs(content, state))
@@ -108,6 +109,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	state.turn += 1
 	for army: ArmyState in Crew.sift(state.all_armies(), ArmyState.rest_ordinary.bind(content)):
 		army.rest(content)
+	Ships.hold_back(content, state)
 	events.append_array(Mercenaries.roll_offers(content, state))
 	_lap("movement and mercenaries", clock)
 	events.append(GameEvent.make(GameEvent.MONTH_STARTED, {"turn": state.turn}))
