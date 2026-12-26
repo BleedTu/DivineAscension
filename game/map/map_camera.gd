@@ -38,13 +38,18 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# The wheel over a panel or a window scrolls it (or nothing), never the map behind it.
+	if event is InputEventMouseButton and get_viewport().gui_get_hovered_control() != null and not _dragging and not paused:
+		return
+	take(event)
+
+
+## Moves by [param event] of the mouse: its wheel zooms, its middle button drags.
+func take(event: InputEvent) -> void:
 	if paused:
 		_dragging = false
 		return
 	if event is InputEventMouseButton:
-		# The wheel over a panel or a window scrolls it (or nothing), never the map behind it.
-		if get_viewport().gui_get_hovered_control() != null and not _dragging:
-			return
 		var button: InputEventMouseButton = event
 		match button.button_index:
 			MOUSE_BUTTON_WHEEL_UP:

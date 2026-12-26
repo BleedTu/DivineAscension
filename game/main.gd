@@ -133,6 +133,11 @@ func _ready() -> void:
 	_debug.autoplay = autoplay
 	_debug.world_light = _light
 	windows.add_child(_debug)
+	var sign_of_month: MonthSign = MonthSign.new()
+	sign_of_month.button = hud.end_turn_button
+	sign_of_month.camera = _camera
+	add_child(sign_of_month)
+	Game.month_began.connect(_map_view.draw_farther)
 	hud.commander_panel.rituals_requested.connect(_rituals.open)
 	hud.commander_panel.troops_requested.connect(func(army_id: int) -> void: _show_troops(army_id))
 	hud.commander_panel.stats_requested.connect(func(army_id: int) -> void: _stats.open(army_id))

@@ -67,6 +67,7 @@ var _imperial: ImperialPanel
 var _imperial_button: Button
 var _goal_banner: Label
 var _new_game_dialog: NewGameDialog
+var end_turn_button: Button
 var _end_screen: EndScreen
 var _army_list: ArmyList
 var _report: RoundReport
@@ -81,7 +82,10 @@ func _ready() -> void:
 	Game.game_started.connect(_on_game_started)
 	Game.events_happened.connect(_on_events)
 	Game.command_refused.connect(show_message)
-	map_view.selection_changed.connect(_on_selection_changed)
+	map_view.selection_changed.connect(func(army_id: int) -> void:
+		# The map hears the news first and may choose another army: this interface shows it with everything else then ([method _on_events]).
+		if not Game.telling:
+			_on_selection_changed(army_id))
 	map_view.hover_changed.connect(_on_hover)
 	map_view.focus_changed.connect(func() -> void: _on_hover(_hovered))
 	map_view.tile_requested.connect(_tile_window.open)
@@ -128,7 +132,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	match key.physical_keycode:
 		KEY_ENTER, KEY_KP_ENTER:
-			_end_turn()
+			get_viewport().set_input_as_handled()
+			await _end_turn()
+			return
 		KEY_TAB:
 			map_view.select_next_army()
 		KEY_PAGEUP:
@@ -249,7 +255,8 @@ func _build() -> void:
 	items.add_item(Lang.t("Load (F9)"), 2)
 	items.id_pressed.connect(_on_game_menu)
 	bar.add_child(game_menu)
-	bar.add_child(_button(Lang.t("End turn"), _end_turn, "Enter"))
+	end_turn_button = _button(Lang.t("End turn"), _end_turn, "Enter")
+	bar.add_child(end_turn_button)
 
 	_world_bar = WorldBar.new()
 	_world_bar.map_view = map_view
@@ -1613,7 +1620,7 @@ static func _int_dict(source: Dictionary) -> Dictionary[String, int]:
 
 func _end_turn() -> void:
 	if Game.core != null:
-		Game.end_turn()
+		await Game.begin_end_turn()
 
 
 ## The New game window.

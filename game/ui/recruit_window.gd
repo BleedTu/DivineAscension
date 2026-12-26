@@ -47,10 +47,8 @@ static func recruit_sites() -> Array[SiteState]:
 	if Game.core == null:
 		return found
 	var state: GameState = Game.core.state
-	for id: int in state.site_ids_sorted():
-		var site: SiteState = state.sites[id]
-		var def: SiteDef = Game.content.get_site(site.def_id)
-		if site.owner == state.current().id and def != null and RecruitCommand.slots_at(Game.content, state, site) > 0:
+	for site: SiteState in state.sites_of(state.current().id):
+		if Game.content.get_site(site.def_id) != null and RecruitCommand.slots_at(Game.content, state, site) > 0:
 			found.append(site)
 	return found
 

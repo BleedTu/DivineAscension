@@ -19,7 +19,7 @@ static func detail_for(width: int) -> int:
 ## The light map of world [param world] ([method build]).
 static func of(content: ContentDB, state: GameState, world: int) -> Image:
 	var map: WorldMap = state.worlds[world]
-	return build(map.tiles, map.width, map.height, glows_of(content, map), site_glows(content, state, world))
+	return build(map.tiles, map.width, map.height, glows_of(content, map), glows_by_world(content, state)[world])
 
 
 ## Each of [param map]'s palette entries' glow, premultiplied by its strength (black: none), for [method build].
@@ -32,14 +32,25 @@ static func glows_of(content: ContentDB, map: WorldMap) -> PackedColorArray:
 	return glows
 
 
-## The lit sites of world [param world], in id order: [tile, glow] each.
-static func site_glows(content: ContentDB, state: GameState, world: int) -> Array[Array]:
+## What [method glows_by_world] found last, and for which sites.
+static var _glows_key: Array = []
+static var _glows_known: Array[Array] = []
+
+
+## The lit sites of each world, in id order: [tile, glow] each.
+static func glows_by_world(content: ContentDB, state: GameState) -> Array[Array]:
+	var key: Array = [state.get_instance_id(), content.get_instance_id(), SiteState.changes, state.sites.size()]
+	if key == _glows_key:
+		return _glows_known
 	var found: Array[Array] = []
-	for site_id: int in state.site_ids_sorted():
-		var site: SiteState = state.sites[site_id]
-		var site_def: SiteDef = content.get_site(site.def_id)
-		if site.pos.world == world and site_def != null and site_def.glow.a > 0.0:
-			found.append([site.pos.cell, site_def.glow])
+	for _world: int in state.worlds.size():
+		var none: Array[Array] = []
+		found.append(none)
+	for site: SiteState in state.sites_of_kinds(content.sites_that(func(def: SiteDef) -> bool: return def.glow.a > 0.0)):
+		if site.pos.world >= 0 and site.pos.world < found.size():
+			found[site.pos.world].append([site.pos.cell, content.get_site(site.def_id).glow])
+	_glows_key = key
+	_glows_known = found
 	return found
 
 
