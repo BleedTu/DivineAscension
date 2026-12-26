@@ -270,7 +270,9 @@
 				{"site": "spawning_pools", "count": 1, "scale": "side", "terrain": ["ruin_streets", "collapsed_halls"]},
 				{"site": "angler_depths", "count": 2, "scale": "side", "terrain": ["abyssal_plain"]},
 				{"site": "trench_edge", "count": 1, "scale": "side", "terrain": ["abyssal_plain"]},
-				{"site": "silent_monolith", "count": 1, "scale": "fixed", "terrain": ["abyssal_plain"]}
+				{"site": "silent_monolith", "count": 1, "scale": "fixed", "terrain": ["abyssal_plain"]},
+				{"site": "ancient_wreck", "count": 2, "scale": "side", "terrain": ["abyssal_plain"]},
+				{"site": "sunken_treasure", "count": 1, "scale": "side", "regions_percent": 60, "terrain": ["abyssal_plain"]}
 			]}}
 	],
 	"gates": [

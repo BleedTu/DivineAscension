@@ -15,6 +15,8 @@ const FEARLESS: int = 99
 const MAX_SIZE: int = 4
 ## Leadership of a commander whose data gives none.
 const DEFAULT_LEADERSHIP: int = 40
+## What the id of a kind ends in when one of it became a commander ([method as_commander]).
+const RISEN: String = "+commander"
 
 var id: String = ""
 var name: String = ""
@@ -186,9 +188,9 @@ static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: 
 
 
 ## A copy with [param bonus] (stat name -> change, see [constant ItemDef.STATS]) added: what a commander wearing
-## items fights as. Returns this def itself when there is no bonus.
-func boosted(bonus: Dictionary[String, int]) -> UnitDef:
-	if bonus.is_empty():
+## items fights as, [param more_resist] (damage type -> percent) added to what it resists. Returns this def itself when there is no bonus.
+func boosted(bonus: Dictionary[String, int], more_resist: Dictionary[String, int] = {}) -> UnitDef:
+	if bonus.is_empty() and more_resist.is_empty():
 		return self
 	var copy: UnitDef = _copy()
 	copy.attack = attack + (bonus["attack"] if bonus.has("attack") else 0)
@@ -197,6 +199,8 @@ func boosted(bonus: Dictionary[String, int]) -> UnitDef:
 	copy.armor = armor + (bonus["armor"] if bonus.has("armor") else 0)
 	copy.morale = morale + (bonus["morale"] if bonus.has("morale") else 0)
 	copy.magic_resistance = magic_resistance + (bonus["magic_resistance"] if bonus.has("magic_resistance") else 0)
+	for type_id: String in more_resist:
+		copy.resist[type_id] = clampi(resist_to(type_id) + more_resist[type_id], DamageTypes.MIN_RESIST, DamageTypes.MAX_RESIST)
 	return copy
 
 
@@ -295,6 +299,22 @@ func shape_for(own: UnitDef) -> UnitDef:
 	copy.immortal = false
 	for rule_id: String in own.rules:
 		copy.rules[rule_id] = own.rules[rule_id]
+	copy.prepare()
+	return copy
+
+
+## What a unit of this kind is once it became a commander ([member ItemDef.makes_commander]): it fights as before, but leads as many troops
+## as any commander and stands where commanders do.
+func as_commander() -> UnitDef:
+	var copy: UnitDef = _copy()
+	copy.id = id + RISEN
+	copy.name = Lang.t("%s, commander") % name
+	copy.commander = true
+	copy.leadership = DEFAULT_LEADERSHIP
+	copy.command_rank = maxi(command_rank, 1)
+	copy.rank = MID
+	copy.race = race
+	copy.slots = slots
 	copy.prepare()
 	return copy
 

@@ -26,6 +26,7 @@ static func fighting_def(content: ContentDB, army: ArmyState, unit: UnitState, g
 	if plain:
 		return Experience.at_level(content, base, Experience.level_at(content, base, unit.xp))
 	var bonus: Dictionary[String, int] = {}
+	var resist: Dictionary[String, int] = {}
 	var added: Array[TraitDef] = []
 	var treated: PackedStringArray = PackedStringArray()
 	if army != null:
@@ -37,6 +38,8 @@ static func fighting_def(content: ContentDB, army: ArmyState, unit: UnitState, g
 				continue
 			for stat: String in item_def.bonus:
 				bonus[stat] = (bonus[stat] if bonus.has(stat) else 0) + item_def.bonus[stat]
+			for type_id: String in item_def.resist:
+				resist[type_id] = (resist[type_id] if resist.has(type_id) else 0) + item_def.resist[type_id]
 			added.append_array(content.traits_of(item_def.traits))
 			treated.append_array(item_def.treats)
 		added.append_array(content.traits_of(PackedStringArray(army.traits.keys())))
@@ -44,7 +47,7 @@ static func fighting_def(content: ContentDB, army: ArmyState, unit: UnitState, g
 		var own: TraitDef = content.get_trait(trait_id)
 		if own != null and not treated.has(trait_id):
 			added.append(own)
-	var fights_as: UnitDef = base.boosted(bonus).with_traits(added, content.weapons, content.spells)
+	var fights_as: UnitDef = base.boosted(bonus, resist).with_traits(added, content.weapons, content.spells)
 	return Experience.at_level(content, fights_as, Experience.level_at(content, base, unit.xp))
 
 

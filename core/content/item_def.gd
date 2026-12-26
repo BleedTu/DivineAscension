@@ -8,6 +8,12 @@ const SHIELD: String = "shield"
 const RELIC: String = "relic"
 const RING: String = "ring"
 const SLOTS: PackedStringArray = [WEAPON, SHIELD, "head", "necklace", "body", "hands", "feet", RELIC, RING]
+## Kinds of items nobody wears: they stay in the baggage until they are used ([UseItemCommand]). A consumable is swallowed by a unit, a
+## map read by anybody, a scroll learned from (that needs a library, which does not exist yet).
+const CONSUMABLE: String = "consumable"
+const MAP: String = "map"
+const SCROLL: String = "scroll"
+const LOOSE: PackedStringArray = [CONSUMABLE, MAP, SCROLL]
 ## What relics were called before there were necklaces and rings (mods).
 const OLD_RELIC: String = "misc"
 ## How rare an item is, the most common first.
@@ -41,6 +47,16 @@ var symbol: String = "?"
 var traits: PackedStringArray = PackedStringArray()
 ## Wounds the wearer no longer suffers from while it wears this (a wooden leg for a lost leg; [Wounds]).
 var treats: PackedStringArray = PackedStringArray()
+## Percent of each type of damage its wearer resists more ([DamageTypes]).
+var resist: Dictionary[String, int] = {}
+## The trait it becomes in the body of the first unit that puts it on: the item is gone, the trait is there for good. "": it does not.
+var fuses: String = ""
+## Whoever swallows it becomes a commander ([method UnitDef.as_commander]).
+var makes_commander: bool = false
+## A map: it shows its reader a site of this kind they do not know of ([Treasures]).
+var shows: String = ""
+## What it does, for what numbers cannot say.
+var description: String = ""
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> ItemDef:
@@ -63,11 +79,19 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> ItemDef:
 		def.tier = COMMON
 	def.traits = DictRead.get_string_array(data, "traits")
 	def.treats = DictRead.get_string_array(data, "treats")
+	def.resist = _int_dict(DictRead.get_dict(data, "resist"))
+	def.fuses = DictRead.get_string(data, "fuses")
+	def.makes_commander = DictRead.get_bool(data, "makes_commander", false)
+	def.shows = DictRead.get_string(data, "shows")
+	def.description = DictRead.get_string(data, "description")
 	def.symbol = DictRead.get_string(data, "symbol", def.name.left(1) if not def.name.is_empty() else "?")
 	if def.id.is_empty():
 		errors.append("item entry without an id")
-	if not SLOTS.has(def.slot):
+	if not SLOTS.has(def.slot) and not LOOSE.has(def.slot):
 		errors.append("item '%s': unknown slot '%s'" % [def.id, def.slot])
+	for type_id: String in def.resist:
+		if not DamageTypes.ALL.has(type_id):
+			errors.append("item '%s': resists unknown damage type '%s'" % [def.id, type_id])
 	for stat: String in def.bonus:
 		if not STATS.has(stat):
 			errors.append("item '%s': unknown bonus stat '%s'" % [def.id, stat])
@@ -87,6 +111,8 @@ func value() -> float:
 				total += bonus[stat] * 0.3
 			_:
 				total += bonus[stat]
+	for type_id: String in resist:
+		total += resist[type_id] * 0.05
 	total += army_move * 5.0 + room * 0.2 + traits.size() + treats.size() * 0.5
 	for resource_id: String in income:
 		total += income[resource_id] * (2.5 if resource_id.ends_with("_gems") else 0.5)
@@ -96,7 +122,9 @@ func value() -> float:
 ## "attack +3, armor +2, army +1 move, 3 gold/month" for lists and messages.
 func describe() -> String:
 	var parts: PackedStringArray = effects()
-	return ", ".join(parts) if not parts.is_empty() else Lang.t("no effect")
+	if parts.is_empty():
+		return description if not description.is_empty() else Lang.t("no effect")
+	return ", ".join(parts)
 
 
 ## What it does, one short text for each effect; the traits it gives are not among them.
@@ -108,12 +136,36 @@ func effects() -> PackedStringArray:
 		parts.append(Lang.t("army %+d move") % army_move)
 	if not income.is_empty():
 		parts.append(Lang.t("%s/month") % Economy.describe(income))
+	parts.append_array(_resists())
 	if room > 0:
 		parts.append(Lang.t("baggage %+d") % room)
+	if makes_commander:
+		parts.append(Lang.t("makes a unit a commander who can lead an army"))
+	if not shows.is_empty():
+		parts.append(Lang.t("marks a sunken treasure on your map"))
 	if two_handed:
 		parts.append(Lang.t("two-handed"))
 	if not treats.is_empty():
 		parts.append(Lang.t("makes up for a wound"))
+	return parts
+
+
+## Whether nobody can wear it ([constant LOOSE]).
+func is_loose() -> bool:
+	return LOOSE.has(slot)
+
+
+## "physical damage -70%, fire damage -50%": the three physical types as one when they are alike.
+func _resists() -> PackedStringArray:
+	var parts: PackedStringArray = PackedStringArray()
+	var alike: bool = true
+	for type_id: String in DamageTypes.PHYSICAL:
+		alike = alike and resist.has(type_id) and resist[type_id] == resist[DamageTypes.PHYSICAL[0]]
+	if alike:
+		parts.append(Lang.t("physical damage %+d%%") % -resist[DamageTypes.PHYSICAL[0]])
+	for type_id: String in resist:
+		if not alike or not DamageTypes.PHYSICAL.has(type_id):
+			parts.append(Lang.t("%s damage %+d%%") % [DamageTypes.name_of(type_id), -resist[type_id]])
 	return parts
 
 

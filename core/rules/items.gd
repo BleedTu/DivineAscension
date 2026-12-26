@@ -13,6 +13,8 @@ extends RefCounted
 ##   army that beat it takes everything it carried ([method loot]); when nobody did, it stays on the ground.
 ## - What lies on the ground ([member GameState.ground]) stays there until somebody takes it: players as they like
 ##   ([TakeItemsCommand]), everyone else but animals when the month ends there. Bandits go and get what they see ([Bands]).
+## - What fuses with a body ([member ItemDef.fuses]) is gone when it is put on, and a trait of its wearer for good. What nobody can wear
+##   ([constant ItemDef.LOOSE]) is used from the baggage ([UseItemCommand]).
 ## - Unique items appear at most once a game.
 
 
@@ -229,7 +231,7 @@ static func give(content: ContentDB, state: GameState, army: ArmyState, def_id: 
 	return item
 
 
-## A random item from [param table_id], skipping uniques already found; "" when nothing can be had.
+## A random item from [param table_id], skipping uniques already found and maps that would show nothing; "" when nothing can be had.
 static func roll(content: ContentDB, state: GameState, table_id: String) -> String:
 	var table: LootTableDef = content.get_loot_table(table_id)
 	if table == null:
@@ -239,7 +241,8 @@ static func roll(content: ContentDB, state: GameState, table_id: String) -> Stri
 	var total: int = 0
 	for index: int in table.items.size():
 		var def: ItemDef = content.get_item(table.items[index])
-		if def == null or table.weights[index] <= 0 or (def.unique and state.uniques_found.has(def.id)):
+		if def == null or table.weights[index] <= 0 or (def.unique and state.uniques_found.has(def.id)) \
+				or (not def.shows.is_empty() and state.sites_of_kinds([def.shows]).is_empty()):
 			continue
 		choices.append(def.id)
 		weights.append(table.weights[index])
@@ -311,13 +314,17 @@ static func loot(content: ContentDB, from: ArmyState, to: ArmyState) -> int:
 
 
 ## Puts [param item] on [param unit_id], in place [param place] (-1: the first free one, else the first), or into the baggage when [param
-## unit_id] is [constant ItemState.BAGGAGE]. What it wore there, and a shield or two-handed weapon in the way, goes to the baggage.
+## unit_id] is [constant ItemState.BAGGAGE]. What fuses with a body does. What it wore there, and a shield or two-handed weapon in the way, goes to the baggage.
 static func wear(content: ContentDB, army: ArmyState, item: ItemState, unit_id: int, place: int = -1) -> void:
 	if unit_id == ItemState.BAGGAGE:
 		item.bearer = ItemState.BAGGAGE
 		item.place = 0
 		return
 	var def: ItemDef = content.get_item(item.def_id)
+	if not def.fuses.is_empty():
+		army.items.erase(item)
+		Traits.grant_unit(content, army, unit_in(army, unit_id), def.fuses, Traits.FOREVER)
+		return
 	var blocking: ItemState = in_the_way(content, army, unit_id, def)
 	if blocking != null and blocking != item:
 		wear(content, army, blocking, ItemState.BAGGAGE)
@@ -338,7 +345,8 @@ static func wear(content: ContentDB, army: ArmyState, item: ItemState, unit_id: 
 static func _wear_if_free(content: ContentDB, army: ArmyState, item: ItemState) -> void:
 	var leader: UnitState = army.commander()
 	var def: ItemDef = content.get_item(item.def_id)
-	if leader == null or def == null or army.owner < 0:
+	# What fuses with its wearer for good nobody puts on unasked.
+	if leader == null or def == null or army.owner < 0 or not def.fuses.is_empty():
 		return
 	var place: int = free_place(content, army, leader, def)
 	if place >= 0:

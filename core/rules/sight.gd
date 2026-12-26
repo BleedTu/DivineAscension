@@ -5,6 +5,7 @@ extends RefCounted
 ## - Their armies see [member ContentDB.sight_army] tiles around them, their sites [member ContentDB.sight_site].
 ##   An army also explores everything it passes on the way, and one standing on a gate sees through it: the other end
 ##   and the tiles beside it ([constant THROUGH_GATE]).
+## - What lies hidden ([member SiteDef.glimmer]) is seen only from close by, however far one sees, or known from a map ([Treasures]).
 ## - Tiles never seen are unexplored: nothing is known of them. Tiles seen before stay explored: their land and the
 ##   sites on them are remembered, each site with the owner it had when last seen, but armies there are not seen.
 ## - An army a player cannot see does not block the way shown to them ([Stealth]): walking into one stops the army.
@@ -49,10 +50,18 @@ static func explored(state: GameState, viewer: int, pos: WorldPos) -> bool:
 ## The owner player [param viewer] believes [param site] has: its owner while in sight, the one it had when last
 ## seen otherwise, [constant UNKNOWN] when they do not know of it.
 static func known_owner(content: ContentDB, state: GameState, viewer: int, site: SiteState) -> int:
-	if sees(content, state, viewer, site.pos):
+	if _hides(content, site) == 0 and sees(content, state, viewer, site.pos):
+		return site.owner
+	if not fogged(state, viewer):
 		return site.owner
 	var known: Dictionary[int, int] = state.players[viewer].known_sites
 	return known[site.id] if known.has(site.id) else UNKNOWN
+
+
+## From how many tiles away [param site] is seen at all ([member SiteDef.glimmer]); 0 for one that does not lie hidden.
+static func _hides(content: ContentDB, site: SiteState) -> int:
+	var def: SiteDef = content.get_site(site.def_id)
+	return def.glimmer if def != null else 0
 
 
 ## The tiles of world [param world] in sight of player [param viewer], row by row ([constant MARK] or 0).
@@ -97,8 +106,16 @@ static func explore(content: ContentDB, state: GameState, viewer: int, events: A
 			var half: int = _half_width(spot.w, y - spot.y)
 			for x: int in range(spot.x - half, spot.x + half + 1):
 				var site: SiteState = state.site_at(WorldPos.at(spot.z, Vector2i(x, y)))
-				if site != null:
+				if site != null and _hides(content, site) == 0:
 					player.known_sites[site.id] = site.owner
+	for hidden: SiteState in state.sites_of_kinds(content.sites_that(func(kind: SiteDef) -> bool: return kind.glimmer > 0)):
+		if player.known_sites.has(hidden.id):
+			continue
+		var near: int = _hides(content, hidden)
+		for spot: Vector4i in spots:
+			if spot.z == hidden.pos.world and maxi(absi(spot.x - hidden.pos.cell.x), absi(spot.y - hidden.pos.cell.y)) <= near:
+				player.known_sites[hidden.id] = hidden.owner
+				break
 
 
 ## Works out what [param player] sees, unless nothing changed since it was last asked.

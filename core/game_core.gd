@@ -98,8 +98,9 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup, progr
 			for placement: WorldGenerator.Placement in results[world_index].placements:
 				var sunken: SiteState = SiteState.create(initial.new_id(), game_content.get_site(placement.site), WorldPos.at(world_index, placement.cell))
 				initial.sites[sunken.id] = sunken
-				if not game_content.get_site(placement.site).guard.is_empty():
-					Independents.spawn_group(game_content, initial, game_content.get_site(placement.site).guard, sunken.pos)
+				var kind: SiteDef = game_content.get_site(placement.site)
+				if not kind.guard.is_empty() and (kind.guard_chance >= 100 or initial.rng.range_int(1, 100) <= kind.guard_chance):
+					Independents.spawn_group(game_content, initial, kind.guard, sunken.pos)
 			NpcFactions.take_posts(game_content, initial)
 			if initial.regions:
 				RegionControl.start(game_content, initial)
@@ -116,6 +117,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup, progr
 		for world_index: int in initial.worlds.size():
 			if initial.worlds[world_index].above >= 0:
 				SeaLife.populate(game_content, initial, world_index)
+				Abyss.start(game_content, initial, world_index)
 	Sight.explore_all(game_content, initial)
 	return initial
 

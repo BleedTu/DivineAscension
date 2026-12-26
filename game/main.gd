@@ -747,6 +747,8 @@ func _user_options() -> Dictionary[String, String]:
 
 
 func _take_screenshot(path: String) -> void:
+	while Game.loading:
+		await get_tree().process_frame
 	for _frame: int in 40:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw

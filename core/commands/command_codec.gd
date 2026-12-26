@@ -33,6 +33,8 @@ static func from_dict(data: Dictionary) -> Command:
 			return CastRitualCommand.from_fields(data)
 		EquipItemCommand.TYPE:
 			return EquipItemCommand.from_fields(data)
+		UseItemCommand.TYPE:
+			return UseItemCommand.from_fields(data)
 		TakeItemsCommand.TYPE:
 			return TakeItemsCommand.from_fields(data)
 		GiveItemCommand.TYPE:

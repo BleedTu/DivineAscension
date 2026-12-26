@@ -304,7 +304,7 @@ func _take_all(army: ArmyState, nothing: bool) -> Button:
 ## What would come off [param unit] for an item of kind [param def]: the shield or weapon in the way, else what it wears in the last of its
 ## places for such items when all are taken.
 static func _rival(army: ArmyState, unit: UnitState, def: ItemDef) -> ItemDef:
-	if def == null or Items.free_place(Game.content, army, unit, def) >= 0:
+	if def == null or def.is_loose() or not def.fuses.is_empty() or Items.free_place(Game.content, army, unit, def) >= 0:
 		return null
 	var worn: Array[ItemState] = Items.worn(Game.content, army, unit.id, def.slot)
 	var off: ItemState = worn[0] if not worn.is_empty() else Items.in_the_way(Game.content, army, unit.id, def)
@@ -313,13 +313,16 @@ static func _rival(army: ArmyState, unit: UnitState, def: ItemDef) -> ItemDef:
 
 # --- Moving items ---
 
-## Puts the item in [param from] on the unit, in place [param place] (-1: where there is one).
+## Puts the item in [param from] on the unit (what nobody can wear it uses), in place [param place] (-1: where there is one).
 func _wear(from: ItemCell, place: int) -> void:
 	var army: ArmyState = _army()
 	var commands: Array[Command] = []
 	if from.where == ItemCell.Where.GROUND:
 		commands.append(TakeItemsCommand.create(army.owner, army.id, [from.item.id] as Array[int]))
-	commands.append(EquipItemCommand.create(army.owner, army.id, from.item.id, unit_id, place))
+	if from.def.is_loose():
+		commands.append(UseItemCommand.create(army.owner, army.id, from.item.id, unit_id))
+	else:
+		commands.append(EquipItemCommand.create(army.owner, army.id, from.item.id, unit_id, place))
 	_submit(commands)
 
 

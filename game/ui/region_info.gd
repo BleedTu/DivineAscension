@@ -313,6 +313,11 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 		if held > 0 and Sight.sees(Game.content, state, state.current().id, pos):
 			found.append(Note.make("slave", Lang.n("%d captive is held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free",
 				"%d captives are held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free", held) % held, held))
+		if def.plunder != null:
+			found.append(Note.make("chest", Lang.t("Whoever comes first takes all that is in it, once and for all")))
+		if site.lasts > 0:
+			found.append(Note.make("food", Lang.n("Eaten up in %d month. It draws the hunters of the deep", "Eaten up in %d months. It draws the hunters of the deep",
+				site.lasts) % site.lasts, site.lasts))
 		if def.holy:
 			found.append(Note.make("holy", Lang.t("Holy")))
 		if site.rumbling:

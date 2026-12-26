@@ -20,16 +20,25 @@
 		{ "id": "silver_ring", "name": "Silver Ring (placeholder)", "tier": "rare", "slot": "ring", "bonus": { "defense": 1, "magic_resistance": 1 } },
 		{ "id": "two_handed_sword", "name": "Two-handed Sword (placeholder)", "tier": "rare", "slot": "weapon", "two_handed": true, "bonus": { "attack": 2, "strength": 4 } },
 		{ "id": "travellers_bag", "name": "Traveller's Bag (placeholder)", "tier": "special", "slot": "relic", "room": 8 },
+		{ "id": "pill_of_command", "name": "Pill of Command (placeholder)", "tier": "legendary", "slot": "consumable", "makes_commander": true },
+		{ "id": "ethereal_cloak", "name": "Ethereal Cloak (placeholder)", "tier": "unique", "slot": "body", "unique": true, "traits": ["ethereal"], "resist": { "slashing": 70, "piercing": 70, "blunt": 70 } },
+		{ "id": "living_flame", "name": "Living Flame", "tier": "unique", "slot": "relic", "unique": true, "fuses": "living_flame",
+		  "description": "A demon. It fuses with the body of the first who puts it on, and never leaves it." },
+		{ "id": "scroll_of_mass_teleportation", "name": "Scroll of Mass Teleportation (placeholder)", "tier": "unique", "slot": "scroll", "unique": true,
+		  "description": "Teaches a wizard to set an anchor in the Mortal Realm and to return to it with a whole army from anywhere in it, also from above and beneath it, but not from other worlds. It can be learned in a library, once there is one." },
+		{ "id": "treasure_map", "name": "Treasure Map", "tier": "rare", "slot": "map", "shows": "sunken_treasure" },
 		{ "id": "eye_of_the_creator", "name": "Fragment: the Creator's Eye", "slot": "head", "unique": true, "bonus": { "magic_resistance": 6 }, "income": { "white_gems": 1 } },
 		{ "id": "hand_of_the_creator", "name": "Fragment: the Creator's Hand", "slot": "hands", "unique": true, "bonus": { "attack": 4, "strength": 3 }, "income": { "red_gems": 1 } },
 		{ "id": "heart_of_the_creator", "name": "Fragment: the Creator's Heart", "slot": "body", "unique": true, "bonus": { "armor": 4, "morale": 6 }, "income": { "white_gems": 2 } }
 	],
 	"loot_tables": [
-		{ "id": "lair_treasure", "items": [ { "item": "oak_shield", "weight": 7 }, { "item": "copper_ring", "weight": 7 }, { "item": "silver_ring", "weight": 5 }, { "item": "jade_amulet", "weight": 4 }, { "item": "two_handed_sword", "weight": 3 }, { "item": "travellers_bag", "weight": 2 },
+		{ "id": "sunken_treasure", "items": [ { "item": "pill_of_command", "weight": 3 }, { "item": "ethereal_cloak", "weight": 3 }, { "item": "living_flame", "weight": 3 }, { "item": "scroll_of_mass_teleportation", "weight": 3 } ] },
+		{ "id": "lair_treasure", "items": [ { "item": "treasure_map", "weight": 5 }, { "item": "oak_shield", "weight": 7 }, { "item": "copper_ring", "weight": 7 }, { "item": "silver_ring", "weight": 5 }, { "item": "jade_amulet", "weight": 4 }, { "item": "two_handed_sword", "weight": 3 }, { "item": "travellers_bag", "weight": 2 },
 			{ "item": "iron_helm", "weight": 10 }, { "item": "wooden_leg", "weight": 4 }, { "item": "iron_hand", "weight": 3 }, { "item": "scale_mail", "weight": 8 }, { "item": "troll_hide", "weight": 6 },
 			{ "item": "warding_gauntlets", "weight": 6 }, { "item": "boots_of_striding", "weight": 4 }, { "item": "war_banner", "weight": 6 },
 			{ "item": "gilded_idol", "weight": 5 }, { "item": "sunsteel_blade", "weight": 4 }, { "item": "shadow_dagger", "weight": 4 } ] },
 		{ "id": "ancient_treasure", "items": [
+			{ "item": "treasure_map", "weight": 4 },
 			{ "item": "circlet_of_focus", "weight": 8 }, { "item": "boots_of_striding", "weight": 6 }, { "item": "gilded_idol", "weight": 6 },
 			{ "item": "eye_of_the_creator", "weight": 3 }, { "item": "hand_of_the_creator", "weight": 3 }, { "item": "heart_of_the_creator", "weight": 3 } ] }
 	]

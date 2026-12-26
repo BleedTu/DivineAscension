@@ -63,6 +63,7 @@
 		  "units": [ { "unit": "cave_crawler", "count": [3, 5] }, { "unit": "brute", "count": [0, 1] } ] },
 		{"id": "cloud_watch", "name": "Cloud watch", "units": [{"unit": "cloud_sentinel", "count": [3, 5]}, {"unit": "gale_slinger", "count": [1, 3]}]},
 		{"id": "cloud_host", "name": "Cloud host", "units": [{"unit": "cloud_sentinel", "count": [5, 7]}, {"unit": "gale_slinger", "count": [3, 4]}, {"unit": "storm_caller", "count": [1, 1]}]},
+		{"id": "wreck_dwellers", "name": "What lives in the wreck", "units": [{"unit": "deep_angler", "count": [1, 2]}]},
 		{"id": "wind_priests", "name": "Priests of the winds", "units": [{"unit": "storm_caller", "count": [2, 2]}, {"unit": "cloud_sentinel", "count": [4, 6]}, {"unit": "gale_slinger", "count": [2, 3]}]},
 		{"id": "summit_wardens", "name": "Summit wardens", "units": [{"unit": "cloud_sentinel", "count": [4, 6]}, {"unit": "gale_slinger", "count": [2, 3]}]}
 	]

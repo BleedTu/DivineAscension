@@ -48,6 +48,9 @@ const LOOK_FLYING: int = 1
 const LOOK_ETHEREAL: int = 2
 const MOVE_SECONDS: float = 0.3
 const FIGHT_SECONDS: float = 0.5
+## How long a unit's flare burns ([constant TraitDef.FLARES]), and its colours from the outside in.
+const FLARE_SECONDS: float = 0.45
+const FLARE_COLORS: Array[Color] = [Color(1.0, 0.3, 0.08), Color(1.0, 0.6, 0.12), Color(1.0, 0.92, 0.55)]
 ## A shot with a picture of its own ([EffectArt]) flies this long, and longer for each square of the way, but not beyond the last.
 const FLIGHT_SECONDS: float = 0.12
 const FLIGHT_PER_SQUARE: float = 0.02
@@ -118,6 +121,8 @@ var _frozen: bool = false
 var _flashes: Array[Dictionary] = []
 ## Pictures flying and bursting: {art, from, to (squares), begins, flight (seconds; 0: it bursts in place)}. They outlast the beat.
 var _effects: Array[Dictionary] = []
+## Units that flare up ([constant TraitDef.FLARES]): {at (square), size (squares), begins}.
+var _flares: Array[Dictionary] = []
 ## What long casts will do when they land ([method _when]): {"at": replay time, "act": Callable}.
 var _pending: Array[Dictionary] = []
 ## Replay time this fight beat began, and until when long casts in it need it to go on.
@@ -448,6 +453,7 @@ func freeze_at(round_number: int, striker_def: String = "", cell: float = 0.0, f
 		_fight(earlier)
 		_end_strikes()
 	_effects.clear()
+	_flares.clear()
 	_clock += SKIP_SECONDS
 	_round = stop
 	if stop <= _rounds.size():
@@ -691,6 +697,7 @@ func _begin(keep_view: bool) -> void:
 	_frozen = false
 	_flashes.clear()
 	_effects.clear()
+	_flares.clear()
 	_pending.clear()
 	var owners: Array = DictRead.get_array(_battle, "owners")
 	top_bar.for_battle(PackedStringArray([_side_name(owners, _your_side), _side_name(owners, 1 - _your_side)]),
@@ -1133,6 +1140,10 @@ func _fight(round_number: int) -> void:
 				if not changed.is_empty():
 					var shape: String = DictRead.get_string(action, "def")
 					_when(_lands_at(changed), func() -> void: changed["def"] = shape)
+			"flare":
+				var alight: Dictionary = _unit(DictRead.get_int(action, "unit"))
+				if not alight.is_empty():
+					_flares.append({"at": alight["to"], "size": DictRead.get_int(alight, "size", 1), "begins": _clock})
 			"thorns":
 				var stung: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				var shell: Dictionary = _unit(DictRead.get_int(action, "actor"))
@@ -1234,6 +1245,7 @@ func _skip() -> void:
 		_fight(_round)
 	_end_strikes()
 	_effects.clear()
+	_flares.clear()
 	_clock += SKIP_SECONDS
 	_show_result()
 	queue_redraw()
@@ -1436,6 +1448,7 @@ func _draw_units_and_strikes() -> void:
 		_draw_cards(progress)
 		if _phase != "move":
 			_draw_raised()
+		_draw_flares()
 		_draw_effects(view)
 	_draw_flashes(far, view)
 
@@ -1674,6 +1687,25 @@ func _place_sprites() -> void:
 		var pixels: Vector2 = art_size / dest.size
 		_kind_part.append(part)
 		_kind_source.append(Rect2((part.position - dest.position) * pixels, part.size * pixels))
+
+
+## A burst of fire around those who flare up, as wide as it burns; those that are over are dropped.
+func _draw_flares() -> void:
+	if _flares.is_empty():
+		return
+	var lasting: Array[Dictionary] = []
+	for flare: Dictionary in _flares:
+		var part: float = (_clock - DictRead.get_float(flare, "begins")) / FLARE_SECONDS
+		if part >= 1.0:
+			continue
+		lasting.append(flare)
+		var cell: Vector2 = flare["at"]
+		var middle: Vector2 = _screen(cell)
+		var wide: float = (DictRead.get_int(flare, "size", 1) + 2.0) * _cell * lerpf(0.6, 1.25, sqrt(maxf(part, 0.0)))
+		for ring: int in FLARE_COLORS.size():
+			var side: float = wide * (1.0 - ring * 0.3)
+			_pen.draw_texture_rect(ChestMarks.glow(), Rect2(middle - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, Color(FLARE_COLORS[ring], 1.0 - part))
+	_flares = lasting
 
 
 ## The shots in flight and what bursts where they landed ([member _effects]); those that are over are dropped.

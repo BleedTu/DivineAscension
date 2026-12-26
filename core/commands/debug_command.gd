@@ -198,6 +198,10 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 				var horde: HordeDef = Horde.of(content, state.players[circle.owner])
 				if horde != null and circle.band != null and circle.band.def_id == horde.circle and circle.band.errand == BandState.REST:
 					circle.band.idle = 0
+		"sink_whale":
+			for world: int in state.worlds.size():
+				if state.worlds[world].above >= 0:
+					Abyss.sink(content, state, world)
 		"feed_nests", "send_nests":
 			for site_id: int in state.site_ids_sorted():
 				var site: SiteState = state.sites[site_id]

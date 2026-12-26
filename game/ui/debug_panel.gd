@@ -405,6 +405,8 @@ func _map_tab() -> Control:
 	nests.add_child(_button("Every nest raids", func() -> void: Game.submit(_cheat("send_nests"))))
 	nests.add_child(_button("The Dreamseers set out", func() -> void: Game.submit(_cheat("send_horde")),
 		"When this month ends, one circle of Deep Ones of every Sunken City goes to take people from the Naga"))
+	nests.add_child(_button("A dead giant sinks", func() -> void: Game.submit(_cheat("sink_whale")),
+		"Somewhere in the Abyss; turn the fog off (Cheats) to find it"))
 	var minds: CheckBox = _check("Show what bands know and want", false)
 	minds.tooltip_text = "Bright patch: what a band sees. Orange line: a goal it knows. Violet, dashed: where the Director whispered there is something. Green: on its way home. Question mark: it knows of nothing"
 	minds.toggled.connect(func(on: bool) -> void: map_view.minds.visible = on)

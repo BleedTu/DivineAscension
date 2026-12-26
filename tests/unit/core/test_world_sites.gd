@@ -81,6 +81,9 @@ func test_guarded_sites_start_with_their_guards() -> void:
 		var guards: Array[ArmyState] = ConquestRules.hostile_armies_at(core.content, core.state, site.pos, 0)
 		if guard.is_empty():
 			assert_eq(guards.size(), 0, "%s at %s" % [def.id, site.pos])
+		elif def.guard_chance < 100 and guards.is_empty():
+			# Only sometimes something lives there (wrecks).
+			continue
 		else:
 			assert_eq(guards.size(), 1, "%s at %s" % [def.id, site.pos])
 			if guards.size() == 1:
