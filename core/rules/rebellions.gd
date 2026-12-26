@@ -215,7 +215,7 @@ static func break_out(content: ContentDB, state: GameState, player: int, class_i
 	var people: int = Classes.commoners_in(content, state, place)
 	var count: int = clampi(roundi(people * state.rng.range_int(kind.joins.x, kind.joins.y) / 100.0), mini(rules.least, people), people)
 	var seat: PlayerState = _new_seat(content, state, player, place)
-	var rebellion: RebellionState = _begin(state, seat, player, class_id, place)
+	var rebellion: RebellionState = _begin(content, state, seat, player, class_id, place)
 	var share: int = state.rng.range_int(kind.takes.x, kind.takes.y)
 	var seized: Array[SiteState] = _seize(content, state, player, place, share)
 	_take_over(seized, seat.id)
@@ -230,7 +230,7 @@ static func break_out(content: ContentDB, state: GameState, player: int, class_i
 	for site: SiteState in seized:
 		spots.append(site.pos)
 	count = _take(content, state, place, count)
-	var bands: int = _bands_for(content, kind, count)
+	var bands: int = _bands_for(content, kind, count, leader_of(content, rebellion))
 	spots = _spread(content, state, place, spots, bands)
 	var left: int = count
 	for index: int in bands:
@@ -252,7 +252,7 @@ static func _slaves_rise(content: ContentDB, state: GameState, player: int, plac
 	var places: Array[Vector2i] = Classes.regions_of(content, state, player)
 	var armies: Array[ArmyState] = state.armies_of(player, true).duplicate()
 	var seat: PlayerState = _new_seat(content, state, player, place)
-	var rebellion: RebellionState = _begin(state, seat, player, ClassesDef.SLAVES, place)
+	var rebellion: RebellionState = _begin(content, state, seat, player, ClassesDef.SLAVES, place)
 	var seized: Array[SiteState] = _seize(content, state, player, place, share)
 	_take_over(seized, seat.id)
 	var bands: Array[ArmyState] = []
@@ -310,7 +310,7 @@ static func _raise_bands(content: ContentDB, state: GameState, seat: int, place:
 	var made: Array[ArmyState] = []
 	if count <= 0:
 		return made
-	var bands: int = _bands_for(content, kind, count)
+	var bands: int = _bands_for(content, kind, count, leader_of(content, state.players[seat].rebellion))
 	var found: Array[WorldPos] = _spread(content, state, place, spots, bands)
 	var left: int = count
 	for index: int in bands:
@@ -321,17 +321,20 @@ static func _raise_bands(content: ContentDB, state: GameState, seat: int, place:
 
 
 ## How many bands [param count] rebels make: as many as fit the number, but no more people in one than its leader can lead.
-static func _bands_for(content: ContentDB, kind: RebellionsDef.Kind, count: int) -> int:
+static func _bands_for(content: ContentDB, kind: RebellionsDef.Kind, count: int, leader: String) -> int:
 	var bands: int = clampi(ceili(count / float(kind.band)), kind.bands.x, kind.bands.y)
-	return maxi(clampi(bands, 1, maxi(floori(count / 3.0), 1)), ceili(count / float(content.get_unit(content.rebellions.leader).leadership + 1)))
+	return maxi(clampi(bands, 1, maxi(floori(count / 3.0), 1)), ceili(count / float(content.get_unit(leader).leadership + 1)))
 
 
-static func _begin(state: GameState, seat: PlayerState, player: int, class_id: String, place: Vector2i) -> RebellionState:
+static func _begin(content: ContentDB, state: GameState, seat: PlayerState, player: int, class_id: String, place: Vector2i) -> RebellionState:
 	var rebellion: RebellionState = RebellionState.new()
 	rebellion.against = player
 	rebellion.class_id = class_id
 	rebellion.place = place
 	rebellion.began = state.turn
+	if class_id == ClassesDef.COMMONERS or class_id == ClassesDef.SLAVES:
+		var race: String = Population.main_race(state.worlds[place.x].regions.list[place.y])
+		rebellion.race = race if Governance.foreign(content, state.players[player], race) else ""
 	seat.rebellion = rebellion
 	return rebellion
 
@@ -503,7 +506,7 @@ static func _take(content: ContentDB, state: GameState, place: Vector2i, count: 
 	var taken: int = 0
 	for source: Dictionary[String, int] in sources:
 		for race: String in source.keys():
-			if (race == Classes.SLAVE) != slaves:
+			if state.worlds[place.x].regions.list[place.y].enslaves(race) != slaves:
 				continue
 			var some: int = mini(source[race], count - taken)
 			source[race] -= some
@@ -513,9 +516,9 @@ static func _take(content: ContentDB, state: GameState, place: Vector2i, count: 
 
 ## A band of [param size] rebels at [param pos]: a leader and the others.
 static func _raise(content: ContentDB, state: GameState, seat: int, pos: WorldPos, kind: RebellionsDef.Kind, size: int) -> ArmyState:
-	var army: ArmyState = Builders.raise(content, state, pos, seat, content.get_unit(content.rebellions.leader))
+	var army: ArmyState = Builders.raise(content, state, pos, seat, content.get_unit(leader_of(content, state.players[seat].rebellion)))
 	for index: int in size - 1:
-		army.units.append(UnitState.create(state.new_id(), content.get_unit(kind.troop_at(index))))
+		army.units.append(UnitState.create(state.new_id(), content.get_unit(_fighter(content, state.players[seat].rebellion, kind, index))))
 	army.rest(content)
 	return army
 
@@ -692,13 +695,31 @@ static func _grow(content: ContentDB, state: GameState, seat: PlayerState) -> Ar
 				continue
 			var room: int = mini(Leadership.room(content, army), left)
 			for _i: int in room:
-				army.units.append(UnitState.create(state.new_id(), content.get_unit(kind.troop_at(army.size() - 1))))
+				army.units.append(UnitState.create(state.new_id(), content.get_unit(_fighter(content, seat.rebellion, kind, army.size() - 1))))
 			left -= maxi(room, 0)
 	if left > 0 and state.armies_of(seat.id).size() < content.rebellions.most_bands:
 		_raise(content, state, seat.id, sites[0].pos, kind, left)
 	elif left > 0:
-		_add_free(state, seat.rebellion.place, Classes.SLAVE if _enslaved(seat.rebellion) else content.regions.people_race, left)
+		_add_free(state, seat.rebellion.place, _people_of(content, seat.rebellion), left)
 	return []
+
+
+## Who leads the bands of [param rebellion], and what the [param index]th of the others fights as: strangers to their ruler as their race does.
+static func leader_of(content: ContentDB, rebellion: RebellionState) -> String:
+	var race: RaceDef = content.races[rebellion.race] if rebellion != null and content.races.has(rebellion.race) else null
+	return race.rebel_leader if race != null and not race.rebel_leader.is_empty() else content.rebellions.leader
+
+
+static func _fighter(content: ContentDB, rebellion: RebellionState, kind: RebellionsDef.Kind, index: int) -> String:
+	var race: RaceDef = content.races[rebellion.race] if rebellion != null and content.races.has(rebellion.race) else null
+	return RebellionsDef.pick(race.rebel_troops, index) if race != null and not race.rebel_troops.is_empty() else kind.troop_at(index)
+
+
+## As what the rebels of [param rebellion] are counted among the people of their region.
+static func _people_of(content: ContentDB, rebellion: RebellionState) -> String:
+	if not rebellion.race.is_empty():
+		return rebellion.race
+	return Classes.SLAVE if _enslaved(rebellion) else content.regions.people_race
 
 
 static func _add_free(state: GameState, place: Vector2i, race: String, count: int) -> void:
@@ -788,7 +809,7 @@ static func refuge(state: GameState, seat: PlayerState, army: ArmyState, elsewhe
 static func go_home(content: ContentDB, state: GameState, seat: PlayerState, units: Array[UnitState]) -> void:
 	var place: Vector2i = seat.rebellion.place
 	if _enslaved(seat.rebellion):
-		_add_free(state, place, Classes.SLAVE, units.size())
+		_add_free(state, place, _people_of(content, seat.rebellion), units.size())
 		return
 	if EliteRaids.runs(seat):
 		EliteRaids.go_home(content, state, seat, units)
@@ -870,6 +891,7 @@ static func _break_free(content: ContentDB, state: GameState, seat: PlayerState,
 	var rebellion: RebellionState = seat.rebellion
 	if _enslaved(rebellion):
 		_calm_down(state, rebellion)
+		state.worlds[rebellion.place.x].regions.list[rebellion.place.y].bound.clear()
 		_set_free(content, state, rebellion.place, 0)
 	var soldiers: bool = rebellion.class_id == ClassesDef.SOLDIERS
 	if soldiers:
@@ -964,6 +986,12 @@ static func appease(content: ContentDB, state: GameState, seat: PlayerState) -> 
 		var places: Array[Vector2i] = Classes.regions_of(content, state, ruler.id)
 		if not places.has(place):
 			places.append(place)
+		for from: Vector2i in places:
+			freed.x += Classes.slaves_in(content, state, from)
+		Governance.free_all(content, state, ruler)
+		for from: Vector2i in places:
+			# Those of other races are counted already, and the others are counted anew as they are freed.
+			freed.x -= Classes.slaves_in(content, state, from)
 		for from: Vector2i in places:
 			freed += _set_free(content, state, from, leaves)
 		told.data["freed"] = freed.x

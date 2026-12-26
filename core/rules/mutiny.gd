@@ -76,7 +76,7 @@ static func rise(content: ContentDB, state: GameState, player: int, place: Vecto
 	var share: int = state.rng.range_int(kind.takes.x, kind.takes.y)
 	var camp_at: WorldPos = Rebellions._camp_spot(content, state, player, place, [])
 	var seat: PlayerState = Rebellions._new_seat(content, state, player, place)
-	var rebellion: RebellionState = Rebellions._begin(state, seat, player, ClassesDef.SOLDIERS, place)
+	var rebellion: RebellionState = Rebellions._begin(content, state, seat, player, ClassesDef.SOLDIERS, place)
 	var spots: Array[WorldPos] = []
 	if camp_at != null:
 		var camp: SiteState = SiteState.create(state.new_id(), content.get_site(rules.camp), camp_at)

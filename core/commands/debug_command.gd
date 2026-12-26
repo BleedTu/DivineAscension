@@ -29,6 +29,8 @@ extends Command
 ## - madden: every unit of the army gets [member amount] points of madness ([Madness]).
 ## - feed_nests: every nest that grows by food ([Broods]) gets [member amount] food; send_nests: each sends raiders now ([Bands]).
 ## - send_horde: from every home of a horde ([Horde]) one circle sets out when this month ends.
+## - sink_whale: a dead giant sinks into the deep of every sea ([Abyss]).
+## - take_region: the region at [member pos] goes to player [member owner] with all its sites and full control; whoever guards them is gone.
 ## - people: [member amount] more free people in the region where army [member army_id] stands ([Population]).
 ## - rebellion: the commoners of the region where army [member army_id] stands rise up when this month ends ([Rebellions]);
 ##   with [member def_id] "slaves" or "soldiers" all the player's slaves, or soldiers; with "leaders" the commander of the army, or a
@@ -40,11 +42,11 @@ extends Command
 const TYPE: String = "debug"
 const ACTIONS: PackedStringArray = ["resources", "add_units", "spawn_units", "heal", "kill", "refill", "teleport", "give_item", "take_site",
 	"spawn_group", "refill_slots", "give_trait", "level_up", "madden", "set_relation", "add_favor", "add_damage", "decree", "frost", "fog", "regions",
-	"people", "finish_buildings", "rebellion", "feed_nests", "send_nests", "send_horde"]
+	"people", "finish_buildings", "rebellion", "feed_nests", "send_nests", "send_horde", "sink_whale", "take_region"]
 ## Actions that act on an army.
 const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up", "madden", "people", "rebellion"]
 ## Actions that act on a place.
-const ON_PLACE: PackedStringArray = ["teleport", "take_site", "spawn_group", "spawn_units"]
+const ON_PLACE: PackedStringArray = ["teleport", "take_site", "take_region", "spawn_group", "spawn_units"]
 
 var action: String = ""
 var army_id: int = 0
@@ -100,6 +102,11 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		"take_site":
 			if state.site_at(pos) == null:
 				return CommandResult.refused(Lang.t("There is no site on that tile."))
+			if owner < 0 or owner >= state.players.size():
+				return CommandResult.refused(Lang.t("No such player."))
+		"take_region":
+			if RegionControl.on(state, pos.world) == null:
+				return CommandResult.refused(Lang.t("There are no regions there."))
 			if owner < 0 or owner >= state.players.size():
 				return CommandResult.refused(Lang.t("No such player."))
 		"spawn_group":
@@ -188,6 +195,21 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			for guard: ArmyState in state.armies_at(pos):
 				if guard.owner == GameState.NEUTRAL:
 					state.remove_army(guard.id)
+		"take_region":
+			var map: RegionMap = RegionControl.on(state, pos.world)
+			if map == null:
+				return []
+			for held: SiteState in RegionControl.sites_in(content, state, pos.world, map.region_at(pos.cell)):
+				for guard: ArmyState in state.armies_at(held.pos):
+					if guard.owner != owner:
+						state.remove_army(guard.id)
+				if content.get_site(held.def_id).capturable:
+					held.owner = owner
+			for player_id: int in state.players.size():
+				var strength: PackedByteArray = map.strength[player_id].duplicate()
+				for tile: int in map.tiles_of(map.region_at(pos.cell)):
+					strength[tile] = 100 if player_id == owner else 0
+				map.set_strength(player_id, strength)
 		"spawn_group":
 			if state.site_at(pos) == null:
 				Independents.spawn_band(content, state, def_id, pos)

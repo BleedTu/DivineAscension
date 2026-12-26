@@ -797,6 +797,16 @@ func _on_events(events: Array[GameEvent]) -> void:
 				if not horde_news.is_empty():
 					_say(horde_news)
 					_chronicle.add(horde_news)
+			GameEvent.STRANGERS_RULED:
+				if player_id == human:
+					var ruled: String = Lang.t("%s: the %s there obey you now. Decide how they live (K, Population).") % [
+						RegionInfo.name_of(DictRead.get_int(event.data, "world"), DictRead.get_int(event.data, "region")), RegionInfo.race_name(DictRead.get_string(event.data, "race"))]
+					_say(ruled)
+					_chronicle.add(ruled)
+			GameEvent.STANDING_SET:
+				if player_id == human:
+					_chronicle.add(Lang.t("The %s in your regions live as %s from now on.") % [RegionInfo.race_name(DictRead.get_string(event.data, "race")),
+						Game.content.classes.standing_named(DictRead.get_string(event.data, "standing")).name])
 			GameEvent.EGGS_TAKEN:
 				if player_id == human:
 					var eaten: int = DictRead.get_int(event.data, "food")

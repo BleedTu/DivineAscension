@@ -250,10 +250,12 @@ static func region_less(state: GameState, site: SiteState) -> bool:
 
 func _list_recruits(list: VBoxContainer, state: GameState, player: PlayerState, site: SiteState) -> void:
 	var faction: FactionDef = Game.content.get_faction(player.faction_id)
-	var offered: PackedStringArray = faction.recruits.duplicate() if faction != null else PackedStringArray()
+	var offered: PackedStringArray = Governance.recruits_at(Game.content, state, player, site)
+	if offered.is_empty():
+		list.add_child(Parchment.label(Lang.t("As they live now, none of the people here may serve you."), Parchment.FADED_INK, 14))
 	for unit_id: String in offered:
 		var unit: UnitDef = Game.content.get_unit(unit_id)
-		if unit == null or (unit.commander and not Game.content.get_site(site.def_id).recruit) or (unit.builder and region_less(state, site)):
+		if unit == null or (unit.commander and faction.recruits.has(unit_id) and not Game.content.get_site(site.def_id).recruit) or (unit.builder and region_less(state, site)):
 			continue
 		var command: RecruitCommand = RecruitCommand.create(player.id, site.id, unit_id, army_id)
 		# The command's own check: slots and money.

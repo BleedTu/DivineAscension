@@ -11,6 +11,15 @@ var tags: PackedStringArray = PackedStringArray()
 var slots: Dictionary[String, int] = {}
 ## Class id ([ClassesDef]) -> what this race calls it; the usual name for those not named.
 var classes: Dictionary[String, String] = {}
+## What people of this race think of a ruler of another race, in points of happiness, by faction id, race id or [constant
+## Governance.STRANGERS] (every other one); the first of those named counts.
+var opinions: Dictionary[String, int] = {}
+## The soldiers and commanders a ruler of another race can recruit in this one's towns (unit ids).
+var levy_soldiers: PackedStringArray = PackedStringArray()
+var levy_leaders: PackedStringArray = PackedStringArray()
+## What they rebel as ([Rebellions]): who leads each band, and the others in parts (unit id -> parts). "": like everybody.
+var rebel_leader: String = ""
+var rebel_troops: Dictionary[String, int] = {}
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> RaceDef:
@@ -22,9 +31,38 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RaceDef:
 	var called: Dictionary = DictRead.get_dict(data, "classes")
 	for class_id: Variant in called:
 		def.classes[str(class_id)] = DictRead.get_string(called, str(class_id))
+	var minds: Dictionary = DictRead.get_dict(data, "opinions")
+	for whom: Variant in minds:
+		def.opinions[str(whom)] = clampi(DictRead.get_int(minds, str(whom)), -100, 100)
+	var levies: Dictionary = DictRead.get_dict(data, "levies")
+	def.levy_soldiers = DictRead.get_string_array(levies, "soldiers")
+	def.levy_leaders = DictRead.get_string_array(levies, "leaders")
+	var rebels: Dictionary = DictRead.get_dict(data, "rebels")
+	def.rebel_leader = DictRead.get_string(rebels, "leader")
+	var troops: Dictionary = DictRead.get_dict(rebels, "troops")
+	for unit_id: Variant in troops:
+		def.rebel_troops[str(unit_id)] = maxi(DictRead.get_int(troops, str(unit_id)), 1)
+	if def.rebel_leader.is_empty() != def.rebel_troops.is_empty():
+		errors.append("race '%s': its rebels need a leader and troops" % def.id)
 	if def.id.is_empty():
 		errors.append("race without an id")
 	return def
+
+
+## Reports units, races and factions [param content] does not have.
+func check(content: ContentDB) -> void:
+	var units: PackedStringArray = levy_soldiers + levy_leaders + PackedStringArray(rebel_troops.keys())
+	if not rebel_leader.is_empty():
+		units.append(rebel_leader)
+	for unit_id: String in units:
+		if content.get_unit(unit_id) == null:
+			content.errors.append("race '%s' names unknown unit '%s'" % [id, unit_id])
+	for unit_id: String in levy_leaders + (PackedStringArray([rebel_leader]) if not rebel_leader.is_empty() else PackedStringArray()):
+		if content.get_unit(unit_id) != null and not content.get_unit(unit_id).commander:
+			content.errors.append("race '%s': '%s' leads nobody" % [id, unit_id])
+	for whom: String in opinions:
+		if whom != Governance.STRANGERS and not content.races.has(whom) and not content.factions.has(whom):
+			content.errors.append("race '%s' has an opinion of unknown '%s'" % [id, whom])
 
 
 ## Slot -> how many from [param data], for [param whose] errors.

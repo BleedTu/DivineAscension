@@ -30,9 +30,31 @@ class Kind:
 	var needs: PackedStringArray = PackedStringArray()
 	var ample: int = 100
 
+## How people of another race live under a ruler ([Governance]).
+class Standing:
+	var id: String = ""
+	var name: String = ""
+	var description: String = ""
+	## Points of happiness it costs them.
+	var minds: int = 0
+	## Whether they may become soldiers, commanders and elites.
+	var soldiers: bool = false
+	var leaders: bool = false
+	var elites: bool = false
+	## They are slaves, and none of the above counts.
+	var slaves: bool = false
+
 ## Every class as most factions have it, and where a faction's differ: faction id -> class id -> how it is there.
 var kinds: Dictionary[String, Kind] = {}
 var by_faction: Dictionary[String, Dictionary] = {}
+# "standings": from the one with the most rights down; the one strangers have at first, and the one slaves have who won their freedom; for how
+# many months a change holds; the blow when rights are taken, and what it costs while a dynasty of their own still stands.
+var standings: Array[Standing] = []
+var standing_first: String = ""
+var standing_freed: String = ""
+var standing_months: int = 6
+var degraded: int = 15
+var dynasty: int = 25
 # "happiness"
 var start: int = 60
 var thanks: int = 20
@@ -139,6 +161,28 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> ClassesDef
 			fields["id"] = str(class_id)
 			changed[str(class_id)] = _kind(fields)
 		def.by_faction[str(faction_id)] = changed
+	var ruling: Dictionary = DictRead.get_dict(data, "standings")
+	for entry: Dictionary in DictRead.get_dict_array(ruling, "list"):
+		var standing: Standing = Standing.new()
+		standing.id = DictRead.get_string(entry, "id")
+		standing.name = DictRead.get_string(entry, "name", standing.id)
+		standing.description = DictRead.get_string(entry, "description")
+		standing.minds = _percent(entry, "minds", 0)
+		standing.slaves = DictRead.get_bool(entry, "slaves", false)
+		standing.soldiers = DictRead.get_bool(entry, "soldiers", false) and not standing.slaves
+		standing.leaders = DictRead.get_bool(entry, "leaders", false) and not standing.slaves
+		standing.elites = DictRead.get_bool(entry, "elites", false) and not standing.slaves
+		def.standings.append(standing)
+	if def.standings.is_empty():
+		def.standings.append(Standing.new())
+	def.standing_first = DictRead.get_string(ruling, "first", def.standings[0].id)
+	def.standing_freed = DictRead.get_string(ruling, "freed", def.standing_first)
+	for named: String in [def.standing_first, def.standing_freed]:
+		if not def.has_standing(named):
+			errors.append("classes.json: unknown standing '%s'" % named)
+	def.standing_months = maxi(DictRead.get_int(ruling, "months", def.standing_months), 0)
+	def.degraded = _percent(ruling, "degraded", def.degraded)
+	def.dynasty = _percent(ruling, "dynasty", def.dynasty)
 	var mood: Dictionary = DictRead.get_dict(data, "happiness")
 	def.start = _percent(mood, "start", def.start)
 	def.thanks = _percent(mood, "thanks", def.thanks)
@@ -246,6 +290,23 @@ func check(content: ContentDB) -> void:
 	for faction_id: String in by_faction:
 		if content.get_faction(faction_id) == null:
 			content.errors.append("classes.json names unknown faction '%s'" % faction_id)
+
+
+func has_standing(id: String) -> bool:
+	return standings.any(func(standing: Standing) -> bool: return standing.id == id)
+
+
+## The standing [param id]; the one with the most rights when there is none such.
+func standing_named(id: String) -> Standing:
+	for known: Standing in standings:
+		if known.id == id:
+			return known
+	return standings[0]
+
+
+## How far down [param standing] is: 0 for the one with the most rights.
+func rank_of(standing_held: Standing) -> int:
+	return standings.find(standing_held)
 
 
 ## Class [param class_id] as it is for [param faction_id] ("": nobody's people).

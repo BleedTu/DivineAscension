@@ -183,7 +183,7 @@
 		  "battle_layout": "anemone_belt", "symbol": "B", "color": "#4f9a80", "income": {"stone": 2}, "glow": "#f4ecd088"},
 		{"id": "naga_outpost", "name": "Naga Outpost (placeholder)", "faction": "naga", "traits": ["naga_grudge", "deep_view", "outpost_watch"], "race": "naga", "people": 25, "housing": 40,
 		  "post": {"naga_guard": 6, "naga_tidehunter": 5, "naga_venomseer": 1}, "battle_layout": "anemone_belt", "symbol": "O", "color": "#5a9aa0", "income": {"food": 3, "gold": 2}, "glow": "#c8f4ff88"},
-		{"id": "naga_town", "name": "Naga Settlement (placeholder)", "faction": "naga", "traits": ["naga_fed", "naga_grudge", "naga_heir"], "race": "naga", "people": 90, "elites": 3, "housing": 160,
+		{"id": "naga_town", "levy_slots": 1, "name": "Naga Settlement (placeholder)", "faction": "naga", "traits": ["naga_fed", "naga_grudge", "naga_heir"], "race": "naga", "people": 90, "elites": 3, "housing": 160,
 		  "post": {"naga_princess": 1, "naga_guard": 6, "naga_tidehunter": 3, "naga_venomseer": 1}, "battle_layout": "anemone_belt", "symbol": "N", "color": "#58b89a", "income": {"gold": 6}, "glow": "#f4ecd099"},
 		{"id": "temple_of_neptune", "name": "Temple of Neptune", "faction": "naga", "traits": ["naga_heartland", "naga_sacred", "naga_grudge", "lost_trident"], "race": "naga", "people": 10, "elites": 5, "housing": 20,
 		  "post": {"naga_elder": 1, "naga_guard": 8, "naga_tidehunter": 3, "naga_constrictor": 1}, "battle_layout": "anemone_garden", "symbol": "T", "color": "#4a9ac8", "income": {"white_gems": 1}, "holy": true, "glow": "#9fe0ffcc"},

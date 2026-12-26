@@ -85,6 +85,9 @@ var shares: Dictionary[String, Vector2i] = {}
 ## and hundredths of gold.
 var ruler: int = UNKNOWN_RULER
 var taxes: Dictionary[String, int] = {}
+## How people of other races live under it (race -> standing, [Governance]), and the month each was last set.
+var standings: Dictionary[String, String] = {}
+var standings_set: Dictionary[String, int] = {}
 var moods: Dictionary[String, ClassMood] = {}
 var paid: int = 100
 var wages: int = 0
@@ -121,6 +124,9 @@ func to_dict() -> Dictionary:
 		"ruler": ruler, "taxes": taxes.duplicate(), "moods": ClassMood.told(moods), "paid": paid, "wages": wages}
 	if not marks.is_empty():
 		data["marks"] = marks.map(func(at: Vector3i) -> Array: return [at.x, at.y, at.z])
+	if not standings.is_empty():
+		data["standings"] = standings.duplicate()
+		data["standings_set"] = standings_set.duplicate()
 	if director != null:
 		data["director"] = director.to_dict()
 	if rebellion != null:
@@ -248,6 +254,12 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	player.alarms = _read_pairs(data, "alarms")
 	for site_id: Variant in DictRead.get_array(data, "searched"):
 		player.searched.append(roundi(DictRead.to_float(site_id)))
+	var ruled: Dictionary = DictRead.get_dict(data, "standings")
+	for race: Variant in ruled:
+		player.standings[str(race)] = DictRead.get_string(ruled, str(race))
+	var ruled_since: Dictionary = DictRead.get_dict(data, "standings_set")
+	for race: Variant in ruled_since:
+		player.standings_set[str(race)] = DictRead.get_int(ruled_since, str(race))
 	var set_taxes: Dictionary = DictRead.get_dict(data, "taxes")
 	for key: Variant in set_taxes:
 		player.taxes[str(key)] = clampi(DictRead.get_int(set_taxes, str(key)), 0, 100)
