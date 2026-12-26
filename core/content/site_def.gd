@@ -44,6 +44,10 @@ var recruit_slots: int = 1
 ## Where regions have a population ([Population]): the people who live there when a game starts, the workers it needs to
 ## make anything, and how many groups of troops (no commanders) are recruited there each month though it is no home.
 var people: int = 0
+## Of which race they are (data/regions.json); "": the usual one. Beneath the sea only those of a race named here live anywhere. And how many more
+## of them are elites from the start.
+var race: String = ""
+var elites: int = 0
 var workers: int = 0
 ## How many elites must supervise it, where it needs workers ([Supervisors]).
 var supervisors: int = 0
@@ -127,6 +131,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 	def.recruit = DictRead.get_bool(data, "recruit", false)
 	def.recruit_slots = maxi(DictRead.get_int(data, "recruit_slots", 1), 1)
 	def.people = maxi(DictRead.get_int(data, "people"), 0)
+	def.race = DictRead.get_string(data, "race")
+	def.elites = maxi(DictRead.get_int(data, "elites"), 0)
 	def.workers = maxi(DictRead.get_int(data, "workers"), 0)
 	def.supervisors = maxi(DictRead.get_int(data, "supervisors", 1), 0) if def.workers > 0 else 0
 	def.housing = maxi(DictRead.get_int(data, "housing"), 0)

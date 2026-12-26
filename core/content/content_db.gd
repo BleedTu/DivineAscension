@@ -973,6 +973,14 @@ func _check_bands() -> void:
 			for kind: BandDef.Kind in band.brood.kinds:
 				if not units.has(kind.unit):
 					errors.append("band '%s' raises unknown unit '%s'" % [band.id, kind.unit])
+	for faction: FactionDef in factions.values():
+		if faction.dynasty != null and (get_unit(faction.dynasty.queen) == null or get_unit(faction.dynasty.heir) == null or get_site(faction.dynasty.palace) == null):
+			errors.append("faction '%s': its dynasty names an unknown unit or site" % faction.id)
+		if faction.relic != null and (get_item(faction.relic.item) == null or get_site(faction.relic.temple) == null):
+			errors.append("faction '%s': its relic names an unknown item or temple" % faction.id)
+	for site: SiteDef in sites.values():
+		if not site.race.is_empty() and not regions.people_growth.has(site.race):
+			errors.append("site '%s': people of unknown race '%s'" % [site.id, site.race])
 
 
 ## Shows the content's names, descriptions and texts in the player's language ([Lang]); the data stays English.
@@ -1003,6 +1011,9 @@ func _translate() -> void:
 		if faction.coalitions != null:
 			for banner: CoalitionsDef.Banner in faction.coalitions.banners:
 				defs.append(banner)
+	for race: RaceDef in races.values():
+		for class_id: String in race.classes:
+			race.classes[class_id] = Lang.t(race.classes[class_id])
 	for def: Object in defs:
 		for field: String in ["name", "description", "text"]:
 			var value: Variant = def.get(field)

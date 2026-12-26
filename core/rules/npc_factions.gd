@@ -103,15 +103,17 @@ const GRUDGE_CHANCE: int = 40
 static func month_passed(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for player: PlayerState in state.players:
-		if not player.npc or player.eliminated:
+		if not player.npc or player.eliminated or player.fallen:
 			continue
 		var faction: FactionDef = content.get_faction(player.faction_id)
 		if faction == null:
 			continue
 		for site: SiteState in state.sites_of(player.id):
 			var def: SiteDef = content.get_site(site.def_id)
-			if def != null and not def.post.is_empty():
+			if def != null and not def.post.is_empty() and not Dynasty.empty(player):
 				_refill(content, state, player, faction, site, def)
+		if faction.from_people and state.turn % 12 == 0:
+			_elites_rise(content, state, player, faction)
 		events.append_array(_patrol(content, state, player, faction))
 	return events
 
@@ -163,7 +165,10 @@ static func _raise_patrol(content: ContentDB, state: GameState, player: PlayerSt
 		led = led or def.commander
 		for resource: String in price:
 			total[resource] = (total[resource] if total.has(resource) else 0) + price[resource] * faction.patrol_units[unit_id]
-	if not led or not (free or Economy.can_afford(player, total)):
+	var many: int = 0
+	for unit_id: String in faction.patrol_units:
+		many += faction.patrol_units[unit_id]
+	if not led or not (free or (Economy.can_afford(player, total) and take_people(content, state, player, faction, many))):
 		return null
 	if not free:
 		Economy.pay(player, total)
@@ -428,12 +433,59 @@ static func _refill(content: ContentDB, state: GameState, player: PlayerState, f
 		if price.is_empty():
 			continue
 		for _i: int in missing:
-			if not Economy.can_afford(player, price):
+			if not Economy.can_afford(player, price) or not take_people(content, state, player, faction, 1):
 				return
 			Economy.pay(player, price)
 			if army == null:
 				army = _new_army(state, player.id, site.pos)
 			_enlist(content, state, army, unit_def)
+
+
+## [param count] people of [param player]'s race become soldiers, taken from its regions where most are free; false when there are not as many (at
+## least [constant KEPT] stay in each region). Always true for those whose soldiers do not come from their people, and in games without them.
+static func take_people(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, count: int) -> bool:
+	if not faction.from_people:
+		return true
+	var race: String = Population.race_of(content, content.get_unit(faction.commander))
+	var regions: Array[RegionMap.Region] = []
+	var free: int = 0
+	var counted: bool = false
+	for site: SiteState in state.sites_of(player.id):
+		counted = counted or Population.on(state, site.pos.world) != null
+		var region: RegionMap.Region = Population.region_at(state, site.pos)
+		if region != null and not regions.has(region) and region.free.has(race):
+			regions.append(region)
+			free += maxi(region.free[race] - KEPT, 0)
+	if not counted:
+		return true
+	if free < count:
+		return false
+	for _one: int in count:
+		var most: RegionMap.Region = regions[0]
+		for region: RegionMap.Region in regions:
+			most = region if region.free[race] > most.free[race] else most
+		most.free[race] -= 1
+	return true
+
+
+const KEPT: int = 5
+## At most one in so many of its people is one of the elites (the elders of the Naga).
+const ELITES_OF: int = 15
+
+
+## Once a year one of its people rises to the elites in each region with a site of theirs ([member ClassesDef.elite_sites]), while there are few.
+static func _elites_rise(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef) -> void:
+	var race: String = Population.race_of(content, content.get_unit(faction.commander))
+	var done: Array[RegionMap.Region] = []
+	for site: SiteState in state.sites_of(player.id):
+		var region: RegionMap.Region = Population.region_at(state, site.pos)
+		if region == null or done.has(region) or not content.classes.elite_sites.has(site.def_id) or not region.free.has(race):
+			continue
+		done.append(region)
+		var elites: int = region.elites[race] if region.elites.has(race) else 0
+		if region.free[race] > maxi(KEPT, elites * ELITES_OF):
+			region.free[race] -= 1
+			region.elites[race] = elites + 1
 
 
 static func _has_commander(content: ContentDB, def: SiteDef) -> bool:

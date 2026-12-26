@@ -99,7 +99,8 @@ func _people() -> VBoxContainer:
 		if not races.has(race):
 			races.append(race)
 	for race: String in races:
-		TileWindow._line(table, TileBar.icon("people", 18.0), RegionInfo.race_name(race), PackedStringArray(["%d" % (lives.free[race] if lives.free.has(race) else 0),
+		var called: String = RegionInfo.class_name_of(race, ClassesDef.COMMONERS)
+		TileWindow._line(table, TileBar.icon("people", 18.0), RegionInfo.race_name(race) if called.is_empty() else "%s: %s" % [RegionInfo.race_name(race), called], PackedStringArray(["%d" % (lives.free[race] if lives.free.has(race) else 0),
 			"%d" % (working[race] if working.has(race) else 0), "%+d" % (born[race] if born.has(race) else 0)]))
 	column.add_child(table)
 	column.add_child(TileWindow.told("ration", Lang.t("%d people live here, the land feeds %d of them") % [people.free + people.working + people.elites, mini(people.start, people.free + people.working + people.elites)]))
@@ -117,9 +118,12 @@ func _people() -> VBoxContainer:
 	if people.moved != 0:
 		column.add_child(TileWindow.told("moving", RegionInfo.moved_text(people.moved)))
 	if people.elites > 0:
-		column.add_child(TileWindow.told("elite", Lang.n("%d of them is an Elite", "%d of them are Elites", people.elites) % people.elites))
-	column.add_child(TileWindow.told("elite", Lang.t("Supervisors at work: %d of the %d its buildings need") % [people.elites - Supervisors.idle(Game.content, state, Vector2i(world, region)),
-		Supervisors.wanted(Game.content, state, Vector2i(world, region))]))
+		var own_name: String = RegionInfo.class_name_of(Population.main_race(lives), ClassesDef.ELITES)
+		column.add_child(TileWindow.told("elite", Lang.n("%d of them is an Elite", "%d of them are Elites", people.elites) % people.elites if own_name.is_empty()
+			else "%s: %d" % [own_name, people.elites]))
+	if Supervisors.wanted(Game.content, state, Vector2i(world, region)) > 0 or people.elites > 0 and not state.worlds[world].regions.seabed:
+		column.add_child(TileWindow.told("elite", Lang.t("Supervisors at work: %d of the %d its buildings need") % [people.elites - Supervisors.idle(Game.content, state, Vector2i(world, region)),
+			Supervisors.wanted(Game.content, state, Vector2i(world, region))]))
 	column.add_child(TileWindow.told("flag", RegionInfo.obeyed(people.commander)))
 	return column
 

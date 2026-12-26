@@ -372,6 +372,7 @@ func _build() -> void:
 		_close_land_windows()
 		_recruit_window.open(site_id, map_view.selected_army))
 	commander_panel.build_requested.connect(func(_army: int) -> void: open_land())
+	commander_panel.offer_requested.connect(func(army: int) -> void: Game.submit(OfferRelicCommand.create(Game.core.state.current().id, army)))
 
 	_new_game_dialog = NewGameDialog.new()
 	root.add_child(_new_game_dialog)
@@ -772,6 +773,11 @@ func _on_events(events: Array[GameEvent]) -> void:
 					var slipped: String = minds_text(event)
 					_say(slipped)
 					_chronicle.add(slipped)
+			GameEvent.QUEEN_FELL, GameEvent.QUEEN_CROWNED, GameEvent.DYNASTY_FELL, GameEvent.RELIC_OFFERED:
+				var heard: String = dynasty_text(event, human)
+				if not heard.is_empty():
+					_say(heard)
+					_chronicle.add(heard)
 			GameEvent.SITE_BLOCKED:
 				if DictRead.get_int(event.data, "owner", -99) == human:
 					var settled: String = _blocked_text(event)
@@ -921,7 +927,9 @@ func _on_events(events: Array[GameEvent]) -> void:
 			GameEvent.RELATION_CHANGED:
 				var told_relation: String = relation_text(event.data, human)
 				if not told_relation.is_empty():
-					_say(told_relation)
+					if DictRead.get_string(event.data, "why") != "gift":
+						# The gift itself says it better ([method dynasty_text]).
+						_say(told_relation)
 					_chronicle.add(told_relation)
 			GameEvent.GATE_CROSSED:
 				if DictRead.get_int(event.data, "owner") == human:
@@ -1429,6 +1437,29 @@ func _threat_text(data: Dictionary, viewer: int) -> String:
 			return Lang.t("%s are about to attack your army at (%d, %d): the battle is fought when this month ends.") % [
 				who, at.cell.x, at.cell.y]
 	return ""
+
+
+## The news about the rulers of an NPC faction ([Dynasty]) and its lost treasure ([Relics]) for [param viewer]; "" when they never heard of
+## that faction: they have seen none of its places.
+static func dynasty_text(event: GameEvent, viewer: int) -> String:
+	var state: GameState = Game.core.state
+	var seat: PlayerState = state.players[DictRead.get_int(event.data, "faction")]
+	var by: int = DictRead.get_int(event.data, "by", -1)
+	if by != viewer and not state.sites.values().any(func(site: SiteState) -> bool:
+			return Game.content.get_site(site.def_id) != null and Game.content.get_site(site.def_id).faction == seat.faction_id and Sight.explored(state, viewer, site.pos)):
+		return ""
+	var heirs: int = DictRead.get_int(event.data, "heirs")
+	match event.type:
+		GameEvent.QUEEN_FELL:
+			return Lang.n("The Queen of %s is dead. %d princess is left to follow her.", "The Queen of %s is dead. %d princesses are left to follow her.", heirs) % [seat.name, heirs]
+		GameEvent.QUEEN_CROWNED:
+			return Lang.t("%s have crowned a new Queen.") % seat.name if heirs > 0 else Lang.t("%s have crowned a new Queen, the last of her line.") % seat.name
+		GameEvent.DYNASTY_FELL:
+			return Lang.t("The Queen and every princess are dead: %s have fallen.") % seat.name
+	var item: ItemDef = Game.content.get_item(DictRead.get_string(event.data, "item"))
+	if by == viewer:
+		return Lang.t("The %s is home. %s will never forget what you did for them.") % [item.name, seat.name]
+	return Lang.t("%s have found the %s and brought it home.") % [seat.name, item.name] if by == seat.id else Lang.t("%s brought the %s home to %s.") % [state.players[by].name if by >= 0 else "", item.name, seat.name]
 
 
 ## The message for madness that took hold in an army of yours ([Madness]).

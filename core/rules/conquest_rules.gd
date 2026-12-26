@@ -320,6 +320,9 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	Broods.forget(site)
 	site.owner = army.owner
 	events.append(GameEvent.make(GameEvent.SITE_CAPTURED, {"site": site.id, "player": army.owner, "from": previous}))
+	var hidden: GameEvent = Relics.found(content, state, army, site)
+	if hidden != null:
+		events.append(hidden)
 	if loot_event != null and not events.has(loot_event):
 		events.append(loot_event)
 	return events

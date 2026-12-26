@@ -22,11 +22,12 @@ const TRIES: int = 30
 static func month_passed(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for player: PlayerState in state.players:
-		var faction: FactionDef = content.get_faction(player.faction_id) if player.npc and not player.eliminated else null
+		var faction: FactionDef = content.get_faction(player.faction_id) if player.npc and not player.eliminated and not player.fallen else null
 		if faction == null:
 			continue
 		for kind: FactionDef.Warband in faction.warbands:
-			_gather(content, state, player, faction, kind)
+			if not kind.searches or Relics.missing(content, state, player):
+				_gather(content, state, player, faction, kind)
 			for army: ArmyState in state.armies_of(player.id, true).duplicate():
 				if army.band != null and army.band.def_id == kind.band and army.attack_target == null:
 					events.append_array(_month(content, state, player, faction, kind, army))
@@ -50,7 +51,10 @@ static func _gather(content: ContentDB, state: GameState, player: PlayerState, f
 		var total: Dictionary[String, int] = {}
 		for unit_id: String in members:
 			_add(total, faction.price_of(content.get_unit(unit_id)), members[unit_id])
-		if not Economy.can_afford(player, total):
+		var many: int = 0
+		for unit_id: String in members:
+			many += members[unit_id]
+		if not Economy.can_afford(player, total) or not NpcFactions.take_people(content, state, player, faction, many):
 			return
 		Economy.pay(player, total)
 		var army: ArmyState = NpcFactions.raise(content, state, player.id, home.pos, members)
@@ -68,6 +72,8 @@ static func _add(total: Dictionary[String, int], price: Dictionary[String, int],
 
 static func _month(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, kind: FactionDef.Warband, army: ArmyState) -> Array[GameEvent]:
 	var band: BandState = army.band
+	if Relics.carried(content, player, army) != null and Relics.temple_of(content, state, player) != null:
+		return _bring_home(content, state, player, army)
 	var home: SiteState = state.get_site(band.home)
 	if home == null or home.owner != player.id:
 		home = _nearest_home(state, player, kind, army)
@@ -95,6 +101,17 @@ static func _month(content: ContentDB, state: GameState, player: PlayerState, fa
 		BandState.HOME:
 			return _month_home(content, state, army, home, kind)
 	band.idle -= 1
+	if kind.searches:
+		var place: SiteState = state.get_site(band.mark)
+		if place == null or place.owner == player.id:
+			# They were there, and it was not.
+			if place != null and not player.searched.has(place.id):
+				player.searched.append(place.id)
+			_go_home(band)
+			return _month_home(content, state, army, home, kind) if home != null else [] as Array[GameEvent]
+		var way: Array[GameEvent] = _search(content, state, army, place, kind)
+		if not way.is_empty() or army.attack_target != null:
+			return way
 	var prey: WorldPos = _prey(content, state, army, kind)
 	if prey != null:
 		var move: Bands.Move = Bands._walk_to(content, state, army, prey, {})
@@ -111,6 +128,39 @@ static func _month(content: ContentDB, state: GameState, player: PlayerState, fa
 		band.goal = _next_ground(content, state, army, middle, kind)
 		band.lose_way()
 	return Gatherers._walk(content, state, army) if band.goal != null else [] as Array[GameEvent]
+
+
+## The treasure is found: straight to the temple with it.
+static func _bring_home(content: ContentDB, state: GameState, player: PlayerState, army: ArmyState) -> Array[GameEvent]:
+	var temple: SiteState = Relics.temple_of(content, state, player)
+	if army.pos.equals(temple.pos):
+		army.band.errand = BandState.HOME
+		army.band.goal = null
+		army.band.lose_way()
+		return Relics.offer(content, state, army, player)
+	if army.band.goal == null or not army.band.goal.equals(temple.pos):
+		army.band.errand = BandState.HOME
+		army.band.goal = temple.pos.duplicate_pos()
+		army.band.lose_way()
+	return Gatherers._walk(content, state, army)
+
+
+## The searching band [param army] goes for [param place] when it can get there and is strong enough; nothing otherwise.
+static func _search(content: ContentDB, state: GameState, army: ArmyState, place: SiteState, kind: FactionDef.Warband) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	var against: float = NpcFactions.power_of(content, ConquestRules.hostile_armies_at(content, state, place.pos, army.owner)) \
+		+ ConquestRules.garrison_power(content, state, place, army.owner)
+	if not Relations.can_attack(content, state, army.owner, place.owner) or NpcFactions.power_of(content, [army]) < kind.odds * against:
+		return events
+	var move: Bands.Move = Bands._walk_to(content, state, army, place.pos, {})
+	if move == null:
+		return events
+	army.band.lose_way()
+	army.band.goal = null
+	events = Bands._carry_out(state, move)
+	if move.target == null and army.pos.equals(place.pos):
+		events.append_array(ConquestRules.enter(content, state, army))
+	return events
 
 
 static func _month_home(content: ContentDB, state: GameState, army: ArmyState, home: SiteState, kind: FactionDef.Warband) -> Array[GameEvent]:
@@ -133,7 +183,9 @@ static func _go_home(band: BandState) -> void:
 static func _set_out(content: ContentDB, state: GameState, army: ArmyState, home: SiteState, kind: FactionDef.Warband) -> void:
 	var band: BandState = army.band
 	var target: SiteState = home
-	if not kind.against.is_empty():
+	if kind.searches:
+		target = Relics.next_place(content, state, state.players[army.owner], army) if Relics.missing(content, state, state.players[army.owner]) else null
+	elif not kind.against.is_empty():
 		target = null
 		var costs: Dictionary[String, int] = Gatherers._costs(content, army)
 		var raided: PlayerState = NpcFactions.seat_of(state, kind.against)
@@ -163,7 +215,7 @@ static func _refill(content: ContentDB, state: GameState, player: PlayerState, f
 			missing -= 1 if unit.def_id == unit_id else 0
 		for _i: int in missing:
 			var price: Dictionary[String, int] = faction.price_of(def)
-			if not Economy.can_afford(player, price):
+			if not Economy.can_afford(player, price) or not NpcFactions.take_people(content, state, player, faction, 1):
 				return
 			Economy.pay(player, price)
 			NpcFactions._enlist(content, state, army, def)
@@ -186,6 +238,8 @@ static func _prey(content: ContentDB, state: GameState, army: ArmyState, kind: F
 	var best: WorldPos = null
 	for other: ArmyState in state.armies_within(army.pos.world, near):
 		var site: SiteState = state.site_at(other.pos)
+		if kind.watch and other.owner < 0 and Bands.is_animals(content, other) and content.bands[other.band.def_id].hunts == null:
+			continue
 		if not Gatherers._is_foe(content, state, army, other) or not kind.ground.has(map.terrain_at(other.pos.cell)) or not _wants(state, kind, other.owner) \
 				or (site != null and (not kind.takes_sites or ConquestRules.garrisoned_against(content, state, site, army.owner))):
 			continue

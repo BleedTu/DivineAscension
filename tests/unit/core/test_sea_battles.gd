@@ -133,3 +133,30 @@ func test_a_sunken_city_is_captured_like_a_town_and_has_no_walls() -> void:
 	assert_true(result.ok, result.reason)
 	assert_eq(city.owner, 0)
 	assert_eq(Economy.income_of(core.content, core.state, 0)["gold"], before + core.content.get_site("town").income["gold"], "worth as much as a town")
+
+
+func _stings_in(attacker: String, layout: String) -> int:
+	var content: ContentDB = TestFixtures.content()
+	var sides: Array[ArmyState] = []
+	for side: int in 2:
+		var army: ArmyState = ArmyState.new()
+		army.id = side + 1
+		army.owner = side
+		army.pos = WorldPos.at(0, Vector2i(side, 0))
+		for index: int in (12 if side == 0 else 6):
+			army.units.append(UnitState.create((side + 1) * 1000 + index, content.get_unit(attacker if side == 0 else "naga_guard")))
+		sides.append(army)
+	var report: Dictionary = Battle.fight(content, GameRng.from_seed(4), [sides[0]] as Array[ArmyState], [sides[1]] as Array[ArmyState],
+		Battle.Setting.of("terrace_steps", layout)).to_dict()
+	var stings: int = 0
+	for action: Dictionary in report["actions"]:
+		if action["kind"] == "tick" and action["actor"] == 0:
+			stings += 1
+			assert_lt(DictRead.get_int(action, "unit"), 2000, "the Naga behind them are never stung")
+	return stings
+
+
+func test_anemones_sting_strangers_and_spare_the_naga() -> void:
+	assert_gt(_stings_in("deep_one_ravager", "anemone_belt"), 0)
+	assert_eq(_stings_in("naga_guard", "anemone_belt"), 0)
+	assert_eq(_stings_in("deep_one_ravager", ""), 0)

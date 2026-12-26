@@ -37,7 +37,7 @@
 	},
 	"wealth": {
 		"_comment": "spend = percent of what they own that people use up each month. Commoners rise to elites where prosperity is at least rise_from and one of rise_sites stands: rise percent of the free ones a month (at least one), until most percent of a region's people are elites. start = how many elites live around each player's home when a game starts, at least and at most.",
-		"spend": 10, "rise_from": 60, "rise": 1, "most": 25, "rise_sites": ["town", "citadel", "villa"], "start": [3, 5]
+		"spend": 10, "rise_from": 60, "rise": 1, "most": 25, "rise_sites": ["town", "citadel", "villa", "naga_palace", "naga_city", "naga_town", "serpent_shrine"], "start": [3, 5]
 	},
 	"housing": {
 		"_comment": "Where people live (core/rules/housing.gd). land = places every region has beside those of its settlements (housing in data/sites.json). elite, commoner, slave = hundredths of a place each of them takes; elites are housed first, slaves last. Those who need room lose crowd points of happiness for every 10 percent of people too many, crowd_most at most. Births fall by as many percent as there are people too many, down to births percent. Rebellion grows slaves_outside times as fast among slaves without a place.",

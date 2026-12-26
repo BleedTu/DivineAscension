@@ -41,6 +41,12 @@ const ARMY_WORN: String = "army_worn"
 ## Madness took hold of units of an army ([Madness]): army, owner, pos, rose (trait id -> units that reached that level), turned (became
 ## Deep Ones), kept (these serve on), left (walked off).
 const MINDS_SLIPPED: String = "minds_slipped"
+## An NPC faction with a dynasty ([Dynasty]): its queen is dead ({faction, heirs}), an heir was crowned ({faction, heirs, pos}), or nobody is left
+## ({faction}). And its lost treasure was brought to its temple ([Relics]: {faction, by, item, pos}).
+const QUEEN_FELL: String = "queen_fell"
+const QUEEN_CROWNED: String = "queen_crowned"
+const DYNASTY_FELL: String = "dynasty_fell"
+const RELIC_OFFERED: String = "relic_offered"
 ## Gatherers of an NPC faction settled at somebody's site ([Gatherers]): site, owner, by (player), band, months, pos.
 const SITE_BLOCKED: String = "site_blocked"
 ## A site began to rumble (it erupts when the month ends), erupted, or has run dry: site, owner, pos.

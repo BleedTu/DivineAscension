@@ -114,7 +114,14 @@ static func army_name(army: ArmyState) -> String:
 static func race_name(race: String) -> String:
 	if race == Classes.SLAVE:
 		return Lang.t("Slaves")
-	return Lang.t("Human") if race == "human" else race.capitalize()
+	return Game.content.races[race].name if Game.content.races.has(race) else race.capitalize()
+
+
+## What the people of [param race] call class [param class_id] ([member RaceDef.classes]); "" for those who have no names of their own.
+static func class_name_of(race: String, class_id: String) -> String:
+	if not Game.content.races.has(race) or not Game.content.races[race].classes.has(class_id):
+		return ""
+	return Game.content.races[race].classes[class_id]
 
 
 ## How well fed the people of a region are and what comes of it ([Provision]).

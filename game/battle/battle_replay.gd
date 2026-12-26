@@ -210,6 +210,9 @@ var _snap_banner: PackedInt32Array = PackedInt32Array()
 ## For the cards close up: which slot each unit has, by its id; its army's colour, how solid it is itself, its share of health, and the
 ## colours of its card and of the light and dark edges of its frame.
 var _snap_slots: Dictionary[int, int] = {}
+## The squares with something that stings, and its picture ([method _draw_belt]).
+var _belt: Array[Vector2] = []
+var _belt_art: Texture2D = null
 var _snap_color: PackedColorArray = PackedColorArray()
 var _snap_solid: PackedFloat32Array = PackedFloat32Array()
 var _snap_share: PackedFloat32Array = PackedFloat32Array()
@@ -801,6 +804,11 @@ func _load_field(field: Dictionary, keep_view: bool = false) -> void:
 	_ground_variants = PlaceholderArt.terrain_variants(terrain_id)
 	_ground_key = hash([terrain_id, DictRead.get_array(field, "objects").size()])
 	_patches = _make_patches(_ground, terrain_id.hash()) if _ground_art == null and _ground_variants.is_empty() else null
+	var stinging: Dictionary = DictRead.get_dict(field, "belt")
+	_belt_art = PlaceholderArt.picture("battle", DictRead.get_string(stinging, "object")) if not stinging.is_empty() else null
+	_belt.clear()
+	for pair: Variant in DictRead.get_array(stinging, "cells"):
+		_belt.append(DictRead.to_vector2(pair))
 	_objects.clear()
 	_wall_x = DictRead.get_int(field, "wall_x", -1)
 	_wall_at.clear()
@@ -1308,10 +1316,22 @@ func _draw_object_layer() -> void:
 		var def_a: String = DictRead.get_string(_objects[a], "def")
 		var def_b: String = DictRead.get_string(_objects[b], "def")
 		return def_a < def_b or (def_a == def_b and a < b))
+	_draw_belt()
 	for object_id: int in ids:
 		_draw_object(_objects[object_id])
 	_draw_walk()
 	_pen = self
+
+
+## What stings before the defenders ([member Battlefield.belt]): every other one mirrored, a little larger than its square.
+func _draw_belt() -> void:
+	if _belt_art == null:
+		return
+	for cell: Vector2 in _belt:
+		var square: Rect2 = Rect2(_origin + cell * _cell, Vector2(_cell, _cell)).grow(_cell * 0.12)
+		if (int(cell.x) * 7 + int(cell.y) * 3) % 2 == 0:
+			square = Rect2(square.position.x, square.position.y, -square.size.x, square.size.y)
+		_pen.draw_texture_rect(_belt_art, square, false)
 
 
 ## The walk behind every piece of wall that stands, on which the defender's archers stand.

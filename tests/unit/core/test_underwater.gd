@@ -336,7 +336,6 @@ func test_the_sea_floor_has_regions_of_its_own() -> void:
 		assert_eq(map.region_at(map.list[region].centre), region)
 		names[game.content.regions.name_of(map.list[region].words)] = true
 	assert_eq(names.size(), in_biome.size(), "no name twice")
-	assert_null(Population.on(state, below), "nobody lives there yet")
 	var palace: SiteState = state.sites_on(below).filter(func(site: SiteState) -> bool: return site.def_id == "naga_palace")[0]
 	assert_eq(map.list[map.region_at(palace.pos.cell)].centre, palace.pos.cell, "the palace is the heart of its region")
 	assert_gt(RegionControl.control_of(game.content, state, palace.owner, below, map.region_at(palace.pos.cell)), 50)

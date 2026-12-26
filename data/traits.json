@@ -22,6 +22,7 @@
 		{"id": "ethereal", "name": "Ethereal", "description": "Swords, arrows and clubs pass through it three times in four.", "rules": ["ethereal"]},
 		{"id": "undead", "name": "Undead", "description": "Knows no fear and no poison; holy light burns it.", "rules": ["fearless", "unshaken"], "resist": {"poison": 100, "cold": 25, "radiant": -50}},
 		{"id": "mechanical", "name": "Mechanical", "description": "A thing of metal and craft: fearless and untouched by poison, but no spell or drain can heal it.", "rules": ["fearless", "unhealable", "unshaken"], "resist": {"poison": 100, "shock": -25}},
+		{"id": "touched_by_divinity", "name": "Touched by Divinity", "description": "It was once a god's. Whoever carries it is hard to harm by magic, and never drowns.", "stats": {"magic_resistance": 4}, "rules": ["water_breathing"]},
 		{"id": "demi_god", "name": "Demi-God", "description": "Its strength comes close to that of a divine being, but it has no divinity. Never flees, and no voice drives it mad.", "rules": ["fearless", "unshaken"]},
 		{"id": "fearless", "name": "Fearless", "description": "Never flees.", "rules": ["fearless"]},
 		{"id": "regeneration", "name": "Regeneration", "description": "Wounds close as it fights: heals 2 hit points every round.", "rules": {"regenerate": 2}},
