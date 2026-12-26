@@ -174,7 +174,10 @@ func test_patrols_hunt_animals_and_bring_the_meat() -> void:
 	var spire: SiteState = _homes().filter(func(site: SiteState) -> bool: return site.def_id == swarm.spire)[0]
 	var patrol: ArmyState = Swarm._leave(core.content, state, swarm.patrol, spire, Bands.guard_of(state, spire), Bands.guard_of(state, spire).units.slice(0, 20))
 	patrol.band.mark = spire.id
-	var at: WorldPos = Hive._beside(state, spire.pos, spire.pos, {})
+	var at: WorldPos = null
+	for cell: Vector2i in Hive._around(spire.pos.cell, 1, 1):
+		if Hive._is_free(state, WorldPos.at(below, cell), swarm.ground):
+			at = WorldPos.at(below, cell)
 	var prey: ArmyState = TestFixtures.add_army(core, GameState.NEUTRAL, at.cell, {"glass_swarm": 2}, below)
 	prey.band = BandState.create("glass_swarms", -1, BandState.WANDER)
 	var eaten: int = 0

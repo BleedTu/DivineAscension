@@ -15,14 +15,14 @@ func test_autoload_has_clean_content() -> void:
 
 func test_default_game_is_human_against_ai() -> void:
 	watch_signals(Game)
-	assert_true(Game.start_new_game(Game.default_setup(12)))
+	assert_true(Game.start_new_game(Game.default_setup(12, "", 128)))
 	assert_signal_emitted(Game, "game_started")
 	assert_false(Game.core.state.current().is_ai, "the human moves first")
 	assert_true(Game.core.state.players[1].is_ai)
 
 
 func test_end_turn_runs_the_ai_and_returns_to_the_human() -> void:
-	Game.start_new_game(Game.default_setup(12))
+	Game.start_new_game(Game.default_setup(12, "", 128))
 	watch_signals(Game)
 	assert_true(Game.end_turn())
 	assert_signal_emitted(Game, "events_happened")
@@ -31,18 +31,18 @@ func test_end_turn_runs_the_ai_and_returns_to_the_human() -> void:
 
 
 func test_refused_command_is_reported() -> void:
-	Game.start_new_game(Game.default_setup(12))
+	Game.start_new_game(Game.default_setup(12, "", 128))
 	watch_signals(Game)
 	assert_false(Game.submit(EndTurnCommand.create(1)))
 	assert_signal_emitted_with_parameters(Game, "command_refused", ["It is not your turn."])
 
 
 func test_save_and_load_through_a_file() -> void:
-	Game.start_new_game(Game.default_setup(33))
+	Game.start_new_game(Game.default_setup(33, "", 128))
 	Game.end_turn()
 	var saved: String = Game.core.state.checksum()
 	assert_eq(Game.save_game(SLOT), "")
-	Game.start_new_game(Game.default_setup(34))
+	Game.start_new_game(Game.default_setup(34, "", 128))
 	assert_ne(Game.core.state.checksum(), saved)
 	assert_eq(Game.load_game(SLOT), "")
 	assert_eq(Game.core.state.checksum(), saved)

@@ -16,6 +16,9 @@ Last updated 2026-12-26. This is the plan from here to the full game. The creati
    - Do they spread at a good pace? In test games 3 nests became 8 in about 6 years on a normal map.
    - Is starving a nest a good way to fight them?
    - Are raids on the coast rarer now, and does it feel right when they come?
+3. **Drowned cities in the Abyss, and bigger maps.** New games are 256 x 256 now (New game still offers 64, 128 and 512).
+   - The pressure of the Abyss wears down armies not born to it, 8% a month. Is the way to a Sunken City now a good challenge, or too much?
+   - A month's end takes about 0.8 seconds on 256 x 256. Does that bother you?
 
 ## What the game is to become
 

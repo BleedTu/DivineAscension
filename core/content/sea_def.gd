@@ -89,11 +89,11 @@ var strays: int = 0
 var stray_size: Vector2i = Vector2i(3, 7)
 var biomes: Array[Biome] = []
 ## The patches of the biome that lies in patches: one for this many tiles of water on a map of the base size (on a wider map as many
-## more tiles each, so their number grows with its side; always at least one), how many tiles each has, and how many tiles they keep from
-## land where there is room.
+## more tiles each, so their number grows with its side; always at least one), how many tiles each has, and how many tiles of the deep
+## lie around each at least, where there is room.
 var patch_waters: int = 520
 var patch_size: Vector2i = Vector2i(20, 40)
-var patch_shore: int = 0
+var patch_rim: int = 0
 ## The shelf goes on this many tiles beneath the deep sea before the edge drops away, the edge is this many tiles wide, and both wander by up
 ## to this many tiles.
 var shelf: float = 0.0
@@ -129,7 +129,7 @@ static func from_dict(data: Dictionary, world_id: String, errors: PackedStringAr
 	var spots: Dictionary = DictRead.get_dict(data, "patches")
 	def.patch_waters = maxi(DictRead.get_int(spots, "waters", def.patch_waters), 1)
 	def.patch_size = _span(spots, "size", def.patch_size)
-	def.patch_shore = clampi(DictRead.get_int(spots, "shore"), 0, 30)
+	def.patch_rim = clampi(DictRead.get_int(spots, "rim"), 0, 30)
 	var few: Dictionary = DictRead.get_dict(data, "strays")
 	def.strays = clampi(DictRead.get_int(few, "percent"), 0, 100)
 	def.stray_size = _span(few, "size", def.stray_size)

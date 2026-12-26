@@ -33,6 +33,17 @@ func _dive(army: ArmyState) -> CommandResult:
 	return core.submit(DiveCommand.create(0, army.id))
 
 
+## Whether a drowned city lies as near to [param cell] as the Abyss reaches around them.
+func _beside_a_ruin(sea: SeaDef, map: WorldMap, cell: Vector2i) -> bool:
+	for dy: int in range(-sea.patch_rim, sea.patch_rim + 1):
+		for dx: int in range(-sea.patch_rim, sea.patch_rim + 1):
+			var near: Vector2i = cell + Vector2i(dx, dy)
+			var biome: SeaDef.Biome = sea.biome_of(map.terrain_at(near)) if map.in_bounds(near) else null
+			if biome != null and biome.place == SeaDef.PATCHES:
+				return true
+	return false
+
+
 func test_the_world_beneath_the_sea_follows_the_sea_above() -> void:
 	var game: GameCore = TestFixtures.new_core(77)
 	var below: int = game.state.world_index_of("underwater")
@@ -52,8 +63,8 @@ func test_the_world_beneath_the_sea_follows_the_sea_above() -> void:
 				under_land += 0 if biome == null else 1
 			elif biome != null:
 				places[biome.place] = true
-				if biome.place == SeaDef.DEEP:
-					assert_true(sea.deep.has(above.terrain_at(cell)), "the Abyss only under the deep")
+				if biome.place == SeaDef.DEEP and not sea.deep.has(above.terrain_at(cell)):
+					assert_true(_beside_a_ruin(sea, floor_map, cell), "the Abyss only under the deep, and around the drowned cities")
 	assert_eq(under_land, 0, "rock under land")
 	assert_eq(places.size(), 5, "all five biomes: %s" % [places.keys()])
 	assert_gt(floor_map.currents.size(), 0)
@@ -241,6 +252,29 @@ func test_kelp_grows_in_the_south_too() -> void:
 	assert_between(kelp / float(kelp + coral), 0.3, 0.55, "groves of kelp among the coral")
 
 
+func test_drowned_cities_lie_in_the_abyss_and_nowhere_else() -> void:
+	var content: ContentDB = core.content
+	var sea: SeaDef = content.get_world("underwater").sea
+	for type_id: String in content.world_types:
+		for side: int in [64, 128]:
+			var land: WorldGenerator.Result = WorldGenerator.generate(content, content.get_world("mortal_realm"), GameRng.from_seed(side), 2, side, true, null, content.get_world_type(type_id))
+			var made: WorldMap = SeaGenerator.make(content.get_world("underwater"), land.map, GameRng.from_seed(side), sqrt(content.area_ratio("mortal_realm", side)))
+			var ruins: int = 0
+			var elsewhere: int = 0
+			for y: int in side:
+				for x: int in side:
+					var biome: SeaDef.Biome = sea.biome_of(made.terrain_at(Vector2i(x, y)))
+					if biome == null or biome.place != SeaDef.PATCHES:
+						continue
+					ruins += 1
+					for step: Vector2i in Pathfinder.STRAIGHT:
+						var beside: SeaDef.Biome = sea.biome_of(made.terrain_at(Vector2i(x, y) + step)) if made.in_bounds(Vector2i(x, y) + step) else biome
+						# Rock beneath the land may stand beside it in a narrow sea.
+						elsewhere += 0 if beside == null or [SeaDef.PATCHES, SeaDef.DEEP].has(beside.place) else 1
+			assert_gte(ruins, 20, "%s %d has one" % [type_id, side])
+			assert_eq(elsewhere, 0, "only the Abyss around it, %s %d" % [type_id, side])
+
+
 func test_drowned_cities_are_few_and_follow_the_water() -> void:
 	var content: ContentDB = core.content
 	var sea: SeaDef = content.get_world("underwater").sea
@@ -269,20 +303,16 @@ func test_towns_cities_and_stray_corals_lie_where_they_should() -> void:
 	for game_seed: int in [1, 2, 3]:
 		var above: WorldMap = WorldGenerator.generate(core.content, core.content.get_world("mortal_realm"), GameRng.from_seed(game_seed), 2, 128).map
 		var made: WorldMap = _floor(game_seed, above)
-		var from_land: PackedInt32Array = SeaGenerator._from_land(sea, above)
 		var halls: int = 0
 		var alone: int = 0
 		var coral: int = 0
 		var kelp: int = 0
-		var nearest: int = 999
 		for y: int in 128:
 			for x: int in 128:
 				var cell: Vector2i = Vector2i(x, y)
 				var biome: SeaDef.Biome = sea.biome_of(made.terrain_at(cell))
 				if biome == null:
 					continue
-				if biome.place == SeaDef.PATCHES:
-					nearest = mini(nearest, from_land[y * 128 + x])
 				if made.terrain_at(cell) == "serpent_halls":
 					halls += 1
 					alone += 0 if Pathfinder.STRAIGHT.any(func(step: Vector2i) -> bool:
@@ -291,7 +321,6 @@ func test_towns_cities_and_stray_corals_lie_where_they_should() -> void:
 					coral += 1 if biome.place == SeaDef.WARM else 0
 					kelp += 1 if biome.place == SeaDef.COLD else 0
 		var what: String = "seed %d" % game_seed
-		assert_gte(nearest, 4, "no drowned city near land, " + what)
 		assert_between(halls, 20, 70, "few serpent halls, " + what)
 		assert_between(alone, 1, 6, "hardly any alone, " + what)
 		assert_between(coral / float(kelp + coral), 0.02, 0.12, "a little coral in the north, " + what)

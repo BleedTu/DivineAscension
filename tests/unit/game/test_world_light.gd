@@ -52,7 +52,7 @@ func test_night_falls_and_lifts_and_the_default_is_day() -> void:
 	var light: WorldLight = WorldLight.new()
 	light.map_view = view
 	add_child_autofree(light)
-	Game.start_new_game(Game.default_setup(4242))
+	Game.start_new_game(Game.default_setup(4242, "", 128))
 	assert_false(light.is_night())
 	light.set_night(true, true)
 	assert_true(light.is_night())

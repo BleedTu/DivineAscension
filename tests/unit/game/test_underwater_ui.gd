@@ -10,7 +10,7 @@ var below: int
 func before_each() -> void:
 	view = MapView.new()
 	add_child_autofree(view)
-	Game.start_new_game(Game.default_setup(4242))
+	Game.start_new_game(Game.default_setup(4242, "", 128))
 	panel = CommanderPanel.new()
 	add_child_autofree(panel)
 	army = Game.core.state.armies_of(Game.core.state.current().id)[0]

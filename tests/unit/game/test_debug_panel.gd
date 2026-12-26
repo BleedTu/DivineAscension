@@ -27,7 +27,7 @@ func before_each() -> void:
 		return []
 	panel.autoplay = func(_months: int) -> void: pass
 	add_child_autofree(panel)
-	Game.start_new_game(Game.default_setup(4242))
+	Game.start_new_game(Game.default_setup(4242, "", 128))
 
 
 func test_every_tab_opens() -> void:
