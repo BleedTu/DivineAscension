@@ -279,11 +279,12 @@ static func _build_farm(content: ContentDB, state: GameState, hive: HiveDef, nes
 	for cell: Vector2i in _around(nest.pos.cell, hive.farm_near.x, hive.farm_near.y):
 		var pos: WorldPos = WorldPos.at(nest.pos.world, cell)
 		if _is_free(state, pos, hive.farm_ground) and state.sites_within(pos.world, Bands._square(cell, 1)).is_empty():
+			if nest.store < hive.farm_cost:
+				# There is room: that is all it needs to know for now.
+				return hive.farm_cost
 			free.append(pos)
 	if free.is_empty():
 		return 0
-	if nest.store < hive.farm_cost:
-		return hive.farm_cost
 	nest.store -= hive.farm_cost
 	var at: WorldPos = free[state.rng.range_int(0, free.size() - 1)]
 	_found(content, state, hive.farm, at)

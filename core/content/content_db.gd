@@ -59,6 +59,8 @@ var _bodies: Dictionary[String, Dictionary] = {}
 var baggage: int = 24
 ## The map sizes a new game can have (data/rules.json "map"): the Mortal Realm's width and height in tiles; the
 ## other worlds follow it ([method world_size]). [member default_map_size] is picked unless the player chooses.
+## What armies of ordinary soldiers pay for a step, by their kinds: worked out once ([method Traits.walk_costs]).
+var walks: Dictionary[String, RefCounted] = {}
 var map_sizes: Array[int] = [64, 128, 256, 512]
 var default_map_size: int = 128
 ## Gate pairs joining worlds, in file order.
@@ -75,6 +77,8 @@ var site_traits: Dictionary[String, SiteTraitDef] = {}
 ## each month in percent, the months without any after some did, and how many groups there are at most (on a world of the
 ## base size).
 var bands: Dictionary[String, BandDef] = {}
+## The first of them that lives as a swarm ([Swarm]); null for none.
+var swarm_band: BandDef = null
 ## How groups that no player leads think and walk (data/rules.json "minds").
 var minds: MindsDef = MindsDef.from_dict({})
 ## Madness ([Madness]): points for a month in a biome of the sea (its id) or beside a site (its kind), and for a battle against units of a
@@ -443,6 +447,8 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 	for entry: Dictionary in db._read_list(dir, "bands.json", "bands"):
 		var band: BandDef = BandDef.from_dict(entry, db.errors)
 		db._add(db.bands, band.id, band, "band")
+		if band.swarm != null and db.swarm_band == null:
+			db.swarm_band = band
 	var wildlife: Dictionary = DictRead.get_dict(db._read_file(dir.path_join("bands.json")), "wildlife")
 	db.wildlife_chance = clampi(DictRead.get_int(wildlife, "chance"), 0, 100)
 	db.wildlife_rest = maxi(DictRead.get_int(wildlife, "rest"), 0)

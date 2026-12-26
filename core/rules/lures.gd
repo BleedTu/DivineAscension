@@ -8,9 +8,13 @@ extends RefCounted
 
 static func month_passed(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
+	# The songs of the kinds of sites looked at, null for the silent ones: nearly all.
+	var songs: Dictionary[String, SiteTraitDef] = {}
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
-		var song: SiteTraitDef = song_of(content, site)
+		if not songs.has(site.def_id):
+			songs[site.def_id] = song_of(content, site)
+		var song: SiteTraitDef = songs[site.def_id]
 		if song == null or site.owner >= 0 or Bands.guard_of(state, site) == null:
 			continue
 		var near: Rect2i = Rect2i(site.pos.cell - Vector2i.ONE * song.lure_range, Vector2i.ONE * (song.lure_range * 2 + 1))

@@ -80,16 +80,14 @@ static func earned(content: ContentDB, kills: int, harm: int) -> int:
 	return content.xp_survive + kills * content.xp_kill + from_harm
 
 
-## Gives the experience of a battle ([member Battle.Report.experience]: {unit, xp}) to the units in the game's
-## armies; a unit that rises a level gains the hit points it adds.
-static func apply(content: ContentDB, state: GameState, gains: Array[Dictionary]) -> void:
+## Gives the experience of a battle ([member Battle.Report.experience]: {unit, xp}) to the units in [param armies]; a unit that rises a level gains the hit points it adds.
+static func apply(content: ContentDB, state: GameState, armies: Array[ArmyState], gains: Array[Dictionary]) -> void:
 	if gains.is_empty():
 		return
 	var gained: Dictionary[int, int] = {}
 	for entry: Dictionary in gains:
 		gained[DictRead.get_int(entry, "unit")] = DictRead.get_int(entry, "xp")
-	for army_id: int in state.army_ids_sorted():
-		var army: ArmyState = state.armies[army_id]
+	for army: ArmyState in armies:
 		var touched: bool = false
 		for unit: UnitState in army.units:
 			touched = touched or gained.has(unit.id)

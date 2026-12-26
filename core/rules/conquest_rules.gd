@@ -37,10 +37,7 @@ extends RefCounted
 static func resolve_attacks(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	var ordered: Array[ArmyState] = []
-	for army_id: int in state.army_ids_sorted():
-		var army: ArmyState = state.armies[army_id]
-		if army.attack_target != null:
-			ordered.append(army)
+	ordered.assign(state.attacking_armies())
 	ordered.sort_custom(func(a: ArmyState, b: ArmyState) -> bool: return a.attack_order < b.attack_order)
 	# One wave per tile and player, in the order of the wave's first order.
 	var waves: Array[Array] = []
@@ -67,9 +64,11 @@ static func resolve_attacks(content: ContentDB, state: GameState) -> Array[GameE
 		events.append_array(attack(content, state, attackers, target, ahead[index] if ahead.has(index) else null))
 		if wild_before > 0 and attackers[0].owner >= 0:
 			events.append_array(tame(content, state, target.world, attackers[0].owner))
-	for army_id: int in state.army_ids_sorted():
-		state.armies[army_id].attack_target = null
-		state.armies[army_id].attack_order = 0
+	for army: ArmyState in ordered + state.attacking_armies():
+		# Setting it files the army anew: only for those who still have one.
+		if army.attack_target != null and state.get_army(army.id) == army:
+			army.attack_target = null
+		army.attack_order = 0
 	return events
 
 
@@ -124,9 +123,15 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 	events.append(GameEvent.make(GameEvent.BATTLE, data))
 	if report.winner == Battle.ATTACKER:
 		events.append_array(_learn_secrets(content, state, owner, defenders))
-	_remove_dead(state, report)
-	Wounds.apply(content, state, report.wounds)
-	Experience.apply(content, state, report.experience)
+	# Only those who fought can have fallen, been wounded or learned something.
+	var fought: Array[ArmyState] = []
+	for army: ArmyState in attackers + defenders:
+		if state.get_army(army.id) == army and not fought.has(army):
+			fought.append(army)
+	fought.sort_custom(func(a: ArmyState, b: ArmyState) -> bool: return a.id < b.id)
+	_remove_dead(fought, report)
+	Wounds.apply(content, fought, report.wounds)
+	Experience.apply(content, state, fought, report.experience)
 	events.append_array(_regroup(content, state, attackers))
 	if report.winner == Battle.DEFENDER:
 		events.append_array(_regroup(content, state, defenders))
@@ -438,12 +443,11 @@ static func _first_standing(state: GameState, armies: Array[ArmyState]) -> ArmyS
 	return null
 
 
-static func _remove_dead(state: GameState, report: Battle.Report) -> void:
+static func _remove_dead(fought: Array[ArmyState], report: Battle.Report) -> void:
 	var dead: Dictionary[int, bool] = {}
 	for unit_id: int in report.dead:
 		dead[unit_id] = true
-	for army_id: int in state.army_ids_sorted():
-		var army: ArmyState = state.armies[army_id]
+	for army: ArmyState in fought:
 		var survivors: Array[UnitState] = []
 		for unit: UnitState in army.units:
 			if not dead.has(unit.id):

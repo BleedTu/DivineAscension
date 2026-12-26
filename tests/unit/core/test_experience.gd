@@ -42,7 +42,7 @@ func test_a_level_raises_stats_and_morale_and_gives_its_hit_points() -> void:
 	assert_eq(Experience.level_of(core.content, soldier), 0)
 	assert_eq(Traits.fighting_def(core.content, army, soldier), base, "no level, no copy")
 	var veteran: int = Experience.needed(core.content, base, 3)
-	Experience.apply(core.content, core.state, [{"unit": soldier.id, "xp": veteran}] as Array[Dictionary])
+	Experience.apply(core.content, core.state, [army] as Array[ArmyState], [{"unit": soldier.id, "xp": veteran}] as Array[Dictionary])
 	assert_eq(Experience.level_of(core.content, soldier), 3)
 	var raised: UnitDef = Traits.fighting_def(core.content, army, soldier)
 	assert_gt(raised.hp, base.hp)
@@ -73,7 +73,7 @@ func test_survivors_gain_experience_from_a_battle_and_the_dead_do_not() -> void:
 		most = maxi(most, DictRead.get_int(entry, "xp"))
 	assert_gt(most, core.content.xp_survive, "fighters who killed and hurt learned more")
 	assert_true(report.to_dict().has("experience"), "the report carries it")
-	Experience.apply(core.content, core.state, report.experience)
+	Experience.apply(core.content, core.state, [attackers, defenders] as Array[ArmyState], report.experience)
 	var learned: int = 0
 	for unit: UnitState in attackers.units:
 		learned += unit.xp

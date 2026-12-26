@@ -18,7 +18,7 @@ Last updated 2026-12-26. This is the plan from here to the full game. The creati
    - Are raids on the coast rarer now, and does it feel right when they come?
 3. **Drowned cities in the Abyss, and bigger maps.** New games are 256 x 256 now (New game still offers 64, 128 and 512).
    - The pressure of the Abyss wears down armies not born to it, 8% a month. Is the way to a Sunken City now a good challenge, or too much?
-   - A month's end takes about 0.8 seconds on 256 x 256. Does that bother you?
+   - A month's end takes about half a second on 256 x 256, and the rivals' turns a little more. Does that bother you?
 
 ## What the game is to become
 
@@ -120,11 +120,11 @@ Dock, Harbour and Port; ships that carry armies over the sea; lost ships sink an
 A playable cult that starts at the docks, turns the people who drink its water into Deep Ones, and works Void magic by the stars.
 
 - **Its hero, the Dream-Touched Herald,** and the **Perfect Cube:** an item he carries that cannot be put away or sold. He can raise the Cube's level, and each level changes him:
-  - **Level 0:** hooded. So he starts the game.
-  - **Level 1:** by about 2,000 sacrifices; the Cube counts them and shows the count in its tooltip.
-  - **Level 2:** by an item hidden in a Sunken City, found with a chance of 1%. He has to go into the depths for it.
-  - **Level 3:** only by achieving divinity. *WIP:* waits for divinity and the gods (step 15).
-  - When he dies the Cube disappears, and swims up again months later at a port or beside a commander in the depths, who becomes the new Herald. He starts at level 0 again but keeps his veteran level.
+  - **Level 1:** hooded. So he starts the game. Amphibian, but the pressure of the deep harms him.
+  - **Level 2:** by about 2,000 sacrifices; the Cube counts them and shows the count in its tooltip. From now on the pressure does not harm him, and a ritual protects his whole army from it for 3 months.
+  - **Level 3:** by an item hidden in a Sunken City, found with a chance of 1%. He has to go into the depths for it.
+  - **Level 4:** only by achieving divinity. *WIP:* waits for divinity and the gods (step 15).
+  - When he dies the Cube disappears, and swims up again months later at a port or beside a commander in the depths, who becomes the new Herald. He starts at level 1 again but keeps his veteran level.
 - **14 units, the Deep Ones and the cult:**
   - Cultists: Lesser Cultist, Tentacle Cultist, Cultist Abomination; and the Undead Servant.
   - Deep Ones: Ravager, Spearfisher (harpoon), Reefguard, Lurker, Tidecaller, Devourer, Abyssal Behemoth, Deep One Queen.
@@ -394,7 +394,7 @@ The cost that grows is the thinking at the end of each month. The answers, in th
   - NPC agendas make big plans every few months and only cheap checks each month.
 - **Paths over regions** (with step 8): routes are planned over the map of regions first, then tile by tile only nearby, and kept and reused until the land changes.
 - ✅ **Only the world on screen is drawn**, and unseen worlds still take part in every month.
-- ✅ **The end of a month and big battles** (December 2026): a fifth to more than a third less time for a month's end on a normal map (about 0.15 to 0.18 s now; the goal is 0.1 s), and big battles from close up drawn almost twice as fast, with exactly the same results. How to measure: `tools/month_benchmark.gd` and `--arena=... --benchmark`.
+- ✅ **The end of a month and big battles** (December 2026): a fifth to more than a third less time for a month's end on a normal map (about 0.15 to 0.18 s now; the goal is 0.1 s), and big battles from close up drawn almost twice as fast, with exactly the same results. A second round for the maps of 256 x 256: 0.45 s instead of 0.78 s. How to measure: `tools/month_benchmark.gd` and `--arena=... --benchmark`.
 - **Several cores** (after step 4b):
   - Battles on different tiles are fought in parallel in background threads.
   - The AI and NPCs think while the player reads the month report.

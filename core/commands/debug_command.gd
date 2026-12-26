@@ -180,7 +180,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 				var next: int = Experience.needed(content, content.get_unit(unit.def_id), Experience.level_of(content, unit) + 1)
 				if next > unit.xp:
 					gains.append({"unit": unit.id, "xp": next - unit.xp})
-			Experience.apply(content, state, gains)
+			Experience.apply(content, state, [army] as Array[ArmyState], gains)
 		"take_site":
 			var site: SiteState = state.site_at(pos)
 			site.owner = owner

@@ -72,14 +72,36 @@ static func collect_income(content: ContentDB, state: GameState) -> Array[GameEv
 	return events
 
 
+## Adds to [param found] those of [param armies] in which somebody may be wounded: not those of ordinary soldiers in full health, as most are.
+static func _maybe_wounded(armies: Array[ArmyState], found: Array[ArmyState], content: ContentDB) -> void:
+	for army: ArmyState in armies:
+		if not army.items.is_empty() or not army.traits.is_empty():
+			found.append(army)
+			continue
+		var kind: String = ""
+		var full: int = 0
+		for unit: UnitState in army.units:
+			if unit.xp > 0 or not unit.traits.is_empty():
+				found.append(army)
+				break
+			if unit.def_id != kind:
+				var def: UnitDef = content.get_unit(unit.def_id)
+				if def == null:
+					continue
+				kind = unit.def_id
+				full = def.hp
+			if unit.hp < full:
+				found.append(army)
+				break
+
+
 ## Every wounded unit regains its world's healing share of its maximum hit points (at least 1, none at 0%). Units
 ## the land wears down with cold or heat do not heal there ([method Perils.exposed_to]), nor do hungry ones ([Provision]).
 static func heal_units(content: ContentDB, state: GameState) -> void:
 	var by_world: PackedInt32Array = PackedInt32Array()
 	for world: int in state.worlds.size():
 		by_world.append(WorldRules.heal_percent(content, state, world))
-	for army_id: int in state.army_ids_sorted():
-		var army: ArmyState = state.armies[army_id]
+	for army: ArmyState in Crew.sift(state.all_armies(), _maybe_wounded.bind(content)):
 		var percent: int = by_world[army.pos.world]
 		var site: SiteState = state.site_at(army.pos)
 		if site != null and site.owner == army.owner and army.owner >= 0:

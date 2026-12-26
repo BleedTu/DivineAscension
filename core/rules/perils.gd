@@ -53,6 +53,8 @@ static func wear_down(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for army_id: int in state.army_ids_sorted():
 		var army: ArmyState = state.armies[army_id]
+		if army.owner < 0:
+			continue
 		var terrain: TerrainDef = exposed_to(content, state, army)
 		if terrain == null:
 			continue

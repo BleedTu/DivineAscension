@@ -43,15 +43,14 @@ static func _pick(content: ContentDB, rng: GameRng, def: UnitDef, type_id: Strin
 	return ""
 
 
-## Gives the wounds of a battle ([member Battle.Report.wounds]: {unit, trait}) to the units in the game's armies.
-static func apply(content: ContentDB, state: GameState, wounds: Array[Dictionary]) -> void:
+## Gives the wounds of a battle ([member Battle.Report.wounds]: {unit, trait}) to the units in [param armies].
+static func apply(content: ContentDB, armies: Array[ArmyState], wounds: Array[Dictionary]) -> void:
 	if wounds.is_empty():
 		return
 	var wanted: Dictionary[int, String] = {}
 	for entry: Dictionary in wounds:
 		wanted[DictRead.get_int(entry, "unit")] = DictRead.get_string(entry, "trait")
-	for army_id: int in state.army_ids_sorted():
-		var army: ArmyState = state.armies[army_id]
+	for army: ArmyState in armies:
 		for unit: UnitState in army.units:
 			if wanted.has(unit.id):
 				var wound: TraitDef = content.get_trait(wanted[unit.id])
