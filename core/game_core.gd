@@ -110,6 +110,8 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 			for player: PlayerState in initial.players:
 				if initial.regions and player.npc and initial.sites_of(player.id).any(func(site: SiteState) -> bool: return site.pos.world == world_index):
 					RegionControl.settle(game_content, initial, player.id)
+	if initial.roaming:
+		Bands.populate_seas(game_content, initial)
 	Sight.explore_all(game_content, initial)
 	return initial
 

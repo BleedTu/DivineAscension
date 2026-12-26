@@ -24,7 +24,8 @@ func before_each() -> void:
 	core.state.roaming = true
 	core.state.armies.clear()
 	core.state.turn = 12
-	for world: int in core.state.wildlife_rest.size():
+	# No wild animals but those a test puts there.
+	for world: int in 2:
 		core.state.wildlife_rest[world] = 100000
 	for player: PlayerState in core.state.players:
 		player.resources["food"] = 1000

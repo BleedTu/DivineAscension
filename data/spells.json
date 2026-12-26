@@ -25,6 +25,9 @@
 		{"id": "war_cry", "name": "War Cry", "school": "carapace", "level": 2, "target": "ally", "range": 8, "area": {"shape": "burst", "size": 2}, "effects": [{"effect": "blessed", "power": 2, "rounds": 5}, {"effect": "hasted", "power": 1, "rounds": 4}], "cooldown": 3, "fatigue": 9, "rest": 5},
 		{"id": "shockwave", "name": "Shockwave", "school": "carapace", "level": 2, "target": "enemy", "range": 5, "damage": [3, 7], "type": "blunt", "area": {"shape": "cone", "size": 5}, "shot": "shockwave", "splash": "shockwave_impact", "effects": [{"effect": "stunned", "chance": 35, "power": 1}], "cooldown": 2, "fatigue": 8, "rest": 5},
 		{"id": "siren_song", "name": "Song of the Deep", "school": "sea", "level": 2, "target": "enemy", "range": 7, "type": "shadow", "area": {"shape": "burst", "size": 1}, "effects": [{"effect": "asleep", "power": 1, "rounds": 3}], "cooldown": 2, "fatigue": 7, "rest": 5},
-		{"id": "breath_of_the_deep", "name": "Breath of the Deep", "school": "sea", "level": 3, "target": "enemy", "range": 6, "damage": [4, 10], "type": "cold", "area": {"shape": "line", "size": 4}, "shot": "deep_beam", "effects": [{"effect": "chilled", "chance": 50, "power": 1}], "cooldown": 3, "fatigue": 9, "rest": 5}
+		{"id": "breath_of_the_deep", "name": "Breath of the Deep", "school": "sea", "level": 3, "target": "enemy", "range": 6, "damage": [4, 10], "type": "cold", "area": {"shape": "line", "size": 4}, "shot": "deep_beam", "effects": [{"effect": "chilled", "chance": 50, "power": 1}], "cooldown": 3, "fatigue": 9, "rest": 5},
+		{"id": "parasites", "name": "Release Parasites", "school": "sea", "level": 1, "target": "self", "hatch": {"unit": "parasite_swarm", "count": [2, 4], "below": 65}, "cooldown": 1, "fatigue": 8, "rest": 6},
+		{"id": "take_shape", "name": "Take Shape", "school": "sea", "level": 2, "target": "self", "mimic": true, "range": 12},
+		{"id": "ink_cloud", "name": "Ink Cloud", "school": "sea", "level": 1, "target": "enemy", "range": 5, "type": "shadow", "area": {"shape": "burst", "size": 2}, "effects": [{"effect": "blinded", "power": 1, "rounds": 3}], "cooldown": 3, "fatigue": 8, "rest": 5}
 	]
 }

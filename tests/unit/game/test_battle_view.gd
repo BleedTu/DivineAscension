@@ -106,6 +106,17 @@ func test_young_that_hatch_join_the_field_and_a_skipped_battle_ends_the_same() -
 			assert_true(replay._gone(unit), "and the dead are gone")
 
 
+func test_an_octopus_looks_like_who_it_mimics() -> void:
+	var core: GameCore = TestFixtures.arena(PackedStringArray(["ppp"]))
+	var attackers: Array[ArmyState] = [TestFixtures.add_army(core, 0, Vector2i(0, 0), {"mimic_octopus": 1})]
+	var octopus: int = attackers[0].units[0].id
+	var defenders: Array[ArmyState] = [TestFixtures.add_army(core, 1, Vector2i(1, 0), {"brute": 1, "militia": 4})]
+	replay.show_battle(Battle.fight(core.content, GameRng.from_seed(5), attackers, defenders, Battle.Setting.of("plains", "")).to_dict())
+	assert_eq(str(replay._units[octopus]["def"]), "mimic_octopus")
+	replay._skip()
+	assert_eq(str(replay._units[octopus]["def"]), "brute")
+
+
 func test_the_field_stays_between_the_bars() -> void:
 	replay.bottom = BOTTOM
 	var seen: Rect2 = replay.open_view()

@@ -253,3 +253,102 @@ func test_the_sea_is_alive_in_a_new_world() -> void:
 	for _step: int in 120:
 		Bands._animals_appear(game.content, game.state)
 	assert_between(Bands.living_of(game.state, below, "sea_serpents"), 1, Bands._most(game.content, game.state, below, 2))
+
+
+func _strike(fighters: Array[Battle.Fighter]) -> Battle.Strike:
+	var field: Battlefield = Battlefield.new()
+	field.width = 16
+	field.height = 8
+	var strike: Battle.Strike = Battle.Strike.new()
+	strike.content = core.content
+	strike.field = field
+	strike.fighters = fighters
+	strike.crowd = BattleCrowd.of(field, fighters)
+	strike.rng = GameRng.from_seed(4)
+	strike.report = Battle.Report.new()
+	strike.round_number = 1
+	return strike
+
+
+func _fighter(def_id: String, side: int, cell: Vector2i) -> Battle.Fighter:
+	var def: UnitDef = core.content.get_unit(def_id)
+	var fighter: Battle.Fighter = Battle.Fighter.of(UnitState.create(100 + cell.x * 100 + cell.y, def), def, side + 1, side, true)
+	fighter.cell = cell
+	return fighter
+
+
+func test_a_wounded_whale_releases_parasites() -> void:
+	var whale: Battle.Fighter = _fighter("hollow_whale", 0, Vector2i(2, 2))
+	var strike: Battle.Strike = _strike([whale, _fighter("militia", 1, Vector2i(10, 2))])
+	assert_false(Battle._cast(strike, whale), "unhurt it keeps them")
+	whale.hp = floori(whale.def.hp * 0.6)
+	assert_true(Battle._cast(strike, whale))
+	var hatched: int = strike.report.actions.filter(func(action: Dictionary) -> bool: return DictRead.get_string(action, "kind") == "hatch").size()
+	assert_between(hatched, 2, 4)
+
+
+func test_an_octopus_takes_the_shape_of_the_strongest_enemy_no_larger_than_itself() -> void:
+	var octopus: Battle.Fighter = _fighter("mimic_octopus", 0, Vector2i(2, 2))
+	var brute: Battle.Fighter = _fighter("brute", 1, Vector2i(9, 2))
+	var strike: Battle.Strike = _strike([octopus, _fighter("militia", 1, Vector2i(7, 2)), brute, _fighter("carapace_juggernaut", 1, Vector2i(11, 3))])
+	var most: int = octopus.def.hp
+	assert_true(Battle._cast(strike, octopus))
+	assert_eq(octopus.def.name, brute.def.name)
+	assert_eq(octopus.def.weapons[0].id, "great_club")
+	assert_eq([octopus.def.hp, octopus.def.size, octopus.hp], [most, 2, most], "but it lives no longer than before")
+	assert_true(octopus.def.has_rule(TraitDef.MARINE))
+	assert_eq(core.content.get_unit("mimic_octopus").weapons[0].id, "octopus_arms", "others of its kind stay what they are")
+	assert_eq(strike.report.actions[strike.report.actions.size() - 1], {"round": 1, "kind": "mimic", "unit": octopus.unit.id, "def": "brute"})
+	assert_eq(octopus.slotted.size(), 1, "only once; the ink is left")
+
+
+func test_ink_blinds() -> void:
+	var archer: Battle.Fighter = _fighter("dawn_archer", 0, Vector2i(2, 2))
+	assert_not_null(archer.usable_ranged())
+	assert_eq(BattleEffects.apply(archer, BattleEffects.BLINDED, 1, 0, 0, GameRng.from_seed(1)), "applied")
+	assert_null(archer.usable_ranged(), "nobody shoots without seeing")
+	assert_eq(archer.statuses[BattleEffects.BLINDED].rounds, 3)
+
+
+func test_a_glass_swarm_is_unseen_until_you_stand_beside_it_and_then_it_stings() -> void:
+	core.state.fog = false
+	var swarm: ArmyState = Bands.spawn_animals(core.content, core.state, core.content.bands["glass_swarms"], WorldPos.at(SEA, Vector2i(6, 4)))
+	var army: ArmyState = _army(Vector2i(8, 4), {"militia": 3})
+	for _step: int in 10:
+		assert_eq(_month().size(), 0, "it waits")
+	assert_true(Stealth.hidden_from(core.content, core.state, 0, swarm))
+	army.pos = WorldPos.at(SEA, Vector2i(7, 4))
+	assert_false(Stealth.hidden_from(core.content, core.state, 0, swarm))
+	assert_eq(_month().filter(func(event: GameEvent) -> bool: return event.type == GameEvent.ATTACK_ORDERED).size(), 1)
+
+
+func test_a_herd_hunts_only_when_it_is_hungry() -> void:
+	for y: int in 9:
+		for x: int in 24:
+			core.state.worlds[SEA].set_terrain(Vector2i(x, y), "kelp_forest")
+	var def: BandDef = core.content.bands["sea_horses"]
+	var herd: ArmyState = Bands.spawn_animals(core.content, core.state, def, WorldPos.at(SEA, Vector2i(6, 4)))
+	_army(Vector2i(8, 4), {"militia": 2})
+	assert_null(Bands._prey(core.content, core.state, herd, def))
+	herd.band.hunger = def.hunts.hungry
+	assert_not_null(Bands._prey(core.content, core.state, herd, def))
+
+
+func test_whales_octopuses_and_shrimp_attack_nobody() -> void:
+	for band_id: String in ["whales", "octopuses", "thunder_shrimps"]:
+		assert_null(core.content.bands[band_id].hunts, band_id)
+
+
+func test_the_seas_are_full_when_a_game_begins() -> void:
+	var setup: GameSetup = TestFixtures.two_humans(77)
+	setup.roaming = true
+	var game: GameCore = GameCore.new_game(core.content, setup)
+	var below: int = game.state.world_index_of("underwater")
+	var living: int = 0
+	for army: ArmyState in game.state.armies_on(below):
+		living += 1 if Bands.is_animals(game.content, army) else 0
+	assert_between(living, 3, 40)
+	var tower: bool = false
+	for site: SiteState in game.state.sites_on(below):
+		tower = tower or site.def_id == "sunken_tower"
+	assert_true(tower)

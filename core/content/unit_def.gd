@@ -284,6 +284,21 @@ func rule(rule_id: String) -> int:
 	return rules[rule_id] if rules.has(rule_id) else 0
 
 
+## This kind of unit as a being like [param own] looks and fights when it takes its shape ([member SpellDef.mimic]).
+func shape_for(own: UnitDef) -> UnitDef:
+	var copy: UnitDef = _copy()
+	copy.hp = own.hp
+	copy.size = own.size
+	copy.rank = own.rank
+	copy.commander = false
+	copy.command_rank = 0
+	copy.immortal = false
+	for rule_id: String in own.rules:
+		copy.rules[rule_id] = own.rules[rule_id]
+	copy.prepare()
+	return copy
+
+
 func _copy() -> UnitDef:
 	var copy: UnitDef = UnitDef.new()
 	copy.id = id
