@@ -162,6 +162,8 @@
 		{"id": "seal_rookery", "name": "Seal Rookery", "symbol": "S", "color": "#a8b8c0", "income": {"food": 5}},
 		{"id": "sea_glass_grotto", "name": "Sea-Glass Grotto", "symbol": "G", "color": "#5ad0a0", "income": {"green_gems": 2}, "glow": "#7affc066"},
 		{"id": "whispering_stalks", "name": "Whispering Stalks", "symbol": "W", "color": "#7a9a5a", "income": {"green_gems": 1}, "holy": true, "glow": "#c8ffb044", "loot": "ancient_treasure", "loot_chance": 40},
+		{ "id": "sunken_city", "name": "Sunken City", "people": 250, "housing": 400, "levy_slots": 2, "symbol": "U", "color": "#5f8f86", "glow": "#7cff9a88",
+		  "income": { "gold": 12 } },
 		{"id": "drowned_palace", "name": "Drowned Palace", "symbol": "P", "color": "#7f9a90", "income": {"gold": 8}, "glow": "#7cff9a66", "loot": "ancient_treasure", "loot_chance": 100, "battle_layout": "ruins_rubble"},
 		{"id": "temple_of_the_sleeper", "name": "Temple of the Sleeper", "symbol": "T", "color": "#5f8a7a", "income": {"blue_gems": 2}, "glow": "#7cff9a99", "loot": "ancient_treasure", "loot_chance": 60, "battle_layout": "rift_stones"},
 		{"id": "hall_of_tablets", "name": "Hall of Tablets", "symbol": "H", "color": "#8f9a80", "income": {"blue_gems": 1}, "glow": "#7cff9a55", "loot": "ancient_treasure", "loot_chance": 80, "battle_layout": "ruins_rubble"},

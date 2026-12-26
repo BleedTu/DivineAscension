@@ -16,10 +16,12 @@ const STATS: PackedStringArray = ["hp", "attack", "defense", "strength", "armor"
 ## number): heals that much at the end of every battle round. unhealable: healing spells and draining do not heal
 ## it. cold_hardy, heat_hardy: spared by the monthly harm of cold or hot land ([Perils]). devoted: a leader who is always loyal.
 ## amphibian, water_breathing, diving, marine, glowing: who can go beneath the sea, stay there and see there ([Depths]). pressure_hardy: spared by
-## the pressure of the deep.
+## the pressure of the deep. marine: also swims over obstacles in a battle beneath the sea, as flyers fly over them. aquatic_adapted: its
+## shots work beneath the sea, and its blows there now and then do more ([Battle]).
 ## treacherous: a leader who joins every rebellion of leaders and makes all people of their ruler rebel faster ([Usurpers]). An army uses a map rule only when every unit in it has it.
 const RULES: PackedStringArray = ["flying", "swimming", "ethereal", "fearless", "regenerate", "unhealable",
-	"cold_hardy", "heat_hardy", "devoted", "treacherous", "amphibian", "water_breathing", "diving", "marine", "glowing", "pressure_hardy"]
+	"cold_hardy", "heat_hardy", "devoted", "treacherous", "amphibian", "water_breathing", "diving", "marine", "glowing", "pressure_hardy",
+	"aquatic_adapted"]
 const FLYING: String = "flying"
 const SWIMMING: String = "swimming"
 const ETHEREAL: String = "ethereal"
@@ -36,6 +38,7 @@ const DIVING: String = "diving"
 const MARINE: String = "marine"
 const GLOWING: String = "glowing"
 const PRESSURE_HARDY: String = "pressure_hardy"
+const AQUATIC_ADAPTED: String = "aquatic_adapted"
 
 var id: String = ""
 var name: String = ""

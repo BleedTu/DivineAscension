@@ -170,6 +170,11 @@ var _snap_side: PackedInt32Array = PackedInt32Array()
 var _pen: CanvasItem
 ## The ground, grid and obstacles (and the dark around the field), drawn behind the units, only when needed.
 var _ground_layer: Control
+## What stands on the ground, over the water so that it stays easy to see.
+var _object_layer: Control
+## The water over the ground, beneath the sea.
+var _water: BattleWater
+var _in_water: bool = false
 ## Each army's colour, and its commander (unit id) for the banners.
 var _army_colors: Dictionary[int, Color] = {}
 var _army_leaders: Dictionary[int, int] = {}
@@ -226,6 +231,15 @@ func _ready() -> void:
 	_ground_layer.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_ground_layer.draw.connect(_draw_ground_layer)
 	add_child(_ground_layer)
+	_water = BattleWater.new()
+	add_child(_water.below)
+	_object_layer = Control.new()
+	_object_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_object_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_object_layer.show_behind_parent = true
+	_object_layer.draw.connect(_draw_object_layer)
+	add_child(_object_layer)
+	add_child(_water.above)
 	_fps = FpsLabel.add_to(self, 6.0)
 	top_bar = BattleTopBar.new()
 	add_child(top_bar)
@@ -286,7 +300,7 @@ func _clamp_view() -> void:
 		else:
 			_origin[axis] = clampf(_origin[axis], seen.position[axis] + room, seen.position[axis])
 	if _ground_layer != null:
-		_ground_layer.queue_redraw()
+		_redraw_ground()
 
 
 ## Zooms by [param factor] keeping the point under [param anchor] (screen) still.
@@ -727,6 +741,8 @@ func _load_field(field: Dictionary, keep_view: bool = false) -> void:
 	var terrain: TerrainDef = Game.content.get_terrain(terrain_id)
 	_ground = terrain.color.darkened(0.15) if terrain != null else Color(0.4, 0.5, 0.3)
 	_ground_art = PlaceholderArt.ground_art(Game.content, terrain_id)
+	_in_water = terrain != null and terrain.underwater
+	_water.show_over(Game.content, terrain_id)
 	_ground_variants = PlaceholderArt.terrain_variants(terrain_id)
 	_ground_key = hash([terrain_id, DictRead.get_array(field, "objects").size()])
 	_patches = _make_patches(_ground, terrain_id.hash()) if _ground_art == null and _ground_variants.is_empty() else null
@@ -1046,7 +1062,7 @@ func _fight(round_number: int) -> void:
 				_when(_lands_at(breaker), func() -> void:
 					object["hp"] = DictRead.get_int(object, "hp") - DictRead.get_int(action, "damage")
 					object["destroyed"] = DictRead.get_bool(action, "destroyed")
-					_ground_layer.queue_redraw())
+					_redraw_ground())
 				_turn_toward(breaker, object["cell"])
 				_flashes.append({"from": breaker["to"], "to": object["cell"], "text": "-%d" % DictRead.get_int(action, "damage"),
 					"color": Color(0.85, 0.75, 0.6), "after": _lands_at(breaker), "melee": true,
@@ -1056,7 +1072,7 @@ func _fight(round_number: int) -> void:
 					var piece: int = roundi(DictRead.to_float(piece_id))
 					if _objects.has(piece):
 						_objects[piece]["open"] = DictRead.get_bool(action, "open")
-				_ground_layer.queue_redraw()
+				_redraw_ground()
 			"abandon":
 				for left_id: Variant in DictRead.get_array(action, "units"):
 					var left: Dictionary = _unit(roundi(DictRead.to_float(left_id)))
@@ -1138,8 +1154,7 @@ func _draw() -> void:
 		top_bar.show_round(_round, Game.content.max_rounds)
 
 
-## The layer behind the units: the dark around the field, its ground, grid and obstacles (each kind of picture
-## drawn together, so they go to the screen in few batches).
+## The layer behind everything: the dark around the field, its ground and grid.
 func _draw_ground_layer() -> void:
 	if not visible:
 		return
@@ -1152,6 +1167,22 @@ func _draw_ground_layer() -> void:
 			_pen.draw_line(_origin + Vector2(x * _cell, 0), _origin + Vector2(x * _cell, field_rect.size.y), GRID_LINE)
 		for y: int in range(0, _field_size.y + 1):
 			_pen.draw_line(_origin + Vector2(0, y * _cell), _origin + Vector2(field_rect.size.x, y * _cell), GRID_LINE)
+	_water.lay(size, _origin, _cell, _field_size)
+	_pen = self
+
+
+## The ground and what stands on it are drawn anew.
+func _redraw_ground() -> void:
+	_ground_layer.queue_redraw()
+	_object_layer.queue_redraw()
+
+
+## The layer between the ground and the units: walls and obstacles, each kind of picture drawn together, so they go to the screen in few
+## batches.
+func _draw_object_layer() -> void:
+	if not visible:
+		return
+	_pen = _object_layer
 	var ids: Array[int] = []
 	ids.assign(_objects.keys())
 	ids.sort_custom(func(a: int, b: int) -> bool:
@@ -1807,7 +1838,8 @@ func _trait_looks(unit: Dictionary) -> int:
 		return DictRead.get_int(unit, "looks")
 	var looks: int = 0
 	for trait_def: TraitDef in Game.content.traits_of(DictRead.get_string_array(unit, "traits")):
-		if trait_def.rules.has(TraitDef.FLYING):
+		# Who lives in the water swims over the ground there.
+		if trait_def.rules.has(TraitDef.FLYING) or (_in_water and trait_def.rules.has(TraitDef.MARINE)):
 			looks |= LOOK_FLYING
 		if trait_def.rules.has(TraitDef.ETHEREAL):
 			looks |= LOOK_ETHEREAL

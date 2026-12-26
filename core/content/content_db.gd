@@ -164,6 +164,12 @@ var ground_least: int = 60
 var ground_each: int = 10
 ## An ambush ([Stealth]): the empty columns between the armies, and the rounds the surprised side does nothing.
 var ambush_gap: int = 2
+## Battles beneath the sea: the damage of bows, slings and the like there, in percent; and for who has [constant TraitDef.AQUATIC_ADAPTED] the
+## chance (percent) that a blow or shot does more, how much more (percent), and at most.
+var sea_shots: int = 10
+var adapted_chance: int = 7
+var adapted_more: int = 25
+var adapted_most: int = 6
 var ambush_rounds: int = 2
 ## How much less often ranged attacks hit a unit in cover.
 var cover_penalty: float = 0.2
@@ -789,6 +795,11 @@ func _read_rules(dir: String) -> void:
 	ground_least = clampi(DictRead.get_int(good_ground, "least", 60), 0, 100)
 	ground_each = clampi(DictRead.get_int(good_ground, "each", 10), 0, 100)
 	ambush_gap = clampi(DictRead.get_int(combat, "ambush_gap", 2), 2, 100)
+	var beneath: Dictionary = DictRead.get_dict(combat, "beneath_the_sea")
+	sea_shots = clampi(DictRead.get_int(beneath, "shots", 10), 0, 100)
+	adapted_chance = clampi(DictRead.get_int(beneath, "adapted_chance", 7), 0, 100)
+	adapted_more = maxi(DictRead.get_int(beneath, "adapted_more", 25), 0)
+	adapted_most = maxi(DictRead.get_int(beneath, "adapted_most", 6), 0)
 	ambush_rounds = clampi(DictRead.get_int(combat, "ambush_rounds", 2), 0, 10)
 	middle_gap = clampi(DictRead.get_int(combat, "middle_gap", 14), 2, 100)
 	cover_penalty = clampf(DictRead.get_float(combat, "cover_penalty", 0.2), 0.0, 1.0)
