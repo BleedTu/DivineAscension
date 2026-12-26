@@ -71,7 +71,7 @@ func _ready() -> void:
 			setup.world_type = world_type()
 			setup.random_events = _events.button_pressed
 			setup.regions = _regions.button_pressed
-			Game.start_new_game(setup))
+			await Game.begin_new_game(setup))
 		column.add_child(button)
 	var cancel: Button = Button.new()
 	cancel.focus_mode = Control.FOCUS_NONE

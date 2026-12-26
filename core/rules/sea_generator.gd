@@ -87,7 +87,7 @@ static func _out_at_sea(sea: SeaDef, above: WorldMap, rim: FastNoiseLite) -> Pac
 	var near: PackedByteArray = PackedByteArray()
 	for terrain_id: String in above.palette:
 		near.append(0 if sea.deep.has(terrain_id) else 1)
-	var steps: PackedInt32Array = _steps_from(near, above)
+	var steps: PackedInt32Array = _steps_to(above.mask_of(near), above)
 	var out: PackedFloat32Array = PackedFloat32Array()
 	out.resize(steps.size())
 	for tile: int in steps.size():
@@ -111,37 +111,9 @@ static func _rims(sea: SeaDef, wet: PackedByteArray, out: PackedFloat32Array) ->
 	return Vector2(shelf, minf(shelf + sea.slope, deep[mini(floori(deep.size() * most / 100.0), deep.size() - 1)]))
 
 
-## How many steps each tile of [param above] is from the nearest one whose terrain is 1 in [param starts] (by its place in the palette).
-static func _steps_from(starts: PackedByteArray, above: WorldMap) -> PackedInt32Array:
-	var from: PackedByteArray = PackedByteArray()
-	from.resize(above.tiles.size())
-	for tile: int in above.tiles.size():
-		from[tile] = starts[above.tiles[tile]]
-	return _steps_to(from, above)
-
-
-## How many steps each tile of [param above] is from the nearest that is 1 in [param from]; as far as can be when there is none.
+## How many steps each tile of [param above] is from the nearest that is 1 in [param from] ([method WorldMap.steps_to]).
 static func _steps_to(from: PackedByteArray, above: WorldMap) -> PackedInt32Array:
-	var far: PackedInt32Array = PackedInt32Array()
-	far.resize(above.tiles.size())
-	far.fill(1 << 20)
-	var line: PackedInt32Array = PackedInt32Array()
-	for tile: int in above.tiles.size():
-		if from[tile] == 1:
-			far[tile] = 0
-			line.append(tile)
-	var index: int = 0
-	while index < line.size():
-		var here: Vector2i = Vector2i(line[index] % above.width, floori(float(line[index]) / above.width))
-		for dy: int in range(-1, 2):
-			for dx: int in range(-1, 2):
-				var next: Vector2i = here + Vector2i(dx, dy)
-				var tile: int = next.y * above.width + next.x
-				if above.in_bounds(next) and far[tile] > far[line[index]] + 1:
-					far[tile] = far[line[index]] + 1
-					line.append(tile)
-		index += 1
-	return far
+	return WorldMap.steps_to(from, above.width)
 
 
 ## A round blob of up to [param size] tiles grown from [param from] over tiles that are 1 in [param open], and takes them (0). Fewer when
@@ -248,10 +220,11 @@ static func _plant_groves(sea: SeaDef, tiles_of: Dictionary[String, Array], nois
 
 ## Lays [param biome]'s grounds on [param cells]: ranked by the noise, each ground takes its share of them, so tiles of one lie together.
 static func _lay_ground(map: WorldMap, biome: SeaDef.Biome, cells: Array[Vector2i], noise: FastNoiseLite) -> void:
-	var rank: Dictionary[Vector2i, float] = {}
+	# As (rank, x, y): sorted, those of the lowest rank come first.
+	var ranked: PackedVector3Array = PackedVector3Array()
 	for cell: Vector2i in cells:
-		rank[cell] = noise.get_noise_2d(cell.x, cell.y)
-	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return rank[a] < rank[b] or (rank[a] == rank[b] and a < b))
+		ranked.append(Vector3(noise.get_noise_2d(cell.x, cell.y), cell.x, cell.y))
+	ranked.sort()
 	var all: int = 0
 	for share: int in biome.shares:
 		all += share
@@ -261,7 +234,7 @@ static func _lay_ground(map: WorldMap, biome: SeaDef.Biome, cells: Array[Vector2
 		laid += biome.shares[index]
 		var to: int = roundi(cells.size() * laid / float(all))
 		for at: int in range(from, to):
-			map.set_terrain(cells[at], biome.ground[index])
+			map.set_terrain(Vector2i(roundi(ranked[at].y), roundi(ranked[at].z)), biome.ground[index])
 		from = to
 
 
@@ -281,27 +254,38 @@ static func _biome_at(sea: SeaDef, above: WorldMap, cell: Vector2i, from_patch: 
 
 ## Which tiles have water above that is big enough to dive into (1).
 static func _waters(sea: SeaDef, above: WorldMap) -> PackedByteArray:
-	var wet: PackedByteArray = PackedByteArray()
-	wet.resize(above.tiles.size())
-	for tile: int in above.tiles.size():
-		wet[tile] = 1 if sea.is_sea(above.palette[above.tiles[tile]]) else 0
+	var is_sea: PackedByteArray = PackedByteArray()
+	for terrain_id: String in above.palette:
+		is_sea.append(1 if sea.is_sea(terrain_id) else 0)
+	var wet: PackedByteArray = above.mask_of(is_sea)
 	var seen: PackedByteArray = PackedByteArray()
 	seen.resize(wet.size())
-	for first: int in wet.size():
+	var wide: int = above.width
+	var count: int = wet.size()
+	var body: PackedInt32Array = PackedInt32Array()
+	for first: int in count:
 		if wet[first] == 0 or seen[first] == 1:
 			continue
-		var body: PackedInt32Array = PackedInt32Array([first])
+		body.clear()
+		body.append(first)
 		seen[first] = 1
 		var index: int = 0
 		while index < body.size():
-			var cell: Vector2i = Vector2i(body[index] % above.width, floori(float(body[index]) / above.width))
+			var here: int = body[index]
 			index += 1
-			for direction: Vector2i in Pathfinder.STRAIGHT:
-				var next: Vector2i = cell + direction
-				var tile: int = next.y * above.width + next.x
-				if above.in_bounds(next) and wet[tile] == 1 and seen[tile] == 0:
-					seen[tile] = 1
-					body.append(tile)
+			var x: int = here % wide
+			if x > 0 and wet[here - 1] == 1 and seen[here - 1] == 0:
+				seen[here - 1] = 1
+				body.append(here - 1)
+			if x < wide - 1 and wet[here + 1] == 1 and seen[here + 1] == 0:
+				seen[here + 1] = 1
+				body.append(here + 1)
+			if here >= wide and wet[here - wide] == 1 and seen[here - wide] == 0:
+				seen[here - wide] = 1
+				body.append(here - wide)
+			if here + wide < count and wet[here + wide] == 1 and seen[here + wide] == 0:
+				seen[here + wide] = 1
+				body.append(here + wide)
 		if body.size() < sea.smallest:
 			for tile: int in body:
 				wet[tile] = 0
@@ -364,12 +348,17 @@ static func _patches(sea: SeaDef, above: WorldMap, wet: PackedByteArray, depths:
 
 ## Every tile of [param map] one can stand on, in reading order.
 static func open_cells(content: ContentDB, map: WorldMap) -> Array[Vector2i]:
+	var open: PackedByteArray = PackedByteArray()
+	for terrain_id: String in map.palette:
+		var terrain: TerrainDef = content.get_terrain(terrain_id)
+		open.append(1 if terrain != null and terrain.passable else 0)
 	var cells: Array[Vector2i] = []
-	for tile: int in map.tiles.size():
-		var cell: Vector2i = Vector2i(tile % map.width, floori(float(tile) / map.width))
-		var terrain: TerrainDef = content.get_terrain(map.terrain_at(cell))
-		if terrain != null and terrain.passable:
-			cells.append(cell)
+	var tile: int = 0
+	for y: int in map.height:
+		for x: int in map.width:
+			if open[map.tiles[tile]] == 1:
+				cells.append(Vector2i(x, y))
+			tile += 1
 	return cells
 
 

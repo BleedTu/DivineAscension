@@ -49,8 +49,9 @@ static func make(content: ContentDB, state: GameState, world: int, division: Reg
 				wanted.append(size)
 			continue
 		var middles: PackedVector2Array = _middles(cells[biome], map.width, maxi(roundi(cells[biome].size() / float(size)), 1), rng)
-		for tile: int in cells[biome]:
-			tiles[tile] = wanted.size() + _nearest(middles, Vector2(tile % map.width, floorf(float(tile) / map.width)))
+		var nearest: PackedInt32Array = _nearest_of(middles, cells[biome], map.width)
+		for index: int in nearest.size():
+			tiles[cells[biome][index]] = wanted.size() + nearest[index]
 		for _middle: int in middles.size():
 			wanted.append(size)
 	if wanted.is_empty():
@@ -93,6 +94,23 @@ static func _middles(cells: PackedInt32Array, width: int, count: int, rng: GameR
 	return middles
 
 
+## [method _nearest] for each of the tiles [param cells], worked out on several cores.
+static func _nearest_of(middles: PackedVector2Array, cells: PackedInt32Array, width: int) -> PackedInt32Array:
+	var parts: Array[PackedInt32Array] = []
+	for _part: int in Crew.shares():
+		parts.append(PackedInt32Array())
+	Crew.share(cells.size(), func(part: int, first: int, last: int) -> void:
+		var found: PackedInt32Array = PackedInt32Array()
+		for index: int in range(first, last):
+			var tile: int = cells[index]
+			found.append(_nearest(middles, Vector2(tile % width, floorf(float(tile) / width))))
+		parts[part] = found)
+	var all: PackedInt32Array = PackedInt32Array()
+	for part: PackedInt32Array in parts:
+		all.append_array(part)
+	return all
+
+
 static func _nearest(middles: PackedVector2Array, spot: Vector2) -> int:
 	var best: int = 0
 	var least: float = INF
@@ -120,12 +138,18 @@ static func _piece(of: PackedInt32Array, start: int, width: int, seen: PackedByt
 	var piece: PackedInt32Array = PackedInt32Array([start])
 	seen[start] = 1
 	var at: int = 0
+	var number: int = of[start]
+	var count: int = of.size()
 	while at < piece.size():
-		for next: int in _around(piece[at], width, of.size()):
-			if seen[next] == 0 and of[next] == of[start]:
-				seen[next] = 1
-				piece.append(next)
+		var here: int = piece[at]
 		at += 1
+		var x: int = here % width
+		for dy: int in range(-width, width + 1, width):
+			for dx: int in range(-1 if x > 0 else 0, 2 if x < width - 1 else 1):
+				var next: int = here + dy + dx
+				if next >= 0 and next < count and seen[next] == 0 and of[next] == number:
+					seen[next] = 1
+					piece.append(next)
 	return piece
 
 

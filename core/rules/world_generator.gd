@@ -46,6 +46,19 @@ class Result:
 	var peopled: ContentDB = null
 	## The game is played with regions.
 	var regions_on: bool = false
+	# [method land_mask] as it was with so many tiles of land.
+	var _mask: PackedByteArray = PackedByteArray()
+	var _mask_of: int = -1
+
+	## Which tiles of the map are in [member land] (1).
+	func land_mask() -> PackedByteArray:
+		if _mask_of != land.size():
+			_mask_of = land.size()
+			_mask.resize(map.tiles.size())
+			_mask.fill(0)
+			for cell: Vector2i in land:
+				_mask[cell.y * map.width + cell.x] = 1
+		return _mask
 
 
 ## Makes [param def]'s world for a game of [param map_size] (0: its base size; see [method ContentDB.world_size]).
@@ -110,25 +123,55 @@ static func _make_terrain(content: ContentDB, def: WorldDef, rng: GameRng, size:
 	var bands: Array[WorldDef.Band] = def.elevation_bands if type == null or type.elevation_bands.is_empty() else type.elevation_bands
 	# Two layers mixed vary less than one: spread the mix back out so the bands keep their shares.
 	var spread: float = 1.0 / sqrt(CONTINENTS * CONTINENTS + (1.0 - CONTINENTS) * (1.0 - CONTINENTS))
-	for y: int in size.y:
-		for x: int in size.x:
-			var height_value: float = (elevation.get_noise_2d(x, y) + 1.0) * 0.5
-			if continents != null:
-				var mixed: float = CONTINENTS * continents.get_noise_2d(x, y) + (1.0 - CONTINENTS) * elevation.get_noise_2d(x, y)
-				height_value = clampf((mixed * spread + 1.0) * 0.5, 0.0, 1.0)
-			if def.edge_sea:
-				# 0 in the middle of the map, 1 at the border: push the border down into the sea band.
-				var edge: float = maxf(absf(x / (size.x - 1.0) * 2.0 - 1.0), absf(y / (size.y - 1.0) * 2.0 - 1.0))
-				height_value *= 1.0 - pow(edge, 6.0)
-			if shape != null:
-				height_value = shape.at(x, y, height_value)
-			var terrain_id: String = _band_terrain(bands, height_value)
-			if terrain_id == WorldDef.LOWLAND:
-				var wet: float = (moisture.get_noise_2d(x, y) + 1.0) * 0.5
-				if def.climate != null:
-					wet -= def.climate.drying * maxf(y / (size.y - 1.0) - 0.5, 0.0)
-				terrain_id = _band_terrain(def.lowland_bands, wet)
-			map.set_terrain(Vector2i(x, y), terrain_id)
+	# The heights and wetness of many tiles at once, on several cores: each gives its rows' tiles as numbers in this list of terrains.
+	var kinds: PackedStringArray = PackedStringArray()
+	for band: WorldDef.Band in bands + def.lowland_bands:
+		kinds.append(band.terrain)
+	var parts: Array[PackedByteArray] = []
+	for _part: int in Crew.shares():
+		parts.append(PackedByteArray())
+	Crew.share(size.y, func(part: int, first: int, last: int) -> void:
+		var laid: PackedByteArray = PackedByteArray()
+		laid.resize((last - first) * size.x)
+		var at: int = 0
+		for y: int in range(first, last):
+			for x: int in size.x:
+				var hills: float = elevation.get_noise_2d(x, y)
+				var height_value: float = (hills + 1.0) * 0.5
+				if continents != null:
+					var mixed: float = CONTINENTS * continents.get_noise_2d(x, y) + (1.0 - CONTINENTS) * hills
+					height_value = clampf((mixed * spread + 1.0) * 0.5, 0.0, 1.0)
+				if def.edge_sea:
+					# 0 in the middle of the map, 1 at the border: push the border down into the sea band.
+					var edge: float = maxf(absf(x / (size.x - 1.0) * 2.0 - 1.0), absf(y / (size.y - 1.0) * 2.0 - 1.0))
+					height_value *= 1.0 - pow(edge, 6.0)
+				if shape != null:
+					height_value = shape.at(x, y, height_value)
+				var kind: int = _band_of(bands, height_value)
+				if kinds[kind] == WorldDef.LOWLAND:
+					var wet: float = (moisture.get_noise_2d(x, y) + 1.0) * 0.5
+					if def.climate != null:
+						wet -= def.climate.drying * maxf(y / (size.y - 1.0) - 0.5, 0.0)
+					kind = bands.size() + _band_of(def.lowland_bands, wet)
+				laid[at] = kind
+				at += 1
+		parts[part] = laid)
+	var tiles: PackedByteArray = PackedByteArray()
+	for part: PackedByteArray in parts:
+		tiles.append_array(part)
+	# The number of each terrain on this map, given when it is first laid.
+	var numbers: PackedInt32Array = PackedInt32Array()
+	numbers.resize(kinds.size())
+	numbers.fill(-1)
+	for tile: int in tiles.size():
+		var kind: int = tiles[tile]
+		if numbers[kind] < 0:
+			numbers[kind] = map.palette.find(kinds[kind])
+			if numbers[kind] < 0:
+				numbers[kind] = map.palette.size()
+				map.palette.append(kinds[kind])
+		tiles[tile] = numbers[kind]
+	map.tiles = tiles
 	if def.climate != null:
 		_apply_climate(map, def, rng, stretch)
 	if shape != null and not type.ford.is_empty():
@@ -158,24 +201,26 @@ static func _apply_climate(map: WorldMap, def: WorldDef, rng: GameRng, stretch: 
 	var climate: ClimateDef = def.climate
 	var frequency: float = def.noise_frequency / maxf(stretch, 1.0)
 	var weather: FastNoiseLite = _noise(rng, frequency)
-	var taken: Dictionary[Vector2i, bool] = {}
+	var taken: PackedByteArray = PackedByteArray()
+	taken.resize(map.tiles.size())
 	for biome: ClimateDef.Biome in climate.biomes:
 		var patches: FastNoiseLite = _noise(rng, frequency)
-		var fitting: Array[Vector2i] = []
-		var rank: Dictionary[Vector2i, float] = {}
+		var turns: PackedByteArray = map.flags_of(PackedStringArray(biome.turns.keys()))
+		# Its tiles as (how far down in the ranking, x, y): sorted, the best come first.
+		var fitting: PackedVector3Array = PackedVector3Array()
+		var tile: int = -1
 		for y: int in map.height:
 			for x: int in map.width:
-				var cell: Vector2i = Vector2i(x, y)
-				if taken.has(cell) or not biome.turns.has(map.terrain_at(cell)):
+				tile += 1
+				if taken[tile] == 1 or turns[map.tiles[tile]] == 0:
 					continue
 				var heat: float = climate.heat_at(y / maxf(map.height - 1.0, 1.0), weather.get_noise_2d(x, y))
 				if heat >= biome.coldest and heat < biome.hottest:
-					fitting.append(cell)
-					rank[cell] = patches.get_noise_2d(x, y)
-		fitting.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-			return rank[a] > rank[b] or (rank[a] == rank[b] and a < b))
-		for cell: Vector2i in fitting.slice(0, ceili(fitting.size() * biome.share)):
-			taken[cell] = true
+					fitting.append(Vector3(-patches.get_noise_2d(x, y), x, y))
+		fitting.sort()
+		for index: int in mini(ceili(fitting.size() * biome.share), fitting.size()):
+			var cell: Vector2i = Vector2i(roundi(fitting[index].y), roundi(fitting[index].z))
+			taken[cell.y * map.width + cell.x] = 1
 			map.set_terrain(cell, biome.turns[map.terrain_at(cell)])
 
 
@@ -188,42 +233,68 @@ static func _noise(rng: GameRng, frequency: float) -> FastNoiseLite:
 	return noise
 
 
-static func _band_terrain(bands: Array[WorldDef.Band], value: float) -> String:
-	for band: WorldDef.Band in bands:
-		if value < band.upper:
-			return band.terrain
-	return bands[bands.size() - 1].terrain if not bands.is_empty() else ""
+## The place in [param bands] of the first that [param value] is still under, else the last.
+static func _band_of(bands: Array[WorldDef.Band], value: float) -> int:
+	for index: int in bands.size():
+		if value < bands[index].upper:
+			return index
+	return maxi(bands.size() - 1, 0)
 
 
-## The tiles of the largest connected passable area, in scan order.
+## The tiles of the largest connected passable area, sorted.
 static func _largest_area(content: ContentDB, map: WorldMap) -> Array[Vector2i]:
-	var seen: Dictionary[Vector2i, bool] = {}
-	var best: Array[Vector2i] = []
-	for y: int in map.height:
-		for x: int in map.width:
-			var cell: Vector2i = Vector2i(x, y)
-			if seen.has(cell) or not _passable(content, map, cell):
-				continue
-			var area: Array[Vector2i] = [cell]
-			seen[cell] = true
-			var index: int = 0
-			while index < area.size():
-				var current: Vector2i = area[index]
-				index += 1
-				for direction: Vector2i in Pathfinder.STRAIGHT:
-					var next: Vector2i = current + direction
-					if map.in_bounds(next) and not seen.has(next) and _passable(content, map, next):
-						seen[next] = true
-						area.append(next)
-			if area.size() > best.size():
-				best = area
-	best.sort()
-	return best
-
-
-static func _passable(content: ContentDB, map: WorldMap, cell: Vector2i) -> bool:
-	var terrain: TerrainDef = content.get_terrain(map.terrain_at(cell))
-	return terrain != null and terrain.passable
+	var flags: PackedByteArray = PackedByteArray()
+	for terrain_id: String in map.palette:
+		var terrain: TerrainDef = content.get_terrain(terrain_id)
+		flags.append(1 if terrain != null and terrain.passable else 0)
+	# Which area each tile is part of: 0 for none yet, -1 for tiles nobody can enter.
+	var part: PackedInt32Array = PackedInt32Array()
+	part.resize(map.tiles.size())
+	for tile: int in part.size():
+		if flags[map.tiles[tile]] == 0:
+			part[tile] = -1
+	var wide: int = map.width
+	var count: int = part.size()
+	var number: int = 0
+	var best: int = 0
+	var most: int = 0
+	var area: PackedInt32Array = PackedInt32Array()
+	for start: int in count:
+		if part[start] != 0:
+			continue
+		number += 1
+		part[start] = number
+		area.clear()
+		area.append(start)
+		var index: int = 0
+		while index < area.size():
+			var here: int = area[index]
+			index += 1
+			var x: int = here % wide
+			if x > 0 and part[here - 1] == 0:
+				part[here - 1] = number
+				area.append(here - 1)
+			if x < wide - 1 and part[here + 1] == 0:
+				part[here + 1] = number
+				area.append(here + 1)
+			if here >= wide and part[here - wide] == 0:
+				part[here - wide] = number
+				area.append(here - wide)
+			if here + wide < count and part[here + wide] == 0:
+				part[here + wide] = number
+				area.append(here + wide)
+		if area.size() > most:
+			most = area.size()
+			best = number
+	var found: Array[Vector2i] = []
+	if best == 0:
+		return found
+	# Column by column: so they are sorted.
+	for x: int in wide:
+		for y: int in map.height:
+			if part[y * wide + x] == best:
+				found.append(Vector2i(x, y))
+	return found
 
 
 ## Picks [param count] tiles from [param land]: the first at random, each next one as far as possible from
@@ -270,12 +341,16 @@ static func _place_sites(map: WorldMap, result: Result, def: WorldDef, regions: 
 		result.taken[start] = true
 	var on_land: Dictionary[Vector2i, bool] = {}
 	var by_terrain: Dictionary[String, Array] = {}
-	for cell: Vector2i in result.land:
+	var land: Array[Vector2i] = result.land.duplicate()
+	land.sort()
+	for cell: Vector2i in land:
 		on_land[cell] = true
 		var terrain_id: String = map.terrain_at(cell)
 		if not by_terrain.has(terrain_id):
 			by_terrain[terrain_id] = []
 		by_terrain[terrain_id].append(cell)
+	# The tiles of several terrains together, by which.
+	var by_ground: Dictionary[String, Array] = {}
 	for rule: WorldDef.SiteRule in def.site_rules:
 		var reach: int = 1 if not rule.ring.is_empty() else 0
 		var anchors: Array[Vector2i] = []
@@ -290,18 +365,39 @@ static func _place_sites(map: WorldMap, result: Result, def: WorldDef, regions: 
 			var site_def: SiteDef = result.peopled.get_site(rule.site)
 			if site_def != null and site_def.build != null:
 				ground = site_def.build.terrain
-		for terrain_id: String in by_terrain:
-			if not ground.is_empty() and not ground.has(terrain_id):
-				continue
-			for cell: Vector2i in by_terrain[terrain_id]:
+		# How far each tile is from what the site must stand beside.
+		var beside: PackedInt32Array = PackedInt32Array()
+		if not rule.beside.is_empty():
+			beside = WorldMap.steps_to(map.mask_of(map.flags_of(rule.beside)), map.width)
+		if ground.is_empty():
+			pool = land.duplicate()
+		elif ground.size() == 1:
+			if by_terrain.has(ground[0]):
+				pool.assign(by_terrain[ground[0]])
+		else:
+			var key: String = ",".join(ground)
+			if not by_ground.has(key):
+				var together: Array[Vector2i] = []
+				for terrain_id: String in by_terrain:
+					if ground.has(terrain_id):
+						together.append_array(by_terrain[terrain_id])
+				together.sort()
+				by_ground[key] = together
+			pool.assign(by_ground[key])
+		if not rule.regions.is_empty() or reach > 0 or not rule.beside.is_empty():
+			var everything: Array[Vector2i] = pool
+			pool = []
+			for cell: Vector2i in everything:
 				if (rule.regions.is_empty() or rule.regions.has(regions[cell] if regions.has(cell) else "")) \
 						and (reach == 0 or _block_on_land(cell, on_land)) \
-						and (rule.beside.is_empty() or not _terrain_clear(map, cell, rule.beside, 1)):
+						and (rule.beside.is_empty() or beside[cell.y * map.width + cell.x] <= 1):
 					pool.append(cell)
-		pool.sort()
 		if not rule.clear_of.is_empty():
-			var roomy: Array[Vector2i] = pool.filter(func(at: Vector2i) -> bool:
-				return _clear(result.taken, at, def.site_spacing + reach))
+			var near_others: PackedByteArray = _around(map, result.taken, def.site_spacing + reach)
+			var roomy: Array[Vector2i] = []
+			for cell: Vector2i in pool:
+				if near_others[cell.y * map.width + cell.x] == 0:
+					roomy.append(cell)
 			pool = _clearest(map, roomy, rule)
 		if not rule.amid.is_empty():
 			pool = _amid(map, pool, rule)
@@ -382,9 +478,10 @@ static func _amid(map: WorldMap, pool: Array[Vector2i], rule: WorldDef.SiteRule)
 	var row: int = map.width + 1
 	var sums: PackedInt32Array = PackedInt32Array()
 	sums.resize(row * (map.height + 1))
+	var amid: PackedByteArray = map.flags_of(rule.amid)
 	for y: int in map.height:
 		for x: int in map.width:
-			sums[(y + 1) * row + x + 1] = sums[y * row + x + 1] + sums[(y + 1) * row + x] - sums[y * row + x] + int(rule.amid.has(map.terrain_at(Vector2i(x, y))))
+			sums[(y + 1) * row + x + 1] = sums[y * row + x + 1] + sums[(y + 1) * row + x] - sums[y * row + x] + amid[map.tiles[y * map.width + x]]
 	var count: Dictionary[Vector2i, int] = {}
 	for cell: Vector2i in pool:
 		var low: Vector2i = (cell - Vector2i.ONE * rule.amid_within).max(Vector2i.ZERO)
@@ -445,6 +542,17 @@ static func _chain(map: WorldMap, result: Result, rule: WorldDef.SiteRule, pool:
 	return placed
 
 
+## The tiles of [param map] within [param distance] of anything in [param taken] (1).
+static func _around(map: WorldMap, taken: Dictionary[Vector2i, bool], distance: int) -> PackedByteArray:
+	var near: PackedByteArray = PackedByteArray()
+	near.resize(map.tiles.size())
+	for cell: Vector2i in taken:
+		for y: int in range(maxi(cell.y - distance, 0), mini(cell.y + distance + 1, map.height)):
+			for x: int in range(maxi(cell.x - distance, 0), mini(cell.x + distance + 1, map.width)):
+				near[y * map.width + x] = 1
+	return near
+
+
 ## Whether nothing in [param taken] is within [param spacing] tiles of [param cell].
 static func _clear(taken: Dictionary[Vector2i, bool], cell: Vector2i, spacing: int) -> bool:
 	for dy: int in range(-spacing, spacing + 1):
@@ -456,13 +564,27 @@ static func _clear(taken: Dictionary[Vector2i, bool], cell: Vector2i, spacing: i
 
 ## The tiles of [param pool] within [param within] tiles of one of [param anchors].
 static func _near(pool: Array[Vector2i], anchors: Array[Vector2i], within: int) -> Array[Vector2i]:
-	return pool.filter(func(at: Vector2i) -> bool: return not _far_from(at, anchors, within))
+	var found: Array[Vector2i] = []
+	for at: Vector2i in pool:
+		for anchor: Vector2i in anchors:
+			if absi(at.x - anchor.x) <= within and absi(at.y - anchor.y) <= within:
+				found.append(at)
+				break
+	return found
 
 
 ## The tiles of [param pool] at least [param distance] tiles from every start, or as far as some of them are.
 static func _away_from_starts(pool: Array[Vector2i], starts: Array[Vector2i], distance: int) -> Array[Vector2i]:
 	for far: int in range(distance, 0, -WIDEN):
-		var away: Array[Vector2i] = pool.filter(func(at: Vector2i) -> bool: return _far_from(at, starts, far))
+		var away: Array[Vector2i] = []
+		for at: Vector2i in pool:
+			var near: bool = false
+			for start: Vector2i in starts:
+				if absi(at.x - start.x) <= far and absi(at.y - start.y) <= far:
+					near = true
+					break
+			if not near:
+				away.append(at)
 		if not away.is_empty():
 			return away
 	return pool
@@ -471,22 +593,15 @@ static func _away_from_starts(pool: Array[Vector2i], starts: Array[Vector2i], di
 ## The tiles of [param pool] that keep [param rule]'s distance from the terrain it stays clear of; where none
 ## does, those that keep the greatest distance any tile can.
 static func _clearest(map: WorldMap, pool: Array[Vector2i], rule: WorldDef.SiteRule) -> Array[Vector2i]:
+	var steps: PackedInt32Array = WorldMap.steps_to(map.mask_of(map.flags_of(rule.clear_of)), map.width)
 	for distance: int in range(rule.clear, 0, -1):
-		var clear_pool: Array[Vector2i] = pool.filter(func(at: Vector2i) -> bool:
-			return _terrain_clear(map, at, rule.clear_of, distance))
+		var clear_pool: Array[Vector2i] = []
+		for at: Vector2i in pool:
+			if steps[at.y * map.width + at.x] > distance:
+				clear_pool.append(at)
 		if not clear_pool.is_empty():
 			return clear_pool
 	return pool
-
-
-## Whether none of the terrains [param avoided] lies within [param distance] tiles of [param cell].
-static func _terrain_clear(map: WorldMap, cell: Vector2i, avoided: PackedStringArray, distance: int) -> bool:
-	for dy: int in range(-distance, distance + 1):
-		for dx: int in range(-distance, distance + 1):
-			var near: Vector2i = cell + Vector2i(dx, dy)
-			if map.in_bounds(near) and avoided.has(map.terrain_at(near)):
-				return false
-	return true
 
 
 ## The 8 tiles around [param center], row by row.
@@ -530,14 +645,16 @@ static func place_gate(result: Result, def: WorldDef, gate_spacing: int, start_d
 ## on [param lower]'s world, free of sites, gate ends and starts there as [method place_gate] keeps them, and away
 ## from the sites and gate ends on [param upper]'s world too, on its land unless it is a cloud world (where ground
 ## is raised, [method raise_ground]). When no tile of that terrain fits, any land does, and it becomes the link's
-## first terrain (a mountain rises there). Returns [constant NONE] when no tile fits at all.
+## first terrain (a mountain rises there). Returns [constant NONE] when no tile fits at all. [param pools] remembers between the gates of one
+## link where they can stand at all.
 static func place_stacked_gate(lower: Result, lower_def: WorldDef, upper: Result, upper_def: WorldDef, link: GateLinkDef,
-		rng: GameRng) -> Vector2i:
-	var cell: Vector2i = _stacked_cell(lower, lower_def, upper, upper_def, link, link.terrain, rng)
+		rng: GameRng, pools: Dictionary[PackedStringArray, Array] = {}) -> Vector2i:
+	var cell: Vector2i = _stacked_cell(lower, lower_def, upper, upper_def, link, link.terrain, rng, pools)
 	if cell == NONE and not link.terrain.is_empty():
-		cell = _stacked_cell(lower, lower_def, upper, upper_def, link, PackedStringArray(), rng)
+		cell = _stacked_cell(lower, lower_def, upper, upper_def, link, PackedStringArray(), rng, pools)
 		if cell != NONE:
 			lower.map.set_terrain(cell, link.terrain[0])
+			pools.clear()
 	if cell != NONE:
 		lower.gates.append(cell)
 		upper.gates.append(cell)
@@ -547,21 +664,17 @@ static func place_stacked_gate(lower: Result, lower_def: WorldDef, upper: Result
 
 
 static func _stacked_cell(lower: Result, lower_def: WorldDef, upper: Result, upper_def: WorldDef, link: GateLinkDef,
-		terrain: PackedStringArray, rng: GameRng) -> Vector2i:
-	var upper_land: Dictionary[Vector2i, bool] = {}
-	if upper_def.clouds == null:
-		for cell: Vector2i in upper.land:
-			upper_land[cell] = true
+		terrain: PackedStringArray, rng: GameRng, pools: Dictionary[PackedStringArray, Array]) -> Vector2i:
+	# Where it could stand on both worlds: the same however near to others it may be.
+	if not pools.has(terrain):
+		pools[terrain] = _both_worlds(lower, upper, upper_def, link, terrain)
+	var everywhere: Array = pools[terrain]
 	# On a crowded map closer to other sites too.
 	for room: int in range(maxi(lower_def.site_spacing, upper_def.site_spacing), -1, -1):
 		var spacing: int = link.spacing
 		while spacing >= 0:
 			var pool: Array[Vector2i] = []
-			for cell: Vector2i in lower.land:
-				if (terrain.is_empty() or terrain.has(lower.map.terrain_at(cell))) \
-						and (upper_def.clouds != null or upper_land.has(cell)) \
-						and _far_from(cell, lower.starts, link.min_start_distance):
-					pool.append(cell)
+			pool.assign(everywhere)
 			var cell: Vector2i = _draw(pool, func(at: Vector2i) -> bool:
 				return _clear(lower.taken, at, mini(room, lower_def.site_spacing)) and _far_from(at, lower.gates, spacing) \
 					and _clear(upper.taken, at, mini(room, upper_def.site_spacing) + 1) and _far_from(at, upper.gates, spacing), rng)
@@ -569,6 +682,24 @@ static func _stacked_cell(lower: Result, lower_def: WorldDef, upper: Result, upp
 				return cell
 			spacing -= 2
 	return NONE
+
+
+## The tiles where a gate of [param link] could stand on both worlds, on [param terrain] of the lower one (any when empty).
+static func _both_worlds(lower: Result, upper: Result, upper_def: WorldDef, link: GateLinkDef, terrain: PackedStringArray) -> Array[Vector2i]:
+	var everywhere: Array[Vector2i] = []
+	var above: PackedByteArray = upper.land_mask() if upper_def.clouds == null else PackedByteArray()
+	var ground: PackedByteArray = lower.map.flags_of(terrain) if not terrain.is_empty() else PackedByteArray()
+	var wide: int = lower.map.width
+	var upper_wide: int = upper.map.width
+	var upper_tall: int = upper.map.height
+	for cell: Vector2i in lower.land:
+		if not terrain.is_empty() and ground[lower.map.tiles[cell.y * wide + cell.x]] == 0:
+			continue
+		if upper_def.clouds == null and (cell.x >= upper_wide or cell.y >= upper_tall or above[cell.y * upper_wide + cell.x] == 0):
+			continue
+		if _far_from(cell, lower.starts, link.min_start_distance):
+			everywhere.append(cell)
+	return everywhere
 
 
 ## Makes sure [param cell] on [param result]'s world can be stood on, for the upper end of a stacked gate: on a

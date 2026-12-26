@@ -292,6 +292,12 @@ static func prepare(content: ContentDB, map: WorldMap, world: int) -> Rows:
 	return rows
 
 
+## Loads the pictures of [param terrain_id] that are not loaded yet.
+static func load_pictures(terrain_id: String) -> void:
+	_groves_of(terrain_id)
+	_dense_of(terrain_id)
+
+
 ## Starts making the faded pieces [param rows] needs that are not made yet (on other threads: [method poll]).
 static func make_faded(rows: Rows) -> void:
 	var by_edges: Dictionary[int, Batch] = {}

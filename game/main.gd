@@ -71,6 +71,13 @@ const SUMMON_SECONDS: float = 1.4
 
 func _ready() -> void:
 	UserSettings.load_settings()
+	set_process(false)
+	var loading: LoadingScreen = LoadingScreen.new()
+	add_child(loading)
+	var options: Dictionary[String, String] = _user_options()
+	if options.has("screenshot") or options.has("benchmark"):
+		FrameLimit.use(false)
+	var started: GameCore = await Game.prepare_new_game(_first_setup(options))
 	_map_view = MapView.new()
 	add_child(_map_view)
 	_camera = MapCamera.new()
@@ -175,17 +182,9 @@ func _ready() -> void:
 			_show_troops(army_id))
 	_army_bar.undo_requested.connect(_placement.undo)
 
-	var options: Dictionary[String, String] = _user_options()
-	if options.has("screenshot") or options.has("benchmark"):
-		FrameLimit.use(false)
-	var game_seed: int = options["seed"].to_int() if options.has("seed") else randi()
-	var setup: GameSetup = Game.default_setup(game_seed, options["faction"] if options.has("faction") else "",
-		options["map-size"].to_int() if options.has("map-size") else -1)
-	setup.world_type = options["world-type"] if options.has("world-type") else ""
-	setup.fog = not options.has("fog") or options["fog"] != "off"
-	setup.regions = not options.has("regions") or options["regions"] != "off"
-	setup.roaming = not options.has("roaming") or options["roaming"] != "off"
-	Game.start_new_game(setup)
+	loading.drawn = _map_view.is_drawn
+	set_process(true)
+	Game.begin(started)
 	if options.has("autoplay"):
 		autoplay(options["autoplay"].to_int())
 	if options.has("demo-battle"):
@@ -261,6 +260,18 @@ func _ready() -> void:
 		for _frame: int in 10:
 			await get_tree().process_frame
 		await benchmark.run()
+
+
+## The game the program begins with, as the command line asks for it.
+func _first_setup(options: Dictionary[String, String]) -> GameSetup:
+	var game_seed: int = options["seed"].to_int() if options.has("seed") else randi()
+	var setup: GameSetup = Game.default_setup(game_seed, options["faction"] if options.has("faction") else "",
+		options["map-size"].to_int() if options.has("map-size") else -1)
+	setup.world_type = options["world-type"] if options.has("world-type") else ""
+	setup.fog = not options.has("fog") or options["fog"] != "off"
+	setup.regions = not options.has("regions") or options["regions"] != "off"
+	setup.roaming = not options.has("roaming") or options["roaming"] != "off"
+	return setup
 
 
 func _process(_delta: float) -> void:
