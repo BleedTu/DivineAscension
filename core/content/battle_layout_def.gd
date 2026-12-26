@@ -37,6 +37,8 @@ var tower: Vector2i = Vector2i.ZERO
 var belt: String = ""
 var belt_deep: int = 2
 var belt_share: int = 100
+## For how many rounds the defenders wait behind the belt before they attack.
+var belt_patience: int = 20
 ## How many percent of their strength defenders are worth behind this wall or belt, for whoever weighs an attack.
 var worth: int = 100
 
@@ -57,6 +59,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> BattleLayo
 	def.belt = DictRead.get_string(given, "object")
 	def.belt_deep = clampi(DictRead.get_int(given, "deep", 2), 1, 8)
 	def.belt_share = clampi(DictRead.get_int(given, "share", 100), 1, 100)
+	def.belt_patience = maxi(DictRead.get_int(given, "patience", def.belt_patience), 0)
 	def.worth = maxi(DictRead.get_int(data, "worth", 100), 1)
 	if def.id.is_empty():
 		errors.append("battle layout without an id")
