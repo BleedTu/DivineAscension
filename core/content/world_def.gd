@@ -30,6 +30,10 @@ class SiteRule:
 	## around the Capitolum); farther away only when there is no more room, anywhere when none was placed.
 	var near: String = ""
 	var within: int = 0
+	## One within [member within] of each of those sites first, then each of the others as near to one placed already, as a chain; [member apart]
+	## tiles from each other. None where there is no room.
+	var chain: bool = false
+	var apart: int = 0
 	## Terrains it keeps [member clear] tiles away from, where the map has room.
 	var clear_of: PackedStringArray = PackedStringArray()
 	var clear: int = 3
@@ -217,6 +221,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 			rule.ring = PackedStringArray([DictRead.get_string(entry, "ring")])
 		rule.near = DictRead.get_string(entry, "near")
 		rule.within = maxi(DictRead.get_int(entry, "within"), 0)
+		rule.chain = DictRead.get_bool(entry, "chain", false)
+		rule.apart = maxi(DictRead.get_int(entry, "apart"), 0)
 		rule.clear_of = DictRead.get_string_array(entry, "clear_of")
 		rule.clear = clampi(DictRead.get_int(entry, "clear", 3), 1, 12)
 		rule.from_starts = clampi(DictRead.get_int(entry, "from_starts"), 0, 100)

@@ -211,6 +211,9 @@ var morale_leader_lost: float = 0.15
 ## attackers' strength is below this share of its own, or after this round.
 var sally_strength: float = 0.7
 var hold_rounds: int = 40
+## An alarm shell ([constant TraitDef.ALARM_SHELL]) may sound from this round on, with this chance in percent each round.
+var alarm_from: int = 7
+var alarm_chance: int = 15
 ## Units on a wall hit those below this much more often.
 var shoot_down: float = 0.1
 ## A sortie ([Sortie]): how near an enemy must come to the gate (squares), the percent of losses that calls it back, how many
@@ -863,6 +866,8 @@ func _read_rules(dir: String) -> void:
 	morale_support_step = clampf(DictRead.get_float(combat, "morale_support_step", 0.01), 0.0, 0.2)
 	morale_leader_lost = clampf(DictRead.get_float(combat, "morale_leader_lost", 0.15), 0.0, 1.0)
 	sally_strength = clampf(DictRead.get_float(combat, "sally_strength", 0.7), 0.0, 10.0)
+	alarm_from = maxi(DictRead.get_int(combat, "alarm_from", 7), 1)
+	alarm_chance = clampi(DictRead.get_int(combat, "alarm_chance", 15), 0, 100)
 	hold_rounds = clampi(DictRead.get_int(combat, "hold_rounds", 40), 0, 1000)
 	shoot_down = clampf(DictRead.get_float(combat, "shoot_down", 0.1), 0.0, 1.0)
 	var sortie: Dictionary = DictRead.get_dict(combat, "sortie")

@@ -92,11 +92,11 @@ func test_end_turn_passes_to_next_player_then_new_month() -> void:
 	assert_eq(army.ap, army.max_ap(TestFixtures.content()), "action points refresh each month")
 	var types: PackedStringArray = PackedStringArray()
 	for event: GameEvent in result.events:
-		# Random events (and what they find), rumbling mountains, mercenary offers, the Empire's patrols and the ground the army walks to depend on the dice; the order of the rest does not.
+		# Random events (and what they find), rumbling mountains, growing lairs, mercenary offers, the Empire's patrols and the ground the army walks to depend on the dice; the order of the rest does not.
 		# So do the Empire's politics (taxes, favor, decrees: see test_imperium and test_senate).
 		if event.type not in [GameEvent.WORLD_EVENT, GameEvent.MERCENARIES_OFFERED, GameEvent.ARMY_MOVED, GameEvent.ATTACK_ORDERED,
 				GameEvent.TAX_PAID, GameEvent.TRIBUTE_PAID, GameEvent.FAVOR_CHANGED, GameEvent.DECREE_ISSUED, GameEvent.FEUD_STARTED,
-				GameEvent.RELATION_CHANGED, GameEvent.ARMY_LENT, GameEvent.ITEM_FOUND, GameEvent.SITE_RUMBLES, GameEvent.ARMY_WORN]:
+				GameEvent.RELATION_CHANGED, GameEvent.ARMY_LENT, GameEvent.ITEM_FOUND, GameEvent.SITE_RUMBLES, GameEvent.ARMY_WORN, GameEvent.LAIR_GREW]:
 			types.append(event.type)
 	var expected: PackedStringArray = PackedStringArray([GameEvent.TURN_ENDED])
 	for _seat: PlayerState in core.state.players:

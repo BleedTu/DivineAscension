@@ -1124,6 +1124,10 @@ func _fight(round_number: int) -> void:
 					# Drawn from then on.
 					_when(_lands_at(mother), func() -> void: _snap_dirty = true)
 				_units[DictRead.get_int(young, "id")] = young
+			"alarm":
+				var caller: Dictionary = _unit(DictRead.get_int(action, "unit"))
+				if not caller.is_empty():
+					_flashes.append({"from": caller["to"], "to": caller["to"], "text": Lang.t("Alarm!"), "color": Color(1.0, 0.75, 0.3)})
 			"mimic":
 				var changed: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				if not changed.is_empty():

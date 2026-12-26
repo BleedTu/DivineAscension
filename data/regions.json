@@ -32,7 +32,7 @@
 		"through_water": 50,
 		"weights": { "citadel": 4, "villa": 4, "senator_villa": 4, "capitolum_palace": 5, "imperial_fortress": 4, "imperial_castle": 3, "imperial_camp": 2, "town": 3, "deep_ironworks": 2, "naga_palace": 6, "naga_city": 5, "naga_town": 4, "drowned_palace": 5, "sunken_city": 4, "carapace_nest": 3 },
 		"forts": ["citadel", "villa", "senator_villa", "capitolum_palace", "imperial_fortress", "imperial_castle", "naga_palace", "naga_city", "drowned_palace"],
-		"towers": { "rebel_camp": { "strength": 50, "reach": 5 }, "guard_tower": { "strength": 40, "reach": 5 }, "sentinel_pillars": { "strength": 40, "reach": 5 }, "naga_bastion": { "strength": 50, "reach": 5 }, "naga_outpost": { "strength": 40, "reach": 4 } },
+		"towers": { "rebel_camp": { "strength": 50, "reach": 5 }, "guard_tower": { "strength": 40, "reach": 5 }, "sentinel_pillars": { "strength": 40, "reach": 5 }, "naga_bastion": { "strength": 50, "reach": 5 }, "naga_outpost": { "strength": 40, "reach": 4 }, "coral_spire": { "strength": 30, "reach": 3 } },
 		"bands": [
 			{ "id": "wild", "from": 0 },
 			{ "id": "contested", "from": 20 },

@@ -783,6 +783,11 @@ func _on_events(events: Array[GameEvent]) -> void:
 				if not realm_news.is_empty():
 					_say(realm_news)
 					_chronicle.add(realm_news)
+			GameEvent.SWARM_CALLED:
+				if DictRead.get_int(event.data, "against") == human:
+					var called: String = swarm_text(event)
+					_say(called)
+					_chronicle.add(called)
 			GameEvent.SITE_BLOCKED:
 				if DictRead.get_int(event.data, "owner", -99) == human:
 					var settled: String = _blocked_text(event)
@@ -1514,6 +1519,17 @@ static func realm_text(event: GameEvent, viewer: int) -> String:
 			var folk: int = DictRead.get_int(event.data, "folk")
 			return Lang.n("%d person flees from %s to %s.", "%d people flee from %s to %s.", folk) % [folk, place, TownNames.of(Game.content, to)]
 	return Lang.t("%s have rebuilt %s (%d, %d).") % [seat.name, place, at.cell.x, at.cell.y] if Sight.explored(state, viewer, at) else ""
+
+
+## The message for an alarm shell that sounded against the viewer ([Swarm]).
+static func swarm_text(event: GameEvent) -> String:
+	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+	var who: String = Game.content.bands[DictRead.get_string(event.data, "band")].name
+	var sounded: String = Lang.t("%s sounded the alarm at (%d, %d).") % [who, at.cell.x, at.cell.y]
+	var groups: int = DictRead.get_int(event.data, "groups")
+	if groups == 0:
+		return sounded
+	return sounded + " " + Lang.n("They come from %d place around. Leave the corals!", "They come from %d places around. Leave the corals!", groups) % groups
 
 
 ## The message for madness that took hold in an army of yours ([Madness]).

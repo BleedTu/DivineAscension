@@ -152,7 +152,7 @@ static func flow(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			continue
 		for army: ArmyState in state.armies_on(world):
 			var at: Vector2i = current_at(state, army.pos)
-			if at.x < 0 or army.attack_target != null or (army.band != null and army.band.goal != null):
+			if at.x < 0 or army.attack_target != null or (army.band != null and army.band.goal != null) or Swarm.leads(content, army):
 				continue
 			var lane: WorldMap.Current = map.currents[at.x]
 			var path: Array[Array] = []
