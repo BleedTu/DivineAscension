@@ -112,7 +112,8 @@ const SITE_PLUNDERED: String = "site_plundered"
 ## A dead giant sank into the deep ([Abyss]): {site, pos, told (the players who know of it)}. And there is nothing left of one: {player (who held it, -1: nobody), pos}.
 const WHALE_FELL: String = "whale_fell"
 const WHALE_GONE: String = "whale_gone"
-## An item was used up: {player, army, def, unit?, unit_def?, site?} (the unit that swallowed it and what it was, or the site a map showed).
+## An item was used up: {player, army, def, unit?, unit_def?, pos?, found?} (the unit that swallowed it and what
+## it was, the place a map showed, or whether a shovel, which is kept, found anything).
 const ITEM_USED: String = "item_used"
 ## {player, army, count, pos}: an army left so many items on the ground: its baggage does not hold them.
 const ITEMS_LEFT: String = "items_left"

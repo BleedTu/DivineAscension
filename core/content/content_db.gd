@@ -1166,6 +1166,8 @@ func _check_references() -> void:
 	for site: SiteDef in sites.values():
 		if not site.guard.is_empty() and not groups.has(site.guard):
 			errors.append("site '%s' names unknown group '%s'" % [site.id, site.guard])
+		if site.buried and site.plunder == null:
+			errors.append("site '%s' is buried but has nothing to plunder" % site.id)
 		if site.plunder != null and not site.plunder.leaves.is_empty() and not sites.has(site.plunder.leaves):
 			errors.append("site '%s' leaves unknown site '%s'" % [site.id, site.plunder.leaves])
 		if site.is_lair and not units.has(site.grow_unit):
@@ -1180,8 +1182,8 @@ func _check_references() -> void:
 	for item: ItemDef in items.values():
 		if not item.fuses.is_empty() and not traits.has(item.fuses):
 			errors.append("item '%s' fuses into unknown trait '%s'" % [item.id, item.fuses])
-		if not item.shows.is_empty() and not sites.has(item.shows):
-			errors.append("item '%s' shows unknown site '%s'" % [item.id, item.shows])
+		if not item.shows.is_empty() and (not sites.has(item.shows) or not sites[item.shows].buried):
+			errors.append("item '%s' shows '%s', which is nothing buried" % [item.id, item.shows])
 	for site: SiteDef in sites.values():
 		if site.grows != null:
 			_check_resources(site.grows.cost, "site '%s'" % site.id)

@@ -78,8 +78,8 @@ var guard: String = ""
 var guard_chance: int = 100
 ## Emptied by whoever comes first; null for every other site.
 var plunder: Plunder = null
-## Above 0 it lies hidden in the fog of war: seen only by who comes within so many tiles ([Treasures]).
-var glimmer: int = 0
+## It lies beneath the ground, where nobody sees it: no site on the map, and only a shovel gets at it ([Treasures]).
+var buried: bool = false
 ## False for sites nobody can hold, such as gates between worlds.
 var capturable: bool = true
 ## Marks holy ground. No rule uses it yet.
@@ -173,7 +173,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 			errors.append("site '%s': build needs terrain to stand on" % def.id)
 	def.guard = DictRead.get_string(data, "guard")
 	def.guard_chance = clampi(DictRead.get_int(data, "guard_chance", 100), 0, 100)
-	def.glimmer = maxi(DictRead.get_int(data, "glimmer"), 0)
+	def.buried = DictRead.get_bool(data, "buried", false)
 	if data.has("plunder"):
 		var taken: Dictionary = DictRead.get_dict(data, "plunder")
 		def.plunder = Plunder.new()

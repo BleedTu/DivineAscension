@@ -168,27 +168,53 @@ func test_the_scroll_waits_for_a_library() -> void:
 # --- Treasures, wrecks and maps ---
 
 func test_treasures_and_wrecks_lie_in_the_abyss() -> void:
-	for kind: String in ["sunken_treasure", "ancient_wreck"]:
-		var places: Array[SiteState] = _state.sites_of_kinds([kind])
-		assert_gt(places.size(), 0, kind)
-		for site: SiteState in places:
-			assert_eq(site.pos.world, _sea)
-			assert_eq(_state.worlds[_sea].terrain_at(site.pos.cell), "abyssal_plain")
-	assert_lt(_state.sites_of_kinds(["sunken_treasure"]).size(), _state.sites_of_kinds(["ancient_wreck"]).size() + 1)
+	var places: Array[Vector3i] = Treasures.places_of(_state, "sunken_treasure")
+	assert_gt(places.size(), 0)
+	var tiles: Array[Vector3i] = places.duplicate()
+	for site: SiteState in _state.sites_of_kinds(["ancient_wreck"]):
+		tiles.append(Pathfinder.node(site.pos))
+	assert_gt(tiles.size(), places.size(), "wrecks too")
+	for at: Vector3i in tiles:
+		assert_eq(at.z, _sea)
+		assert_eq(_state.worlds[_sea].terrain_at(Vector2i(at.x, at.y)), "abyssal_plain")
 
 
-func test_a_treasure_is_taken_once_and_gone() -> void:
-	var site: SiteState = _on("sunken_treasure")
+func test_a_treasure_is_not_there_for_anybody_to_see() -> void:
+	assert_eq(_state.sites_of_kinds(["sunken_treasure"]).size(), 0, "no site on the map")
 	var army: ArmyState = _army()
-	army.pos = site.pos.duplicate_pos()
+	army.pos = Pathfinder.pos_of(Treasures.places_of(_state, "sunken_treasure")[0])
+	assert_null(_state.site_at(army.pos))
+	assert_eq(ConquestRules.enter(_content, _state, army).size(), 0, "walking over it finds nothing")
+	assert_eq(_state.players[0].marks.size(), 0)
+
+
+func test_a_shovel_digs_it_up_once() -> void:
+	var army: ArmyState = _army()
+	var shovel: ItemState = Items.give(_content, _state, army, "shovel")
+	var node: Vector3i = Treasures.places_of(_state, "sunken_treasure")[0]
+	_state.players[0].marks.append(node)
+	army.pos = Pathfinder.pos_of(node)
+	army.rest(_content)
 	var gold: int = _state.players[0].resources["gold"]
 	var items: int = army.items.size()
-	var events: Array[GameEvent] = ConquestRules.enter(_content, _state, army)
-	assert_eq(events[0].type, GameEvent.SITE_PLUNDERED)
+	assert_true(_core.submit(UseItemCommand.create(0, army.id, shovel.id)).ok)
 	assert_gt(_state.players[0].resources["gold"], gold)
-	assert_eq(army.items.size(), items + 1)
+	assert_eq(army.items.size(), items + 1, "the shovel is kept, and there is something new")
 	assert_true(_content.get_loot_table("sunken_treasure").items.has(army.items[items].def_id))
-	assert_null(_state.site_at(army.pos))
+	assert_false(_state.buried.has(node))
+	assert_eq(_state.players[0].marks.size(), 0)
+	assert_eq(army.ap, 0)
+	assert_false(UseItemCommand.create(0, army.id, shovel.id).validate(_content, _state).ok, "no time left this month")
+
+
+func test_digging_elsewhere_finds_nothing() -> void:
+	var army: ArmyState = _army()
+	var shovel: ItemState = Items.give(_content, _state, army, "shovel")
+	var result: CommandResult = _core.submit(UseItemCommand.create(0, army.id, shovel.id))
+	assert_true(result.ok)
+	assert_eq(result.events.size(), 1)
+	assert_false(DictRead.get_bool(result.events[0].data, "found"))
+	assert_not_null(army.get_item(shovel.id))
 
 
 func test_a_wreck_stays_empty() -> void:
@@ -201,39 +227,78 @@ func test_a_wreck_stays_empty() -> void:
 	assert_eq(_state.site_at(army.pos).owner, GameState.NOBODY)
 
 
-func test_a_treasure_is_seen_only_from_close_by() -> void:
-	_state.fog = true
-	var site: SiteState = _on("sunken_treasure")
+func test_a_map_marks_a_treasure() -> void:
 	var army: ArmyState = _army()
-	Traits.grant_army(_content, army, "glowing", Traits.FOREVER)
-	assert_eq(Sight.known_owner(_content, _state, 0, site), Sight.UNKNOWN)
-	army.pos = WorldPos.at(_sea, site.pos.cell + Vector2i(3 if site.pos.cell.x < 32 else -3, 0))
-	Sight.explore(_content, _state, 0)
-	assert_eq(Sight.known_owner(_content, _state, 0, site), Sight.UNKNOWN, "three tiles away it is not seen, however bright the light")
-	army.pos = WorldPos.at(_sea, site.pos.cell + Vector2i(2 if site.pos.cell.x < 32 else -2, 0))
-	Sight.explore(_content, _state, 0)
-	assert_eq(Sight.known_owner(_content, _state, 0, site), GameState.NOBODY)
-
-
-func test_a_map_shows_a_treasure() -> void:
-	_state.fog = true
-	var army: ArmyState = _army()
-	var places: int = _state.sites_of_kinds(["sunken_treasure"]).size()
-	for _n: int in places:
+	var places: int = Treasures.places_of(_state, "sunken_treasure").size()
+	for count: int in places:
 		var map: ItemState = Items.give(_content, _state, army, "treasure_map")
-		var result: CommandResult = _core.submit(UseItemCommand.create(0, army.id, map.id))
-		assert_true(result.ok)
+		assert_true(_core.submit(UseItemCommand.create(0, army.id, map.id)).ok)
 		assert_null(army.get_item(map.id))
-	assert_eq(Treasures.unknown_to(_state, 0, "sunken_treasure").size(), 0)
+		assert_eq(_state.players[0].marks.size(), count + 1)
 	var late: ItemState = Items.give(_content, _state, army, "treasure_map")
 	assert_false(UseItemCommand.create(0, army.id, late.id).validate(_content, _state).ok, "there is none left to show")
 
 
+func test_what_is_buried_and_marked_is_saved() -> void:
+	Treasures.show_one(_state, 0, "sunken_treasure")
+	var text: String = JSON.stringify(_state.to_dict())
+	var parsed: Dictionary = JSON.parse_string(text)
+	var read: GameState = GameState.from_dict(parsed)
+	assert_eq(read.buried, _state.buried)
+	assert_eq(read.players[0].marks, _state.players[0].marks)
+
+
 func test_no_map_is_found_when_nothing_is_left() -> void:
-	for site: SiteState in _state.sites_of_kinds(["sunken_treasure"]):
-		_state.remove_site(site.id)
+	_state.buried.clear()
 	for _n: int in 300:
 		assert_ne(Items.roll(_content, _state, "ancient_treasure"), "treasure_map")
+
+
+# --- Attacking onward from a site ---
+
+## A free tile, one beside it, and an enemy army on that one; the first has an empty site of [param holder].
+func _town_and_foe(holder: int) -> Array[WorldPos]:
+	for army: ArmyState in _state.roaming_armies().duplicate():
+		_state.remove_army(army.id)
+	var from: WorldPos = _army().pos
+	var map: WorldMap = _state.worlds[from.world]
+	for y: int in range(1, map.height - 1):
+		for x: int in range(1, map.width - 3):
+			var row: Array[WorldPos] = [WorldPos.at(from.world, Vector2i(x, y)), WorldPos.at(from.world, Vector2i(x + 1, y)), WorldPos.at(from.world, Vector2i(x + 2, y))]
+			if row.all(func(pos: WorldPos) -> bool: return map.terrain_at(pos.cell) == "plains" and _state.site_at(pos) == null and _state.armies_at(pos).is_empty()):
+				var town: SiteState = SiteState.create(_state.new_id(), _content.get_site("village"), row[1])
+				town.owner = holder
+				_state.sites[town.id] = town
+				var foe: ArmyState = _band(1, ["militia"])
+				foe.id = _state.new_id()
+				foe.pos = row[2]
+				_state.armies[foe.id] = foe
+				return row
+	return []
+
+
+func test_attacking_onward_takes_the_town_it_attacks_from() -> void:
+	var row: Array[WorldPos] = _town_and_foe(1)
+	assert_eq(row.size(), 3)
+	var army: ArmyState = _army()
+	army.pos = row[1].duplicate_pos()
+	army.rest(_content)
+	assert_true(_core.submit(MoveCommand.create(0, army.id, row[2])).ok)
+	assert_not_null(army.attack_target)
+	assert_eq(_state.site_at(row[1]).owner, 0)
+
+
+func test_the_ai_goes_for_an_enemy_on_its_own_site() -> void:
+	var row: Array[WorldPos] = _town_and_foe(0)
+	var foe: ArmyState = _state.armies_at(row[2])[0]
+	foe.pos = row[1].duplicate_pos()
+	var army: ArmyState = _army()
+	army.pos = row[0].duplicate_pos()
+	army.rest(_content)
+	for _n: int in 10:
+		army.units.append(UnitState.create(_state.new_id(), _content.get_unit("dawn_spearman")))
+	var reach: Pathfinder.Reach = MovementRules.reach_of(_content, _state, army)
+	assert_eq(ConquestBot._hunt(_core, 0, reach, ConquestBot.army_power(_content, army), true), Pathfinder.node(row[1]))
 
 
 # --- Whale falls and the great beast ---

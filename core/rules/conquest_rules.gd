@@ -297,7 +297,7 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	var def: SiteDef = content.get_site(site.def_id)
 	if def != null and not def.capturable:
 		return events
-	if def != null and def.plunder != null:
+	if def != null and def.plunder != null and not def.buried:
 		return Treasures.take(content, state, army, site, def)
 	var previous: int = site.owner
 	var turned: GameEvent = Relations.hostile_act(content, state, army.owner, previous, content.relation_site_taken)

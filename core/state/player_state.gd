@@ -75,6 +75,8 @@ var feud_began: int = 0
 ## -> the owner it had when last seen.
 var explored: Array[PackedByteArray] = []
 var known_sites: Dictionary[int, int] = {}
+## Tiles (x, y, world) with a cross on this player's map: something is buried there ([Treasures]).
+var marks: Array[Vector3i] = []
 ## How much of the stores armies, regions and buildings get each month and who comes first: (percent, rank) by key
 ## ([method Provision.setting]).
 var shares: Dictionary[String, Vector2i] = {}
@@ -117,6 +119,8 @@ func to_dict() -> Dictionary:
 		"feud_against": feud_against, "feud_began": feud_began,
 		"explored": explored.map(_packed_mask), "known_sites": _pairs(known_sites), "shares": _shares_told(),
 		"ruler": ruler, "taxes": taxes.duplicate(), "moods": ClassMood.told(moods), "paid": paid, "wages": wages}
+	if not marks.is_empty():
+		data["marks"] = marks.map(func(at: Vector3i) -> Array: return [at.x, at.y, at.z])
 	if director != null:
 		data["director"] = director.to_dict()
 	if rebellion != null:
@@ -216,6 +220,10 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	for mask: String in DictRead.get_string_array(data, "explored"):
 		player.explored.append(_unpacked_mask(mask))
 	player.known_sites = _read_pairs(data, "known_sites")
+	for entry: Variant in DictRead.get_array(data, "marks"):
+		var at: Array = entry if entry is Array else []
+		if at.size() == 3:
+			player.marks.append(Vector3i(roundi(DictRead.to_float(at[0])), roundi(DictRead.to_float(at[1])), roundi(DictRead.to_float(at[2]))))
 	var told: Dictionary = DictRead.get_dict(data, "shares")
 	for key: Variant in told:
 		var both: Array = DictRead.get_array(told, str(key))

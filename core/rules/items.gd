@@ -242,7 +242,7 @@ static func roll(content: ContentDB, state: GameState, table_id: String) -> Stri
 	for index: int in table.items.size():
 		var def: ItemDef = content.get_item(table.items[index])
 		if def == null or table.weights[index] <= 0 or (def.unique and state.uniques_found.has(def.id)) \
-				or (not def.shows.is_empty() and state.sites_of_kinds([def.shows]).is_empty()):
+				or (not def.shows.is_empty() and Treasures.places_of(state, def.shows).is_empty()):
 			continue
 		choices.append(def.id)
 		weights.append(table.weights[index])

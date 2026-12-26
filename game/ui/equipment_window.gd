@@ -323,7 +323,11 @@ func _wear(from: ItemCell, place: int) -> void:
 		commands.append(UseItemCommand.create(army.owner, army.id, from.item.id, unit_id))
 	else:
 		commands.append(EquipItemCommand.create(army.owner, army.id, from.item.id, unit_id, place))
+	var outside: bool = from.def.digs or not from.def.shows.is_empty()
 	_submit(commands)
+	if outside and _hint.text.is_empty():
+		# What comes of it is seen on the map.
+		close()
 
 
 func _put_away(from: ItemCell) -> void:

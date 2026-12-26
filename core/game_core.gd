@@ -74,6 +74,9 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup, progr
 			continue
 		for placement: WorldGenerator.Placement in results[world_index].placements:
 			var def: SiteDef = game_content.get_site(placement.site)
+			if def.buried:
+				initial.buried[Vector3i(placement.cell.x, placement.cell.y, world_index)] = placement.site
+				continue
 			var site: SiteState = SiteState.create(initial.new_id(), def, WorldPos.at(world_index, placement.cell))
 			initial.sites[site.id] = site
 			if not def.guard.is_empty():
@@ -96,6 +99,9 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup, progr
 	for world_index: int in results.size():
 		if initial.worlds[world_index].above >= 0:
 			for placement: WorldGenerator.Placement in results[world_index].placements:
+				if game_content.get_site(placement.site).buried:
+					initial.buried[Vector3i(placement.cell.x, placement.cell.y, world_index)] = placement.site
+					continue
 				var sunken: SiteState = SiteState.create(initial.new_id(), game_content.get_site(placement.site), WorldPos.at(world_index, placement.cell))
 				initial.sites[sunken.id] = sunken
 				var kind: SiteDef = game_content.get_site(placement.site)

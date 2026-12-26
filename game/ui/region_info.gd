@@ -274,6 +274,8 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 	var lying: int = Items.on_ground(state, pos).size()
 	if lying > 0 and Sight.sees(Game.content, state, state.current().id, pos):
 		found.append(Note.make("chest", Lang.n("%d item lies here: an army on this tile can take it (U)", "%d items lie here: an army on this tile can take them (U)", lying) % lying, lying))
+	if state.current().marks.has(Pathfinder.node(pos)):
+		found.append(Note.make("chest", Lang.t("Your map has a cross here: an army on this tile can dig with a shovel (U)")))
 	for army: ArmyState in state.armies_at(pos):
 		var dragged: int = captives_of(army)
 		if dragged > 0 and not Stealth.hidden_from(Game.content, state, state.current().id, army) and Sight.sees(Game.content, state, state.current().id, pos):

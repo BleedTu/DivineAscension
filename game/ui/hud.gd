@@ -1561,10 +1561,12 @@ static func realm_text(event: GameEvent, viewer: int) -> String:
 
 ## What came of an item that was used up; the map goes to the place a treasure map shows.
 func _used_text(event: GameEvent) -> String:
+	if event.data.has("found"):
+		return Lang.t("You dig and find something!") if DictRead.get_bool(event.data, "found") else Lang.t("You dig and find nothing.")
 	if event.data.has("pos"):
 		var place: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
 		map_view.go_to(place)
-		return Lang.t("The map shows a sunken treasure at (%d, %d).") % [place.cell.x, place.cell.y]
+		return Lang.t("The map shows a treasure buried at (%d, %d). It takes a shovel to dig it up.") % [place.cell.x, place.cell.y]
 	var was: UnitDef = Game.content.get_unit(DictRead.get_string(event.data, "unit_def"))
 	return Lang.t("Now a commander: %s.") % (was.name if was != null else "")
 

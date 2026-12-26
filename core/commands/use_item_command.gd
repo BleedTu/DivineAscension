@@ -1,13 +1,14 @@
 class_name UseItemCommand
 extends Command
 ## Uses up an item from an army's baggage that nobody can wear ([constant ItemDef.LOOSE]): a unit swallows a consumable, a map shows its
-## reader what it knows. Costs no action points.
+## reader what it knows, a shovel digs where the army stands (it is kept, but digging takes the army's month; nothing else costs action
+## points).
 
 const TYPE: String = "use_item"
 
 var army_id: int = 0
 var item_id: int = 0
-## The unit that swallows it; a map needs none.
+## The unit that swallows it; a map or a shovel needs none.
 var unit_id: int = 0
 
 
@@ -36,6 +37,10 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		if Treasures.unknown_to(state, player, def.shows).is_empty():
 			return CommandResult.refused(Lang.t("It shows no place you do not know already."))
 		return CommandResult.accepted()
+	if def.digs:
+		if army.ap <= 0:
+			return CommandResult.refused(Lang.t("The army has no time left to dig this month."))
+		return CommandResult.accepted()
 	if def.makes_commander:
 		var unit: UnitState = Items.unit_in(army, unit_id)
 		if unit == null:
@@ -53,11 +58,15 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var item: ItemState = army.get_item(item_id)
 	var def: ItemDef = content.get_item(item.def_id)
 	var told: Dictionary = {"player": player, "army": army_id, "def": def.id}
+	if def.digs:
+		army.spend_all()
+		var found: Array[GameEvent] = Treasures.dig(content, state, army)
+		told["found"] = not found.is_empty()
+		found.push_front(GameEvent.make(GameEvent.ITEM_USED, told))
+		return found
 	army.items.erase(item)
 	if not def.shows.is_empty():
-		var place: SiteState = Treasures.show_one(state, player, def.shows)
-		told["site"] = place.id
-		told["pos"] = place.pos.to_dict()
+		told["pos"] = Treasures.show_one(state, player, def.shows).to_dict()
 	elif def.makes_commander:
 		var unit: UnitState = Items.unit_in(army, unit_id)
 		told["unit"] = unit_id

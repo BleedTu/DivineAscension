@@ -194,7 +194,7 @@
 		{ "id": "serpent_hollow", "name": "Serpent Hollow", "symbol": "H", "color": "#46605a", "glow": "#7fd0e044",
 		  "guard": "sea_serpents", "loot": "lair_treasure", "loot_chance": 80, "battle_layout": "rift_stones",
 		  "lair": { "grow_every": 14, "grow_unit": "sea_serpent", "max_units": 3, "bounty": { "gold": 120 } } },
-		{ "id": "sunken_treasure", "name": "Sunken Treasure", "symbol": "$", "color": "#c8a040", "glow": "#ffd86a88", "glimmer": 2, "loot": "sunken_treasure",
+		{ "id": "sunken_treasure", "name": "Sunken Treasure", "symbol": "$", "color": "#c8a040", "buried": true, "loot": "sunken_treasure",
 		  "plunder": { "goods": { "gold": [60, 140] } } },
 		{ "id": "ancient_wreck", "name": "Ancient Wreck", "symbol": "W", "color": "#6a5a48", "guard": "wreck_dwellers", "guard_chance": 35, "loot": "lair_treasure", "loot_chance": 30,
 		  "plunder": { "goods": { "gold": [30, 90], "iron": [5, 25], "stone": [5, 25] }, "leaves": "emptied_wreck" } },

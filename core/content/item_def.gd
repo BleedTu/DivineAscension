@@ -9,11 +9,12 @@ const RELIC: String = "relic"
 const RING: String = "ring"
 const SLOTS: PackedStringArray = [WEAPON, SHIELD, "head", "necklace", "body", "hands", "feet", RELIC, RING]
 ## Kinds of items nobody wears: they stay in the baggage until they are used ([UseItemCommand]). A consumable is swallowed by a unit, a
-## map read by anybody, a scroll learned from (that needs a library, which does not exist yet).
+## map read by anybody, a tool used where the army stands (and kept), a scroll learned from (that needs a library, which does not exist yet).
 const CONSUMABLE: String = "consumable"
 const MAP: String = "map"
 const SCROLL: String = "scroll"
-const LOOSE: PackedStringArray = [CONSUMABLE, MAP, SCROLL]
+const TOOL: String = "tool"
+const LOOSE: PackedStringArray = [CONSUMABLE, MAP, SCROLL, TOOL]
 ## What relics were called before there were necklaces and rings (mods).
 const OLD_RELIC: String = "misc"
 ## How rare an item is, the most common first.
@@ -53,7 +54,9 @@ var resist: Dictionary[String, int] = {}
 var fuses: String = ""
 ## Whoever swallows it becomes a commander ([method UnitDef.as_commander]).
 var makes_commander: bool = false
-## A map: it shows its reader a site of this kind they do not know of ([Treasures]).
+## A shovel: an army digs up with it what is buried where it stands ([Treasures]).
+var digs: bool = false
+## A map: it marks for its reader where something of this kind of site is buried ([Treasures]).
 var shows: String = ""
 ## What it does, for what numbers cannot say.
 var description: String = ""
@@ -82,6 +85,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> ItemDef:
 	def.resist = _int_dict(DictRead.get_dict(data, "resist"))
 	def.fuses = DictRead.get_string(data, "fuses")
 	def.makes_commander = DictRead.get_bool(data, "makes_commander", false)
+	def.digs = DictRead.get_bool(data, "digs", false)
 	def.shows = DictRead.get_string(data, "shows")
 	def.description = DictRead.get_string(data, "description")
 	def.symbol = DictRead.get_string(data, "symbol", def.name.left(1) if not def.name.is_empty() else "?")
@@ -142,7 +146,9 @@ func effects() -> PackedStringArray:
 	if makes_commander:
 		parts.append(Lang.t("makes a unit a commander who can lead an army"))
 	if not shows.is_empty():
-		parts.append(Lang.t("marks a sunken treasure on your map"))
+		parts.append(Lang.t("marks a buried treasure on your map"))
+	if digs:
+		parts.append(Lang.t("digs up what is buried beneath an army"))
 	if two_handed:
 		parts.append(Lang.t("two-handed"))
 	if not treats.is_empty():

@@ -137,9 +137,10 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 		words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		words.custom_minimum_size = Vector2(320, 0)
 		column.add_child(words)
-	if where != Where.SHOWN and (def.makes_commander or not def.shows.is_empty()):
-		column.add_child(Parchment.label(Lang.t("Double click: this unit swallows it.") if def.makes_commander
-			else Lang.t("Double click: read it."), Color(0.66, 0.61, 0.5), 13))
+	var use: String = Lang.t("Double click: this unit swallows it.") if def.makes_commander else Lang.t("Double click: read it.") if not def.shows.is_empty() \
+		else Lang.t("Double click: dig here. It takes the rest of the month.") if def.digs else ""
+	if where != Where.SHOWN and not use.is_empty():
+		column.add_child(Parchment.label(use, Color(0.66, 0.61, 0.5), 13))
 	if def.bound:
 		column.add_child(Parchment.label(Lang.t("It cannot be put away or given away."), Color(0.66, 0.61, 0.5), 13))
 	if rival != null:
