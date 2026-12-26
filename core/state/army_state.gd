@@ -18,18 +18,24 @@ const SHAPES: PackedStringArray = [SHAPE_LINE, SHAPE_LOOSE, SHAPE_WEDGE, SHAPE_C
 
 ## Counts every change of any army's tile, so [GameState]'s tile index knows to rebuild.
 static var moves: int = 0
+## The armies of the last changes, one entry a change, so that index can file those anew instead of all. The first entry is change number
+## [member _logged_from] + 1. Whoever raises [member moves] by hand is not in it: then the index is made whole.
+static var _log: Array[ArmyState] = []
+static var _logged_from: int = 0
+## So many changes are remembered at most.
+const LOG_MOST: int = 1024
 
 var id: int = 0
 ## Player id of the owner. Setting it keeps [GameState]'s index of armies by owner right.
 var owner: int = 0:
 	set(value):
 		owner = value
-		moves += 1
+		_changed()
 ## Set it whole (never change its parts): setting it keeps [GameState]'s tile index right.
 var pos: WorldPos = WorldPos.new():
 	set(value):
 		pos = value
-		moves += 1
+		_changed()
 ## The leading commander first, then the troops.
 var units: Array[UnitState] = []
 ## Unit id of the commander leading the army; 0 for neutral armies and leaderless troops.
@@ -47,7 +53,7 @@ var items: Array[ItemState] = []
 var attack_target: WorldPos = null:
 	set(value):
 		attack_target = value
-		moves += 1
+		_changed()
 ## When the attack was ordered (a [method GameState.new_id] value): earlier orders are fought first.
 var attack_order: int = 0
 ## Where it stands in battle, set before the battle (by its player, see [SetFormationCommand]): its place
@@ -113,6 +119,26 @@ func leaderless() -> bool:
 	return true
 
 
+## It left the game ([method GameState.remove_army]).
+func gone() -> void:
+	_changed()
+
+
+func _changed() -> void:
+	if _logged_from + _log.size() != moves or _log.size() >= LOG_MOST:
+		_log.clear()
+		_logged_from = moves
+	moves += 1
+	_log.append(self)
+
+
+## The armies changed since change number [param since], some maybe more than once; null when that is not known any more.
+static func changed_since(since: int) -> Variant:
+	if since < _logged_from or _logged_from + _log.size() != moves:
+		return null
+	return _log.slice(since - _logged_from)
+
+
 ## Action points the army gets each month: the slowest unit sets the pace, and worn items can add to it.
 ## (Leaderless troops keep theirs too, though they cannot move: a commander who takes them in is held to it.)
 func max_ap(content: ContentDB) -> int:
@@ -122,12 +148,19 @@ func max_ap(content: ContentDB) -> int:
 	var bearers: Dictionary[int, bool] = {}
 	for item: ItemState in items:
 		bearers[item.bearer] = true
+	var unladen: bool = plain and bearers.is_empty()
 	var seen: String = ""
 	for unit: UnitState in units:
+		if unladen and unit.def_id == seen and unit.xp <= 0 and unit.traits.is_empty():
+			continue
 		if plain and unit.xp <= 0 and unit.traits.is_empty() and not bearers.has(unit.id):
 			if unit.def_id == seen:
 				continue
 			seen = unit.def_id
+			var as_it_is: UnitDef = content.get_unit(unit.def_id)
+			var its_move: int = as_it_is.move if as_it_is != null else 1
+			slowest = its_move if slowest == 0 else mini(slowest, its_move)
+			continue
 		var def: UnitDef = Traits.fighting_def(content, self, unit)
 		var move: int = def.move if def != null else 1
 		slowest = move if slowest == 0 else mini(slowest, move)

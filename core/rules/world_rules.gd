@@ -58,9 +58,14 @@ static func income_on(content: ContentDB, state: GameState, def: SiteDef, pos: W
 ## Immortal units keep 1 hit point. Resolved once a month, after healing.
 static func burn(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
+	# Most worlds have no ground that burns.
+	var burning: Array[bool] = []
+	for map: WorldMap in state.worlds:
+		burning.append(Array(map.palette).any(func(terrain_id: String) -> bool:
+			return content.get_terrain(terrain_id) != null and content.get_terrain(terrain_id).burn_percent > 0))
 	for army_id: int in state.army_ids_sorted():
 		var army: ArmyState = state.get_army(army_id)
-		if army == null or army.pos.world < 0 or army.pos.world >= state.worlds.size():
+		if army == null or army.pos.world < 0 or army.pos.world >= state.worlds.size() or not burning[army.pos.world]:
 			continue
 		var terrain: TerrainDef = content.get_terrain(state.worlds[army.pos.world].terrain_at(army.pos.cell))
 		if terrain == null or terrain.burn_percent <= 0:

@@ -121,15 +121,19 @@ static func needed(content: ContentDB, site: SiteState) -> int:
 ## Whom the people of [param region] obey: the player with the most control of it, from [member RegionsDef.people_obey]
 ## on; [constant GameState.NOBODY] when nobody has that much, or two have the same.
 static func commander_of(content: ContentDB, state: GameState, world: int, region: int) -> int:
+	var map: RegionMap = RegionControl.up_to_date(content, state, world)
+	if map.commanders[region] != RegionMap.NO_CENTRE:
+		return map.commanders[region]
 	var found: int = GameState.NOBODY
 	var most: int = content.regions.people_obey - 1
 	for player: PlayerState in state.players:
-		var control: int = RegionControl.control_of(content, state, player.id, world, region)
+		var control: int = map.control[player.id][region] if player.id < map.control.size() else 0
 		if control > most:
 			most = control
 			found = player.id
 		elif control == most:
 			found = GameState.NOBODY
+	map.commanders[region] = found
 	return found
 
 

@@ -130,6 +130,12 @@ func site_at(pos: WorldPos) -> SiteState:
 	return sites[_site_at[node]] if _site_at.has(node) else null
 
 
+## Every gate's end and the one it leads to, for finding ways: read only.
+func gates() -> Dictionary[Vector3i, Vector3i]:
+	_index_sites()
+	return _gates
+
+
 ## [param player_id]'s sites, in id order.
 func sites_of(player_id: int) -> Array[SiteState]:
 	_index_sites()
@@ -208,6 +214,8 @@ func armies_within(world: int, tiles: Rect2i) -> Array[ArmyState]:
 func remove_army(army_id: int) -> void:
 	var gone: ArmyState = get_army(army_id)
 	armies.erase(army_id)
+	if gone != null:
+		gone.gone()
 	if gone != null and not gone.items.is_empty():
 		drop(gone.pos, gone.items)
 		gone.items = []
@@ -243,12 +251,23 @@ var _site_ids: Array[int] = []
 var _site_at: Dictionary[Vector3i, int] = {}
 var _sites_by_owner: Dictionary[int, Array] = {}
 var _sites_by_world: Dictionary[int, Array] = {}
+var _gates: Dictionary[Vector3i, Vector3i] = {}
 var _armies_by_owner: Dictionary[int, Array] = {}
 var _armies_by_world: Dictionary[int, Array] = {}
 var _attacking: Array[ArmyState] = []
 var _army_key: Vector2i = Vector2i(-1, -1)
 var _army_ids: Array[int] = []
 var _armies_at: Dictionary[Vector3i, Array] = {}
+## How each army is filed, by its id. And whether an army was seen that is not in the game (yet): then the next index is made whole.
+var _filed: Dictionary[int, Filed] = {}
+var _unsure: bool = false
+
+
+class Filed:
+	var army: ArmyState
+	var node: Vector3i
+	var owner: int
+	var attacking: bool
 
 
 func _index_sites() -> void:
@@ -261,11 +280,14 @@ func _index_sites() -> void:
 	_site_at.clear()
 	_sites_by_owner.clear()
 	_sites_by_world.clear()
+	_gates.clear()
 	for site_id: int in _site_ids:
 		var site: SiteState = sites[site_id]
 		var node: Vector3i = Vector3i(site.pos.cell.x, site.pos.cell.y, site.pos.world)
 		if not _site_at.has(node):
 			_site_at[node] = site_id
+		if site.link != null:
+			_gates[node] = Vector3i(site.link.cell.x, site.link.cell.y, site.link.world)
 		if not _sites_by_owner.has(site.owner):
 			_sites_by_owner[site.owner] = []
 		_sites_by_owner[site.owner].append(site)
@@ -278,7 +300,12 @@ func _index_armies() -> void:
 	var key: Vector2i = Vector2i(ArmyState.moves, armies.size())
 	if key == _army_key:
 		return
+	if not _unsure and _army_key.x >= 0 and _refile(_army_key.x):
+		_army_key = key
+		return
+	_unsure = false
 	_army_key = key
+	_filed.clear()
 	_army_ids.assign(armies.keys())
 	_army_ids.sort()
 	_armies_at.clear()
@@ -288,6 +315,12 @@ func _index_armies() -> void:
 	for army_id: int in _army_ids:
 		var army: ArmyState = armies[army_id]
 		var node: Vector3i = Vector3i(army.pos.cell.x, army.pos.cell.y, army.pos.world)
+		var file: Filed = Filed.new()
+		file.army = army
+		file.node = node
+		file.owner = army.owner
+		file.attacking = army.attack_target != null
+		_filed[army_id] = file
 		if not _armies_at.has(node):
 			_armies_at[node] = []
 		_armies_at[node].append(army)
@@ -299,6 +332,92 @@ func _index_armies() -> void:
 		_armies_by_world[army.pos.world].append(army)
 		if army.attack_target != null:
 			_attacking.append(army)
+
+
+## Files only the armies anew that changed since change number [param since] ([method ArmyState.changed_since]), new ones too. False when that
+## is not enough: then everything is indexed anew.
+func _refile(since: int) -> bool:
+	var told: Variant = ArmyState.changed_since(since)
+	if told == null:
+		return false
+	var changed: Array[ArmyState] = told
+	for army: ArmyState in changed:
+		if not armies.has(army.id) or armies[army.id] != army:
+			if not armies.has(army.id) and _filed.has(army.id) and _filed[army.id].army == army:
+				_take_out(army.id)
+			else:
+				_unsure = true
+			continue
+		var node: Vector3i = Vector3i(army.pos.cell.x, army.pos.cell.y, army.pos.world)
+		var attacking: bool = army.attack_target != null
+		var file: Filed = null
+		if _filed.has(army.id):
+			file = _filed[army.id]
+			if file.army != army:
+				return false
+			if file.node != node:
+				_armies_at[file.node].erase(army)
+				if _armies_at[file.node].is_empty():
+					_armies_at.erase(file.node)
+				if file.node.z != node.z:
+					_armies_by_world[file.node.z].erase(army)
+			if file.owner != army.owner:
+				_armies_by_owner[file.owner].erase(army)
+			if file.attacking and not attacking:
+				_attacking.erase(army)
+		else:
+			_army_ids.insert(_army_ids.bsearch(army.id), army.id)
+		if file == null or file.node != node:
+			_file_in(_armies_at, node, army)
+		if file == null or file.node.z != node.z:
+			_file_in(_armies_by_world, node.z, army)
+		if file == null or file.owner != army.owner:
+			_file_in(_armies_by_owner, army.owner, army)
+		if attacking and (file == null or not file.attacking):
+			_attacking.insert(_place_of(_attacking, army), army)
+		if file == null:
+			file = Filed.new()
+			file.army = army
+			_filed[army.id] = file
+		file.node = node
+		file.owner = army.owner
+		file.attacking = attacking
+	# Somebody is gone: nobody says who.
+	return _filed.size() == armies.size()
+
+
+func _take_out(army_id: int) -> void:
+	var file: Filed = _filed[army_id]
+	_filed.erase(army_id)
+	_army_ids.remove_at(_army_ids.bsearch(army_id))
+	_armies_at[file.node].erase(file.army)
+	if _armies_at[file.node].is_empty():
+		_armies_at.erase(file.node)
+	_armies_by_world[file.node.z].erase(file.army)
+	_armies_by_owner[file.owner].erase(file.army)
+	if file.attacking:
+		_attacking.erase(file.army)
+
+
+static func _file_in(index: Dictionary, key: Variant, army: ArmyState) -> void:
+	if not index.has(key):
+		index[key] = []
+	var there: Array = index[key]
+	there.insert(_place_of(there, army), army)
+
+
+## Where [param army] belongs in [param there], a list in id order.
+static func _place_of(there: Array, army: ArmyState) -> int:
+	var low: int = 0
+	var high: int = there.size()
+	while low < high:
+		var middle: int = (low + high) >> 1
+		var other: ArmyState = there[middle]
+		if other.id < army.id:
+			low = middle + 1
+		else:
+			high = middle
+	return low
 
 
 ## [param player_id]'s armies led by a commander, in id order; with [param with_leaderless] also their

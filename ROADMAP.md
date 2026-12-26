@@ -125,7 +125,7 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 - ✅ They live in the Jewel Terraces, gather in the Kelp Pastures, attack every army with a Deep One in it, and never forget an attack.
 - ✅ **10 units:** Naga Gatherer, Guard, Bladedancer, Tidehunter (bow), Venomseer (venom), Constrictor, Shellbreaker; and three commanders: Naga Queen, Spearmaster, Elder.
 - ✅ They raid the ancient Deep Ones in the Drowned Ruins now and then.
-- *WIP:* ending their grudge by following Neptune (waits for the gods).
+- *WIP, with the religion system:* a follower of Neptune can be offered a marriage with the Naga Queen.
 
 **✅ 2d. The ancient Deep Ones**
 
@@ -391,6 +391,8 @@ Lasting choices per class that change their stats, with costs and trade-offs.
 - **Rework the random events and the Chaos level.** Both are switched off for now, so that the rest of the game can be tested without them (`"enabled"` under `chaos` in `data/rules.json`). The 13 events and their texts are placeholders. *To decide:* what Chaos does besides events, what raises and lowers it, which events stay, and whether the Revolt event goes, now that unhappy people rebel by themselves (step 11).
 - **Reminder: the blood biome.** It is not part of the map from the start: a god brings it into the world, as a kind of event. The creative lead works out the details later. Its trees are ready (`assets/decor/blood_forest_*.png`: groves, dense forest and six single trees).
 
+- *WIP, for later (with events, divinity and the Void):* **what still lurks in the deep.** The echo beneath the sea may have a story and a twist of its own, a god of the Void has more than one way into the world, and nobody knows what else lives in the darkness of the deep ocean. The creative lead works it out.
+
 ### 15. NPC factions and gods
 - **NPC factions:** cults, kingdoms, noble houses, the Empire.
 - **Gods and deities:** each in its own domain, with lore, items and events.
@@ -427,6 +429,7 @@ The cost that grows is the thinking at the end of each month. The answers, in th
   - NPC agendas make big plans every few months and only cheap checks each month.
 - **Paths over regions** (with step 8): routes are planned over the map of regions first, then tile by tile only nearby, and kept and reused until the land changes.
 - ✅ **Only the world on screen is drawn**, and unseen worlds still take part in every month.
+- ✅ **The end of a month and big battles** (December 2026): a fifth to more than a third less time for a month's end on a normal map (about 0.15 to 0.18 s now; the goal is 0.1 s), and big battles from close up drawn almost twice as fast, with exactly the same results. How to measure: `tools/month_benchmark.gd` and `--arena=... --benchmark`.
 - **Several cores** (after step 4b):
   - Battles on different tiles are fought in parallel in background threads.
   - The AI and NPCs think while the player reads the month report.
