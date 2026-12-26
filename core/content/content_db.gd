@@ -85,6 +85,14 @@ var wildlife_most: int = 0
 ## The same beneath the sea, and how many are there when a game begins.
 var wildlife_sea: int = 0
 var wildlife_sea_first: int = 0
+## How new life comes to the seas ([SeaLife]): the chance in percent a month in an empty one, how far from the players' armies and sites, how
+## long and how far around nothing comes where they killed something; and a hunter for those left in peace: how likely, how near [least, most].
+var sea_chance: int = 20
+var sea_away: int = 6
+var sea_quiet_months: int = 12
+var sea_quiet_tiles: int = 6
+var sea_hunter_chance: int = 60
+var sea_hunter_near: Vector2i = Vector2i(8, 12)
 ## Trait ids in file order.
 var trait_order: PackedStringArray = PackedStringArray()
 ## Weapons units name by id (data/weapons.json).
@@ -425,6 +433,13 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 	db.wildlife_rest = maxi(DictRead.get_int(wildlife, "rest"), 0)
 	db.wildlife_most = maxi(DictRead.get_int(wildlife, "most"), 0)
 	db.wildlife_sea = maxi(DictRead.get_int(wildlife, "sea_most", db.wildlife_most), 0)
+	var sea: Dictionary = DictRead.get_dict(wildlife, "sea")
+	db.sea_chance = clampi(DictRead.get_int(sea, "chance", db.sea_chance), 0, 100)
+	db.sea_away = maxi(DictRead.get_int(sea, "away", db.sea_away), 0)
+	db.sea_quiet_months = maxi(DictRead.get_int(sea, "quiet_months", db.sea_quiet_months), 0)
+	db.sea_quiet_tiles = maxi(DictRead.get_int(sea, "quiet_tiles", db.sea_quiet_tiles), 0)
+	db.sea_hunter_chance = clampi(DictRead.get_int(sea, "hunter_chance", db.sea_hunter_chance), 0, 100)
+	db.sea_hunter_near = MindsDef._pair(sea, "hunter_near", db.sea_hunter_near, 0)
 	db.wildlife_sea_first = maxi(DictRead.get_int(wildlife, "sea_first"), 0)
 	for def: SiteDef in db.sites.values():
 		for trait_id: String in def.traits:

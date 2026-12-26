@@ -37,6 +37,9 @@ Made while the creative lead steers the work from afar and cannot start the game
    - Is it fun, or confusing, when an octopus looks like your own unit? Its card keeps its owner's colour.
    - Is the sea too full, or still too empty?
    - Is the treasure of a Sunken Tower worth its Titan?
+8. **New life in the sea.** *Try:* a longer game with an army beneath the sea; clear a place and come back within a year.
+   - Does the sea stay alive without feeling refilled behind your back?
+   - Does a hunter turn up when you have had peace for long, and is that good?
 
 *Made just before, in the game folder already:* bigger Outlaw Holds with two raiding parties, and camps that refill faster.
 
