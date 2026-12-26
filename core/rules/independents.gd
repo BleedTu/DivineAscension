@@ -13,11 +13,11 @@ static func spawn_group(content: ContentDB, state: GameState, group_id: String, 
 	army.pos = pos.duplicate_pos()
 	for entry: GroupDef.Entry in group.entries:
 		var def: UnitDef = content.get_unit(entry.unit)
-		for _i: int in state.rng.range_int(entry.count_min, entry.count_max):
-			army.units.append(UnitState.create(state.new_id(), def))
-	if army.units.is_empty():
+		var count: int = maxi(state.rng.range_int(entry.count_min, entry.count_max), 0)
+		army.join(def, state.new_ids(count), count)
+	if army.is_empty():
 		# A roll of zero for every entry still leaves one defender, so guarded sites are never empty.
-		army.units.append(UnitState.create(state.new_id(), content.get_unit(group.entries[0].unit)))
+		army.join(content.get_unit(group.entries[0].unit), state.new_id())
 	state.armies[army.id] = army
 	return army
 
@@ -56,21 +56,23 @@ static func _held_camp(content: ContentDB, state: GameState, site: SiteState, de
 ## A lair with no guard left raises a new one. Nothing grows at a camp someone holds ([method _held_camp]).
 static func grow_lairs(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
-	for site_id: int in state.site_ids_sorted():
-		var site: SiteState = state.sites[site_id]
+	var speeds: PackedInt32Array = PackedInt32Array()
+	for world: int in state.worlds.size():
+		speeds.append(WorldRules.lair_speed(content, state, world))
+	var of_hive: PackedStringArray = content.sites_that(func(kind: SiteDef) -> bool: return Hive.rules(content, kind.id))
+	for site: SiteState in state.sites_of_kinds(content.sites_that(func(kind: SiteDef) -> bool: return kind.is_lair)):
 		var def: SiteDef = content.get_site(site.def_id)
-		if def == null or not def.is_lair:
-			continue
 		if site.owner >= 0:
 			if def.is_camp():
 				events.append_array(_held_camp(content, state, site, def))
 			continue
-		if Hive.rules(content, site.def_id):
+		if of_hive.has(site.def_id):
 			continue
-		events.append_array(Broods.month_passed(content, state, site, def))
+		if site.store > 0:
+			events.append_array(Broods.month_passed(content, state, site, def))
 		if def.max_units <= 0:
 			continue
-		site.lair_age += WorldRules.lair_speed(content, state, site.pos.world)
+		site.lair_age += speeds[site.pos.world]
 		if site.lair_age < def.grow_every:
 			continue
 		site.lair_age -= def.grow_every
@@ -84,12 +86,12 @@ static func grow_lairs(content: ContentDB, state: GameState) -> Array[GameEvent]
 			guard.owner = GameState.NEUTRAL
 			guard.pos = site.pos.duplicate_pos()
 			state.armies[guard.id] = guard
-		var before: int = guard.units.size()
+		var before: int = guard.size()
 		for _more: int in clampi(def.max_units - before, 0, def.grow_count):
 			var newcomer: String = def.grow_unit
 			if not def.rare_unit.is_empty() and state.rng.range_int(1, 100) <= def.rare_percent:
 				newcomer = def.rare_unit
-			guard.units.append(UnitState.create(state.new_id(), content.get_unit(newcomer)))
-		if guard.units.size() > before:
-			events.append(GameEvent.make(GameEvent.LAIR_GREW, {"site": site.id, "units": guard.units.size()}))
+			guard.join(content.get_unit(newcomer), state.new_id())
+		if guard.size() > before:
+			events.append(GameEvent.make(GameEvent.LAIR_GREW, {"site": site.id, "units": guard.size()}))
 	return events

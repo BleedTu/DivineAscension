@@ -39,7 +39,7 @@ func test_levies_need_a_farmland_site_you_hold() -> void:
 	assert_false(_cast(army, "raise_levies").ok, "open ground")
 	var mine: SiteState = TestFixtures.add_site(core, "mine", Vector2i(1, 1), 0)
 	assert_false(_cast(army, "raise_levies").ok, "a mine has no peasants")
-	core.state.sites.erase(mine.id)
+	core.state.remove_site(mine.id)
 	TestFixtures.add_site(core, "farm", Vector2i(1, 1), 1)
 	assert_false(_cast(army, "raise_levies").ok, "someone else's farm")
 	TestFixtures.add_site(core, "hamlet", Vector2i(2, 1), 0)

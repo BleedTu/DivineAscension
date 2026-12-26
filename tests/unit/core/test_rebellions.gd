@@ -131,7 +131,7 @@ func test_they_control_a_third_also_where_their_ruler_is_weak() -> void:
 		var core: GameCore = _land()
 		for site: SiteState in core.state.sites_of(0):
 			if site.id != core.state.players[0].home_site:
-				core.state.sites.erase(site.id)
+				core.state.remove_site(site.id)
 		var levels: PackedByteArray = PackedByteArray()
 		levels.resize(WIDE * HIGH)
 		levels.fill(level)
@@ -318,7 +318,7 @@ func test_rebels_attack_their_ruler_and_animals_but_nobody_else() -> void:
 	for army: ArmyState in core.state.armies_of(seat.id):
 		core.state.remove_army(army.id)
 	for site: SiteState in core.state.sites_of(seat.id):
-		core.state.sites.erase(site.id)
+		core.state.remove_site(site.id)
 	seat.rebellion.camp = -1
 	var band: ArmyState = _army(core, seat.id, Vector2i(6, 6), 20)
 	var other: ArmyState = _army(core, 1, Vector2i(7, 6), 0)
@@ -330,7 +330,7 @@ func test_rebels_attack_their_ruler_and_animals_but_nobody_else() -> void:
 		band.attack_target = null
 		band.rest(core.content)
 		for site: SiteState in core.state.sites_of(0):
-			core.state.sites.erase(site.id)
+			core.state.remove_site(site.id)
 		if foe == "ruler":
 			core.state.remove_army(other.id)
 			other = _army(core, 0, Vector2i(7, 6), 0)

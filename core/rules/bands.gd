@@ -84,15 +84,12 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 	if not state.roaming:
 		return events
 	_animals_appear(content, state)
-	# Who guards each camp, and what it has out: errands by camp id.
-	var guards: Dictionary[Vector3i, ArmyState] = {}
+	# What each camp has out: errands by camp id.
 	var out: Dictionary[int, PackedStringArray] = {}
 	# Which of each camp's raiding parties are under way.
 	var away: Dictionary[int, PackedInt32Array] = {}
-	for army: ArmyState in state.armies_of(GameState.NEUTRAL, true):
-		if army.band == null:
-			guards[Pathfinder.node(army.pos)] = army
-		elif army.band.home >= 0:
+	for army: ArmyState in state.roaming_armies():
+		if army.band.home >= 0:
 			if not out.has(army.band.home):
 				out[army.band.home] = PackedStringArray()
 			out[army.band.home].append(army.band.errand)
@@ -106,21 +103,20 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 	_deciding = true
 	_aims_now = Director.plan_of(state)
 	var orders: Array[Order] = []
-	for site_id: int in state.site_ids_sorted():
-		var site: SiteState = state.sites[site_id]
-		var def: SiteDef = content.get_site(site.def_id)
-		if def == null or not def.is_camp() or site.owner >= 0 or not guards.has(Pathfinder.node(site.pos)):
+	for site: SiteState in state.sites_of_kinds(_sending_kinds(content)):
+		var guard: ArmyState = _last_guard(state, site.pos) if site.owner < 0 else null
+		if guard == null:
 			continue
-		var order: Order = _order_of(content, state, site, content.bands[def.band], guards[Pathfinder.node(site.pos)],
-			out[site_id] if out.has(site_id) else PackedStringArray(), away[site_id] if away.has(site_id) else PackedInt32Array())
+		var order: Order = _order_of(content, state, site, content.bands[content.get_site(site.def_id).band], guard,
+			out[site.id] if out.has(site.id) else PackedStringArray(), away[site.id] if away.has(site.id) else PackedInt32Array())
 		if order != null:
 			orders.append(order)
 	for order: Order in orders:
 		_leave(content, state, order)
 	var moves: Array[Move] = []
 	var taken: Dictionary[Vector3i, bool] = {}
-	for army: ArmyState in state.armies_of(GameState.NEUTRAL, true):
-		if army.band != null and army.attack_target == null and army.ap > 0 and content.bands.has(army.band.def_id) and not Swarm.leads(content, army):
+	for army: ArmyState in state.roaming_armies():
+		if army.attack_target == null and army.ap > 0 and content.bands.has(army.band.def_id) and not Swarm.leads(content, army):
 			var move: Move = _decide(content, state, army, content.bands[army.band.def_id], taken)
 			if move != null:
 				moves.append(move)
@@ -139,6 +135,28 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 	for army_id: int in joined:
 		state.remove_army(army_id)
 	return events
+
+
+## The kinds of camps from which anybody ever leaves.
+static func _sending_kinds(content: ContentDB) -> PackedStringArray:
+	var kinds: PackedStringArray = PackedStringArray()
+	for def: SiteDef in content.sites.values():
+		if def.is_camp() and content.bands.has(def.band) and _sends_any(def, content.bands[def.band]):
+			kinds.append(def.id)
+	return kinds
+
+
+static func _sends_any(kind: SiteDef, def: BandDef) -> bool:
+	return not kind.parties.is_empty() or def.sends != null or def.queen != null or def.patrols != null
+
+
+## The guards on [param pos], the youngest group of them; null for none.
+static func _last_guard(state: GameState, pos: WorldPos) -> ArmyState:
+	var found: ArmyState = null
+	for army: ArmyState in state.armies_at(pos):
+		if army.owner == GameState.NEUTRAL and army.band == null:
+			found = army
+	return found
 
 
 ## The name of the independents in [param army]: its kind of band's, or "" for guards and players' armies.
@@ -166,9 +184,9 @@ static func guard_of(state: GameState, site: SiteState) -> ArmyState:
 static func _order_of(content: ContentDB, state: GameState, site: SiteState, def: BandDef, guard: ArmyState,
 		out: PackedStringArray, away: PackedInt32Array) -> Order:
 	var kind: SiteDef = content.get_site(site.def_id)
-	if kind.parties.is_empty() and def.sends == null and def.queen == null and def.patrols == null:
+	if not _sends_any(kind, def):
 		return null
-	var home: int = _ready(guard, def).size() if not def.stays.is_empty() else guard.units.size()
+	var home: int = _ready_count(guard, def)
 	var shore: WorldPos = _ashore(state, def, site.pos)
 	var order: Order = Order.new()
 	order.site = site
@@ -214,18 +232,26 @@ static func _ready(guard: ArmyState, def: BandDef) -> Array[UnitState]:
 	return guard.units.filter(func(unit: UnitState) -> bool: return not def.stays.has(unit.def_id)) if not def.stays.is_empty() else guard.units.duplicate()
 
 
+## How many of [method _ready] there are.
+static func _ready_count(guard: ArmyState, def: BandDef) -> int:
+	var count: int = guard.size()
+	for unit_id: String in def.stays:
+		count -= guard.count_of(unit_id)
+	return count
+
+
 ## The camp [param site] sends raiders out now, whatever the odds and however early it is; nothing when hardly anybody is at home (for the debug
 ## panel and tests).
 static func send_raid(content: ContentDB, state: GameState, site: SiteState) -> void:
 	var guard: ArmyState = guard_of(state, site)
 	var def: BandDef = content.bands[content.get_site(site.def_id).band]
-	if guard == null or def.sends == null or _ready(guard, def).size() < 2:
+	if guard == null or def.sends == null or _ready_count(guard, def) < 2:
 		return
 	var order: Order = Order.new()
 	order.site = site
 	order.guard = guard
 	order.errand = BandState.RAID
-	order.count = maxi(floori(_ready(guard, def).size() * def.sends.percent / 100.0), 1)
+	order.count = maxi(floori(_ready_count(guard, def) * def.sends.percent / 100.0), 1)
 	_leave(content, state, order)
 
 
@@ -244,7 +270,7 @@ static func _leave(content: ContentDB, state: GameState, order: Order) -> void:
 	if order.errand == BandState.QUEEN:
 		army.units.append(UnitState.create(state.new_id(), content.get_unit(def.queen.unit)))
 	var leaving: Array[UnitState] = _ready(order.guard, def)
-	for _i: int in clampi(order.count, 1, order.guard.units.size() - 1):
+	for _i: int in clampi(order.count, 1, order.guard.size() - 1):
 		if def.stays.is_empty():
 			army.units.append(order.guard.units.pop_back())
 		elif not leaving.is_empty():
@@ -790,8 +816,8 @@ static func _dreaded(content: ContentDB, state: GameState, army: ArmyState, def:
 	if def.fears.is_empty():
 		return nearest
 	for other: ArmyState in state.armies_within(army.pos.world, _square(army.pos.cell, DREAD_TILES)):
-		if (nearest == null or _gap(other.pos, army.pos) < _gap(nearest.pos, army.pos)) and other.units.any(func(unit: UnitState) -> bool:
-				return Array(content.get_unit(unit.def_id).tags).any(func(tag: String) -> bool: return def.fears.has(tag))):
+		if (nearest == null or _gap(other.pos, army.pos) < _gap(nearest.pos, army.pos)) and other.squads().any(func(squad: ArmyState.Squad) -> bool:
+				return Array(content.get_unit(squad.def_id).tags).any(func(tag: String) -> bool: return def.fears.has(tag))):
 			nearest = other
 	return nearest
 
@@ -936,7 +962,7 @@ static func _choose(content: ContentDB, state: GameState, army: ArmyState, def: 
 		if worth <= 0 or strength < need:
 			continue
 		# What they see they choose for themselves; of what they do not, the Director tells them as it sees fit.
-		var liked: float = Director.weight(content, state, plan, site, army.units.size(), strength, need) if eyes == null else 1.0
+		var liked: float = Director.weight(content, state, plan, site, army.size(), strength, need) if eyes == null else 1.0
 		if liked <= 0.0:
 			continue
 		sites.append(site)
@@ -1110,7 +1136,7 @@ static func _found_camp(content: ContentDB, state: GameState, army: ArmyState, d
 	state.sites[site.id] = site
 	army.units = army.units.filter(func(unit: UnitState) -> bool: return unit.def_id != def.queen.unit)
 	army.band = null
-	if army.units.is_empty():
+	if army.is_empty():
 		state.remove_army(army.id)
 	return GameEvent.make(GameEvent.CAMP_FOUNDED, {"site": site.id, "band": def.id, "pos": site.pos.to_dict()})
 
@@ -1121,14 +1147,14 @@ static func _raid(content: ContentDB, state: GameState, army: ArmyState, def: Ba
 	var kind: SiteDef = content.get_site(site.def_id)
 	var taken: Dictionary[String, int] = {}
 	for good: String in def.takes:
-		var amount: int = mini(def.takes[good] * army.units.size(), holder.resources[good] if holder.resources.has(good) else 0)
+		var amount: int = mini(def.takes[good] * army.size(), holder.resources[good] if holder.resources.has(good) else 0)
 		if amount > 0:
 			taken[good] = amount
 			holder.resources[good] -= amount
 	var died: int = 0
 	var land: RegionMap = Population.on(state, site.pos.world)
 	if land != null and def.kills > 0 and (kind.housing > 0 or kind.workers > 0):
-		died = Classes.bury(content, state, Vector2i(site.pos.world, land.region_at(site.pos.cell)), def.kills * army.units.size())
+		died = Classes.bury(content, state, Vector2i(site.pos.world, land.region_at(site.pos.cell)), def.kills * army.size())
 	var lost: bool = def.drives_out and kind.garrison.is_empty() and not kind.recruit and holder.home_site != site.id
 	if lost:
 		Population.release(state, site)
@@ -1209,10 +1235,7 @@ static func _free_place(state: GameState, pos: WorldPos, queen: BandDef.Queen) -
 
 
 static func _has_queen(army: ArmyState, def: BandDef) -> bool:
-	for unit: UnitState in army.units:
-		if def.queen != null and unit.def_id == def.queen.unit:
-			return true
-	return false
+	return def.queen != null and army.has_kind(def.queen.unit)
 
 
 # --- Animals ---
@@ -1230,8 +1253,8 @@ static func _animals_appear(content: ContentDB, state: GameState) -> void:
 		if not _chance(state, content.wildlife_chance):
 			continue
 		var living: int = 0
-		for army: ArmyState in state.armies_on(world):
-			living += 1 if army.owner == GameState.NEUTRAL and is_animals(content, army) else 0
+		for army: ArmyState in state.roaming_armies():
+			living += 1 if army.pos.world == world and is_animals(content, army) else 0
 		if living < _most(content, state, world, content.wildlife_most) and _spawn_animals(content, state, world):
 			state.wildlife_rest[world] = content.wildlife_rest
 
@@ -1261,8 +1284,8 @@ static func _spawn_animals(content: ContentDB, state: GameState, world: int) -> 
 ## How many groups of the kind [param band_id] roam [param world].
 static func living_of(state: GameState, world: int, band_id: String) -> int:
 	var count: int = 0
-	for army: ArmyState in state.armies_on(world):
-		count += 1 if army.band != null and army.band.def_id == band_id else 0
+	for army: ArmyState in state.roaming_armies():
+		count += 1 if army.pos.world == world and army.band.def_id == band_id else 0
 	return count
 
 

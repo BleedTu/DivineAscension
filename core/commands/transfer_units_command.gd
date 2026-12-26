@@ -80,7 +80,7 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 
 func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var giver: ArmyState = state.get_army(from_army)
-	var step: Dictionary = Swaps.before(state, giver, unit_ids.size() >= giver.units.size())
+	var step: Dictionary = Swaps.before(state, giver, unit_ids.size() >= giver.size())
 	var events: Array[GameEvent] = _leave(content, state, giver) if to_army == LEAVE else _move(state, giver, state.get_army(to_army), unit_ids)
 	Swaps.remember(state, step)
 	return events
@@ -146,7 +146,7 @@ func _move(state: GameState, giver: ArmyState, taker: ArmyState, going: Array[in
 	# The commander can still use what that takes from it for rituals and building ([method ArmyState.restricted]).
 	taker.acts = taker.points_left()
 	taker.ap = mini(taker.ap, giver.ap)
-	if giver.units.is_empty():
+	if giver.is_empty():
 		# Nobody is left: the baggage goes along and the army is gone.
 		taker.items.append_array(giver.items)
 		giver.items = []
@@ -158,7 +158,7 @@ func _move(state: GameState, giver: ArmyState, taker: ArmyState, going: Array[in
 ## The player's leaderless troops on [param giver]'s tile, made when there are none.
 static func left_behind(state: GameState, giver: ArmyState) -> ArmyState:
 	var band: ArmyState = Leadership.guard_on(state, giver.pos, giver.owner)
-	if band.units.is_empty():
+	if band.is_empty():
 		band.ap = giver.ap
 		band.acts = giver.ap
 	return band

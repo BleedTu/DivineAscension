@@ -37,7 +37,7 @@ func open(army_id: int, unit_id: int = 0) -> void:
 		for candidate: UnitState in army.units:
 			if candidate.id == unit_id or (unit_id == 0 and candidate.id == army.leader_id):
 				unit = candidate
-		if unit == null and not army.units.is_empty():
+		if unit == null and not army.is_empty():
 			unit = army.units[0]
 	if unit == null:
 		return

@@ -66,7 +66,7 @@ func demo(army: int, how: String) -> void:
 	Game.events_happened.emit([] as Array[GameEvent])
 	if Game.content.get_unit(how) != null:
 		of.units.append(UnitState.create(state.new_id(), Game.content.get_unit(how)))
-		open(army, of.units[of.units.size() - 1].id)
+		open(army, of.units[of.size() - 1].id)
 	elif how != "map":
 		open(army)
 
@@ -84,7 +84,7 @@ func refresh() -> void:
 		unit = Items.unit_in(army, unit_id)
 		if unit == null:
 			unit = army.commander()
-		if unit == null and not army.units.is_empty():
+		if unit == null and not army.is_empty():
 			unit = army.units[0]
 	if unit == null:
 		visible = false

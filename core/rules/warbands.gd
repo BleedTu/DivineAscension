@@ -86,7 +86,7 @@ static func _month(content: ContentDB, state: GameState, player: PlayerState, fa
 		var members: Dictionary[String, int] = kind.packs[band.party]
 		for unit_id: String in members:
 			full += members[unit_id]
-		if army.units.size() * 2 < full or band.idle <= 0 or (not kind.against.is_empty() and _outmatched(content, state, army)):
+		if army.size() * 2 < full or band.idle <= 0 or (not kind.against.is_empty() and _outmatched(content, state, army)):
 			_go_home(band)
 	match band.errand:
 		BandState.REST:

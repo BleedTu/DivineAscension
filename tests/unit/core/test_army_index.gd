@@ -40,6 +40,12 @@ func _wrong() -> String:
 			return "owner %d" % owner_id
 	if _ids(state.attacking_armies()) != _counted(func(army: ArmyState) -> bool: return army.attack_target != null):
 		return "attacking"
+	if _ids(state.roaming_armies()) != _counted(func(army: ArmyState) -> bool: return army.owner == GameState.NEUTRAL and army.band != null):
+		return "roaming"
+	if _ids(state.owned_armies()) != _counted(func(army: ArmyState) -> bool: return army.owner >= 0):
+		return "owned"
+	if _ids(state.all_armies()) != state.army_ids_sorted():
+		return "all"
 	if _ids(state.armies_on(0)) != _counted(func(army: ArmyState) -> bool: return army.pos.world == 0):
 		return "world"
 	for y: int in 6:
@@ -60,7 +66,7 @@ func test_the_lists_stay_right_whatever_happens() -> void:
 			var ids: Array[int] = []
 			ids.assign(state.armies.keys())
 			var army: ArmyState = state.armies[ids[rng.range_int(0, ids.size() - 1)]] if not ids.is_empty() else null
-			var what: int = rng.range_int(0, 11)
+			var what: int = rng.range_int(0, 13)
 			if army == null or (what == 0 and ids.size() < 25):
 				TestFixtures.add_army(core, rng.range_int(-1, 1), _cell(rng).cell, {"militia": 1})
 			elif what == 1:
@@ -69,6 +75,8 @@ func test_the_lists_stay_right_whatever_happens() -> void:
 				army.owner = rng.range_int(-1, 1)
 			elif what == 3:
 				army.attack_target = _cell(rng) if army.attack_target == null else null
+			elif what >= 12:
+				army.band = BandState.create("bandits", -1, BandState.RAID) if army.band == null else null
 			elif what == 4:
 				# Somebody of another game, or one that is not in it yet.
 				stranger.pos = _cell(rng)

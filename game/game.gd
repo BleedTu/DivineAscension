@@ -157,7 +157,7 @@ func save_game(slot: String = QUICK_SLOT) -> String:
 	var file: FileAccess = FileAccess.open(_slot_path(slot), FileAccess.WRITE)
 	if file == null:
 		return Lang.t("Could not write the save (%s).") % error_string(FileAccess.get_open_error())
-	file.store_string(JSON.stringify(core.to_save_dict(), "\t"))
+	file.store_string(JSON.stringify(core.to_save_dict()))
 	file.close()
 	return ""
 

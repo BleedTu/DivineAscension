@@ -375,7 +375,7 @@ static func _counts(content: ContentDB, state: GameState, map: RegionMap, army: 
 
 
 static func _strength_of(rules: RegionsDef, army: ArmyState) -> int:
-	return mini(army.units.size() * rules.troop, rules.troops_most)
+	return mini(army.size() * rules.troop, rules.troops_most)
 
 
 ## The strength [param site] gives its holder on its tile, and how many tiles it reaches (one that needs soldiers: with them,

@@ -56,10 +56,7 @@ static func source_at(content: ContentDB, state: GameState, pos: WorldPos) -> in
 static func month_passed(content: ContentDB, state: GameState, fought: Array[GameEvent]) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	var horrors: Dictionary[int, int] = _battles(content, fought)
-	for army_id: int in state.army_ids_sorted():
-		var army: ArmyState = state.armies[army_id]
-		if army.owner < 0:
-			continue
+	for army: ArmyState in state.owned_armies():
 		var here: int = source_at(content, state, army.pos)
 		var touched: bool = here > 0
 		for unit: UnitState in army.units:
@@ -182,7 +179,7 @@ static func _walk_off(content: ContentDB, state: GameState, army: ArmyState, lea
 	band.units = leaving
 	band.band = BandState.create(WANDERERS, -1, BandState.LURED)
 	band.rest(content)
-	if army.units.is_empty() or (led and army.leaderless() and not Leadership.take_lead(content, army)):
+	if army.is_empty() or (led and army.leaderless() and not Leadership.take_lead(content, army)):
 		events.append(ConquestRules.leave_behind(state, army))
 	# They are gone at once where nobody could follow: on another world than the Ruins, or where no way leads there.
 	if _call(content, state, band) == null:

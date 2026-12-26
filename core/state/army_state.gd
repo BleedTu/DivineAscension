@@ -22,6 +22,8 @@ static var moves: int = 0
 ## [member _logged_from] + 1. Whoever raises [member moves] by hand is not in it: then the index is made whole.
 static var _log: Array[ArmyState] = []
 static var _logged_from: int = 0
+## A damaged save cannot make more units of one entry than this.
+const MOST_IN_ROW: int = 100000
 ## So many changes are remembered at most.
 const LOG_MOST: int = 1024
 
@@ -36,8 +38,21 @@ var pos: WorldPos = WorldPos.new():
 	set(value):
 		pos = value
 		_changed()
-## The leading commander first, then the troops.
-var units: Array[UnitState] = []
+## The leading commander first, then the troops. As long as nobody has met them, units who came fresh are only counted ([Squad]): asking for this makes
+## people of them. Whoever wants to know less asks [method size], [method is_empty], [method has_kind], [method count_of] or [method squads] instead, which
+## leave them [method asleep]: on a big map thousands of armies guard something and never see anybody.
+var units: Array[UnitState] = []:
+	get:
+		if not _squads.is_empty():
+			_wake()
+		return units
+	set(value):
+		_squads = []
+		units = value
+## Its units while they are only counted; empty when [member units] holds them.
+var _squads: Array[Squad] = []
+## How far they walk in a month while they are only counted; 0 for not worked out yet.
+var _pace: int = 0
 ## Unit id of the commander leading the army; 0 for neutral armies and leaderless troops.
 var leader_id: int = 0
 ## Action points left this month to walk with, at the pace of the whole army ([method max_ap]).
@@ -87,8 +102,35 @@ var works: Array[BuildPlan] = []
 var waits: bool = false
 ## Traits every unit of the army has while in it (data/traits.json id -> months left, 0: for good; [Traits]).
 var traits: Dictionary[String, int] = {}
-## For independents that move over the map: what they are up to ([Bands]). Null for everyone else.
-var band: BandState = null
+## For independents that move over the map: what they are up to ([Bands]). Null for everyone else. Setting it keeps [GameState]'s list of them right.
+var band: BandState = null:
+	set(value):
+		band = value
+		_changed()
+
+
+## So many units of a kind in a row, with nothing to tell of any of them: their numbers follow each other from [member first] on.
+class Squad:
+	var def_id: String = ""
+	var first: int = 0
+	var count: int = 0
+	var hp: int = 1
+	## They are known to be in full health.
+	var whole: bool = false
+
+	## Whether [param unit] would be the next one in it: if it is as they are.
+	func goes_on_with(unit: UnitState) -> bool:
+		return unit.id == first + count and unit.def_id == def_id and unit.hp == hp and unit.is_fresh()
+
+
+	static func of(unit_kind: String, first_id: int, how_many: int, health: int) -> Squad:
+		var squad: Squad = Squad.new()
+		squad.def_id = unit_kind
+		squad.first = first_id
+		squad.count = how_many
+		squad.hp = health
+		return squad
+
 
 const ORDER_AUTO: String = "auto"
 const ORDER_ADVANCE: String = "advance"
@@ -101,6 +143,97 @@ const ORDERS: PackedStringArray = [ORDER_AUTO, ORDER_ADVANCE, ORDER_HIT_AND_RUN,
 const FOCUSES: PackedStringArray = ["", UnitDef.FRONT, UnitDef.MID, UnitDef.BACK]
 
 
+## Whether its units are only counted ([member units]).
+func asleep() -> bool:
+	return not _squads.is_empty()
+
+
+## The units as groups of the same kind, health and following numbers, in their order; while it is [method asleep] these are all there is to tell of them.
+## Do not change them.
+func squads() -> Array[Squad]:
+	if not _squads.is_empty():
+		return _squads
+	var found: Array[Squad] = []
+	for unit: UnitState in units:
+		if not found.is_empty() and found[-1].goes_on_with(unit):
+			found[-1].count += 1
+		else:
+			found.append(Squad.of(unit.def_id, unit.id, 1, unit.hp))
+	return found
+
+
+func size() -> int:
+	if _squads.is_empty():
+		return units.size()
+	var count: int = 0
+	for squad: Squad in _squads:
+		count += squad.count
+	return count
+
+
+func is_empty() -> bool:
+	return _squads.is_empty() and units.is_empty()
+
+
+## How many of its units are of the kind [param unit_id].
+func count_of(unit_id: String) -> int:
+	var count: int = 0
+	if _squads.is_empty():
+		for unit: UnitState in units:
+			if unit.def_id == unit_id:
+				count += 1
+	for squad: Squad in _squads:
+		if squad.def_id == unit_id:
+			count += squad.count
+	return count
+
+
+func has_kind(unit_id: String) -> bool:
+	if _squads.is_empty():
+		for unit: UnitState in units:
+			if unit.def_id == unit_id:
+				return true
+	for squad: Squad in _squads:
+		if squad.def_id == unit_id:
+			return true
+	return false
+
+
+## [param count] new units of the kind [param def] join it, numbered from [param first] on ([method GameState.new_ids]).
+func join(def: UnitDef, first: int, count: int = 1) -> void:
+	if count <= 0:
+		return
+	if not is_empty() and not asleep():
+		for index: int in count:
+			units.append(UnitState.create(first + index, def))
+		return
+	_count_in(def.id, first, count, def.hp)
+	_squads[-1].whole = true
+
+
+func _count_in(unit_id: String, first: int, count: int, hp: int) -> void:
+	_pace = 0
+	if not _squads.is_empty():
+		var last: Squad = _squads[-1]
+		if last.def_id == unit_id and last.hp == hp and last.first + last.count == first:
+			last.count += count
+			return
+	_squads.append(Squad.of(unit_id, first, count, hp))
+
+
+## Its units become people, each for itself.
+func _wake() -> void:
+	var counted: Array[Squad] = _squads
+	_squads = []
+	for squad: Squad in counted:
+		for index: int in squad.count:
+			var unit: UnitState = UnitState.new()
+			unit.id = squad.first + index
+			unit.def_id = squad.def_id
+			unit.hp = squad.hp
+			units.append(unit)
+
+
 ## The leading commander, or (for neutral armies) the first unit; null when empty.
 func commander() -> UnitState:
 	for unit: UnitState in units:
@@ -109,14 +242,20 @@ func commander() -> UnitState:
 	return null if units.is_empty() else units[0]
 
 
+## The kind of unit its card on the map shows: its [method commander]'s; "" when it is empty. Wakes nobody.
+func face() -> String:
+	for squad: Squad in _squads:
+		if leader_id >= squad.first and leader_id < squad.first + squad.count:
+			return squad.def_id
+	if asleep():
+		return _squads[0].def_id
+	var leader: UnitState = commander()
+	return leader.def_id if leader != null else ""
+
+
 ## A player's troops without a commander: they cannot move or cast rituals until a commander takes them in.
 func leaderless() -> bool:
-	if owner < 0:
-		return false
-	for unit: UnitState in units:
-		if unit.id == leader_id:
-			return false
-	return true
+	return owner >= 0 and not has_unit(leader_id)
 
 
 ## It left the game ([method GameState.remove_army]).
@@ -150,10 +289,13 @@ func max_ap(content: ContentDB) -> int:
 		bearers[item.bearer] = true
 	var unladen: bool = plain and bearers.is_empty()
 	var seen: String = ""
+	if unladen and asleep():
+		return pace_asleep(content)
 	for unit: UnitState in units:
-		if unladen and unit.def_id == seen and unit.xp <= 0 and unit.traits.is_empty():
+		# Experience makes nobody faster ([method UnitDef.raised]).
+		if unladen and unit.def_id == seen and unit.traits.is_empty():
 			continue
-		if plain and unit.xp <= 0 and unit.traits.is_empty() and not bearers.has(unit.id):
+		if plain and unit.traits.is_empty() and not bearers.has(unit.id):
 			if unit.def_id == seen:
 				continue
 			seen = unit.def_id
@@ -165,7 +307,18 @@ func max_ap(content: ContentDB) -> int:
 		var move: int = def.move if def != null else 1
 		slowest = move if slowest == 0 else mini(slowest, move)
 	slowest += Items.army_move(content, self)
-	return maxi(slowest, 1) if not units.is_empty() else 0
+	return maxi(slowest, 1) if not is_empty() else 0
+
+
+## [method max_ap] while its units are only counted and nothing but their kinds decides it.
+func pace_asleep(content: ContentDB) -> int:
+	if _pace == 0:
+		for squad: Squad in _squads:
+			var kind: UnitDef = content.get_unit(squad.def_id)
+			var its_pace: int = kind.move if kind != null else 1
+			_pace = its_pace if _pace == 0 else mini(_pace, its_pace)
+		_pace = maxi(_pace, 1)
+	return _pace
 
 
 ## Points the army's commander would have each month alone and in good health: its kind's movement (more with what
@@ -211,8 +364,12 @@ static func rest_ordinary(armies: Array[ArmyState], left: Array[ArmyState], cont
 		var slowest: int = 0
 		var seen: String = ""
 		var plain: bool = true
+		if army.asleep():
+			army.ap = army.pace_asleep(content)
+			army.acts = army.ap
+			continue
 		for unit: UnitState in army.units:
-			if unit.xp > 0 or not unit.traits.is_empty():
+			if not unit.traits.is_empty():
 				plain = false
 				break
 			if unit.def_id == seen:
@@ -224,7 +381,7 @@ static func rest_ordinary(armies: Array[ArmyState], left: Array[ArmyState], cont
 		if not plain:
 			left.append(army)
 			continue
-		army.ap = maxi(slowest, 1) if not army.units.is_empty() else 0
+		army.ap = maxi(slowest, 1) if not army.is_empty() else 0
 		army.acts = army.ap
 
 
@@ -254,16 +411,57 @@ func get_item(item_id: int) -> ItemState:
 
 
 func has_unit(unit_id: int) -> bool:
+	if asleep():
+		for squad: Squad in _squads:
+			if unit_id >= squad.first and unit_id < squad.first + squad.count:
+				return true
+		return false
 	for unit: UnitState in units:
 		if unit.id == unit_id:
 			return true
 	return false
 
 
-func to_dict() -> Dictionary:
-	var unit_list: Array[Dictionary] = []
+## Its units for a save: those of the same kind and health in a row, with nothing else to tell, as one entry with their number ("n"). The same whether it
+## is [method asleep] or not.
+func _units_to_list() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	if asleep():
+		for squad: Squad in _squads:
+			list.append({"id": squad.first, "def": squad.def_id, "hp": squad.hp})
+			if squad.count > 1:
+				list[-1]["n"] = squad.count
+		return list
+	var last: Squad = null
 	for unit: UnitState in units:
-		unit_list.append(unit.to_dict())
+		if last != null and last.goes_on_with(unit):
+			last.count += 1
+			list[-1]["n"] = last.count
+			continue
+		list.append(unit.to_dict())
+		last = Squad.of(unit.def_id, unit.id, 1, unit.hp) if unit.is_fresh() else null
+	return list
+
+
+## Reads what [method _units_to_list] wrote.
+func _units_from_list(list: Array[Dictionary]) -> void:
+	var fresh: bool = list.all(func(entry: Dictionary) -> bool:
+		return entry.has("id") and entry.has("def") and entry.has("hp") and entry.size() == (4 if entry.has("n") else 3))
+	for entry: Dictionary in list:
+		var count: int = clampi(DictRead.get_int(entry, "n", 1), 1, MOST_IN_ROW)
+		var unit: UnitState = UnitState.from_dict(entry)
+		if fresh:
+			_count_in(unit.def_id, unit.id, count, unit.hp)
+			continue
+		units.append(unit)
+		for index: int in range(1, count):
+			var next: UnitState = UnitState.from_dict(entry)
+			next.id = unit.id + index
+			units.append(next)
+
+
+func to_dict() -> Dictionary:
+	var unit_list: Array[Dictionary] = _units_to_list()
 	var item_list: Array[Dictionary] = []
 	for item: ItemState in items:
 		item_list.append(item.to_dict())
@@ -303,6 +501,10 @@ func to_dict() -> Dictionary:
 	return data
 
 
+## What is always written of an army; guards have nothing else to tell.
+const ALWAYS: Array = ["id", "owner", "pos", "ap", "acts", "leader", "units", "items"]
+
+
 static func from_dict(data: Dictionary) -> ArmyState:
 	var army: ArmyState = ArmyState.new()
 	army.id = DictRead.get_int(data, "id")
@@ -311,10 +513,11 @@ static func from_dict(data: Dictionary) -> ArmyState:
 	army.ap = DictRead.get_int(data, "ap")
 	army.acts = DictRead.get_int(data, "acts", army.ap)
 	army.leader_id = DictRead.get_int(data, "leader")
-	for entry: Dictionary in DictRead.get_dict_array(data, "units"):
-		army.units.append(UnitState.from_dict(entry))
+	army._units_from_list(DictRead.get_dict_array(data, "units"))
 	for entry: Dictionary in DictRead.get_dict_array(data, "items"):
 		army.items.append(ItemState.from_dict(entry))
+	if data.size() == ALWAYS.size() and data.has_all(ALWAYS):
+		return army
 	if data.has("attack"):
 		army.attack_target = WorldPos.from_dict(DictRead.get_dict(data, "attack"))
 		army.attack_order = DictRead.get_int(data, "attack_order")

@@ -144,12 +144,12 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 			events.append(_destroy(state, defender, "defeated"))
 	else:
 		for defender: ArmyState in defenders:
-			if state.get_army(defender.id) != null and _lost_commander(defender) and (defender.leader_id != 0 or defender.units.is_empty()):
+			if state.get_army(defender.id) != null and _lost_commander(defender) and (defender.leader_id != 0 or defender.is_empty()):
 				events.append(leave_behind(state, defender))
 	for army: ArmyState in attackers:
 		if state.get_army(army.id) == null or not _lost_commander(army):
 			continue
-		if army.units.is_empty() and report.winner == Battle.DEFENDER:
+		if army.is_empty() and report.winner == Battle.DEFENDER:
 			# Wiped out: the defenders take what the army carried.
 			var holder: ArmyState = _first_standing(state, defenders)
 			if holder != null:
@@ -173,7 +173,7 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 static func _regroup(content: ContentDB, state: GameState, armies: Array[ArmyState]) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for army: ArmyState in armies:
-		if army.owner < 0 or army.leader_id == 0 or army.units.is_empty() or not _lost_commander(army):
+		if army.owner < 0 or army.leader_id == 0 or army.is_empty() or not _lost_commander(army):
 			continue
 		var told: Dictionary = {"army": army.id, "owner": army.owner, "pos": army.pos.to_dict(), "joined": 0, "leader": ""}
 		var next: UnitDef = null
@@ -189,7 +189,7 @@ static func _regroup(content: ContentDB, state: GameState, armies: Array[ArmySta
 		var joined: int = 0
 		var first: ArmyState = null
 		for friend: ArmyState in armies:
-			if friend == army or friend.owner != army.owner or friend.leaderless() or army.units.is_empty():
+			if friend == army or friend.owner != army.owner or friend.leaderless() or army.is_empty():
 				continue
 			var room: int = Leadership.room(content, friend)
 			var staying: Array[UnitState] = []
@@ -219,7 +219,7 @@ static func _regroup(content: ContentDB, state: GameState, armies: Array[ArmySta
 		army.items = worn
 		told["joined"] = joined
 		events.append(GameEvent.make(GameEvent.ARMY_REGROUPED, told))
-		if army.units.is_empty():
+		if army.is_empty():
 			state.remove_army(army.id)
 	return events
 
@@ -257,7 +257,7 @@ static func garrison_army(content: ContentDB, state: GameState, site: SiteState,
 	var def: SiteDef = content.get_site(site.def_id)
 	for unit_id: String in def.garrison:
 		for _i: int in def.garrison[unit_id]:
-			army.units.append(UnitState.create(-1000 - army.units.size() if preview else state.new_id(), content.get_unit(unit_id)))
+			army.units.append(UnitState.create(-1000 - army.size() if preview else state.new_id(), content.get_unit(unit_id)))
 	return army
 
 
@@ -300,7 +300,7 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	if turned != null:
 		events.append(turned)
 	if def != null and def.id == content.rebellions.camp and state.players[army.owner].faction_id != content.rebellions.faction:
-		state.sites.erase(site.id)
+		state.remove_site(site.id)
 		events.append(GameEvent.make(GameEvent.REBEL_CAMP_DESTROYED, {"player": army.owner, "by": previous, "pos": army.pos.to_dict()}))
 		return events
 	var loot_event: GameEvent = null
@@ -317,7 +317,7 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 		if def.is_camp():
 			site.cleared = true
 		elif def.cleared_into.is_empty():
-			state.sites.erase(site.id)
+			state.remove_site(site.id)
 			return events
 		else:
 			site.def_id = def.cleared_into
@@ -438,7 +438,7 @@ static func _first_standing(state: GameState, armies: Array[ArmyState]) -> ArmyS
 		if state.get_army(candidate.id) != null and not _lost_commander(candidate):
 			return candidate
 	for candidate: ArmyState in armies:
-		if state.get_army(candidate.id) != null and not candidate.units.is_empty():
+		if state.get_army(candidate.id) != null and not candidate.is_empty():
 			return candidate
 	return null
 
@@ -458,7 +458,7 @@ static func _remove_dead(fought: Array[ArmyState], report: Battle.Report) -> voi
 
 ## A player army is lost when its leading commander is gone; neutral armies only when nobody is left.
 static func _lost_commander(army: ArmyState) -> bool:
-	if army.units.is_empty():
+	if army.is_empty():
 		return true
 	if army.owner == GameState.NEUTRAL:
 		return false
@@ -471,14 +471,14 @@ static func _lost_commander(army: ArmyState) -> bool:
 ## An army whose commander fell: gone if nobody is left, otherwise its survivors stay on its tile as
 ## leaderless troops (they keep what they carry).
 static func leave_behind(state: GameState, army: ArmyState) -> GameEvent:
-	if army.units.is_empty() or army.owner < 0:
+	if army.is_empty() or army.owner < 0:
 		return _destroy(state, army, "leaderless")
 	army.leader_id = 0
 	army.spend_all()
 	army.attack_target = null
 	army.attack_order = 0
 	return GameEvent.make(GameEvent.ARMY_LEADERLESS, {"army": army.id, "owner": army.owner, "pos": army.pos.to_dict(),
-		"count": army.units.size()})
+		"count": army.size()})
 
 
 static func _destroy(state: GameState, army: ArmyState, reason: String) -> GameEvent:

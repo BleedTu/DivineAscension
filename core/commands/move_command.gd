@@ -141,7 +141,7 @@ var _checked_key: Array[int] = []
 
 
 static func _key_of(state: GameState, army: ArmyState) -> Array[int]:
-	return [state.get_instance_id(), ArmyState.moves, SiteState.changes, state.turn, army.id, army.ap, army.units.size()]
+	return [state.get_instance_id(), ArmyState.moves, SiteState.changes, state.turn, army.id, army.ap, army.size()]
 
 
 func _fields() -> Dictionary:

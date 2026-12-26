@@ -110,7 +110,7 @@ static func troop_room(content: ContentDB, state: GameState, player: PlayerState
 		return -1
 	var troops: int = 0
 	for army: ArmyState in state.armies_of(player.id):
-		troops += army.units.size()
+		troops += army.size()
 	return maxi(subject_def(content, player).noble_army_cap - troops, 0)
 
 

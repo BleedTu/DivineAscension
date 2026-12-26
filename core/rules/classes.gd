@@ -330,9 +330,8 @@ static func sum(found: Array[Reason]) -> int:
 ## Whose armies stand in each region (world, region): players only.
 static func threats(state: GameState) -> Dictionary[Vector2i, PackedInt32Array]:
 	var found: Dictionary[Vector2i, PackedInt32Array] = {}
-	for army_id: int in state.army_ids_sorted():
-		var army: ArmyState = state.armies[army_id]
-		var map: RegionMap = Population.on(state, army.pos.world) if army.owner >= 0 else null
+	for army: ArmyState in state.owned_armies():
+		var map: RegionMap = Population.on(state, army.pos.world)
 		if map == null:
 			continue
 		var place: Vector2i = Vector2i(army.pos.world, map.region_at(army.pos.cell))
@@ -729,9 +728,7 @@ static func starve(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			var lost: int = bury(content, state, Vector2i(world, index), ceili(maxi(unfed, 0) * rules.starve_die / 100.0))
 			if region.obeys >= 0 and lost > 0:
 				dead[region.obeys] = (dead[region.obeys] if dead.has(region.obeys) else Vector2i.ZERO) + Vector2i(lost, 0)
-	for army: ArmyState in state.all_armies():
-		if army.owner < 0:
-			continue
+	for army: ArmyState in state.owned_armies():
 		var starving: Array[UnitState] = []
 		for unit: UnitState in army.units:
 			unit.hungry = unit.hungry + 1 if unit.fed < rules.starve_below else 0
@@ -750,7 +747,7 @@ static func starve(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		army.units = living
 		Items.drop_from_dead(army)
 		dead[army.owner] = (dead[army.owner] if dead.has(army.owner) else Vector2i.ZERO) + Vector2i(0, fallen.size())
-		if army.units.is_empty():
+		if army.is_empty():
 			events.append(ConquestRules.leave_behind(state, army))
 	for player_id: int in dead:
 		events.append(GameEvent.make(GameEvent.STARVED, {"player": player_id, "people": dead[player_id].x, "soldiers": dead[player_id].y}))

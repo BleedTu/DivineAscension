@@ -350,8 +350,8 @@ static func _begrudged(content: ContentDB, state: GameState, player: PlayerState
 static func _hated(content: ContentDB, faction: FactionDef, army: ArmyState) -> bool:
 	if faction.hates.is_empty():
 		return false
-	return army.units.any(func(unit: UnitState) -> bool:
-		var def: UnitDef = content.get_unit(unit.def_id)
+	return army.squads().any(func(squad: ArmyState.Squad) -> bool:
+		var def: UnitDef = content.get_unit(squad.def_id)
 		return def != null and Array(def.tags).any(func(tag: String) -> bool: return faction.hates.has(tag)))
 
 
@@ -404,6 +404,14 @@ static func _gap(a: WorldPos, b: WorldPos) -> int:
 static func power_of(content: ContentDB, armies: Array[ArmyState]) -> float:
 	var total: float = 0.0
 	for army: ArmyState in armies:
+		if army.asleep():
+			for squad: ArmyState.Squad in army.squads():
+				var kind: UnitDef = content.get_unit(squad.def_id)
+				var each: float = kind.power() * float(squad.hp) / float(maxi(kind.hp, 1)) if kind != null else 0.0
+				# One by one, as below: many small numbers added up are not quite their product.
+				for _unit: int in squad.count if kind != null else 0:
+					total += each
+			continue
 		for unit: UnitState in army.units:
 			var def: UnitDef = content.get_unit(unit.def_id)
 			if def != null:

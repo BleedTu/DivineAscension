@@ -45,7 +45,7 @@ static func start(content: ContentDB, state: GameState, world: int) -> void:
 		var guard: ArmyState = Bands.guard_of(state, nest)
 		if guard == null:
 			continue
-		guard.units.append(UnitState.create(state.new_id(), content.get_unit(hive.queen)))
+		guard.join(content.get_unit(hive.queen), state.new_id())
 		nest.eggs = hive.eggs_start
 		feed(nest, hive.food_start)
 		for _squad: int in hive.squads_each if not hive.squad_units.is_empty() else 0:
@@ -123,7 +123,7 @@ static func bring(swarm: SwarmDef, homes: Array[SiteState], army: ArmyState, pos
 
 
 static func has_queen(hive: HiveDef, army: ArmyState) -> bool:
-	return army != null and army.units.any(func(unit: UnitState) -> bool: return unit.def_id == hive.queen)
+	return army != null and army.has_kind(hive.queen)
 
 
 ## How many queens live on world [param world], those on their way too.
@@ -149,10 +149,10 @@ static func _month_of(content: ContentDB, state: GameState, band: BandDef, nest:
 	var saved: int = _build_farm(content, state, hive, nest)
 	if _lacks_spire(content, state, band.swarm, nest, homes):
 		saved = maxi(saved, hive.ritual_food)
-	var before: int = guard.units.size()
+	var before: int = guard.size()
 	_hatch(content, state, band, nest, guard, saved)
-	if guard.units.size() > before:
-		events.append(GameEvent.make(GameEvent.LAIR_GREW, {"site": nest.id, "units": guard.units.size()}))
+	if guard.size() > before:
+		events.append(GameEvent.make(GameEvent.LAIR_GREW, {"site": nest.id, "units": guard.size()}))
 	if not ruled and nest.eggs <= 0:
 		_abandon(hive, nest, guard)
 		return left
@@ -173,7 +173,7 @@ static func _royal(content: ContentDB, state: GameState, band: BandDef, nest: Si
 		# Not without a guard worth the name: some come from the nearest spire.
 		var spire: SiteState = _nearest(homes.filter(func(site: SiteState) -> bool: return site.def_id == band.swarm.spire), nest.pos, band.swarm.calls)
 		var others: ArmyState = Bands.guard_of(state, spire) if spire != null else null
-		if others != null and others.units.size() > _total(hive.escort) * 2:
+		if others != null and others.size() > _total(hive.escort) * 2:
 			for unit: UnitState in _pick(others, hive.escort):
 				others.units.erase(unit)
 				guard.units.append(unit)
@@ -214,7 +214,7 @@ static func _pick(guard: ArmyState, units: Dictionary[String, int]) -> Array[Uni
 ## Eggs hatch while there is food for what comes out of them and room for it. What the nest saves for something it builds ([param saved]) is not touched.
 static func _hatch(content: ContentDB, state: GameState, band: BandDef, nest: SiteState, guard: ArmyState, saved: int) -> void:
 	for _egg: int in band.swarm.hive.hatch_most:
-		if nest.eggs <= 0 or band.brood == null or guard.units.size() >= band.brood.most:
+		if nest.eggs <= 0 or band.brood == null or guard.size() >= band.brood.most:
 			return
 		var kind: BandDef.Kind = Broods._raising(state, nest, guard, band.brood)
 		if kind == null or nest.store < kind.food + saved:
@@ -222,20 +222,20 @@ static func _hatch(content: ContentDB, state: GameState, band: BandDef, nest: Si
 		nest.store -= kind.food
 		nest.eggs -= 1
 		nest.raising = ""
-		guard.units.append(UnitState.create(state.new_id(), content.get_unit(kind.unit)))
+		guard.join(content.get_unit(kind.unit), state.new_id())
 
 
 ## Those the nest does not need go to the spire with the fewest around.
 static func _send_on(content: ContentDB, state: GameState, swarm: SwarmDef, nest: SiteState, guard: ArmyState, homes: Array[SiteState]) -> void:
 	var hive: HiveDef = swarm.hive
-	var free: Array[UnitState] = guard.units.filter(func(unit: UnitState) -> bool: return unit.def_id != hive.queen)
-	if free.size() < hive.keep + hive.group:
+	if guard.size() - guard.count_of(hive.queen) < hive.keep + hive.group:
 		return
+	var free: Array[UnitState] = guard.units.filter(func(unit: UnitState) -> bool: return unit.def_id != hive.queen)
 	var goal: SiteState = null
 	var fewest: int = hive.spire_most
 	for site: SiteState in homes:
 		var there: ArmyState = Bands.guard_of(state, site)
-		var count: int = there.units.size() if there != null else 0
+		var count: int = there.size() if there != null else 0
 		if site.def_id == swarm.spire and Bands._gap(site.pos, nest.pos) <= swarm.calls and count < fewest:
 			goal = site
 			fewest = count
@@ -344,8 +344,8 @@ static func _place_for_nest(content: ContentDB, state: GameState, band: BandDef,
 	var costs: Dictionary[String, int] = _costs_of(content, hive.queen)
 	var map: WorldMap = state.worlds[from.world]
 	var bound: Array[WorldPos] = []
-	for army: ArmyState in state.armies_of(GameState.NEUTRAL, true):
-		if army.band != null and army.band.def_id == hive.queen_band and army.band.goal != null:
+	for army: ArmyState in state.roaming_armies():
+		if army.band.def_id == hive.queen_band and army.band.goal != null:
 			bound.append(army.band.goal)
 	var suits: Callable = func(pos: WorldPos) -> bool:
 		return not bound.any(func(other: WorldPos) -> bool: return Bands._gap(other, pos) < hive.nest_apart) \
@@ -383,7 +383,7 @@ static func _lacks_spire(content: ContentDB, state: GameState, swarm: SwarmDef, 
 	return _nearest(spires, nest.pos, swarm.hive.spire_gap) == null and spires.size() < Bands._most(content, state, nest.pos.world, swarm.hive.spires_most) \
 		and spires.any(func(site: SiteState) -> bool:
 			var guard: ArmyState = Bands.guard_of(state, site)
-			return guard != null and guard.units.any(func(unit: UnitState) -> bool: return unit.def_id == swarm.herald))
+			return guard != null and guard.has_kind(swarm.herald))
 
 
 ## Where a nest has no spire near a herald may raise one: food of the nests, part of his soldiers, one a month in all.
@@ -396,7 +396,7 @@ static func _ritual(content: ContentDB, state: GameState, band: BandDef, world: 
 	var caller: SiteState = null
 	for site: SiteState in spires:
 		var guard: ArmyState = Bands.guard_of(state, site)
-		if guard != null and guard.units.size() > hive.ritual_units * 2 and guard.units.any(func(unit: UnitState) -> bool: return unit.def_id == swarm.herald):
+		if guard != null and guard.size() > hive.ritual_units * 2 and guard.has_kind(swarm.herald):
 			caller = site
 	if caller == null or state.rng.range_int(1, 100) > hive.ritual_chance:
 		return []
@@ -529,8 +529,8 @@ static func hunt(content: ContentDB, state: GameState, swarm: SwarmDef, army: Ar
 	for unit: UnitState in prey.units:
 		meat += unit.hp
 	army.band.food = mini(ceili(meat / float(swarm.hive.meat_part)), swarm.hive.meat_most)
-	var lost: int = floori(NpcFactions.power_of(content, [prey]) / maxf(own, 1.0) * army.units.size() * swarm.hive.hunt_losses / 100.0)
-	for _one: int in mini(lost, army.units.size() - 1):
+	var lost: int = floori(NpcFactions.power_of(content, [prey]) / maxf(own, 1.0) * army.size() * swarm.hive.hunt_losses / 100.0)
+	for _one: int in mini(lost, army.size() - 1):
 		var weakest: UnitState = army.units[0]
 		for unit: UnitState in army.units:
 			weakest = unit if content.get_unit(unit.def_id).power() < content.get_unit(weakest.def_id).power() else weakest

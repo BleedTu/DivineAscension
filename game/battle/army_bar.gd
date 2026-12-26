@@ -143,7 +143,7 @@ func show_choice(chosen: Dictionary[int, bool]) -> void:
 	var together: Array[ArmyState] = []
 	var led: bool = false
 	for army: ArmyState in Hotkeys.sorted(Game.content, _armies):
-		if army.units.is_empty():
+		if army.is_empty():
 			continue
 		if army.leaderless() and led:
 			# Troops without a commander stand apart from those above, behind a line.
@@ -340,7 +340,7 @@ func _add_head(row: HBoxContainer, army: ArmyState, leader: UnitState, serving: 
 	var all: Array[int] = []
 	for unit: UnitState in army.units:
 		all.append(unit.id)
-	var head: TroopCard = TroopCard.of(leader.def_id, army.units.size() - serving - 1, 0,
+	var head: TroopCard = TroopCard.of(leader.def_id, army.size() - serving - 1, 0,
 		TroopCard.LEAD_SIZE, army_requested.emit.bind(army.id))
 	head.chosen = 1 if _chosen.has(leader.id) else 0
 	head.whole = true

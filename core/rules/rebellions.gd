@@ -267,7 +267,7 @@ static func _slaves_rise(content: ContentDB, state: GameState, player: int, plac
 		var gone: Array[UnitState] = slaves.slice(slaves.size() - going)
 		army.units = army.units.filter(func(unit: UnitState) -> bool: return not gone.has(unit))
 		Items.drop_from_dead(army)
-		if army.units.is_empty():
+		if army.is_empty():
 			state.remove_army(army.id)
 		if beside == null or going < FEW:
 			few += going
@@ -293,7 +293,7 @@ static func _slaves_rise(content: ContentDB, state: GameState, player: int, plac
 	bands.append_array(_raise_bands(content, state, seat.id, place, home, kind, here))
 	var count: int = 0
 	for band: ArmyState in bands:
-		count += band.units.size()
+		count += band.size()
 		if band.pos.world == place.x and state.worlds[place.x].regions.region_at(band.pos.cell) == place.y:
 			home.append(band.pos)
 	if home.is_empty():
@@ -585,7 +585,7 @@ static func points_of(content: ContentDB, state: GameState, seat: PlayerState) -
 static func fighters_of(state: GameState, seat: int) -> int:
 	var count: int = 0
 	for army: ArmyState in state.armies_of(seat, true):
-		count += army.units.size()
+		count += army.size()
 	return count
 
 
@@ -692,7 +692,7 @@ static func _grow(content: ContentDB, state: GameState, seat: PlayerState) -> Ar
 				continue
 			var room: int = mini(Leadership.room(content, army), left)
 			for _i: int in room:
-				army.units.append(UnitState.create(state.new_id(), content.get_unit(kind.troop_at(army.units.size() - 1))))
+				army.units.append(UnitState.create(state.new_id(), content.get_unit(kind.troop_at(army.size() - 1))))
 			left -= maxi(room, 0)
 	if left > 0 and state.armies_of(seat.id).size() < content.rebellions.most_bands:
 		_raise(content, state, seat.id, sites[0].pos, kind, left)
@@ -716,9 +716,9 @@ static func scatter(content: ContentDB, state: GameState, army: ArmyState, victo
 	if seat == null or seat.rebellion == null:
 		return []
 	var lost: Array[GameEvent] = EliteRaids.drop(content, state, seat, army.id, victor)
-	if army.units.is_empty():
+	if army.is_empty():
 		return lost
-	var told: Dictionary = {"player": seat.rebellion.against, "by": seat.id, "count": army.units.size(), "pos": army.pos.to_dict()}
+	var told: Dictionary = {"player": seat.rebellion.against, "by": seat.id, "count": army.size(), "pos": army.pos.to_dict()}
 	var way: WorldPos = _way_out(content, state, seat, army) if not seat.rebellion.fleeing.has(army.id) and _has_others(state, seat, army) else null
 	seat.rebellion.fleeing.erase(army.id)
 	if way == null:
@@ -819,17 +819,17 @@ static func _end(content: ContentDB, state: GameState, seat: PlayerState, outcom
 		for haul: HaulState in rebellion.hauls.values():
 			captives += EliteRaids.free_captives(content, state, haul)
 	for army: ArmyState in state.armies_of(seat.id, true):
-		returned += EliteRaids.elites_in(content, army.units) if elites else army.units.size()
+		returned += EliteRaids.elites_in(content, army.units) if elites else army.size()
 		go_home(content, state, seat, army.units)
 		state.remove_army(army.id)
 	for site: SiteState in state.sites_of(seat.id):
 		if site.def_id == content.rebellions.camp:
-			state.sites.erase(site.id)
+			state.remove_site(site.id)
 		else:
 			site.owner = ruler.id if not ruler.eliminated and not rebellion.free else GameState.NOBODY
 	# Raiders may have driven them out of their camp.
 	if state.sites.has(rebellion.camp) and state.sites[rebellion.camp].def_id == content.rebellions.camp:
-		state.sites.erase(rebellion.camp)
+		state.remove_site(rebellion.camp)
 	if not rebellion.free:
 		_hand_back(state, place, seat.id, ruler.id)
 		_calm_down(state, rebellion)

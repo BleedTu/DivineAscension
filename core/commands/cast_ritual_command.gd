@@ -154,7 +154,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			var camp: SiteState = state.site_at(army.pos)
 			data["site"] = camp.def_id
 			data["pos"] = camp.pos.to_dict()
-			state.sites.erase(camp.id)
+			state.remove_site(camp.id)
 		RitualDef.TRAIN:
 			var trained: Array[int] = Training.train(content, state, army, ritual)
 			data["unit"] = ritual.unit

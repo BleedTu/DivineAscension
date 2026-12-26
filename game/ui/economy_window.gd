@@ -178,7 +178,7 @@ func _add_group(list: VBoxContainer, key: String, named: String, symbol: String,
 static func _named(claim: Provision.Claim) -> String:
 	if claim.army != null:
 		var leader: UnitDef = Game.content.get_unit(claim.army.commander().def_id) if not claim.army.leaderless() else null
-		return "%s (%d)" % [leader.name.trim_suffix(" (placeholder)") if leader != null else Lang.t("Guard"), claim.army.units.size()]
+		return "%s (%d)" % [leader.name.trim_suffix(" (placeholder)") if leader != null else Lang.t("Guard"), claim.army.size()]
 	if claim.region != null:
 		return RegionInfo.name_of(claim.place.x, claim.place.y)
 	return "%s (%d)" % [Game.content.get_site(claim.sites[0].def_id).name, claim.sites.size()]

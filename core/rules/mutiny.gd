@@ -176,7 +176,7 @@ static func _leave(content: ContentDB, state: GameState, army: ArmyState, count:
 	var gone: Array[UnitState] = soldiers.slice(0, count)
 	army.units = army.units.filter(func(unit: UnitState) -> bool: return not gone.has(unit))
 	Items.drop_from_dead(army)
-	if army.units.is_empty():
+	if army.is_empty():
 		state.remove_army(army.id)
 	# A tower may lack soldiers now ([Garrisons]).
 	ArmyState.moves += 1
@@ -281,7 +281,7 @@ static func plunder(content: ContentDB, state: GameState, seat: PlayerState, arm
 		var taken: Dictionary[String, int] = {}
 		var takes: Dictionary[String, int] = content.rebellions.plunder
 		for good: String in takes:
-			var amount: int = mini(takes[good] * army.units.size(), holder.resources[good] if holder.resources.has(good) else 0)
+			var amount: int = mini(takes[good] * army.size(), holder.resources[good] if holder.resources.has(good) else 0)
 			if amount > 0:
 				taken[good] = amount
 				holder.resources[good] -= amount
@@ -303,7 +303,7 @@ static func raid(content: ContentDB, state: GameState, seat: PlayerState, bands:
 		if state.turn < rebellion.raided + content.rebellions.raids:
 			return []
 		for band: ArmyState in bands:
-			if raider == null or band.units.size() > raider.units.size():
+			if raider == null or band.size() > raider.size():
 				raider = band
 	var target: SiteState = _raid_target(content, state, seat, raider) if raider != null and not RebelMoves.outmatched(content, state, seat, raider) else null
 	if target == null:

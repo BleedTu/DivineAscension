@@ -380,7 +380,7 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = []) -> vo
 	var foes: Array[ArmyState] = defenders if lead.attack_target != null else attackers
 	var count: int = 0
 	for foe: ArmyState in foes:
-		count += foe.units.size()
+		count += foe.size()
 	var mine: Array[ArmyState] = attackers if lead.attack_target != null else defenders
 	var locked: bool = lead.attack_target == null and SetFormationCommand.under_attack(state, lead)
 	if hint.is_empty() and not locked:
@@ -397,7 +397,7 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = []) -> vo
 		hint = Lang.t("Attacked: nobody can be placed any more.")
 	var own: int = 0
 	for army: ArmyState in mine:
-		own += army.units.size()
+		own += army.size()
 	_map_view.select_army(army_id)
 	var leaders: Array[int] = []
 	for army: ArmyState in attackers + defenders:
@@ -442,7 +442,7 @@ func _look_at(pos: WorldPos) -> void:
 	var strength: float = 0.0
 	for army: ArmyState in seen:
 		owners[army.id] = army.owner
-		units += army.units.size()
+		units += army.size()
 		strength += ConquestBot.army_power(Game.content, army)
 		if not army.leaderless():
 			leaders.append(army.leader_id)
@@ -590,8 +590,8 @@ func _arena(options: Dictionary[String, String]) -> void:
 			_replay.pick_army(armies[picked].id)
 	if options.has("benchmark"):
 		return
-	var striker: String = armies[0].units[0].def_id if not armies[0].units.is_empty() else ""
-	var focus: int = armies[0].units[0].id if not armies[0].units.is_empty() else 0
+	var striker: String = armies[0].units[0].def_id if not armies[0].is_empty() else ""
+	var focus: int = armies[0].units[0].id if not armies[0].is_empty() else 0
 	_replay.freeze_at(options["round"].to_int() if options.has("round") else 0, striker,
 		options["zoom"].to_float() if options.has("zoom") else 0.0, focus,
 		options["anim-time"].to_float() if options.has("anim-time") else -1.0)

@@ -564,7 +564,7 @@ func _refresh() -> void:
 	var army: ArmyState = state.get_army(map_view.selected_army)
 	var leader: UnitState = army.commander() if army != null else null
 	var leader_def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
-	_army_label.text = "Army: %s (%d units, %d moves)" % [leader_def.name if leader_def != null else "troops", army.units.size(), army.ap] \
+	_army_label.text = "Army: %s (%d units, %d moves)" % [leader_def.name if leader_def != null else "troops", army.size(), army.ap] \
 		if army != null else "Army: none selected"
 	_fog.set_pressed_no_signal(state.fog)
 	_regions.set_pressed_no_signal(state.regions)

@@ -61,8 +61,8 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	events.append_array(Bands.month_passed(content, state))
 	events.append_array(Swarm.month_passed(content, state, fought))
 	events.append_array(Hive.month_passed(content, state))
-	for army: ArmyState in state.armies_of(GameState.NEUTRAL, true).duplicate():
-		if army.band != null and army.band.errand == BandState.LURED:
+	for army: ArmyState in state.roaming_armies():
+		if army.band.errand == BandState.LURED:
 			events.append_array(Madness.wander(content, state, army))
 	events.append_array(RebelMoves.month_passed(content, state))
 	clock = _lap("bands", clock)

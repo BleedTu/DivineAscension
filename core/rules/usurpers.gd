@@ -256,7 +256,7 @@ static func _leave(content: ContentDB, state: GameState, seat: PlayerState, army
 	var beside: WorldPos = Rebellions._beside(content, state, army.pos)
 	band.pos = (beside if beside != null else otherwise).duplicate_pos()
 	state.armies[band.id] = band
-	if army.units.is_empty():
+	if army.is_empty():
 		state.remove_army(army.id)
 	elif not army.has_unit(army.leader_id):
 		army.leader_id = 0
@@ -408,7 +408,7 @@ static func crown(content: ContentDB, state: GameState, seat: PlayerState) -> Ar
 static func _give_back(content: ContentDB, state: GameState, seat: PlayerState, player: int) -> void:
 	for site: SiteState in state.sites_of(seat.id).duplicate():
 		if site.def_id == content.rebellions.camp:
-			state.sites.erase(site.id)
+			state.remove_site(site.id)
 		else:
 			site.owner = player
 	var map: RegionMap = state.worlds[seat.rebellion.place.x].regions

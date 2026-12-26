@@ -292,7 +292,7 @@ func _show_facts(pos: WorldPos, explored: bool, site: SiteState) -> void:
 				continue
 			if army.owner == state.current().id:
 				hunger = mini(hunger, Provision.fed_of(Game.content, army))
-			units[army.owner] = (units[army.owner] if units.has(army.owner) else 0) + army.units.size()
+			units[army.owner] = (units[army.owner] if units.has(army.owner) else 0) + army.size()
 			power[army.owner] = (power[army.owner] if power.has(army.owner) else 0.0) + ConquestBot.army_power(Game.content, army)
 	for owner_id: int in units:
 		_cell(_facts, icon("soldier", CELL_ICON, MapView.owner_color(owner_id)), "%d" % units[owner_id],

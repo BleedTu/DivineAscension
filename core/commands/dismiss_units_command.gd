@@ -60,7 +60,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	ArmyState.moves += 1
 	# What those sent home wore stays with the army, or on the ground when nobody is left.
 	Items.drop_from_dead(army)
-	if army.units.is_empty():
+	if army.is_empty():
 		state.remove_army(army.id)
 	return [GameEvent.make(GameEvent.UNITS_DISMISSED, {"player": player, "army": army_id, "units": unit_ids.duplicate()})]
 

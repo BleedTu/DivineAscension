@@ -26,7 +26,7 @@ static func armies_at(content: ContentDB, state: GameState, viewer: int, pos: Wo
 	for army_id: int in state.army_ids_sorted():
 		var army: ArmyState = state.armies[army_id]
 		var where: WorldPos = army.attack_target if army.attack_target != null else army.pos
-		if army.owner != viewer and where.equals(pos) and not army.units.is_empty() and not Stealth.hidden_from(content, state, viewer, army):
+		if army.owner != viewer and where.equals(pos) and not army.is_empty() and not Stealth.hidden_from(content, state, viewer, army):
 			found.append(army)
 	return found
 

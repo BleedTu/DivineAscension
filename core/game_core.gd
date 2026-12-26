@@ -279,8 +279,8 @@ static func from_save_dict(game_content: ContentDB, saved: Dictionary) -> GameCo
 			return null
 		core.command_log.append(command)
 	# A save from before commanders could leave an army again may have some stuck among leaderless troops.
-	for army_id: int in core.state.army_ids_sorted():
-		Leadership.take_lead(game_content, core.state.armies[army_id])
+	for army: ArmyState in core.state.owned_armies():
+		Leadership.take_lead(game_content, army)
 	TownNames.fill(game_content, core.state)
 	if core.state.regions:
 		# A save from before control was by tile, or before regions had people, has none yet.

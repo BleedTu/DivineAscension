@@ -313,7 +313,7 @@ func _troops(state: GameState, me: int) -> VBoxContainer:
 			continue
 		var line: HBoxContainer = told("soldier", Lang.t("%s: %s, strength %d") % [
 			RegionInfo.army_name(army),
-			Lang.n("%d soldier", "%d soldiers", army.units.size()) % army.units.size(), roundi(ConquestBot.army_power(Game.content, army))])
+			Lang.n("%d soldier", "%d soldiers", army.size()) % army.size(), roundi(ConquestBot.army_power(Game.content, army))])
 		(line.get_child(0) as CanvasItem).modulate = MapView.owner_color(army.owner)
 		column.add_child(line)
 		var fed: int = Provision.fed_of(Game.content, army)

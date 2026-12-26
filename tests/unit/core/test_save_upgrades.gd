@@ -59,6 +59,26 @@ func test_a_current_save_passes_through_unchanged() -> void:
 	assert_eq(SaveUpgrades.upgrade(data), data)
 
 
+func test_a_version_4_save_wrote_every_unit_by_itself() -> void:
+	var core: GameCore = TestFixtures.new_core(7)
+	var data: Dictionary = DictRead.parse_json(JSON.stringify(core.to_save_dict()))
+	data["version"] = 4
+	var single: int = 0
+	for army: Dictionary in DictRead.get_dict_array(DictRead.get_dict(data, "state"), "armies"):
+		var units: Array[Dictionary] = []
+		for entry: Dictionary in DictRead.get_dict_array(army, "units"):
+			for index: int in DictRead.get_int(entry, "n", 1):
+				var unit: Dictionary = entry.duplicate()
+				unit.erase("n")
+				unit["id"] = DictRead.get_int(entry, "id") + index
+				units.append(unit)
+		army["units"] = units
+		single += units.size()
+	var loaded: GameCore = GameCore.from_save_dict(TestFixtures.content(), data)
+	assert_eq(loaded.state.checksum(), core.state.checksum())
+	assert_gt(single, loaded.state.armies.size(), "there were several in some armies")
+
+
 func test_saves_this_game_cannot_read() -> void:
 	assert_eq(SaveUpgrades.version_of({"format": 7}), 0, "an unknown format")
 	assert_string_contains(GameCore.save_problem({"format": 7}), "not a save")

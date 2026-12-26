@@ -93,6 +93,12 @@ func new_id() -> int:
 	return next_id - 1
 
 
+## The first of [param count] new ids that follow each other.
+func new_ids(count: int) -> int:
+	next_id += maxi(count, 0)
+	return next_id - maxi(count, 0)
+
+
 func current() -> PlayerState:
 	return players[current_player]
 
@@ -114,10 +120,7 @@ func get_army(army_id: int) -> ArmyState:
 ## Every army in the game, in id order.
 func all_armies() -> Array[ArmyState]:
 	_index_armies()
-	var found: Array[ArmyState] = []
-	for army_id: int in _army_ids:
-		found.append(armies[army_id])
-	return found
+	return _all.duplicate()
 
 
 func army_ids_sorted() -> Array[int]:
@@ -149,6 +152,21 @@ func gates() -> Dictionary[Vector3i, Vector3i]:
 	return _gates
 
 
+## The sites of the kinds [param kinds] (data/sites.json ids) whoever holds them, in id order: for what only a few kinds of places do.
+func sites_of_kinds(kinds: PackedStringArray) -> Array[SiteState]:
+	_index_sites()
+	var ids: Array[int] = []
+	for kind: String in kinds:
+		if _sites_by_kind.has(kind):
+			for site: SiteState in _sites_by_kind[kind]:
+				ids.append(site.id)
+	ids.sort()
+	var found: Array[SiteState] = []
+	for site_id: int in ids:
+		found.append(sites[site_id])
+	return found
+
+
 ## [param player_id]'s sites, in id order.
 func sites_of(player_id: int) -> Array[SiteState]:
 	_index_sites()
@@ -156,6 +174,29 @@ func sites_of(player_id: int) -> Array[SiteState]:
 	if _sites_by_owner.has(player_id):
 		found.assign(_sites_by_owner[player_id])
 	return found
+
+
+## Every army of a player or a faction (leaderless troops too), in id order: all but the independents, who are most.
+func owned_armies() -> Array[ArmyState]:
+	_index_armies()
+	if _owned_key != _army_key:
+		_owned_key = _army_key
+		var ids: Array[int] = []
+		for owner: int in _armies_by_owner:
+			if owner >= 0:
+				for army: ArmyState in _armies_by_owner[owner]:
+					ids.append(army.id)
+		ids.sort()
+		_owned.clear()
+		for army_id: int in ids:
+			_owned.append(armies[army_id])
+	return _owned.duplicate()
+
+
+## The independents who move over the map ([member ArmyState.band]), in id order: all but the guards.
+func roaming_armies() -> Array[ArmyState]:
+	_index_armies()
+	return _roaming.duplicate()
 
 
 ## The armies standing on world [param world] (leaderless troops too), in id order.
@@ -234,6 +275,14 @@ func remove_army(army_id: int) -> void:
 		gone.items = []
 
 
+## Takes the site out of the game.
+func remove_site(site_id: int) -> void:
+	var gone: SiteState = get_site(site_id)
+	sites.erase(site_id)
+	if gone != null:
+		gone.gone()
+
+
 ## Leaves [param items] on the ground at [param pos]; bound ones are gone.
 func drop(pos: WorldPos, items: Array[ItemState]) -> void:
 	var node: Vector3i = Vector3i(pos.cell.x, pos.cell.y, pos.world)
@@ -264,12 +313,22 @@ var _site_ids: Array[int] = []
 var _site_at: Dictionary[Vector3i, int] = {}
 var _sites_by_owner: Dictionary[int, Array] = {}
 var _sites_by_world: Dictionary[int, Array] = {}
+var _sites_by_kind: Dictionary[String, Array] = {}
+## How each site is filed, by its id; whether two share a tile (then the next index is made whole); and those seen that are not in the game yet.
+var _filed_sites: Dictionary[int, FiledSite] = {}
+var _sites_unsure: bool = false
+var _sites_waiting: Array[SiteState] = []
 var _gates: Dictionary[Vector3i, Vector3i] = {}
 var _armies_by_owner: Dictionary[int, Array] = {}
 var _armies_by_world: Dictionary[int, Array] = {}
 var _attacking: Array[ArmyState] = []
+var _roaming: Array[ArmyState] = []
+var _owned: Array[ArmyState] = []
+var _owned_key: Vector2i = Vector2i(-1, -1)
 var _army_key: Vector2i = Vector2i(-1, -1)
 var _army_ids: Array[int] = []
+## The armies of [member _army_ids], in the same order.
+var _all: Array[ArmyState] = []
 var _armies_at: Dictionary[Vector3i, Array] = {}
 ## How each army is filed, by its id. And the armies seen that are not in the game (yet): the next time it is looked whether they are.
 var _filed: Dictionary[int, Filed] = {}
@@ -283,32 +342,141 @@ class Filed:
 	var node: Vector3i
 	var owner: int
 	var attacking: bool
+	var roaming: bool
+
+
+class FiledSite:
+	var site: SiteState
+	var node: Vector3i
+	var owner: int
+	var kind: String
 
 
 func _index_sites() -> void:
 	var key: Vector2i = Vector2i(SiteState.changes, sites.size())
 	if key == _site_key:
 		return
+	if not _sites_unsure and _sites_waiting.size() <= WAITING_MOST and _site_key.x >= 0 and _refile_sites(_site_key.x):
+		_site_key = key
+		return
+	_sites_unsure = false
+	_sites_waiting = []
 	_site_key = key
+	_filed_sites.clear()
 	_site_ids.assign(sites.keys())
 	_site_ids.sort()
 	_site_at.clear()
 	_sites_by_owner.clear()
 	_sites_by_world.clear()
+	_sites_by_kind.clear()
 	_gates.clear()
 	for site_id: int in _site_ids:
 		var site: SiteState = sites[site_id]
 		var node: Vector3i = Vector3i(site.pos.cell.x, site.pos.cell.y, site.pos.world)
 		if not _site_at.has(node):
 			_site_at[node] = site_id
+		else:
+			_sites_unsure = true
 		if site.link != null:
 			_gates[node] = Vector3i(site.link.cell.x, site.link.cell.y, site.link.world)
-		if not _sites_by_owner.has(site.owner):
-			_sites_by_owner[site.owner] = []
-		_sites_by_owner[site.owner].append(site)
-		if not _sites_by_world.has(site.pos.world):
-			_sites_by_world[site.pos.world] = []
-		_sites_by_world[site.pos.world].append(site)
+		_put_last(_sites_by_owner, site.owner, site)
+		_put_last(_sites_by_world, site.pos.world, site)
+		_put_last(_sites_by_kind, site.def_id, site)
+		var file: FiledSite = FiledSite.new()
+		file.site = site
+		file.node = node
+		file.owner = site.owner
+		file.kind = site.def_id
+		_filed_sites[site_id] = file
+
+
+## Files only the sites anew that changed since change number [param since] ([method SiteState.changed_since]), new ones too. False when that is not
+## enough: then everything is indexed anew.
+func _refile_sites(since: int) -> bool:
+	var told: Variant = SiteState.changed_since(since)
+	if told == null:
+		return false
+	var changed: Array[SiteState] = told
+	if not _sites_waiting.is_empty():
+		changed = _sites_waiting + changed
+		_sites_waiting = []
+	for site: SiteState in changed:
+		if not sites.has(site.id) or sites[site.id] != site:
+			if not sites.has(site.id) and _filed_sites.has(site.id) and _filed_sites[site.id].site == site:
+				if _gates.has(_filed_sites[site.id].node):
+					return false
+				_take_site_out(site.id)
+			elif not _sites_waiting.has(site):
+				_sites_waiting.append(site)
+			continue
+		var node: Vector3i = Vector3i(site.pos.cell.x, site.pos.cell.y, site.pos.world)
+		var file: FiledSite = _filed_sites[site.id] if _filed_sites.has(site.id) else null
+		if file != null and file.site != site:
+			return false
+		if file == null or file.node != node:
+			# Only gates and sites that share a tile need more than this: they are rare.
+			if _site_at.has(node) or site.link != null or (file != null and _gates.has(file.node)):
+				return false
+			if file != null:
+				_site_at.erase(file.node)
+				if file.node.z != node.z:
+					_sites_by_world[file.node.z].erase(site)
+			_site_at[node] = site.id
+		if file == null:
+			_site_ids.insert(_site_ids.bsearch(site.id), site.id)
+		if file == null or file.node.z != node.z:
+			_file_site_in(_sites_by_world, node.z, site)
+		if file == null or file.owner != site.owner:
+			if file != null:
+				_sites_by_owner[file.owner].erase(site)
+			_file_site_in(_sites_by_owner, site.owner, site)
+		if file == null or file.kind != site.def_id:
+			if file != null:
+				_sites_by_kind[file.kind].erase(site)
+			_file_site_in(_sites_by_kind, site.def_id, site)
+		if file == null:
+			file = FiledSite.new()
+			file.site = site
+			_filed_sites[site.id] = file
+		file.node = node
+		file.owner = site.owner
+		file.kind = site.def_id
+	# Somebody is gone: nobody says who.
+	return _filed_sites.size() == sites.size()
+
+
+func _take_site_out(site_id: int) -> void:
+	var file: FiledSite = _filed_sites[site_id]
+	_filed_sites.erase(site_id)
+	_site_ids.remove_at(_site_ids.bsearch(site_id))
+	_site_at.erase(file.node)
+	_sites_by_world[file.node.z].erase(file.site)
+	_sites_by_owner[file.owner].erase(file.site)
+	_sites_by_kind[file.kind].erase(file.site)
+
+
+static func _put_last(index: Dictionary, key: Variant, site: SiteState) -> void:
+	if not index.has(key):
+		index[key] = []
+	var there: Array = index[key]
+	there.append(site)
+
+
+## Puts [param site] where it belongs in the list [param key] of [param index], which is in id order.
+static func _file_site_in(index: Dictionary, key: Variant, site: SiteState) -> void:
+	if not index.has(key):
+		index[key] = []
+	var there: Array = index[key]
+	var low: int = 0
+	var high: int = there.size()
+	while low < high:
+		var middle: int = (low + high) >> 1
+		var other: SiteState = there[middle]
+		if other.id < site.id:
+			low = middle + 1
+		else:
+			high = middle
+	there.insert(low, site)
 
 
 func _index_armies() -> void:
@@ -323,18 +491,24 @@ func _index_armies() -> void:
 	_filed.clear()
 	_army_ids.assign(armies.keys())
 	_army_ids.sort()
+	_all.clear()
 	_armies_at.clear()
 	_armies_by_owner.clear()
 	_armies_by_world.clear()
 	_attacking.clear()
+	_roaming.clear()
 	for army_id: int in _army_ids:
 		var army: ArmyState = armies[army_id]
+		_all.append(army)
 		var node: Vector3i = Vector3i(army.pos.cell.x, army.pos.cell.y, army.pos.world)
 		var file: Filed = Filed.new()
 		file.army = army
 		file.node = node
 		file.owner = army.owner
 		file.attacking = army.attack_target != null
+		file.roaming = army.owner == NEUTRAL and army.band != null
+		if file.roaming:
+			_roaming.append(army)
 		_filed[army_id] = file
 		if not _armies_at.has(node):
 			_armies_at[node] = []
@@ -369,6 +543,7 @@ func _refile(since: int) -> bool:
 			continue
 		var node: Vector3i = Vector3i(army.pos.cell.x, army.pos.cell.y, army.pos.world)
 		var attacking: bool = army.attack_target != null
+		var roams: bool = army.owner == NEUTRAL and army.band != null
 		var file: Filed = null
 		if _filed.has(army.id):
 			file = _filed[army.id]
@@ -384,8 +559,12 @@ func _refile(since: int) -> bool:
 				_armies_by_owner[file.owner].erase(army)
 			if file.attacking and not attacking:
 				_attacking.erase(army)
+			if file.roaming and not roams:
+				_roaming.erase(army)
 		else:
-			_army_ids.insert(_army_ids.bsearch(army.id), army.id)
+			var place: int = _army_ids.bsearch(army.id)
+			_army_ids.insert(place, army.id)
+			_all.insert(place, army)
 		if file == null or file.node != node:
 			_file_in(_armies_at, node, army)
 		if file == null or file.node.z != node.z:
@@ -394,6 +573,8 @@ func _refile(since: int) -> bool:
 			_file_in(_armies_by_owner, army.owner, army)
 		if attacking and (file == null or not file.attacking):
 			_attacking.insert(_place_of(_attacking, army), army)
+		if roams and (file == null or not file.roaming):
+			_roaming.insert(_place_of(_roaming, army), army)
 		if file == null:
 			file = Filed.new()
 			file.army = army
@@ -401,6 +582,7 @@ func _refile(since: int) -> bool:
 		file.node = node
 		file.owner = army.owner
 		file.attacking = attacking
+		file.roaming = roams
 	# Somebody is gone: nobody says who.
 	return _filed.size() == armies.size()
 
@@ -408,7 +590,9 @@ func _refile(since: int) -> bool:
 func _take_out(army_id: int) -> void:
 	var file: Filed = _filed[army_id]
 	_filed.erase(army_id)
-	_army_ids.remove_at(_army_ids.bsearch(army_id))
+	var place: int = _army_ids.bsearch(army_id)
+	_army_ids.remove_at(place)
+	_all.remove_at(place)
 	_armies_at[file.node].erase(file.army)
 	if _armies_at[file.node].is_empty():
 		_armies_at.erase(file.node)
@@ -416,6 +600,8 @@ func _take_out(army_id: int) -> void:
 	_armies_by_owner[file.owner].erase(file.army)
 	if file.attacking:
 		_attacking.erase(file.army)
+	if file.roaming:
+		_roaming.erase(file.army)
 
 
 static func _file_in(index: Dictionary, key: Variant, army: ArmyState) -> void:

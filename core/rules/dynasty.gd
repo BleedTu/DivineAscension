@@ -39,7 +39,7 @@ static func empty(player: PlayerState) -> bool:
 ## The armies of [param owner] with a unit of kind [param unit_id], in id order.
 static func holders(state: GameState, owner: int, unit_id: String) -> Array[ArmyState]:
 	return state.armies_of(owner, true).filter(func(army: ArmyState) -> bool:
-		return army.units.any(func(unit: UnitState) -> bool: return unit.def_id == unit_id))
+		return army.has_kind(unit_id))
 
 
 ## One of [param heirs] becomes queen. Returns the event.
@@ -72,7 +72,7 @@ static func _crown(content: ContentDB, state: GameState, player: PlayerState, fa
 	court.units.push_front(queen)
 	court.leader_id = queen.id
 	court.rest(content)
-	if chosen.units.is_empty():
+	if chosen.is_empty():
 		state.remove_army(chosen.id)
 	elif chosen.leader_id == heir.id:
 		chosen.leader_id = 0

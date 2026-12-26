@@ -4,23 +4,29 @@ extends RefCounted
 
 ## Counts every change of any site's kind, tile or owner, so [GameState]'s indexes know to rebuild.
 static var changes: int = 0
+## The sites of the last changes, one entry a change, so those indexes can file these anew instead of all (as [ArmyState] does). The first entry is
+## change number [member _logged_from] + 1. Whoever raises [member changes] by hand is not in it: then the indexes are made whole.
+static var _log: Array[SiteState] = []
+static var _logged_from: int = 0
+## So many changes are remembered at most.
+const LOG_MOST: int = 1024
 
 var id: int = 0
 ## Which entry of data/sites.json this site is.
 var def_id: String = "":
 	set(value):
 		def_id = value
-		changes += 1
+		_changed()
 ## Set it whole (never change its parts): setting it keeps [GameState]'s tile index right.
 var pos: WorldPos = WorldPos.new():
 	set(value):
 		pos = value
-		changes += 1
+		_changed()
 ## Player id of the owner, or [constant GameState.NOBODY].
 var owner: int = GameState.NOBODY:
 	set(value):
 		owner = value
-		changes += 1
+		_changed()
 ## Its own name ([TownNames]); "" for one called by its kind.
 var name: String = ""
 ## Turn this site last recruited on; -1 for never.
@@ -69,6 +75,26 @@ var link: WorldPos = null
 
 
 const NO_LARDER: int = -100
+
+
+## It left the game ([method GameState.remove_site]).
+func gone() -> void:
+	_changed()
+
+
+func _changed() -> void:
+	if _logged_from + _log.size() != changes or _log.size() >= LOG_MOST:
+		_log.clear()
+		_logged_from = changes
+	changes += 1
+	_log.append(self)
+
+
+## The sites changed since change number [param since], some maybe more than once; null when that is not known any more.
+static func changed_since(since: int) -> Variant:
+	if since < _logged_from or _logged_from + _log.size() != changes:
+		return null
+	return _log.slice(since - _logged_from)
 
 
 static func create(site_id: int, def: SiteDef, at: WorldPos) -> SiteState:
@@ -136,6 +162,10 @@ func to_dict() -> Dictionary:
 	return data
 
 
+## What is always written of a site; most in a new game have nothing else to tell.
+const ALWAYS: Array = ["id", "def", "pos", "owner", "recruited", "recruited_count", "lair_age"]
+
+
 static func from_dict(data: Dictionary) -> SiteState:
 	var site: SiteState = SiteState.new()
 	site.id = DictRead.get_int(data, "id")
@@ -146,6 +176,8 @@ static func from_dict(data: Dictionary) -> SiteState:
 	site.recruited_turn = DictRead.get_int(data, "recruited", -1)
 	site.recruited_count = DictRead.get_int(data, "recruited_count")
 	site.lair_age = DictRead.get_int(data, "lair_age")
+	if data.size() == ALWAYS.size() and data.has_all(ALWAYS):
+		return site
 	site.looted = DictRead.get_bool(data, "looted", false)
 	site.treasure = DictRead.get_string(data, "treasure")
 	site.offer_taken = DictRead.get_bool(data, "offer_taken", false)

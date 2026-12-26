@@ -101,7 +101,7 @@ static func _targets(content: ContentDB, state: GameState, lord: PlayerState, ki
 		DecreesDef.DESTROY:
 			for army_id: int in state.army_ids_sorted():
 				var army: ArmyState = state.armies[army_id]
-				if worlds.has(army.pos.world) and not named.has(army_id) and not army.units.is_empty() \
+				if worlds.has(army.pos.world) and not named.has(army_id) and not army.is_empty() \
 						and not _serves(content, state, lord, army.owner) and (rebel_ids.is_empty() or rebel_ids.has(army.owner)):
 					found.append(army_id)
 		DecreesDef.PEACE:
