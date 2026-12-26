@@ -31,6 +31,8 @@ var recruited_count: int = 0
 var lair_age: int = 0
 ## Its loot (data/sites.json "loot") has been rolled; it is only rolled once.
 var looted: bool = false
+## The sites (ids) those of a camp remember as worth a raid, the last one first ([Bands]).
+var remembers: Array[int] = []
 ## A camp that has been cleared once: its bounty is paid only the first time ([ConquestRules]).
 var cleared: bool = false
 ## Whoever offered their service here ([member SiteTraitDef.offer]) was hired.
@@ -79,6 +81,8 @@ func to_dict() -> Dictionary:
 		data["name"] = name
 	if looted:
 		data["looted"] = true
+	if not remembers.is_empty():
+		data["remembers"] = remembers.duplicate()
 	if cleared:
 		data["cleared"] = true
 	if offer_taken:
@@ -117,6 +121,8 @@ static func from_dict(data: Dictionary) -> SiteState:
 	site.cleared = DictRead.get_bool(data, "cleared", false)
 	site.worked = maxi(DictRead.get_int(data, "worked"), 0)
 	site.rumbling = DictRead.get_bool(data, "rumbling", false)
+	for site_id: Variant in DictRead.get_array(data, "remembers"):
+		site.remembers.append(roundi(DictRead.to_float(site_id)))
 	site.building = maxi(DictRead.get_int(data, "building"), 0)
 	site.growing = maxi(DictRead.get_int(data, "growing"), 0)
 	site.workers = RegionMap.people_from(DictRead.get_dict(data, "workers"))

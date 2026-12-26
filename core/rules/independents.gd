@@ -79,10 +79,12 @@ static func grow_lairs(content: ContentDB, state: GameState) -> Array[GameEvent]
 			guard.owner = GameState.NEUTRAL
 			guard.pos = site.pos.duplicate_pos()
 			state.armies[guard.id] = guard
-		if guard.units.size() < def.max_units:
+		var before: int = guard.units.size()
+		for _more: int in clampi(def.max_units - before, 0, def.grow_count):
 			var newcomer: String = def.grow_unit
 			if not def.rare_unit.is_empty() and state.rng.range_int(1, 100) <= def.rare_percent:
 				newcomer = def.rare_unit
 			guard.units.append(UnitState.create(state.new_id(), content.get_unit(newcomer)))
+		if guard.units.size() > before:
 			events.append(GameEvent.make(GameEvent.LAIR_GREW, {"site": site.id, "units": guard.units.size()}))
 	return events

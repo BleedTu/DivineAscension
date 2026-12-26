@@ -52,10 +52,16 @@ var name: String = ""
 ## How much it wants a site: by resource, for each one the site makes a month; [constant SETTLEMENT] and
 ## [constant LARGE] on top. Empty: it does not go looking for sites.
 var seeks: Dictionary[String, int] = {}
-## How far it looks, in tiles.
-var sight: int = 14
-## How often, in percent of the months, it strays instead of going straight to what it wants.
+## How far it sees, in tiles; 0: as far as any army ([member ContentDB.sight_army]).
+var sight: int = 0
+## How far away what it wants may be for the [Guide] to whisper of it, in tiles.
+var hears: int = 14
+## How often, in percent, it makes a detour on its way; for animals: how many months of a hundred they wander about.
 var stray: int = 0
+## Whether it runs from armies much stronger than it ([member MindsDef.flees]).
+var flees: bool = true
+## How it walks, where that differs from the others: what it knows ([constant MindsDef.GOAL] and so on) -> how.
+var paces: Dictionary[String, MindsDef.Pace] = {}
 ## How much stronger than the defenders it must be to attack.
 var odds: float = 1.3
 ## What each of them carries off from a raided site's holder, and how many people each kills.
@@ -78,7 +84,10 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> BandDef:
 	if def.id.is_empty():
 		errors.append("band entry without an id")
 	def.seeks = _numbers(DictRead.get_dict(data, "seeks"))
-	def.sight = clampi(DictRead.get_int(data, "sight", 14), 1, 40)
+	def.sight = clampi(DictRead.get_int(data, "sight"), 0, 20)
+	def.hears = clampi(DictRead.get_int(data, "hears", 14), 1, 40)
+	def.flees = DictRead.get_bool(data, "flees", true)
+	def.paces = MindsDef.read_paces(DictRead.get_dict(data, "pace"))
 	def.stray = clampi(DictRead.get_int(data, "stray"), 0, 90)
 	def.odds = maxf(DictRead.get_float(data, "odds", 1.3), 0.1)
 	def.takes = _numbers(DictRead.get_dict(data, "takes"))

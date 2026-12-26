@@ -75,6 +75,8 @@ var site_traits: Dictionary[String, SiteTraitDef] = {}
 ## each month in percent, the months without any after some did, and how many groups there are at most (on a world of the
 ## base size).
 var bands: Dictionary[String, BandDef] = {}
+## How groups that no player leads think and walk (data/rules.json "minds").
+var minds: MindsDef = MindsDef.from_dict({})
 var wildlife_chance: int = 0
 var wildlife_rest: int = 0
 var wildlife_most: int = 0
@@ -776,6 +778,7 @@ func _read_rules(dir: String) -> void:
 	field_tallness = clampf(DictRead.get_float(combat, "field_tallness", 2.0), 0.0, 10.0)
 	field_margin = clampi(DictRead.get_int(combat, "field_margin", 8), 0, 100)
 	baggage = maxi(DictRead.get_int(DictRead.get_dict(data, "items"), "baggage", baggage), 0)
+	minds = MindsDef.from_dict(DictRead.get_dict(data, "minds"))
 	var sight: Dictionary = DictRead.get_dict(data, "sight")
 	sight_army = clampi(DictRead.get_int(sight, "army", 3), 1, 20)
 	sight_site = clampi(DictRead.get_int(sight, "site", 2), 1, 20)

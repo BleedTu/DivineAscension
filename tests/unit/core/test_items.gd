@@ -273,7 +273,9 @@ func test_bandits_go_for_what_lies_in_their_sight() -> void:
 	band.band.def_id = "bandits"
 	var def: BandDef = core.content.bands["bandits"]
 	core.state.drop(WorldPos.at(0, Vector2i(6, 1)), [ItemState.create(core.state.new_id(), "sunsteel_blade")] as Array[ItemState])
-	var goal: WorldPos = Bands._choose(core.content, core.state, band, def)
+	assert_null(Bands._choose(core.content, core.state, band, def, Eyes.of_army(core.content, core.state, band)), "too far away to see")
+	band.pos = WorldPos.at(0, Vector2i(4, 0))
+	var goal: WorldPos = Bands._choose(core.content, core.state, band, def, Eyes.of_army(core.content, core.state, band))
 	assert_not_null(goal)
 	if goal != null:
 		assert_eq(goal.cell, Vector2i(6, 1))

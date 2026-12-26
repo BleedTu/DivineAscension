@@ -455,9 +455,11 @@ static func declare_rebel(content: ContentDB, state: GameState, player: PlayerSt
 
 
 ## Where [param army] of [param lord] goes to hunt its rebels: the nearest rebel site or army on its world;
-## null when there is none.
-static func hunted(content: ContentDB, state: GameState, lord: PlayerState, army: ArmyState) -> WorldPos:
+## null when there is none. Of an army that [param eyes] do not see (null: they see everything) it hears only roughly where it is ([method
+## Guide.whisper]).
+static func hunted(content: ContentDB, state: GameState, lord: PlayerState, army: ArmyState, eyes: Eyes = null) -> WorldPos:
 	var best: WorldPos = null
+	var unseen: bool = false
 	var best_gap: int = 0
 	for rebel: PlayerState in rebels_of(content, state, lord):
 		var places: Array[WorldPos] = []
@@ -470,4 +472,7 @@ static func hunted(content: ContentDB, state: GameState, lord: PlayerState, army
 			if pos.world == army.pos.world and (best == null or gap < best_gap):
 				best = pos
 				best_gap = gap
+				unseen = eyes != null and state.site_at(pos) == null and not eyes.sees(pos)
+	if unseen:
+		return Guide.whisper(content, state, army.pos, best, Traits.walk_costs(content, army))
 	return best

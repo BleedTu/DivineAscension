@@ -25,6 +25,18 @@ var route: Array[Vector2i] = []
 var at: int = 0
 ## Months in a row it got no nearer to its goal, or found none.
 var idle: int = 0
+## Where the [Guide] whispered there might be something, while it has no goal of its own; null for nowhere.
+var whisper: WorldPos = null
+## How many months it has looked around there.
+var looked: int = 0
+## The sites (ids) it remembers as worth a raid, the last one first.
+var known: Array[int] = []
+## The sites (ids) it found too strong or not worth it any more since it left its camp.
+var warned: Array[int] = []
+## Which of its camp's raiding parties it is ([member SiteDef.parties]).
+var party: int = 0
+## The player who took its camp; -1 for nobody.
+var grudge: int = -1
 
 
 static func create(band_id: String, home_site: int, with_errand: String) -> BandState:
@@ -33,6 +45,32 @@ static func create(band_id: String, home_site: int, with_errand: String) -> Band
 	band.home = home_site
 	band.errand = with_errand
 	return band
+
+
+## Where it walks to: its goal, else where a whisper sends it; null when it knows of nothing.
+func aim() -> WorldPos:
+	return goal if goal != null else whisper
+
+
+## Listens no more to what was whispered.
+func forget_whisper() -> void:
+	whisper = null
+	looked = 0
+
+
+## Remembers site [param site_id] as worth a raid, at most [param most] of them.
+func remember(site_id: int, most: int) -> void:
+	warned.erase(site_id)
+	known.erase(site_id)
+	known.push_front(site_id)
+	known.resize(mini(known.size(), most))
+
+
+## Site [param site_id] was not worth it after all: it goes there no more, and warns its camp.
+func warn(site_id: int) -> void:
+	known.erase(site_id)
+	if not warned.has(site_id):
+		warned.append(site_id)
 
 
 ## Forgets the way it was going.
@@ -45,6 +83,17 @@ func to_dict() -> Dictionary:
 	var data: Dictionary = {"def": def_id, "home": home, "errand": errand, "idle": idle}
 	if goal != null:
 		data["goal"] = goal.to_dict()
+	if whisper != null:
+		data["whisper"] = whisper.to_dict()
+		data["looked"] = looked
+	if not known.is_empty():
+		data["known"] = known.duplicate()
+	if not warned.is_empty():
+		data["warned"] = warned.duplicate()
+	if party > 0:
+		data["party"] = party
+	if grudge >= 0:
+		data["grudge"] = grudge
 	if not route.is_empty():
 		var cells: Array[int] = []
 		for cell: Vector2i in route:
@@ -60,6 +109,15 @@ static func from_dict(data: Dictionary) -> BandState:
 	band.idle = DictRead.get_int(data, "idle")
 	if data.has("goal"):
 		band.goal = WorldPos.from_dict(DictRead.get_dict(data, "goal"))
+	if data.has("whisper"):
+		band.whisper = WorldPos.from_dict(DictRead.get_dict(data, "whisper"))
+		band.looked = DictRead.get_int(data, "looked")
+	for site_id: Variant in DictRead.get_array(data, "known"):
+		band.known.append(roundi(DictRead.to_float(site_id)))
+	for site_id: Variant in DictRead.get_array(data, "warned"):
+		band.warned.append(roundi(DictRead.to_float(site_id)))
+	band.party = DictRead.get_int(data, "party")
+	band.grudge = DictRead.get_int(data, "grudge", -1)
 	var cells: Array = DictRead.get_array(data, "route")
 	for index: int in range(0, cells.size() - 1, 2):
 		band.route.append(Vector2i(roundi(DictRead.to_float(cells[index])), roundi(DictRead.to_float(cells[index + 1]))))

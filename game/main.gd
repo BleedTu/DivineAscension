@@ -188,6 +188,8 @@ func _ready() -> void:
 		_arena(options)
 	if options.has("frost"):
 		Game.submit(DebugCommand.create(Game.core.state.current().id, "frost"))
+	if options.has("minds"):
+		_map_view.minds.visible = true
 	if options.has("night"):
 		_light.set_night(true, true)
 	if options.has("map-view"):

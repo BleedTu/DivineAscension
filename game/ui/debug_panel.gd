@@ -388,6 +388,10 @@ func _map_tab() -> Control:
 				command.army_id = army.id
 				if not Game.submit(command):
 					return)))
+	var minds: CheckBox = _check("Show what bands know and want", false)
+	minds.tooltip_text = "Bright patch: what a band sees. Orange line: a goal it knows. Violet, dashed: where the Guide whispered there is something. Green: on its way home. Question mark: it knows of nothing"
+	minds.toggled.connect(func(on: bool) -> void: map_view.minds.visible = on)
+	tab.add_child(minds)
 	tab.add_child(ModalPanel.header("Worlds"))
 	_worlds = VBoxContainer.new()
 	tab.add_child(_worlds)
