@@ -250,7 +250,9 @@
 				{"site": "black_pearl_oyster", "count": 2, "scale": "side", "terrain": ["abyssal_plain"]},
 				{"site": "leviathan_grave", "count": 1, "scale": "side", "terrain": ["abyssal_plain"]},
 				{"site": "jewel_workshops", "count": 2, "scale": "side", "terrain": ["terrace_steps", "serpent_halls"]},
-				{"site": "pearl_lamp_gardens", "count": 1, "scale": "side", "terrain": ["serpent_halls", "terrace_steps"]}
+				{"site": "pearl_lamp_gardens", "count": 1, "scale": "side", "terrain": ["serpent_halls", "terrace_steps"]},
+				{"site": "siren_rocks", "count": 1, "scale": "side", "terrain": ["coral_reef", "sand_shelf"]},
+				{"site": "eel_burrow", "count": 1, "scale": "side", "terrain": ["coral_reef", "seagrass"]}
 			]}}
 	],
 	"gates": [

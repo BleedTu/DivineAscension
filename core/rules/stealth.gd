@@ -4,6 +4,8 @@ extends RefCounted
 ##
 ## - An army on such terrain, not on a site, is seen only by its owner, by players it may not be attacked by
 ##   (friends and allies), and by anyone with an army or a site next to it.
+## - Units that lurk ([constant TraitDef.LURKS], the Sirens) hide anywhere, also on a site, as long as nobody else is in their army. They lay no
+##   ambush by that.
 ## - Rebelling elites ([EliteRaids]) hide anywhere: those they fight see them only from near by ([member RebellionsDef.Kind.seen]), or from a
 ##   site that sees far, such as a Guard Tower with its soldiers ([method Sight.far_of]). They lay no ambush by that.
 ## - Nobody knows of an army they cannot see: it does not block the way shown to them. An army walking into one
@@ -16,9 +18,18 @@ extends RefCounted
 const SPOTTING_RANGE: int = 1
 
 
-## Whether [param army] stands where the land hides it.
+## Whether the land hides [param army] where it stands, or it hides itself.
 static func concealed(content: ContentDB, state: GameState, army: ArmyState) -> bool:
-	return _concealing(content, state, army.pos)
+	return _concealing(content, state, army.pos) or lurks(content, army)
+
+
+## Whether all units of [param army] lurk by their nature.
+static func lurks(content: ContentDB, army: ArmyState) -> bool:
+	for unit: UnitState in army.units:
+		var def: UnitDef = content.get_unit(unit.def_id)
+		if def == null or not def.has_rule(TraitDef.LURKS):
+			return false
+	return not army.units.is_empty()
 
 
 static func _concealing(content: ContentDB, state: GameState, pos: WorldPos) -> bool:
@@ -75,7 +86,7 @@ static func ambusher(content: ContentDB, state: GameState, attackers: Array[Army
 		return -1
 	var attackers_hide: bool = true
 	for army: ArmyState in attackers:
-		attackers_hide = attackers_hide and concealed(content, state, army)
+		attackers_hide = attackers_hide and _concealing(content, state, army.pos)
 	var defenders_hide: bool = _concealing(content, state, target)
 	if attackers_hide == defenders_hide:
 		return -1

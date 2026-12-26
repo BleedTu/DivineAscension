@@ -927,7 +927,7 @@ static func _cast(strike: Strike, fighter: Fighter) -> bool:
 			timer.window_end = now + spell.fatigue - 1
 		timer.ready = now + spell.cooldown + 1
 		strike.report.actions.append({"round": now, "kind": "cast", "actor": fighter.unit.id, "spell": spell.name,
-			"target": aim.unit.id, "type": spell.strike.damage_type, "friendly": spell.target != SpellDef.ENEMY})
+			"target": aim.unit.id, "type": spell.strike.damage_type, "friendly": spell.target != SpellDef.ENEMY}.merged(_pictures(spell.strike, false)))
 		if spell.target == SpellDef.ENEMY:
 			_attack(strike, fighter, aim, spell.strike)
 		else:

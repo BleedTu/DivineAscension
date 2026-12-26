@@ -1321,6 +1321,8 @@ func worn_text(event: GameEvent) -> String:
 			told = Lang.t("The weight of the deep sea wears down your army at (%d, %d).")
 		"drowning":
 			told = Lang.t("Your army at (%d, %d) has run out of air and drowns: it must come up at once.")
+		"siren":
+			told = Lang.t("The song of the Sirens lures your army off its path, to (%d, %d).")
 		"eruption":
 			told = Lang.t("The eruption burns your army at (%d, %d).")
 		"thaw":

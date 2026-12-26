@@ -71,6 +71,8 @@ As in Conquest of Elysium 5, a large being is big on the battlefield and normal-
   or a spell and bursts where it lands (`shot` and `splash` in `data/weapons.json` and `data/spells.json`). Make
   them with `tools/cut_animation.gd --effect=<id> --gif=<file>` (or `--png=`), `--squares=<n>` for how wide it is on
   the battlefield, `--stretch` to show all frames in one flight. What flies points to the right (`--flip`).
+  A ray (`--beam`) reaches from the one to the other; `--crop` and `--frames` take a part of a GIF. The sparks of electric
+  blows are made by `tools/spark_art.gd`.
 - Keep the feet line: the lowest solid pixel 2 px above the bottom edge (row 61 of 64), in both poses. A
   sprite whose feet sit higher floats above its base.
 - Make the body fully opaque; keep partial transparency for soft edges only.

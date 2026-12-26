@@ -19,7 +19,7 @@ func _draw() -> void:
 		return
 	var state: GameState = Game.core.state
 	for army: ArmyState in state.armies_on(world_index):
-		if army.band == null or Bands.is_animals(Game.content, army):
+		if army.band == null or (Bands.is_animals(Game.content, army) and Game.content.bands[army.band.def_id].hunts == null):
 			continue
 		var band: BandState = army.band
 		var here: Vector2 = _middle(army.pos)

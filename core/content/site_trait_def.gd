@@ -22,6 +22,12 @@ var offers_percent: int = 0
 ## This offer (data/mercenaries.json) stands open to its holder until somebody hired it, once for each such site.
 var offer: String = ""
 
+## Its song draws armies that end a month within so many tiles (0: it has none) up to [member lure_tiles] tiles toward it, and drowns some of
+## those who come beside it: [member lure_drowns] percent of the soldiers who do not resist ([Lures]).
+var lure_range: int = 0
+var lure_tiles: int = 0
+var lure_drowns: int = 0
+
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteTraitDef:
 	var def: SiteTraitDef = SiteTraitDef.new()
@@ -34,6 +40,10 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteTraitD
 	def.heal = clampi(DictRead.get_int(data, "heal"), 0, 100)
 	def.offers_percent = maxi(DictRead.get_int(data, "offers_percent"), 0)
 	def.offer = DictRead.get_string(data, "offer")
+	var lure: Dictionary = DictRead.get_dict(data, "lure")
+	def.lure_range = clampi(DictRead.get_int(lure, "range"), 0, 10)
+	def.lure_tiles = clampi(DictRead.get_int(lure, "tiles", 1), 0, 10)
+	def.lure_drowns = clampi(DictRead.get_int(lure, "drowns"), 0, 100)
 	var granted: Dictionary = DictRead.get_dict(data, "grants")
 	def.grants = DictRead.get_string(granted, "trait")
 	def.grant_months = maxi(DictRead.get_int(granted, "months", 1), 1)

@@ -51,6 +51,11 @@
 		{"id": "acid_glob", "name": "Acid Glob", "damage": [2, 6], "type": "poison", "ranged": true, "range": 7, "ammo": 10, "area": {"shape": "burst", "size": 1}, "shot": "acid_glob", "splash": "acid_splash", "effects": [{"effect": "poisoned", "chance": 40, "power": 1, "rounds": 3}, {"effect": "weakened", "chance": 25, "power": 1}]},
 		{"id": "scything_legs", "name": "Scything Legs", "damage": [3, 7], "type": "piercing", "attacks": 2},
 		{"id": "shell_shields", "name": "Shell Shields", "damage": [2, 6], "type": "blunt", "effects": [{"effect": "stunned", "chance": 25, "power": 1}]},
-		{"id": "ramming_tusks", "name": "Ramming Tusks", "damage": [6, 13], "type": "piercing", "cleave": true, "charge": 8, "siege": 14}
+		{"id": "ramming_tusks", "name": "Ramming Tusks", "damage": [6, 13], "type": "piercing", "cleave": true, "charge": 8, "siege": 14},
+		{"id": "siren_claws", "name": "Drowning Hands", "damage": [1, 5], "type": "slashing", "attacks": 2, "effects": [{"effect": "held", "chance": 20, "power": 2}]},
+		{"id": "eel_bite", "name": "Eel Bite", "damage": [2, 6], "type": "piercing"},
+		{"id": "discharge", "name": "Discharge", "damage": [3, 8], "type": "shock", "ranged": true, "range": 4, "ammo": 5, "area": {"shape": "burst", "size": 1}, "splash": "spark_burst", "effects": [{"effect": "stunned", "chance": 35, "power": 1}]},
+		{"id": "serpent_jaws", "name": "Serpent Jaws", "damage": [5, 11], "type": "piercing"},
+		{"id": "crushing_coils", "name": "Crushing Coils", "damage": [3, 7], "type": "blunt", "effects": [{"effect": "held", "chance": 35, "power": 3}]}
 	]
 }

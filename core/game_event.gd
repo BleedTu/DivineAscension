@@ -36,7 +36,7 @@ const ARMY_REGROUPED: String = "army_regrouped"
 ## that burned to death), hurt (units hurt).
 const ARMY_BURNED: String = "army_burned"
 ## Cold, heat, an eruption or breaking ice hurt an army ([Perils]): army, owner, pos, lost (units that died), why
-## ("cold", "fire", "eruption", "thaw"), and terrain or site.
+## ("cold", "fire", "eruption", "thaw", "drowning", "siren"), and terrain or site.
 const ARMY_WORN: String = "army_worn"
 ## A site began to rumble (it erupts when the month ends), erupted, or has run dry: site, owner, pos.
 const SITE_RUMBLES: String = "site_rumbles"

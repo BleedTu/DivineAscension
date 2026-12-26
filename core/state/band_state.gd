@@ -10,6 +10,8 @@ const HOME: String = "home"
 const PATROL: String = "patrol"
 ## Brings a queen to where a new camp will be.
 const QUEEN: String = "queen"
+## Comes out of its camp to hunt, and goes home full or after some months ([member BandDef.hunts]).
+const PROWL: String = "prowl"
 ## Wanders without aim (animals).
 const WANDER: String = "wander"
 
@@ -37,6 +39,8 @@ var known: Array[int] = []
 var warned: Array[int] = []
 ## Which of its camp's raiding parties it is ([member SiteDef.parties]).
 var party: int = 0
+## Animals that hunt ([member BandDef.hunts]): months since their last meal.
+var hunger: int = 0
 ## The food it carries home ([Broods]).
 var food: int = 0
 ## Where it leaves the world it is on, up out of the sea or down into it, on its way to a goal on the other; null when it needs none.
@@ -104,6 +108,8 @@ func to_dict() -> Dictionary:
 		data["party"] = party
 	if grudge >= 0:
 		data["grudge"] = grudge
+	if hunger > 0:
+		data["hunger"] = hunger
 	if food > 0:
 		data["food"] = food
 	if door != null:
@@ -133,6 +139,7 @@ static func from_dict(data: Dictionary) -> BandState:
 	band.party = DictRead.get_int(data, "party")
 	band.mark = DictRead.get_int(data, "mark", -1)
 	band.grudge = DictRead.get_int(data, "grudge", -1)
+	band.hunger = DictRead.get_int(data, "hunger")
 	band.food = DictRead.get_int(data, "food")
 	if data.has("door"):
 		band.door = WorldPos.from_dict(DictRead.get_dict(data, "door"))

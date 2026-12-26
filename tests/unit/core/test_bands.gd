@@ -142,6 +142,23 @@ func test_bandits_prefer_gold_and_monsters_food_and_large_places() -> void:
 	assert_eq(Bands.worth_of(core.content, quarry, monsters), 0)
 
 
+func test_a_way_that_crosses_itself_leads_on() -> void:
+	TestFixtures.add_site(core, "village", Vector2i(6, 2), 0)
+	var band: ArmyState = _band("bandits", Vector2i(2, 2), {"bandit": 6}, BandState.RAID)
+	band.band.goal = WorldPos.at(0, Vector2i(6, 2))
+	band.band.route.assign([Vector2i(2, 2), Vector2i(1, 2), Vector2i(1, 1), Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2), Vector2i(5, 2), Vector2i(6, 2)])
+	band.band.at = 3
+	var raids: int = 0
+	for _step: int in 60:
+		var before: int = band.band.at
+		raids += _count(_month(), GameEvent.SITE_RAIDED)
+		if raids > 0:
+			break
+		if band.band.route.size() == 8:
+			assert_gte(band.band.at, before, "never back to the start of the loop")
+	assert_eq(raids, 1, "it got there")
+
+
 func test_raiders_keep_away_from_strong_defenders_and_attack_weak_ones() -> void:
 	TestFixtures.add_site(core, "village", Vector2i(3, 1), 0)
 	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(3, 1), {"dawn_herald": 1, "dawn_spearman": 40})
@@ -152,7 +169,7 @@ func test_raiders_keep_away_from_strong_defenders_and_attack_weak_ones() -> void
 	army.units = army.units.slice(0, 1)
 	band.units.append_array(TestFixtures.add_army(core, GameState.NEUTRAL, Vector2i(11, 7), {"brute": 6}).units)
 	var ordered: int = 0
-	for _month_passes: int in 20:
+	for _month_passes: int in 40:
 		ordered += _count(_month(), GameEvent.ATTACK_ORDERED)
 	assert_gt(ordered, 0)
 

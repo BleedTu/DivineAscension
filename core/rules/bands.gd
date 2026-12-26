@@ -21,7 +21,9 @@ extends RefCounted
 ## out of the water there, which takes a whole month, and after the raid go down again as soon as they reach the sea. The food they carry
 ## home makes their camp grow ([Broods]).
 ##
-## Wild animals appear on forest land from time to time, one kind to a group, and wander about. They attack nobody.
+## Wild animals appear on forest land from time to time, one kind to a group, and wander about. They attack nobody, but for those that hunt
+## ([member BandDef.hunts]), like the sea serpents: they go for armies they smell on the land they live on, the tastiest first, when they
+## are strong enough. After too many months without a meal they leave that land, hunt anywhere and dare more, until they have eaten.
 ##
 ## Independents never fight each other, and leave the sites of the wild alone.
 
@@ -39,6 +41,10 @@ const GRUDGE: int = 3
 const DOOR_TILES: int = 24
 ## How far such a band looks for its way, in action points: around the rocks of the sea floor it can be long.
 const FAR_SWIM: int = 130
+## How many months of walking hunters look ahead for their way.
+const WALK_MONTHS: int = 4
+## How near those must come whom a band fears ([member BandDef.fears]), in tiles.
+const DREAD_TILES: int = 3
 
 
 ## One band's move this month, decided before anybody moves.
@@ -171,11 +177,11 @@ static func _order_of(content: ContentDB, state: GameState, site: SiteState, def
 		order.count = mini(state.rng.range_int(party.size.x, party.size.y), home - kind.keeps)
 		return order
 	if kind.parties.is_empty() and def.sends != null and home >= def.sends.from and state.turn >= def.sends.after and not out.has(BandState.RAID) and not out.has(BandState.HOME) \
-			and (def.ground > 0 or not def.seeks.is_empty()):
+			and not out.has(BandState.PROWL) and (def.ground > 0 or not def.seeks.is_empty() or def.hunts != null):
 		if def.ground > 0:
 			order.goal = _intruder(content, state, site.pos, def, NpcFactions.power_of(content, [guard]) * def.sends.percent / 100.0)
 		if (order.goal != null or def.ground == 0) and _chance(state, Director.chance_of(content, state, shore, def.hears, def.sends.chance) if def.ground == 0 else def.sends.chance):
-			order.errand = BandState.RAID
+			order.errand = BandState.RAID if def.hunts == null else BandState.PROWL
 			order.count = floori(home * def.sends.percent / 100.0)
 			return order
 	if def.queen != null and home >= def.queen.from and not out.has(BandState.QUEEN) and _chance(state, def.queen.chance) \
@@ -229,6 +235,7 @@ static func _leave(content: ContentDB, state: GameState, order: Order) -> void:
 	army.band.goal = order.goal.duplicate_pos() if order.goal != null else null
 	army.band.known = order.site.remembers.duplicate()
 	army.band.party = order.party
+	army.band.hunger = 1 if order.errand == BandState.PROWL else 0
 	if order.errand == BandState.QUEEN:
 		army.units.append(UnitState.create(state.new_id(), content.get_unit(def.queen.unit)))
 	var leaving: Array[UnitState] = _ready(order.guard, def)
@@ -249,9 +256,21 @@ static func _leave(content: ContentDB, state: GameState, order: Order) -> void:
 ## What [param army] does this month; null for nothing. [param taken]: tiles others stop on this month.
 static func _decide(content: ContentDB, state: GameState, army: ArmyState, def: BandDef, taken: Dictionary[Vector3i, bool]) -> Move:
 	var band: BandState = army.band
+	if band.errand == BandState.WANDER and def.hunts != null:
+		return _hunt(content, state, army, def, taken)
 	if band.errand == BandState.WANDER:
 		return _stray(content, state, army, def, taken, Director.little(content, state)) if _chance(state, def.stray) else null
 	var eyes: Eyes = Eyes.of_army(content, state, army, def.sight)
+	var dread: ArmyState = _dreaded(content, state, army, def) if band.errand != BandState.HOME else null
+	if dread != null:
+		if band.errand == BandState.PROWL:
+			_turn_home(state, army)
+		return _flee(content, state, army, dread, taken)
+	if band.errand == BandState.PROWL:
+		if band.hunger > 0 and band.idle < def.hunts.months:
+			band.idle += 1
+			return _hunt(content, state, army, def, taken)
+		_turn_home(state, army)
 	var danger: ArmyState = _danger(content, state, army, eyes) if def.flees else null
 	if danger != null:
 		return _flee(content, state, army, danger, taken)
@@ -479,7 +498,9 @@ static func _go(content: ContentDB, state: GameState, army: ArmyState, def: Band
 			else:
 				_turn_home(state, army)
 			return null
-	band.at = band.route.find(army.pos.cell)
+	if band.at >= band.route.size() or band.route[band.at] != army.pos.cell:
+		# A way with a detour may cross itself: then it is farther along, never back at the start of the loop.
+		band.at = band.route.rfind(army.pos.cell)
 	var tiles: int = Director.tiles_of(content, state, MindsDef.GOAL if band.goal != null else MindsDef.WHISPER, def.paces)
 	if tiles == 0:
 		return null
@@ -666,7 +687,10 @@ static func _stray(content: ContentDB, state: GameState, army: ArmyState, def: B
 			if costs[terrain_id] < 0 or move.cost + costs[terrain_id] > army.ap or not _open(state, WorldPos.at(army.pos.world, next), taken):
 				continue
 			steps.append(next)
-			if def.animals != null and def.animals.terrain.has(terrain_id):
+			if def.animals != null and def.animals.terrain.has(terrain_id) and not _is_hungry(army, def):
+				at_home.append(next)
+			elif _is_hungry(army, def) and not _near_shunned(content, state, WorldPos.at(army.pos.world, next), def.hunts):
+				# Hungry hunters go anywhere, but not near those they fear as long as there is another way.
 				at_home.append(next)
 		if not at_home.is_empty():
 			steps = at_home
@@ -719,6 +743,126 @@ static func _costs(content: ContentDB, army: ArmyState) -> Dictionary[String, in
 			var terrain: TerrainDef = content.terrain[terrain_id]
 			costs[terrain_id] = terrain.move_cost if terrain.passable else -1
 	return costs
+
+
+# --- Hunting ---
+
+## What the hunters in [param army] do this month: go for prey they smell, go back to the land they live on when they are full, or wander.
+static func _hunt(content: ContentDB, state: GameState, army: ArmyState, def: BandDef, taken: Dictionary[Vector3i, bool]) -> Move:
+	army.band.hunger += 1
+	var prey: ArmyState = _prey(content, state, army, def)
+	army.band.goal = prey.pos.duplicate_pos() if prey != null else null
+	if prey != null:
+		var chase: Move = _walk_to(content, state, army, prey.pos, taken)
+		if chase != null:
+			return chase
+	var map: WorldMap = state.worlds[army.pos.world]
+	if def.animals != null and not _is_hungry(army, def) and not def.animals.terrain.has(map.terrain_at(army.pos.cell)):
+		var home: WorldPos = _nearest_ground(content, state, army, def)
+		if home != null:
+			return _walk_to(content, state, army, home, taken)
+	return _stray(content, state, army, def, taken, Director.little(content, state)) if _chance(state, def.stray) else null
+
+
+static func _is_hungry(army: ArmyState, def: BandDef) -> bool:
+	return def.hunts != null and army.band.hunger >= def.hunts.hungry
+
+
+## The nearest army within [constant DREAD_TILES] with somebody in it that [param army] fears ([member BandDef.fears]), seen or not; null for none.
+static func _dreaded(content: ContentDB, state: GameState, army: ArmyState, def: BandDef) -> ArmyState:
+	var nearest: ArmyState = null
+	if def.fears.is_empty():
+		return nearest
+	for other: ArmyState in state.armies_within(army.pos.world, _square(army.pos.cell, DREAD_TILES)):
+		if (nearest == null or _gap(other.pos, army.pos) < _gap(nearest.pos, army.pos)) and other.units.any(func(unit: UnitState) -> bool:
+				return Array(content.get_unit(unit.def_id).tags).any(func(tag: String) -> bool: return def.fears.has(tag))):
+			nearest = other
+	return nearest
+
+
+## The army the hunters in [param army] go for: one they smell and are strong enough for, on the land they live on unless they are hungry;
+## what they like best first, then the nearest. Null for none.
+static func _prey(content: ContentDB, state: GameState, army: ArmyState, def: BandDef) -> ArmyState:
+	var hungry: bool = _is_hungry(army, def)
+	var strength: float = NpcFactions.power_of(content, [army])
+	var map: WorldMap = state.worlds[army.pos.world]
+	var best: ArmyState = null
+	var best_worth: int = 0
+	for other: ArmyState in state.armies_within(army.pos.world, _square(army.pos.cell, def.hunts.scent)):
+		if other.owner < 0 or state.site_at(other.pos) != null or (def.animals != null and not hungry and not def.animals.terrain.has(map.terrain_at(other.pos.cell))):
+			continue
+		if strength < NpcFactions.power_of(content, ConquestRules.hostile_armies_at(content, state, other.pos, GameState.NEUTRAL)) * (def.hunts.bold if hungry else def.hunts.odds):
+			continue
+		var worth: int = 100 - _gap(other.pos, army.pos)
+		if not def.hunts.tastes.is_empty() and other.units.any(func(unit: UnitState) -> bool: return content.get_unit(unit.def_id).tags.has(def.hunts.tastes)):
+			worth += 100
+		if worth > best_worth:
+			best_worth = worth
+			best = other
+	return best
+
+
+## A month's walk of [param army] toward [param to], as far as it gets; an attack when enemies are there and it comes beside them. Null when
+## there is no way, or it stays where it is.
+static func _walk_to(content: ContentDB, state: GameState, army: ArmyState, to: WorldPos, taken: Dictionary[Vector3i, bool]) -> Move:
+	var graph: Pathfinder.Graph = Pathfinder.Graph.new()
+	graph.content = content
+	graph.worlds = state.worlds
+	graph.costs = _costs(content, army)
+	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, Pathfinder.node(army.pos), army.ap * WALK_MONTHS, {})
+	if not reach.can_reach(Pathfinder.node(to)):
+		return null
+	var foes: bool = not ConquestRules.hostile_armies_at(content, state, to, GameState.NEUTRAL).is_empty()
+	var way: Array[Vector2i] = []
+	for node: Vector3i in reach.path_to(Pathfinder.node(to)):
+		way.append(Vector2i(node.x, node.y))
+	if foes:
+		way.pop_back()
+	var move: Move = Move.new()
+	move.army = army
+	var map: WorldMap = state.worlds[army.pos.world]
+	var spent: int = 0
+	var steps: Array[Vector2i] = []
+	for cell: Vector2i in way:
+		spent += graph.costs[map.terrain_at(cell)]
+		if spent > army.ap:
+			break
+		steps.append(cell)
+		if _open(state, WorldPos.at(army.pos.world, cell), taken):
+			move.path.assign(steps)
+			move.cost = spent
+	if foes and move.path.size() == way.size():
+		move.target = to.duplicate_pos()
+	return move if not move.path.is_empty() or move.target != null else null
+
+
+## The nearest tile of the land the animals in [param army] live on that they can get to; null for none near.
+static func _nearest_ground(content: ContentDB, state: GameState, army: ArmyState, def: BandDef) -> WorldPos:
+	var graph: Pathfinder.Graph = Pathfinder.Graph.new()
+	graph.content = content
+	graph.worlds = state.worlds
+	graph.costs = _costs(content, army)
+	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, Pathfinder.node(army.pos), army.ap * WALK_MONTHS, {})
+	var map: WorldMap = state.worlds[army.pos.world]
+	var best: Vector3i = Pathfinder.node(army.pos)
+	var least: int = -1
+	var nodes: Array[Vector3i] = reach.costs.keys()
+	nodes.sort()
+	for node: Vector3i in nodes:
+		if node.z == army.pos.world and reach.can_reach(node) and def.animals.terrain.has(map.terrain_at(Vector2i(node.x, node.y))) \
+				and (least < 0 or reach.cost_to(node) < least):
+			least = reach.cost_to(node)
+			best = node
+	return Pathfinder.pos_of(best) if least > 0 else null
+
+
+## Whether a camp of those that [param hunts] keep away from is near [param pos].
+static func _near_shunned(content: ContentDB, state: GameState, pos: WorldPos, hunts: BandDef.Hunts) -> bool:
+	for site: SiteState in state.sites_within(pos.world, _square(pos.cell, hunts.shun)):
+		var kind: SiteDef = content.get_site(site.def_id)
+		if kind != null and site.owner < 0 and hunts.shuns.has(kind.band):
+			return true
+	return false
 
 
 # --- What they want ---
@@ -862,6 +1006,11 @@ static func _arrive(content: ContentDB, state: GameState, army: ArmyState, joine
 		return events
 	var def: BandDef = content.bands[army.band.def_id]
 	var band: BandState = army.band
+	if def.hunts != null and (band.errand == BandState.WANDER or band.errand == BandState.PROWL):
+		# They won, and they eat.
+		band.hunger = 0
+		band.goal = null
+		return events
 	var site: SiteState = state.site_at(army.pos)
 	var there: bool = band.goal != null and band.goal.equals(army.pos)
 	if site == null:
@@ -1058,7 +1207,7 @@ static func _spawn_animals(content: ContentDB, state: GameState, world: int) -> 
 		var kinds: Array[BandDef] = []
 		var total: int = 0
 		for def: BandDef in content.bands.values():
-			if def.animals != null and def.animals.terrain.has(map.terrain_at(pos.cell)):
+			if def.animals != null and def.animals.terrain.has(map.terrain_at(pos.cell)) and (def.animals.most == 0 or living_of(state, world, def.id) < _most(content, state, world, def.animals.most)):
 				kinds.append(def)
 				total += def.animals.weight
 		if total <= 0 or state.site_at(pos) != null or not state.armies_at(pos).is_empty():
@@ -1070,6 +1219,14 @@ static func _spawn_animals(content: ContentDB, state: GameState, world: int) -> 
 				spawn_animals(content, state, def, pos)
 				return true
 	return false
+
+
+## How many groups of the kind [param band_id] roam [param world].
+static func living_of(state: GameState, world: int, band_id: String) -> int:
+	var count: int = 0
+	for army: ArmyState in state.armies_on(world):
+		count += 1 if army.band != null and army.band.def_id == band_id else 0
+	return count
 
 
 ## A group of the animals [param def] at [param pos].
