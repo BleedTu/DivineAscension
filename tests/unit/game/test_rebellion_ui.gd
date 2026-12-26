@@ -158,3 +158,24 @@ func test_several_rebellions_have_a_bar_and_a_window_each() -> void:
 	assert_false(bars._bars[1].visible)
 	window.open(other.id)
 	assert_false(window.visible)
+
+
+func test_rebels_with_captives_wear_a_chain_until_all_are_sold() -> void:
+	var state: GameState = Game.core.state
+	var band: ArmyState = TestFixtures.add_army(Game.core, _seat.id, Vector2i(1, 1), {"captain": 1, "militia": 3})
+	var haul: HaulState = HaulState.new()
+	_seat.rebellion.hauls[band.id] = haul
+	assert_eq(RegionInfo.captives_of(band), 0)
+	var some: HaulState.Captives = HaulState.Captives.new()
+	some.race = "human"
+	some.taken = 12
+	haul.captives.append(some)
+	assert_eq(RegionInfo.captives_of(band), 12)
+	assert_true(MapView._any_captives([band]))
+	state.fog = false
+	var told: bool = false
+	for note: RegionInfo.Note in RegionInfo.notes(band.pos, Game.content.get_terrain(state.worlds[0].terrain_at(band.pos.cell)), null):
+		told = told or (note.symbol == "slave" and note.text.contains("12") and note.text.contains(_seat.name))
+	assert_true(told, "the bar tells how many and whose")
+	some.months = Game.content.rebellions.kinds[ClassesDef.ELITES].sale_months
+	assert_eq(RegionInfo.captives_of(band), 0)

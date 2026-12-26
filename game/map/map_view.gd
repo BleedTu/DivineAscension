@@ -1161,6 +1161,8 @@ func _draw_armies() -> void:
 		# Troops without a commander stand on the tile; a commander's card covers them unless they are selected.
 		if not loose.is_empty() and (here.is_empty() or _selected_among(loose)):
 			_draw_loose(loose, _inner(cell), _selected_among(loose))
+			if _any_captives(loose):
+				_draw_chain(_inner(cell))
 			continue
 		if here.is_empty():
 			continue
@@ -1174,6 +1176,8 @@ func _draw_armies() -> void:
 			if army.id == selected_army:
 				shown = army
 		_draw_army(shown, _inner(cell), here.size() - 1)
+		if _any_captives(here + loose):
+			_draw_chain(_inner(cell))
 	# Ways to other worlds are marked over the cards, so the mark shows even with an army on it.
 	for gate: Vector3i in state.gates():
 		if gate.z != world_index or not _drawn.has_point(Vector2i(gate.x, gate.y)):
@@ -1188,7 +1192,10 @@ func _draw_armies() -> void:
 		var under: Vector2i = Vector2i((_slide_point(slide) / TILE).floor())
 		if DictRead.get_int(slide, "world") == world_index and (army.owner == me or _in_sight(under)):
 			var size_px: Vector2 = Vector2(TILE, TILE) - Vector2(INSET, INSET) * 2.0
-			_draw_army(army, Rect2(_slide_point(slide) - size_px * 0.5, size_px))
+			var card: Rect2 = Rect2(_slide_point(slide) - size_px * 0.5, size_px)
+			_draw_army(army, card)
+			if _any_captives([army]):
+				_draw_chain(card)
 
 
 ## Puts a chest wherever the player sees items lie on the ground.
@@ -1449,6 +1456,21 @@ func _draw_work_badge(card: Rect2, months: int, stopped: bool) -> void:
 	_canvas.draw_texture_rect(PlaceholderArt.smooth_texture("ui", "hammer"), Rect2(card.position + Vector2(2, 2), Vector2(14, 14)), false)
 	_canvas.draw_string(ThemeDB.fallback_font, card.position + Vector2(18, 14), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 14,
 		Color(1.0, 0.5, 0.4) if stopped else Color(1.0, 0.95, 0.82))
+
+
+const CHAIN_COLOR: Color = Color(1.0, 0.76, 0.35)
+
+
+## Whether one of [param armies] drags captives along: whoever beats it sets them free.
+static func _any_captives(armies: Array[ArmyState]) -> bool:
+	return armies.any(func(army: ArmyState) -> bool: return RegionInfo.captives_of(army) > 0)
+
+
+## A chain in the upper right corner of an army's [param card]: it drags captives along. How many, the bar below tells.
+func _draw_chain(card: Rect2) -> void:
+	var plate: Rect2 = Rect2(card.end.x - 20.0, card.position.y, 20.0, 18.0)
+	_canvas.draw_rect(plate, Color(0.07, 0.06, 0.06, 0.85))
+	_canvas.draw_texture_rect(PlaceholderArt.smooth_texture("ui", "slave"), Rect2(plate.position + Vector2(2, 1), Vector2(16, 16)), false, CHAIN_COLOR)
 
 
 ## A site drawn as a landmark ([member SiteDef.landmark]): its picture standing on the tile, grown, with its

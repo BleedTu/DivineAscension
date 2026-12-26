@@ -111,6 +111,16 @@ static func army_name(army: ArmyState) -> String:
 	return leader.name if leader != null else Lang.t("Guard without a commander")
 
 
+## How many captives [param army] drags along: the Deep Ones ([Horde]) and rebelling elites ([EliteRaids]) do.
+static func captives_of(army: ArmyState) -> int:
+	if army.band != null and not army.band.captives.is_empty():
+		return Horde.count(army.band.captives)
+	var rebellion: RebellionState = Game.core.state.players[army.owner].rebellion if army.owner >= 0 else null
+	if rebellion == null or not rebellion.hauls.has(army.id):
+		return 0
+	return rebellion.hauls[army.id].people(Game.content.rebellions.kinds[ClassesDef.ELITES].sale_months)
+
+
 static func race_name(race: String) -> String:
 	if race == Classes.SLAVE:
 		return Lang.t("Slaves")
@@ -265,10 +275,10 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 	if lying > 0 and Sight.sees(Game.content, state, state.current().id, pos):
 		found.append(Note.make("chest", Lang.n("%d item lies here: an army on this tile can take it (U)", "%d items lie here: an army on this tile can take them (U)", lying) % lying, lying))
 	for army: ArmyState in state.armies_at(pos):
-		var dragged: int = Horde.count(army.band.captives) if army.band != null else 0
+		var dragged: int = captives_of(army)
 		if dragged > 0 and not Stealth.hidden_from(Game.content, state, state.current().id, army) and Sight.sees(Game.content, state, state.current().id, pos):
 			found.append(Note.make("slave", Lang.n("%s drag %d captive along. Whoever beats them sets the captive free", "%s drag %d captives along. Whoever beats them sets the captives free",
-				dragged) % [Bands.name_of(Game.content, army), dragged], dragged))
+				dragged) % [Bands.name_of(Game.content, army) if army.band != null else owner_name(army.owner), dragged], dragged))
 	if site != null:
 		var def: SiteDef = Game.content.get_site(site.def_id)
 		var status: String = site_status(site)
