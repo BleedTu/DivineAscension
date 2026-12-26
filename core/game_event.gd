@@ -47,6 +47,18 @@ const QUEEN_FELL: String = "queen_fell"
 const QUEEN_CROWNED: String = "queen_crowned"
 const DYNASTY_FELL: String = "dynasty_fell"
 const RELIC_OFFERED: String = "relic_offered"
+## An NPC faction that guards the heart of its land ([Heartland]) saw an army there: faction, army, owner, pos, why ("warned"; "farther" and "sacred":
+## its player is an enemy now). It gathers against an army ([Alarm]): faction, against (owner), army, pos, site (where), bands (how many).
+const TRESPASS: String = "trespass"
+const ALARM_RAISED: String = "alarm_raised"
+## A place of an NPC faction has nothing to eat ([Caravans]): faction, site, pos. A band was robbed: player, band, goods, home (the site it was for).
+const PLACE_STARVES: String = "place_starves"
+const BAND_ROBBED: String = "band_robbed"
+## People fled from a place that fell ([Settlers]): faction, by, site, to (site), folk, pos. An empty place was settled again: faction, site, pos.
+const PLACE_FLED: String = "place_fled"
+const PLACE_REBUILT: String = "place_rebuilt"
+## The queen of an NPC faction left for the temple ([RoyalJourney]): faction, pos, to (site).
+const QUEEN_TRAVELS: String = "queen_travels"
 ## Gatherers of an NPC faction settled at somebody's site ([Gatherers]): site, owner, by (player), band, months, pos.
 const SITE_BLOCKED: String = "site_blocked"
 ## A site began to rumble (it erupts when the month ends), erupted, or has run dry: site, owner, pos.

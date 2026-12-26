@@ -29,7 +29,7 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 			if not kind.searches or Relics.missing(content, state, player):
 				_gather(content, state, player, faction, kind)
 			for army: ArmyState in state.armies_of(player.id, true).duplicate():
-				if army.band != null and army.band.def_id == kind.band and army.attack_target == null:
+				if army.band != null and army.band.def_id == kind.band and army.attack_target == null and not player.called.has(army.id):
 					events.append_array(_month(content, state, player, faction, kind, army))
 	return events
 

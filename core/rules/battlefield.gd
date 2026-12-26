@@ -74,6 +74,9 @@ var gate_open: bool = false
 ## Squares with something that stings before the defenders ([member BattleLayoutDef.belt]), and what it is; null for none.
 var belt: Dictionary[Vector2i, bool] = {}
 var belt_of: BattleObjectDef = null
+## Its first and its last column, and for how many rounds the defenders wait behind it.
+var belt_columns: Vector2i = Vector2i(-1, -1)
+var belt_patience: int = 0
 ## Open columns behind each army: fleeing units leave the battle when they reach them.
 var margin: int = 0
 ## Starting square of each unit (its top-left square), by unit id.
@@ -192,6 +195,8 @@ static func build_bands(content: ContentDB, rng: GameRng, on_terrain: String, wi
 				field.gate.append(field.obstacles[Vector2i(field.wall_x, y)])
 	if layout != null and not layout.belt.is_empty():
 		field.belt_of = content.get_battle_object(layout.belt)
+		field.belt_columns = Vector2i(field.zones[1].x - 1 - layout.belt_deep, field.zones[1].x - 2)
+		field.belt_patience = layout.belt_patience
 		for x: int in range(field.zones[1].x - 1 - layout.belt_deep, field.zones[1].x - 1):
 			for y: int in field.height:
 				if rng.range_int(1, 100) <= layout.belt_share:

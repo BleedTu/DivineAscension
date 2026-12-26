@@ -406,6 +406,8 @@ static func _move_side(strike: Strike, side: int, wall: Array[Vector2i], sortie:
 	crowd.look()
 	var ways: Ways = Ways.new(field, crowd, side)
 	var breached: bool = _breached(side, field, fighters, wall)
+	# Behind a belt those near enough meet the enemies who come through it.
+	var met: bool = side == DEFENDER and not field.belt.is_empty() and _reached(fighters, field.belt_columns.y + 1)
 	var skirmished: Dictionary[int, bool] = _skirmish(strike, side, ways)
 	# The way home for those who run back to their gate.
 	var homeward: PackedInt32Array = field.distances(sortie.home(field), side, crowd.costs) if sortie != null and side == DEFENDER \
@@ -429,7 +431,7 @@ static func _move_side(strike: Strike, side: int, wall: Array[Vector2i], sortie:
 			_fall_back(strike, fighter, ways)
 		elif fighter.holding:
 			# Once the wall is breached, the melee units meet the enemy coming through; the archers keep their places.
-			if breached and fighter.usable_ranged() == null and not _holds_position(fighter, crowd, ways):
+			if (breached or (met and crowd.any_within(fighter, MEET))) and fighter.usable_ranged() == null and not _holds_position(fighter, crowd, ways):
 				var out: PackedInt32Array = ways.nearest()
 				for _step: int in BattleEffects.battle_move_of(fighter):
 					if not _step_toward_enemy(fighter, field, out, crowd) or _in_touch(fighter, crowd, ways):
@@ -518,7 +520,7 @@ static func _rouse(strike: Strike) -> void:
 
 ## Ends the hold of every holding defender once the attackers' strength (worth times health of those still
 ## fighting, [method UnitDef.power]) is below [member ContentDB.sally_strength] of the defenders', or after round
-## [member ContentDB.hold_rounds].
+## [member ContentDB.hold_rounds]; behind a belt ([member Battlefield.belt]) after [member Battlefield.belt_patience] rounds, or when weak attackers are in it.
 ## Against weak attackers they come out of their gate, which stays open then. With a [param sortie], only that comes out.
 ## Returns whether they sally now.
 static func _sally(strike: Strike, sortie: Sortie) -> bool:
@@ -536,7 +538,12 @@ static func _sally(strike: Strike, sortie: Sortie) -> bool:
 		if fighter.active():
 			strength[fighter.side] += fighter.def.power() * float(fighter.hp) / float(maxi(fighter.def.hp, 1))
 	var weak: bool = strength[ATTACKER] < content.sally_strength * strength[DEFENDER]
-	if strike.round_number <= content.hold_rounds and not weak:
+	var field: Battlefield = strike.field
+	if not field.belt.is_empty():
+		# Behind a belt they let everybody come into it first, the weak too, and wait less long for those who do not come.
+		if strike.round_number <= field.belt_patience and not (weak and _reached(fighters, field.belt_columns.x)):
+			return false
+	elif strike.round_number <= content.hold_rounds and not weak:
 		return false
 	if sortie != null:
 		return true
@@ -545,6 +552,12 @@ static func _sally(strike: Strike, sortie: Sortie) -> bool:
 	if weak and not strike.field.gate.is_empty() and not strike.field.gate_open and not strike.field.gate_broken():
 		Sortie.open(strike)
 	return true
+
+
+## Whether an attacker still fighting has come as far as column [param column].
+static func _reached(fighters: Array[Fighter], column: int) -> bool:
+	return fighters.any(func(fighter: Fighter) -> bool:
+		return fighter.side == ATTACKER and fighter.active() and fighter.cell.x + fighter.size - 1 >= column)
 
 
 ## The distances one side moves by in one round, each worked out when a unit first asks for it: the enemies stand
@@ -1495,6 +1508,10 @@ static func _in_area(strike: Strike, fighter: Fighter, target: Fighter, weapon: 
 	return struck
 
 
+## How near an enemy who came through a belt must be for a waiting defender to go for him, in squares.
+const MEET: int = 5
+
+
 ## Whether [param fighter] stands in something that stings it ([member Battlefield.belt]).
 static func _stung(fighter: Fighter, field: Battlefield) -> bool:
 	if field.belt.is_empty() or not field.stings_at(fighter.cell, fighter.size):
@@ -1875,6 +1892,9 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 		fighter.holding = fighter.side == DEFENDER and (order == ArmyState.ORDER_HOLD
 			or ((order == ArmyState.ORDER_AUTO or order == ArmyState.ORDER_SORTIE) and (field.walled() or not field.belt.is_empty()))
 			or (order == ArmyState.ORDER_AUTO and steady[fighter.army_id]))
+		if fighter.side == DEFENDER and order == ArmyState.ORDER_HOLD:
+			# Who is ordered to hold does so as long as anywhere.
+			field.belt_patience = content.hold_rounds
 		fighter.waits = fighter.holding and order != ArmyState.ORDER_HOLD and field.tower.has_area() and not field.tower.has_point(fighter.cell)
 		var shown: Dictionary = _shown(content, fighter)
 		if lent.has(fighter.unit.id):

@@ -160,3 +160,39 @@ func test_anemones_sting_strangers_and_spare_the_naga() -> void:
 	assert_gt(_stings_in("deep_one_ravager", "anemone_belt"), 0)
 	assert_eq(_stings_in("naga_guard", "anemone_belt"), 0)
 	assert_eq(_stings_in("deep_one_ravager", ""), 0)
+
+
+## In which round the first Naga leaves its place when so many guards defend against a few militia.
+func _first_step(patience: int, order: String = ArmyState.ORDER_AUTO) -> Vector2i:
+	var content: ContentDB = TestFixtures.content()
+	var layout: BattleLayoutDef = content.get_battle_layout("anemone_garden")
+	var usual: int = layout.belt_patience
+	layout.belt_patience = patience
+	var sides: Array[ArmyState] = []
+	for side: int in 2:
+		var army: ArmyState = ArmyState.new()
+		army.id = side + 1
+		army.owner = side
+		army.pos = WorldPos.at(0, Vector2i(side, 0))
+		army.battle_order = order if side == 1 else ArmyState.ORDER_AUTO
+		for index: int in 10:
+			army.units.append(UnitState.create((side + 1) * 1000 + index, content.get_unit("naga_guard" if side == 1 else "militia")))
+		sides.append(army)
+	var report: Dictionary = Battle.fight(content, GameRng.from_seed(4), [sides[0]] as Array[ArmyState], [sides[1]] as Array[ArmyState],
+		Battle.Setting.of("terrace_steps", "anemone_garden")).to_dict()
+	layout.belt_patience = usual
+	var stepped: int = 100
+	var stung: int = 100
+	for action: Dictionary in report["actions"]:
+		if DictRead.get_string(action, "kind") == "move" and DictRead.get_int(action, "unit") >= 2000:
+			stepped = mini(stepped, DictRead.get_int(action, "round"))
+		elif DictRead.get_string(action, "kind") == "tick":
+			stung = mini(stung, DictRead.get_int(action, "round"))
+	return Vector2i(stepped, stung)
+
+
+func test_defenders_wait_behind_the_anemones_and_then_attack() -> void:
+	var usual: Vector2i = _first_step(20)
+	assert_gte(usual.x, usual.y, "even a weak enemy must come into the anemones first")
+	assert_lt(usual.x, 100, "then they attack")
+	assert_eq(_first_step(2).x, 3, "or when they waited long enough")

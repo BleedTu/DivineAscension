@@ -47,6 +47,11 @@ var director: DirectorState = null
 var crowned_at: int = 0
 var fallen: bool = false
 var searched: Array[int] = []
+## An NPC faction that guards its land: the armies it told to leave, and how near to its heart they were then ([Heartland]); the armies it raised the alarm
+## for, and since which month ([Alarm]). And those of its own that are called this month, worked out anew each month and not saved.
+var warned: Dictionary[int, int] = {}
+var alarms: Dictionary[int, int] = {}
+var called: Dictionary[int, bool] = {}
 ## The site it started on or was given (a senator's villa); -1 for none.
 var home_site: int = -1
 ## A subject's Senate record ([Senate]): meetings missed in a row, and its vote on the coming proposal ("for",
@@ -133,6 +138,10 @@ func to_dict() -> Dictionary:
 		data["fallen"] = true
 	if not searched.is_empty():
 		data["searched"] = searched.duplicate()
+	if not warned.is_empty():
+		data["warned"] = _pairs(warned)
+	if not alarms.is_empty():
+		data["alarms"] = _pairs(alarms)
 	return data
 
 
@@ -227,6 +236,8 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	player.usurped = maxi(DictRead.get_int(data, "usurped"), 0)
 	player.crowned_at = maxi(DictRead.get_int(data, "crowned_at"), 0)
 	player.fallen = DictRead.get_bool(data, "fallen", false)
+	player.warned = _read_pairs(data, "warned")
+	player.alarms = _read_pairs(data, "alarms")
 	for site_id: Variant in DictRead.get_array(data, "searched"):
 		player.searched.append(roundi(DictRead.to_float(site_id)))
 	var set_taxes: Dictionary = DictRead.get_dict(data, "taxes")

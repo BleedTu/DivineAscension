@@ -219,7 +219,8 @@ static func _walk(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 			met = true
 			break
 		var arrived: bool = index == band.route.size() - 1 and others.all(func(other: ArmyState) -> bool: return other.owner == army.owner)
-		if arrived or (others.is_empty() and state.site_at(pos) == null):
+		var ours: bool = others.all(func(other: ArmyState) -> bool: return other.owner == army.owner)
+		if arrived or (ours and state.site_at(pos) == null):
 			stop = index
 			stop_cost = spent
 	var from: WorldPos = army.pos
@@ -229,7 +230,8 @@ static func _walk(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	if not path.is_empty():
 		army.pos = WorldPos.at(from.world, band.route[stop])
 		army.walk(stop_cost)
-	if met:
+	if met or path.is_empty():
+		# Somebody stands where it must rest: another way next month.
 		band.lose_way()
 	if path.is_empty():
 		return []
@@ -244,15 +246,19 @@ static func _plan(content: ContentDB, state: GameState, army: ArmyState, costs: 
 	graph.worlds = state.worlds
 	graph.costs = costs
 	var blocked: Dictionary[Vector3i, bool] = {}
+	var full: Dictionary[Vector3i, bool] = {}
 	for other: ArmyState in state.armies_within(army.pos.world, Rect2i(army.pos.cell - Vector2i.ONE * DANGER_TILES, Vector2i.ONE * (DANGER_TILES * 2 + 1))):
 		if _is_foe(content, state, army, other):
 			blocked[Pathfinder.node(other.pos)] = true
-	# Around other sites if there is such a way: it cannot rest there, and a slow band could not get past one.
+		elif other.owner != army.owner and not other.pos.equals(band.goal):
+			full[Pathfinder.node(other.pos)] = true
+	# Around other sites and whoever stands near if there is such a way: it cannot rest there, and a slow band could not get past one.
 	var free: Dictionary[Vector3i, bool] = {}
 	for site: SiteState in state.sites_on(army.pos.world):
 		free[Pathfinder.node(site.pos)] = true
 	free.erase(Pathfinder.node(band.goal))
 	free.merge(blocked)
+	free.merge(full)
 	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, Pathfinder.node(army.pos), FAR, free, Pathfinder.node(band.goal))
 	if not reach.can_reach(Pathfinder.node(band.goal)):
 		reach = Pathfinder.reachable(graph, Pathfinder.node(army.pos), FAR, blocked, Pathfinder.node(band.goal))

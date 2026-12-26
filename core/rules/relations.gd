@@ -128,10 +128,9 @@ static func hostile_act(content: ContentDB, state: GameState, actor: int, target
 	var war_line: int = mini(content.relation_start[HOSTILE] if content.relation_start.has(HOSTILE) else -50, content.relation_hostile_below - 1)
 	var lowered: int = mini(standing(state, actor, target) - amount, war_line)
 	state.relations[pair] = clampi(lowered, LOWEST, HIGHEST)
-	for side: int in [actor, target]:
-		var faction: FactionDef = content.get_faction(state.players[side].faction_id)
-		if faction != null and faction.never_forgives:
-			set_level(content, state, actor, target, IRREDEEMABLE)
+	var struck: FactionDef = content.get_faction(state.players[target].faction_id)
+	if struck != null and struck.never_forgives:
+		set_level(content, state, actor, target, IRREDEEMABLE)
 	return changed(content, state, actor, target, before, why)
 
 

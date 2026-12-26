@@ -323,7 +323,8 @@ static func apply(content: ContentDB, state: GameState, meals: Array[Plan]) -> A
 		var map: RegionMap = Population.on(state, world)
 		for region: int in map.list.size() if map != null else 0:
 			if not map.list[region].ocean and not fed.has(Vector2i(world, region)):
-				map.list[region].fed = toward(map.list[region].fed, own_food(content, state, world, region), step)
+				var brought: int = Caravans.fed_percent(content, state, world, region)
+				map.list[region].fed = toward(map.list[region].fed, brought if brought >= 0 else own_food(content, state, world, region), step)
 	return events
 
 

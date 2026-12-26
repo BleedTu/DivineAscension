@@ -48,9 +48,15 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	clock = _lap("income and healing", clock)
 	events.append_array(Dynasty.month_passed(content, state))
 	events.append_array(NpcSenators.month_passed(content, state))
+	events.append_array(Heartland.month_passed(content, state))
+	events.append_array(Alarm.month_passed(content, state, fought))
+	# Bread before swords: what feeds their places is paid first.
+	events.append_array(Caravans.month_passed(content, state))
 	events.append_array(NpcFactions.month_passed(content, state))
 	events.append_array(Gatherers.month_passed(content, state))
 	events.append_array(Warbands.month_passed(content, state))
+	events.append_array(Settlers.month_passed(content, state))
+	events.append_array(RoyalJourney.month_passed(content, state))
 	clock = _lap("NPC factions", clock)
 	events.append_array(Bands.month_passed(content, state))
 	for army: ArmyState in state.armies_of(GameState.NEUTRAL, true).duplicate():

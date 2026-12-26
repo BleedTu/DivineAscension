@@ -48,6 +48,8 @@ var party: int = 0
 var hunger: int = 0
 ## What gatherers carry home, by resource ([Gatherers]).
 var goods: Dictionary[String, int] = {}
+## How many people a band of refugees or settlers is ([Settlers]).
+var folk: int = 0
 ## The food it carries home ([Broods]).
 var food: int = 0
 ## Where it leaves the world it is on, up out of the sea or down into it, on its way to a goal on the other; null when it needs none.
@@ -119,6 +121,8 @@ func to_dict() -> Dictionary:
 		data["hunger"] = hunger
 	if not goods.is_empty():
 		data["goods"] = goods.duplicate()
+	if folk > 0:
+		data["folk"] = folk
 	if food > 0:
 		data["food"] = food
 	if door != null:
@@ -152,6 +156,7 @@ static func from_dict(data: Dictionary) -> BandState:
 	var carried: Dictionary = DictRead.get_dict(data, "goods")
 	for good: Variant in carried:
 		band.goods[str(good)] = DictRead.get_int(carried, str(good))
+	band.folk = maxi(DictRead.get_int(data, "folk"), 0)
 	band.food = DictRead.get_int(data, "food")
 	if data.has("door"):
 		band.door = WorldPos.from_dict(DictRead.get_dict(data, "door"))

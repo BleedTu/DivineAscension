@@ -976,6 +976,8 @@ func _check_bands() -> void:
 	for faction: FactionDef in factions.values():
 		if faction.dynasty != null and (get_unit(faction.dynasty.queen) == null or get_unit(faction.dynasty.heir) == null or get_site(faction.dynasty.palace) == null):
 			errors.append("faction '%s': its dynasty names an unknown unit or site" % faction.id)
+		if faction.realm != null:
+			_check_realm(faction.id, faction.realm)
 		if faction.relic != null and (get_item(faction.relic.item) == null or get_site(faction.relic.temple) == null):
 			errors.append("faction '%s': its relic names an unknown item or temple" % faction.id)
 	for site: SiteDef in sites.values():
@@ -1278,3 +1280,19 @@ func _find_ground() -> void:
 		while def != null and def.workers > 0 and def.ground.is_empty():
 			def.ground = first.build.terrain
 			def = sites[def.grows.into] if def.grows != null and sites.has(def.grows.into) else null
+
+
+## The units, sites, bands and terrain that the "realm" of faction [param faction_id] names must exist.
+func _check_realm(faction_id: String, realm: RealmDef) -> void:
+	for band: String in [realm.caravan, realm.refugees, realm.settlers, realm.journey]:
+		if not band.is_empty() and not bands.has(band):
+			errors.append("faction '%s': unknown band '%s' in its realm" % [faction_id, band])
+	for site_id: String in Array(realm.core) + Array(realm.sacred) + Array(realm.fed) + Array(realm.refuge) + ([realm.journey_to] if not realm.journey_to.is_empty() else []):
+		if get_site(site_id) == null:
+			errors.append("faction '%s': unknown site '%s' in its realm" % [faction_id, site_id])
+	for unit_id: String in realm.caravan_units.keys() + realm.settler_escort.keys() + ([realm.folk_unit] if not realm.folk_unit.is_empty() else []):
+		if get_unit(unit_id) == null:
+			errors.append("faction '%s': unknown unit '%s' in its realm" % [faction_id, unit_id])
+	for terrain_id: String in realm.caravan_ground:
+		if not terrain.has(terrain_id):
+			errors.append("faction '%s': unknown terrain '%s' in its realm" % [faction_id, terrain_id])
