@@ -285,6 +285,8 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 		if guests != null and (site.owner == state.current().id or Sight.sees(Game.content, state, state.current().id, pos)):
 			found.append(Note.make("gatherers", Lang.n("%s work here: for %d more month all it makes is theirs", "%s work here: for %d more months all it makes is theirs", guests.band.idle) % [
 				Bands.name_of(Game.content, guests), guests.band.idle], guests.band.idle))
+		if site.eggs > 0 and site.owner < 0 and Sight.sees(Game.content, state, state.current().id, pos):
+			found.append(Note.make("eggs", Lang.n("%d egg lies here and waits for food", "%d eggs lie here and wait for food", site.eggs) % site.eggs, site.eggs))
 		if site.eaten > 0 and site.owner < 0 and Sight.sees(Game.content, state, state.current().id, pos):
 			found.append(Note.make("food", Lang.t("What this nest has eaten so far. The more it was, the greater the creatures it raises."), site.eaten))
 		if site.larder != SiteState.NO_LARDER and Sight.sees(Game.content, state, state.current().id, pos):

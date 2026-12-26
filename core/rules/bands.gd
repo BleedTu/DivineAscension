@@ -179,7 +179,7 @@ static func _order_of(content: ContentDB, state: GameState, site: SiteState, def
 		order.party = index
 		order.count = mini(state.rng.range_int(party.size.x, party.size.y), home - kind.keeps)
 		return order
-	if kind.parties.is_empty() and def.sends != null and home >= def.sends.from and state.turn >= def.sends.after and not out.has(BandState.RAID) and not out.has(BandState.HOME) \
+	if kind.parties.is_empty() and def.sends != null and home >= def.sends.from and state.turn >= def.sends.after and Hive.raids(content, site) and not out.has(BandState.RAID) and not out.has(BandState.HOME) \
 			and not out.has(BandState.PROWL) and (def.ground > 0 or not def.seeks.is_empty() or def.hunts != null):
 		if def.ground > 0:
 			order.goal = _intruder(content, state, site.pos, def, NpcFactions.power_of(content, [guard]) * def.sends.percent / 100.0)
@@ -821,10 +821,17 @@ static func _walk_to(content: ContentDB, state: GameState, army: ArmyState, to: 
 	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, Pathfinder.node(army.pos), army.ap * months, {}, Pathfinder.node(to))
 	if not reach.can_reach(Pathfinder.node(to)):
 		return null
-	var foes: bool = not ConquestRules.hostile_armies_at(content, state, to, army.owner).is_empty()
 	var way: Array[Vector2i] = []
 	for node: Vector3i in reach.path_to(Pathfinder.node(to)):
 		way.append(Vector2i(node.x, node.y))
+	return _along(content, state, army, way, to, taken, graph.costs)
+
+
+## [method _walk_to] when the [param way] to [param to] is known: the tiles from the next one on.
+static func _along(content: ContentDB, state: GameState, army: ArmyState, whole: Array[Vector2i], to: WorldPos, taken: Dictionary[Vector3i, bool],
+		costs: Dictionary[String, int]) -> Move:
+	var foes: bool = not ConquestRules.hostile_armies_at(content, state, to, army.owner).is_empty()
+	var way: Array[Vector2i] = whole.duplicate()
 	if foes:
 		way.pop_back()
 	var move: Move = Move.new()
@@ -834,7 +841,7 @@ static func _walk_to(content: ContentDB, state: GameState, army: ArmyState, to: 
 	var spent: int = 0
 	var steps: Array[Vector2i] = []
 	for cell: Vector2i in way:
-		spent += graph.costs[map.terrain_at(cell)]
+		spent += costs[map.terrain_at(cell)]
 		# A swarm squeezes past what it cannot rest on, however slow the ground, rather than wait there forever.
 		if spent > army.ap and not (swarming and move.path.is_empty()):
 			break

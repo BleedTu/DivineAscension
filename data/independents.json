@@ -13,6 +13,8 @@
 		  "units": [ { "unit": "wolf", "count": [3, 5] }, { "unit": "brute", "count": [0, 1] } ] },
 		{ "id": "bandit_camp", "name": "Bandits",
 		  "units": [ { "unit": "bandit", "count": [4, 6] }, { "unit": "guard_archer", "count": [0, 1] } ] },
+		{"id": "abandoned_nest", "name": "Forgotten Carapace", "units": [{"unit": "carapace_skitterer", "count": [3, 6]}]},
+		{"id": "coral_farm", "name": "The Carapace Legion", "units": [{"unit": "carapace_skitterer", "count": [5, 5]}]},
 		{"id": "coral_spire", "name": "The Carapace Legion", "units": [{"unit": "carapace_skitterer", "count": [75, 115]}, {"unit": "carapace_scavenger", "count": [10, 16]}, {"unit": "carapace_impaler", "count": [5, 9]},
 			{"unit": "carapace_spitter", "count": [4, 8]}, {"unit": "carapace_bulwark", "count": [3, 5]}, {"unit": "carapace_centurion", "count": [2, 3]}]},
 		{"id": "carapace_nest", "name": "The Carapace Legion", "units": [{"unit": "carapace_skitterer", "count": [4, 6]}, {"unit": "carapace_scavenger", "count": [2, 3]}]},

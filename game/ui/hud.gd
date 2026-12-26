@@ -783,6 +783,10 @@ func _on_events(events: Array[GameEvent]) -> void:
 				if not realm_news.is_empty():
 					_say(realm_news)
 					_chronicle.add(realm_news)
+			GameEvent.EGGS_TAKEN:
+				if player_id == human:
+					var eaten: int = DictRead.get_int(event.data, "food")
+					_say(Lang.t("The eggs of the nest are food now: +%d food.") % eaten)
 			GameEvent.SWARM_CALLED:
 				if DictRead.get_int(event.data, "against") == human:
 					var called: String = swarm_text(event)

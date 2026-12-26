@@ -38,6 +38,8 @@ var stays: PackedStringArray = PackedStringArray()
 ## The one spire where this unit stands from the start, and who else is there because of it.
 var herald: String = ""
 var court: Dictionary[String, int] = {}
+## How it lives and grows; null when it only stands there.
+var hive: HiveDef = null
 
 
 static func from_dict(data: Dictionary) -> SwarmDef:
@@ -75,6 +77,8 @@ static func from_dict(data: Dictionary) -> SwarmDef:
 	def.stays = DictRead.get_string_array(data, "stays")
 	var chosen: Dictionary = DictRead.get_dict(data, "herald")
 	def.herald = DictRead.get_string(chosen, "unit")
+	if data.has("hive"):
+		def.hive = HiveDef.from_dict(DictRead.get_dict(data, "hive"))
 	def.court = _counts(DictRead.get_dict(chosen, "with"))
 	return def
 

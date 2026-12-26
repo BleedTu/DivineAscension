@@ -12,6 +12,10 @@ Last updated 2026-12-26. This is the plan from here to the full game. The creati
    - Is it a good fright when the shell sounds and the swarm comes? Do you have a fair chance to run?
    - 100 to 230 Carapace in a spire: too many, too few? Do you ever want to attack one?
    - Do the patrols look alive on the map?
+2. **The Legion grows.** *Try:* a new game with the fog off and let some years pass; look into a nest (eggs, food) and at the Coral Farms around it. Then take the farms of a nest and watch it starve.
+   - Do they spread at a good pace? In test games 3 nests became 8 in about 6 years on a normal map.
+   - Is starving a nest a good way to fight them?
+   - Are raids on the coast rarer now, and does it feel right when they come?
 
 ## What the game is to become
 
@@ -96,7 +100,7 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 - ✅ The Naga people: gatherers, guardians, elders, the Queen and her three princesses, with settlements; the Temple of Neptune, the lost Trident, the search for it and the gift; the last great city, bastions, outposts and their watches, with stinging anemones instead of walls. *Waits for sprites:* the princess, the anemones, the city, bastion and outpost. *Waits for religion:* the marriage.
 - ✅ The Naga alive: warnings around the heart of their realm, an alarm that gathers them before they strike, caravans and starving places, refugees, settlers who rebuild, the Queen's journey every two years.
 - ✅ The Legion at home: coral spires with hundreds of Carapace, patrols from spire to spire, pursuit and the alarm. *Waits for sprites:* the spire.
-- The Legion's growth: queens, eggs, food and new nests, abandoned nests and lone squads.
+- ✅ The Legion's growth: Broodmothers, eggs and food, coral farms and hunts, new nests and spires, abandoned nests and lone squads; raids on the coasts only when a nest is hungry. *Waits for sprites:* the farm and the abandoned nest.
 - The ancient Deep Ones: 300 to 400 in each city, and how they carry off Naga.
 - Ruling over other races.
 
