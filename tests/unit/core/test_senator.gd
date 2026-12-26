@@ -71,7 +71,7 @@ func test_a_slave_who_becomes_a_veteran_is_promoted_and_stays_one() -> void:
 			break
 	var veteran: int = core.content.experience_level_index("veteran")
 	var needed: int = Experience.needed(core.content, core.content.get_unit("slave"), veteran)
-	Experience.apply(core.content, core.state, [{"unit": slave.id, "xp": needed}])
+	Experience.apply(core.content, core.state, [army] as Array[ArmyState], [{"unit": slave.id, "xp": needed}])
 	assert_has(["legionary", "slinger", "gladiator"], slave.def_id, "promoted")
 	assert_eq(Experience.level_of(core.content, slave), veteran, "and still a veteran")
 	assert_lte(slave.hp, Traits.fighting_def(core.content, army, slave).hp)
@@ -80,5 +80,5 @@ func test_a_slave_who_becomes_a_veteran_is_promoted_and_stays_one() -> void:
 		if unit.def_id == "slave":
 			other = unit
 			break
-	Experience.apply(core.content, core.state, [{"unit": other.id, "xp": 1}])
+	Experience.apply(core.content, core.state, [army] as Array[ArmyState], [{"unit": other.id, "xp": 1}])
 	assert_eq(other.def_id, "slave", "not before")

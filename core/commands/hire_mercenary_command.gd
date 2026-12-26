@@ -76,7 +76,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		var gains: Array[Dictionary] = []
 		for unit_state: UnitState in army.units.slice(-terms.count):
 			gains.append({"unit": unit_state.id, "xp": Experience.needed(content, unit, terms.level)})
-		Experience.apply(content, state, gains)
+		Experience.apply(content, state, [army] as Array[ArmyState], gains)
 	return [GameEvent.make(GameEvent.MERCENARY_HIRED, {"player": player, "offer": offer_id, "site": site_id,
 		"unit": offer.unit, "count": terms.count, "level": terms.level, "army": army.id})]
 

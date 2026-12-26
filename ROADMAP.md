@@ -18,7 +18,7 @@ Last updated 2026-12-26. This is the plan from here to the full game. The creati
    - Are raids on the coast rarer now, and does it feel right when they come?
 3. **Drowned cities in the Abyss, and bigger maps.** New games are 256 x 256 now (New game still offers 64, 128 and 512).
    - The pressure of the Abyss wears down armies not born to it, 8% a month. Is the way to a Sunken City now a good challenge, or too much?
-   - A month's end takes about 0.8 seconds on 256 x 256. Does that bother you?
+   - A month's end takes about half a second on 256 x 256, and the rivals' turns a little more. Does that bother you?
 
 ## What the game is to become
 
@@ -394,7 +394,7 @@ The cost that grows is the thinking at the end of each month. The answers, in th
   - NPC agendas make big plans every few months and only cheap checks each month.
 - **Paths over regions** (with step 8): routes are planned over the map of regions first, then tile by tile only nearby, and kept and reused until the land changes.
 - ✅ **Only the world on screen is drawn**, and unseen worlds still take part in every month.
-- ✅ **The end of a month and big battles** (December 2026): a fifth to more than a third less time for a month's end on a normal map (about 0.15 to 0.18 s now; the goal is 0.1 s), and big battles from close up drawn almost twice as fast, with exactly the same results. How to measure: `tools/month_benchmark.gd` and `--arena=... --benchmark`.
+- ✅ **The end of a month and big battles** (December 2026): a fifth to more than a third less time for a month's end on a normal map (about 0.15 to 0.18 s now; the goal is 0.1 s), and big battles from close up drawn almost twice as fast, with exactly the same results. A second round for the maps of 256 x 256: 0.45 s instead of 0.78 s. How to measure: `tools/month_benchmark.gd` and `--arena=... --benchmark`.
 - **Several cores** (after step 4b):
   - Battles on different tiles are fought in parallel in background threads.
   - The AI and NPCs think while the player reads the month report.

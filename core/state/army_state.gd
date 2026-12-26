@@ -201,6 +201,33 @@ func rest(content: ContentDB) -> void:
 	acts = _own_ap(content, ap)
 
 
+## [method rest] for all of [param armies] that belong to independents and are made of ordinary soldiers, without looking up more than their kinds. The
+## others, which have not rested yet, go to [param left].
+static func rest_ordinary(armies: Array[ArmyState], left: Array[ArmyState], content: ContentDB) -> void:
+	for army: ArmyState in armies:
+		if army.owner >= 0 or not army.items.is_empty() or not army.traits.is_empty():
+			left.append(army)
+			continue
+		var slowest: int = 0
+		var seen: String = ""
+		var plain: bool = true
+		for unit: UnitState in army.units:
+			if unit.xp > 0 or not unit.traits.is_empty():
+				plain = false
+				break
+			if unit.def_id == seen:
+				continue
+			seen = unit.def_id
+			var def: UnitDef = content.get_unit(seen)
+			var its_move: int = def.move if def != null else 1
+			slowest = its_move if slowest == 0 else mini(slowest, its_move)
+		if not plain:
+			left.append(army)
+			continue
+		army.ap = maxi(slowest, 1) if not army.units.is_empty() else 0
+		army.acts = army.ap
+
+
 ## Spends [param cost] points walking.
 func walk(cost: int) -> void:
 	acts = points_left() - cost

@@ -111,6 +111,15 @@ func get_army(army_id: int) -> ArmyState:
 	return armies[army_id]
 
 
+## Every army in the game, in id order.
+func all_armies() -> Array[ArmyState]:
+	_index_armies()
+	var found: Array[ArmyState] = []
+	for army_id: int in _army_ids:
+		found.append(armies[army_id])
+	return found
+
+
 func army_ids_sorted() -> Array[int]:
 	_index_armies()
 	return _army_ids.duplicate()
@@ -262,9 +271,11 @@ var _attacking: Array[ArmyState] = []
 var _army_key: Vector2i = Vector2i(-1, -1)
 var _army_ids: Array[int] = []
 var _armies_at: Dictionary[Vector3i, Array] = {}
-## How each army is filed, by its id. And whether an army was seen that is not in the game (yet): then the next index is made whole.
+## How each army is filed, by its id. And the armies seen that are not in the game (yet): the next time it is looked whether they are.
 var _filed: Dictionary[int, Filed] = {}
-var _unsure: bool = false
+var _waiting: Array[ArmyState] = []
+## So many are waited for at most; with more the next index is made whole.
+const WAITING_MOST: int = 64
 
 
 class Filed:
@@ -304,10 +315,10 @@ func _index_armies() -> void:
 	var key: Vector2i = Vector2i(ArmyState.moves, armies.size())
 	if key == _army_key:
 		return
-	if not _unsure and _army_key.x >= 0 and _refile(_army_key.x):
+	if _waiting.size() <= WAITING_MOST and _army_key.x >= 0 and _refile(_army_key.x):
 		_army_key = key
 		return
-	_unsure = false
+	_waiting.clear()
 	_army_key = key
 	_filed.clear()
 	_army_ids.assign(armies.keys())
@@ -345,12 +356,16 @@ func _refile(since: int) -> bool:
 	if told == null:
 		return false
 	var changed: Array[ArmyState] = told
+	if not _waiting.is_empty():
+		changed = _waiting + changed
+		_waiting = []
 	for army: ArmyState in changed:
 		if not armies.has(army.id) or armies[army.id] != army:
 			if not armies.has(army.id) and _filed.has(army.id) and _filed[army.id].army == army:
 				_take_out(army.id)
 			else:
-				_unsure = true
+				if not _waiting.has(army):
+					_waiting.append(army)
 			continue
 		var node: Vector3i = Vector3i(army.pos.cell.x, army.pos.cell.y, army.pos.world)
 		var attacking: bool = army.attack_target != null

@@ -100,10 +100,7 @@ static func remove(content: ContentDB, army: ArmyState, trait_id: String) -> voi
 ## its flight ends) comes down on the nearest open ground; the event says where ("to").
 static func month_passed(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
-	for army_id: int in state.army_ids_sorted():
-		var army: ArmyState = state.armies[army_id]
-		if not _timed(army):
-			continue
+	for army: ArmyState in Crew.sift(state.all_armies(), _find_timed):
 		var before: Dictionary[int, int] = max_hp_of(content, army)
 		var ended: bool = false
 		for trait_id: String in _count_down(army.traits):
@@ -118,6 +115,20 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 			fit_hp(content, army, before)
 			_come_down(content, state, army, events)
 	return events
+
+
+## Adds to [param found] those of [param armies] that count something down ([method _timed]).
+static func _find_timed(armies: Array[ArmyState], found: Array[ArmyState]) -> void:
+	for army: ArmyState in armies:
+		if not army.traits.is_empty():
+			if _timed(army):
+				found.append(army)
+			continue
+		for unit: UnitState in army.units:
+			if not unit.traits.is_empty():
+				if _timed(army):
+					found.append(army)
+				break
 
 
 ## Whether [param army] or one of its units holds a trait for a time (that counts down).
@@ -181,6 +192,43 @@ static func move_costs(content: ContentDB, army: ArmyState) -> Dictionary[String
 ## [method move_costs] for finding a way: ground that costs more than all the points [param army] has in a month counts
 ## as closed too (-1), for it could never take that step. Terrain that is not listed costs what it says.
 static func walk_costs(content: ContentDB, army: ArmyState) -> Dictionary[String, int]:
+	var key: String = _kinds_of(army)
+	if key.is_empty():
+		return _walk_costs(content, army)
+	# Ordinary soldiers of the same kinds always walk alike.
+	if not content.walks.has(key):
+		var walk: Walk = Walk.new()
+		walk.costs = _walk_costs(content, army)
+		content.walks[key] = walk
+	var known: Walk = content.walks[key]
+	return known.costs.duplicate()
+
+
+## What an army of certain kinds of soldiers pays for each step ([member ContentDB.walks]).
+class Walk:
+	var costs: Dictionary[String, int] = {}
+	## The same for every terrain ([method Bands._costs]); empty until asked for.
+	var every: Dictionary[String, int] = {}
+
+
+## The kinds of soldiers in [param army] as one text, when nothing but their kinds decides how it walks; "" when something else does.
+static func _kinds_of(army: ArmyState) -> String:
+	if army.units.is_empty() or not army.items.is_empty() or not army.traits.is_empty():
+		return ""
+	var kinds: PackedStringArray = PackedStringArray()
+	var seen: String = ""
+	for unit: UnitState in army.units:
+		if unit.xp > 0 or not unit.traits.is_empty():
+			return ""
+		if unit.def_id != seen:
+			seen = unit.def_id
+			if not kinds.has(seen):
+				kinds.append(seen)
+	kinds.sort()
+	return ",".join(kinds)
+
+
+static func _walk_costs(content: ContentDB, army: ArmyState) -> Dictionary[String, int]:
 	var costs: Dictionary[String, int] = move_costs(content, army)
 	var most: int = army.max_ap(content)
 	for terrain_id: String in content.terrain_order:

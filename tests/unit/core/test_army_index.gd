@@ -109,3 +109,47 @@ func test_a_search_for_one_goal_finds_the_same_way() -> void:
 		assert_eq(quick.path_to(to), whole.path_to(to))
 		ways += 1 if whole.can_reach(to) else 0
 	assert_gt(ways, 10)
+
+
+## Armies made for a moment only (a garrison) and those the lists saw before they joined the game.
+func test_armies_seen_before_they_join_the_game_are_filed_when_they_do() -> void:
+	var state: GameState = core.state
+	var late: Array[ArmyState] = []
+	for index: int in 5:
+		var army: ArmyState = ArmyState.new()
+		army.id = state.new_id()
+		army.owner = -1
+		army.pos = WorldPos.at(0, Vector2i(index, 1))
+		late.append(army)
+		assert_eq(state.armies_of(-1, true).size(), 0, "not in the game yet")
+	for army: ArmyState in late:
+		state.armies[army.id] = army
+		assert_eq(_wrong(), "")
+	for _index: int in GameState.WAITING_MOST * 2:
+		var guard: ArmyState = ArmyState.new()
+		guard.id = -7
+		guard.pos = WorldPos.at(0, Vector2i(2, 2))
+		assert_eq(state.armies_at(guard.pos).size(), 0)
+	late[0].pos = WorldPos.at(0, Vector2i(6, 4))
+	state.remove_army(late[1].id)
+	assert_eq(_wrong(), "")
+
+
+## Worlds no gate leads to are left out of a search, and the ways are the same.
+func test_a_search_leaves_out_worlds_it_cannot_get_to() -> void:
+	var game: GameCore = TestFixtures.new_core(6)
+	var graph: Pathfinder.Graph = MovementRules.graph_of(game.content, game.state)
+	var here: Pathfinder.Graph = Pathfinder.Graph.new()
+	here.content = game.content
+	here.worlds = game.state.worlds
+	here.costs = graph.costs
+	var start: Vector3i = Pathfinder.node(game.state.sites_on(1)[0].pos)
+	var alone: Pathfinder.Reach = Pathfinder.reachable(here, start, 1 << 20, {})
+	assert_false(alone.can_reach(Vector3i(1, 1, 0)))
+	var tiles: int = 0
+	for node: Vector3i in alone.costs:
+		assert_eq(node.z, 1)
+		tiles += 1
+	assert_gt(tiles, 10)
+	var joined: Pathfinder.Reach = Pathfinder.reachable(graph, start, 1 << 20, {})
+	assert_gte(joined.costs.size(), tiles, "with gates it gets at least as far")

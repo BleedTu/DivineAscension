@@ -52,17 +52,23 @@ static func drift(content: ContentDB, state: GameState) -> Array[GameEvent]:
 ## [method repaint] after the clouds moved off [param was] (every tile they covered before): only those tiles can
 ## have been drifting cloud, so the rest of the map is left unread.
 static func _repaint_moved(map: WorldMap, def: WorldDef, was: Array[Vector2i]) -> void:
-	var now: Dictionary[Vector2i, bool] = {}
+	var open: int = map.palette.find(def.clouds.open)
+	var drifting: int = map.palette.find(def.clouds.drifting)
+	# Which tiles have a cloud now (1).
+	var now: PackedByteArray = PackedByteArray()
+	now.resize(map.tiles.size())
 	for cloud: WorldMap.Drift in map.drifts:
 		for cell: Vector2i in cloud.cells:
-			now[cell] = true
+			if map.in_bounds(cell):
+				now[cell.y * map.width + cell.x] = 1
 	# Most tiles have a cloud before and after: those stay as they are.
 	for cell: Vector2i in was:
-		if not now.has(cell) and map.in_bounds(cell) and map.terrain_at(cell) == def.clouds.drifting:
+		if map.in_bounds(cell) and now[cell.y * map.width + cell.x] == 0 and map.tiles[cell.y * map.width + cell.x] == drifting:
 			map.set_terrain(cell, def.clouds.open)
-	for cell: Vector2i in now:
-		if map.in_bounds(cell) and map.terrain_at(cell) == def.clouds.open:
-			map.set_terrain(cell, def.clouds.drifting)
+	for cloud: WorldMap.Drift in map.drifts:
+		for cell: Vector2i in cloud.cells:
+			if map.in_bounds(cell) and map.tiles[cell.y * map.width + cell.x] == open:
+				map.set_terrain(cell, def.clouds.drifting)
 
 
 ## Sets every drifting cloud's tiles to drifting cloud and every other tile that was drifting cloud back to

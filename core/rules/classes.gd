@@ -729,9 +729,8 @@ static func starve(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			var lost: int = bury(content, state, Vector2i(world, index), ceili(maxi(unfed, 0) * rules.starve_die / 100.0))
 			if region.obeys >= 0 and lost > 0:
 				dead[region.obeys] = (dead[region.obeys] if dead.has(region.obeys) else Vector2i.ZERO) + Vector2i(lost, 0)
-	for army_id: int in state.army_ids_sorted():
-		var army: ArmyState = state.get_army(army_id)
-		if army == null or army.owner < 0:
+	for army: ArmyState in state.all_armies():
+		if army.owner < 0:
 			continue
 		var starving: Array[UnitState] = []
 		for unit: UnitState in army.units:

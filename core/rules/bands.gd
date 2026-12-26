@@ -165,12 +165,14 @@ static func guard_of(state: GameState, site: SiteState) -> ArmyState:
 ## its raiding parties are.
 static func _order_of(content: ContentDB, state: GameState, site: SiteState, def: BandDef, guard: ArmyState,
 		out: PackedStringArray, away: PackedInt32Array) -> Order:
-	var home: int = _ready(guard, def).size()
+	var kind: SiteDef = content.get_site(site.def_id)
+	if kind.parties.is_empty() and def.sends == null and def.queen == null and def.patrols == null:
+		return null
+	var home: int = _ready(guard, def).size() if not def.stays.is_empty() else guard.units.size()
 	var shore: WorldPos = _ashore(state, def, site.pos)
 	var order: Order = Order.new()
 	order.site = site
 	order.guard = guard
-	var kind: SiteDef = content.get_site(site.def_id)
 	for index: int in kind.parties.size():
 		var party: SiteDef.Party = kind.parties[index]
 		if away.has(index) or home < kind.keeps + party.size.x or not _chance(state, Director.chance_of(content, state, site.pos, def.hears, party.chance)):
@@ -744,11 +746,18 @@ static func _open(state: GameState, pos: WorldPos, taken: Dictionary[Vector3i, b
 
 ## Action points a step for [param army] by terrain id, all of them; -1 for what it cannot enter.
 static func _costs(content: ContentDB, army: ArmyState) -> Dictionary[String, int]:
+	var key: String = Traits._kinds_of(army)
+	var known: Traits.Walk = content.walks[key] if not key.is_empty() and content.walks.has(key) else null
+	if known != null and not known.every.is_empty():
+		return known.every.duplicate()
 	var costs: Dictionary[String, int] = Traits.walk_costs(content, army)
 	for terrain_id: String in content.terrain_order:
 		if not costs.has(terrain_id):
 			var terrain: TerrainDef = content.terrain[terrain_id]
 			costs[terrain_id] = terrain.move_cost if terrain.passable else -1
+	if not key.is_empty():
+		known = content.walks[key]
+		known.every = costs.duplicate()
 	return costs
 
 

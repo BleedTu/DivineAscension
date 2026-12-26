@@ -71,7 +71,7 @@ func test_survivors_of_a_battle_keep_wounds_from_heavy_blows() -> void:
 	for entry: Dictionary in report.wounds:
 		assert_false(report.dead.has(DictRead.get_int(entry, "unit")), "only survivors keep wounds")
 	assert_true(report.to_dict().has("wounds"), "the report carries them")
-	Wounds.apply(core.content, core.state, report.wounds)
+	Wounds.apply(core.content, [attackers, defenders] as Array[ArmyState], report.wounds)
 	var first: int = DictRead.get_int(report.wounds[0], "unit")
 	var held: bool = false
 	for army: ArmyState in [attackers, defenders]:

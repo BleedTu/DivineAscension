@@ -26,10 +26,7 @@ const GATHER: int = 5
 
 ## The band whose swarm lives here; null when the content has none.
 static func band_of(content: ContentDB) -> BandDef:
-	for band_id: String in content.bands:
-		if content.bands[band_id].swarm != null:
-			return content.bands[band_id]
-	return null
+	return content.swarm_band
 
 
 ## Whether [param army] is one of a swarm's groups, which [Bands] leaves to this class.
@@ -94,16 +91,22 @@ static func month_passed(content: ContentDB, state: GameState, fought: Array[Gam
 		var homes: Array[SiteState] = homes_of(state, band.swarm, world)
 		if homes.is_empty():
 			continue
-		events.append_array(_hear(content, state, band, world, homes, fought))
-		_send_patrols(content, state, band.swarm, homes)
-		events.append_array(_move(content, state, band, world, homes))
+		# Its groups under way, looked for once; those who leave now join the list.
+		var groups: Array[ArmyState] = []
+		for army: ArmyState in state.armies_of(GameState.NEUTRAL, true):
+			if army.band != null and leads(content, army):
+				groups.append(army)
+		events.append_array(_hear(content, state, band, world, homes, fought, groups))
+		_send_patrols(content, state, band.swarm, homes, groups)
+		events.append_array(_move(content, state, band, world, homes, groups))
 	return events
 
 
 # --- The alarm ---
 
 ## Each battle in which the alarm was sounded calls those around.
-static func _hear(content: ContentDB, state: GameState, band: BandDef, world: int, homes: Array[SiteState], fought: Array[GameEvent]) -> Array[GameEvent]:
+static func _hear(content: ContentDB, state: GameState, band: BandDef, world: int, homes: Array[SiteState], fought: Array[GameEvent],
+		groups: Array[ArmyState]) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for event: GameEvent in fought:
 		if event.type != GameEvent.BATTLE or DictRead.get_int(event.data, "alarm") <= 0:
@@ -119,23 +122,23 @@ static func _hear(content: ContentDB, state: GameState, band: BandDef, world: in
 			state.swarm_alarms.append(known)
 		known.pos = at
 		known.until = state.turn + band.swarm.months
-		var groups: int = 0
+		var places: int = 0
 		var count: int = 0
 		for home: SiteState in homes:
 			if Bands._gap(home.pos, at) <= band.swarm.calls:
-				var called: int = _call(content, state, band.swarm, home, at, band.swarm.spire_percent if home.def_id == band.swarm.spire else band.swarm.nest_percent)
-				groups += 1 if called > 0 else 0
+				var called: int = _call(content, state, band.swarm, home, at, band.swarm.spire_percent if home.def_id == band.swarm.spire else band.swarm.nest_percent, groups)
+				places += 1 if called > 0 else 0
 				count += called
 		var against: int = -1
 		for owner: Variant in DictRead.get_array(event.data, "owners"):
 			against = maxi(against, roundi(DictRead.to_float(owner)))
-		events.append(GameEvent.make(GameEvent.SWARM_CALLED, {"band": band.id, "pos": at.to_dict(), "against": against, "groups": groups, "count": count}))
+		events.append(GameEvent.make(GameEvent.SWARM_CALLED, {"band": band.id, "pos": at.to_dict(), "against": against, "groups": places, "count": count}))
 	return events
 
 
 ## [param percent] of those at [param home] leave for [param to]. Returns how many; none while others from here are still on their way.
-static func _call(content: ContentDB, state: GameState, swarm: SwarmDef, home: SiteState, to: WorldPos, percent: int) -> int:
-	for army: ArmyState in state.armies_of(GameState.NEUTRAL, true):
+static func _call(content: ContentDB, state: GameState, swarm: SwarmDef, home: SiteState, to: WorldPos, percent: int, groups: Array[ArmyState]) -> int:
+	for army: ArmyState in groups:
 		if army.band != null and army.band.def_id == swarm.march and army.band.home == home.id:
 			return 0
 	var guard: ArmyState = Bands.guard_of(state, home)
@@ -150,6 +153,7 @@ static func _call(content: ContentDB, state: GameState, swarm: SwarmDef, home: S
 	if going.size() < maxi(swarm.few, 1) or going.size() >= guard.units.size():
 		return 0
 	var army: ArmyState = _leave(content, state, swarm.march, home, guard, going)
+	groups.append(army)
 	army.band.errand = BandState.RAID
 	army.band.goal = to.duplicate_pos()
 	return going.size()
@@ -185,9 +189,9 @@ static func _enough(content: ContentDB, state: GameState, swarm: SwarmDef, home:
 # --- Patrols ---
 
 ## A spire without a patrol of its own sends one when enough are at home.
-static func _send_patrols(content: ContentDB, state: GameState, swarm: SwarmDef, homes: Array[SiteState]) -> void:
+static func _send_patrols(content: ContentDB, state: GameState, swarm: SwarmDef, homes: Array[SiteState], groups: Array[ArmyState]) -> void:
 	var out: Dictionary[int, bool] = {}
-	for army: ArmyState in state.armies_of(GameState.NEUTRAL, true):
+	for army: ArmyState in groups:
 		if army.band != null and army.band.def_id == swarm.patrol:
 			out[army.band.home] = true
 	for home: SiteState in homes:
@@ -203,6 +207,7 @@ static func _send_patrols(content: ContentDB, state: GameState, swarm: SwarmDef,
 				going.append(unit)
 		if not going.is_empty() and going.size() < guard.units.size():
 			var army: ArmyState = _leave(content, state, swarm.patrol, home, guard, going)
+			groups.append(army)
 			army.band.mark = home.id
 			army.band.party = state.rng.range_int(0, 1)
 
@@ -242,17 +247,17 @@ static func _round_of(swarm: SwarmDef, homes: Array[SiteState], from: SiteState)
 
 # --- Every month ---
 
-static func _move(content: ContentDB, state: GameState, legion: BandDef, world: int, homes: Array[SiteState]) -> Array[GameEvent]:
+static func _move(content: ContentDB, state: GameState, legion: BandDef, world: int, homes: Array[SiteState], groups: Array[ArmyState]) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	var swarm: SwarmDef = legion.swarm
 	var intruders: Array[ArmyState] = _intruders(content, state, swarm, world, homes)
 	for home: SiteState in homes:
 		for other: ArmyState in intruders:
 			if Bands._gap(home.pos, other.pos) <= swarm.watch:
-				_call(content, state, swarm, home, other.pos, _enough(content, state, swarm, home, other.pos))
+				_call(content, state, swarm, home, other.pos, _enough(content, state, swarm, home, other.pos), groups)
 				break
 	var taken: Dictionary[Vector3i, bool] = {}
-	for army: ArmyState in state.armies_of(GameState.NEUTRAL, true).duplicate():
+	for army: ArmyState in groups:
 		if army.pos.world != world or not leads(content, army) or army.attack_target != null or army.ap <= 0:
 			continue
 		if Hive.minds_itself(content, army):

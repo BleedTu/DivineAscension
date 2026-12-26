@@ -252,16 +252,28 @@ static func reachable(graph: Graph, start: Vector3i, budget: int, blocked: Dicti
 static func _blank(graph: Graph, start: Vector3i, blocked: Dictionary[Vector3i, bool]) -> Reach:
 	var reach: Reach = Reach.new()
 	reach.start = start
+	# Only the worlds it can get to by gates: all others count as empty, so their tiles need no place in the tables.
+	var near: Dictionary[int, bool] = {start.z: true}
+	var more: bool = not graph.gates.is_empty()
+	while more:
+		more = false
+		for gate: Vector3i in graph.gates:
+			if near.has(gate.z) and not near.has(graph.gates[gate].z):
+				near[graph.gates[gate].z] = true
+				more = true
 	var total: int = 0
-	for map: WorldMap in graph.worlds:
-		total += map.width * map.height
+	for world: int in graph.worlds.size():
+		var size: Vector2i = Vector2i(graph.worlds[world].width, graph.worlds[world].height) if near.has(world) else Vector2i.ZERO
+		total += size.x * size.y
 		reach._first.append(total)
-		reach._widths.append(map.width)
-		reach._heights.append(map.height)
+		reach._widths.append(size.x)
+		reach._heights.append(size.y)
 	reach._dist.resize(total)
 	reach._dist.fill(FAR)
 	reach._from.resize(total)
 	for world: int in graph.known.size():
+		if not near.has(world):
+			continue
 		var tiles: PackedByteArray = graph.known[world]
 		var first: int = reach._first[world]
 		for tile: int in tiles.size():

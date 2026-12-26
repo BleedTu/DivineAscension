@@ -103,8 +103,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	Director.month_passed(content, state, events)
 	SeaLife.remember(content, state, events)
 	state.turn += 1
-	for army_id: int in state.army_ids_sorted():
-		var army: ArmyState = state.armies[army_id]
+	for army: ArmyState in Crew.sift(state.all_armies(), ArmyState.rest_ordinary.bind(content)):
 		army.rest(content)
 	events.append_array(Mercenaries.roll_offers(content, state))
 	_lap("movement and mercenaries", clock)
