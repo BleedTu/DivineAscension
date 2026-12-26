@@ -120,11 +120,11 @@ Dock, Harbour and Port; ships that carry armies over the sea; lost ships sink an
 A playable cult that starts at the docks, turns the people who drink its water into Deep Ones, and works Void magic by the stars.
 
 - **Its hero, the Dream-Touched Herald,** and the **Perfect Cube:** an item he carries that cannot be put away or sold. He can raise the Cube's level, and each level changes him:
-  - **Level 0:** hooded. So he starts the game.
-  - **Level 1:** by about 2,000 sacrifices; the Cube counts them and shows the count in its tooltip.
-  - **Level 2:** by an item hidden in a Sunken City, found with a chance of 1%. He has to go into the depths for it.
-  - **Level 3:** only by achieving divinity. *WIP:* waits for divinity and the gods (step 15).
-  - When he dies the Cube disappears, and swims up again months later at a port or beside a commander in the depths, who becomes the new Herald. He starts at level 0 again but keeps his veteran level.
+  - **Level 1:** hooded. So he starts the game. Amphibian, but the pressure of the deep harms him.
+  - **Level 2:** by about 2,000 sacrifices; the Cube counts them and shows the count in its tooltip. From now on the pressure does not harm him, and a ritual protects his whole army from it for 3 months.
+  - **Level 3:** by an item hidden in a Sunken City, found with a chance of 1%. He has to go into the depths for it.
+  - **Level 4:** only by achieving divinity. *WIP:* waits for divinity and the gods (step 15).
+  - When he dies the Cube disappears, and swims up again months later at a port or beside a commander in the depths, who becomes the new Herald. He starts at level 1 again but keeps his veteran level.
 - **14 units, the Deep Ones and the cult:**
   - Cultists: Lesser Cultist, Tentacle Cultist, Cultist Abomination; and the Undead Servant.
   - Deep Ones: Ravager, Spearfisher (harpoon), Reefguard, Lurker, Tidecaller, Devourer, Abyssal Behemoth, Deep One Queen.
