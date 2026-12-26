@@ -103,6 +103,14 @@ static func owner_name(owner_id: int) -> String:
 	return players[owner_id].name if owner_id >= 0 and owner_id < players.size() else Lang.t("the wild")
 
 
+## What to call [param army]: its kind of band, else its commander, else a guard.
+static func army_name(army: ArmyState) -> String:
+	if army.band != null:
+		return Bands.name_of(Game.content, army)
+	var leader: UnitDef = Game.content.get_unit(army.commander().def_id) if not army.leaderless() else null
+	return leader.name if leader != null else Lang.t("Guard without a commander")
+
+
 static func race_name(race: String) -> String:
 	if race == Classes.SLAVE:
 		return Lang.t("Slaves")

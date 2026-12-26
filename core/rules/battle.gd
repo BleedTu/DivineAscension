@@ -1802,6 +1802,8 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 	var sizes: Dictionary[int, int] = {}
 	var orders: Dictionary[int, String] = {}
 	var steady: Dictionary[int, bool] = {}
+	# The traits lent by what a unit wears, by its id, for everyone who wears something: hidden from others who look on.
+	var lent: Dictionary[int, PackedStringArray] = {}
 	var in_water: bool = where.in_water(content)
 	for side: int in 2:
 		for army: ArmyState in (attackers if side == ATTACKER else defenders):
@@ -1815,6 +1817,8 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 					fighter.unhinged = fighter.def.rule(TraitDef.UNHINGED)
 				if fighter.size > 1:
 					sizes[unit.id] = fighter.size
+				if Onlook.wears(army, unit):
+					lent[unit.id] = Onlook.lent_traits(content, army, unit)
 				fighters.append(fighter)
 				if not ranks.has(army.id):
 					ranks[army.id] = {}
@@ -1835,7 +1839,10 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 			or ((order == ArmyState.ORDER_AUTO or order == ArmyState.ORDER_SORTIE) and field.walled())
 			or (order == ArmyState.ORDER_AUTO and steady[fighter.army_id]))
 		fighter.waits = fighter.holding and order != ArmyState.ORDER_HOLD and field.tower.has_area() and not field.tower.has_point(fighter.cell)
-		report.units.append(_shown(content, fighter))
+		var shown: Dictionary = _shown(content, fighter)
+		if lent.has(fighter.unit.id):
+			shown["lent"] = Array(lent[fighter.unit.id])
+		report.units.append(shown)
 	report.field = field.to_dict()
 	if where.ambusher >= 0:
 		report.field["ambusher"] = where.ambusher

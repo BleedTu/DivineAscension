@@ -115,6 +115,12 @@ func show_for(armies: Array[ArmyState], attacking: bool, locked: bool, lead: int
 	_fit()
 
 
+## No bar: the troops shown are not yours.
+func stop() -> void:
+	visible = false
+	_groups.clear()
+
+
 ## Shows the bar with [param chosen] (unit ids) chosen.
 func show_choice(chosen: Dictionary[int, bool]) -> void:
 	_chosen = chosen

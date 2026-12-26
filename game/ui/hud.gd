@@ -13,6 +13,8 @@ extends CanvasLayer
 ## The player wants to see what army [param army_id] wears and carries ([EquipmentWindow]).
 signal equipment_requested(army_id: int)
 signal battle_view_requested(battle: Dictionary)
+## The player wants to look at the troops on [param pos] that are not theirs.
+signal onlook_requested(pos: WorldPos)
 
 const MESSAGE_SECONDS: float = 3.0
 
@@ -305,7 +307,7 @@ func _build() -> void:
 	_help = _outlined_label(12)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	_help.text = Lang.t("Right click: select an army, again: its troops, a site: all about it, on the ground: drop the way or the selection   Left click: look at a tile, or draw the way there, again: go   Shift+click: select more armies   WASD / arrows / middle drag: pan\nTab: next army   M: move on   Q / T / U / I / E: rituals, troops, equipment, stats, through a portal   B: recruit   V: build   K: economy   R: report   G: goals   O: relations   P: Empire   C: map view   L: chronicle   PgUp / PgDn: switch world   Wheel: zoom   F3: fps")
+	_help.text = Lang.t("Right click: select an army, again: its troops, others' troops: look at them, a site: all about it, on the ground: drop the way or the selection   Left click: look at a tile, or draw the way there, again: go   Shift+click: select more armies   WASD / arrows / middle drag: pan\nTab: next army   M: move on   Q / T / U / I / E: rituals, troops, equipment, stats, through a portal   B: recruit   V: build   K: economy   R: report   G: goals   O: relations   P: Empire   C: map view   L: chronicle   PgUp / PgDn: switch world   Wheel: zoom   F3: fps")
 	root.add_child(_help)
 	_help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 	_help_button = _button(Lang.t("Controls (F1)"), func() -> void: show_controls(not _help.visible))
@@ -365,6 +367,7 @@ func _build() -> void:
 	_region_window.food_requested.connect(func() -> void: open_economy(EconomyWindow.FOOD))
 	_tile_window.region_requested.connect(_region_window.open)
 	_tile_window.goto_requested.connect(_go_to)
+	_tile_window.onlook_requested.connect(onlook_requested.emit)
 	_tile_window.recruit_requested.connect(func(site_id: int) -> void:
 		_close_land_windows()
 		_recruit_window.open(site_id, map_view.selected_army))

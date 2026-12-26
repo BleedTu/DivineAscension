@@ -16,7 +16,8 @@ extends Node2D
 ## troops_requested]); Shift+click adds your armies on a tile to the selection (they move together, see
 ## [GroupMoveCommand]). With an army selected, left click on a tile draws its way there ([Route]) and a second click
 ## on the same tile sends it off ([method advance]), as far as it gets this month: every army keeps its way until it
-## arrives. Right click on the ground drops the way, once more the selection.
+## arrives. Right click on troops that are not yours shows them on the battlefield ([signal onlook_requested]). Right click on the
+## ground drops the way, once more the selection.
 ##
 ## Responsible for: terrain, sites, gates, armies (players' and neutral), the selected army's reachable tiles
 ## and the path or attack preview; selecting armies and sites and sending [MoveCommand]s through the Game
@@ -47,6 +48,8 @@ signal routes_changed
 signal placing_changed
 ## The player asked to see the troops of [param army_id] and of your other armies with it.
 signal troops_requested(army_id: int)
+## The player asked to look at the troops on [param pos] that are not theirs ([Onlook]).
+signal onlook_requested(pos: WorldPos)
 
 const TILE: int = PlaceholderArt.MAP_TILE
 
@@ -1009,14 +1012,19 @@ func _shift_click(cell: Vector2i) -> void:
 
 
 ## Right click: selects your army there, or shows its troops when it is selected already. Elsewhere it drops the building planned
-## there, else the way planned; without one it opens the window about the site there, and on free ground it drops the selection. The status
+## there, else it shows the troops of others in sight there, else it drops the way planned; without one it opens the window about the site there, and on free ground it drops the selection. The status
 ## bar follows the mouse again.
 func _right_click(cell: Vector2i) -> void:
 	var own: Array[ArmyState] = _own_armies_at(WorldPos.at(world_index, cell))
 	if own.is_empty():
-		if _drop_plan(WorldPos.at(world_index, cell)) or drop_routes():
-			return
 		var here: WorldPos = WorldPos.at(world_index, cell)
+		if _drop_plan(here):
+			return
+		if not Onlook.armies_at(Game.content, Game.core.state, Game.core.state.current().id, here).is_empty():
+			onlook_requested.emit(here)
+			return
+		if drop_routes():
+			return
 		if _knows_site(here):
 			focus(here)
 			tile_requested.emit(here)

@@ -11,13 +11,14 @@ const FOREVER: int = 0
 
 
 ## What [param unit] fights as: its kind, plus the bonuses and traits of what it wears, its own traits and its
-## army's, less the wounds what it wears treats ([member ItemDef.treats]). The def itself when nothing is added.
-static func fighting_def(content: ContentDB, army: ArmyState, unit: UnitState) -> UnitDef:
+## army's, less the wounds what it wears treats ([member ItemDef.treats]). The def itself when nothing is added. Not [param geared]:
+## as if it wore nothing (what others see of it, [Onlook]).
+static func fighting_def(content: ContentDB, army: ArmyState, unit: UnitState, geared: bool = true) -> UnitDef:
 	var base: UnitDef = content.get_unit(unit.def_id)
 	if base == null or (unit.xp <= 0 and unit.traits.is_empty() and (army == null or (army.items.is_empty() and army.traits.is_empty()))):
 		return base
 	var plain: bool = unit.traits.is_empty() and (army == null or army.traits.is_empty())
-	if plain and army != null:
+	if plain and geared and army != null:
 		for item: ItemState in army.items:
 			if item.bearer == unit.id:
 				plain = false
@@ -29,7 +30,7 @@ static func fighting_def(content: ContentDB, army: ArmyState, unit: UnitState) -
 	var treated: PackedStringArray = PackedStringArray()
 	if army != null:
 		for item: ItemState in army.items:
-			if item.bearer != unit.id:
+			if item.bearer != unit.id or not geared:
 				continue
 			var item_def: ItemDef = content.get_item(item.def_id)
 			if item_def == null:

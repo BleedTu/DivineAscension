@@ -57,6 +57,8 @@ var _troop_mode: bool = true
 var _giving: bool = false
 ## The army whose troops are shown (-1 = none).
 var _troop_army: int = -1
+## The tile whose foreign troops are looked at ([method _look_at]); null while the troops shown are yours.
+var _looked: WorldPos
 var _rituals: RitualMenu
 var _stats: UnitStats
 var _equipment: EquipmentWindow
@@ -135,6 +137,8 @@ func _ready() -> void:
 	_map_view.world_changed.connect(_on_world_changed)
 	_map_view.look_requested.connect(_camera.focus)
 	_map_view.troops_requested.connect(_show_troops)
+	_map_view.onlook_requested.connect(_look_at)
+	hud.onlook_requested.connect(_look_at)
 	_replay.unit_inspected.connect(_inspect)
 	Game.events_happened.connect(func(events: Array[GameEvent]) -> void:
 		_spoils.show_for(events)
@@ -142,6 +146,8 @@ func _ready() -> void:
 		if attacking >= 0:
 			_show_troops(attacking)
 			_replay.look_at_middle(0.0)
+		elif _replay.is_showing_troops() and _looked != null:
+			_look_at(_looked)
 		elif _replay.is_showing_troops() and not _army_bar.busy and not _placement.busy and not _giving:
 			_show_troops(_troop_army))
 	_army_bar.changed.connect(func() -> void: _show_troops(_troop_army))
@@ -211,6 +217,9 @@ func _ready() -> void:
 			_hud.open_place(Game.core.state.get_site(Game.core.state.current().home_site).pos, place == "tile-info")
 	if options.has("world-info"):
 		_hud.open_world_info(options["world-info"].to_int() - 1)
+	if options.has("look"):
+		var cell: PackedStringArray = options["look"].split(",")
+		_look_at(WorldPos.at(_map_view.world_index, Vector2i(cell[0].to_int(), cell[1].to_int())))
 	if options.has("troops") and _map_view.selected_army >= 0:
 		_show_troops(_map_view.selected_army)
 	if options.has("equipment") and _map_view.selected_army >= 0:
@@ -311,6 +320,7 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = []) -> vo
 	if lead == null:
 		_troop_army = -1
 		return
+	_looked = null
 	var armies: Array[ArmyState] = _armies_with(lead)
 	if not _replay.is_showing_troops():
 		_troop_mode = true
@@ -350,9 +360,7 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = []) -> vo
 			var enemy: ArmyState = state.armies[other_id]
 			if first != null and enemy.owner == first.owner and enemy.attack_target != null and enemy.attack_target.equals(at):
 				attackers.append(enemy)
-	# Its own random numbers, from the tile, so the same tile always looks the same and the game is untouched.
-	var rng: GameRng = GameRng.from_seed(hash([at.world, at.cell.x, at.cell.y]))
-	var muster: Dictionary = Battle.muster(Game.content, rng, attackers, defenders, Battle.Setting.at(Game.content, state, at, attackers)).to_dict()
+	var muster: Dictionary = _muster_at(at, attackers, defenders)
 	var dim: Array[int] = []
 	var loose: Array[int] = []
 	for army: ArmyState in armies:
@@ -393,6 +401,51 @@ func _show_troops(army_id: int, hint: String = "", fresh: Array[int] = []) -> vo
 	_placement.show_for(mine, Battle.ATTACKER if lead.attack_target != null else Battle.DEFENDER, locked, army_id, _troop_mode, joining)
 	_army_bar.show_for(mine, lead.attack_target != null, locked, army_id, _placement.chosen(), _placement.can_undo(),
 		_troop_mode, joining)
+
+
+## How [param attackers] and [param defenders] line up on the battlefield of [param at] ([method Battle.muster]).
+func _muster_at(at: WorldPos, attackers: Array[ArmyState], defenders: Array[ArmyState]) -> Dictionary:
+	# Its own random numbers, from the tile, so the same tile always looks the same and the game is untouched.
+	var rng: GameRng = GameRng.from_seed(hash([at.world, at.cell.x, at.cell.y]))
+	return Battle.muster(Game.content, rng, attackers, defenders, Battle.Setting.at(Game.content, Game.core.state, at, attackers)).to_dict()
+
+
+## Shows the troops on [param pos] that are not yours, lined up as they would defend, to look at only ([Onlook]). Closes the view when
+## nobody is in sight there any more.
+func _look_at(pos: WorldPos) -> void:
+	var state: GameState = Game.core.state
+	var seen: Array[ArmyState] = Onlook.at(Game.content, state, state.current().id, pos)
+	if seen.is_empty():
+		if _looked != null and _replay.is_showing_troops():
+			_replay.stop_showing()
+		_looked = null
+		return
+	_troop_army = -1
+	_looked = pos.duplicate_pos()
+	var muster: Dictionary = _muster_at(pos, [], seen)
+	var leaders: Array[int] = []
+	var owners: Dictionary[int, int] = {}
+	var names: PackedStringArray = PackedStringArray()
+	var units: int = 0
+	var led: int = 0
+	var strength: float = 0.0
+	for army: ArmyState in seen:
+		owners[army.id] = army.owner
+		units += army.units.size()
+		strength += ConquestBot.army_power(Game.content, army)
+		if not army.leaderless():
+			leaders.append(army.leader_id)
+			led += 1
+		var named: String = RegionInfo.owner_name(army.owner) if army.owner >= 0 else RegionInfo.army_name(army)
+		if not names.has(named):
+			names.append(named)
+	muster["leaders"] = leaders
+	muster["army_owners"] = owners
+	_placement.stop()
+	_army_bar.stop()
+	_replay.show_troops(muster, -1, [], [], [], false)
+	_replay.top_bar.for_look(", ".join(names), MapView.owner_color(seen[0].owner).lightened(0.35), units, led, roundi(strength))
+	_replay.top_bar.say("")
 
 
 ## The preview of an attack you just ordered: the army ordered; -1 when none was, or the player turned the
@@ -489,12 +542,12 @@ func _swapping(change: Callable, more: bool) -> void:
 
 ## Opens the stats of a unit right-clicked on a battlefield: as it is now when it is in one of the game's
 ## armies, otherwise as it was shown (a past battle, a garrison).
-func _inspect(unit_id: int, army_id: int, def_id: String, hp: int, traits: PackedStringArray, level: int) -> void:
+func _inspect(unit_id: int, army_id: int, def_id: String, hp: int, traits: PackedStringArray, level: int, secret: bool) -> void:
 	var army: ArmyState = Game.core.state.get_army(army_id)
 	if army != null and army.has_unit(unit_id) and not (_replay.visible and not _replay.is_showing_troops()):
 		_stats.open(army_id, unit_id)
 	else:
-		_stats.show_unit(def_id, hp, traits, level)
+		_stats.show_unit(def_id, hp, traits, level, secret)
 
 
 ## For screenshots: let the bot play the human's turns until it fights a battle, then show that battle.
