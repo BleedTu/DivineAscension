@@ -115,6 +115,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		if from.world != army.pos.world:
 			events.append(ConquestRules.gate_crossed(army, from.world))
 	if attacking:
+		events.append_array(_take_on_the_way(content, state, army))
 		army.attack_target = target.duplicate_pos()
 		army.attack_order = state.new_id()
 		army.spend_all()
@@ -133,6 +134,19 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	if cleared and army.pos.world == target.world:
 		events.append_array(ConquestRules.tame(content, state, target.world, player))
 	return events
+
+
+## Takes the site from which [param army] will attack, as if it had walked only that far. Not one of a player who is neither attacked nor at war
+## with it: that would be a war nobody ordered.
+func _take_on_the_way(content: ContentDB, state: GameState, army: ArmyState) -> Array[GameEvent]:
+	var site: SiteState = state.site_at(army.pos)
+	if site == null or site.owner == army.owner:
+		return []
+	var attacked: bool = ConquestRules.hostile_armies_at(content, state, target, army.owner).any(func(foe: ArmyState) -> bool: return foe.owner == site.owner)
+	var there: SiteState = state.site_at(target)
+	if site.owner >= 0 and not attacked and (there == null or there.owner != site.owner) and not Relations.at_war(content, state, army.owner, site.owner):
+		return []
+	return ConquestRules.enter(content, state, army)
 
 
 # Where the army can go, as [method validate] found it, and the state it found it in, for [method apply].

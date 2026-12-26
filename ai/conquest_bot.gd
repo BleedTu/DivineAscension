@@ -990,7 +990,7 @@ static func _hunt(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 	for other: ArmyState in others:
 		if other.owner == player_id or (other.owner < 0 and (other.band == null or not _raids_us(core, player_id, other))) \
 				or (other.owner >= 0 and not attack_players and not _our_rebels(state, player_id, other.owner)) or far.cost_to(Pathfinder.node(other.pos)) < 0 \
-				or state.site_at(other.pos) != null or not _willing(core, player_id, other.owner) \
+				or (state.site_at(other.pos) != null and state.site_at(other.pos).owner != player_id) or not _willing(core, player_id, other.owner) \
 				or Stealth.hidden_from(core.content, state, player_id, other):
 			continue
 		var other_power: float = _power_of(core, other)
