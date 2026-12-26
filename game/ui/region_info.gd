@@ -263,6 +263,8 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 		for trait_id: String in def.traits:
 			var site_trait: SiteTraitDef = Game.content.site_traits[trait_id]
 			found.append(Note.make(site_trait.icon, "%s: %s" % [site_trait.name, site_trait.description]))
+		if site.eaten > 0 and site.owner < 0 and Sight.sees(Game.content, state, state.current().id, pos):
+			found.append(Note.make("food", Lang.t("What this nest has eaten so far. The more it was, the greater the creatures it raises."), site.eaten))
 		if def.holy:
 			found.append(Note.make("holy", Lang.t("Holy")))
 		if site.rumbling:

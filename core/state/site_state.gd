@@ -33,6 +33,10 @@ var lair_age: int = 0
 var looted: bool = false
 ## The sites (ids) those of a camp remember as worth a raid, the last one first ([Bands]).
 var remembers: Array[int] = []
+## A camp that grows by what its raiders bring home ([Broods]): the food it has, all it ever ate, and what it saves for ("" for nothing yet).
+var store: int = 0
+var eaten: int = 0
+var raising: String = ""
 ## A camp that has been cleared once: its bounty is paid only the first time ([ConquestRules]).
 var cleared: bool = false
 ## Whoever offered their service here ([member SiteTraitDef.offer]) was hired.
@@ -83,6 +87,10 @@ func to_dict() -> Dictionary:
 		data["looted"] = true
 	if not remembers.is_empty():
 		data["remembers"] = remembers.duplicate()
+	if eaten > 0:
+		data["store"] = store
+		data["eaten"] = eaten
+		data["raising"] = raising
 	if cleared:
 		data["cleared"] = true
 	if offer_taken:
@@ -118,6 +126,9 @@ static func from_dict(data: Dictionary) -> SiteState:
 	site.lair_age = DictRead.get_int(data, "lair_age")
 	site.looted = DictRead.get_bool(data, "looted", false)
 	site.offer_taken = DictRead.get_bool(data, "offer_taken", false)
+	site.store = maxi(DictRead.get_int(data, "store"), 0)
+	site.eaten = maxi(DictRead.get_int(data, "eaten"), 0)
+	site.raising = DictRead.get_string(data, "raising")
 	site.cleared = DictRead.get_bool(data, "cleared", false)
 	site.worked = maxi(DictRead.get_int(data, "worked"), 0)
 	site.rumbling = DictRead.get_bool(data, "rumbling", false)

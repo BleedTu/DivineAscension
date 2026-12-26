@@ -912,6 +912,13 @@ func _check_bands() -> void:
 		for wanted: String in band.seeks:
 			if not resources.has(wanted) and not [BandDef.SETTLEMENT, BandDef.LARGE, BandDef.ITEMS].has(wanted):
 				errors.append("band '%s' seeks unknown '%s'" % [band.id, wanted])
+		for unit_id: String in band.stays:
+			if not units.has(unit_id):
+				errors.append("band '%s': unknown unit '%s' stays at home" % [band.id, unit_id])
+		if band.brood != null:
+			for kind: BandDef.Kind in band.brood.kinds:
+				if not units.has(kind.unit):
+					errors.append("band '%s' raises unknown unit '%s'" % [band.id, kind.unit])
 
 
 ## Shows the content's names, descriptions and texts in the player's language ([Lang]); the data stays English.

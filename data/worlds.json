@@ -231,6 +231,7 @@
 				{"id": "abyss", "name": "The Abyss", "place": "deep", "sight": 1, "ground": {"abyssal_plain": 76, "vent_field": 13, "trench": 11}, "water": {"tint": "#8890c8", "murk": "#060a20", "haze": 0.42, "ripples": 0.0, "shafts": 0.0, "specks": 0.6, "sway": 0.25, "glimmer": "#3ff0e0", "pulse": 0.25}}
 			],
 			"sites": [
+				{"site": "carapace_nest", "count": 1, "scale": "side", "terrain": ["coral_reef"]},
 				{"site": "pearl_beds", "count": 2, "scale": "side", "terrain": ["sand_shelf"]},
 				{"site": "fish_shoals", "count": 2, "scale": "side", "terrain": ["coral_reef", "seagrass"]},
 				{"site": "blood_coral_reef", "count": 1, "scale": "side", "terrain": ["coral_reef"]},

@@ -13,6 +13,7 @@
 		  "units": [ { "unit": "wolf", "count": [3, 5] }, { "unit": "brute", "count": [0, 1] } ] },
 		{ "id": "bandit_camp", "name": "Bandits",
 		  "units": [ { "unit": "bandit", "count": [4, 6] }, { "unit": "guard_archer", "count": [0, 1] } ] },
+		{"id": "carapace_nest", "name": "The Carapace Legion", "units": [{"unit": "carapace_skitterer", "count": [4, 6]}, {"unit": "carapace_scavenger", "count": [2, 3]}]},
 		{ "id": "crawler_nest", "name": "Giant ants",
 		  "units": [ { "unit": "cave_crawler", "count": [3, 5] } ] },
 		{ "id": "hall_keepers", "name": "Hall keepers",

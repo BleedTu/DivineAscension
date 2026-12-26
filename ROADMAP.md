@@ -16,10 +16,14 @@ Made while the creative lead steers the work from afar and cannot start the game
    - Is the water beautiful, and are units and obstacles still easy to see in every biome?
    - Do bows feel weak enough there (10% of their damage)? Should fire be weaker too? It burns there as on land for now.
    - Is a Sunken City worth the way (12 gold a month, like a town)?
-3. **The Carapace Legion's nine units** (in battle only so far; no nests yet). *Try:* F12, Battle, attackers `carapace_herald,carapace_broodmother,carapace_juggernaut,carapace_centurion,carapace_bulwark*2,carapace_scavenger*3,carapace_impaler*3,carapace_spitter*3,carapace_skitterer*12` against any army.
+3. **The Carapace Legion's nine units.** *Try:* F12, Battle, attackers `carapace_herald,carapace_broodmother,carapace_juggernaut,carapace_centurion,carapace_bulwark*2,carapace_scavenger*3,carapace_impaler*3,carapace_spitter*3,carapace_skitterer*12` against any army.
    - Do the units feel like you imagined them? Too strong or too weak for their look?
    - Are the harpoons, the acid and the shockwave good to see, or too fast?
    - Do the big ones (4 x 4 squares: Broodmother, Juggernaut, Herald) have enough room to fight?
+4. **The nests of the Legion and their raids.** *Try:* a new game with villages by the sea, into the third year or longer. Faster: F12, Map, "Every nest raids", and "Feed the Carapace nests: 100 food" (three times wakes the greatest creatures); "Show what bands know and want" shows where they go, and the world buttons at the top the nests beneath the sea.
+   - Is it a good fright when they climb out of the water? Is one month of warning at the coast enough?
+   - Do the nests grow at the right pace? In test games the strongest had a Juggernaut in year 5 to 7, quiet ones never.
+   - Is a nest worth attacking (80 gold, a chance of loot, and peace on the coast)?
 
 *Made just before, in the game folder already:* bigger Outlaw Holds with two raiding parties, and camps that refill faster.
 
@@ -73,12 +77,11 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 
 ### Part 2. Life in it
 
-**2a. Battles underwater ✅ and the Carapace Legion** (next)
+**✅ 2a. Battles underwater and the Carapace Legion**
 
 - ✅ Battles underwater: ordinary bows and slings do 10% of their damage, harpoons and spells work, Marine units move over obstacles. The trait Aquatic Adapted gives full damage and a 7% chance of 25% more, at most 6. The battlefield shows the water of its biome.
 - ✅ Sunken Cities, one in every drowned city, can be captured and work like towns; their battle map is open, without walls.
-- The Legion nests in the Coral Gardens, climbs out of the sea and raids the coasts for food and people.
-- Their raids start small in year 2 and grow with the food they steal.
+- ✅ The Legion nests in the Coral Gardens, climbs out of the sea and raids the coasts for food and people. Its raids start small in year 2 and grow with the food they steal.
 - ✅ **9 units,** with their pictures, animations and abilities: Scavenger, Centurion, Skitterer, Impaler, Spitter, Broodmother, Bulwark, Juggernaut, Herald. Skitterers also come as weak ordinary fighters, whose shells sometimes throw back a little of the damage.
 - *WIP, with Events 2.0 (step 14):* the Legion as a small catastrophe. It happens when the Legion is left alone for too long and no other NPC faction happens to hinder it or destroys it quickly enough.
 

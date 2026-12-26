@@ -391,6 +391,14 @@ func _map_tab() -> Control:
 				command.army_id = army.id
 				if not Game.submit(command):
 					return)))
+	var nests: HBoxContainer = HBoxContainer.new()
+	nests.add_theme_constant_override("separation", 8)
+	tab.add_child(nests)
+	nests.add_child(_button("Feed the Carapace nests: 100 food", func() -> void:
+		var command: DebugCommand = _cheat("feed_nests")
+		command.amount = 100
+		Game.submit(command)))
+	nests.add_child(_button("Every nest raids", func() -> void: Game.submit(_cheat("send_nests"))))
 	var minds: CheckBox = _check("Show what bands know and want", false)
 	minds.tooltip_text = "Bright patch: what a band sees. Orange line: a goal it knows. Violet, dashed: where the Director whispered there is something. Green: on its way home. Question mark: it knows of nothing"
 	minds.toggled.connect(func(on: bool) -> void: map_view.minds.visible = on)

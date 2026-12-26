@@ -17,6 +17,10 @@ extends RefCounted
 ## How far they walk in a month depends on what they know ([method Director.tiles_of]). From an army much stronger than theirs they run
 ## ([method _flee]).
 ##
+## Some live beneath the sea and raid the land above it ([member BandDef.climbs]): they walk below to the coast nearest to their goal, climb
+## out of the water there, which takes a whole month, and after the raid go down again as soon as they reach the sea. The food they carry
+## home makes their camp grow ([Broods]).
+##
 ## Wild animals appear on forest land from time to time, one kind to a group, and wander about. They attack nobody.
 ##
 ## Independents never fight each other, and leave the sites of the wild alone.
@@ -31,6 +35,10 @@ const TRIES: int = 40
 const DETOUR: int = 4
 ## How much more they want what belongs to who took their camp.
 const GRUDGE: int = 3
+## How far from its goal a band looks for a place to climb out of the sea, or from itself for one to go down, in tiles.
+const DOOR_TILES: int = 24
+## How far such a band looks for its way, in action points: around the rocks of the sea floor it can be long.
+const FAR_SWIM: int = 130
 
 
 ## One band's move this month, decided before anybody moves.
@@ -39,6 +47,8 @@ class Move:
 	## The tiles it walks over, the last one where it stops; empty when it stays.
 	var path: Array[Vector2i] = []
 	var cost: int = 0
+	## Where it goes instead of walking, on the world above or below; null for none.
+	var through: WorldPos = null
 	## The tile it attacks from there when the next month ends; null for none.
 	var target: WorldPos = null
 
@@ -146,7 +156,8 @@ static func guard_of(state: GameState, site: SiteState) -> ArmyState:
 ## its raiding parties are.
 static func _order_of(content: ContentDB, state: GameState, site: SiteState, def: BandDef, guard: ArmyState,
 		out: PackedStringArray, away: PackedInt32Array) -> Order:
-	var home: int = guard.units.size()
+	var home: int = _ready(guard, def).size()
+	var shore: WorldPos = _ashore(state, def, site.pos)
 	var order: Order = Order.new()
 	order.site = site
 	order.guard = guard
@@ -159,11 +170,11 @@ static func _order_of(content: ContentDB, state: GameState, site: SiteState, def
 		order.party = index
 		order.count = mini(state.rng.range_int(party.size.x, party.size.y), home - kind.keeps)
 		return order
-	if kind.parties.is_empty() and def.sends != null and home >= def.sends.from and not out.has(BandState.RAID) and not out.has(BandState.HOME) \
+	if kind.parties.is_empty() and def.sends != null and home >= def.sends.from and state.turn >= def.sends.after and not out.has(BandState.RAID) and not out.has(BandState.HOME) \
 			and (def.ground > 0 or not def.seeks.is_empty()):
 		if def.ground > 0:
 			order.goal = _intruder(content, state, site.pos, def, NpcFactions.power_of(content, [guard]) * def.sends.percent / 100.0)
-		if (order.goal != null or def.ground == 0) and _chance(state, Director.chance_of(content, state, site.pos, def.hears, def.sends.chance) if def.ground == 0 else def.sends.chance):
+		if (order.goal != null or def.ground == 0) and _chance(state, Director.chance_of(content, state, shore, def.hears, def.sends.chance) if def.ground == 0 else def.sends.chance):
 			order.errand = BandState.RAID
 			order.count = floori(home * def.sends.percent / 100.0)
 			return order
@@ -187,6 +198,26 @@ static func _order_of(content: ContentDB, state: GameState, site: SiteState, def
 	return null
 
 
+## Those of the camp's [param guard] that may leave it ([member BandDef.stays]).
+static func _ready(guard: ArmyState, def: BandDef) -> Array[UnitState]:
+	return guard.units.filter(func(unit: UnitState) -> bool: return not def.stays.has(unit.def_id)) if not def.stays.is_empty() else guard.units.duplicate()
+
+
+## The camp [param site] sends raiders out now, whatever the odds and however early it is; nothing when hardly anybody is at home (for the debug
+## panel and tests).
+static func send_raid(content: ContentDB, state: GameState, site: SiteState) -> void:
+	var guard: ArmyState = guard_of(state, site)
+	var def: BandDef = content.bands[content.get_site(site.def_id).band]
+	if guard == null or def.sends == null or _ready(guard, def).size() < 2:
+		return
+	var order: Order = Order.new()
+	order.site = site
+	order.guard = guard
+	order.errand = BandState.RAID
+	order.count = maxi(floori(_ready(guard, def).size() * def.sends.percent / 100.0), 1)
+	_leave(content, state, order)
+
+
 ## A new band of [member Order.count] of the guard's units (at least one, and never all of them).
 static func _leave(content: ContentDB, state: GameState, order: Order) -> void:
 	var def: BandDef = content.bands[content.get_site(order.site.def_id).band]
@@ -200,8 +231,15 @@ static func _leave(content: ContentDB, state: GameState, order: Order) -> void:
 	army.band.party = order.party
 	if order.errand == BandState.QUEEN:
 		army.units.append(UnitState.create(state.new_id(), content.get_unit(def.queen.unit)))
+	var leaving: Array[UnitState] = _ready(order.guard, def)
 	for _i: int in clampi(order.count, 1, order.guard.units.size() - 1):
-		army.units.append(order.guard.units.pop_back())
+		if def.stays.is_empty():
+			army.units.append(order.guard.units.pop_back())
+		elif not leaving.is_empty():
+			# A camp of many kinds sends some of each.
+			var unit: UnitState = leaving.pop_at(state.rng.range_int(0, leaving.size() - 1))
+			order.guard.units.erase(unit)
+			army.units.append(unit)
 	army.rest(content)
 	state.armies[army.id] = army
 
@@ -288,7 +326,7 @@ static func _listen(content: ContentDB, state: GameState, army: ArmyState, def: 
 	if _chance(state, content.minds.returns):
 		for site_id: int in band.known:
 			var old: SiteState = state.get_site(site_id)
-			if old != null and old.pos.world == army.pos.world and not old.pos.equals(army.pos) and Director.has_room(content, state, _aims(state), old.owner):
+			if old != null and _hunts_on(state, army, def).has(old.pos.world) and not old.pos.equals(army.pos) and Director.has_room(content, state, _aims(state), old.owner):
 				band.goal = old.pos.duplicate_pos()
 				_go_for(state, band, old)
 				band.lose_way()
@@ -322,7 +360,7 @@ static func _aims(state: GameState) -> Director.Plan:
 ## Whether raiders of [param band] are told plainly of [param site]: they have been there, it belongs to who took their camp, or it is a
 ## large city and such they look for.
 static func _told_plainly(content: ContentDB, band: BandState, def: BandDef, site: SiteState) -> bool:
-	return site != null and (band.known.has(site.id) or site.owner == band.grudge
+	return site != null and (def.climbs > 0 or band.known.has(site.id) or site.owner == band.grudge
 		or (def.seeks.has(BandDef.LARGE) and content.get_site(site.def_id).housing >= BandDef.LARGE_HOUSING))
 
 
@@ -415,12 +453,26 @@ static func _go(content: ContentDB, state: GameState, army: ArmyState, def: Band
 	if aim.equals(army.pos):
 		return move
 	var costs: Dictionary[String, int] = _costs(content, army)
-	if band.route.is_empty() or band.route[band.route.size() - 1] != aim.cell or band.route.find(army.pos.cell) < 0:
-		if not _plan(content, state, army, costs, eyes, band.errand == BandState.RAID and _chance(state, def.stray)):
+	if aim.world != army.pos.world:
+		# First to where the sea lets them through.
+		if band.door == null or band.door.world != army.pos.world or not _lets_through(content, state, army, band.door):
+			band.lose_way()
+			band.door = _find_door(content, state, army, aim, costs)
+		if band.door != null and band.door.equals(army.pos):
+			if army.ap < army.max_ap(content):
+				return null
+			move.through = Depths.other_side(content, state, army.pos)
+			band.lose_way()
+			return move
+		aim = band.door
+	if aim == null or band.route.is_empty() or band.route[band.route.size() - 1] != aim.cell or band.route.find(army.pos.cell) < 0:
+		if aim == null or not _plan(content, state, army, aim, costs, eyes, band.errand == BandState.RAID and _chance(state, def.stray), def.climbs > 0):
 			# No way there: another goal, or no camp to go home to.
 			if band.errand == BandState.HOME:
 				_go_on(band, def)
 			elif band.errand == BandState.RAID:
+				if def.climbs > 0 and band.mark >= 0:
+					band.warn(band.mark)
 				band.goal = null
 				band.forget_whisper()
 				band.idle += 1
@@ -479,12 +531,82 @@ static func _go(content: ContentDB, state: GameState, army: ArmyState, def: Band
 	return move
 
 
-## Plans the way from where [param army] stands to where it goes ([method BandState.aim]), around the armies it sees, with [param detour] past some other tile nearby. False when
+## The worlds where the raiders in [param army] look for something: their own, and the land above the sea they live in.
+static func _hunts_on(state: GameState, army: ArmyState, def: BandDef) -> Array[int]:
+	var found: Array[int] = [army.pos.world]
+	if def.climbs > 0 and state.worlds[army.pos.world].above >= 0:
+		found.append(state.worlds[army.pos.world].above)
+	return found
+
+
+## [param pos] on the world whose people a band of kind [param def] raids: above the sea for those who climb out of it.
+static func _ashore(state: GameState, def: BandDef, pos: WorldPos) -> WorldPos:
+	var above: int = state.worlds[pos.world].above
+	return WorldPos.at(above, pos.cell) if def.climbs > 0 and above >= 0 else pos
+
+
+## Whether there is sea within [param tiles] of [param pos], on the land above it.
+static func _by_the_sea(content: ContentDB, state: GameState, pos: WorldPos, tiles: int) -> bool:
+	var below: int = Depths.beneath(state, pos.world)
+	var sea: SeaDef = Depths.sea_of(content, state, below) if below >= 0 else null
+	if sea == null:
+		return false
+	var map: WorldMap = state.worlds[pos.world]
+	var near: Rect2i = _square(pos.cell, tiles).intersection(Rect2i(0, 0, map.width, map.height))
+	for y: int in range(near.position.y, near.end.y):
+		for x: int in range(near.position.x, near.end.x):
+			if sea.is_sea(map.terrain_at(Vector2i(x, y))):
+				return true
+	return false
+
+
+## Whether [param army] could leave its world from [param at]: the sea joins the two there, there is ground to stand on, and nobody is on the
+## other side.
+static func _lets_through(content: ContentDB, state: GameState, army: ArmyState, at: WorldPos) -> bool:
+	var other: WorldPos = Depths.other_side(content, state, at)
+	if other == null:
+		return false
+	var surface: WorldPos = other if state.worlds[other.world].above < 0 else at
+	var sea: SeaDef = Depths.sea_of(content, state, at.world if surface == other else other.world)
+	var ground: TerrainDef = content.get_terrain(state.worlds[other.world].terrain_at(other.cell))
+	return sea.is_sea(state.worlds[surface.world].terrain_at(surface.cell)) and ground != null and (ground.passable or surface == other) \
+		and (at.equals(army.pos) or state.site_at(at) == null) and state.site_at(other) == null and state.armies_at(other).is_empty()
+
+
+## Where [param army] leaves its world on its way to [param aim] on the other: where the whole way is shortest, and among such places out of the
+## sea as near to its goal as it can, down into it as soon as it can. Null when there is no such place.
+static func _find_door(content: ContentDB, state: GameState, army: ArmyState, aim: WorldPos, costs: Dictionary[String, int]) -> WorldPos:
+	var here: WorldMap = state.worlds[army.pos.world]
+	var there: WorldMap = state.worlds[aim.world]
+	var middle: Vector2i = aim.cell if here.above >= 0 else army.pos.cell
+	var far: int = maxi(absi(aim.cell.x - army.pos.cell.x), absi(aim.cell.y - army.pos.cell.y))
+	var best: WorldPos = null
+	var shortest: int = DOOR_TILES * 4
+	for away: int in range(0, DOOR_TILES + 1):
+		if away + absi(away - far) >= shortest:
+			# From here on every way is longer.
+			break
+		for y: int in range(middle.y - away, middle.y + away + 1):
+			# Only the rim of the square: what lies within was looked at before.
+			for x: int in range(middle.x - away, middle.x + away + 1, 1 if absi(y - middle.y) == away else maxi(away * 2, 1)):
+				var at: WorldPos = WorldPos.at(army.pos.world, Vector2i(x, y))
+				var way: int = maxi(absi(x - army.pos.cell.x), absi(y - army.pos.cell.y)) + maxi(absi(x - aim.cell.x), absi(y - aim.cell.y))
+				if not here.in_bounds(at.cell) or way >= shortest \
+						or not _lets_through(content, state, army, at) or not Landmass.joined(content, here, costs, army.pos.cell, at.cell) \
+						or not Landmass.joined(content, there, costs, at.cell, aim.cell):
+					continue
+				best = at
+				shortest = way
+	return best
+
+
+## Plans the way from where [param army] stands to [param aim], around the armies it sees, with [param detour] past some other tile nearby. False when
 ## there is none.
-static func _plan(content: ContentDB, state: GameState, army: ArmyState, costs: Dictionary[String, int], eyes: Eyes, detour: bool) -> bool:
+static func _plan(content: ContentDB, state: GameState, army: ArmyState, aim: WorldPos, costs: Dictionary[String, int], eyes: Eyes,
+		detour: bool, swims: bool = false) -> bool:
 	var band: BandState = army.band
-	var aim: WorldPos = band.aim()
-	band.lose_way()
+	band.route.clear()
+	band.at = 0
 	if aim.world != army.pos.world:
 		return false
 	var map: WorldMap = state.worlds[army.pos.world]
@@ -502,13 +624,13 @@ static func _plan(content: ContentDB, state: GameState, army: ArmyState, costs: 
 		if other.owner >= 0 and eyes.sees_army(content, state, other) and not other.pos.equals(aim):
 			blocked[Pathfinder.node(other.pos)] = true
 	var far: int = maxi(absi(past.x - aim.cell.x), absi(past.y - aim.cell.y))
-	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, Vector3i(past.x, past.y, army.pos.world), clampi(far * 2 + 8, 10, 48), blocked)
+	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, Vector3i(past.x, past.y, army.pos.world), clampi(far * 2 + 8, 10, 48) if not swims else FAR_SWIM, blocked)
 	if not reach.can_reach(Pathfinder.node(aim)):
-		return _plan(content, state, army, costs, eyes, false) if past != army.pos.cell else false
+		return _plan(content, state, army, aim, costs, eyes, false, swims) if past != army.pos.cell else false
 	if past != army.pos.cell:
 		var back: Array[Vector3i] = reach.path_to(Pathfinder.node(army.pos))
 		if back.is_empty():
-			return _plan(content, state, army, costs, eyes, false)
+			return _plan(content, state, army, aim, costs, eyes, false, swims)
 		back.reverse()
 		for node: Vector3i in back:
 			band.route.append(Vector2i(node.x, node.y))
@@ -569,6 +691,12 @@ static func _carry_out(state: GameState, move: Move) -> Array[GameEvent]:
 		for cell: Vector2i in move.path:
 			walked.append([cell.x, cell.y, from.world])
 		events.append(GameEvent.make(GameEvent.ARMY_MOVED, {"army": army.id, "from": from.to_dict(), "to": army.pos.to_dict(), "path": walked}))
+	if move.through != null:
+		var left: WorldPos = army.pos
+		army.pos = move.through
+		army.spend_all()
+		events.append(GameEvent.make(GameEvent.ARMY_MOVED, {"army": army.id, "from": left.to_dict(), "to": army.pos.to_dict(),
+			"path": [[army.pos.cell.x, army.pos.cell.y, army.pos.world]]}))
 	if move.target != null:
 		army.attack_target = move.target.duplicate_pos()
 		army.attack_order = state.new_id()
@@ -616,16 +744,20 @@ static func _choose(content: ContentDB, state: GameState, army: ArmyState, def: 
 		return _intruder(content, state, camp.pos if camp != null else army.pos, def, NpcFactions.power_of(content, [army]))
 	var strength: float = NpcFactions.power_of(content, [army])
 	var plan: Director.Plan = _aims(state) if eyes == null else null
-	var map: WorldMap = state.worlds[army.pos.world]
 	var costs: Dictionary[String, int] = {}
 	if eyes == null:
 		costs = _costs(content, army)
 	var sites: Array[SiteState] = []
 	var weights: PackedInt32Array = PackedInt32Array()
 	var total: int = 0
-	for site: SiteState in state.sites_within(army.pos.world, _square(army.pos.cell, eyes.far() if eyes != null else def.hears)):
+	var band_warned: Array[int] = army.band.warned
+	var near: Array[SiteState] = []
+	for world: int in _hunts_on(state, army, def):
+		near.append_array(state.sites_within(world, _square(army.pos.cell, eyes.far() if eyes != null else def.hears)))
+	for site: SiteState in near:
 		if site.owner < 0 or site.pos.equals(army.pos) or (eyes != null and not eyes.sees(site.pos)) \
-				or (eyes == null and not Landmass.joined(content, map, costs, army.pos.cell, site.pos.cell)):
+				or (eyes == null and not Landmass.joined(content, state.worlds[site.pos.world], costs, army.pos.cell, site.pos.cell)) \
+				or (def.climbs > 0 and band_warned.has(site.id)) or (def.climbs > 0 and state.worlds[site.pos.world].above < 0 and not _by_the_sea(content, state, site.pos, def.climbs)):
 			continue
 		var worth: int = worth_of(content, site, def) * (GRUDGE if site.owner == army.band.grudge else 1)
 		var need: float = def.odds * _defence(content, state, site.pos) if worth > 0 else 0.0
@@ -760,6 +892,7 @@ static func come_back(site: SiteState, band_id: String) -> GameEvent:
 	var from: int = site.owner
 	site.owner = GameState.NOBODY
 	site.lair_age = 0
+	Broods.forget(site)
 	return GameEvent.make(GameEvent.CAMP_RETURNED, {"site": site.id, "from": from, "band": band_id, "pos": site.pos.to_dict()})
 
 
@@ -767,6 +900,7 @@ static func come_back(site: SiteState, band_id: String) -> GameEvent:
 ## True when it joined: the army is to be removed.
 static func _settle(content: ContentDB, state: GameState, army: ArmyState, site: SiteState) -> bool:
 	var guard: ArmyState = guard_of(state, site)
+	Broods.bring(army, site)
 	if army.band.errand == BandState.HOME:
 		# What they have seen the whole camp knows, also what others of it told before.
 		var told: Array[int] = army.band.known.duplicate()
@@ -822,9 +956,11 @@ static func _raid(content: ContentDB, state: GameState, army: ArmyState, def: Ba
 	if lost:
 		Population.release(state, site)
 		site.owner = GameState.NOBODY
+	if def.brood != null:
+		army.band.food += (taken["food"] if taken.has("food") else 0) + died * def.brood.meat
 	army.band.remember(site.id, content.minds.remembers)
 	_turn_home(state, army)
-	if army.band.home < 0:
+	if army.band.home < 0 and def.brood == null:
 		_go_on(army.band, def)
 	return GameEvent.make(GameEvent.SITE_RAIDED, {"site": site.id, "owner": holder.id, "band": def.id, "taken": taken, "died": died,
 		"lost": lost, "pos": site.pos.to_dict()})
@@ -848,9 +984,15 @@ static func _camps(content: ContentDB, state: GameState, world: int, band_id: St
 ## Sets the goal of [param army] to its camp, or to the nearest wild one of its kind when that is gone. False without any.
 static func _find_home(content: ContentDB, state: GameState, army: ArmyState, def: BandDef) -> bool:
 	var camp: SiteState = state.get_site(army.band.home)
-	if camp == null or not _is_camp_of(content, camp, def.id) or camp.pos.world != army.pos.world:
+	var worlds: Array[int] = [army.pos.world]
+	if def.climbs > 0:
+		worlds.append(state.worlds[army.pos.world].above if state.worlds[army.pos.world].above >= 0 else Depths.beneath(state, army.pos.world))
+	if camp == null or not _is_camp_of(content, camp, def.id) or not worlds.has(camp.pos.world):
 		camp = null
-		for other: SiteState in _camps(content, state, army.pos.world, def.id):
+		var others: Array[SiteState] = []
+		for world: int in worlds:
+			others.append_array(_camps(content, state, world, def.id))
+		for other: SiteState in others:
 			if other.owner < 0 and (camp == null or _gap(other.pos, army.pos) < _gap(camp.pos, army.pos)):
 				camp = other
 	army.band.home = camp.id if camp != null else -1
