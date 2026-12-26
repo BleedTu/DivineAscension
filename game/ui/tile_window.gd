@@ -49,8 +49,8 @@ func refresh() -> void:
 			_add(inside, Lang.t("Housing"), _housing(site, def))
 		if def.workers > 0 and Population.region_at(state, pos) != null:
 			_add(inside, Lang.t("Workers and upkeep"), _workers(site, def))
-	var map: RegionMap = RegionControl.over(state, pos.world) if explored else null
-	if map != null and (not map.list[map.region_at(pos.cell)].ocean or state.worlds[pos.world].above >= 0):
+	var map: RegionMap = RegionControl.on(state, pos.world) if explored else null
+	if map != null and (map.region_at(pos.cell) != map.rock and not map.is_open_ocean(map.region_at(pos.cell))):
 		_add(inside, Lang.t("Control of this tile"), _control())
 	if explored:
 		_add(inside, Lang.t("Troops"), _troops(state, me))
@@ -133,7 +133,7 @@ func _goods(site: SiteState, def: SiteDef) -> Control:
 		if idle:
 			column.add_child(ResourceIcon.amounts(WorldRules.full_income(Game.content, state, site), Parchment.INK))
 		return column
-	var map: RegionMap = RegionControl.over(state, pos.world)
+	var map: RegionMap = RegionControl.on(state, pos.world)
 	var known: bool = map != null and RegionControl.known_to(Game.content, state, state.current().id, pos.world, map.region_at(pos.cell))
 	var others: int = 0
 	for player: PlayerState in state.players if known else []:
@@ -273,7 +273,7 @@ func _control() -> VBoxContainer:
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
 	column.add_child(owners(TileBar.tile_slices(pos.world, pos.cell)))
-	var map: RegionMap = RegionControl.over(state, pos.world)
+	var map: RegionMap = RegionControl.on(state, pos.world)
 	var parts: RegionControl.Parts = RegionControl.parts_at(Game.content, state, me, pos.world, pos.cell)
 	var now: int = map.strength_at(me, map.tile_of(pos.cell))
 	if now == 0 and parts.total() == 0:

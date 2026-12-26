@@ -95,6 +95,8 @@ var wildlife_most: int = 0
 ## The same beneath the sea, and how many are there when a game begins.
 var wildlife_sea: int = 0
 var wildlife_sea_first: int = 0
+## How rich in animals each biome of the sea is, in percent of the richest, by biome id; missing: 100.
+var sea_life: Dictionary[String, int] = {}
 ## How new life comes to the seas ([SeaLife]): the chance in percent a month in an empty one, how far from the players' armies and sites, how
 ## long and how far around nothing comes where they killed something; and a hunter for those left in peace: how likely, how near [least, most].
 var sea_chance: int = 20
@@ -450,6 +452,9 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 	db.sea_quiet_tiles = maxi(DictRead.get_int(sea, "quiet_tiles", db.sea_quiet_tiles), 0)
 	db.sea_hunter_chance = clampi(DictRead.get_int(sea, "hunter_chance", db.sea_hunter_chance), 0, 100)
 	db.sea_hunter_near = MindsDef._pair(sea, "hunter_near", db.sea_hunter_near, 0)
+	var life: Dictionary = DictRead.get_dict(DictRead.get_dict(wildlife, "sea"), "life")
+	for biome_id: Variant in life:
+		db.sea_life[str(biome_id)] = clampi(DictRead.get_int(life, str(biome_id), 100), 0, 100)
 	db.wildlife_sea_first = maxi(DictRead.get_int(wildlife, "sea_first"), 0)
 	for def: SiteDef in db.sites.values():
 		for trait_id: String in def.traits:

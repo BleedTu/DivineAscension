@@ -38,10 +38,18 @@ func test_the_kinds_on_offer() -> void:
 		assert_false(content.world_types[type_id].description.is_empty(), type_id)
 
 
-func test_the_default_is_the_world_as_it_always_was() -> void:
-	var plain: WorldGenerator.Result = WorldGenerator.generate(content, content.get_world("mortal_realm"), GameRng.from_seed(5), 2, 64)
-	assert_eq(_land("continent", 5).map.tiles, plain.map.tiles)
-	assert_eq(_land("continent", 5).starts, plain.starts)
+func test_the_default_is_the_continent_with_two_fifths_water() -> void:
+	assert_eq(content.get_world_type(""), content.world_types["continent"])
+	assert_between(_water_of("continent"), 0.39, 0.45)
+
+
+## The share of water on four maps of 128 x 128 tiles.
+func _water_of(type_id: String) -> float:
+	var wet: int = 0
+	for game_seed: int in 4:
+		for cell: int in 128 * 128:
+			wet += 1 if _is_sea(_kept(type_id, game_seed), Vector2i(cell % 128, floori(cell / 128.0))) else 0
+	return wet / float(4 * 128 * 128)
 
 
 func test_every_kind_gives_a_playable_land() -> void:
@@ -56,15 +64,8 @@ func test_every_kind_gives_a_playable_land() -> void:
 			assert_eq(_land(type_id, game_seed).map.tiles, made.map.tiles, "the same seed, the same land: " + what)
 
 
-func test_the_great_ocean_leaves_a_fifth_less_land() -> void:
-	var usual: int = 0
-	var less: int = 0
-	for game_seed: int in 4:
-		for cell: int in 128 * 128:
-			var at: Vector2i = Vector2i(cell % 128, floori(cell / 128.0))
-			usual += 0 if _is_sea(_kept("continent", game_seed), at) else 1
-			less += 0 if _is_sea(_kept("great_ocean", game_seed), at) else 1
-	assert_between(less / float(usual), 0.76, 0.84)
+func test_three_fifths_of_the_great_ocean_are_water() -> void:
+	assert_between(_water_of("great_ocean"), 0.57, 0.63)
 
 
 ## A map of 128 x 128 tiles, made once.

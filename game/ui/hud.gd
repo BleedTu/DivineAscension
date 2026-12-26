@@ -669,8 +669,8 @@ func open_economy(page: String = "") -> void:
 func open_place(pos: WorldPos, tile: bool) -> void:
 	if tile:
 		_tile_window.open(pos)
-	elif RegionControl.over(Game.core.state, pos.world) != null:
-		_region_window.open(RegionControl.ground_of(Game.core.state, pos.world), RegionControl.over(Game.core.state, pos.world).region_at(pos.cell))
+	elif RegionControl.on(Game.core.state, pos.world) != null:
+		_region_window.open(pos.world, RegionControl.on(Game.core.state, pos.world).region_at(pos.cell))
 
 
 ## Opens the window about the rebels of seat [param seat] (-1: those who have fought the player longest).

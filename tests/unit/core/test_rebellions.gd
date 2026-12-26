@@ -528,7 +528,7 @@ func _two_lands() -> GameCore:
 	# Worked out from the tiles before.
 	map.cells.clear()
 	map.beside.clear()
-	map.open_sea.clear()
+	map.closed.clear()
 	map.index_key = Vector2i(-1, -1)
 	map.control_key = Vector3i(-1, -1, -1)
 	_obey(core, 0)

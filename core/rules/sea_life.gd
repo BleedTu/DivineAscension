@@ -6,7 +6,7 @@ extends RefCounted
 ## - Limit: [member ContentDB.wildlife_sea] groups on a map of the world's base size, and each kind has its own. Nests, burrows and NPC
 ##   factions do not count.
 ## - Chance: [member ContentDB.sea_chance] percent a month in an empty sea, less the fuller it is, none in a full one.
-## - Place: on the ground the animal lives on, out of every human player's sight and at least [member ContentDB.sea_away] tiles from their
+## - Place: rather in the biomes rich in life ([member ContentDB.sea_life]), on the ground the animal lives on, out of every human player's sight and at least [member ContentDB.sea_away] tiles from their
 ##   armies and sites.
 ## - Quiet grounds: where a player killed something beneath the sea nothing new appears within [member ContentDB.sea_quiet_tiles] tiles for
 ##   [member ContentDB.sea_quiet_months] months, so clearing a place is worth it ([method remember]).
@@ -14,7 +14,7 @@ extends RefCounted
 ##   [member ContentDB.sea_hunter_near] tiles away; while any player is under pressure only peaceful animals come.
 
 ## Tiles looked at for a place where a group appears.
-const TRIES: int = 60
+const TRIES: int = 120
 
 
 ## A new group may appear in each sea.
@@ -102,7 +102,7 @@ static func _place(content: ContentDB, state: GameState, world: int, area: Rect2
 		var total: int = 0
 		for def: BandDef in living:
 			total += def.animals.weight
-		if total <= 0:
+		if total <= 0 or state.rng.range_int(1, 100) > _richness(content, map, pos.cell):
 			continue
 		var roll: int = state.rng.range_int(1, total)
 		for def: BandDef in living:
@@ -110,6 +110,13 @@ static func _place(content: ContentDB, state: GameState, world: int, area: Rect2
 			if roll <= 0:
 				return Bands.spawn_animals(content, state, def, pos)
 	return null
+
+
+## How likely the biome at [param cell] keeps a group that could live there ([member ContentDB.sea_life]).
+static func _richness(content: ContentDB, map: WorldMap, cell: Vector2i) -> int:
+	var sea: SeaDef = content.get_world(map.def_id).sea
+	var biome: SeaDef.Biome = sea.biome_of(map.terrain_at(cell)) if sea != null else null
+	return content.sea_life[biome.id] if biome != null and content.sea_life.has(biome.id) else 100
 
 
 ## Where [param player] has armies and sites on [param world].

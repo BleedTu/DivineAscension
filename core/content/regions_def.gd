@@ -21,6 +21,8 @@ class Division:
 	var isle: int = 12
 	## How hard terrain is to cross for a growing region, by terrain id; missing: its move cost.
 	var cross: Dictionary[String, int] = {}
+	## Beneath the sea: about how many tiles the regions of each biome have, by biome id; missing: [member size] ([SeabedRegions]).
+	var biomes: Dictionary[String, int] = {}
 
 ## Control from [member from] on is called this.
 class Band:
@@ -52,6 +54,8 @@ var fort_reach: int = 6
 var troop: int = 2
 var troops_most: int = 40
 var troop_reach: int = 3
+## How many percent of a strength on the sea carries through to the ground beneath it, and the other way.
+var through_water: int = 50
 var weights: Dictionary[String, int] = {}
 var forts: PackedStringArray = PackedStringArray()
 ## Sites that reach out with a strength of their own: site id -> (strength, tiles).
@@ -93,6 +97,9 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RegionsDef
 		var cross: Dictionary = DictRead.get_dict(entry, "cross")
 		for terrain_id: Variant in cross:
 			division.cross[str(terrain_id)] = clampi(DictRead.get_int(cross, str(terrain_id), 1), 1, MOST_CROSS)
+		var biomes_given: Dictionary = DictRead.get_dict(entry, "biomes")
+		for biome_id: Variant in biomes_given:
+			division.biomes[str(biome_id)] = clampi(DictRead.get_int(biomes_given, str(biome_id), division.size), 20, 100000)
 		def.divisions[division.world] = division
 	for entry: Dictionary in DictRead.get_dict_array(data, "names"):
 		var names_here: Names = Names.new()
@@ -118,6 +125,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RegionsDef
 	def.troop = maxi(DictRead.get_int(control, "troop", def.troop), 0)
 	def.troops_most = clampi(DictRead.get_int(control, "troops_most", def.troops_most), 0, 100)
 	def.troop_reach = clampi(DictRead.get_int(control, "troop_reach", def.troop_reach), 0, MOST_REACH)
+	def.through_water = clampi(DictRead.get_int(control, "through_water", def.through_water), 0, 100)
 	var weights_given: Dictionary = DictRead.get_dict(control, "weights")
 	for site_id: Variant in weights_given:
 		def.weights[str(site_id)] = maxi(DictRead.get_int(weights_given, str(site_id), 1), 0)

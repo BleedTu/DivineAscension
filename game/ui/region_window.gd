@@ -51,7 +51,7 @@ func refresh() -> void:
 		_add(right, Lang.t("People"), _people())
 	elif not lives.ocean:
 		right.add_child(Parchment.box(Parchment.label(Lang.t("Out of your sight: you do not know how its people live."), Parchment.FADED_INK)))
-	if not lives.ocean:
+	if not state.worlds[world].regions.is_open_ocean(region):
 		_add(right, Lang.t("Control of the region"), _control())
 	var goods: RegionInfo.Goods = RegionInfo.goods(world, region)
 	if not goods.made.is_empty():

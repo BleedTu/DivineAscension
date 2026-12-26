@@ -48,6 +48,12 @@ Made while the creative lead steers the work from afar and cannot start the game
    - Is it a good temptation to turn your own soldiers into Deep Ones?
    - *Decided:* for now only the cult gets "Commands the Corrupted" (part 5). Until the cult is built, only the cheat gives it.
 
+11. **A sea floor with room** (made after the creative lead was back). *Try:* a new game on Continent and one on Great Ocean, with F12, Map, fog off; the Underwater World with the world buttons, and C for the control views.
+   - Is there enough room now for spires and patrols in the corals?
+   - Are there enough animals? About 70 groups from the start instead of 23.
+   - Do the regions make sense, and is half of a strength through the water right?
+   - Is the Angler a good fright, and the reward of the Silent Monolith worth the madness?
+
 *Made just before, in the game folder already:* bigger Outlaw Holds with two raiding parties, and camps that refill faster.
 
 ## What the game is to become
@@ -126,6 +132,15 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 - ✅ They hold the Drowned Ruins, are hostile to everything and hunt what wanders in. The Naga raid them now and then.
 - ✅ **10 units:** Ravager, Spearfisher, Reefguard, Lurker, Tidecaller, Devourer, Abyssal Behemoth, Deep One Queen, Ancient Sentinel, Ancient Dreamseer. The cultists and the Undead Servant come with the cult (part 5).
 - *Waits for the cult:* they give up and join the Dream-Touched Herald when they recognise him.
+
+**🔶 2e. A sea floor with room, and its peoples** (decided on 2026-12-26; each step is a branch)
+
+- ✅ A wider shelf, regions of its own, three times as many animals, and nine more sites with their inhabitants. More water in two world types: Continent 42%, Great Ocean 60%.
+- The Naga people: gatherers, guardians, elders, the Queen and her princesses, with homes.
+- The Legion at home: coral spires with hundreds of Carapace, patrols, pursuit and the alarm.
+- The Legion's growth: queens, eggs, food and new nests, abandoned nests and lone squads.
+- The ancient Deep Ones: 300 to 400 in each city, and how they carry off Naga.
+- Ruling over other races.
 
 ### ✅ Part 3. Madness
 

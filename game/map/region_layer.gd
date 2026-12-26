@@ -253,7 +253,7 @@ func _region_picture(world: WorldMap) -> ImageTexture:
 func _outline_picture(state: GameState) -> ImageTexture:
 	var picture: Image = Image.create_empty(_map.list.size(), 1, false, Image.FORMAT_RGBA8)
 	for region: int in _map.list.size():
-		if _map.list[region].ocean or not RegionControl.known_to(Game.content, state, state.current().id, _world, region):
+		if _map.is_open_ocean(region) or region == _map.rock or not RegionControl.known_to(Game.content, state, state.current().id, _world, region):
 			continue
 		var commander: int = Population.commander_of(Game.content, state, _world, region)
 		if commander >= 0:
@@ -274,7 +274,9 @@ func _draw_names() -> void:
 	var me: int = state.current().id
 	for index: int in _map.list.size():
 		var region: RegionMap.Region = _map.list[index]
-		if vision != MapVision.LAND and not region.ocean and Sight.explored(state, me, WorldPos.at(_world, region.centre)):
+		if index == _map.rock:
+			continue
+		if vision != MapVision.LAND and not _map.is_open_ocean(index) and Sight.explored(state, me, WorldPos.at(_world, region.centre)):
 			_names.draw_set_transform(Vector2.ZERO)
 			_draw_box(_names, region.centre, NAME_COLOR)
 			_names.draw_set_transform((Vector2(region.centre) + Vector2(0.5, 0.0)) * MapView.TILE, 0.0, Vector2.ONE / _zoom)

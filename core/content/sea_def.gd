@@ -3,7 +3,8 @@ extends RefCounted
 ## How a world beneath another one's sea is made (generator type "sea" in data/worlds.json, [SeaGenerator]) and what its biomes are
 ## like: how far one sees there and how the water looks. The sea above decides the biome of every tile; under land is rock.
 
-## Where a biome lies: under warm or cold shallows, along the edge between shallow and deep, under the deep, or in a few patches.
+## Where a biome lies: on the shelf (under the shallows and a little beyond them), warm or cold, along the edge where it drops, under the
+## deep, or in a few patches.
 const WARM: String = "warm"
 const COLD: String = "cold"
 const EDGE: String = "edge"
@@ -93,6 +94,14 @@ var biomes: Array[Biome] = []
 var patch_waters: int = 520
 var patch_size: Vector2i = Vector2i(20, 40)
 var patch_shore: int = 0
+## The shelf goes on this many tiles beneath the deep sea before the edge drops away, the edge is this many tiles wide, and both wander by up
+## to this many tiles.
+var shelf: float = 0.0
+var slope: float = 1.0
+var bend: float = 0.0
+## But of what lies beneath the deep sea the shelf and the edge take at most so much (percent), so that narrow seas keep their depths.
+var shelf_most: int = 100
+var edge_most: int = 100
 ## The currents: how many on a map of the base size, how many tiles long, how many tiles a month they carry, and how much of their way
 ## (shares) they are one, two and three tiles broad.
 var currents: int = 2
@@ -111,6 +120,12 @@ static func from_dict(data: Dictionary, world_id: String, errors: PackedStringAr
 	def.smallest = maxi(DictRead.get_int(data, "smallest", def.smallest), 1)
 	def.north = clampf(DictRead.get_float(data, "north", def.north), 0.0, 1.0)
 	def.groves = clampi(DictRead.get_int(data, "groves"), 0, 100)
+	var step_down: Dictionary = DictRead.get_dict(data, "shelf")
+	def.shelf = clampf(DictRead.get_float(step_down, "reach", def.shelf), 0.0, 40.0)
+	def.slope = clampf(DictRead.get_float(step_down, "edge", def.slope), 0.0, 40.0)
+	def.bend = clampf(DictRead.get_float(step_down, "bend", def.bend), 0.0, 20.0)
+	def.shelf_most = clampi(DictRead.get_int(step_down, "shelf_most", def.shelf_most), 0, 100)
+	def.edge_most = clampi(DictRead.get_int(step_down, "edge_most", def.edge_most), 0, 100)
 	var spots: Dictionary = DictRead.get_dict(data, "patches")
 	def.patch_waters = maxi(DictRead.get_int(spots, "waters", def.patch_waters), 1)
 	def.patch_size = _span(spots, "size", def.patch_size)

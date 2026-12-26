@@ -66,6 +66,10 @@ var width: int = 0
 ## The region of every tile, row by row.
 var tiles: PackedInt32Array = PackedInt32Array()
 var list: Array[Region] = []
+## Regions beneath the sea ([SeabedRegions]): nobody lives there, but unlike the open ocean they are controlled like land. The solid rock
+## under the land is one of them, number [member rock] (-1: none).
+var seabed: bool = false
+var rock: int = -1
 ## Whether people live there: [method Population.start] has settled them.
 var peopled: bool = false
 ## Each player's strength (0 to 100) on every tile, by player id, then tile. Set it with [method set_strength].
@@ -78,8 +82,8 @@ var cells: Array[PackedInt32Array] = []
 var present: Array[PackedByteArray] = []
 ## The land regions beside each region.
 var beside: Array[PackedInt32Array] = []
-## Which tiles are part of an ocean region (1).
-var open_sea: PackedByteArray = PackedByteArray()
+## The tiles of [method closed_tiles].
+var closed: PackedByteArray = PackedByteArray()
 ## Counts the changes of [member strength].
 var version: int = 0
 var index_key: Vector2i = Vector2i(-1, -1)
@@ -87,9 +91,9 @@ var index_key: Vector2i = Vector2i(-1, -1)
 var sites: Array[Array] = []
 var paying: Array[Array] = []
 var worth: Array[PackedFloat32Array] = []
-## The sites of each region that pay something in the world beneath its sea.
-var sunken: Array[Array] = []
-## A world lies beneath its sea: the open ocean can be controlled.
+## Tiles with water above and beneath them, through which strength carries ([method RegionControl.wet_tiles]).
+var wet: PackedInt32Array = PackedInt32Array()
+## A world lies beneath its sea: the open ocean can be controlled, from below.
 var has_depths: bool = false
 ## Who holds the site on each region's main tile ([constant NO_CENTRE] when none stands there).
 var centre_owner: PackedInt32Array = PackedInt32Array()
@@ -102,6 +106,11 @@ var control_key: Vector3i = Vector3i(-1, -1, -1)
 
 const NO_CENTRE: int = -99
 const UNKNOWN_MASTER: int = -99
+
+
+## Whether [param region] is open ocean, on the surface.
+func is_open_ocean(region: int) -> bool:
+	return list[region].ocean and not seabed
 
 
 func region_at(cell: Vector2i) -> int:
@@ -176,13 +185,13 @@ func neighbours_of(region: int) -> PackedInt32Array:
 	return beside[region]
 
 
-## Which tiles nobody can have strength on.
-func ocean_tiles() -> PackedByteArray:
-	if open_sea.is_empty():
-		open_sea.resize(tiles.size())
+## Which tiles nobody can have strength on (1): the open ocean when nothing lies beneath it, and solid rock.
+func closed_tiles() -> PackedByteArray:
+	if closed.is_empty():
+		closed.resize(tiles.size())
 		for tile: int in tiles.size():
-			open_sea[tile] = 1 if list[tiles[tile]].ocean else 0
-	return open_sea
+			closed[tile] = 1 if tiles[tile] == rock or (is_open_ocean(tiles[tile]) and not has_depths) else 0
+	return closed
 
 
 ## Makes room for the strength of [param players] players.
@@ -219,6 +228,8 @@ func to_dict() -> Dictionary:
 			told[str(region)] = Marshalls.raw_to_base64(here)
 		levels.append(told)
 	var data: Dictionary = {"width": width, "regions": regions, "runs": Array(runs), "strength": levels}
+	if seabed:
+		data["rock"] = rock
 	if peopled:
 		var people: Array[Array] = []
 		for region: Region in list:
@@ -240,6 +251,8 @@ static func people_from(data: Dictionary) -> Dictionary[String, int]:
 static func from_dict(data: Dictionary, tile_count: int) -> RegionMap:
 	var made: RegionMap = RegionMap.new()
 	made.width = DictRead.get_int(data, "width")
+	made.seabed = data.has("rock")
+	made.rock = DictRead.get_int(data, "rock", -1)
 	for entry: Variant in DictRead.get_array(data, "regions"):
 		var raw: Array = entry if entry is Array else []
 		if raw.size() < 9:

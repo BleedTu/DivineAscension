@@ -23,7 +23,7 @@
 	},
 	"madness": {
 		"_comment": "Hidden points that wear down minds (core/rules/madness.gd); every 25 are a level: Uneasy, Haunted, Unhinged, Broken, Lost. biomes: points for a month there (ids of a sea's biomes); sites: for a month beside such a site (only the worst source counts); battle: for a battle against units with this tag. fades: points lost a month away from all sources, below the third level. deserts: how likely a Broken soldier walks off each month, in percent. becomes: which unit a Lost one turns into, by its size and how it fought. faction: whom they join.",
-		"biomes": {"drowned_ruins": 5, "abyss": 8}, "sites": {"temple_of_the_sleeper": 15}, "battle": {"tag": "deep_one", "points": 3},
+		"biomes": {"drowned_ruins": 5, "abyss": 8}, "sites": {"temple_of_the_sleeper": 15, "silent_monolith": 15, "trench_edge": 15}, "battle": {"tag": "deep_one", "points": 3},
 		"fades": 3, "deserts": 10, "faction": "deep_ones",
 		"becomes": {"huge": "abyssal_behemoth", "large": "deep_one_devourer", "caster": "deep_one_tidecaller", "shooter": "deep_one_spearfisher", "shield": "deep_one_reefguard", "swift": "deep_one_lurker", "other": "deep_one_ravager"}
 	},

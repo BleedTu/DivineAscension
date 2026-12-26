@@ -9,6 +9,7 @@ extends RefCounted
 ##    A lake goes whole to the region that reaches it first, and the shallows go to the land near them.
 ## 3. The open ocean is divided the same way for itself: no region has both land and ocean ([method _zones]).
 ## 4. Regions left with little land (or little ocean) join the neighbour they share the longest border with.
+## 5. A world beneath the sea is divided another way ([SeabedRegions]).
 ##
 ## Uses random numbers of its own, made from the game's seed, so the land is the same with regions as without.
 
@@ -40,6 +41,8 @@ static func make(content: ContentDB, state: GameState, world: int) -> RegionMap:
 	if not content.regions.divisions.has(map.def_id):
 		return null
 	var division: RegionsDef.Division = content.regions.divisions[map.def_id]
+	if content.get_world(map.def_id).sea != null:
+		return SeabedRegions.make(content, state, world, division)
 	var rng: GameRng = state.rng.derived(["regions", world])
 	var land: PackedByteArray = land_of(content, map)
 	var centres: Array[Vector2i] = _centres(content, state, world, division, land, rng)
@@ -61,7 +64,7 @@ static func make(content: ContentDB, state: GameState, world: int) -> RegionMap:
 	for index: int in centres.size():
 		smallest.append(maxi(roundi((division.size if index < of_land else division.ocean) * SMALLEST), 1))
 	_join_small(made, counted, zones, centres, smallest, _home_cells(state, world))
-	_describe(content, made, state, world, counted, zones, centres, rng)
+	describe(content, made, state, world, counted, zones, centres, rng)
 	return made
 
 
@@ -461,7 +464,7 @@ static func _join_small(made: RegionMap, land: PackedByteArray, zones: PackedByt
 
 ## Gives every region its centre, middle, main terrain and a name no other has (while names last). [param land]: the
 ## tiles that count, of the ocean's regions their water.
-static func _describe(content: ContentDB, made: RegionMap, state: GameState, world: int, land: PackedByteArray, zones: PackedByteArray, centres: Array[Vector2i],
+static func describe(content: ContentDB, made: RegionMap, state: GameState, world: int, land: PackedByteArray, zones: PackedByteArray, centres: Array[Vector2i],
 		rng: GameRng) -> void:
 	var map: WorldMap = state.worlds[world]
 	var sums: PackedVector2Array = PackedVector2Array()

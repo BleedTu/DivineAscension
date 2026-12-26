@@ -17,7 +17,7 @@ var tiles: PackedByteArray = PackedByteArray()
 ## Clouds that drift across this world every month ([CloudDrift]); empty on most worlds.
 var drifts: Array[Drift] = []
 ## For a world beneath the sea ([SeaDef]): which world lies above it, tile over tile, whose regions are its own too ([method
-## RegionControl.ground_of]); -1 for every other.
+## RegionControl.joined_to]); -1 for every other.
 var above: int = -1
 ## The currents beneath the sea ([Depths]); empty on other worlds.
 var currents: Array[Current] = []

@@ -1,5 +1,5 @@
 {
-	"_comment": "Regions and control (a trial; new games turn it off or on, README). worlds = the worlds divided into regions, and how: size = about how many land tiles a region has; water = terrain that does not count as land: it belongs to the region that reaches it first, borders run on through it, and a lake of up to lake tiles belongs whole to one region (the sea at the map's edge is never a lake); deep = the water of the open ocean, which has regions of its own of about ocean tiles, never one with land (a patch of it smaller than pocket tiles, or in a lake, stays with the land around it; nobody controls the ocean yet); isle = land cut off by the ocean is a region of its own from this many land tiles, less belongs to the ocean around it; cross = how hard terrain is to cross for a growing region, so borders follow mountains and shores (missing: the terrain's move_cost). names = made-up names by a region's main terrain: a word of first with one of last (the first entry is for every terrain not named). All names are placeholders for the creative lead's.",
+	"_comment": "Regions and control (a trial; new games turn it off or on, README). worlds = the worlds divided into regions, and how: size = about how many land tiles a region has; water = terrain that does not count as land: it belongs to the region that reaches it first, borders run on through it, and a lake of up to lake tiles belongs whole to one region (the sea at the map's edge is never a lake); deep = the water of the open ocean, which has regions of its own of about ocean tiles, never one with land (a patch of it smaller than pocket tiles, or in a lake, stays with the land around it; nobody controls the ocean yet); isle = land cut off by the ocean is a region of its own from this many land tiles, less belongs to the ocean around it; cross = how hard terrain is to cross for a growing region, so borders follow mountains and shores (missing: the terrain's move_cost). A world beneath the sea has only: size, water (its solid rock) and biomes = about how many tiles the regions of each biome have, by the biome's id in data/worlds.json. names = made-up names by a region's main terrain: a word of first with one of last (the first entry is for every terrain not named). All names are placeholders for the creative lead's.",
 	"worlds": [
 		{
 			"id": "mortal_realm",
@@ -11,10 +11,16 @@
 			"isle": 12,
 			"water": ["sea", "deep_sea", "fjord", "fjord_ice", "ford"],
 			"cross": { "ford": 7, "sea": 7, "deep_sea": 10, "fjord": 7, "fjord_ice": 7, "mountains": 9, "canyon_wall": 9, "glacier": 5, "stone": 4, "hills": 3, "swamp": 3 }
+		},
+		{
+			"id": "underwater",
+			"size": 130,
+			"water": ["sea_rock"],
+			"biomes": { "coral_gardens": 90, "kelp_pastures": 130, "jewel_terraces": 100, "drowned_ruins": 60, "abyss": 230 }
 		}
 	],
 	"control": {
-		"_comment": "Every faction has a strength from 0 to 100 on every tile. It moves by change points a month toward what it has there, added up: centre = everywhere in a region whose main tile it holds; seat (its home) or fort (a site of forts) = strength on that tile, fading to nothing past reach tiles (of several the strongest counts, they do not add up); towers = other sites that do the same, each with its own strength and reach (those that need soldiers only while they have them: crew in data/sites.json); troop = points per unit of an army, at most troops_most, fading past troop_reach tiles (an army in a region whose main tile belongs to someone it is not at war with is a guest and does not count); held = on the tile of a site it holds, only there. A faction's control of a tile is its share: its strength out of 100, or out of everyone's strength together when that is more. Of what a held site makes each faction gets its control of that tile in percent, whoever holds the site; the rest is lost. A faction's control of a region is its control at the region's paying sites, counted by what they pay (without such sites: over all its land). bands = names for control. weights = how much a site counts when the main tiles are chosen (missing: 1 for a site that pays or a lair, else 0).",
+		"_comment": "Every faction has a strength from 0 to 100 on every tile. It moves by change points a month toward what it has there, added up: centre = everywhere in a region whose main tile it holds; seat (its home) or fort (a site of forts) = strength on that tile, fading to nothing past reach tiles (of several the strongest counts, they do not add up); towers = other sites that do the same, each with its own strength and reach (those that need soldiers only while they have them: crew in data/sites.json); troop = points per unit of an army, at most troops_most, fading past troop_reach tiles; through_water = percent of a strength on a tile of the sea that also counts on the ground beneath it, and the other way (an army in a region whose main tile belongs to someone it is not at war with is a guest and does not count); held = on the tile of a site it holds, only there. A faction's control of a tile is its share: its strength out of 100, or out of everyone's strength together when that is more. Of what a held site makes each faction gets its control of that tile in percent, whoever holds the site; the rest is lost. A faction's control of a region is its control at the region's paying sites, counted by what they pay (without such sites: over all its land). bands = names for control. weights = how much a site counts when the main tiles are chosen (missing: 1 for a site that pays or a lair, else 0).",
 		"change": 10,
 		"centre": 40,
 		"held": 30,
@@ -23,9 +29,10 @@
 		"troop": 2,
 		"troops_most": 40,
 		"troop_reach": 3,
-		"weights": { "citadel": 4, "villa": 4, "senator_villa": 4, "capitolum_palace": 5, "imperial_fortress": 4, "imperial_castle": 3, "imperial_camp": 2, "town": 3, "deep_ironworks": 2 },
-		"forts": ["citadel", "villa", "senator_villa", "capitolum_palace", "imperial_fortress", "imperial_castle"],
-		"towers": { "rebel_camp": { "strength": 50, "reach": 5 }, "guard_tower": { "strength": 40, "reach": 5 } },
+		"through_water": 50,
+		"weights": { "citadel": 4, "villa": 4, "senator_villa": 4, "capitolum_palace": 5, "imperial_fortress": 4, "imperial_castle": 3, "imperial_camp": 2, "town": 3, "deep_ironworks": 2, "naga_palace": 6, "drowned_palace": 5, "sunken_city": 4, "carapace_nest": 3 },
+		"forts": ["citadel", "villa", "senator_villa", "capitolum_palace", "imperial_fortress", "imperial_castle", "naga_palace", "drowned_palace"],
+		"towers": { "rebel_camp": { "strength": 50, "reach": 5 }, "guard_tower": { "strength": 40, "reach": 5 }, "sentinel_pillars": { "strength": 40, "reach": 5 } },
 		"bands": [
 			{ "id": "wild", "from": 0 },
 			{ "id": "contested", "from": 20 },
@@ -76,6 +83,21 @@
 		  "last": ["barren", "fell", "gard", "heim", "holm", "mark", "ness", "reach", "sund", "vik", "waste", "wold"] },
 		{ "terrain": ["deep_sea"],
 		  "first": ["Abyss", "Anchor", "Black", "Blind", "Cold", "Drown", "Grey", "Hollow", "Kraken", "Leviathan", "Lost", "Moon", "Pearl", "Salt", "Silent", "Siren", "Storm", "Whale"],
-		  "last": ["current", "deep", "drift", "gulf", "main", "reach", "sound", "swell", "tide", "trench", "waste", "water"] }
+		  "last": ["current", "deep", "drift", "gulf", "main", "reach", "sound", "swell", "tide", "trench", "waste", "water"] },
+		{ "terrain": ["coral_reef", "sand_shelf", "seagrass"],
+		  "first": ["Amber", "Anemone", "Blush", "Bright", "Crimson", "Fan", "Gold", "Lantern", "Pearl", "Polyp", "Rose", "Shell", "Star", "Sting", "Sun", "Urchin", "Violet", "Wrasse"],
+		  "last": ["bank", "bloom", "crown", "garden", "horn", "maze", "reef", "shallows", "shelf", "spur", "terrace", "thicket"] },
+		{ "terrain": ["kelp_forest", "kelp_clearing", "cold_rock"],
+		  "first": ["Bladder", "Brine", "Cold", "Dim", "Green", "Long", "Mussel", "Old", "Otter", "Ribbon", "Seal", "Slow", "Sway", "Tangle", "Urchin", "Wrack"],
+		  "last": ["canopy", "drift", "forest", "grove", "holdfast", "meadow", "pasture", "stalks", "tangle", "wood"] },
+		{ "terrain": ["terrace_steps", "serpent_halls", "shelf_drop"],
+		  "first": ["Agate", "Coil", "Emerald", "Fang", "Gilded", "Hood", "Jade", "Jewel", "Lapis", "Nacre", "Opal", "Scale", "Serpent", "Temple", "Topaz"],
+		  "last": ["brink", "cascade", "court", "descent", "gate", "ledge", "rise", "stair", "steps", "terrace", "walk"] },
+		{ "terrain": ["ruin_streets", "collapsed_halls", "wrong_stone"],
+		  "first": ["Drowned", "Dream", "Fallen", "Hush", "Lost", "Mute", "Nameless", "Sleeper", "Sunken", "Whisper"],
+		  "last": ["ark", "crypt", "fane", "hold", "quarter", "rest", "vault", "ward"] },
+		{ "terrain": ["abyssal_plain", "vent_field", "trench"],
+		  "first": ["Angler", "Ash", "Black", "Blind", "Bone", "Cinder", "Cold", "Crush", "Dread", "Hollow", "Leviathan", "Marrow", "Mute", "Night", "Silt", "Starless", "Vent"],
+		  "last": ["basin", "deep", "drop", "fall", "floor", "gulf", "hollow", "pit", "plain", "reach", "trench", "void"] }
 	]
 }
