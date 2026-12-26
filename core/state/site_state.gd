@@ -39,6 +39,9 @@ var remembers: Array[int] = []
 var store: int = 0
 var eaten: int = 0
 var raising: String = ""
+## A nest of a swarm ([Hive]): its eggs, and for how many months a royal egg has been fed.
+var eggs: int = 0
+var royal: int = 0
 ## How many months the food of a place that lives on caravans lasts ([Caravans]); from 0 down how long it has had none, [constant NO_LARDER] for all others.
 var larder: int = NO_LARDER
 ## Its people fled when it was taken: nobody replaces its guards until settlers come ([Settlers]).
@@ -104,6 +107,10 @@ func to_dict() -> Dictionary:
 		data["raising"] = raising
 	if cleared:
 		data["cleared"] = true
+	if eggs > 0:
+		data["eggs"] = eggs
+	if royal > 0:
+		data["royal"] = royal
 	if larder != NO_LARDER:
 		data["larder"] = larder
 	if emptied:
@@ -145,6 +152,8 @@ static func from_dict(data: Dictionary) -> SiteState:
 	site.store = maxi(DictRead.get_int(data, "store"), 0)
 	site.eaten = maxi(DictRead.get_int(data, "eaten"), 0)
 	site.raising = DictRead.get_string(data, "raising")
+	site.eggs = maxi(DictRead.get_int(data, "eggs"), 0)
+	site.royal = maxi(DictRead.get_int(data, "royal"), 0)
 	site.larder = DictRead.get_int(data, "larder", NO_LARDER)
 	site.emptied = DictRead.get_bool(data, "emptied", false)
 	site.cleared = DictRead.get_bool(data, "cleared", false)

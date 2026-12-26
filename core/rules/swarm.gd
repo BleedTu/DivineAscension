@@ -3,7 +3,7 @@ extends RefCounted
 ## Independents who hold a territory together ([SwarmDef]): the Carapace Legion in the corals. They have no ruler; what each group does follows from
 ## what it sees and hears.
 ##
-## - Hundreds stand in their spires, never far from a nest or the next spire, and more grow there every month ([Independents]).
+## - Hundreds stand in their spires, never far from a nest or the next spire, and more come from the nests ([Hive]).
 ## - Each spire sends out a patrol. It walks from spire to spire in a circle, rests at each for some months, and turns back where the corals end.
 ## - Whoever enters their land and is seen, by a patrol or from a spire or nest, which then sends some of its own, is attacked, however strong, and
 ##   followed as long as they are on that land. Those who leave it are let go: the patrol walks on, the others go home. Only the old posts of NPC factions ([NpcFactions]) are left alone.
@@ -16,6 +16,8 @@ extends RefCounted
 const SHELL: String = "alarm_shell"
 ## How many months of walking they look ahead for their way.
 const WALK_MONTHS: int = 12
+## The same for the way home, which slow groups may walk for long.
+const HOME_MONTHS: int = 48
 ## How much longer than twice the straight way a patrol's way to the next spire may be, in action points.
 const DETOUR: int = 8
 ## Those called gather within so many tiles of whom they go for.
@@ -94,7 +96,7 @@ static func month_passed(content: ContentDB, state: GameState, fought: Array[Gam
 			continue
 		events.append_array(_hear(content, state, band, world, homes, fought))
 		_send_patrols(content, state, band.swarm, homes)
-		events.append_array(_move(content, state, band.swarm, world, homes))
+		events.append_array(_move(content, state, band, world, homes))
 	return events
 
 
@@ -240,8 +242,9 @@ static func _round_of(swarm: SwarmDef, homes: Array[SiteState], from: SiteState)
 
 # --- Every month ---
 
-static func _move(content: ContentDB, state: GameState, swarm: SwarmDef, world: int, homes: Array[SiteState]) -> Array[GameEvent]:
+static func _move(content: ContentDB, state: GameState, legion: BandDef, world: int, homes: Array[SiteState]) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
+	var swarm: SwarmDef = legion.swarm
 	var intruders: Array[ArmyState] = _intruders(content, state, swarm, world, homes)
 	for home: SiteState in homes:
 		for other: ArmyState in intruders:
@@ -252,7 +255,10 @@ static func _move(content: ContentDB, state: GameState, swarm: SwarmDef, world: 
 	for army: ArmyState in state.armies_of(GameState.NEUTRAL, true).duplicate():
 		if army.pos.world != world or not leads(content, army) or army.attack_target != null or army.ap <= 0:
 			continue
-		if army.units.size() < swarm.few:
+		if Hive.minds_itself(content, army):
+			events.append_array(Hive.walk(content, state, legion, army, homes, taken))
+			continue
+		if army.units.size() < swarm.few and army.band.home >= 0:
 			# Too few to fight on: they join the others.
 			events.append_array(_go_home(content, state, army, homes, taken))
 			continue
@@ -262,8 +268,11 @@ static func _move(content: ContentDB, state: GameState, swarm: SwarmDef, world: 
 			band.errand = BandState.RAID
 			if _waits(content, state, swarm, army, prey):
 				continue
-			events.append_array(_go(content, state, army, prey.pos, taken))
-			continue
+			var chase: Array[GameEvent] = _go(content, state, army, prey.pos, taken)
+			events.append_array(chase)
+			# Whom it cannot get at it leaves alone.
+			if not chase.is_empty():
+				continue
 		var alarm: SwarmAlarm = _alarm_near(state, swarm, army)
 		if alarm != null:
 			band.errand = BandState.RAID
@@ -272,7 +281,14 @@ static func _move(content: ContentDB, state: GameState, swarm: SwarmDef, world: 
 			continue
 		if band.def_id == swarm.march:
 			events.append_array(_go_home(content, state, army, homes, taken))
+		elif band.def_id != swarm.patrol:
+			events.append_array(Hive.walk(content, state, legion, army, homes, taken))
 		else:
+			var hunted: Variant = Hive.hunt(content, state, swarm, army, homes, taken) if swarm.hive != null else null
+			if hunted is Array:
+				var way: Array[GameEvent] = hunted
+				events.append_array(way)
+				continue
 			events.append_array(_walk_round(content, state, swarm, army, homes, taken))
 	return events
 
@@ -334,10 +350,12 @@ static func _go_home(content: ContentDB, state: GameState, army: ArmyState, home
 	army.band.home = home.id
 	var events: Array[GameEvent] = []
 	if Bands._gap(home.pos, army.pos) > 1:
-		events = _go(content, state, army, home.pos, taken)
+		events = _go(content, state, army, home.pos, taken, HOME_MONTHS)
 	if Bands._gap(home.pos, army.pos) <= 1:
 		var guard: ArmyState = Bands.guard_of(state, home)
 		if guard != null:
+			if army.band.food > 0:
+				Hive.bring(band_of(content).swarm, homes, army, home.pos)
 			guard.units.append_array(army.units)
 			state.remove_army(army.id)
 		else:
@@ -370,6 +388,8 @@ static func _walk_round(content: ContentDB, state: GameState, swarm: SwarmDef, a
 		if band.errand == BandState.PATROL and not army.pos.equals(goal.pos):
 			band.errand = BandState.REST
 			band.idle = state.rng.range_int(swarm.rest.x, swarm.rest.y)
+			if swarm.hive != null:
+				Hive.bring(swarm, homes, army, goal.pos)
 			return []
 		var next: SiteState = _next(swarm, homes, goal, band)
 		if next == null:
@@ -415,10 +435,33 @@ static func _step_aside(content: ContentDB, state: GameState, army: ArmyState, s
 	return []
 
 
+## Its move on a long way to [param to], which is worked out once and remembered ([member BandState.route]).
+static func _planned(content: ContentDB, state: GameState, army: ArmyState, to: WorldPos, taken: Dictionary[Vector3i, bool], months: int) -> Bands.Move:
+	var route: Array[Vector2i] = army.band.route
+	var costs: Dictionary[String, int] = Bands._costs(content, army)
+	var at: int = route.rfind(army.pos.cell) if not route.is_empty() and route[route.size() - 1] == to.cell else -1
+	if at < 0:
+		var graph: Pathfinder.Graph = Pathfinder.Graph.new()
+		graph.content = content
+		graph.worlds = state.worlds
+		graph.costs = costs
+		var reach: Pathfinder.Reach = Pathfinder.reachable(graph, Pathfinder.node(army.pos), army.ap * months, {}, Pathfinder.node(to))
+		army.band.lose_way()
+		if not reach.can_reach(Pathfinder.node(to)):
+			return null
+		route = [army.pos.cell]
+		for node: Vector3i in reach.path_to(Pathfinder.node(to)):
+			route.append(Vector2i(node.x, node.y))
+		army.band.route = route
+		at = 0
+	return Bands._along(content, state, army, route.slice(at + 1), to, taken, costs)
+
+
 ## [param army] goes as far toward [param to] as it gets this month, and attacks when enemies are there and in reach.
 static func _go(content: ContentDB, state: GameState, army: ArmyState, to: WorldPos, taken: Dictionary[Vector3i, bool],
 		months: int = WALK_MONTHS) -> Array[GameEvent]:
-	var move: Bands.Move = Bands._walk_to(content, state, army, to, taken, months)
+	var move: Bands.Move = _planned(content, state, army, to, taken, months) if months > WALK_MONTHS or army.band.def_id == band_of(content).swarm.patrol \
+		else Bands._walk_to(content, state, army, to, taken, months)
 	if move == null:
 		return []
 	if not move.path.is_empty():

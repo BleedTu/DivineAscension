@@ -317,10 +317,13 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 		else:
 			site.def_id = def.cleared_into
 	site.lair_age = 0
+	var eggs: GameEvent = Hive.take_eggs(state, site, army)
 	Broods.forget(site)
 	var fled: GameEvent = Settlers.flee(content, state, site, army)
 	site.owner = army.owner
 	events.append(GameEvent.make(GameEvent.SITE_CAPTURED, {"site": site.id, "player": army.owner, "from": previous}))
+	if eggs != null:
+		events.append(eggs)
 	if fled != null:
 		events.append(fled)
 	var hidden: GameEvent = Relics.found(content, state, army, site)

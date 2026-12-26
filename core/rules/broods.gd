@@ -36,6 +36,8 @@ static func forget(site: SiteState) -> void:
 	site.store = 0
 	site.eaten = 0
 	site.raising = ""
+	site.eggs = 0
+	site.royal = 0
 
 
 ## What the camp saves its food for: once chosen, at random among what it can raise by now, it stays with it.

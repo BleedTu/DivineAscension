@@ -136,7 +136,7 @@ func test_a_nest_raises_greater_creatures_the_more_it_ate() -> void:
 		assert_lt(nest.store, food)
 		if guard.units.size() == kinds.most:
 			guard.units = guard.units.filter(func(unit: UnitState) -> bool: return unit.def_id == "carapace_broodmother")
-	assert_eq(seen.size(), 9, "all nine kinds in the end")
+	assert_eq(seen.size(), 8, "all kinds but the Broodmother, who comes from a royal egg ([Hive])")
 
 
 func test_whoever_takes_the_nest_ends_its_growth() -> void:

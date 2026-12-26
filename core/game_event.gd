@@ -61,6 +61,8 @@ const PLACE_REBUILT: String = "place_rebuilt"
 const QUEEN_TRAVELS: String = "queen_travels"
 ## An alarm shell sounded in a battle ([Swarm]): band, pos, against (the player who fights them, -1 for nobody), groups and count (who set out).
 const SWARM_CALLED: String = "swarm_called"
+## The eggs of a nest became food of whoever took it ([Hive]): player, site, food, pos.
+const EGGS_TAKEN: String = "eggs_taken"
 ## Gatherers of an NPC faction settled at somebody's site ([Gatherers]): site, owner, by (player), band, months, pos.
 const SITE_BLOCKED: String = "site_blocked"
 ## A site began to rumble (it erupts when the month ends), erupted, or has run dry: site, owner, pos.
