@@ -471,13 +471,13 @@ func _battle_tab() -> Control:
 	tab.add_child(defence)
 	var walls: OptionButton = OptionButton.new()
 	walls.focus_mode = Control.FOCUS_NONE
-	for named: String in ["No wall", "Palisade (town)", "Stone wall (citadel)", "Guard tower"]:
+	for named: String in ["No wall", "Palisade (town)", "Stone wall (citadel)", "Guard tower", "Anemones (Naga city)", "Anemones (outpost)"]:
 		walls.add_item(named)
 	defence.add_child(walls)
 	var charge: CheckBox = _check("Defenders charge from the gate", false)
 	defence.add_child(charge)
 	setting.add_child(_button("Fight", func() -> void:
-		arena.call(_attackers.text, _defenders.text, _picked(_terrain_pick), ["", "town_palisade", "citadel_walls", "guard_tower"][walls.selected], int(_battle_seed.value),
+		arena.call(_attackers.text, _defenders.text, _picked(_terrain_pick), ["", "town_palisade", "citadel_walls", "guard_tower", "anemone_garden", "anemone_belt"][walls.selected], int(_battle_seed.value),
 			ArmyState.ORDER_SORTIE if charge.button_pressed else ArmyState.ORDER_AUTO)))
 	tab.add_child(ModalPanel.header("Replays"))
 	tab.add_child(_button("Show the last battle again", func() -> void:

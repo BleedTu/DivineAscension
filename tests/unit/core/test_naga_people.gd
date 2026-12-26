@@ -150,3 +150,32 @@ func test_naga_who_find_it_carry_it_home() -> void:
 			army.rest(core.content)
 	assert_true(home)
 	assert_true(state.relics_home.has("naga"))
+
+
+func test_the_last_city_stands_by_the_palace_with_bastions_and_outposts_far_out() -> void:
+	assert_eq(_sites("naga_city").size(), 1)
+	var city: SiteState = _sites("naga_city")[0]
+	assert_lte(Gatherers._gap(city.pos, _sites("naga_palace")[0].pos), 7)
+	assert_gt(_sites("naga_bastion").size(), 0)
+	assert_gt(_sites("naga_outpost").size(), 0)
+	for site: SiteState in [city] + _sites("naga_bastion") + _sites("naga_outpost"):
+		assert_eq(site.owner, naga.id)
+		assert_false(state.armies_at(site.pos).is_empty(), "%s is guarded" % site.def_id)
+		assert_false(core.content.get_battle_layout(core.content.get_site(site.def_id).battle_layout).belt.is_empty())
+
+
+func test_the_watch_leaves_the_city_and_comes_home() -> void:
+	var city: WorldPos = _sites("naga_city")[0].pos
+	var away: Dictionary[int, bool] = {}
+	var back: Dictionary[int, bool] = {}
+	for month: int in 14:
+		for seat: int in 2:
+			core.submit(EndTurnCommand.create(state.current().id))
+		for army: ArmyState in state.armies_of(naga.id, true):
+			if army.band != null and army.band.def_id in ["naga_city_watch", "naga_gate_watch"]:
+				if not army.pos.equals(city):
+					away[army.id] = true
+				elif away.has(army.id):
+					back[army.id] = true
+	assert_gt(away.size(), 0, "it goes out")
+	assert_gt(back.size(), 0, "and comes home")

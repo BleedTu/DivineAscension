@@ -39,6 +39,8 @@ class Warband:
 	var takes_sites: bool = false
 	## It looks for the faction's lost treasure ([Relics]) instead of raiding the nearest place.
 	var searches: bool = false
+	## Guards of their home and the land around it: they leave animals alone that hunt nobody.
+	var watch: bool = false
 
 ## Its rulers ([Dynasty]): the units a queen and an heir are, the site where they are crowned, and how many months the throne stands empty:
 ## [least, most].
@@ -192,6 +194,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 		kind.against = DictRead.get_string(given, "against")
 		kind.takes_sites = DictRead.get_bool(given, "takes_sites", false)
 		kind.searches = DictRead.get_bool(given, "searches", false)
+		kind.watch = DictRead.get_bool(given, "watch", false)
 		if kind.packs.is_empty():
 			errors.append("faction '%s': a warband without packs" % def.id)
 		else:

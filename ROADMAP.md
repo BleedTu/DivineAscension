@@ -58,6 +58,7 @@ Made while the creative lead steers the work from afar and cannot start the game
    - Is it clear enough that something was lost, and where to bring it?
    - Is the Trident too tempting to give away, or not tempting enough?
    - The Naga find it themselves after 7 to 12 years. Too soon, too late?
+   - *The last city, bastions and outposts:* F12, Battle, "Anemones (Naga city)", in the Jewel Terraces: do the anemones hurt enough, and can you see what they do? On the map: are the patrols around the city and the outposts too many, too few?
 
 *Made just before, in the game folder already:* bigger Outlaw Holds with two raiding parties, and camps that refill faster.
 
@@ -141,7 +142,7 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 **🔶 2e. A sea floor with room, and its peoples** (decided on 2026-12-26; each step is a branch)
 
 - ✅ A wider shelf, regions of its own, three times as many animals, and nine more sites with their inhabitants. More water in two world types: Continent 42%, Great Ocean 60%.
-- ✅ The Naga people: gatherers, guardians, elders, the Queen and her three princesses, with settlements; the Temple of Neptune, the lost Trident, the search for it and the gift. *Waits for sprites:* the princess. *Waits for religion:* the marriage.
+- ✅ The Naga people: gatherers, guardians, elders, the Queen and her three princesses, with settlements; the Temple of Neptune, the lost Trident, the search for it and the gift; the last great city, bastions, outposts and their watches, with stinging anemones instead of walls. *Waits for sprites:* the princess, the anemones, the city, bastion and outpost. *Waits for religion:* the marriage.
 - The Legion at home: coral spires with hundreds of Carapace, patrols, pursuit and the alarm.
 - The Legion's growth: queens, eggs, food and new nests, abandoned nests and lone squads.
 - The ancient Deep Ones: 300 to 400 in each city, and how they carry off Naga.

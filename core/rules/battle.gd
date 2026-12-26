@@ -350,6 +350,9 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		for side: int in 2:
 			if side != strike.surprised:
 				_move_side(strike, side, wall, sortie)
+		_sting(strike)
+		if crowd.fighting[ATTACKER] == 0 or crowd.fighting[DEFENDER] == 0:
+			break
 		_attack_phase(strike)
 		_check_morale(content, fighters, crowd, start_counts, led, rng, round_number, report)
 		_wear_off(fighters, rng, round_number, report)
@@ -417,6 +420,9 @@ static func _move_side(strike: Strike, side: int, wall: Array[Vector2i], sortie:
 			continue
 		if fighter.routed:
 			_flee(fighter, field, crowd, round_number, report)
+		elif _stung(fighter, field) and strike.rng.range_int(1, 100) <= field.belt_of.holds:
+			# Caught in it for this round.
+			continue
 		elif fighter.returning and not homeward.is_empty():
 			_run_home(strike, fighter, homeward)
 		elif fighter.falling_back > 0 or (fighter.hit_and_run and fighter.charger and fighter.melee_rounds >= content.run_melee_rounds):
@@ -440,7 +446,7 @@ static func _move_side(strike: Strike, side: int, wall: Array[Vector2i], sortie:
 						<= _footprint_distance(fighter, fighter.cell, field, way) + content.focus_detour:
 					way = aim
 			for _step: int in BattleEffects.battle_move_of(fighter):
-				if not _step_toward_enemy(fighter, field, way, crowd) or _in_touch(fighter, crowd, ways):
+				if not _step_toward_enemy(fighter, field, way, crowd) or _in_touch(fighter, crowd, ways) or _stung(fighter, field):
 					break
 		fighter.moved = fighter.cell != from
 		if fighter.on_field() and fighter.cell != from:
@@ -1489,6 +1495,37 @@ static func _in_area(strike: Strike, fighter: Fighter, target: Fighter, weapon: 
 	return struck
 
 
+## Whether [param fighter] stands in something that stings it ([member Battlefield.belt]).
+static func _stung(fighter: Fighter, field: Battlefield) -> bool:
+	if field.belt.is_empty() or not field.stings_at(fighter.cell, fighter.size):
+		return false
+	for tag: String in field.belt_of.spares:
+		if fighter.def.tags.has(tag):
+			return false
+	return true
+
+
+## Whoever stands in the belt after everybody moved is stung.
+static func _sting(strike: Strike) -> void:
+	if strike.field.belt.is_empty():
+		return
+	var what: BattleObjectDef = strike.field.belt_of
+	for fighter: Fighter in strike.fighters:
+		if not fighter.on_field() or not _stung(fighter, strike.field):
+			continue
+		var harm: int = roundi(strike.rng.range_int(what.sting.x, what.sting.y) * (100 - fighter.resist(what.sting_type)) / 100.0)
+		if harm <= 0:
+			continue
+		fighter.hp -= harm
+		if fighter.def.immortal:
+			fighter.hp = maxi(fighter.hp, 1)
+		fighter.unit.hp = maxi(fighter.hp, 0)
+		if fighter.hp <= 0:
+			strike.crowd.fall(fighter)
+		strike.report.actions.append({"round": strike.round_number, "kind": "tick", "unit": fighter.unit.id, "effect": BattleEffects.POISONED,
+			"actor": 0, "damage": harm, "killed": fighter.dead})
+
+
 ## Burning and poison hurt, at the start of a round.
 static func _lasting_harm(fighters: Array[Fighter], crowd: BattleCrowd, round_number: int,
 		report: Report) -> void:
@@ -1836,7 +1873,7 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 		# Defenders hold when ordered to, or on Auto behind a wall or in a formation made for it.
 		var order: String = orders[fighter.army_id]
 		fighter.holding = fighter.side == DEFENDER and (order == ArmyState.ORDER_HOLD
-			or ((order == ArmyState.ORDER_AUTO or order == ArmyState.ORDER_SORTIE) and field.walled())
+			or ((order == ArmyState.ORDER_AUTO or order == ArmyState.ORDER_SORTIE) and (field.walled() or not field.belt.is_empty()))
 			or (order == ArmyState.ORDER_AUTO and steady[fighter.army_id]))
 		fighter.waits = fighter.holding and order != ArmyState.ORDER_HOLD and field.tower.has_area() and not field.tower.has_point(fighter.cell)
 		var shown: Dictionary = _shown(content, fighter)

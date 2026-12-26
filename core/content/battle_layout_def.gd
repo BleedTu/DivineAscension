@@ -32,7 +32,12 @@ var gate_size: int = 2
 ## The room of a tower built of [member wall] with [member gate] inside the defender's zone, in squares across and down, instead of a
 ## wall line; (0, 0) for none.
 var tower: Vector2i = Vector2i.ZERO
-## How many percent of their strength defenders are worth behind this wall, for whoever weighs an attack.
+## A belt of an object that stings ([member BattleObjectDef.sting]) before the defenders, over the whole breadth of the field: which, how many squares
+## deep, and on how many percent of its squares; "" for none.
+var belt: String = ""
+var belt_deep: int = 2
+var belt_share: int = 100
+## How many percent of their strength defenders are worth behind this wall or belt, for whoever weighs an attack.
 var worth: int = 100
 
 
@@ -48,6 +53,10 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> BattleLayo
 		def.tower = Vector2i(maxi(roundi(DictRead.to_float(room[0])), 1), maxi(roundi(DictRead.to_float(room[1])), def.gate_size))
 		if def.wall.is_empty() or def.gate_size < 1:
 			errors.append("battle layout '%s': a tower needs a wall and a gate" % def.id)
+	var given: Dictionary = DictRead.get_dict(data, "belt")
+	def.belt = DictRead.get_string(given, "object")
+	def.belt_deep = clampi(DictRead.get_int(given, "deep", 2), 1, 8)
+	def.belt_share = clampi(DictRead.get_int(given, "share", 100), 1, 100)
 	def.worth = maxi(DictRead.get_int(data, "worth", 100), 1)
 	if def.id.is_empty():
 		errors.append("battle layout without an id")
@@ -59,6 +68,8 @@ func referenced_objects() -> PackedStringArray:
 	var ids: PackedStringArray = PackedStringArray()
 	for entry: Scatter in scatter:
 		ids.append(entry.object)
+	if not belt.is_empty():
+		ids.append(belt)
 	if not wall.is_empty():
 		ids.append(wall)
 		ids.append(gate)

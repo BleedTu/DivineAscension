@@ -151,7 +151,7 @@ func test_the_naga_raid_the_ruins_and_go_home() -> void:
 	deep.resources["gold"] = 0
 	# Nobody looks for the Trident any more: only the raiders go.
 	core.state.relics_home.append("naga")
-	var kind: FactionDef.Warband = core.content.get_faction("naga").warbands[0]
+	var kind: FactionDef.Warband = core.content.get_faction("naga").warbands.filter(func(given: FactionDef.Warband) -> bool: return given.band == "naga_raiders")[0]
 	var there: bool = false
 	var back: bool = false
 	for _step: int in 60:

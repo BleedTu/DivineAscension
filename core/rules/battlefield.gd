@@ -71,6 +71,9 @@ var _tower_height: int = 0
 ## The pieces of its gate, and whether it stands open now ([Sortie]): then anybody can walk through.
 var gate: Array[Obstacle] = []
 var gate_open: bool = false
+## Squares with something that stings before the defenders ([member BattleLayoutDef.belt]), and what it is; null for none.
+var belt: Dictionary[Vector2i, bool] = {}
+var belt_of: BattleObjectDef = null
 ## Open columns behind each army: fleeing units leave the battle when they reach them.
 var margin: int = 0
 ## Starting square of each unit (its top-left square), by unit id.
@@ -187,6 +190,13 @@ static func build_bands(content: ContentDB, rng: GameRng, on_terrain: String, wi
 			field._add_obstacle(content.get_battle_object(layout.gate if is_gate else layout.wall), Vector2i(field.wall_x, y))
 			if is_gate:
 				field.gate.append(field.obstacles[Vector2i(field.wall_x, y)])
+	if layout != null and not layout.belt.is_empty():
+		field.belt_of = content.get_battle_object(layout.belt)
+		for x: int in range(field.zones[1].x - 1 - layout.belt_deep, field.zones[1].x - 1):
+			for y: int in field.height:
+				if rng.range_int(1, 100) <= layout.belt_share:
+					field.belt[Vector2i(x, y)] = true
+		right_edge = field.zones[1].x - 2 - layout.belt_deep
 	var terrain: TerrainDef = content.get_terrain(on_terrain)
 	var left_edge: int = field.zones[0].y + 2
 	if terrain != null:
@@ -844,9 +854,26 @@ func to_dict() -> Dictionary:
 	cells.sort()
 	for cell: Vector2i in cells:
 		objects.append(obstacles[cell].to_dict())
-	return {"width": width, "height": height, "terrain": terrain_id, "layout": layout_id, "wall_x": wall_x, "margin": margin,
+	var data: Dictionary = {"width": width, "height": height, "terrain": terrain_id, "layout": layout_id, "wall_x": wall_x, "margin": margin,
 		"tower": [tower.position.x, tower.position.y, tower.size.x, tower.size.y] if tower.has_area() else [],
 		"objects": objects, "zones": [[zones[0].x, zones[0].y], [zones[1].x, zones[1].y]], "displaced": Array(displaced)}
+	if not belt.is_empty():
+		var stinging: Array[Array] = []
+		for cell: Vector2i in belt:
+			stinging.append([cell.x, cell.y])
+		data["belt"] = {"object": belt_of.id, "cells": stinging}
+	return data
+
+
+## Whether something here stings a unit of [param size] squares standing on [param cell] (its top-left square).
+func stings_at(cell: Vector2i, size: int) -> bool:
+	if belt.is_empty():
+		return false
+	for y: int in size:
+		for x: int in size:
+			if belt.has(cell + Vector2i(x, y)):
+				return true
+	return false
 
 
 func size_of(unit_id: int) -> int:

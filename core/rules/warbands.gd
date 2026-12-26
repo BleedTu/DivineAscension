@@ -238,6 +238,8 @@ static func _prey(content: ContentDB, state: GameState, army: ArmyState, kind: F
 	var best: WorldPos = null
 	for other: ArmyState in state.armies_within(army.pos.world, near):
 		var site: SiteState = state.site_at(other.pos)
+		if kind.watch and other.owner < 0 and Bands.is_animals(content, other) and content.bands[other.band.def_id].hunts == null:
+			continue
 		if not Gatherers._is_foe(content, state, army, other) or not kind.ground.has(map.terrain_at(other.pos.cell)) or not _wants(state, kind, other.owner) \
 				or (site != null and (not kind.takes_sites or ConquestRules.garrisoned_against(content, state, site, army.owner))):
 			continue
