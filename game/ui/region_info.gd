@@ -229,7 +229,8 @@ static func reasons(parts: RegionControl.Parts) -> Array[Array]:
 	return [["crown", parts.centre, Lang.t("From holding the main tile of the region")],
 		["castle", parts.fort, Lang.t("From your home or a fort nearby")],
 		["swords", parts.troops, Lang.t("From your troops nearby")],
-		["flag", parts.held, Lang.t("From holding the site here")]]
+		["flag", parts.held, Lang.t("From holding the site here")],
+		["ocean", parts.water, Lang.t("Through the water: half of your strength above or beneath")]]
 
 
 ## What to look out for on a tile; [param site]: the site there, as far as the current player knows.
@@ -329,7 +330,7 @@ static func name_of(world: int, region: int) -> String:
 ## The goods of the held sites of [param region], as far as the current player knows.
 static func goods(world: int, region: int) -> Goods:
 	var sites: Array[SiteState] = []
-	for site: SiteState in RegionControl.paying_sites(Game.content, Game.core.state, world, region) + RegionControl.sunken_sites(Game.content, Game.core.state, world, region):
+	for site: SiteState in RegionControl.paying_sites(Game.content, Game.core.state, world, region):
 		if Sight.known_owner(Game.content, Game.core.state, Game.core.state.current().id, site) >= 0:
 			sites.append(site)
 	return _goods_of(sites)

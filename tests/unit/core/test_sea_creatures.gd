@@ -8,6 +8,9 @@ var core: GameCore
 
 
 ## Open sand beneath the sea, 24 x 9 tiles; its right half is the Abyss.
+var new_life: int = 0
+
+
 func before_each() -> void:
 	var rows: PackedStringArray = PackedStringArray()
 	for _y: int in 9:
@@ -23,6 +26,13 @@ func before_each() -> void:
 	core.state.armies.clear()
 	core.state.wildlife_rest[0] = 100000
 	core.state.wildlife_rest[SEA] = 100000
+	# Nothing new comes by itself.
+	new_life = core.content.sea_chance
+	core.content.sea_chance = 0
+
+
+func after_each() -> void:
+	core.content.sea_chance = new_life
 
 
 func _army(cell: Vector2i, units: Dictionary[String, int]) -> ArmyState:
@@ -202,6 +212,9 @@ func test_a_serpent_that_is_not_hungry_stays_in_the_abyss() -> void:
 	assert_not_null(core.state.get_army(prey.id))
 	var attacked: bool = false
 	for _step: int in 12:
+		if not attacked:
+			# Wherever it wandered: near enough to smell them.
+			serpent.pos = WorldPos.at(SEA, Vector2i(13, 4))
 		for event: GameEvent in _month():
 			attacked = attacked or event.type == GameEvent.ATTACK_ORDERED
 	assert_true(attacked, "hungry it comes for them")
@@ -250,9 +263,10 @@ func test_the_sea_is_alive_in_a_new_world() -> void:
 	assert_true(found.has("siren_rocks") and found.has("eel_burrow"))
 	var below: int = game.state.world_index_of("underwater")
 	game.state.roaming = true
+	game.content.sea_chance = new_life
 	for _step: int in 120:
 		Bands._animals_appear(game.content, game.state)
-	assert_between(Bands.living_of(game.state, below, "sea_serpents"), 1, Bands._most(game.content, game.state, below, 2))
+	assert_between(Bands.living_of(game.state, below, "sea_serpents"), 1, Bands._most(game.content, game.state, below, game.content.bands["sea_serpents"].animals.most))
 
 
 func _strike(fighters: Array[Battle.Fighter]) -> Battle.Strike:

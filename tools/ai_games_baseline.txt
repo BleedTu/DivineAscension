@@ -1,20 +1,20 @@
-seed 1: dawn_covenant vs dusk_conclave: dusk_conclave by conquest in month 94
-seed 2: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 61
-seed 3: dawn_covenant vs dusk_conclave: dawn_covenant by conquest in month 80
-seed 4: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 123
-seed 5: dawn_covenant vs dusk_conclave: dusk_conclave by conquest in month 59
-seed 6: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 57
-seed 7: dawn_covenant vs dusk_conclave: dusk_conclave by conquest in month 125
-seed 8: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 113
-seed 9: dawn_covenant vs dusk_conclave: no winner after 200 months
-seed 10: dusk_conclave vs dawn_covenant: dusk_conclave by conquest in month 108
-seed 11: dawn_covenant vs dusk_conclave: no winner after 200 months
-seed 12: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 82
-seed 13: dawn_covenant vs dusk_conclave: dusk_conclave by conquest in month 125
-seed 14: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 87
-seed 15: dawn_covenant vs dusk_conclave: dusk_conclave by conquest in month 55
-seed 16: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 93
-seed 17: dawn_covenant vs dusk_conclave: dawn_covenant by conquest in month 60
-seed 18: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 28
-seed 19: dawn_covenant vs dusk_conclave: dusk_conclave by conquest in month 184
-seed 20: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 94
+seed 1: dawn_covenant vs dusk_conclave: no winner after 200 months
+seed 2: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 68
+seed 3: dawn_covenant vs dusk_conclave: dusk_conclave by conquest in month 56
+seed 4: dusk_conclave vs dawn_covenant: dusk_conclave by conquest in month 73
+seed 5: dawn_covenant vs dusk_conclave: dusk_conclave by conquest in month 56
+seed 6: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 74
+seed 7: dawn_covenant vs dusk_conclave: dawn_covenant by conquest in month 71
+seed 8: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 80
+seed 9: dawn_covenant vs dusk_conclave: dusk_conclave by conquest in month 63
+seed 10: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 34
+seed 11: dawn_covenant vs dusk_conclave: dusk_conclave by conquest in month 71
+seed 12: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 37
+seed 13: dawn_covenant vs dusk_conclave: dusk_conclave by conquest in month 94
+seed 14: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 65
+seed 15: dawn_covenant vs dusk_conclave: dusk_conclave by conquest in month 130
+seed 16: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 86
+seed 17: dawn_covenant vs dusk_conclave: dusk_conclave by conquest in month 74
+seed 18: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 38
+seed 19: dawn_covenant vs dusk_conclave: dawn_covenant by conquest in month 70
+seed 20: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 108

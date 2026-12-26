@@ -94,7 +94,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 	Relations.start(game_content, initial)
 	Coalitions.start(game_content, initial)
 	if initial.regions:
-		RegionControl.start(game_content, initial)
+		RegionControl.start(game_content, initial, false)
 		Population.start(game_content, initial)
 		Classes.start(game_content, initial)
 		Builders.start(game_content, initial)
@@ -107,8 +107,10 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 				if not game_content.get_site(placement.site).guard.is_empty():
 					Independents.spawn_group(game_content, initial, game_content.get_site(placement.site).guard, sunken.pos)
 			NpcFactions.take_posts(game_content, initial)
-			for player: PlayerState in initial.players:
-				if initial.regions and player.npc and initial.sites_of(player.id).any(func(site: SiteState) -> bool: return site.pos.world == world_index):
+			if initial.regions:
+				RegionControl.start(game_content, initial)
+				# Now that something lies beneath the ocean, strength reaches out over it and through the water.
+				for player: PlayerState in initial.players:
 					RegionControl.settle(game_content, initial, player.id)
 	if initial.roaming:
 		for world_index: int in initial.worlds.size():

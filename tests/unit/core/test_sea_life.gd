@@ -26,8 +26,8 @@ func _far_from(army: ArmyState, from: Vector2i) -> int:
 
 
 func test_the_fuller_the_sea_the_rarer_new_life() -> void:
-	assert_eq(SeaLife.chance_of(core.content, 0, 30), 200, "20 percent in an empty one")
-	assert_eq(SeaLife.chance_of(core.content, 15, 30), 100)
+	assert_eq(SeaLife.chance_of(core.content, 0, 30), 600, "60 percent in an empty one")
+	assert_eq(SeaLife.chance_of(core.content, 15, 30), 300)
 	assert_eq(SeaLife.chance_of(core.content, 30, 30), 0)
 	assert_eq(SeaLife.chance_of(core.content, 35, 30), 0)
 
@@ -40,13 +40,13 @@ func test_never_more_than_the_limit() -> void:
 	assert_gt(SeaLife.living_in(core.content, core.state, SEA), 0)
 
 
-func test_a_normal_map_holds_30_groups_and_a_small_one_15() -> void:
+func test_a_normal_map_holds_90_groups_and_a_small_one_45() -> void:
 	for size: int in [64, 128]:
 		var setup: GameSetup = TestFixtures.two_humans(7)
 		setup.map_size = size
 		var game: GameCore = GameCore.new_game(core.content, setup)
 		var below: int = game.state.world_index_of("underwater")
-		assert_almost_eq(Bands._most(game.content, game.state, below, game.content.wildlife_sea), 15 if size == 64 else 30, 1)
+		assert_almost_eq(Bands._most(game.content, game.state, below, game.content.wildlife_sea), 46 if size == 64 else 92, 2)
 
 
 func test_it_comes_unseen_and_not_near_what_players_have() -> void:

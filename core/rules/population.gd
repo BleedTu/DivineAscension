@@ -28,7 +28,7 @@ static func start(content: ContentDB, state: GameState) -> void:
 	var rules: RegionsDef = content.regions
 	for world: int in state.worlds.size():
 		var map: RegionMap = RegionControl.on(state, world)
-		if map == null or map.peopled:
+		if map == null or map.peopled or map.seabed:
 			continue
 		map.peopled = true
 		for region: RegionMap.Region in map.list:

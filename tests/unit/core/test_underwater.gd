@@ -311,43 +311,63 @@ func test_nobody_flies_beneath_the_sea() -> void:
 	assert_eq(Traits.step_cost(dragon, core.content.get_terrain("glacier")), 1)
 
 
-func test_a_region_goes_on_beneath_its_sea() -> void:
+func test_the_sea_floor_has_regions_of_its_own() -> void:
 	var game: GameCore = GameCore.new_game(TestFixtures.content(), _with_regions(5))
 	var state: GameState = game.state
 	var below: int = state.world_index_of("underwater")
-	var map: RegionMap = RegionControl.over(state, below)
-	assert_eq(map, state.worlds[0].regions)
-	assert_null(state.worlds[below].regions, "it has none of its own")
-	var coast: SiteState = null
-	var deep: SiteState = null
-	for site: SiteState in state.sites_on(below):
-		if site.owner >= 0:
-			# The Naga live there.
-			continue
-		if map.list[map.region_at(site.pos.cell)].ocean:
-			deep = site if deep == null and game.content.get_site(site.def_id).income.size() > 0 else deep
-		elif coast == null and game.content.get_site(site.def_id).income.size() > 0:
-			coast = site
-	assert_not_null(coast)
-	assert_not_null(deep)
-	var region: int = map.region_at(coast.pos.cell)
-	var paying: int = RegionControl.paying_sites(game.content, state, 0, region).size()
-	assert_true(RegionControl.sunken_sites(game.content, state, 0, region).has(coast))
-	assert_false(RegionControl.paying_sites(game.content, state, 0, region).has(coast), "the land above counts by its own sites")
-	for site: SiteState in [coast, deep]:
-		assert_eq(RegionControl.parts_at(game.content, state, 0, below, site.pos.cell).held, 0)
-		site.owner = 0
-		assert_eq(RegionControl.parts_at(game.content, state, 0, below, site.pos.cell).held, game.content.regions.held)
-		for _month: int in 12:
-			RegionControl.month_passed(game.content, state)
-		assert_gte(RegionControl.goods_of(state, 0, site), game.content.regions.held, "%s: holding it brings its goods" % site.def_id)
-		assert_gt(map.strength_at(0, map.tile_of(site.pos.cell)), 0, "strong on the sea above too")
-	assert_eq(RegionControl.paying_sites(game.content, state, 0, region).size(), paying)
-	assert_gt(RegionControl.control_of(game.content, state, 0, below, map.region_at(deep.pos.cell)), 0, "the open ocean is worth what lies beneath")
-	assert_null(Population.region_at(state, coast.pos), "nobody lives down there")
-	var again: GameCore = GameCore.from_save_dict(game.content, game.to_save_dict())
-	assert_eq(again.state.checksum(), state.checksum())
+	var world: WorldMap = state.worlds[below]
+	var map: RegionMap = world.regions
+	assert_true(map.seabed)
+	assert_gt(map.list.size(), 8)
+	var sea: SeaDef = game.content.get_world("underwater").sea
+	var in_biome: Dictionary[int, Dictionary] = {}
+	for tile: int in map.tiles.size():
+		var biome: SeaDef.Biome = sea.biome_of(world.palette[world.tiles[tile]])
+		assert_eq(biome == null, map.tiles[tile] == map.rock, "rock lies apart")
+		if biome != null:
+			if not in_biome.has(map.tiles[tile]):
+				in_biome[map.tiles[tile]] = {}
+			in_biome[map.tiles[tile]][biome.id] = DictRead.get_int(in_biome[map.tiles[tile]], biome.id) + 1
+	var names: Dictionary[String, bool] = {}
+	for region: int in in_biome:
+		var most: int = in_biome[region].values().max()
+		assert_gt(most * 2, map.list[region].land, "%s lies mostly in one biome" % game.content.regions.name_of(map.list[region].words))
+		assert_ne(map.region_at(map.list[region].centre), map.rock)
+		assert_eq(map.region_at(map.list[region].centre), region)
+		names[game.content.regions.name_of(map.list[region].words)] = true
+	assert_eq(names.size(), in_biome.size(), "no name twice")
+	assert_null(Population.on(state, below), "nobody lives there yet")
+	var palace: SiteState = state.sites_on(below).filter(func(site: SiteState) -> bool: return site.def_id == "naga_palace")[0]
+	assert_eq(map.list[map.region_at(palace.pos.cell)].centre, palace.pos.cell, "the palace is the heart of its region")
+	assert_gt(RegionControl.control_of(game.content, state, palace.owner, below, map.region_at(palace.pos.cell)), 50)
+	var loaded: RegionMap = RegionMap.from_dict(DictRead.get_dict({"map": JSON.parse_string(JSON.stringify(map.to_dict()))}, "map"), map.tiles.size())
+	assert_true(loaded.seabed)
+	assert_eq(loaded.rock, map.rock)
+	assert_eq(loaded.tiles, map.tiles)
 
+
+func test_half_a_strength_carries_through_the_water() -> void:
+	var game: GameCore = GameCore.new_game(TestFixtures.content(), _with_regions(5))
+	var state: GameState = game.state
+	var below: int = state.world_index_of("underwater")
+	var site: SiteState = null
+	for other: SiteState in state.sites_on(below):
+		if other.owner < 0 and game.content.get_site(other.def_id).income.size() > 0 and RegionControl.parts_at(game.content, state, 0, below, other.pos.cell).total() == 0:
+			site = other
+	assert_not_null(site)
+	var tile: int = state.worlds[0].regions.tile_of(site.pos.cell)
+	site.owner = 0
+	var held: int = game.content.regions.held
+	assert_eq(RegionControl.parts_at(game.content, state, 0, below, site.pos.cell).held, held)
+	assert_eq(RegionControl.parts_at(game.content, state, 0, 0, site.pos.cell).water, roundi(RegionControl.parts_at(game.content, state, 0, below, site.pos.cell).total() / 2.0))
+	for _month: int in 12:
+		RegionControl.month_passed(game.content, state)
+	assert_gte(RegionControl.goods_of(state, 0, site), held, "holding it brings its goods")
+	for world: int in [0, below] as Array[int]:
+		assert_eq(state.worlds[world].regions.strength_at(0, tile), RegionControl.parts_at(game.content, state, 0, world, site.pos.cell).total(),
+			"tile by tile and all at once come to the same")
+	assert_gt(state.worlds[0].regions.strength_at(0, tile), 0, "strong on the sea above too")
+	assert_eq(RegionControl.parts_at(game.content, state, 0, below, site.pos.cell).water, 0, "and never back again")
 
 func _with_regions(game_seed: int) -> GameSetup:
 	var setup: GameSetup = TestFixtures.two_humans(game_seed)

@@ -1,13 +1,16 @@
 class_name SeaGenerator
 extends RefCounted
 ## Makes the world beneath another one's sea ([SeaDef]), tile under tile: rock under land, and under the water the biome the sea above
-## calls for: warm and cold shallows, the edge where they drop into the deep, the deep itself, and a few patches of their own. Then
+## calls for: the shelf, warm or cold, that reaches from the shallows out beneath the deep sea, the edge where it drops, the deep itself, and
+## a few patches of their own. Then
 ## the currents: lanes winding from one end of the sea to another ([WorldMap.Current]). Uses only the [GameRng] it is given.
 
 ## How fast grounds change from tile to tile, and how far the line between cold and warm wanders (a share of the map's height).
 const GROUND_FREQUENCY: float = 0.16
 const COLD_FREQUENCY: float = 0.05
 const COLD_WANDER: float = 0.12
+## How fast the rim of the shelf wanders in and out ([member SeaDef.bend]).
+const RIM_FREQUENCY: float = 0.09
 ## How large the cold biome's groves in the warm shallows are, and how much more of them grow toward the south.
 const GROVE_FREQUENCY: float = 0.07
 const GROVE_SOUTH: float = 0.5
@@ -33,6 +36,8 @@ static func make(def: WorldDef, above: WorldMap, rng: GameRng, side: float = 1.0
 	var map: WorldMap = WorldMap.create(def.id, above.width, above.height, sea.rock)
 	var wet: PackedByteArray = _waters(sea, above)
 	var patchy: PackedByteArray = _patches(sea, above, wet, _from_land(sea, above), rng, side)
+	var out: PackedFloat32Array = _out_at_sea(sea, above, _noise(rng, RIM_FREQUENCY))
+	var rims: Vector2 = _rims(sea, wet, patchy, out)
 	var chill: FastNoiseLite = _noise(rng, COLD_FREQUENCY)
 	# A noise of its own for each biome, and the values between which each of its grounds lies, so shares come out as asked.
 	var tiles_of: Dictionary[String, Array] = {}
@@ -41,7 +46,7 @@ static func make(def: WorldDef, above: WorldMap, rng: GameRng, side: float = 1.0
 			var tile: int = y * above.width + x
 			if wet[tile] == 0:
 				continue
-			var biome: SeaDef.Biome = _biome_at(sea, above, Vector2i(x, y), patchy[tile] == 1, chill)
+			var biome: SeaDef.Biome = _biome_at(sea, above, Vector2i(x, y), patchy[tile] == 1, chill, out[tile], rims)
 			if not tiles_of.has(biome.id):
 				tiles_of[biome.id] = []
 			tiles_of[biome.id].append(Vector2i(x, y))
@@ -68,12 +73,49 @@ static func make(def: WorldDef, above: WorldMap, rng: GameRng, side: float = 1.0
 
 ## How many steps each tile of [param above] is from the nearest land (0 on land itself; a map without land: as far as can be).
 static func _from_land(sea: SeaDef, above: WorldMap) -> PackedInt32Array:
+	var land: PackedByteArray = PackedByteArray()
+	for terrain_id: String in above.palette:
+		land.append(0 if sea.is_sea(terrain_id) else 1)
+	return _steps_from(land, above)
+
+
+## How far out each tile of [param above] lies beyond the shallows and the land, in tiles (0 there), wandering a little with [param rim].
+static func _out_at_sea(sea: SeaDef, above: WorldMap, rim: FastNoiseLite) -> PackedFloat32Array:
+	var near: PackedByteArray = PackedByteArray()
+	for terrain_id: String in above.palette:
+		near.append(0 if sea.deep.has(terrain_id) else 1)
+	var steps: PackedInt32Array = _steps_from(near, above)
+	var out: PackedFloat32Array = PackedFloat32Array()
+	out.resize(steps.size())
+	for tile: int in steps.size():
+		if steps[tile] > 0:
+			out[tile] = maxf(steps[tile] + rim.get_noise_2d(tile % above.width, floorf(float(tile) / above.width)) * 2.0 * sea.bend, 0.01)
+	return out
+
+
+## How far out ([method _out_at_sea]) the shelf ends (x) and the edge does (y): as [member SeaDef.shelf] and [member SeaDef.slope] say, but
+## no more than their share of the deep sea.
+static func _rims(sea: SeaDef, wet: PackedByteArray, patchy: PackedByteArray, out: PackedFloat32Array) -> Vector2:
+	var deep: PackedFloat32Array = PackedFloat32Array()
+	for tile: int in wet.size():
+		if wet[tile] == 1 and patchy[tile] == 0 and out[tile] > 0.0:
+			deep.append(out[tile])
+	if deep.is_empty():
+		return Vector2.ZERO
+	deep.sort()
+	var shelf: float = minf(sea.shelf, deep[mini(floori(deep.size() * sea.shelf_most / 100.0), deep.size() - 1)])
+	var most: int = mini(sea.shelf_most + sea.edge_most, 100)
+	return Vector2(shelf, minf(shelf + sea.slope, deep[mini(floori(deep.size() * most / 100.0), deep.size() - 1)]))
+
+
+## How many steps each tile of [param above] is from the nearest one whose terrain is 1 in [param starts] (by its place in the palette).
+static func _steps_from(starts: PackedByteArray, above: WorldMap) -> PackedInt32Array:
 	var far: PackedInt32Array = PackedInt32Array()
 	far.resize(above.tiles.size())
 	far.fill(1 << 20)
 	var line: PackedInt32Array = PackedInt32Array()
 	for tile: int in above.tiles.size():
-		if not sea.is_sea(above.palette[above.tiles[tile]]):
+		if starts[above.tiles[tile]] == 1:
 			far[tile] = 0
 			line.append(tile)
 	var index: int = 0
@@ -210,15 +252,15 @@ static func _lay_ground(map: WorldMap, biome: SeaDef.Biome, cells: Array[Vector2
 		from = to
 
 
-static func _biome_at(sea: SeaDef, above: WorldMap, cell: Vector2i, patchy: bool, chill: FastNoiseLite) -> SeaDef.Biome:
+static func _biome_at(sea: SeaDef, above: WorldMap, cell: Vector2i, patchy: bool, chill: FastNoiseLite, out: float,
+		rims: Vector2) -> SeaDef.Biome:
 	if patchy:
 		return sea.at_place(SeaDef.PATCHES)
 	var terrain_id: String = above.terrain_at(cell)
-	if sea.deep.has(terrain_id):
+	if out > rims.y:
 		return sea.at_place(SeaDef.DEEP)
-	for direction: Vector2i in Pathfinder.STRAIGHT:
-		if above.in_bounds(cell + direction) and sea.deep.has(above.terrain_at(cell + direction)):
-			return sea.at_place(SeaDef.EDGE)
+	if out > rims.x:
+		return sea.at_place(SeaDef.EDGE)
 	var down: float = cell.y / maxf(above.height - 1.0, 1.0) + chill.get_noise_2d(cell.x, cell.y) * COLD_WANDER
 	return sea.at_place(SeaDef.COLD if down < sea.north or sea.cold.has(terrain_id) else SeaDef.WARM)
 

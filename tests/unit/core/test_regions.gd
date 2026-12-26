@@ -77,7 +77,7 @@ func test_every_tile_is_in_one_region_in_one_piece() -> void:
 		names[core.content.regions.name_of(region.words)] = true
 	assert_eq(names.size(), regions.list.size(), "every name once")
 	for world: int in range(1, core.state.worlds.size()):
-		assert_null(core.state.worlds[world].regions, "only the Mortal Realm is divided")
+		assert_eq(core.state.worlds[world].regions != null, core.state.worlds[world].above >= 0, "only the Mortal Realm and the ground beneath its sea are divided")
 
 
 func test_a_lake_belongs_whole_to_one_region() -> void:
