@@ -72,6 +72,7 @@
 		"morale_support_step": 0.01,
 		"morale_leader_lost": 0.15,
 		"sally_strength": 0.7,
+		"alarm_from": 7, "alarm_chance": 15,
 		"hold_rounds": 40,
 		"shoot_down": 0.1,
 		"sortie": { "range": 10, "losses": 33, "wait": 2, "open": 12, "nerve": 2 },

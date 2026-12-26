@@ -53,6 +53,8 @@ var quiet_grounds: Dictionary[Vector3i, int] = {}
 var uniques_found: PackedStringArray = PackedStringArray()
 ## The NPC factions (ids) whose lost treasure is back in its temple ([Relics]).
 var relics_home: PackedStringArray = PackedStringArray()
+## The alarms that call swarms of independents together ([Swarm]).
+var swarm_alarms: Array[SwarmAlarm] = []
 ## Cheats used from the debug panel ([DebugCommand]); 0 in a fair game.
 var cheats: int = 0
 ## Relations between players ([Relations]): the standing of each pair ("a:b", lower id first), the pairs locked
@@ -459,7 +461,7 @@ func to_dict() -> Dictionary:
 		"random_events": random_events,
 		"fog": fog,
 		"uniques_found": Array(uniques_found),
-		"relics_home": Array(relics_home),
+		"relics_home": Array(relics_home), "swarm_alarms": swarm_alarms.map(func(alarm: SwarmAlarm) -> Dictionary: return alarm.to_dict()),
 		"cheats": cheats,
 		"relations": relations.duplicate(),
 		"locked_relations": locked_relations.keys(),
@@ -523,6 +525,8 @@ static func from_dict(data: Dictionary) -> GameState:
 			state.quiet_grounds[Vector3i(roundi(DictRead.to_float(spot[0])), roundi(DictRead.to_float(spot[1])), roundi(DictRead.to_float(spot[2])))] = roundi(DictRead.to_float(spot[3]))
 	state.uniques_found = DictRead.get_string_array(data, "uniques_found")
 	state.relics_home = DictRead.get_string_array(data, "relics_home")
+	for alarm: Dictionary in DictRead.get_dict_array(data, "swarm_alarms"):
+		state.swarm_alarms.append(SwarmAlarm.from_dict(alarm))
 	state.cheats = DictRead.get_int(data, "cheats")
 	var standings: Dictionary = DictRead.get_dict(data, "relations")
 	for pair: Variant in standings:

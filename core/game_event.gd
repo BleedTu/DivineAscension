@@ -59,6 +59,8 @@ const PLACE_FLED: String = "place_fled"
 const PLACE_REBUILT: String = "place_rebuilt"
 ## The queen of an NPC faction left for the temple ([RoyalJourney]): faction, pos, to (site).
 const QUEEN_TRAVELS: String = "queen_travels"
+## An alarm shell sounded in a battle ([Swarm]): band, pos, against (the player who fights them, -1 for nobody), groups and count (who set out).
+const SWARM_CALLED: String = "swarm_called"
 ## Gatherers of an NPC faction settled at somebody's site ([Gatherers]): site, owner, by (player), band, months, pos.
 const SITE_BLOCKED: String = "site_blocked"
 ## A site began to rumble (it erupts when the month ends), erupted, or has run dry: site, owner, pos.

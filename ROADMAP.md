@@ -1,71 +1,17 @@
 # Divine Ascension: roadmap
 
-Last updated 2026-12-25. This is the plan from here to the full game. The creative lead owns the lore, the factions, the beings and the art, and is designing the building, control, crafting, alchemy and magic systems. The engine side builds the systems. Each step below is one or a few branches, each playable and tested on its own.
+Last updated 2026-12-26. This is the plan from here to the full game. The creative lead owns the lore, the factions, the beings and the art, and is designing the building, control, crafting, alchemy and magic systems. The engine side builds the systems. Each step below is one or a few branches, each playable and tested on its own.
 
 **Status marks:** ✅ done · 🔶 started (what is left is said) · no mark: not started.
 
-## Remote Created - Requires User Testing
+## To try next
 
-Made while the creative lead steers the work from afar and cannot start the game. Each point stays here until they have tried it. Merge the pull requests in this order: 116, then the ones below from top to bottom.
+✅ *Everything up to pull request 131 was tried and merged by the creative lead: the Game Director, the battles beneath the sea, the Legion's units and raids, the sea creatures, the Naga, the Deep Ones, madness, the new sea floor, the Naga people and how they live.*
 
-1. **The Game Director** (raids get a rhythm). *Try:* a new game for about three years, with F12, Map, "Game Director" open.
-   - Do raids come often enough, and are the breathers noticeable without feeling like a gift?
-   - Is there ever a time when too many bands come at once, or nothing happens for too long?
-   - Do bands strike where your main army is not?
-2. **Battles underwater and Sunken Cities.** *Try:* F12, Battle, a test battle on Coral Reef, Kelp Forest, Drowned Streets or Abyssal Plain. For a Sunken City give an army the trait Amphibian (F12, Cheats), teleport it onto the sea, dive (E) and look for the ruins.
-   - Is the water beautiful, and are units and obstacles still easy to see in every biome?
-   - Do bows feel weak enough there (10% of their damage)? Should fire be weaker too? It burns there as on land for now.
-   - Is a Sunken City worth the way (12 gold a month, like a town)?
-3. **The Carapace Legion's nine units.** *Try:* F12, Battle, attackers `carapace_herald,carapace_broodmother,carapace_juggernaut,carapace_centurion,carapace_bulwark*2,carapace_scavenger*3,carapace_impaler*3,carapace_spitter*3,carapace_skitterer*12` against any army.
-   - Do the units feel like you imagined them? Too strong or too weak for their look?
-   - Are the harpoons, the acid and the shockwave good to see, or too fast?
-   - Do the big ones (4 x 4 squares: Broodmother, Juggernaut, Herald) have enough room to fight?
-4. **The nests of the Legion and their raids.** *Try:* a new game with villages by the sea, into the third year or longer. Faster: F12, Map, "Every nest raids", and "Feed the Carapace nests: 100 food" (three times wakes the greatest creatures); "Show what bands know and want" shows where they go, and the world buttons at the top the nests beneath the sea.
-   - Is it a good fright when they climb out of the water? Is one month of warning at the coast enough?
-   - Do the nests grow at the right pace? In test games the strongest had a Juggernaut in year 5 to 7, quiet ones never.
-   - Is a nest worth attacking (80 gold, a chance of loot, and peace on the coast)?
-5. **Sirens, lightning eels and sea serpents.** *Try:* give an army the trait Amphibian (F12, Cheats), dive (E) and walk past Siren Rocks in the Coral Gardens, then into the Abyss. In F12, Battle: `sea_serpent`, `siren*3`, `lightning_eel*2` against any army.
-   - Nobody sees the Sirens before they are beside them. Is that a good fright?
-   - Is the Sirens' song a good danger, or only annoying? Do you notice that a commander with strong magic resistance helps?
-   - Is meeting a Serpent in the dark exciting? "Show what bands know and want" (F12, Map) shows what it hunts.
-   - The eel has only a placeholder drawing until its sprite comes.
-6. **The Naga, the Drowned Dynasty.** *Try:* F12, Battle: `naga_spearmaster,naga_queen,naga_elder,naga_guard*6,naga_bladedancer*4,naga_tidehunter*5,naga_venomseer*3,naga_constrictor*2,naga_shellbreaker*2` against any army. In a game look at the Jewel Terraces with the world buttons, take some Kelp Beds and wait for the gatherers; then attack them once and see what happens.
-   - Do the units feel right for their looks?
-   - Are visits of 3 to 4 months, twelve at the most between them, a nuisance that makes you think, or only annoying?
-   - Is it clear enough before you attack that the Naga never forget?
-7. **Six more sea creatures** (placeholder drawings). *Try:* F12, Battle: `hollow_whale`, `mimic_octopus*2`, `hippocampus*6`, `hermit_titan`, `glass_swarm*6`, `thunder_shrimp*8` against an army with some large units. In a game dive and look around: they roam from the start.
-   - Is it fun, or confusing, when an octopus looks like your own unit? Its card keeps its owner's colour.
-   - Is the sea too full, or still too empty?
-   - Is the treasure of a Sunken Tower worth its Titan?
-8. **New life in the sea.** *Try:* a longer game with an army beneath the sea; clear a place and come back within a year.
-   - Does the sea stay alive without feeling refilled behind your back?
-   - Does a hunter turn up when you have had peace for long, and is that good?
-9. **The ancient Deep Ones.** *Try:* F12, Battle: `deep_one_queen,ancient_sentinel*2,ancient_dreamseer,abyssal_behemoth,deep_one_devourer,deep_one_ravager*5,deep_one_reefguard*4,deep_one_spearfisher*4,deep_one_tidecaller*3,deep_one_lurker*4` against any army. In a game dive and walk into the Drowned Ruins.
-   - Are the Ruins as frightening as you want them? Is a pack of unseen Lurkers a good fright?
-   - Is a Sunken City too hard to take now, or worth the fight?
-10. **Madness.** *Try:* F12, Cheats: "Madder" makes every unit of an army one level madder; after the fifth press end the month. Then once more with the trait "Commands the Corrupted" on the commander.
-   - Do the levels come at a good pace? In the Ruins a unit is Uneasy after 5 months and Lost after 25, in the Abyss after 4 and 16.
-   - Is it a good temptation to turn your own soldiers into Deep Ones?
-   - *Decided:* for now only the cult gets "Commands the Corrupted" (part 5). Until the cult is built, only the cheat gives it.
-
-11. **A sea floor with room** (made after the creative lead was back). *Try:* a new game on Continent and one on Great Ocean, with F12, Map, fog off; the Underwater World with the world buttons, and C for the control views.
-   - Is there enough room now for spires and patrols in the corals?
-   - Are there enough animals? About 70 groups from the start instead of 23.
-   - Do the regions make sense, and is half of a strength through the water right?
-   - Is the Angler a good fright, and the reward of the Silent Monolith worth the madness?
-
-12. **The Naga people and the Trident.** *Try:* F12, give your commander the Two-Pronged Trident and the trait Amphibian, teleport beside the Temple of Neptune (terraces, near the palace) and offer it. In another game take a Sunken City, or kill the Queen and wait.
-   - Is it clear enough that something was lost, and where to bring it?
-   - Is the Trident too tempting to give away, or not tempting enough?
-   - The Naga find it themselves after 7 to 12 years. Too soon, too late?
-   - *The last city, bastions and outposts:* F12, Battle, "Anemones (Naga city)", in the Jewel Terraces: do the anemones hurt enough, and can you see what they do? On the map: are the patrols around the city and the outposts too many, too few?
-
-13. **The Naga alive.** *Try:* F12, give your commander the trait Amphibian and teleport 6 tiles from the palace (terraces); end the month, then go one tile nearer. Rob a caravan between the kelp and a settlement, and look at the settlement's food (hover over its icon). Take an outpost and watch where its people go.
-   - Is the warning clear, and fair?
-   - The alarm: do they feel clever, or do they come too late?
-   - Do you notice when a place starves because of you?
-
-*Made just before, in the game folder already:* bigger Outlaw Holds with two raiding parties, and camps that refill faster.
+1. **The Legion's spires.** *Try:* a new game; F12, give your commander the trait Amphibian and strong soldiers, and teleport into the corals 3 or 4 tiles from a Coral Spire. Fight there and stay, then try again and run after the first battle.
+   - Is it a good fright when the shell sounds and the swarm comes? Do you have a fair chance to run?
+   - 100 to 230 Carapace in a spire: too many, too few? Do you ever want to attack one?
+   - Do the patrols look alive on the map?
 
 ## What the game is to become
 
@@ -149,7 +95,7 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 - ✅ A wider shelf, regions of its own, three times as many animals, and nine more sites with their inhabitants. More water in two world types: Continent 42%, Great Ocean 60%.
 - ✅ The Naga people: gatherers, guardians, elders, the Queen and her three princesses, with settlements; the Temple of Neptune, the lost Trident, the search for it and the gift; the last great city, bastions, outposts and their watches, with stinging anemones instead of walls. *Waits for sprites:* the princess, the anemones, the city, bastion and outpost. *Waits for religion:* the marriage.
 - ✅ The Naga alive: warnings around the heart of their realm, an alarm that gathers them before they strike, caravans and starving places, refugees, settlers who rebuild, the Queen's journey every two years.
-- The Legion at home: coral spires with hundreds of Carapace, patrols, pursuit and the alarm.
+- ✅ The Legion at home: coral spires with hundreds of Carapace, patrols from spire to spire, pursuit and the alarm. *Waits for sprites:* the spire.
 - The Legion's growth: queens, eggs, food and new nests, abandoned nests and lone squads.
 - The ancient Deep Ones: 300 to 400 in each city, and how they carry off Naga.
 - Ruling over other races.

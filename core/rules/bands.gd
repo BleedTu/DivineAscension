@@ -120,7 +120,7 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 	var moves: Array[Move] = []
 	var taken: Dictionary[Vector3i, bool] = {}
 	for army: ArmyState in state.armies_of(GameState.NEUTRAL, true):
-		if army.band != null and army.attack_target == null and army.ap > 0 and content.bands.has(army.band.def_id):
+		if army.band != null and army.attack_target == null and army.ap > 0 and content.bands.has(army.band.def_id) and not Swarm.leads(content, army):
 			var move: Move = _decide(content, state, army, content.bands[army.band.def_id], taken)
 			if move != null:
 				moves.append(move)
@@ -813,12 +813,12 @@ static func _prey(content: ContentDB, state: GameState, army: ArmyState, def: Ba
 
 ## A month's walk of [param army] toward [param to], as far as it gets; an attack when enemies are there and it comes beside them. Null when
 ## there is no way, or it stays where it is.
-static func _walk_to(content: ContentDB, state: GameState, army: ArmyState, to: WorldPos, taken: Dictionary[Vector3i, bool]) -> Move:
+static func _walk_to(content: ContentDB, state: GameState, army: ArmyState, to: WorldPos, taken: Dictionary[Vector3i, bool], months: int = WALK_MONTHS) -> Move:
 	var graph: Pathfinder.Graph = Pathfinder.Graph.new()
 	graph.content = content
 	graph.worlds = state.worlds
 	graph.costs = _costs(content, army)
-	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, Pathfinder.node(army.pos), army.ap * WALK_MONTHS, {}, Pathfinder.node(to))
+	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, Pathfinder.node(army.pos), army.ap * months, {}, Pathfinder.node(to))
 	if not reach.can_reach(Pathfinder.node(to)):
 		return null
 	var foes: bool = not ConquestRules.hostile_armies_at(content, state, to, army.owner).is_empty()
@@ -830,17 +830,19 @@ static func _walk_to(content: ContentDB, state: GameState, army: ArmyState, to: 
 	var move: Move = Move.new()
 	move.army = army
 	var map: WorldMap = state.worlds[army.pos.world]
+	var swarming: bool = Swarm.leads(content, army)
 	var spent: int = 0
 	var steps: Array[Vector2i] = []
 	for cell: Vector2i in way:
 		spent += graph.costs[map.terrain_at(cell)]
-		if spent > army.ap:
+		# A swarm squeezes past what it cannot rest on, however slow the ground, rather than wait there forever.
+		if spent > army.ap and not (swarming and move.path.is_empty()):
 			break
 		steps.append(cell)
-		# Free tiles only, but for the goal itself when nobody stands there.
-		if _open(state, WorldPos.at(army.pos.world, cell), taken) or (not foes and cell == to.cell and state.armies_at(to).is_empty()):
+		# Free tiles only, but for the goal itself when nobody stands there; those of a swarm stand close together.
+		if _open(state, WorldPos.at(army.pos.world, cell), taken) or (swarming and Swarm.may_stand(content, state, WorldPos.at(army.pos.world, cell))) or (not foes and cell == to.cell and state.armies_at(to).is_empty()):
 			move.path.assign(steps)
-			move.cost = spent
+			move.cost = mini(spent, army.ap)
 	if foes and move.path.size() == way.size():
 		move.target = to.duplicate_pos()
 	return move if not move.path.is_empty() or move.target != null else null

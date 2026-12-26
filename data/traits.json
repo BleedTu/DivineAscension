@@ -8,6 +8,8 @@
 		{"id": "diving", "name": "Diving", "description": "Crosses seas. With Water Breathing too it can go beneath the sea and stay there for 6 months.", "rules": ["swimming", "diving"]},
 		{"id": "marine", "name": "Marine", "description": "Lives beneath the sea and can never leave it. The pressure of the deep does not harm it. In battle it swims over obstacles.", "rules": ["marine", "pressure_hardy"]},
 		{"id": "aquatic_adapted", "name": "Aquatic Adapted", "description": "Beneath the sea its shots do their full damage, and each of its blows and shots has a 7% chance to do 25% more, at most 6.", "rules": ["aquatic_adapted"]},
+		{"id": "reef_born", "name": "Born in the Reef", "description": "Crosses coral reefs as fast as open sand.", "terrain_cost": {"coral_reef": 1}},
+		{"id": "alarm_shell", "name": "Alarm Shell", "description": "One of them carries a great sea shell. From the 7th round of a battle on it may sound, and then the Legion comes from every spire and nest around.", "rules": ["alarm_shell"]},
 		{"id": "thorny_shell", "name": "Thorny Shell", "description": "Whoever damages it has a 5% chance to get about 15% of that damage back, at most 4.", "rules": {"thorns": 5}},
 		{"id": "marked_by_madness", "name": "Marked by Madness", "description": "Has already given in to the voices, and cannot go mad any more.", "rules": ["unshaken"]},
 		{"id": "commands_the_corrupted", "name": "Commands the Corrupted (placeholder)", "description": "The voices obey. Nobody in this army leaves because of madness or strikes a friend, and the Lost become Deep Ones who serve on. Cannot go mad.", "rules": ["commands_corrupted", "unshaken"]},

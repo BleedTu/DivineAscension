@@ -115,6 +115,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup) -> Ga
 				Population.start(game_content, initial)
 				Classes.start(game_content, initial)
 			Relics.hide(game_content, initial)
+			Swarm.start(game_content, initial, world_index)
 	if initial.roaming:
 		for world_index: int in initial.worlds.size():
 			if initial.worlds[world_index].above >= 0:

@@ -238,6 +238,7 @@
 				{"site": "naga_town", "count": 3, "scale": "fixed", "terrain": ["serpent_halls", "terrace_steps"]},
 				{"site": "naga_outpost", "count": 2, "scale": "side", "terrain": ["kelp_clearing", "cold_rock", "abyssal_plain", "sand_shelf"]},
 				{"site": "carapace_nest", "count": 1, "scale": "side", "terrain": ["coral_reef"]},
+				{"site": "coral_spire", "count": 3, "scale": "side", "terrain": ["coral_reef"], "near": "carapace_nest", "within": 9, "chain": true, "apart": 5},
 				{"site": "pearl_beds", "count": 2, "scale": "side", "terrain": ["sand_shelf"]},
 				{"site": "fish_shoals", "count": 2, "scale": "side", "terrain": ["coral_reef", "seagrass"]},
 				{"site": "blood_coral_reef", "count": 1, "scale": "side", "terrain": ["coral_reef"]},

@@ -316,6 +316,9 @@ static func _place_sites(map: WorldMap, result: Result, def: WorldDef, regions: 
 						one.cell = spot
 						placements.append(one)
 			continue
+		if rule.chain:
+			placements.append_array(_chain(result, rule, pool, anchors, count, def.site_spacing, rng))
+			continue
 		var everywhere: Array[Vector2i] = pool
 		var within: int = rule.within
 		if not anchors.is_empty():
@@ -383,6 +386,30 @@ static func _draw(pool: Array[Vector2i], fits: Callable, rng: GameRng) -> Vector
 		pool[index] = pool[pool.size() - 1]
 		pool.pop_back()
 	return NONE
+
+
+## Places [param count] sites of [param rule] ([member WorldDef.SiteRule.chain]) on [param pool]: one near each of [param anchors], then on from those.
+static func _chain(result: Result, rule: WorldDef.SiteRule, pool: Array[Vector2i], anchors: Array[Vector2i], count: int, spacing: int, rng: GameRng) -> Array[Placement]:
+	var placed: Array[Placement] = []
+	var links: Array[Vector2i] = []
+	for index: int in maxi(count, anchors.size()):
+		var from: Array[Vector2i] = links
+		if index < anchors.size():
+			from = [anchors[index]]
+			if not _far_from(anchors[index], links, rule.within):
+				# One stands near enough already.
+				continue
+		var cell: Vector2i = _draw(_near(pool, from, rule.within), func(at: Vector2i) -> bool:
+			return _clear(result.taken, at, spacing) and (links.is_empty() or _far_from(at, links, rule.apart)), rng)
+		if cell == NONE:
+			continue
+		var one: Placement = Placement.new()
+		one.site = rule.site
+		one.cell = cell
+		placed.append(one)
+		links.append(cell)
+		result.taken[cell] = true
+	return placed
 
 
 ## Whether nothing in [param taken] is within [param spacing] tiles of [param cell].

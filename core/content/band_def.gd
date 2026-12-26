@@ -122,6 +122,9 @@ var patrols: Patrols = null
 var queen: Queen = null
 var animals: Animals = null
 var hunts: Hunts = null
+## The territory these hold together; null for those who do not. And whether this is one of the groups of such a swarm ([Swarm]).
+var swarm: SwarmDef = null
+var of_swarm: bool = false
 ## It runs from armies with units of these tags, however weak ([member UnitDef.tags]).
 var fears: PackedStringArray = PackedStringArray()
 
@@ -210,6 +213,9 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> BandDef:
 		def.hunts.months = maxi(DictRead.get_int(given, "months", 5), 1)
 		if def.animals == null and def.sends == null:
 			errors.append("band '%s': only animals and those a camp sends out hunt" % def.id)
+	if data.has("swarm"):
+		def.swarm = SwarmDef.from_dict(DictRead.get_dict(data, "swarm"))
+	def.of_swarm = DictRead.get_bool(data, "of_swarm", false)
 	def.fears = DictRead.get_string_array(data, "fears")
 	return def
 

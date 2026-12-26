@@ -210,6 +210,8 @@ class Setting:
 	## [member ContentDB.ambush_gap] columns apart and the other side does nothing in the first
 	## [member ContentDB.ambush_rounds] rounds.
 	var ambusher: int = -1
+	## The defenders have an alarm shell: they guard a spire or a nest of a swarm ([method Swarm.keeps_shell]).
+	var shell: bool = false
 
 	static func of(terrain: String, layout: String = "") -> Setting:
 		var setting: Setting = Setting.new()
@@ -226,6 +228,7 @@ class Setting:
 		var site_def: SiteDef = content.get_site(site.def_id) if site != null else null
 		setting.layout_id = site_def.battle_layout if site_def != null and site.building == 0 and not _from_within(state, attackers) else ""
 		setting.ambusher = Stealth.ambusher(content, state, attackers, pos)
+		setting.shell = Swarm.keeps_shell(content, site)
 		return setting
 
 	## Whether it is fought beneath the sea.
@@ -245,6 +248,8 @@ class Report:
 	## [constant ATTACKER] or [constant DEFENDER].
 	var winner: int = DEFENDER
 	var rounds: int = 0
+	## The round in which an alarm shell sounded; 0 for never.
+	var alarm: int = 0
 	## Owner id of each side.
 	var owners: Array[int] = [0, 0]
 	## The field at the start: width, height, terrain, layout, wall_x, objects [{oid, def, x, y, hp}], and the
@@ -261,7 +266,8 @@ class Report:
 	## effect {unit, effect, actor, rounds} (took hold) · resist {unit, effect} · tick {unit, effect, actor,
 	## damage, killed} (burning or poison) · thorns {actor, unit, damage, killed} (a shell gave a part of the blow back) ·
 	## mimic {unit, def} (it looks and fights like this kind now) · hatch {actor, unit: as in [member units]} (joins the battle; it is in no army and none of the other lists) · recover {unit, effect} (wore off) · gate {open, objects} · abandon {units} (the
-	## gate closed before they were back) · surrender {unit} (gives itself up and is out of the battle).
+	## gate closed before they were back) · surrender {unit} (gives itself up and is out of the battle) ·
+	## alarm {unit} (it sounds its shell: [Swarm]).
 	var actions: Array[Dictionary] = []
 	var dead: Array[int] = []
 	## Survivors who fled (on or off the field).
@@ -273,8 +279,11 @@ class Report:
 
 	## The whole report as data. It shares its lists with the report (a big battle's log is long): change neither.
 	func to_dict() -> Dictionary:
-		return {"winner": winner, "rounds": rounds, "owners": owners, "field": field, "units": units, "actions": actions,
+		var data: Dictionary = {"winner": winner, "rounds": rounds, "owners": owners, "field": field, "units": units, "actions": actions,
 			"dead": dead, "routed": routed, "wounds": wounds, "experience": experience}
+		if alarm > 0:
+			data["alarm"] = alarm
+		return data
 
 
 ## How [param attackers] and [param defenders] (either may be empty) stand on the battlefield of [param setting]
@@ -324,6 +333,8 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		if army.battle_order == ArmyState.ORDER_SORTIE:
 			ordered[army.id] = true
 	var sortie: Sortie = Sortie.of(field, fighters, ordered)
+	var shells: Array[Fighter] = fighters.filter(func(fighter: Fighter) -> bool: 
+		return fighter.def.has_rule(TraitDef.ALARM_SHELL) or (where.shell and fighter.side == DEFENDER))
 	for round_number: int in range(1, content.max_rounds + 1):
 		if crowd.fighting[ATTACKER] == 0 or crowd.fighting[DEFENDER] == 0:
 			break
@@ -355,6 +366,8 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 			break
 		_attack_phase(strike)
 		_check_morale(content, fighters, crowd, start_counts, led, rng, round_number, report)
+		if not shells.is_empty() and report.alarm == 0 and round_number >= content.alarm_from:
+			_sound(strike, shells)
 		_wear_off(fighters, rng, round_number, report)
 		_regenerate(healing, round_number, report)
 	report.winner = ATTACKER if crowd.fighting[ATTACKER] > 0 and crowd.fighting[DEFENDER] == 0 else DEFENDER
@@ -1575,6 +1588,17 @@ static func _regenerate(healing: Array[Fighter], round_number: int, report: Repo
 		fighter.unit.hp = fighter.hp
 		report.actions.append({"round": round_number, "kind": "heal", "unit": fighter.unit.id, "amount": amount,
 			"trait": TraitDef.REGENERATE})
+
+
+## One of those with a shell ([param bearers]) who still fights may sound the alarm, while there is somebody left to sound it against.
+static func _sound(strike: Strike, bearers: Array[Fighter]) -> void:
+	if strike.crowd.fighting[ATTACKER] == 0 or strike.crowd.fighting[DEFENDER] == 0 or strike.rng.range_int(1, 100) > strike.content.alarm_chance:
+		return
+	var able: Array[Fighter] = bearers.filter(func(fighter: Fighter) -> bool: return fighter.active() and not fighter.routed)
+	if able.is_empty():
+		return
+	strike.report.alarm = strike.round_number
+	strike.report.actions.append({"round": strike.round_number, "kind": "alarm", "unit": able[strike.rng.range_int(0, able.size() - 1)].unit.id})
 
 
 ## Lasting effects count down at the end of a round.

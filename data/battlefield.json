@@ -29,6 +29,7 @@
 		{ "id": "great_walls", "wall": "great_wall", "gate": "great_gate", "gate_size": 2, "worth": 200, "scatter": [{ "object": "house", "count": 2 }] },
 		{ "id": "citadel_walls", "wall": "stone_wall", "gate": "iron_gate", "gate_size": 3, "worth": 170 },
 		{ "id": "guard_tower", "wall": "stone_wall", "gate": "iron_gate", "gate_size": 2, "worth": 150, "tower": [8, 8] },
+		{ "id": "coral_spires", "scatter": [{ "object": "coral", "count": 26 }] },
 		{ "id": "anemone_garden", "belt": { "object": "anemone", "deep": 3, "share": 90 }, "worth": 140, "scatter": [{ "object": "pillar", "count": 3 }] },
 		{ "id": "anemone_belt", "belt": { "object": "anemone", "deep": 2, "share": 85 }, "worth": 125 },
 		{ "id": "mine_rocks", "scatter": [ { "object": "rock", "count": 5 } ] },
