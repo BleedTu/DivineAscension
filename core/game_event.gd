@@ -107,6 +107,8 @@ const GAME_WON: String = "game_won"
 ## they live: player, race, standing ([Governance]).
 const STRANGERS_RULED: String = "strangers_ruled"
 const STANDING_SET: String = "standing_set"
+## The queen of an NPC faction married into a player's, with all she had ([Marriage]): player, faction (which it was), race.
+const QUEEN_WED: String = "queen_wed"
 ## An army got an item: {player, army, item, def, source (site, event, ritual, loot)}.
 const ITEM_FOUND: String = "item_found"
 ## An item was put on, taken off or handed to another army: {player, army, item, to_army?, bearer}.

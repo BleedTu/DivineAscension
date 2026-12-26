@@ -334,7 +334,7 @@ static func _begin(content: ContentDB, state: GameState, seat: PlayerState, play
 	rebellion.began = state.turn
 	if class_id == ClassesDef.COMMONERS or class_id == ClassesDef.SLAVES:
 		var race: String = Population.main_race(state.worlds[place.x].regions.list[place.y])
-		rebellion.race = race if Governance.foreign(content, state.players[player], race) else ""
+		rebellion.race = race if Governance.other_race(content, state.players[player], race) else ""
 	seat.rebellion = rebellion
 	return rebellion
 

@@ -531,7 +531,7 @@ static func month_passed(content: ContentDB, state: GameState, fought: Array[Gam
 				var bold: int = Rebellions.boldness(content, state, ruler)
 				_feel(content, kind, mood, sum(reasons(content, state, ruler, class_id, place, threats_now)), mood.loyalty, bold)
 				var race: String = Population.main_race(region)
-				if ruler != null and Governance.foreign(content, ruler, race) and Provision.active(state, ruler):
+				if ruler != null and Governance.other_race(content, ruler, race) and Provision.active(state, ruler):
 					if class_id == ClassesDef.ELITES:
 						# They rise together with the others.
 						mood.rebellion = 0
@@ -745,6 +745,9 @@ static func starve(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			if region.hungry <= rules.starve_months:
 				continue
 			var unfed: int = region.residents() + Population.workers_in(content, state, world, index) - region.start
+			if Provision.appetite(content, state, region) > 100:
+				# Those who eat more are more than the land feeds sooner.
+				unfed = ceili(Provision.unfed(content, state, region, unfed + region.start) * 100.0 / Provision.appetite(content, state, region))
 			var lost: int = bury(content, state, Vector2i(world, index), ceili(maxi(unfed, 0) * rules.starve_die / 100.0))
 			if region.obeys >= 0 and lost > 0:
 				dead[region.obeys] = (dead[region.obeys] if dead.has(region.obeys) else Vector2i.ZERO) + Vector2i(lost, 0)

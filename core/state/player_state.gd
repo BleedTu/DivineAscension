@@ -88,6 +88,8 @@ var taxes: Dictionary[String, int] = {}
 ## How people of other races live under it (race -> standing, [Governance]), and the month each was last set.
 var standings: Dictionary[String, String] = {}
 var standings_set: Dictionary[String, int] = {}
+## The races that are kin through a marriage ([Marriage]), and the faction (id) whose queen it was.
+var kin: Dictionary[String, String] = {}
 var moods: Dictionary[String, ClassMood] = {}
 var paid: int = 100
 var wages: int = 0
@@ -124,6 +126,8 @@ func to_dict() -> Dictionary:
 		"ruler": ruler, "taxes": taxes.duplicate(), "moods": ClassMood.told(moods), "paid": paid, "wages": wages}
 	if not marks.is_empty():
 		data["marks"] = marks.map(func(at: Vector3i) -> Array: return [at.x, at.y, at.z])
+	if not kin.is_empty():
+		data["kin"] = kin.duplicate()
 	if not standings.is_empty():
 		data["standings"] = standings.duplicate()
 		data["standings_set"] = standings_set.duplicate()
@@ -257,6 +261,9 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	var ruled: Dictionary = DictRead.get_dict(data, "standings")
 	for race: Variant in ruled:
 		player.standings[str(race)] = DictRead.get_string(ruled, str(race))
+	var related: Dictionary = DictRead.get_dict(data, "kin")
+	for race: Variant in related:
+		player.kin[str(race)] = DictRead.get_string(related, str(race))
 	var ruled_since: Dictionary = DictRead.get_dict(data, "standings_set")
 	for race: Variant in ruled_since:
 		player.standings_set[str(race)] = DictRead.get_int(ruled_since, str(race))

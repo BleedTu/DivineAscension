@@ -803,6 +803,11 @@ func _on_events(events: Array[GameEvent]) -> void:
 						RegionInfo.name_of(DictRead.get_int(event.data, "world"), DictRead.get_int(event.data, "region")), RegionInfo.race_name(DictRead.get_string(event.data, "race"))]
 					_say(ruled)
 					_chronicle.add(ruled)
+			GameEvent.QUEEN_WED:
+				if player_id == human:
+					var wed: String = Lang.t("The Queen of the %s is your faction's now, with all her land, people and armies.") % RegionInfo.race_name(DictRead.get_string(event.data, "race"))
+					_say(wed)
+					_chronicle.add(wed)
 			GameEvent.STANDING_SET:
 				if player_id == human:
 					_chronicle.add(Lang.t("The %s in your regions live as %s from now on.") % [RegionInfo.race_name(DictRead.get_string(event.data, "race")),
@@ -880,7 +885,7 @@ func _on_events(events: Array[GameEvent]) -> void:
 						var offer: MercenaryDef = Game.content.get_mercenary(offer_id)
 						if offer != null:
 							offers.append(Mercenaries.describe(Game.content, Game.core.state, human, offer))
-					_say(Lang.t("Mercenaries offer their swords (hire them at a citadel): %s.") % "; ".join(offers))
+					_say(Lang.t("Mercenaries offer their swords (B to hire them): %s.") % "; ".join(offers))
 			GameEvent.MERCENARY_HIRED:
 				if player_id == human:
 					var hired: UnitDef = Game.content.get_unit(DictRead.get_string(event.data, "unit"))
@@ -1503,6 +1508,11 @@ static func dynasty_text(event: GameEvent, viewer: int) -> String:
 	var state: GameState = Game.core.state
 	var seat: PlayerState = state.players[DictRead.get_int(event.data, "faction")]
 	var by: int = DictRead.get_int(event.data, "by", -1)
+	if seat.id == viewer:
+		# The line of a queen who married into their own faction.
+		var left: int = DictRead.get_int(event.data, "heirs")
+		return Lang.n("Your Queen is dead. %d princess is left to follow her.", "Your Queen is dead. %d princesses are left to follow her.", left) % left \
+			if event.type == GameEvent.QUEEN_FELL else Lang.t("A princess of yours has been crowned Queen.")
 	if by != viewer and not state.sites.values().any(func(site: SiteState) -> bool:
 			return Game.content.get_site(site.def_id) != null and Game.content.get_site(site.def_id).faction == seat.faction_id and Sight.explored(state, viewer, site.pos)):
 		return ""

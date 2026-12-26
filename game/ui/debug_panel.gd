@@ -158,6 +158,8 @@ func _cheats_tab() -> Control:
 			_refresh())
 	tab.add_child(_regions)
 	tab.add_child(ModalPanel.header("Relations"))
+	tab.add_child(_button("Marry the Naga Queen", func() -> void: Game.submit(_cheat("marry")),
+		"All land, people, armies and stores of the Naga are yours, and they are kin. The proposal itself comes with religion"))
 	var relation_row: HBoxContainer = HBoxContainer.new()
 	tab.add_child(relation_row)
 	_relation_player = OptionButton.new()

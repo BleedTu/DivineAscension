@@ -37,9 +37,8 @@ class Standing:
 	var description: String = ""
 	## Points of happiness it costs them.
 	var minds: int = 0
-	## Whether they may become soldiers, commanders and elites.
+	## Whether they may become soldiers and elites.
 	var soldiers: bool = false
-	var leaders: bool = false
 	var elites: bool = false
 	## They are slaves, and none of the above counts.
 	var slaves: bool = false
@@ -170,7 +169,6 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> ClassesDef
 		standing.minds = _percent(entry, "minds", 0)
 		standing.slaves = DictRead.get_bool(entry, "slaves", false)
 		standing.soldiers = DictRead.get_bool(entry, "soldiers", false) and not standing.slaves
-		standing.leaders = DictRead.get_bool(entry, "leaders", false) and not standing.slaves
 		standing.elites = DictRead.get_bool(entry, "elites", false) and not standing.slaves
 		def.standings.append(standing)
 	if def.standings.is_empty():

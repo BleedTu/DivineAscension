@@ -1218,6 +1218,8 @@ func _check_references() -> void:
 	for offer: MercenaryDef in mercenaries.values():
 		if not offer.faction.is_empty() and not factions.has(offer.faction):
 			errors.append("mercenary offer '%s' names unknown faction '%s'" % [offer.id, offer.faction])
+		if not offer.race.is_empty() and not races.has(offer.race):
+			errors.append("mercenary offer '%s' names unknown race '%s'" % [offer.id, offer.race])
 		if not units.has(offer.unit):
 			errors.append("mercenary offer '%s' names unknown unit '%s'" % [offer.id, offer.unit])
 	for kind: String in site_names:

@@ -103,10 +103,10 @@ func _people() -> VBoxContainer:
 		TileWindow._line(table, TileBar.icon("people", 18.0), RegionInfo.race_name(race) if called.is_empty() else "%s: %s" % [RegionInfo.race_name(race), called], PackedStringArray(["%d" % (lives.free[race] if lives.free.has(race) else 0),
 			"%d" % (working[race] if working.has(race) else 0), "%+d" % (born[race] if born.has(race) else 0)]))
 	column.add_child(table)
-	column.add_child(TileWindow.told("ration", Lang.t("%d people live here, the land feeds %d of them") % [people.free + people.working + people.elites, mini(people.start, people.free + people.working + people.elites)]))
+	column.add_child(TileWindow.told("ration", Lang.t("%d people live here, the land feeds %d of them") % [people.free + people.working + people.elites, mini(floori(people.start * 100.0 / Provision.appetite(Game.content, state, lives)), people.free + people.working + people.elites)]))
 	column.add_child(TileWindow.told("ration" if people.fed >= 100 else "hunger", RegionInfo.fed_text(people.fed).replace("\n", ". ")))
 	if people.commander == state.current().id:
-		var need: int = Provision.need_of(Game.content, lives, people.free + people.working + people.elites)
+		var need: int = Provision.governed_need(Game.content, state, lives, people.free + people.working + people.elites)
 		column.add_child(TileWindow.told("growth", Lang.t("The others need %s food a month from your store") % String.num(need / 100.0, 1)))
 	column.add_child(TileWindow.told("house", RegionInfo.room_text(people.places, people.taken).replace("\n", ". ")))
 	column.add_child(TileWindow.told("happy" if people.happiness >= Game.content.classes.calm else "unhappy", RegionInfo.happy_text(people.happiness).replace("\n", ". ")))

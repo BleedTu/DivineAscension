@@ -49,12 +49,12 @@
 		"elite": 50, "slave": 80, "unsupervised": 30
 	},
 	"standings": {
-		"_comment": "How people of another race than their ruler's live (core/rules/governance.gd), decided race by race; list = from the most rights down: soldiers, leaders, elites = whether they may become those; minds = points of happiness it costs them; slaves = they are slaves. first = what they are when they come under a ruler, freed = what slaves are who won their freedom. months = how long a change holds before the next. degraded = the blow (it fades) when rights are taken. dynasty = points of happiness lost for good while a dynasty of their own still stands (the Naga: a queen, or a princess who can follow her). What a race thinks of strangers is in data/races.json.",
+		"_comment": "How people of another race than their ruler's live (core/rules/governance.gd), decided race by race; list = from the most rights down: soldiers, elites = whether they may become those; minds = points of happiness it costs them; slaves = they are slaves. first = what they are when they come under a ruler, freed = what slaves are who won their freedom. months = how long a change holds before the next. degraded = the blow (it fades) when rights are taken. dynasty = points of happiness lost for good while a dynasty of their own still stands (the Naga: a queen, or a princess who can follow her). What a race thinks of strangers is in data/races.json.",
 		"first": "subjects", "freed": "workers", "months": 6, "degraded": 15, "dynasty": 25,
 		"list": [
-			{ "id": "equal", "name": "Equals", "description": "They have the same rights as your own people: they can serve you as soldiers and commanders, and rise to elites.", "soldiers": true, "leaders": true, "elites": true },
-			{ "id": "subjects", "name": "Subjects", "description": "They work and serve you as soldiers, but command nobody.", "minds": 8, "soldiers": true, "elites": true },
-			{ "id": "workers", "name": "Workers only", "description": "They work and nothing else: no soldiers, no commanders, and their elites are common people again.", "minds": 16 },
+			{ "id": "equal", "name": "Equals", "description": "They have the same rights as your own people: they serve you as soldiers and rise to elites.", "soldiers": true, "elites": true },
+			{ "id": "subjects", "name": "Subjects", "description": "They work and serve you as soldiers, but their elites are common people now.", "minds": 8, "soldiers": true },
+			{ "id": "workers", "name": "Workers only", "description": "They work and nothing else: no soldiers and no elites.", "minds": 16 },
 			{ "id": "slaves", "name": "Slaves", "description": "They belong to you. Nobody asks how they feel, but they work worse, have no children, and rebellion grows among them by itself.", "slaves": true }
 		]
 	},

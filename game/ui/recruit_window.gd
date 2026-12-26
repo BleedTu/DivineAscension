@@ -25,7 +25,7 @@ const NUMBER_WIDTH: float = 68.0
 const COLUMN_GAP: int = 10
 ## The least the map is high, and the most the sites to pick from are before they scroll.
 const HEADER_INK: Color = Color(0.42, 0.27, 0.12)
-const MAP_HEIGHT: float = 170.0
+const MAP_HEIGHT: float = 110.0
 const ICONS_HEIGHT: float = 96.0
 
 var site_id: int = -1
@@ -94,7 +94,9 @@ func refresh() -> void:
 	list.add_theme_constant_override("separation", 1)
 	list.custom_minimum_size = Vector2(WIDTH, 0)
 	_list_recruits(list, state, player, site)
-	if Game.content.get_site(site.def_id).recruit:
+	if Game.content.get_site(site.def_id).recruit or Array(player.offers).any(func(id: String) -> bool:
+			var known: MercenaryDef = Game.content.get_mercenary(id)
+			return known != null and Mercenaries.come_to(Game.content, state, known, site)):
 		_list_mercenaries(list, state, player, site)
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -276,7 +278,7 @@ func _list_mercenaries(list: VBoxContainer, state: GameState, player: PlayerStat
 	list.add_child(band)
 	for offer_id: String in player.offers:
 		var offer: MercenaryDef = Game.content.get_mercenary(offer_id)
-		if offer == null:
+		if offer == null or not Mercenaries.come_to(Game.content, state, offer, site):
 			continue
 		var command: HireMercenaryCommand = HireMercenaryCommand.create(player.id, offer_id, site.id, army_id)
 		var check: CommandResult = command.validate(Game.content, state)

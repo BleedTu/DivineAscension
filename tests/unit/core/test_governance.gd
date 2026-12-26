@@ -95,13 +95,17 @@ func test_a_change_holds_for_some_months() -> void:
 
 
 func test_workers_only_have_no_elders_and_resent_it() -> void:
-	_take()
-	assert_gt(_region().elite_people(), 0)
-	var free: int = _region().free["naga"]
 	var elders: int = _region().elites["naga"]
+	var free: int = _region().free["naga"]
+	assert_gt(elders, 0)
+	_take()
+	assert_eq(_region().elite_people(), 0, "subjects have no elders either")
+	assert_eq(_region().free["naga"], free + elders)
+	_set_standing("equal")
+	_region().free["naga"] -= 5
+	_region().elites["naga"] = 5
 	_set_standing("workers")
 	assert_eq(_region().elite_people(), 0)
-	assert_eq(_region().free["naga"], free + elders)
 	assert_true(_region().moods[ClassesDef.COMMONERS].blows.has(Classes.DEGRADED))
 
 
@@ -124,26 +128,144 @@ func test_slaves_count_as_slaves_but_stay_naga() -> void:
 	assert_eq(Population.main_race(_region()), "naga")
 
 
-func test_their_towns_give_soldiers_and_commanders_as_far_as_they_may_serve() -> void:
+func test_their_towns_give_soldiers_who_cost_much_and_no_commanders() -> void:
 	_take()
 	var offered: PackedStringArray = Governance.recruits_at(content, state, me, city)
 	assert_true(offered.has("naga_guard"))
-	assert_false(offered.has("naga_elder"), "subjects command nobody")
 	assert_false(offered.has("dawn_spearman"), "no humans live here")
-	me.resources["gold"] = 1000
-	me.resources["food"] = 100
-	me.resources["iron"] = 100
-	me.resources["blue_gems"] = 10
+	for unit_id: String in offered:
+		assert_false(content.get_unit(unit_id).commander, unit_id)
+		assert_gte(content.get_unit(unit_id).cost["food"], 25, unit_id)
+	_rich()
 	var free: int = _region().free["naga"]
 	assert_true(core.submit(RecruitCommand.create(0, city.id, "naga_guard")).ok)
 	assert_eq(_region().free["naga"], free - 4)
-	_set_standing("equal")
-	assert_true(core.submit(RecruitCommand.create(0, city.id, "naga_elder")).ok)
-	assert_true(state.armies_at(city.pos).any(func(army: ArmyState) -> bool: return army.owner == 0 and not army.leaderless()))
+	assert_false(RecruitCommand.create(0, city.id, "naga_elder").validate(content, state).ok)
+	assert_false(RecruitCommand.create(0, city.id, "naga_princess").validate(content, state).ok)
 	_set_standing("workers")
 	assert_eq(Governance.recruits_at(content, state, me, city).size(), 0)
 	var home: SiteState = state.get_site(me.home_site)
 	assert_eq(Governance.recruits_at(content, state, me, home), content.get_faction(me.faction_id).recruits, "at home everything is as before")
+
+
+func _rich() -> void:
+	for good: String in me.resources:
+		me.resources[good] = 5000
+
+
+## Every kind of commander of the Naga that offers itself in ten times a hundred months.
+func _commanders_offered() -> Dictionary[String, int]:
+	var found: Dictionary[String, int] = {}
+	for month: int in 1000:
+		state.turn = 1000 + month
+		me.offers.clear()
+		Mercenaries._roll_races(content, state, me, 0)
+		for offer: String in me.offers:
+			found[offer] = (found[offer] if found.has(offer) else 0) + 1
+	return found
+
+
+func test_conquerors_are_offered_a_spearmaster_once_in_a_long_time_and_never_an_elder() -> void:
+	assert_eq(_commanders_offered().size(), 0, "nobody who does not rule them")
+	_take()
+	var offered: Dictionary[String, int] = _commanders_offered()
+	assert_eq(offered.keys(), ["naga_spearmaster"])
+	assert_between(offered["naga_spearmaster"], 5, 45)
+	_set_standing("slaves")
+	assert_eq(_commanders_offered().size(), 0, "nobody serves who holds their people as slaves")
+
+
+func test_a_spearmaster_comes_to_a_town_of_the_naga_for_much_iron() -> void:
+	_take()
+	_rich()
+	me.offers = PackedStringArray(["naga_spearmaster"])
+	assert_false(HireMercenaryCommand.create(0, "naga_spearmaster", me.home_site).validate(content, state).ok, "not on land")
+	assert_true(core.submit(HireMercenaryCommand.create(0, "naga_spearmaster", city.id)).ok)
+	assert_eq(me.resources["iron"], 5000 - 150)
+	assert_true(state.armies_at(city.pos).any(func(army: ArmyState) -> bool: return army.owner == 0 and army.has_kind("naga_spearmaster")))
+
+
+func test_naga_eat_more_than_humans_where_a_player_governs() -> void:
+	var people: int = _region().residents()
+	assert_eq(Provision.appetite(content, state, _region()), 100, "their own find what they need")
+	_take()
+	assert_eq(Provision.appetite(content, state, _region()), 150)
+	assert_gt(Provision.governed_need(content, state, _region(), people), 0, "the land alone does not feed them")
+	assert_eq(Provision._soldier_eats(content, "naga_guard"), 200)
+	assert_eq(Provision._soldier_eats(content, "dawn_spearman"), 100)
+
+
+# --- Marriage ---
+
+func _marry() -> void:
+	assert_true(core.submit(DebugCommand.create(0, "marry")).ok)
+
+
+func test_a_marriage_brings_all_naga_as_kin() -> void:
+	var sites: int = state.sites_of(naga.id).size()
+	var armies: int = state.armies_of(naga.id, true).size()
+	var mine: int = state.armies_of(0, true).size()
+	_marry()
+	assert_eq(state.sites_of(naga.id).size(), 0)
+	assert_gt(state.sites_of(0).size(), sites)
+	assert_eq(state.armies_of(0, true).size(), mine + armies)
+	assert_true(naga.eliminated)
+	assert_false(Governance.foreign(content, me, "naga"))
+	assert_eq(_points(Classes.STRANGER), 0)
+	assert_eq(Population.commander_of(content, state, place.x, place.y), 0)
+	assert_eq(Classes.month_passed(content, state, []).filter(func(event: GameEvent) -> bool: return event.type == GameEvent.STRANGERS_RULED).size(), 0)
+	assert_false(_region().moods[ClassesDef.COMMONERS].blows.has(Classes.CONQUERED), "nobody conquered them")
+	assert_gt(_region().elite_people(), 0, "elders stay elders")
+	assert_false(core.submit(DebugCommand.create(0, "marry")).ok, "there is only one queen")
+	var parsed: Dictionary = JSON.parse_string(JSON.stringify(core.to_save_dict()))
+	assert_eq(GameCore.from_save_dict(content, parsed).state.checksum(), state.checksum())
+
+
+func test_kin_are_recruited_at_the_palace_and_the_outposts() -> void:
+	_marry()
+	_rich()
+	for kind: String in ["naga_palace", "naga_outpost", "naga_city"]:
+		var site: SiteState = state.sites_on(below).filter(func(each: SiteState) -> bool: return each.def_id == kind)[0]
+		assert_true(RecruitCommand.create(0, site.id, "naga_gatherer").validate(content, state).ok, kind)
+		assert_false(RecruitCommand.create(0, site.id, "naga_elder").validate(content, state).ok, "commanders are mercenaries")
+
+
+func test_only_kin_are_offered_elders_and_even_more_rarely() -> void:
+	_marry()
+	var offered: Dictionary[String, int] = _commanders_offered()
+	assert_gt(offered["naga_elder"], 0)
+	assert_lt(offered["naga_elder"], 30)
+	var price: MercenaryDef = content.get_mercenary("naga_elder")
+	assert_gte(price.goods["blue_gems"], 30)
+
+
+func test_an_elder_raises_a_princess_only_where_the_naga_are_kin() -> void:
+	var elder: ArmyState = TestFixtures.add_army(core, 0, city.pos.cell + Vector2i(1, 0), {"naga_elder": 1}, below)
+	elder.leader_id = elder.units[0].id
+	elder.rest(content)
+	_rich()
+	var command: CastRitualCommand = CastRitualCommand.create(0, elder.id, "raise_princess")
+	assert_false(command.validate(content, state).ok, "not without the marriage")
+	_marry()
+	_rich()
+	assert_true(core.submit(command).ok)
+	assert_true(elder.has_kind("naga_princess"))
+	var herald: ArmyState = state.armies_of(0).filter(func(army: ArmyState) -> bool: return army.has_kind("dawn_herald"))[0]
+	assert_false(CastRitualCommand.create(0, herald.id, "raise_princess").validate(content, state).ok, "only an elder")
+
+
+func test_a_princess_follows_the_queen_under_a_player_too() -> void:
+	_marry()
+	for army: ArmyState in Dynasty.holders(state, 0, "naga_queen"):
+		army.units = army.units.filter(func(unit: UnitState) -> bool: return unit.def_id != "naga_queen")
+	var told: PackedStringArray = PackedStringArray()
+	for _month: int in 6:
+		for event: GameEvent in Dynasty.month_passed(content, state):
+			told.append(event.type)
+		state.turn += 1
+	assert_eq(told, PackedStringArray([GameEvent.QUEEN_FELL, GameEvent.QUEEN_CROWNED]))
+	assert_eq(Dynasty.holders(state, 0, "naga_queen").size(), 1)
+	assert_eq(Dynasty.holders(state, 0, "naga_princess").size(), 2)
 
 
 func test_they_rise_up_as_naga_and_go_home_as_naga() -> void:

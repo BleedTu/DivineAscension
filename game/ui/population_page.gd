@@ -180,6 +180,17 @@ func _build() -> void:
 	var strangers: Dictionary[String, int] = Governance.strangers_of(Game.content, Game.core.state, Game.core.state.current())
 	for race: String in strangers:
 		add_child(_stranger_line(race, strangers[race]))
+	var kin: Dictionary[String, int] = Governance.strangers_of(Game.content, Game.core.state, Game.core.state.current(), true)
+	for race: String in kin:
+		var line: HBoxContainer = HBoxContainer.new()
+		line.add_theme_constant_override("separation", 10)
+		line.add_child(TileBar.icon("people", 22.0))
+		line.add_child(Parchment.label("%s: %d" % [RegionInfo.race_name(race), kin[race]]))
+		line.add_child(TileBar.icon("crown", 20.0))
+		line.add_child(Parchment.label(Lang.t("Kin by marriage")))
+		line.mouse_filter = Control.MOUSE_FILTER_PASS
+		line.tooltip_text = Lang.t("Their Queen married into your faction: they have every right and serve you gladly.")
+		add_child(line)
 	add_child(HSeparator.new())
 	for row: Row in rows:
 		if row.kind.id == class_id:
@@ -246,8 +257,8 @@ func _stranger_line(race: String, people: int) -> HBoxContainer:
 static func _standing_symbol(standing: ClassesDef.Standing) -> String:
 	if standing.slaves:
 		return SYMBOLS[ClassesDef.SLAVES]
-	if standing.leaders:
-		return SYMBOLS[ClassesDef.LEADERS]
+	if standing.elites:
+		return SYMBOLS[ClassesDef.ELITES]
 	return SYMBOLS[ClassesDef.SOLDIERS] if standing.soldiers else "hammer"
 
 

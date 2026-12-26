@@ -189,8 +189,8 @@ static func _plan(content: ContentDB, state: GameState, player: PlayerState, obe
 		claim.army = army
 		var eaters: int = 0
 		for squad: ArmyState.Squad in army.squads():
-			eaters += squad.count if kind_eats(content, squad.def_id) else 0
-		claim.need = floori(eaters * 100.0 / rules.food_soldiers)
+			eaters += squad.count * _soldier_eats(content, squad.def_id) if kind_eats(content, squad.def_id) else 0
+		claim.need = floori(eaters / float(rules.food_soldiers))
 		claim.extra = floori(claim.need * rules.food_army_extra / 100.0)
 		if eaters > 0:
 			plan.food.append(claim)
@@ -200,7 +200,7 @@ static func _plan(content: ContentDB, state: GameState, player: PlayerState, obe
 		claim.place = place
 		claim.region = region
 		var people: int = region.residents() + Population.workers_in(content, state, place.x, place.y)
-		claim.need = need_of(content, region, people)
+		claim.need = governed_need(content, state, region, people)
 		claim.extra = floori(people * 100.0 / rules.food_people_extra)
 		plan.food.append(claim)
 	var kinds: Dictionary[String, Array] = {}
@@ -267,6 +267,31 @@ static func _share(claims: Array[Claim], good: String, pool: int) -> void:
 ## there.
 static func need_of(content: ContentDB, region: RegionMap.Region, people: int) -> int:
 	return floori(maxi(people - region.start, 0) * 100.0 / content.regions.food_people)
+
+
+## The same where a player governs: some races eat more ([member RaceDef.eats_people]).
+static func governed_need(content: ContentDB, state: GameState, region: RegionMap.Region, people: int) -> int:
+	return floori(unfed(content, state, region, people) * 100.0 / content.regions.food_people)
+
+
+## How many meals the land of [param region] does not give [param people] living there.
+static func unfed(content: ContentDB, state: GameState, region: RegionMap.Region, people: int) -> int:
+	return maxi(ceili(people * appetite(content, state, region) / 100.0) - region.start, 0)
+
+
+## How much the people of [param region] eat, in percent of what humans do. Those who live as they always did, under nobody who governs, find
+## what they need themselves.
+static func appetite(content: ContentDB, state: GameState, region: RegionMap.Region) -> int:
+	var race: String = Population.main_race(region)
+	if region.obeys < 0 or region.obeys >= state.players.size() or not active(state, state.players[region.obeys]) or not content.races.has(race):
+		return 100
+	return content.races[race].eats_people
+
+
+## The same for a soldier of kind [param unit_id].
+static func _soldier_eats(content: ContentDB, unit_id: String) -> int:
+	var race: RaceDef = content.race_of(content.get_unit(unit_id))
+	return race.eats_soldiers if race != null else 100
 
 
 ## Whether [param unit] needs food: not spirits, angels, demons and the like.
