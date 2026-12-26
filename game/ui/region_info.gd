@@ -274,6 +274,8 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 	var lying: int = Items.on_ground(state, pos).size()
 	if lying > 0 and Sight.sees(Game.content, state, state.current().id, pos):
 		found.append(Note.make("chest", Lang.n("%d item lies here: an army on this tile can take it (U)", "%d items lie here: an army on this tile can take them (U)", lying) % lying, lying))
+	if state.current().marks.has(Pathfinder.node(pos)):
+		found.append(Note.make("chest", Lang.t("Your map has a cross here: an army on this tile can dig with a shovel (U)")))
 	for army: ArmyState in state.armies_at(pos):
 		var dragged: int = captives_of(army)
 		if dragged > 0 and not Stealth.hidden_from(Game.content, state, state.current().id, army) and Sight.sees(Game.content, state, state.current().id, pos):
@@ -313,6 +315,11 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 		if held > 0 and Sight.sees(Game.content, state, state.current().id, pos):
 			found.append(Note.make("slave", Lang.n("%d captive is held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free",
 				"%d captives are held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free", held) % held, held))
+		if def.plunder != null:
+			found.append(Note.make("chest", Lang.t("Whoever comes first takes all that is in it, once and for all")))
+		if site.lasts > 0:
+			found.append(Note.make("food", Lang.n("Eaten up in %d month. It draws the hunters of the deep", "Eaten up in %d months. It draws the hunters of the deep",
+				site.lasts) % site.lasts, site.lasts))
 		if def.holy:
 			found.append(Note.make("holy", Lang.t("Holy")))
 		if site.rumbling:

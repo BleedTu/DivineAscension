@@ -63,7 +63,7 @@ static func living_in(content: ContentDB, state: GameState, world: int) -> int:
 static func appear(content: ContentDB, state: GameState, world: int, peaceful: bool = false) -> ArmyState:
 	var map: WorldMap = state.worlds[world]
 	return _place(content, state, world, Rect2i(0, 0, map.width, map.height), WorldPos.at(world, Vector2i.ZERO), 0,
-		func(def: BandDef) -> bool: return not peaceful or def.hunts == null)
+		func(def: BandDef) -> bool: return def.animals.weight > 0 and (not peaceful or def.hunts == null))
 
 
 ## A hunter not far from something [param player] has in [param world]. False when they have nothing there, or no place was found.
@@ -74,7 +74,15 @@ static func _send_hunter(content: ContentDB, state: GameState, world: int, playe
 	var around: WorldPos = spots[state.rng.range_int(0, spots.size() - 1)]
 	var far: int = content.sea_hunter_near.y
 	return _place(content, state, world, Rect2i(around.cell - Vector2i(far, far), Vector2i.ONE * (far * 2 + 1)), around, content.sea_hunter_near.x,
-		func(def: BandDef) -> bool: return def.hunts != null and def.stray > 0) != null
+		func(def: BandDef) -> bool: return def.animals.weight > 0 and def.hunts != null and def.stray > 0) != null
+
+
+## A group of one of the kinds [param band_ids] comes for the dead giant at [param pos] ([Abyss]). False when there are enough of them
+## already, or no place was found.
+static func drawn_to(content: ContentDB, state: GameState, pos: WorldPos, band_ids: PackedStringArray) -> bool:
+	var far: int = content.abyss.draw_from.y
+	return _place(content, state, pos.world, Rect2i(pos.cell - Vector2i(far, far), Vector2i.ONE * (far * 2 + 1)), pos, content.abyss.draw_from.x,
+		func(def: BandDef) -> bool: return band_ids.has(def.id)) != null
 
 
 ## A group of a kind that [param suits] (BandDef -> bool) on a tile within [param area], at least [param least] tiles from [param from].
@@ -101,12 +109,12 @@ static func _place(content: ContentDB, state: GameState, world: int, area: Rect2
 		var living: Array[BandDef] = kinds.filter(func(def: BandDef) -> bool: return def.animals.terrain.has(map.terrain_at(pos.cell)))
 		var total: int = 0
 		for def: BandDef in living:
-			total += def.animals.weight
+			total += maxi(def.animals.weight, 1)
 		if total <= 0 or state.rng.range_int(1, 100) > _richness(content, map, pos.cell):
 			continue
 		var roll: int = state.rng.range_int(1, total)
 		for def: BandDef in living:
-			roll -= def.animals.weight
+			roll -= maxi(def.animals.weight, 1)
 			if roll <= 0:
 				return Bands.spawn_animals(content, state, def, pos)
 	return null

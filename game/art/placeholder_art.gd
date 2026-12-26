@@ -421,7 +421,8 @@ static func ground_art(content: ContentDB, terrain_id: String) -> Texture2D:
 
 
 static func path_of(kind: String, id: String) -> String:
-	return "res://assets/%s/%s.png" % [kind, id]
+	# Who became a commander looks as before.
+	return "res://assets/%s/%s.png" % [kind, id.replace(UnitDef.RISEN, "")]
 
 
 ## Where to draw a unit sprite of [param art_size] pixels so its feet stand on [param feet] (a point on the

@@ -51,6 +51,8 @@ var world_order: PackedStringArray = PackedStringArray()
 ## The kinds of world a new game can be played on ([WorldTypeDef]), and their ids in file order: the first is the default.
 var world_types: Dictionary[String, WorldTypeDef] = {}
 var world_type_order: PackedStringArray = PackedStringArray()
+## Every kind of unit as it is once it became a commander ([method UnitDef.as_commander]); not among [member units], for nobody recruits them.
+var risen: Dictionary[String, UnitDef] = {}
 ## Races ([RaceDef]) and their ids in file order; what each kind of unit can wear once worked out ([method slots_of]).
 var races: Dictionary[String, RaceDef] = {}
 var race_order: PackedStringArray = PackedStringArray()
@@ -109,6 +111,8 @@ var sea_quiet_months: int = 12
 var sea_quiet_tiles: int = 6
 var sea_hunter_chance: int = 60
 var sea_hunter_near: Vector2i = Vector2i(8, 12)
+## What goes on in the deep ([Abyss]).
+var abyss: AbyssDef = AbyssDef.new()
 ## Trait ids in file order.
 var trait_order: PackedStringArray = PackedStringArray()
 ## Weapons units name by id (data/weapons.json).
@@ -200,6 +204,8 @@ var adapted_most: int = 6
 ## What a shell with thorns gives back of the damage it takes ([constant TraitDef.THORNS]): this many percent, at most so much.
 var thorns_share: int = 15
 var thorns_most: int = 4
+## What a flare does to everybody beside the burning one, friend or foe, from the least to the most ([constant TraitDef.FLARES]).
+var flare_damage: Vector2i = Vector2i(4, 9)
 var ambush_rounds: int = 2
 ## How much less often ranged attacks hit a unit in cover.
 var cover_penalty: float = 0.2
@@ -460,6 +466,7 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 	db.sea_quiet_months = maxi(DictRead.get_int(sea, "quiet_months", db.sea_quiet_months), 0)
 	db.sea_quiet_tiles = maxi(DictRead.get_int(sea, "quiet_tiles", db.sea_quiet_tiles), 0)
 	db.sea_hunter_chance = clampi(DictRead.get_int(sea, "hunter_chance", db.sea_hunter_chance), 0, 100)
+	db.abyss = AbyssDef.from_dict(DictRead.get_dict(wildlife, "abyss"))
 	db.sea_hunter_near = MindsDef._pair(sea, "hunter_near", db.sea_hunter_near, 0)
 	var life: Dictionary = DictRead.get_dict(DictRead.get_dict(wildlife, "sea"), "life")
 	for biome_id: Variant in life:
@@ -489,6 +496,10 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 		var hero: UnitDef = db.get_unit(db.get_faction(faction_id).commander)
 		if hero != null:
 			hero.command_rank = HERO_COMMAND_RANK
+	for unit: UnitDef in db.units.values():
+		if not unit.commander:
+			var leader: UnitDef = unit.as_commander()
+			db.risen[leader.id] = leader
 	return db
 
 
@@ -567,9 +578,14 @@ func traits_of(ids: PackedStringArray) -> Array[TraitDef]:
 
 
 func get_unit(id: String) -> UnitDef:
-	if not units.has(id):
-		return null
-	return units[id]
+	if units.has(id):
+		return units[id]
+	return risen[id] if risen.has(id) else null
+
+
+## What a unit of kind [param id] is once it became a commander; null when it is one already.
+func commander_of(id: String) -> UnitDef:
+	return risen[id + UnitDef.RISEN] if risen.has(id + UnitDef.RISEN) else null
 
 
 ## The kind of world with [param id]; the default for "" (saves from before there were any), null for one that does not exist.
@@ -873,6 +889,7 @@ func _read_rules(dir: String) -> void:
 	adapted_most = maxi(DictRead.get_int(beneath, "adapted_most", 6), 0)
 	thorns_share = clampi(DictRead.get_int(combat, "thorns_share", 15), 0, 100)
 	thorns_most = maxi(DictRead.get_int(combat, "thorns_most", 4), 0)
+	flare_damage = MindsDef._pair(combat, "flare_damage", flare_damage, 0)
 	ambush_rounds = clampi(DictRead.get_int(combat, "ambush_rounds", 2), 0, 10)
 	middle_gap = clampi(DictRead.get_int(combat, "middle_gap", 14), 2, 100)
 	cover_penalty = clampf(DictRead.get_float(combat, "cover_penalty", 0.2), 0.0, 1.0)
@@ -1149,6 +1166,10 @@ func _check_references() -> void:
 	for site: SiteDef in sites.values():
 		if not site.guard.is_empty() and not groups.has(site.guard):
 			errors.append("site '%s' names unknown group '%s'" % [site.id, site.guard])
+		if site.buried and site.plunder == null:
+			errors.append("site '%s' is buried but has nothing to plunder" % site.id)
+		if site.plunder != null and not site.plunder.leaves.is_empty() and not sites.has(site.plunder.leaves):
+			errors.append("site '%s' leaves unknown site '%s'" % [site.id, site.plunder.leaves])
 		if site.is_lair and not units.has(site.grow_unit):
 			errors.append("site '%s' grows unknown unit '%s'" % [site.id, site.grow_unit])
 		if not site.rare_unit.is_empty() and not units.has(site.rare_unit):
@@ -1157,6 +1178,12 @@ func _check_references() -> void:
 			errors.append("site '%s' clears into unknown site '%s'" % [site.id, site.cleared_into])
 	_find_ground()
 	_check_bands()
+	abyss.check(self)
+	for item: ItemDef in items.values():
+		if not item.fuses.is_empty() and not traits.has(item.fuses):
+			errors.append("item '%s' fuses into unknown trait '%s'" % [item.id, item.fuses])
+		if not item.shows.is_empty() and (not sites.has(item.shows) or not sites[item.shows].buried):
+			errors.append("item '%s' shows '%s', which is nothing buried" % [item.id, item.shows])
 	for site: SiteDef in sites.values():
 		if site.grows != null:
 			_check_resources(site.grows.cost, "site '%s'" % site.id)

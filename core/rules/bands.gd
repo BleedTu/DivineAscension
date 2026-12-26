@@ -798,6 +798,15 @@ static func _hunt(content: ContentDB, state: GameState, army: ArmyState, def: Ba
 		var chase: Move = _walk_to(content, state, army, prey.pos, taken)
 		if chase != null:
 			return chase
+	var carrion: WorldPos = Abyss.carrion(content, state, army, def)
+	if carrion != null:
+		if carrion.equals(army.pos):
+			army.band.hunger = 0
+			return null
+		army.band.goal = carrion.duplicate_pos()
+		var to_feed: Move = _walk_to(content, state, army, carrion, taken)
+		if to_feed != null:
+			return to_feed
 	var map: WorldMap = state.worlds[army.pos.world]
 	if def.animals != null and not _is_hungry(army, def) and not def.animals.terrain.has(map.terrain_at(army.pos.cell)):
 		var home: WorldPos = _nearest_ground(content, state, army, def)

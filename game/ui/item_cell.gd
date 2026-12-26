@@ -132,6 +132,15 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 		does.append(trait_def.name)
 	if not does.is_empty():
 		column.add_child(Parchment.label("   ".join(does), Color(0.94, 0.9, 0.8), 15))
+	if not def.description.is_empty():
+		var words: Label = Parchment.label(def.description, Color(0.85, 0.8, 0.68), 14)
+		words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		words.custom_minimum_size = Vector2(320, 0)
+		column.add_child(words)
+	var use: String = Lang.t("Double click: this unit swallows it.") if def.makes_commander else Lang.t("Double click: read it.") if not def.shows.is_empty() \
+		else Lang.t("Double click: dig here. It takes the rest of the month.") if def.digs else ""
+	if where != Where.SHOWN and not use.is_empty():
+		column.add_child(Parchment.label(use, Color(0.66, 0.61, 0.5), 13))
 	if def.bound:
 		column.add_child(Parchment.label(Lang.t("It cannot be put away or given away."), Color(0.66, 0.61, 0.5), 13))
 	if rival != null:

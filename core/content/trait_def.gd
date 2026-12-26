@@ -22,11 +22,14 @@ const STATS: PackedStringArray = ["hp", "attack", "defense", "strength", "armor"
 ## right behind it are that many percent harder to shoot. lurks: an army of such units alone is seen only from the next tile ([Stealth]).
 ## unshaken: cannot go mad. commands_corrupted: loses nobody to madness, whose Lost serve on as Deep Ones ([Madness]). half_healing: heals at half
 ## speed. unhinged (a number): that chance in percent each battle round to strike whoever is nearest, friend or foe.
+## burning_blows (a number): so much fire damage more with every blow and shot that lands, armour or not. flares (a number): that chance in
+## percent each battle round to flare up and burn whoever stands beside it, friend or foe.
 ## alarm_shell: may sound the alarm when a battle lasts long ([Swarm]).
 ## treacherous: a leader who joins every rebellion of leaders and makes all people of their ruler rebel faster ([Usurpers]). An army uses a map rule only when every unit in it has it.
 const RULES: PackedStringArray = ["flying", "swimming", "ethereal", "fearless", "regenerate", "unhealable",
 	"cold_hardy", "heat_hardy", "devoted", "treacherous", "amphibian", "water_breathing", "diving", "marine", "glowing", "pressure_hardy",
-	"aquatic_adapted", "thorns", "bulwark", "lurks", "unshaken", "commands_corrupted", "half_healing", "unhinged", "alarm_shell"]
+	"aquatic_adapted", "thorns", "bulwark", "lurks", "unshaken", "commands_corrupted", "half_healing", "unhinged", "alarm_shell",
+	"burning_blows", "flares"]
 const FLYING: String = "flying"
 const SWIMMING: String = "swimming"
 const ETHEREAL: String = "ethereal"
@@ -52,6 +55,8 @@ const COMMANDS_CORRUPTED: String = "commands_corrupted"
 const HALF_HEALING: String = "half_healing"
 const UNHINGED: String = "unhinged"
 const ALARM_SHELL: String = "alarm_shell"
+const BURNING_BLOWS: String = "burning_blows"
+const FLARES: String = "flares"
 
 var id: String = ""
 var name: String = ""

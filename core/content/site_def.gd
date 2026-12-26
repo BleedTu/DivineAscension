@@ -27,6 +27,14 @@ class Grows:
 	## How many people must live in the region (a settlement; a building needs the larger one's workers).
 	var people: int = 0
 
+## What whoever comes first takes there, once and for all ([Treasures]).
+class Plunder:
+	## Resource -> the least and the most of it.
+	var goods: Dictionary[String, Vector2i] = {}
+	## The kind of site it is afterwards; "": it is gone.
+	var leaves: String = ""
+
+
 var id: String = ""
 var name: String = ""
 ## Letter on the placeholder marker until assets/sites/<id>.png exists.
@@ -66,6 +74,12 @@ var build: Build = null
 var ground: PackedStringArray = PackedStringArray()
 ## Independent group (data/independents.json) guarding it when the map is made; "" for none.
 var guard: String = ""
+## How likely that group is there, in percent.
+var guard_chance: int = 100
+## Emptied by whoever comes first; null for every other site.
+var plunder: Plunder = null
+## It lies beneath the ground, where nobody sees it: no site on the map, and only a shovel gets at it ([Treasures]).
+var buried: bool = false
 ## False for sites nobody can hold, such as gates between worlds.
 var capturable: bool = true
 ## Marks holy ground. No rule uses it yet.
@@ -158,6 +172,15 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 		if def.build.terrain.is_empty():
 			errors.append("site '%s': build needs terrain to stand on" % def.id)
 	def.guard = DictRead.get_string(data, "guard")
+	def.guard_chance = clampi(DictRead.get_int(data, "guard_chance", 100), 0, 100)
+	def.buried = DictRead.get_bool(data, "buried", false)
+	if data.has("plunder"):
+		var taken: Dictionary = DictRead.get_dict(data, "plunder")
+		def.plunder = Plunder.new()
+		def.plunder.leaves = DictRead.get_string(taken, "leaves")
+		var goods: Dictionary = DictRead.get_dict(taken, "goods")
+		for resource_id: Variant in goods:
+			def.plunder.goods[str(resource_id)] = MindsDef._pair(goods, str(resource_id), Vector2i.ZERO, 0)
 	def.landmark = DictRead.get_string(data, "landmark")
 	def.traits = DictRead.get_string_array(data, "traits")
 	def.landmark_scale = clampf(DictRead.get_float(data, "landmark_scale", 1.0), 0.3, 4.0)

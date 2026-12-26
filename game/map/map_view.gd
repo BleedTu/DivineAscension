@@ -165,6 +165,7 @@ var _sites: Node2D
 var _armies: Node2D
 ## The chests, over the armies.
 var _chests: ChestMarks
+var _crosses: TreasureMarks
 ## What the bands know and want, a cheat (hidden unless the debug panel shows it).
 var minds: MindsLayer
 ## Where the drawing functions of sites and army cards draw: the layer being drawn.
@@ -216,6 +217,8 @@ func _ready() -> void:
 	_armies = Node2D.new()
 	add_child(_armies)
 	_armies.draw.connect(_draw_armies)
+	_crosses = TreasureMarks.new()
+	add_child(_crosses)
 	_chests = ChestMarks.new()
 	add_child(_chests)
 	minds = MindsLayer.new()
@@ -1215,6 +1218,17 @@ func _lay_chests() -> void:
 		_add_chest(pos.cell, state.ground[node].size(), taken)
 
 
+## The buried treasures the current player has a cross for ([Treasures]).
+func _lay_crosses() -> void:
+	_crosses.clear()
+	var state: GameState = Game.core.state if Game.core != null else null
+	if state == null:
+		return
+	for mark: Vector3i in state.current().marks:
+		if mark.z == world_index and _drawn.has_point(Vector2i(mark.x, mark.y)):
+			_crosses.add(_inner(Vector2i(mark.x, mark.y)))
+
+
 ## A chest for the [param count] items that lie on [param cell]; only a small one in its lower left corner when the tile is [param taken] by
 ## an army or a site (their own numbers are there).
 func _add_chest(cell: Vector2i, count: int, taken: bool) -> void:
@@ -1276,6 +1290,7 @@ func _redraw(margin: int = VIEW_MARGIN) -> void:
 	_sites.queue_redraw()
 	_armies.queue_redraw()
 	_lay_chests()
+	_lay_crosses()
 	minds.world_index = world_index
 	minds.queue_redraw()
 

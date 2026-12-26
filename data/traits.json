@@ -21,6 +21,7 @@
 		{"id": "bulwark", "name": "Bulwark", "description": "Great shields: friends right behind it are 40% harder to hit with bows and other shots.", "rules": {"bulwark": 40}},
 		{"id": "deep_dweller", "name": "Deep Dweller", "description": "The pressure of the deep does not harm it.", "rules": ["pressure_hardy"]},
 		{"id": "glowing", "name": "Glowing", "description": "Its army sees far even where no light reaches, beneath the sea.", "rules": ["glowing"]},
+		{"id": "living_flame", "name": "Living Flame", "good": false, "description": "A demon burns in this body and never leaves it. Fire cannot harm it, and its blows and shots do 2 fire damage more. In battle, each round a 15% chance that it flares up and burns everybody beside it, friend or foe, whom fire can harm (4 to 9).", "resist": {"fire": 100}, "rules": {"burning_blows": 2, "flares": 15}},
 		{"id": "ethereal", "name": "Ethereal", "description": "Swords, arrows and clubs pass through it three times in four.", "rules": ["ethereal"]},
 		{"id": "undead", "name": "Undead", "description": "Knows no fear and no poison; holy light burns it.", "rules": ["fearless", "unshaken"], "resist": {"poison": 100, "cold": 25, "radiant": -50}},
 		{"id": "mechanical", "name": "Mechanical", "description": "A thing of metal and craft: fearless and untouched by poison, but no spell or drain can heal it.", "rules": ["fearless", "unhealable", "unshaken"], "resist": {"poison": 100, "shock": -25}},

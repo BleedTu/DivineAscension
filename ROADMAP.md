@@ -73,6 +73,7 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 **✅ 2a. Battles underwater and the Carapace Legion**
 
 - ✅ Battles underwater: ordinary bows and slings do 10% of their damage, harpoons and spells work, Marine units move over obstacles. The trait Aquatic Adapted gives full damage and a 7% chance of 25% more, at most 6. The battlefield shows the water of its biome.
+- ✅ Reasons to go into the Abyss: sunken treasures with four items of their own, ancient wrecks, treasure maps, whale falls and one great beast. *Waits for the library:* learning Mass Teleportation from its scroll.
 - ✅ Sunken Cities, one in every drowned city, can be captured and work like towns; their battle map is open, without walls.
 - ✅ The Legion nests in the Coral Gardens, climbs out of the sea and raids the coasts for food and people. Its raids start small in year 2 and grow with the food they steal.
 - ✅ **9 units,** with their pictures, animations and abilities: Scavenger, Centurion, Skitterer, Impaler, Spitter, Broodmother, Bulwark, Juggernaut, Herald. Skitterers also come as weak ordinary fighters, whose shells sometimes throw back a little of the damage.

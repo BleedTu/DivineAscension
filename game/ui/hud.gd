@@ -825,6 +825,26 @@ func _on_events(events: Array[GameEvent]) -> void:
 					var left: int = DictRead.get_int(event.data, "count")
 					var lie: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
 					_say(Lang.n("A full baggage: %d item was left at (%d, %d).", "A full baggage: %d items were left at (%d, %d).", left) % [left, lie.cell.x, lie.cell.y])
+			GameEvent.SITE_PLUNDERED:
+				if player_id == human:
+					var emptied: SiteDef = Game.content.get_site(DictRead.get_string(event.data, "def"))
+					var taken: Dictionary[String, int] = _int_dict(DictRead.get_dict(event.data, "goods"))
+					_say(Lang.t("%s: you took %s.") % [emptied.name, Economy.describe(taken)] if not taken.is_empty() else Lang.t("%s: nothing was left in it.") % emptied.name)
+			GameEvent.ITEM_USED:
+				if player_id == human:
+					var used: String = _used_text(event)
+					_say(used)
+					_chronicle.add(used)
+			GameEvent.WHALE_FELL:
+				var sunk: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+				if DictRead.get_array(event.data, "told").has(human):
+					var fall: String = Lang.t("A dead giant sank into the deep at (%d, %d). There is food for months, and what hunts down there will smell it.") % [sunk.cell.x, sunk.cell.y]
+					_say(fall)
+					_chronicle.add(fall)
+			GameEvent.WHALE_GONE:
+				if player_id == human:
+					var bare: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+					_say(Lang.t("Nothing is left of the dead giant at (%d, %d).") % [bare.cell.x, bare.cell.y])
 			GameEvent.LAIR_CLEARED:
 				if player_id == human:
 					_say(Lang.t("Lair cleared! Bounty: %s") % Economy.describe(_int_dict(DictRead.get_dict(event.data, "bounty"))))
@@ -1537,6 +1557,18 @@ static func realm_text(event: GameEvent, viewer: int) -> String:
 			var folk: int = DictRead.get_int(event.data, "folk")
 			return Lang.n("%d person flees from %s to %s.", "%d people flee from %s to %s.", folk) % [folk, place, TownNames.of(Game.content, to)]
 	return Lang.t("%s have rebuilt %s (%d, %d).") % [seat.name, place, at.cell.x, at.cell.y] if Sight.explored(state, viewer, at) else ""
+
+
+## What came of an item that was used up; the map goes to the place a treasure map shows.
+func _used_text(event: GameEvent) -> String:
+	if event.data.has("found"):
+		return Lang.t("You dig and find something!") if DictRead.get_bool(event.data, "found") else Lang.t("You dig and find nothing.")
+	if event.data.has("pos"):
+		var place: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+		map_view.go_to(place)
+		return Lang.t("The map shows a treasure buried at (%d, %d). It takes a shovel to dig it up.") % [place.cell.x, place.cell.y]
+	var was: UnitDef = Game.content.get_unit(DictRead.get_string(event.data, "unit_def"))
+	return Lang.t("Now a commander: %s.") % (was.name if was != null else "")
 
 
 ## The message for people whom the ancient Deep Ones drag off, or who are free again ([Horde]); "" for what the viewer does not see.

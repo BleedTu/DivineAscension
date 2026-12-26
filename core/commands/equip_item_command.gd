@@ -44,9 +44,15 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var def: ItemDef = content.get_item(item.def_id)
 	if wearer == null or def == null:
 		return CommandResult.refused(Lang.t("That unit is not in the army."))
+	if def.is_loose():
+		return CommandResult.refused(Lang.t("Nobody can wear that."))
+	if not def.fuses.is_empty() and wearer.traits.has(def.fuses):
+		return CommandResult.refused(Lang.t("It burns in this body already."))
 	var places: int = Items.places(content, content.get_unit(wearer.def_id), def.slot)
 	if places <= maxi(place, 0):
 		return CommandResult.refused(Lang.t("This unit cannot wear that."))
+	if not def.fuses.is_empty():
+		return CommandResult.accepted()
 	var old: ItemState = Items.worn_in(content, army, unit_id, def.slot, maxi(place, 0))
 	if old != null and old.bound and (place >= 0 or Items.free_place(content, army, wearer, def) < 0):
 		return CommandResult.refused(Lang.t("What it wears there cannot be put away."))

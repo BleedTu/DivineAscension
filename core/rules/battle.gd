@@ -318,11 +318,14 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 			led[fighter.army_id] = true
 	var healing: Array[Fighter] = []
 	var bulwarks: Array[Fighter] = []
+	var burning: Array[Fighter] = []
 	for fighter: Fighter in fighters:
 		if fighter.def.has_rule(TraitDef.REGENERATE):
 			healing.append(fighter)
 		if fighter.def.has_rule(TraitDef.BULWARK):
 			bulwarks.append(fighter)
+		if fighter.def.has_rule(TraitDef.FLARES):
+			burning.append(fighter)
 	# The squares of the wall, to find its breaches.
 	var wall: Array[Vector2i] = []
 	for cell: Vector2i in field.obstacles:
@@ -362,6 +365,7 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 			if side != strike.surprised:
 				_move_side(strike, side, wall, sortie)
 		_sting(strike)
+		_flare(strike, burning)
 		if crowd.fighting[ATTACKER] == 0 or crowd.fighting[DEFENDER] == 0:
 			break
 		_attack_phase(strike)
@@ -1394,6 +1398,8 @@ static func _deal(strike: Strike, fighter: Fighter, target: Fighter, weapon: Wea
 	if damage > 0:
 		damage += BattleEffects.damage_taken_bonus(target)
 	damage = DamageTypes.resisted(damage, target.resist(weapon.damage_type))
+	if not weapon.magic and fighter.def.has_rule(TraitDef.BURNING_BLOWS):
+		damage += DamageTypes.resisted(fighter.def.rule(TraitDef.BURNING_BLOWS), target.resist(DamageTypes.FIRE))
 	var before: int = target.hp
 	_hurt(strike, target, damage)
 	if target.side != fighter.side:
@@ -1554,6 +1560,27 @@ static func _sting(strike: Strike) -> void:
 			strike.crowd.fall(fighter)
 		strike.report.actions.append({"round": strike.round_number, "kind": "tick", "unit": fighter.unit.id, "effect": BattleEffects.POISONED,
 			"actor": 0, "damage": harm, "killed": fighter.dead})
+
+
+## Those with a flame in them ([param burning], [constant TraitDef.FLARES]) flare up now and then and burn everybody beside them, friend or
+## foe, whom fire can hurt.
+static func _flare(strike: Strike, burning: Array[Fighter]) -> void:
+	for fighter: Fighter in burning:
+		if not fighter.on_field() or strike.rng.range_int(1, 100) > fighter.def.rule(TraitDef.FLARES):
+			continue
+		var near: Array[Fighter] = strike.fighters.filter(func(other: Fighter) -> bool: return other != fighter and other.on_field() and gap(fighter, other) <= 1)
+		strike.report.actions.append({"round": strike.round_number, "kind": "flare", "unit": fighter.unit.id, "victims": near.size()})
+		for victim: Fighter in near:
+			var harm: int = DamageTypes.resisted(strike.rng.range_int(strike.content.flare_damage.x, strike.content.flare_damage.y), victim.resist(DamageTypes.FIRE))
+			if harm <= 0:
+				continue
+			var before: int = victim.hp
+			_hurt(strike, victim, harm)
+			if victim.side != fighter.side:
+				fighter.harm += before - maxi(victim.hp, 0)
+				fighter.kills += 1 if victim.dead else 0
+			strike.report.actions.append({"round": strike.round_number, "kind": "tick", "unit": victim.unit.id, "effect": BattleEffects.BURNING,
+				"actor": fighter.unit.id, "damage": harm, "killed": victim.dead})
 
 
 ## Burning and poison hurt, at the start of a round.

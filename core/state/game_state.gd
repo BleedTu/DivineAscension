@@ -49,6 +49,8 @@ var roaming: bool = false
 var wildlife_rest: Dictionary[int, int] = {}
 ## Tiles beneath the sea (x, y, world) where players killed something, and the month from which new life may come near again ([SeaLife]).
 var quiet_grounds: Dictionary[Vector3i, int] = {}
+## What lies buried, by tile (x, y, world): the kind of site ([member SiteDef.buried], [Treasures]). Nobody is ever told.
+var buried: Dictionary[Vector3i, String] = {}
 ## Unique items (data/items.json) already found this game; they never appear again.
 var uniques_found: PackedStringArray = PackedStringArray()
 ## The NPC factions (ids) whose lost treasure is back in its temple ([Relics]).
@@ -689,6 +691,11 @@ func to_dict() -> Dictionary:
 	if roaming:
 		data["roaming"] = true
 		data["wildlife_rest"] = wildlife_rest.duplicate()
+	if not buried.is_empty():
+		var graves: Array[Array] = []
+		for at: Vector3i in buried:
+			graves.append([at.x, at.y, at.z, buried[at]])
+		data["buried"] = graves
 	if not quiet_grounds.is_empty():
 		var grounds: Array[Array] = []
 		for at: Vector3i in quiet_grounds:
@@ -720,6 +727,10 @@ static func from_dict(data: Dictionary) -> GameState:
 	var resting: Dictionary = DictRead.get_dict(data, "wildlife_rest")
 	for world: Variant in resting:
 		state.wildlife_rest[str(world).to_int()] = DictRead.get_int(resting, str(world))
+	for entry: Variant in DictRead.get_array(data, "buried"):
+		var grave: Array = entry if entry is Array else []
+		if grave.size() == 4:
+			state.buried[Vector3i(roundi(DictRead.to_float(grave[0])), roundi(DictRead.to_float(grave[1])), roundi(DictRead.to_float(grave[2])))] = str(grave[3])
 	for entry: Variant in DictRead.get_array(data, "quiet_grounds"):
 		var spot: Array = entry if entry is Array else []
 		if spot.size() == 4:
