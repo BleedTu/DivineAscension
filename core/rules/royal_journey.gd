@@ -75,7 +75,7 @@ static func _set_out(content: ContentDB, state: GameState, player: PlayerState, 
 		if item.bearer == queen.id:
 			court.items.erase(item)
 			travelling.items.append(item)
-	if court.units.is_empty():
+	if court.is_empty():
 		state.remove_army(court.id)
 	elif court.leader_id == queen.id:
 		court.leader_id = 0

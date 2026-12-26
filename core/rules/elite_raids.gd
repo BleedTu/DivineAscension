@@ -174,7 +174,7 @@ static func _rob(content: ContentDB, state: GameState, seat: PlayerState, army: 
 	var def: SiteDef = content.get_site(site.def_id)
 	var wanted: Dictionary[String, int] = {}
 	for good: String in content.rebellions.plunder:
-		wanted[good] = content.rebellions.plunder[good] * army.units.size()
+		wanted[good] = content.rebellions.plunder[good] * army.size()
 	for good: String in def.income:
 		wanted[good] = (wanted[good] if wanted.has(good) else 0) + def.income[good] * kind.loot_months
 	var taken: Dictionary[String, int] = {}
@@ -185,7 +185,7 @@ static func _rob(content: ContentDB, state: GameState, seat: PlayerState, army: 
 			holder.resources[good] -= amount
 			haul.goods[good] = (haul.goods[good] if haul.goods.has(good) else 0) + amount
 	var place: Vector2i = Vector2i(site.pos.world, state.worlds[site.pos.world].regions.region_at(site.pos.cell))
-	var riders: int = ceili(army.units.size() * kind.captives * (2 if def.housing > 0 else 1) / 100.0)
+	var riders: int = ceili(army.size() * kind.captives * (2 if def.housing > 0 else 1) / 100.0)
 	var people: int = _carry_off(content, state, haul, place, mini(riders, floori(Classes.commoners_in(content, state, place) * kind.captives_most / 100.0)))
 	seat.rebellion.seen = site.pos.duplicate_pos()
 	return GameEvent.make(GameEvent.REBELS_PLUNDERED, {"player": holder.id, "by": seat.id, "site": site.id, "taken": taken, "people": people, "pos": site.pos.to_dict()})
@@ -311,7 +311,7 @@ static func _hire(content: ContentDB, state: GameState, seat: PlayerState, army:
 	var room: int = floori((Rebellions.most_of(content, state, seat) - Rebellions.percent_of(content, state, seat)) * seat.rebellion.start / 100.0)
 	var count: int = mini(mini(kind.hires, floori(haul.goods[Rebellions.GOLD] / float(kind.hire_price))), mini(room, Leadership.room(content, army)))
 	for _i: int in count:
-		army.units.append(UnitState.create(state.new_id(), content.get_unit(kind.troop_at(army.units.size() - 1))))
+		army.units.append(UnitState.create(state.new_id(), content.get_unit(kind.troop_at(army.size() - 1))))
 	haul.goods[Rebellions.GOLD] -= maxi(count, 0) * kind.hire_price
 
 

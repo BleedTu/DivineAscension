@@ -77,7 +77,7 @@ static func _gather_leaderless(core: GameCore, player_id: int) -> Array[GameEven
 		if not band.leaderless():
 			continue
 		var post: SiteState = core.state.site_at(band.pos)
-		if post != null and post.owner == player_id and post.building == 0 and core.content.get_site(post.def_id).crew >= band.units.size():
+		if post != null and post.owner == player_id and post.building == 0 and core.content.get_site(post.def_id).crew >= band.size():
 			# The soldiers of a tower stay ([Garrisons]).
 			continue
 		for army: ArmyState in core.state.armies_at(band.pos):
@@ -351,6 +351,14 @@ static func run_ai_turns(core: GameCore) -> Array[GameEvent]:
 ## Fighting value of an army: each unit's [method UnitDef.power], scaled by its remaining health.
 static func army_power(content: ContentDB, army: ArmyState) -> float:
 	var total: float = 0.0
+	if army.asleep() and army.items.is_empty() and army.traits.is_empty():
+		for squad: ArmyState.Squad in army.squads():
+			var kind: UnitDef = content.get_unit(squad.def_id)
+			var each: float = kind.power() * float(squad.hp) / float(kind.hp) * Provision.damage_percent(100) / 100.0 if kind != null else 0.0
+			# One by one, as below: many small numbers added up are not quite their product.
+			for _unit: int in squad.count if kind != null else 0:
+				total += each
+		return total
 	for unit: UnitState in army.units:
 		var def: UnitDef = Items.fighting_def(content, army, unit)
 		if def != null:
@@ -977,8 +985,9 @@ static func _hunt(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 	var state: GameState = core.state
 	var found: Vector3i = far.start
 	var best_score: float = 0.0
-	for other_id: int in state.army_ids_sorted():
-		var other: ArmyState = state.armies[other_id]
+	var others: Array[ArmyState] = state.owned_armies() + state.roaming_armies()
+	others.sort_custom(func(a: ArmyState, b: ArmyState) -> bool: return a.id < b.id)
+	for other: ArmyState in others:
 		if other.owner == player_id or (other.owner < 0 and (other.band == null or not _raids_us(core, player_id, other))) \
 				or (other.owner >= 0 and not attack_players and not _our_rebels(state, player_id, other.owner)) or far.cost_to(Pathfinder.node(other.pos)) < 0 \
 				or state.site_at(other.pos) != null or not _willing(core, player_id, other.owner) \
@@ -1048,9 +1057,8 @@ static func _hunt_score(core: GameCore, player_id: int, far: Pathfinder.Reach, p
 
 ## Whether a rival army stronger than [param power] stands near one of our citadels.
 static func _threatened_home(core: GameCore, player_id: int, power: float) -> bool:
-	for army_id: int in core.state.army_ids_sorted():
-		var other: ArmyState = core.state.armies[army_id]
-		if other.owner >= 0 and Relations.can_attack(core.content, core.state, other.owner, player_id) \
+	for other: ArmyState in core.state.owned_armies():
+		if Relations.can_attack(core.content, core.state, other.owner, player_id) \
 				and _near_own_citadel(core, player_id, other.pos) \
 				and not Stealth.hidden_from(core.content, core.state, player_id, other) \
 				and _power_of(core, other) * SAFETY > power:
@@ -1108,10 +1116,11 @@ static func _site_value(content: ContentDB, state: GameState, site: SiteState, p
 		value += CITADEL_VALUE
 	var player: PlayerState = state.players[player_id]
 	for defender: ArmyState in defenders:
-		for unit: UnitState in defender.units:
-			var unit_def: UnitDef = content.get_unit(unit.def_id)
+		for squad: ArmyState.Squad in defender.squads():
+			var unit_def: UnitDef = content.get_unit(squad.def_id)
 			if unit_def != null and not unit_def.secret.is_empty() and not player.secrets.has(unit_def.secret):
-				value += SECRET_VALUE
+				for _unit: int in squad.count:
+					value += SECRET_VALUE
 	if ambitious:
 		for victory: VictoryDef in content.victories_for(player.faction_id):
 			if not _needs_site(victory, def.id):

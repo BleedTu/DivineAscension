@@ -12,7 +12,7 @@ static func at(content: ContentDB, state: GameState, site: SiteState) -> int:
 	if site.owner >= 0:
 		for army: ArmyState in state.armies_at(site.pos):
 			if army.owner == site.owner and not Builders.leads(content, army):
-				count += army.units.size()
+				count += army.size()
 	return count
 
 
@@ -21,7 +21,7 @@ static func staying(state: GameState, site: SiteState) -> int:
 	var count: int = 0
 	for army: ArmyState in state.armies_at(site.pos):
 		if army.owner == site.owner and army.leaderless():
-			count += army.units.size()
+			count += army.size()
 	return count
 
 

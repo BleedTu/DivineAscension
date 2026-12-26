@@ -42,7 +42,7 @@ func _build() -> void:
 	set_title(Lang.t("Spoils"))
 	for army_id: int in _taken:
 		var army: ArmyState = Game.core.state.get_army(army_id)
-		if army == null or army.units.is_empty():
+		if army == null or army.is_empty():
 			continue
 		var leader: UnitState = army.commander()
 		var line: HBoxContainer = HBoxContainer.new()

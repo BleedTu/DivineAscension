@@ -193,7 +193,7 @@ static func _lacks_for_homes(stock: Dictionary[String, int], resource_id: String
 static func _troops(core: GameCore, player_id: int) -> int:
 	var troops: int = 0
 	for army: ArmyState in core.state.armies_of(player_id, true):
-		troops += army.units.size()
+		troops += army.size()
 	return troops
 
 

@@ -51,10 +51,7 @@ static func share_for(def: UnitDef, type: String, percent: int) -> float:
 ## every two or three months, not every unit in the same one.
 static func wear_down(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
-	for army_id: int in state.army_ids_sorted():
-		var army: ArmyState = state.armies[army_id]
-		if army.owner < 0:
-			continue
+	for army: ArmyState in state.owned_armies():
 		var terrain: TerrainDef = exposed_to(content, state, army)
 		if terrain == null:
 			continue
@@ -77,11 +74,8 @@ static func wear_down(content: ContentDB, state: GameState) -> Array[GameEvent]:
 ## month and the site, so no other roll of the game shifts.
 static func erupt(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
-	for site_id: int in state.site_ids_sorted():
-		var site: SiteState = state.sites[site_id]
+	for site: SiteState in state.sites_of_kinds(content.sites_that(func(kind: SiteDef) -> bool: return kind.erupt_chance > 0)):
 		var def: SiteDef = content.get_site(site.def_id)
-		if def == null or def.erupt_chance <= 0:
-			continue
 		if not site.rumbling:
 			if state.rng.derived(["erupt", state.turn, site.id]).range_int(1, 100) <= def.erupt_chance:
 				site.rumbling = true
@@ -100,10 +94,9 @@ static func erupt(content: ContentDB, state: GameState) -> Array[GameEvent]:
 ## Another month of work at every held site that runs dry. Run after the month's income.
 static func work_sites(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
-	for site_id: int in state.site_ids_sorted():
-		var site: SiteState = state.sites[site_id]
+	for site: SiteState in state.sites_of_kinds(content.sites_that(func(kind: SiteDef) -> bool: return kind.dry_every > 0)):
 		var def: SiteDef = content.get_site(site.def_id)
-		if def == null or def.dry_every <= 0 or site.owner < 0 or def.dry_after(site.worked):
+		if site.owner < 0 or def.dry_after(site.worked):
 			continue
 		site.worked += 1
 		if def.dry_after(site.worked):
@@ -192,7 +185,7 @@ static func hurt_all(content: ContentDB, state: GameState, army: ArmyState, type
 static func hurt(content: ContentDB, state: GameState, army: ArmyState, losses: Dictionary[int, int],
 		data: Dictionary, events: Array[GameEvent]) -> void:
 	var led: bool = not army.leaderless()
-	var before: int = army.units.size()
+	var before: int = army.size()
 	var survivors: Array[UnitState] = []
 	for unit: UnitState in army.units:
 		if losses.has(unit.id):

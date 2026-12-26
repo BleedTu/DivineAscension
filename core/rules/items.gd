@@ -192,7 +192,7 @@ static func _worth(content: ContentDB, item: ItemState) -> float:
 
 ## Whether [param army] takes what lies where it ends a month by itself.
 static func scavenges(content: ContentDB, state: GameState, army: ArmyState) -> bool:
-	if army.units.is_empty() or Bands.is_animals(content, army):
+	if army.is_empty() or Bands.is_animals(content, army):
 		return false
 	return army.owner < 0 or state.players[army.owner].is_ai or state.players[army.owner].npc
 

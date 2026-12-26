@@ -29,5 +29,5 @@ func test_only_a_few_armies_go_up_among_the_clouds() -> void:
 			core.state.armies.erase(id)
 	for id: int in core.state.site_ids_sorted():
 		if core.content.get_site(core.state.sites[id].def_id).is_lair:
-			core.state.sites.erase(id)
+			core.state.remove_site(id)
 	assert_false(ConquestBot.stays_grounded(core.content, core.state, 0, army), "nothing left to do on the ground: up it goes")

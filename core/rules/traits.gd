@@ -67,8 +67,9 @@ static func grant_army(content: ContentDB, army: ArmyState, trait_id: String, mo
 
 ## Armies that end the month at a site of theirs whose trait gives one to them ([member SiteTraitDef.grants]) get it.
 static func grant_at_sites(content: ContentDB, state: GameState) -> void:
-	for site_id: int in state.site_ids_sorted():
-		var site: SiteState = state.sites[site_id]
+	var granting: PackedStringArray = content.sites_that(func(kind: SiteDef) -> bool:
+		return content.traits_of_site(kind.id).any(func(site_trait: SiteTraitDef) -> bool: return not site_trait.grants.is_empty()))
+	for site: SiteState in state.sites_of_kinds(granting):
 		if site.owner < 0:
 			continue
 		for site_trait: SiteTraitDef in content.traits_of_site(site.def_id):
@@ -124,6 +125,8 @@ static func _find_timed(armies: Array[ArmyState], found: Array[ArmyState]) -> vo
 			if _timed(army):
 				found.append(army)
 			continue
+		if army.asleep():
+			continue
 		for unit: UnitState in army.units:
 			if not unit.traits.is_empty():
 				if _timed(army):
@@ -136,6 +139,8 @@ static func _timed(army: ArmyState) -> bool:
 	for months: int in army.traits.values():
 		if months != FOREVER:
 			return true
+	if army.asleep():
+		return false
 	for unit: UnitState in army.units:
 		if unit.traits.is_empty():
 			continue
@@ -167,12 +172,27 @@ static func move_costs(content: ContentDB, army: ArmyState) -> Dictionary[String
 	var costs: Dictionary[String, int] = {}
 	var defs: Array[UnitDef] = []
 	var changed: bool = false
-	for unit: UnitState in army.units:
-		var def: UnitDef = fighting_def(content, army, unit)
-		if def == null or defs.has(def):
-			# Of a kind already looked at.
-			continue
-		defs.append(def)
+	if army.asleep() and army.items.is_empty() and army.traits.is_empty():
+		for squad: ArmyState.Squad in army.squads():
+			var its: UnitDef = content.get_unit(squad.def_id)
+			if its != null and not defs.has(its):
+				defs.append(its)
+	else:
+		var bearers: Dictionary[int, bool] = {}
+		for item: ItemState in army.items:
+			bearers[item.bearer] = true
+		var seen: Dictionary[String, bool] = {}
+		for unit: UnitState in army.units:
+			# Ordinary units walk as their kind does, however much they have seen ([method UnitDef.raised]).
+			var plain: bool = unit.traits.is_empty() and army.traits.is_empty() and not bearers.has(unit.id)
+			if plain and seen.has(unit.def_id):
+				continue
+			var def: UnitDef = content.get_unit(unit.def_id) if plain else fighting_def(content, army, unit)
+			if plain:
+				seen[unit.def_id] = true
+			if def != null and not defs.has(def):
+				defs.append(def)
+	for def: UnitDef in defs:
 		changed = changed or not def.terrain_cost.is_empty() or def.has_rule(TraitDef.FLYING) or def.has_rule(TraitDef.SWIMMING)
 	if not changed or defs.is_empty():
 		return costs
@@ -213,12 +233,18 @@ class Walk:
 
 ## The kinds of soldiers in [param army] as one text, when nothing but their kinds decides how it walks; "" when something else does.
 static func _kinds_of(army: ArmyState) -> String:
-	if army.units.is_empty() or not army.items.is_empty() or not army.traits.is_empty():
+	if army.is_empty() or not army.items.is_empty() or not army.traits.is_empty():
 		return ""
 	var kinds: PackedStringArray = PackedStringArray()
+	if army.asleep():
+		for squad: ArmyState.Squad in army.squads():
+			if not kinds.has(squad.def_id):
+				kinds.append(squad.def_id)
+		kinds.sort()
+		return ",".join(kinds)
 	var seen: String = ""
 	for unit: UnitState in army.units:
-		if unit.xp > 0 or not unit.traits.is_empty():
+		if not unit.traits.is_empty():
 			return ""
 		if unit.def_id != seen:
 			seen = unit.def_id

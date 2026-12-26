@@ -66,7 +66,7 @@ static func _flee_on(content: ContentDB, state: GameState, seat: PlayerState, ev
 			if walked.is_empty() and army.ap <= 0:
 				continue
 		if walked.is_empty():
-			events.append(GameEvent.make(GameEvent.REBELS_GAVE_UP, {"player": seat.rebellion.against, "by": seat.id, "count": army.units.size(), "pos": army.pos.to_dict()}))
+			events.append(GameEvent.make(GameEvent.REBELS_GAVE_UP, {"player": seat.rebellion.against, "by": seat.id, "count": army.size(), "pos": army.pos.to_dict()}))
 			events.append_array(EliteRaids.drop(content, state, seat, army.id, seat.rebellion.against))
 			Rebellions.go_home(content, state, seat, army.units)
 			seat.rebellion.fleeing.erase(army.id)

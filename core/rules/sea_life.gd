@@ -53,8 +53,8 @@ static func chance_of(content: ContentDB, living: int, most: int) -> int:
 ## How many groups of animals roam [param world].
 static func living_in(content: ContentDB, state: GameState, world: int) -> int:
 	var count: int = 0
-	for army: ArmyState in state.armies_on(world):
-		count += 1 if army.owner == GameState.NEUTRAL and Bands.is_animals(content, army) else 0
+	for army: ArmyState in state.roaming_armies():
+		count += 1 if army.pos.world == world and Bands.is_animals(content, army) else 0
 	return count
 
 

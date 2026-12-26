@@ -90,7 +90,7 @@ func show_for(army: int) -> void:
 	var leader: UnitState = shown.commander()
 	var def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
 	var led: bool = not shown.leaderless()
-	_title.text = def.name if led and def != null else Lang.t("Leaderless troops (%d)") % shown.units.size()
+	_title.text = def.name if led and def != null else Lang.t("Leaderless troops (%d)") % shown.size()
 	_leadership.visible = led
 	var used: int = Leadership.used(Game.content, shown)
 	var lead: int = Leadership.of(Game.content, shown)

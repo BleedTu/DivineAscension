@@ -610,6 +610,15 @@ func get_faction(id: String) -> FactionDef:
 	return factions[id]
 
 
+## The kinds of sites that [param fits] (SiteDef -> bool) says yes to, for [method GameState.sites_of_kinds].
+func sites_that(fits: Callable) -> PackedStringArray:
+	var kinds: PackedStringArray = PackedStringArray()
+	for def: SiteDef in sites.values():
+		if fits.call(def) == true:
+			kinds.append(def.id)
+	return kinds
+
+
 func get_site(id: String) -> SiteDef:
 	if not sites.has(id):
 		return null

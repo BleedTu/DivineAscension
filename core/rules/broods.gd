@@ -20,15 +20,15 @@ static func month_passed(content: ContentDB, state: GameState, site: SiteState, 
 	if band == null or band.brood == null or site.store <= 0:
 		return []
 	var guard: ArmyState = Bands.guard_of(state, site)
-	if guard == null or guard.units.size() >= band.brood.most:
+	if guard == null or guard.size() >= band.brood.most:
 		return []
 	var kind: BandDef.Kind = _raising(state, site, guard, band.brood)
 	if kind == null or site.store < kind.food:
 		return []
 	site.store -= kind.food
 	site.raising = ""
-	guard.units.append(UnitState.create(state.new_id(), content.get_unit(kind.unit)))
-	return [GameEvent.make(GameEvent.LAIR_GREW, {"site": site.id, "units": guard.units.size()})]
+	guard.join(content.get_unit(kind.unit), state.new_id())
+	return [GameEvent.make(GameEvent.LAIR_GREW, {"site": site.id, "units": guard.size()})]
 
 
 ## Forgets all that the camp [param site] ate and saved.
@@ -45,7 +45,7 @@ static func _raising(state: GameState, site: SiteState, guard: ArmyState, brood:
 	var kinds: Array[BandDef.Kind] = []
 	var total: int = 0
 	for kind: BandDef.Kind in brood.kinds:
-		if kind.from > site.eaten or (kind.most > 0 and _count(guard, kind.unit) >= kind.most):
+		if kind.from > site.eaten or (kind.most > 0 and guard.count_of(kind.unit) >= kind.most):
 			continue
 		if kind.unit == site.raising:
 			return kind
@@ -60,11 +60,3 @@ static func _raising(state: GameState, site: SiteState, guard: ArmyState, brood:
 			site.raising = kind.unit
 			return kind
 	return null
-
-
-static func _count(army: ArmyState, unit_id: String) -> int:
-	var count: int = 0
-	for unit: UnitState in army.units:
-		if unit.def_id == unit_id:
-			count += 1
-	return count

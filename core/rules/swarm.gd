@@ -93,8 +93,8 @@ static func month_passed(content: ContentDB, state: GameState, fought: Array[Gam
 			continue
 		# Its groups under way, looked for once; those who leave now join the list.
 		var groups: Array[ArmyState] = []
-		for army: ArmyState in state.armies_of(GameState.NEUTRAL, true):
-			if army.band != null and leads(content, army):
+		for army: ArmyState in state.roaming_armies():
+			if leads(content, army):
 				groups.append(army)
 		events.append_array(_hear(content, state, band, world, homes, fought, groups))
 		_send_patrols(content, state, band.swarm, homes, groups)
@@ -150,7 +150,7 @@ static func _call(content: ContentDB, state: GameState, swarm: SwarmDef, home: S
 	for index: int in free.size():
 		if floori((index + 1) * percent / 100.0) > floori(index * percent / 100.0):
 			going.append(free[index])
-	if going.size() < maxi(swarm.few, 1) or going.size() >= guard.units.size():
+	if going.size() < maxi(swarm.few, 1) or going.size() >= guard.size():
 		return 0
 	var army: ArmyState = _leave(content, state, swarm.march, home, guard, going)
 	groups.append(army)
@@ -196,7 +196,7 @@ static func _send_patrols(content: ContentDB, state: GameState, swarm: SwarmDef,
 			out[army.band.home] = true
 	for home: SiteState in homes:
 		var guard: ArmyState = Bands.guard_of(state, home)
-		if guard == null or home.def_id != swarm.spire or out.has(home.id) or guard.units.size() < swarm.patrol_from or swarm.packs.is_empty() \
+		if guard == null or home.def_id != swarm.spire or out.has(home.id) or guard.size() < swarm.patrol_from or swarm.packs.is_empty() \
 				or state.rng.range_int(1, 100) > swarm.patrol_chance:
 			continue
 		var left: Dictionary = swarm.packs[state.rng.range_int(0, swarm.packs.size() - 1)].duplicate()
@@ -205,7 +205,7 @@ static func _send_patrols(content: ContentDB, state: GameState, swarm: SwarmDef,
 			if left.has(unit.def_id) and DictRead.get_int(left, unit.def_id) > 0:
 				left[unit.def_id] = DictRead.get_int(left, unit.def_id) - 1
 				going.append(unit)
-		if not going.is_empty() and going.size() < guard.units.size():
+		if not going.is_empty() and going.size() < guard.size():
 			var army: ArmyState = _leave(content, state, swarm.patrol, home, guard, going)
 			groups.append(army)
 			army.band.mark = home.id
@@ -263,7 +263,7 @@ static func _move(content: ContentDB, state: GameState, legion: BandDef, world: 
 		if Hive.minds_itself(content, army):
 			events.append_array(Hive.walk(content, state, legion, army, homes, taken))
 			continue
-		if army.units.size() < swarm.few and army.band.home >= 0:
+		if army.size() < swarm.few and army.band.home >= 0:
 			# Too few to fight on: they join the others.
 			events.append_array(_go_home(content, state, army, homes, taken))
 			continue
@@ -303,7 +303,7 @@ static func _intruders(content: ContentDB, state: GameState, swarm: SwarmDef, wo
 	var found: Array[ArmyState] = []
 	for player: PlayerState in state.players:
 		for army: ArmyState in state.armies_of(player.id, true):
-			if army.pos.world != world or army.units.is_empty() or not is_theirs(state, swarm, homes, army.pos) or Stealth.concealed(content, state, army):
+			if army.pos.world != world or army.is_empty() or not is_theirs(state, swarm, homes, army.pos) or Stealth.concealed(content, state, army):
 				continue
 			if not player.npc or not Alarm.at_home(state, army):
 				found.append(army)

@@ -147,7 +147,7 @@ static func helpers(content: ContentDB, state: GameState, player: PlayerState, a
 		kinds[kind.band] = kind.watch
 	var found: Array[ArmyState] = []
 	for army: ArmyState in state.armies_within(at.world, Rect2i(at.cell - Vector2i.ONE * tiles, Vector2i.ONE * (tiles * 2 + 1))):
-		if army.owner != player.id or army.attack_target != null or army.units.is_empty() or player.called.has(army.id):
+		if army.owner != player.id or army.attack_target != null or army.is_empty() or player.called.has(army.id):
 			continue
 		if player.patrols.has(army.id) or (army.band != null and kinds.has(army.band.def_id) and (kinds[army.band.def_id] or army.band.errand == BandState.REST)):
 			found.append(army)

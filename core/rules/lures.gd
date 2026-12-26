@@ -8,14 +8,14 @@ extends RefCounted
 
 static func month_passed(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
-	# The songs of the kinds of sites looked at, null for the silent ones: nearly all.
+	# The songs of the kinds of sites that have one.
 	var songs: Dictionary[String, SiteTraitDef] = {}
-	for site_id: int in state.site_ids_sorted():
-		var site: SiteState = state.sites[site_id]
-		if not songs.has(site.def_id):
-			songs[site.def_id] = song_of(content, site)
+	for def: SiteDef in content.sites.values():
+		if song_of(content, def) != null:
+			songs[def.id] = song_of(content, def)
+	for site: SiteState in state.sites_of_kinds(PackedStringArray(songs.keys())):
 		var song: SiteTraitDef = songs[site.def_id]
-		if song == null or site.owner >= 0 or Bands.guard_of(state, site) == null:
+		if site.owner >= 0 or Bands.guard_of(state, site) == null:
 			continue
 		var near: Rect2i = Rect2i(site.pos.cell - Vector2i.ONE * song.lure_range, Vector2i.ONE * (song.lure_range * 2 + 1))
 		for army: ArmyState in state.armies_within(site.pos.world, near).duplicate():
@@ -24,9 +24,8 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 	return events
 
 
-## The song of [param site], or null when it has none.
-static func song_of(content: ContentDB, site: SiteState) -> SiteTraitDef:
-	var def: SiteDef = content.get_site(site.def_id)
+## The song of the sites [param def], or null when they have none.
+static func song_of(content: ContentDB, def: SiteDef) -> SiteTraitDef:
 	if def != null:
 		for trait_id: String in def.traits:
 			if content.site_traits.has(trait_id) and content.site_traits[trait_id].lure_range > 0:

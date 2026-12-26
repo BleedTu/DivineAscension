@@ -78,6 +78,16 @@ static func _maybe_wounded(armies: Array[ArmyState], found: Array[ArmyState], co
 		if not army.items.is_empty() or not army.traits.is_empty():
 			found.append(army)
 			continue
+		if army.asleep():
+			for squad: ArmyState.Squad in army.squads():
+				if squad.whole:
+					continue
+				var its: UnitDef = content.get_unit(squad.def_id)
+				if its != null and squad.hp < its.hp:
+					found.append(army)
+					break
+				squad.whole = true
+			continue
 		var kind: String = ""
 		var full: int = 0
 		for unit: UnitState in army.units:

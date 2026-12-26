@@ -89,10 +89,7 @@ static func air_left(def: UnitDef, unit: UnitState) -> int:
 ## without air lose hit points. Whoever is up again has all their air.
 static func breathe(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
-	for army_id: int in state.army_ids_sorted():
-		var army: ArmyState = state.armies[army_id]
-		if army.owner < 0:
-			continue
+	for army: ArmyState in state.owned_armies():
 		if sea_of(content, state, army.pos.world) == null:
 			for unit: UnitState in army.units:
 				unit.under = 0

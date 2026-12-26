@@ -1694,9 +1694,9 @@ func _draw_loose(loose: Array[ArmyState], card: Rect2, selected: bool) -> void:
 	var counts: Dictionary[String, int] = {}
 	var total: int = 0
 	for army: ArmyState in loose:
-		for unit: UnitState in army.units:
-			counts[unit.def_id] = counts.get(unit.def_id, 0) + 1
-			total += 1
+		for squad: ArmyState.Squad in army.squads():
+			counts[squad.def_id] = counts.get(squad.def_id, 0) + squad.count
+			total += squad.count
 	var most: String = ""
 	for def_id: String in counts:
 		if most.is_empty() or counts[def_id] > counts[most] or (counts[def_id] == counts[most] and def_id < most):
@@ -1740,9 +1740,9 @@ func _draw_army(army: ArmyState, card: Rect2, behind: int = 0) -> void:
 	if site != null:
 		_draw_site_face(site.def_id, card, 0.3)
 	_canvas.draw_rect(card, Color(color, 0.35))
-	var leader: UnitState = army.commander()
-	var def: UnitDef = Game.content.get_unit(leader.def_id) if leader != null else null
-	var art: CanvasTexture = PlaceholderArt.smooth_texture("units", leader.def_id) if leader != null else null
+	var face: String = army.face()
+	var def: UnitDef = Game.content.get_unit(face)
+	var art: CanvasTexture = PlaceholderArt.smooth_texture("units", face) if not face.is_empty() else null
 	if art != null:
 		# Every sprite is card-sized on the map, large beings included; draw_size fine-tunes it per unit.
 		PlaceholderArt.draw_in_card(_canvas, art, card, 1, def.draw_size / 100.0 if def != null else 1.0)
@@ -1769,6 +1769,6 @@ func _draw_army(army: ArmyState, card: Rect2, behind: int = 0) -> void:
 	# Unit count badge.
 	var badge: Vector2 = card.end - Vector2(9, 9)
 	_canvas.draw_circle(badge, 9.5, Color(0.1, 0.1, 0.12, 0.9))
-	var count: String = str(army.units.size()) if army.units.size() < 100 else "99+"
+	var count: String = str(army.size()) if army.size() < 100 else "99+"
 	_canvas.draw_string(ThemeDB.fallback_font, badge + Vector2(-12, 5), count, HORIZONTAL_ALIGNMENT_CENTER, 24, 13, Color.WHITE)
 

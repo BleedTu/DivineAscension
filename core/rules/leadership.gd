@@ -81,7 +81,7 @@ static func station(content: ContentDB, state: GameState, pos: WorldPos, player_
 	var fresh: bool = false
 	if army == null:
 		army = guard_on(state, pos, player_id)
-		fresh = army.units.is_empty()
+		fresh = army.is_empty()
 	for _i: int in count:
 		army.units.append(UnitState.create(state.new_id(), unit))
 	if fresh:
@@ -111,7 +111,7 @@ static func take_lead(content: ContentDB, army: ArmyState) -> bool:
 	var best: UnitDef = null
 	for unit: UnitState in army.units:
 		var def: UnitDef = content.get_unit(unit.def_id)
-		if def != null and def.commander and (not def.builder or army.units.size() == 1) and (best == null or def.leadership > best.leadership):
+		if def != null and def.commander and (not def.builder or army.size() == 1) and (best == null or def.leadership > best.leadership):
 			best = def
 			army.leader_id = unit.id
 	return best != null

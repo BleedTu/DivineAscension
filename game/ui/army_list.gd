@@ -103,7 +103,7 @@ func _row(army: ArmyState, lit: bool) -> PanelContainer:
 		# Troops (by the command points they take) of what the commanders can lead.
 		label.text = "%s   %d / %d" % [named, Leadership.used(Game.content, army), Leadership.of(Game.content, army)]
 	else:
-		label.text = "%s   %d" % [named, army.units.size()]
+		label.text = "%s   %d" % [named, army.size()]
 	label.add_theme_color_override("font_color", Color.WHITE if lit else Color(0.75, 0.73, 0.7))
 	if Builders.leads(Game.content, army):
 		# The crossed-out army: this commander leads no troops.

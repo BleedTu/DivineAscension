@@ -41,6 +41,11 @@ static func create(unit_id: int, def: UnitDef) -> UnitState:
 	return unit
 
 
+## Whether there is nothing to tell of it but its kind and its health.
+func is_fresh() -> bool:
+	return traits.is_empty() and xp <= 0 and madness <= 0 and fed == 100 and hungry <= 0 and under <= 0 and loyalty < 0 and not chose_spells and not has_spot()
+
+
 ## The spells it casts in battle: the chosen ones it still knows, or its first known ones, up to its slots.
 func slotted(def: UnitDef) -> Array[SpellDef]:
 	var found: Array[SpellDef] = []

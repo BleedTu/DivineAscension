@@ -44,7 +44,7 @@ static func flee(content: ContentDB, state: GameState, site: SiteState, army: Ar
 static func become_refugees(content: ContentDB, state: GameState, player: PlayerState, realm: RealmDef, army: ArmyState) -> void:
 	var to: SiteState = _refuge(content, state, player, realm, army.pos, -1)
 	army.band = BandState.create(realm.refugees, to.id if to != null else -1, BandState.HOME)
-	army.band.folk = army.units.size()
+	army.band.folk = army.size()
 
 
 static func month_passed(content: ContentDB, state: GameState) -> Array[GameEvent]:
@@ -178,7 +178,7 @@ static func _settle(content: ContentDB, state: GameState, player: PlayerState, r
 			# The guards stay as the first of the new post.
 			army.units = army.units.filter(func(unit: UnitState) -> bool: return unit.def_id != realm.folk_unit)
 			army.band = null
-			if army.units.is_empty():
+			if army.is_empty():
 				state.remove_army(army.id)
 			events.append(GameEvent.make(GameEvent.PLACE_REBUILT, {"faction": player.id, "site": target.id, "pos": target.pos.to_dict()}))
 	return events

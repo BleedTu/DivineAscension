@@ -25,11 +25,14 @@ static func concealed(content: ContentDB, state: GameState, army: ArmyState) -> 
 
 ## Whether all units of [param army] lurk by their nature.
 static func lurks(content: ContentDB, army: ArmyState) -> bool:
+	if army.asleep():
+		return army.squads().all(func(squad: ArmyState.Squad) -> bool:
+			return content.get_unit(squad.def_id) != null and content.get_unit(squad.def_id).has_rule(TraitDef.LURKS))
 	for unit: UnitState in army.units:
 		var def: UnitDef = content.get_unit(unit.def_id)
 		if def == null or not def.has_rule(TraitDef.LURKS):
 			return false
-	return not army.units.is_empty()
+	return not army.is_empty()
 
 
 static func _concealing(content: ContentDB, state: GameState, pos: WorldPos) -> bool:

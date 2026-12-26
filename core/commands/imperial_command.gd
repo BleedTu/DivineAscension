@@ -49,7 +49,7 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 				return CommandResult.refused(Lang.t("You do not have that much gold."))
 		Imperium.GIVE_ARMY:
 			var army: ArmyState = state.get_army(army_id)
-			if army == null or army.owner != player or army.units.is_empty():
+			if army == null or army.owner != player or army.is_empty():
 				return CommandResult.refused(Lang.t("That army is not yours."))
 			if subject.loans.has(army_id):
 				return CommandResult.refused(Lang.t("That army is the Empire's already."))

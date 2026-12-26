@@ -1779,7 +1779,7 @@ static func formation(content: ContentDB, armies: Array[ArmyState]) -> Array[Pac
 	var merged_at: int = -1
 	var placed: bool = false
 	for army: ArmyState in armies:
-		if army.units.is_empty():
+		if army.is_empty():
 			continue
 		var best: int = 0
 		for unit: UnitState in army.units:
@@ -1791,13 +1791,13 @@ static func formation(content: ContentDB, armies: Array[ArmyState]) -> Array[Pac
 			groups[merged_at].append(army.id)
 			var key: PackedInt32Array = keys[merged_at]
 			key[1] = maxi(key[1], best)
-			key[2] += army.units.size()
+			key[2] += army.size()
 			keys[merged_at] = key
 			continue
 		if army.merged:
 			merged_at = groups.size()
 		groups.append(PackedInt32Array([army.id]))
-		keys.append(PackedInt32Array([army.band_order if army.band_order >= 0 else 1 << 20, best, army.units.size(), army.id]))
+		keys.append(PackedInt32Array([army.band_order if army.band_order >= 0 else 1 << 20, best, army.size(), army.id]))
 	var order: Array[int] = []
 	for index: int in groups.size():
 		order.append(index)

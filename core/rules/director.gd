@@ -99,8 +99,8 @@ class Plan:
 ## What the raiding bands are after now ([member BandState.mark]).
 static func plan_of(state: GameState) -> Plan:
 	var plan: Plan = Plan.new()
-	for army: ArmyState in state.armies_of(GameState.NEUTRAL, true):
-		if army.band != null and army.band.errand == BandState.RAID and army.band.aim() != null:
+	for army: ArmyState in state.roaming_armies():
+		if army.band.errand == BandState.RAID and army.band.aim() != null:
 			var site: SiteState = state.get_site(army.band.mark)
 			if site != null:
 				plan.add(site)
