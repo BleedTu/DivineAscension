@@ -17,6 +17,7 @@ extends RefCounted
 ## - area: who else is hit around the target: "burst" (every unit within size squares of it), "line" (every
 ##   unit on a line from the wielder through the target, size squares long), "cone" (every unit in front of
 ##   the wielder within size squares). Area attacks hit friend and foe alike.
+## - shot, splash: pictures that fly to the target and burst on it in the battle replay (assets/effects/<id>.png); only for the eye.
 ## - effects: what a hit that gets through may also do ([constant BattleEffects.KINDS]), with a chance in
 ##   percent, a power and a number of rounds.
 
@@ -64,6 +65,9 @@ var area_size: int = 0
 var effects: Array[OnHit] = []
 ## A shot that works beneath the sea as well as above, such as a harpoon.
 var works_in_water: bool = false
+## The picture that flies to the target and the one that bursts on it (assets/effects/; "" for none).
+var shot: String = ""
+var splash: String = ""
 ## A spell's strike ([SpellDef]): never misses, cover does not help, no less damage at long range.
 var magic: bool = false
 
@@ -92,6 +96,8 @@ static func from_dict(data: Dictionary, where: String, errors: PackedStringArray
 	def.siege = maxi(DictRead.get_int(data, "siege", def.siege), 0)
 	def.works_in_water = DictRead.get_bool(data, "works_in_water", def.works_in_water)
 	def.drain = DictRead.get_bool(data, "drain", def.drain)
+	def.shot = DictRead.get_string(data, "shot", def.shot)
+	def.splash = DictRead.get_string(data, "splash", def.splash)
 	if data.has("area"):
 		var area_data: Dictionary = DictRead.get_dict(data, "area")
 		def.area = DictRead.get_string(area_data, "shape", SINGLE)
@@ -138,6 +144,8 @@ func copy() -> WeaponDef:
 	twin.siege = siege
 	twin.works_in_water = works_in_water
 	twin.drain = drain
+	twin.shot = shot
+	twin.splash = splash
 	twin.area = area
 	twin.area_size = area_size
 	twin.effects = effects.duplicate()

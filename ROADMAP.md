@@ -16,6 +16,10 @@ Made while the creative lead steers the work from afar and cannot start the game
    - Is the water beautiful, and are units and obstacles still easy to see in every biome?
    - Do bows feel weak enough there (10% of their damage)? Should fire be weaker too? It burns there as on land for now.
    - Is a Sunken City worth the way (12 gold a month, like a town)?
+3. **The Carapace Legion's nine units** (in battle only so far; no nests yet). *Try:* F12, Battle, attackers `carapace_herald,carapace_broodmother,carapace_juggernaut,carapace_centurion,carapace_bulwark*2,carapace_scavenger*3,carapace_impaler*3,carapace_spitter*3,carapace_skitterer*12` against any army.
+   - Do the units feel like you imagined them? Too strong or too weak for their look?
+   - Are the harpoons, the acid and the shockwave good to see, or too fast?
+   - Do the big ones (4 x 4 squares: Broodmother, Juggernaut, Herald) have enough room to fight?
 
 *Made just before, in the game folder already:* bigger Outlaw Holds with two raiding parties, and camps that refill faster.
 
@@ -74,7 +78,9 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 - ✅ Battles underwater: ordinary bows and slings do 10% of their damage, harpoons and spells work, Marine units move over obstacles. The trait Aquatic Adapted gives full damage and a 7% chance of 25% more, at most 6. The battlefield shows the water of its biome.
 - ✅ Sunken Cities, one in every drowned city, can be captured and work like towns; their battle map is open, without walls.
 - The Legion nests in the Coral Gardens, climbs out of the sea and raids the coasts for food and people.
-- **9 units:** Scavenger, Centurion, Skitterer, Impaler, Spitter, Broodmother, Bulwark, Juggernaut, Herald. Skitterers also come as weak ordinary fighters, whose shells sometimes throw back a little of the damage.
+- Their raids start small in year 2 and grow with the food they steal.
+- ✅ **9 units,** with their pictures, animations and abilities: Scavenger, Centurion, Skitterer, Impaler, Spitter, Broodmother, Bulwark, Juggernaut, Herald. Skitterers also come as weak ordinary fighters, whose shells sometimes throw back a little of the damage.
+- *WIP, with Events 2.0 (step 14):* the Legion as a small catastrophe. It happens when the Legion is left alone for too long and no other NPC faction happens to hinder it or destroys it quickly enough.
 
 **2b. Sea creatures**
 
@@ -337,6 +343,7 @@ Lasting choices per class that change their stats, with costs and trade-offs.
 ### 14. Events 2.0
 - **A framework:** conditions, effects, world flags, global and world events, and events that exclude each other. Anyone can trigger them: players, NPC factions and gods.
 - **Today's random events** become one kind among many.
+- *WIP:* **a small catastrophe, the Carapace Legion:** when nobody stops the Legion in time, neither the players nor by chance another NPC faction (part 2a of the Underwater World).
 - **Rework the random events and the Chaos level.** Both are switched off for now, so that the rest of the game can be tested without them (`"enabled"` under `chaos` in `data/rules.json`). The 13 events and their texts are placeholders. *To decide:* what Chaos does besides events, what raises and lowers it, which events stay, and whether the Revolt event goes, now that unhappy people rebel by themselves (step 11).
 - **Reminder: the blood biome.** It is not part of the map from the start: a god brings it into the world, as a kind of event. The creative lead works out the details later. Its trees are ready (`assets/decor/blood_forest_*.png`: groves, dense forest and six single trees).
 

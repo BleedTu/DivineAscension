@@ -91,6 +91,19 @@ static func on_squares(width: int, height: int, fighters: Array[Battle.Fighter])
 	return crowd
 
 
+## [param fighter] joins the battle on [member Battle.Fighter.cell], a free square ([method Battle._hatch]).
+func join(fighter: Battle.Fighter) -> void:
+	fighter.order = _fighters.size()
+	_fighters.append(fighter)
+	_placed.append(0)
+	place(fighter, fighter.cell)
+	fighting[fighter.side] += 1
+	runners[fighter.side] = runners[fighter.side] or fighter.hit_and_run
+	standing.append(fighter)
+	side_standing[fighter.side].append(fighter)
+	side_fighting[fighter.side].append(fighter)
+
+
 ## Looks over the field anew: who still stands and fights, and the boxes around both sides' fighting units.
 func look() -> void:
 	var before: Array[Battle.Fighter] = standing

@@ -123,6 +123,7 @@ static func use_mods(mods: Array[ModList.Mod]) -> void:
 	_smooth.clear()
 	_unfinished.clear()
 	AttackAnimation.clear_cache()
+	EffectArt.clear_cache()
 
 
 ## The texture for [param id] of [param kind], or null when no art exists yet.
@@ -283,7 +284,8 @@ static func figure_top(art: Texture2D) -> int:
 	if _tops.has(path):
 		return _tops[path]
 	var top: int = _top_row(source)
-	for pose: String in [path.replace(".png", ATTACK_POSE + ".png"), path.replace(".png", AttackAnimation.SUFFIX + ".png")]:
+	for pose: String in [path.replace(".png", ATTACK_POSE + ".png"), path.replace(".png", AttackAnimation.SUFFIX + ".png"),
+			path.replace(".png", AttackAnimation.CAST_SUFFIX + ".png")]:
 		if pose != path and pose != source.resource_path and _art_exists(pose):
 			var other: Texture2D = _load_art(pose)
 			if other != null:
@@ -321,7 +323,7 @@ static func figure_reach(art: Texture2D) -> float:
 
 ## The standing sprite's path for the path of any of a unit's pictures (its attack pose or animation strip).
 static func standing_path(path: String) -> String:
-	return path.replace(AttackAnimation.SUFFIX + ".png", ".png").replace(ATTACK_POSE + ".png", ".png")
+	return path.replace(AttackAnimation.SUFFIX + ".png", ".png").replace(AttackAnimation.CAST_SUFFIX + ".png", ".png").replace(ATTACK_POSE + ".png", ".png")
 
 
 ## How far [param used] (the drawn part of a canvas [param width] wide) reaches from the canvas's middle.
@@ -444,5 +446,6 @@ static func clear_cache() -> void:
 	_unfinished.clear()
 	_tops.clear()
 	AttackAnimation.clear_cache()
+	EffectArt.clear_cache()
 	_reaches.clear()
 	_variants.clear()

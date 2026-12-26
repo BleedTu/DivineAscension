@@ -5,6 +5,8 @@ extends RefCounted
 ##   assets/units/<id>_attack_anim.png   the frames side by side, each as large as the unit's sprite
 ##   assets/units/<id>_attack_anim.json  {"delays": seconds each frame shows, "release": frame the blow lands}
 ##
+## A unit that moves differently when it casts a spell has <id>_cast_anim.png and .json too.
+##
 ## Timing in battle ([method frame_at]): every animation lands its release frame [constant RELEASE_AT] seconds
 ## into the fight beat, when the hit shows, whatever its length. The first frame is the standing pose, so its
 ## hold is skipped; a wind-up too long for [constant RELEASE_AT] plays faster, and the frames after the
@@ -14,6 +16,8 @@ extends RefCounted
 
 ## Added to a unit id for its animation files.
 const SUFFIX: String = "_attack_anim"
+## The same for casting a spell.
+const CAST_SUFFIX: String = "_cast_anim"
 ## Seconds of replay time from the start of a fight beat to the release frame.
 const RELEASE_AT: float = 0.25
 ## An animation whose wind-up is drawn longer than this many seconds is a long cast.
@@ -33,14 +37,23 @@ var delays: PackedFloat32Array = PackedFloat32Array()
 var release: int = 0
 
 
-## The attack animation of [param unit_id], or null when it has none.
-static func of(unit_id: String) -> AttackAnimation:
+## The attack animation of [param unit_id], or null when it has none; [param casting]: the one for casting a spell, if it has its own.
+static func of(unit_id: String, casting: bool = false) -> AttackAnimation:
+	if casting:
+		var own: AttackAnimation = _read(unit_id + CAST_SUFFIX)
+		if own != null:
+			return own
+	return _read(unit_id + SUFFIX)
+
+
+## The animation in the files assets/units/[param unit_id].png and .json.
+static func _read(unit_id: String) -> AttackAnimation:
 	if _loaded.has(unit_id):
 		return _loaded[unit_id]
 	if _missing.has(unit_id):
 		return null
-	var strip: CanvasTexture = PlaceholderArt.smooth_texture("units", unit_id + SUFFIX)
-	var timing_path: String = PlaceholderArt.art_file(PlaceholderArt.path_of("units", unit_id + SUFFIX)).replace(".png", ".json")
+	var strip: CanvasTexture = PlaceholderArt.smooth_texture("units", unit_id)
+	var timing_path: String = PlaceholderArt.art_file(PlaceholderArt.path_of("units", unit_id)).replace(".png", ".json")
 	var animation: AttackAnimation = null
 	if strip != null and FileAccess.file_exists(timing_path):
 		animation = from_timing(FileAccess.get_file_as_string(timing_path), strip.get_size())

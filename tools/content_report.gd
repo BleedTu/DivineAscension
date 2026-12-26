@@ -174,10 +174,12 @@ func _art(content: ContentDB, lines: PackedStringArray) -> void:
 						and ids[kind].has(numbered.substr(0, numbered.rfind("_"))):
 					continue
 				# An attack animation: <unit id>_attack_anim.png, square frames as tall as the standing sprite.
-				var animated: String = file_name.get_basename().trim_suffix(AttackAnimation.SUFFIX)
+				var casting: bool = file_name.get_basename().ends_with(AttackAnimation.CAST_SUFFIX)
+				var suffix: String = AttackAnimation.CAST_SUFFIX if casting else AttackAnimation.SUFFIX
+				var animated: String = file_name.get_basename().trim_suffix(suffix)
 				if kind == "units" and animated != file_name.get_basename() and ids[kind].has(animated):
-					var strip: Vector2 = PlaceholderArt.size_of(kind, animated + AttackAnimation.SUFFIX)
-					if strip.y != PlaceholderArt.size_of(kind, animated).y or AttackAnimation.of(animated) == null:
+					var strip: Vector2 = PlaceholderArt.size_of(kind, animated + suffix)
+					if strip.y != PlaceholderArt.size_of(kind, animated).y or AttackAnimation.of(animated, casting) == null:
 						problems.append("%s does not match %s.png or its .json" % [file_name, animated])
 					continue
 				var unit_id: String = file_name.get_basename().trim_suffix(PlaceholderArt.ATTACK_POSE)
