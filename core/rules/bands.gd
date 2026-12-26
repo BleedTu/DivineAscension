@@ -6,7 +6,7 @@ extends RefCounted
 ## Camps ([member SiteDef.band]) that nobody holds and that have enough at home send some out:
 ## - raiders look for a site worth it ([member BandDef.seeks]) among those players and NPC factions hold, attack when they are strong
 ##   enough, carry off what they can, kill people, and walk home. They go for what they see ([Eyes]) or remember; when they know of
-##   nothing, the [Guide] whispers to them roughly where there is something, and they look around there. How strong its defenders are they
+##   nothing, the [Director] whispers to them roughly where there is something, and they look around there. How strong its defenders are they
 ##   know only when they see it, and turn back from what is too strong;
 ## - ants attack whoever comes near a nest ([member BandDef.ground]), sites and armies, and drive them out;
 ## - ants also walk between their nests in small patrols, and now and then a queen leaves with a large guard to dig a
@@ -14,7 +14,7 @@ extends RefCounted
 ## A camp has one raiding band out at a time, some sites more of different sizes ([member SiteDef.parties]). One whose camp is gone joins the nearest other of its kind, or goes on
 ## without one. Coming home to a camp a player left empty, it takes the camp back.
 ##
-## How far they walk in a month depends on what they know ([method Guide.tiles_of]). From an army much stronger than theirs they run
+## How far they walk in a month depends on what they know ([method Director.tiles_of]). From an army much stronger than theirs they run
 ## ([method _flee]).
 ##
 ## Wild animals appear on forest land from time to time, one kind to a group, and wander about. They attack nobody.
@@ -57,6 +57,8 @@ class Order:
 ## look at the same places. Not used otherwise.
 static var _defences: Dictionary[Vector3i, float] = {}
 static var _deciding: bool = false
+## What the bands are after while they decide, for the [Director]; null when it has not been worked out.
+static var _aims_now: Director.Plan = null
 
 
 static func month_passed(content: ContentDB, state: GameState) -> Array[GameEvent]:
@@ -83,6 +85,7 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 	# Everybody decides before anybody leaves or moves: the state's lists of who stands where are made only once.
 	_defences.clear()
 	_deciding = true
+	_aims_now = Director.plan_of(state)
 	var orders: Array[Order] = []
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
@@ -106,6 +109,7 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 					var stop: Vector2i = move.path[move.path.size() - 1]
 					taken[Vector3i(stop.x, stop.y, army.pos.world)] = true
 	_deciding = false
+	_aims_now = null
 	for move: Move in moves:
 		events.append_array(_carry_out(state, move))
 	# Those who join a guard are taken away together: each change of the armies makes the state list them all anew.
@@ -149,7 +153,7 @@ static func _order_of(content: ContentDB, state: GameState, site: SiteState, def
 	var kind: SiteDef = content.get_site(site.def_id)
 	for index: int in kind.parties.size():
 		var party: SiteDef.Party = kind.parties[index]
-		if away.has(index) or home < kind.keeps + party.size.x or not _chance(state, party.chance):
+		if away.has(index) or home < kind.keeps + party.size.x or not _chance(state, Director.chance_of(content, state, site.pos, def.hears, party.chance)):
 			continue
 		order.errand = BandState.RAID
 		order.party = index
@@ -159,7 +163,7 @@ static func _order_of(content: ContentDB, state: GameState, site: SiteState, def
 			and (def.ground > 0 or not def.seeks.is_empty()):
 		if def.ground > 0:
 			order.goal = _intruder(content, state, site.pos, def, NpcFactions.power_of(content, [guard]) * def.sends.percent / 100.0)
-		if (order.goal != null or def.ground == 0) and _chance(state, def.sends.chance):
+		if (order.goal != null or def.ground == 0) and _chance(state, Director.chance_of(content, state, site.pos, def.hears, def.sends.chance) if def.ground == 0 else def.sends.chance):
 			order.errand = BandState.RAID
 			order.count = floori(home * def.sends.percent / 100.0)
 			return order
@@ -208,7 +212,7 @@ static func _leave(content: ContentDB, state: GameState, order: Order) -> void:
 static func _decide(content: ContentDB, state: GameState, army: ArmyState, def: BandDef, taken: Dictionary[Vector3i, bool]) -> Move:
 	var band: BandState = army.band
 	if band.errand == BandState.WANDER:
-		return _stray(content, state, army, def, taken, Guide.little(content, state)) if _chance(state, def.stray) else null
+		return _stray(content, state, army, def, taken, Director.little(content, state)) if _chance(state, def.stray) else null
 	var eyes: Eyes = Eyes.of_army(content, state, army, def.sight)
 	var danger: ArmyState = _danger(content, state, army, eyes) if def.flees else null
 	if danger != null:
@@ -240,7 +244,7 @@ static func _decide(content: ContentDB, state: GameState, army: ArmyState, def: 
 			return _stroll(content, state, army, def, taken)
 		if band.goal == null and band.looked > 0:
 			# Here it should be: they look around.
-			return _stray(content, state, army, def, taken, Guide.little(content, state))
+			return _stray(content, state, army, def, taken, Director.little(content, state))
 	return _go(content, state, army, def, eyes, taken)
 
 
@@ -260,6 +264,7 @@ static func _think(content: ContentDB, state: GameState, army: ArmyState, def: B
 	if seen != null:
 		band.goal = seen
 		band.forget_whisper()
+		_go_for(state, band, state.site_at(seen))
 		band.lose_way()
 		return
 	if def.ground > 0:
@@ -276,26 +281,42 @@ static func _think(content: ContentDB, state: GameState, army: ArmyState, def: B
 		_listen(content, state, army, def)
 
 
-## The raiders in [param army] know of nothing near: they go back to a place that was worth it before, or the [Guide] tells them of one, most
+## The raiders in [param army] know of nothing near: they go back to a place that was worth it before, or the [Director] tells them of one, most
 ## of the time only roughly where.
 static func _listen(content: ContentDB, state: GameState, army: ArmyState, def: BandDef) -> void:
 	var band: BandState = army.band
 	if _chance(state, content.minds.returns):
 		for site_id: int in band.known:
 			var old: SiteState = state.get_site(site_id)
-			if old != null and old.pos.world == army.pos.world and not old.pos.equals(army.pos):
+			if old != null and old.pos.world == army.pos.world and not old.pos.equals(army.pos) and Director.has_room(content, state, _aims(state), old.owner):
 				band.goal = old.pos.duplicate_pos()
+				_go_for(state, band, old)
 				band.lose_way()
 				return
 	var truth: WorldPos = _choose(content, state, army, def, null)
 	if truth == null:
 		return
 	band.lose_way()
-	if _told_plainly(content, band, def, state.site_at(truth)):
+	var site: SiteState = state.site_at(truth)
+	_go_for(state, band, site)
+	if _told_plainly(content, band, def, site):
 		band.goal = truth
 	else:
-		band.whisper = Guide.whisper(content, state, army.pos, truth, _costs(content, army))
+		band.whisper = Director.whisper(content, state, army.pos, truth, _costs(content, army), Director.too_calm(content, state, site.owner))
 		band.looked = 0
+
+
+## [param band] is after [param site] now (null: after something else), with fresh patience.
+static func _go_for(state: GameState, band: BandState, site: SiteState) -> void:
+	band.mark = site.id if site != null else -1
+	band.idle = 0
+	if site != null:
+		_aims(state).add(site)
+
+
+## What the bands are after now.
+static func _aims(state: GameState) -> Director.Plan:
+	return _aims_now if _aims_now != null else Director.plan_of(state)
 
 
 ## Whether raiders of [param band] are told plainly of [param site]: they have been there, it belongs to who took their camp, or it is a
@@ -407,11 +428,11 @@ static func _go(content: ContentDB, state: GameState, army: ArmyState, def: Band
 				_turn_home(state, army)
 			return null
 	band.at = band.route.find(army.pos.cell)
-	var tiles: int = Guide.tiles_of(content, state, MindsDef.GOAL if band.goal != null else MindsDef.WHISPER, def.paces)
+	var tiles: int = Director.tiles_of(content, state, MindsDef.GOAL if band.goal != null else MindsDef.WHISPER, def.paces)
 	if tiles == 0:
 		return null
-	if tiles == Guide.ASTRAY:
-		return _stray(content, state, army, def, taken, Guide.little(content, state))
+	if tiles == Director.ASTRAY:
+		return _stray(content, state, army, def, taken, Director.little(content, state))
 	var map: WorldMap = state.worlds[army.pos.world]
 	var stop: int = band.at
 	var spent: Array[int] = [0]
@@ -499,10 +520,10 @@ static func _plan(content: ContentDB, state: GameState, army: ArmyState, costs: 
 
 ## What a band that knows of nothing does: it rests, or strolls.
 static func _stroll(content: ContentDB, state: GameState, army: ArmyState, def: BandDef, taken: Dictionary[Vector3i, bool]) -> Move:
-	var tiles: int = Guide.tiles_of(content, state, MindsDef.NOTHING, def.paces)
+	var tiles: int = Director.tiles_of(content, state, MindsDef.NOTHING, def.paces)
 	if tiles == 0:
 		return null
-	return _stray(content, state, army, def, taken, tiles if tiles != Guide.ASTRAY else Guide.little(content, state))
+	return _stray(content, state, army, def, taken, tiles if tiles != Director.ASTRAY else Director.little(content, state))
 
 
 ## A walk of at most [param tiles] tiles without aim; animals keep to the land they live on as long as there is some.
@@ -587,23 +608,35 @@ static func _worth_going(content: ContentDB, state: GameState, army: ArmyState, 
 
 
 ## A site for the raiders in [param army], at random, the better and nearer the likelier; null when none is worth it. Among those [param eyes]
-## see, or (null) all that the [Guide] can tell them of ([member BandDef.hears]).
+## see, or (null) all that the [Director] can tell them of ([member BandDef.hears]) and that they can
+## get to: it knows the ways, too.
 static func _choose(content: ContentDB, state: GameState, army: ArmyState, def: BandDef, eyes: Eyes) -> WorldPos:
 	if def.ground > 0:
 		var camp: SiteState = state.get_site(army.band.home)
 		return _intruder(content, state, camp.pos if camp != null else army.pos, def, NpcFactions.power_of(content, [army]))
 	var strength: float = NpcFactions.power_of(content, [army])
+	var plan: Director.Plan = _aims(state) if eyes == null else null
+	var map: WorldMap = state.worlds[army.pos.world]
+	var costs: Dictionary[String, int] = {}
+	if eyes == null:
+		costs = _costs(content, army)
 	var sites: Array[SiteState] = []
 	var weights: PackedInt32Array = PackedInt32Array()
 	var total: int = 0
 	for site: SiteState in state.sites_within(army.pos.world, _square(army.pos.cell, eyes.far() if eyes != null else def.hears)):
-		if site.owner < 0 or site.pos.equals(army.pos) or (eyes != null and not eyes.sees(site.pos)):
+		if site.owner < 0 or site.pos.equals(army.pos) or (eyes != null and not eyes.sees(site.pos)) \
+				or (eyes == null and not Landmass.joined(content, map, costs, army.pos.cell, site.pos.cell)):
 			continue
 		var worth: int = worth_of(content, site, def) * (GRUDGE if site.owner == army.band.grudge else 1)
-		if worth <= 0 or strength < def.odds * _defence(content, state, site.pos):
+		var need: float = def.odds * _defence(content, state, site.pos) if worth > 0 else 0.0
+		if worth <= 0 or strength < need:
+			continue
+		# What they see they choose for themselves; of what they do not, the Director tells them as it sees fit.
+		var liked: float = Director.weight(content, state, plan, site, army.units.size(), strength, need) if eyes == null else 1.0
+		if liked <= 0.0:
 			continue
 		sites.append(site)
-		weights.append(maxi(floori(worth * 100.0 / (4 + _gap(army.pos, site.pos))), 1))
+		weights.append(maxi(floori(worth * liked * 100.0 / (4 + _gap(army.pos, site.pos))), 1))
 		total += weights[weights.size() - 1]
 	var places: Array[WorldPos] = []
 	for site: SiteState in sites:

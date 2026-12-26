@@ -10,7 +10,7 @@ extends RefCounted
 ## - one band always stays at their camp. A band near a stronger enemy goes back to the camp; one with nothing to attack
 ##   guards a site of theirs without a guard, or marches on the next one they want;
 ## - they know the sites of their region, but of the armies there only those they see ([Eyes]); how strong a site is that nobody of theirs
-##   sees they only guess ([method Guide.guess]), and they attack nothing they have not seen;
+##   sees they only guess ([method Director.guess]), and they attack nothing they have not seen;
 ## - soldiers ([Mutiny]) plunder what they come past outside the region, and raid from it once they have won;
 ## - elites hold nothing: they hide and raid ([EliteRaids]);
 ## - leaders ([Usurpers]) march on their old ruler's home once they are strong enough; given a region of their own, they take land nobody
@@ -142,7 +142,7 @@ static func _march(content: ContentDB, state: GameState, seat: PlayerState, even
 		var goal: WorldPos = _goal(content, state, seat, army, camp, preys)
 		if goal != null and not goal.equals(army.pos):
 			# From a stronger enemy they go as fast as they can.
-			var tiles: int = Guide.ALL if outmatched(content, state, seat, army) else Guide.tiles_of(content, state, MindsDef.GOAL)
+			var tiles: int = Director.ALL if outmatched(content, state, seat, army) else Director.tiles_of(content, state, MindsDef.GOAL)
 			events.append_array(NpcFactions.approach(content, state, seat, army, reaches[army.id], _sorted(reaches[army.id].costs), goal, tiles))
 		if soldiers and not seat.rebellion.free:
 			events.append_array(Mutiny.plunder(content, state, seat, army, robbed))
@@ -194,7 +194,7 @@ static func _preys(content: ContentDB, state: GameState, seat: PlayerState, eyes
 static func _look_at(content: ContentDB, state: GameState, prey: Prey, eyes: Eyes, site: SiteState) -> void:
 	prey.seen = eyes.sees(prey.pos)
 	if not prey.seen:
-		prey.power = Guide.guess(content, state, prey.power, [site.id])
+		prey.power = Director.guess(content, state, prey.power, [site.id])
 
 
 ## Sends as many of the free [param bands] against [param prey] as it takes, when they get there this month and are enough.

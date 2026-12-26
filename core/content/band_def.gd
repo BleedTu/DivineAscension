@@ -54,7 +54,7 @@ var name: String = ""
 var seeks: Dictionary[String, int] = {}
 ## How far it sees, in tiles; 0: as far as any army ([member ContentDB.sight_army]).
 var sight: int = 0
-## How far away what it wants may be for the [Guide] to whisper of it, in tiles.
+## How far away what it wants may be for the [Director] to whisper of it, in tiles.
 var hears: int = 14
 ## How often, in percent, it makes a detour on its way; for animals: how many months of a hundred they wander about.
 var stray: int = 0

@@ -301,7 +301,7 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	var loot_event: GameEvent = null
 	if def != null and previous == GameState.NOBODY and not def.loot.is_empty() and not site.looted:
 		site.looted = true
-		if state.rng.range_int(1, 100) <= def.loot_chance:
+		if state.rng.range_int(1, 100) <= def.loot_chance + (Director.luck_of(content, state, army.owner) if def.loot_chance > 0 else 0):
 			loot_event = Items.find(content, state, army, def.loot, "site")
 	if def != null and def.is_lair and not (site.cleared or previous >= 0):
 		var player: PlayerState = state.players[army.owner]

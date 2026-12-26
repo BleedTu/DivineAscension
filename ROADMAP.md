@@ -4,6 +4,17 @@ Last updated 2026-12-25. This is the plan from here to the full game. The creati
 
 **Status marks:** ✅ done · 🔶 started (what is left is said) · no mark: not started.
 
+## Remote Created - Requires User Testing
+
+Made while the creative lead steers the work from afar and cannot start the game. Each point stays here until they have tried it. Merge the pull requests in this order: 116, then the ones below from top to bottom.
+
+1. **The Game Director** (raids get a rhythm). *Try:* a new game for about three years, with F12, Map, "Game Director" open.
+   - Do raids come often enough, and are the breathers noticeable without feeling like a gift?
+   - Is there ever a time when too many bands come at once, or nothing happens for too long?
+   - Do bands strike where your main army is not?
+
+*Made just before, in the game folder already:* bigger Outlaw Holds with two raiding parties, and camps that refill faster.
+
 ## What the game is to become
 
 - **A living sandbox you learn by playing.** Items, rituals, events and secrets change the rules of the game. Descriptions tell only part of the story. Players find things out by searching, combining and reading the lore.
@@ -174,7 +185,9 @@ Workshop and a language menu come with the release (see "Release on Steam").
 - **Unique items** are actors in the world: gods hold them, some are sealed away, and some trigger events.
 
 ### 5b. 🔶 Enemies with eyes of their own
-- ✅ **Bands, rebels and NPC factions** see only as far as the players' armies, remember where raids paid, walk at different paces and run from what is much stronger. The Guide, who knows everything, whispers to them roughly where to go.
+- ✅ **Bands, rebels and NPC factions** see only as far as the players' armies, remember where raids paid, walk at different paces and run from what is much stronger. The Director, who knows everything, whispers to them roughly where to go.
+- ✅ **The Game Director, step 1: the rhythm of raids.** It keeps the pressure on each human player in mind, lets trouble build up, gives breathers, limits how many bands come at once and matches the party to the target. Rewards: hardly any, on purpose.
+- **The Game Director, later:** the same for rebels and the armies of NPC factions; small, limited weights on events and other chances (with step 14); the difficulty levels.
 - **Later:** the AI rivals too, with their own exploring; and habits for the kinds to come, such as the Naga's gatherers in the Kelp Pastures and the Carapace Legion's raids for food.
 
 ### 6. Spell books, ritual scrolls and learning

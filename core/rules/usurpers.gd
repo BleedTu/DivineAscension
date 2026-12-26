@@ -327,7 +327,7 @@ static func march(content: ContentDB, state: GameState, seat: PlayerState, bands
 	var guards: float = guard_of(content, state, seat, throne)
 	if not Eyes.of_player(content, state, seat).sees(throne.pos):
 		# They hear about how strong it is.
-		guards = Guide.guess(content, state, guards, [throne.id])
+		guards = Director.guess(content, state, guards, [throne.id])
 	var need: float = guards * content.rebellions.odds
 	if rebellion.marching and own < need * FALTER:
 		rebellion.marching = false

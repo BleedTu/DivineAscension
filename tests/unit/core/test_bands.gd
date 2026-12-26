@@ -313,7 +313,7 @@ func test_whispers_are_rough_and_now_and_then_wrong() -> void:
 	var exact: int = 0
 	var wrong: int = 0
 	for _time: int in 300:
-		var off: int = Bands._gap(Guide.whisper(core.content, core.state, band.pos, truth, costs), truth)
+		var off: int = Bands._gap(Director.whisper(core.content, core.state, band.pos, truth, costs), truth)
 		exact += 1 if off == 0 else 0
 		wrong += 1 if off > core.content.minds.blur.y else 0
 	assert_lt(exact, 90, "mostly not the very tile")

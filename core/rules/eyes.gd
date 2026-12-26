@@ -1,7 +1,7 @@
 class_name Eyes
 extends RefCounted
 ## What a group that no player leads sees with its own eyes: so many tiles around it, like the players' armies ([Sight]). Rebels and NPC
-## factions see what any of their armies and sites sees. What they do not see only the [Guide] knows.
+## factions see what any of their armies and sites sees. What they do not see only the [Director] knows.
 
 ## From where: x, y, world, and how far.
 var _spots: Array[Vector4i] = []

@@ -7,7 +7,7 @@ extends RefCounted
 ## - They have no camp and hold nothing. They hide in the regions beside theirs, and are seen only from near by, or by towers
 ##   that see far ([method Stealth.hidden_from]).
 ## - Every few months each band rides out to a site of their old ruler whose guards are too weak to stop them ([method open_to]), in their
-##   own region or one beside it (how strong they are they only guess until they see them, [method Guide.guess]; after a year up to two away), takes goods and carries off commoners ([method _rob]), and hides again.
+##   own region or one beside it (how strong they are they only guess until they see them, [method Director.guess]; after a year up to two away), takes goods and carries off commoners ([method _rob]), and hides again.
 ## - The captives are sold bit by bit, from the first month on ([method _sell]). With the gold they hire more men ([method _hire]).
 ## - A band beaten in battle loses everything it carries ([method drop]): the captives not sold yet go home, and the victor gets the goods.
 ## - They cannot win and never stop by themselves. Those who give up are elites of their region again; hired men leave.
@@ -157,7 +157,7 @@ static func open_to(content: ContentDB, state: GameState, seat: PlayerState, arm
 	var own: float = NpcFactions.power_of(content, [army])
 	var guards: float = NpcFactions.power_of(content, ConquestRules.hostile_armies_at(content, state, site.pos, seat.id)) + ConquestRules.garrison_power(content, state, site, seat.id)
 	if eyes != null and not eyes.sees(site.pos):
-		guards = Guide.guess(content, state, guards, [site.id])
+		guards = Director.guess(content, state, guards, [site.id])
 	if guards > 0.0 and own < guards * ConquestRules.wall_factor(content, site) * content.rebellions.odds:
 		return false
 	var patrols: float = 0.0
