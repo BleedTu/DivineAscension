@@ -143,9 +143,7 @@ static func _go_home(band: BandState, home: SiteState) -> void:
 static func _refill(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, army: ArmyState) -> void:
 	for unit_id: String in faction.gathering.units:
 		var def: UnitDef = content.get_unit(unit_id)
-		var missing: int = faction.gathering.units[unit_id]
-		for unit: UnitState in army.units:
-			missing -= 1 if unit.def_id == unit_id else 0
+		var missing: int = faction.gathering.units[unit_id] - army.count_of(unit_id)
 		for _i: int in missing:
 			var price: Dictionary[String, int] = faction.price_of(def)
 			if not Economy.can_afford(player, price) or not NpcFactions.take_people(content, state, player, faction, 1):

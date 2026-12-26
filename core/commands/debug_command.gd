@@ -28,6 +28,7 @@ extends Command
 ## - regions: regions and control go off, or on ([RegionControl]); a game without regions is divided into them now.
 ## - madden: every unit of the army gets [member amount] points of madness ([Madness]).
 ## - feed_nests: every nest that grows by food ([Broods]) gets [member amount] food; send_nests: each sends raiders now ([Bands]).
+## - send_horde: from every home of a horde ([Horde]) one circle sets out when this month ends.
 ## - people: [member amount] more free people in the region where army [member army_id] stands ([Population]).
 ## - rebellion: the commoners of the region where army [member army_id] stands rise up when this month ends ([Rebellions]);
 ##   with [member def_id] "slaves" or "soldiers" all the player's slaves, or soldiers; with "leaders" the commander of the army, or a
@@ -39,7 +40,7 @@ extends Command
 const TYPE: String = "debug"
 const ACTIONS: PackedStringArray = ["resources", "add_units", "spawn_units", "heal", "kill", "refill", "teleport", "give_item", "take_site",
 	"spawn_group", "refill_slots", "give_trait", "level_up", "madden", "set_relation", "add_favor", "add_damage", "decree", "frost", "fog", "regions",
-	"people", "finish_buildings", "rebellion", "feed_nests", "send_nests"]
+	"people", "finish_buildings", "rebellion", "feed_nests", "send_nests", "send_horde"]
 ## Actions that act on an army.
 const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up", "madden", "people", "rebellion"]
 ## Actions that act on a place.
@@ -192,6 +193,11 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 				Independents.spawn_band(content, state, def_id, pos)
 			else:
 				Independents.spawn_group(content, state, def_id, pos)
+		"send_horde":
+			for circle: ArmyState in state.owned_armies():
+				var horde: HordeDef = Horde.of(content, state.players[circle.owner])
+				if horde != null and circle.band != null and circle.band.def_id == horde.circle and circle.band.errand == BandState.REST:
+					circle.band.idle = 0
 		"feed_nests", "send_nests":
 			for site_id: int in state.site_ids_sorted():
 				var site: SiteState = state.sites[site_id]

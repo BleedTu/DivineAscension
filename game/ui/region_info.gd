@@ -264,6 +264,11 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 	var lying: int = Items.on_ground(state, pos).size()
 	if lying > 0 and Sight.sees(Game.content, state, state.current().id, pos):
 		found.append(Note.make("chest", Lang.n("%d item lies here: an army on this tile can take it (U)", "%d items lie here: an army on this tile can take them (U)", lying) % lying, lying))
+	for army: ArmyState in state.armies_at(pos):
+		var dragged: int = Horde.count(army.band.captives) if army.band != null else 0
+		if dragged > 0 and not Stealth.hidden_from(Game.content, state, state.current().id, army) and Sight.sees(Game.content, state, state.current().id, pos):
+			found.append(Note.make("slave", Lang.n("%s drag %d captive along. Whoever beats them sets the captive free", "%s drag %d captives along. Whoever beats them sets the captives free",
+				dragged) % [Bands.name_of(Game.content, army), dragged], dragged))
 	if site != null:
 		var def: SiteDef = Game.content.get_site(site.def_id)
 		var status: String = site_status(site)
@@ -294,6 +299,10 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 				else Lang.n("Food for %d more month, if no caravan comes", "Food for %d more months, if no caravan comes", site.larder) % site.larder, maxi(site.larder, 0)))
 		if site.emptied:
 			found.append(Note.make("house", Lang.t("Its people have fled")))
+		var held: int = Horde.count(site.captives)
+		if held > 0 and Sight.sees(Game.content, state, state.current().id, pos):
+			found.append(Note.make("slave", Lang.n("%d captive is held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free",
+				"%d captives are held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free", held) % held, held))
 		if def.holy:
 			found.append(Note.make("holy", Lang.t("Holy")))
 		if site.rumbling:

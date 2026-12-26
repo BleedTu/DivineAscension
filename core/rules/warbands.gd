@@ -210,9 +210,7 @@ static func _set_out(content: ContentDB, state: GameState, army: ArmyState, home
 static func _refill(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, pack: Dictionary[String, int], army: ArmyState) -> void:
 	for unit_id: String in pack:
 		var def: UnitDef = content.get_unit(unit_id)
-		var missing: int = pack[unit_id]
-		for unit: UnitState in army.units:
-			missing -= 1 if unit.def_id == unit_id else 0
+		var missing: int = pack[unit_id] - army.count_of(unit_id)
 		for _i: int in missing:
 			var price: Dictionary[String, int] = faction.price_of(def)
 			if not Economy.can_afford(player, price) or not NpcFactions.take_people(content, state, player, faction, 1):
