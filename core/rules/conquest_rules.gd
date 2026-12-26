@@ -134,7 +134,7 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 		var taker: ArmyState = _first_standing(state, attackers)
 		for defender: ArmyState in defenders:
 			if taker != null:
-				events.append_array(_loot(content, defender, taker, spoils))
+				events.append_array(_loot(content, state, defender, taker, spoils))
 			events.append_array(Rebellions.scatter(content, state, defender, owner))
 			events.append(_destroy(state, defender, "defeated"))
 	else:
@@ -148,7 +148,7 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 			# Wiped out: the defenders take what the army carried.
 			var holder: ArmyState = _first_standing(state, defenders)
 			if holder != null:
-				events.append_array(_loot(content, army, holder, spoils))
+				events.append_array(_loot(content, state, army, holder, spoils))
 		var left: GameEvent = leave_behind(state, army)
 		if report.winner == Battle.ATTACKER and left.type == GameEvent.ARMY_LEADERLESS:
 			left.data["pos"] = target.to_dict()
@@ -318,8 +318,11 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 			site.def_id = def.cleared_into
 	site.lair_age = 0
 	Broods.forget(site)
+	var fled: GameEvent = Settlers.flee(content, state, site, army)
 	site.owner = army.owner
 	events.append(GameEvent.make(GameEvent.SITE_CAPTURED, {"site": site.id, "player": army.owner, "from": previous}))
+	if fled != null:
+		events.append(fled)
 	var hidden: GameEvent = Relics.found(content, state, army, site)
 	if hidden != null:
 		events.append(hidden)
@@ -396,8 +399,14 @@ static func wild_left(content: ContentDB, state: GameState, world: int) -> int:
 
 ## [param to] takes what [param from] carried; an ITEM_FOUND event per item. The items' def ids are added to
 ## [param spoils].
-static func _loot(content: ContentDB, from: ArmyState, to: ArmyState, spoils: Array[String]) -> Array[GameEvent]:
+static func _loot(content: ContentDB, state: GameState, from: ArmyState, to: ArmyState, spoils: Array[String]) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
+	if from.band != null and to.owner >= 0 and not from.band.goods.is_empty():
+		# What gatherers, caravans and settlers carried.
+		Economy.add(state.players[to.owner], from.band.goods)
+		events.append(GameEvent.make(GameEvent.BAND_ROBBED, {"player": to.owner, "band": from.band.def_id, "goods": from.band.goods.duplicate(),
+			"home": from.band.home}))
+		from.band.goods.clear()
 	var taken: Array[ItemState] = from.items.duplicate()
 	Items.loot(content, from, to)
 	for item: ItemState in taken:

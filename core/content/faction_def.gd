@@ -112,12 +112,14 @@ var gathering: Gathering = null
 var warbands: Array[Warband] = []
 ## At war with everybody from the start and for good.
 var hostile_to_all: bool = false
-## Whoever attacks it once is its enemy for good ([constant Relations.IRREDEEMABLE]); its patrols then go for their sites on its world too.
+## Whoever attacks it once (not whom it attacks itself) is its enemy for good ([constant Relations.IRREDEEMABLE]); its patrols then go for their sites on its world too.
 var never_forgives: bool = false
 ## Null for those without. And whether each soldier it pays for comes from the people of its race ([method NpcFactions.take_people]).
 var dynasty: Line = null
 var relic: Relic = null
 var from_people: bool = false
+## How its people live and defend their land; null for those without.
+var realm: RealmDef = null
 ## Its patrols attack every army with a unit of one of these tags, whatever its owner's standing.
 var hates: PackedStringArray = PackedStringArray()
 
@@ -202,6 +204,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 	def.never_forgives = DictRead.get_bool(data, "never_forgives", false)
 	def.hates = DictRead.get_string_array(data, "hates")
 	def.from_people = DictRead.get_bool(data, "from_people", false)
+	if data.has("realm"):
+		def.realm = RealmDef.from_dict(DictRead.get_dict(data, "realm"))
 	if data.has("dynasty"):
 		var given: Dictionary = DictRead.get_dict(data, "dynasty")
 		def.dynasty = Line.new()

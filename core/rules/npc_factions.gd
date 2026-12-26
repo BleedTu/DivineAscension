@@ -110,7 +110,8 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 			continue
 		for site: SiteState in state.sites_of(player.id):
 			var def: SiteDef = content.get_site(site.def_id)
-			if def != null and not def.post.is_empty() and not Dynasty.empty(player):
+			if def != null and not def.post.is_empty() and not Dynasty.empty(player) and not site.emptied and not Caravans.starves(site) \
+					and not RoyalJourney.guards_away(content, state, player, site):
 				_refill(content, state, player, faction, site, def)
 		if faction.from_people and state.turn % 12 == 0:
 			_elites_rise(content, state, player, faction)
@@ -135,6 +136,8 @@ static func _patrol(content: ContentDB, state: GameState, player: PlayerState, f
 	ids.sort()
 	var eyes: Eyes = Eyes.of_player(content, state, player) if not ids.is_empty() else null
 	for army_id: int in ids:
+		if player.called.has(army_id):
+			continue
 		events.append_array(_walk(content, state, player, faction, state.armies[army_id], eyes))
 	return events
 

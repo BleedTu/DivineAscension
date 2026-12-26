@@ -287,6 +287,11 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 				Bands.name_of(Game.content, guests), guests.band.idle], guests.band.idle))
 		if site.eaten > 0 and site.owner < 0 and Sight.sees(Game.content, state, state.current().id, pos):
 			found.append(Note.make("food", Lang.t("What this nest has eaten so far. The more it was, the greater the creatures it raises."), site.eaten))
+		if site.larder != SiteState.NO_LARDER and Sight.sees(Game.content, state, state.current().id, pos):
+			found.append(Note.make("food", Lang.t("It has nothing to eat: its people starve and its guards grow weak") if Caravans.starves(site)
+				else Lang.n("Food for %d more month, if no caravan comes", "Food for %d more months, if no caravan comes", site.larder) % site.larder, maxi(site.larder, 0)))
+		if site.emptied:
+			found.append(Note.make("house", Lang.t("Its people have fled")))
 		if def.holy:
 			found.append(Note.make("holy", Lang.t("Holy")))
 		if site.rumbling:

@@ -773,11 +773,16 @@ func _on_events(events: Array[GameEvent]) -> void:
 					var slipped: String = minds_text(event)
 					_say(slipped)
 					_chronicle.add(slipped)
-			GameEvent.QUEEN_FELL, GameEvent.QUEEN_CROWNED, GameEvent.DYNASTY_FELL, GameEvent.RELIC_OFFERED:
+			GameEvent.QUEEN_FELL, GameEvent.QUEEN_CROWNED, GameEvent.DYNASTY_FELL, GameEvent.RELIC_OFFERED, GameEvent.QUEEN_TRAVELS:
 				var heard: String = dynasty_text(event, human)
 				if not heard.is_empty():
 					_say(heard)
 					_chronicle.add(heard)
+			GameEvent.TRESPASS, GameEvent.ALARM_RAISED, GameEvent.PLACE_STARVES, GameEvent.BAND_ROBBED, GameEvent.PLACE_FLED, GameEvent.PLACE_REBUILT:
+				var realm_news: String = realm_text(event, human)
+				if not realm_news.is_empty():
+					_say(realm_news)
+					_chronicle.add(realm_news)
 			GameEvent.SITE_BLOCKED:
 				if DictRead.get_int(event.data, "owner", -99) == human:
 					var settled: String = _blocked_text(event)
@@ -927,8 +932,8 @@ func _on_events(events: Array[GameEvent]) -> void:
 			GameEvent.RELATION_CHANGED:
 				var told_relation: String = relation_text(event.data, human)
 				if not told_relation.is_empty():
-					if DictRead.get_string(event.data, "why") != "gift":
-						# The gift itself says it better ([method dynasty_text]).
+					if not ["gift", "trespass"].has(DictRead.get_string(event.data, "why")):
+						# The gift and the warning themselves say it better ([method dynasty_text], [method realm_text]).
 						_say(told_relation)
 					_chronicle.add(told_relation)
 			GameEvent.GATE_CROSSED:
@@ -1454,12 +1459,61 @@ static func dynasty_text(event: GameEvent, viewer: int) -> String:
 			return Lang.n("The Queen of %s is dead. %d princess is left to follow her.", "The Queen of %s is dead. %d princesses are left to follow her.", heirs) % [seat.name, heirs]
 		GameEvent.QUEEN_CROWNED:
 			return Lang.t("%s have crowned a new Queen.") % seat.name if heirs > 0 else Lang.t("%s have crowned a new Queen, the last of her line.") % seat.name
+		GameEvent.QUEEN_TRAVELS:
+			var temple: SiteState = state.get_site(DictRead.get_int(event.data, "to"))
+			return Lang.t("The Queen of %s has left her palace for the %s. Much of the palace guard goes with her.") % [seat.name, TownNames.of(Game.content, temple)] if temple != null else ""
 		GameEvent.DYNASTY_FELL:
 			return Lang.t("The Queen and every princess are dead: %s have fallen.") % seat.name
 	var item: ItemDef = Game.content.get_item(DictRead.get_string(event.data, "item"))
 	if by == viewer:
 		return Lang.t("The %s is home. %s will never forget what you did for them.") % [item.name, seat.name]
 	return Lang.t("%s have found the %s and brought it home.") % [seat.name, item.name] if by == seat.id else Lang.t("%s brought the %s home to %s.") % [state.players[by].name if by >= 0 else "", item.name, seat.name]
+
+
+## The news of how an NPC faction guards its land and lives in it ([Heartland], [Alarm], [Caravans], [Settlers]) for [param viewer]; "" when it does not
+## concern them and they do not see it.
+static func realm_text(event: GameEvent, viewer: int) -> String:
+	var state: GameState = Game.core.state
+	if event.type == GameEvent.BAND_ROBBED:
+		if DictRead.get_int(event.data, "player") != viewer:
+			return ""
+		var goods: Dictionary[String, int] = {}
+		var held: Dictionary = DictRead.get_dict(event.data, "goods")
+		for good: Variant in held:
+			goods[str(good)] = DictRead.get_int(held, str(good))
+		var robbed: String = Lang.t("%s were robbed: %s.") % [Game.content.bands[DictRead.get_string(event.data, "band")].name, Economy.describe(goods)]
+		var home: SiteState = state.get_site(DictRead.get_int(event.data, "home", -1))
+		if home == null or home.larder == SiteState.NO_LARDER:
+			return robbed
+		var months: int = maxi(home.larder, 0)
+		return robbed + " " + Lang.n("%s has food for %d more month.", "%s has food for %d more months.", months) % [TownNames.of(Game.content, home), months]
+	var seat: PlayerState = state.players[DictRead.get_int(event.data, "faction")]
+	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+	var site: SiteState = state.get_site(DictRead.get_int(event.data, "site", -1))
+	var place: String = TownNames.of(Game.content, site) if site != null else ""
+	match event.type:
+		GameEvent.TRESPASS:
+			if DictRead.get_int(event.data, "owner") != viewer:
+				return ""
+			match DictRead.get_string(event.data, "why"):
+				"warned":
+					return Lang.t("%s tell your army at (%d, %d): turn around and leave. If it goes farther in, you are their enemy.") % [seat.name, at.cell.x, at.cell.y]
+				"sacred":
+					return Lang.t("Your army at (%d, %d) came too near to a sacred place: you are an enemy of %s now.") % [at.cell.x, at.cell.y, seat.name]
+			return Lang.t("Your army at (%d, %d) did not listen to the warning: you are an enemy of %s now.") % [at.cell.x, at.cell.y, seat.name]
+		GameEvent.ALARM_RAISED:
+			if DictRead.get_int(event.data, "against") != viewer or site == null:
+				return ""
+			return Lang.t("%s raise the alarm against your army at (%d, %d): they gather at %s (%d, %d).") % [seat.name, at.cell.x, at.cell.y, place, site.pos.cell.x, site.pos.cell.y]
+		GameEvent.PLACE_STARVES:
+			return Lang.t("The people of %s (%d, %d) begin to starve.") % [place, at.cell.x, at.cell.y] if site != null and site.larder == 0 and Sight.explored(state, viewer, at) else ""
+		GameEvent.PLACE_FLED:
+			var to: SiteState = state.get_site(DictRead.get_int(event.data, "to", -1))
+			if (DictRead.get_int(event.data, "by") != viewer and not Sight.sees(Game.content, state, viewer, at)) or to == null:
+				return ""
+			var folk: int = DictRead.get_int(event.data, "folk")
+			return Lang.n("%d person flees from %s to %s.", "%d people flee from %s to %s.", folk) % [folk, place, TownNames.of(Game.content, to)]
+	return Lang.t("%s have rebuilt %s (%d, %d).") % [seat.name, place, at.cell.x, at.cell.y] if Sight.explored(state, viewer, at) else ""
 
 
 ## The message for madness that took hold in an army of yours ([Madness]).
