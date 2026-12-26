@@ -89,6 +89,8 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 	var fighting: Array[ArmyState] = defenders.duplicate()
 	if garrison != null:
 		fighting.append(garrison)
+	for defender: ArmyState in defenders:
+		Vengeance.wronged(content, state, owner, defender.owner, target, defender)
 	# A battle is a hostile act toward every player whose armies or garrison fight it.
 	var struck: Array[int] = []
 	for defender: ArmyState in fighting:
@@ -300,6 +302,9 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	if def != null and def.plunder != null and not def.buried:
 		return Treasures.take(content, state, army, site, def)
 	var previous: int = site.owner
+	if Vengeance.raids(content, state, army):
+		return Vengeance.plunder(content, state, army, site)
+	Vengeance.wronged(content, state, army.owner, previous, site.pos)
 	var turned: GameEvent = Relations.hostile_act(content, state, army.owner, previous, content.relation_site_taken)
 	if turned != null:
 		events.append(turned)

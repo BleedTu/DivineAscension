@@ -28,6 +28,13 @@ var wild_months: int = 6
 var larder_start: int = 12
 var larder_most: int = 24
 var load_goods: Dictionary[String, int] = {}
+## How a caravan grows with every one that is lost: whom each step adds (the first is a caravan as usual), how many months after it should be back it
+## counts as lost, and after how many months without a loss they go back a step.
+var caravan_steps: Array[Dictionary] = []
+var caravan_late: int = 2
+var caravan_calm: int = 24
+## How it pays back who harasses it ([Vengeance]).
+var vengeance: VengeanceDef = null
 ## Refugees and settlers ([Settlers]): the bands, where refugees go (the kinds of site, the best first), how many percent of a fallen place's people
 ## flee, whom the settlers have with them, and what rebuilding costs for each settler, in hundredths of each good.
 var refugees: String = ""
@@ -72,6 +79,15 @@ static func from_dict(data: Dictionary) -> RealmDef:
 	def.larder_start = maxi(DictRead.get_int(trade, "start", def.larder_start), 0)
 	def.larder_most = maxi(DictRead.get_int(trade, "most", def.larder_most), def.larder_start)
 	def.load_goods = _counts(trade, "goods")
+	for step: Dictionary in DictRead.get_dict_array(trade, "steps"):
+		var more: Dictionary[String, int] = {}
+		for unit_id: Variant in step:
+			more[str(unit_id)] = maxi(DictRead.get_int(step, str(unit_id)), 0)
+		def.caravan_steps.append(more)
+	def.caravan_late = maxi(DictRead.get_int(trade, "late", def.caravan_late), 0)
+	def.caravan_calm = maxi(DictRead.get_int(trade, "calm", def.caravan_calm), 1)
+	if data.has("vengeance"):
+		def.vengeance = VengeanceDef.from_dict(DictRead.get_dict(data, "vengeance"))
 	var flight: Dictionary = DictRead.get_dict(data, "refugees")
 	def.refugees = DictRead.get_string(flight, "band")
 	def.folk_unit = DictRead.get_string(flight, "unit")
@@ -90,6 +106,18 @@ static func from_dict(data: Dictionary) -> RealmDef:
 	def.journey_share = clampi(DictRead.get_int(travel, "share", def.journey_share), 0, 100)
 	def.journey_cost = _counts(travel, "cost")
 	return def
+
+
+## Whom a caravan is made of after [param lost] losses ([member caravan_steps]).
+func caravan_of(lost: int) -> Dictionary[String, int]:
+	var units: Dictionary[String, int] = caravan_units.duplicate()
+	if caravan_steps.is_empty():
+		return units
+	var more: Dictionary = caravan_steps[clampi(lost, 0, caravan_steps.size() - 1)]
+	for unit_id: String in more:
+		var many: int = more[unit_id]
+		units[unit_id] = (units[unit_id] if units.has(unit_id) else 0) + many
+	return units
 
 
 static func _counts(data: Dictionary, key: String) -> Dictionary[String, int]:

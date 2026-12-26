@@ -109,6 +109,11 @@ const STRANGERS_RULED: String = "strangers_ruled"
 const STANDING_SET: String = "standing_set"
 ## The queen of an NPC faction married into a player's, with all she had ([Marriage]): player, faction (which it was), race.
 const QUEEN_WED: String = "queen_wed"
+## A caravan did not come back in time ([Caravans]): player, site (its home), step (how much bigger the next ones are).
+const CARAVAN_LOST: String = "caravan_lost"
+## An NPC faction pays a player back ([Vengeance]): player, faction, what (hunters and raid: they set out; ashore: they came onto the land; left: they go
+## home), count, pos.
+const VENGEANCE: String = "vengeance"
 ## A player sends the caravans of those they rule, or keeps them at home ([Caravans]): player, on.
 const CARAVANS_SET: String = "caravans_set"
 ## An army got an item: {player, army, item, def, source (site, event, ritual, loot)}.

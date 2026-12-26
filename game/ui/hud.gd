@@ -808,6 +808,15 @@ func _on_events(events: Array[GameEvent]) -> void:
 					var wed: String = Lang.t("The Queen of the %s is your faction's now, with all her land, people and armies.") % RegionInfo.race_name(DictRead.get_string(event.data, "race"))
 					_say(wed)
 					_chronicle.add(wed)
+			GameEvent.CARAVAN_LOST:
+				if player_id == human:
+					var gone: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
+					_say(Lang.t("The kelp caravan of %s did not come back. The next one is bigger and better guarded.") % (TownNames.of(Game.content, gone) if gone != null else ""))
+			GameEvent.VENGEANCE:
+				if player_id == human:
+					var paid_back: String = vengeance_text(event)
+					_say(paid_back)
+					_chronicle.add(paid_back)
 			GameEvent.CARAVANS_SET:
 				if player_id == human:
 					_say(Lang.t("The Naga send caravans for kelp again.") if DictRead.get_bool(event.data, "on") else Lang.t("The caravans come home. Your store feeds the Naga now."))
@@ -1010,7 +1019,7 @@ func _on_events(events: Array[GameEvent]) -> void:
 			GameEvent.ARMY_WORN, GameEvent.ARMY_BURNED:
 				if DictRead.get_int(event.data, "owner") == human:
 					var dead: bool = DictRead.get_int(event.data, "lost") > 0
-					if not dead and DictRead.get_string(event.data, "why") in ["cold", "fire", "pressure"]:
+					if not dead and DictRead.get_string(event.data, "why") in ["cold", "fire", "pressure", "dry"]:
 						weathered += 1
 					else:
 						var worn: String = worn_text(event)
@@ -1406,6 +1415,8 @@ func worn_text(event: GameEvent) -> String:
 			told = Lang.t("The heat wears down your army at (%d, %d).")
 		"pressure":
 			told = Lang.t("The weight of the deep sea wears down your army at (%d, %d).")
+		"dry":
+			told = Lang.t("The land dries out your Naga at (%d, %d): they need the sea.")
 		"drowning":
 			told = Lang.t("Your army at (%d, %d) has run out of air and drowns: it must come up at once.")
 		"siren":
@@ -1587,6 +1598,21 @@ static func realm_text(event: GameEvent, viewer: int) -> String:
 			var folk: int = DictRead.get_int(event.data, "folk")
 			return Lang.n("%d person flees from %s to %s.", "%d people flee from %s to %s.", folk) % [folk, place, TownNames.of(Game.content, to)]
 	return Lang.t("%s have rebuilt %s (%d, %d).") % [seat.name, place, at.cell.x, at.cell.y] if Sight.explored(state, viewer, at) else ""
+
+
+## The news that an independent people pays the player back ([Vengeance]).
+static func vengeance_text(event: GameEvent) -> String:
+	var seat: String = Game.core.state.players[DictRead.get_int(event.data, "faction")].name
+	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+	var count: int = DictRead.get_int(event.data, "count")
+	match DictRead.get_string(event.data, "what"):
+		"hunters":
+			return Lang.t("%s will not let you rob them any longer: they gather hunters, who search the sea for you.") % seat
+		"raid":
+			return Lang.t("%s have had enough of you: their warriors set out for your coast.") % seat
+		"ashore":
+			return Lang.t("%d warriors of %s climb out of the sea at (%d, %d)! The land dries them out: they cannot stay for long.") % [count, seat, at.cell.x, at.cell.y]
+	return Lang.t("The warriors of %s turn back to the sea.") % seat
 
 
 ## What came of an item that was used up; the map goes to the place a treasure map shows.
