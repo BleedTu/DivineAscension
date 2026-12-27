@@ -131,6 +131,11 @@ const POOL_SPAWNED: String = "pool_spawned"
 ## A loom made a large Deep One of small ones: {player, site, count, unit, pos}. Somebody in a cradle dreamt of a place: {player, site, pos}.
 const FLESH_WOVEN: String = "flesh_woven"
 const DREAMT: String = "dreamt"
+## An army of player eats people or takes them off from now on, or not: {player, army, eats, takes}. Deep Ones of by ate people of a region ([Hunger]):
+## {by, race, count, fled, food (none for an NPC faction), world, region, pos}. They ate fallen enemies: {player, army, food, pos}.
+const HUNGER_SET: String = "hunger_set"
+const PEOPLE_EATEN: String = "people_eaten"
+const DEAD_EATEN: String = "dead_eaten"
 ## A false light of player: a fleet of owner follows it, woke from it, or was wrecked (count: captives of its crew): {player, owner, army, pos, count}.
 const FLEET_LURED: String = "fleet_lured"
 const FLEET_WOKE: String = "fleet_woke"

@@ -59,6 +59,11 @@
 		"change": 35,
 		"fasting": ["spirit", "mindless", "damned", "demon", "angel", "celestial", "summoned", "deity"]
 	},
+	"feasting": {
+		"_comment": "What Deep Ones do to people (core/rules/hunger.gd). Units with one of tags eat: an army told to eats one person of the region where it stands for every each of them a month. Each person gives food; the eaters get heals percent of their health back, and their army has the trait gorged for the next month. flee = percent of the others who leave for another region; hate = points of happiness it costs a player to rule people whom they ate, forgets of which fade each month. corpse = food for each square a fallen enemy took up; units with a tag of no_flesh give none.",
+		"tags": ["deep_one"], "each": 10, "food": 2, "heals": 10, "gorged": "gorged", "flee": 3, "hate": 40, "forgets": 2,
+		"corpse": 1, "no_flesh": ["spirit", "mindless", "undead", "celestial", "summoned", "deity", "angel", "ship"]
+	},
 	"names": [
 		{ "terrain": ["plains", "weald_clearing"],
 		  "first": ["Amber", "Barley", "Bright", "Crow", "Ever", "Fair", "Gold", "Harrow", "Hart", "High", "Lark", "Long", "Mill", "Oat", "Raven", "Rye", "Summer", "Swan", "Thorn", "West", "White", "Wind", "Wolf", "Wych"],

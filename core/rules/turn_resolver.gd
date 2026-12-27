@@ -59,6 +59,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	events.append_array(Warbands.month_passed(content, state))
 	events.append_array(Vengeance.month_passed(content, state))
 	events.append_array(Horde.month_passed(content, state))
+	events.append_array(Hunger.month_passed(content, state))
 	events.append_array(Cult.month_passed(content, state))
 	events.append_array(Infiltration.month_passed(content, state))
 	events.append_array(Settlers.month_passed(content, state))

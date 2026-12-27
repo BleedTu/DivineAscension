@@ -75,7 +75,7 @@ func _show(def: UnitDef, hp: int, army: ArmyState, unit: UnitState, level: int, 
 		_add_worn(army, unit)
 	var timed: Dictionary[String, int] = {}
 	if unit != null:
-		timed = Traits.held(army, unit)
+		timed = Traits.held(Game.content, army, unit)
 	body.add_child(experience_label(def.id, unit.xp if unit != null else -1, level))
 	var rite: String = RitualMenu.rite_text(Cult.of_army(Game.content, Game.core.state, army), unit) if army != null and army.owner == Game.core.state.current().id else ""
 	if not rite.is_empty():

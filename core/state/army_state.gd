@@ -108,6 +108,9 @@ var posse: int = 0
 var within: bool = false
 ## People a cult's army drags along, by race ([Cult]); bands have theirs in [member BandState.captives].
 var captives: Dictionary[String, int] = {}
+## Whether its Deep Ones eat the people around it each month, and whether they drag them off ([Hunger]).
+var eats: bool = false
+var takes: bool = false
 ## Traits every unit of the army has while in it (data/traits.json id -> months left, 0: for good; [Traits]).
 var traits: Dictionary[String, int] = {}
 ## For independents that move over the map: what they are up to ([Bands]). Null for everyone else. Setting it keeps [GameState]'s list of them right.
@@ -524,6 +527,10 @@ func to_dict() -> Dictionary:
 		data["traits"] = traits.duplicate()
 	if not captives.is_empty():
 		data["captives"] = captives.duplicate()
+	if eats:
+		data["eats"] = true
+	if takes:
+		data["takes"] = true
 	if posse > 0:
 		data["posse"] = posse
 	if band != null:
@@ -572,6 +579,8 @@ static func from_dict(data: Dictionary) -> ArmyState:
 		army.works.append(BuildPlan.from_dict(entry))
 	army.waits = DictRead.get_bool(data, "waits", false)
 	army.traits = UnitState.traits_from(DictRead.get_dict(data, "traits"))
+	army.eats = DictRead.get_bool(data, "eats")
+	army.takes = DictRead.get_bool(data, "takes")
 	army.posse = maxi(DictRead.get_int(data, "posse"), 0)
 	army.captives = RegionMap.people_from(DictRead.get_dict(data, "captives"))
 	if data.has("band"):

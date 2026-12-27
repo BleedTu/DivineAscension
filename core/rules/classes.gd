@@ -32,6 +32,7 @@ const NO_RULER: String = "no_ruler"
 const STRANGER: String = "stranger"
 const STANDING: String = "standing"
 const DYNASTY: String = "dynasty"
+const EATEN: String = "eaten"
 const DEGRADED: String = "degraded"
 const CONQUERED: String = "conquered"
 const DEFEAT: String = "defeat"
@@ -285,6 +286,8 @@ static func reasons(content: ContentDB, state: GameState, player: PlayerState, c
 		_add(found, STANDING, -Governance.standing_of(content, player, race).minds)
 		if Governance.loyal_elsewhere(content, state, race, player):
 			_add(found, DYNASTY, -rules.dynasty)
+	if ruled and place != ALL and state.worlds[place.x].regions.list[place.y].eaten_by.has(player.id):
+		_add(found, EATEN, -state.worlds[place.x].regions.list[place.y].eaten_by[player.id])
 	if kind.needs.has(ClassesDef.FOOD) and place != ALL:
 		var fed: int = state.worlds[place.x].regions.list[place.y].fed
 		_add(found, HUNGER, -roundi(maxi(100 - fed, 0) * rules.hunger / 100.0))
