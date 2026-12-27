@@ -4,6 +4,8 @@ extends RefCounted
 
 ## Counts every change of any site's kind, tile or owner, so [GameState]'s indexes know to rebuild.
 static var changes: int = 0
+## Some site was hidden since the program started: only then are they looked for.
+static var any_hidden: bool = false
 ## The sites of the last changes, one entry a change, so those indexes can file these anew instead of all (as [ArmyState] does). The first entry is
 ## change number [member _logged_from] + 1. Whoever raises [member changes] by hand is not in it: then the indexes are made whole.
 static var _log: Array[SiteState] = []
@@ -74,6 +76,14 @@ var workers: Dictionary[String, int] = {}
 var captives: Dictionary[String, int] = {}
 ## For how many months more the captives there drink changed water ([Cult]).
 var water: int = 0
+## Nobody but its holder knows of it ([Infiltration]).
+var hidden: bool = false:
+	set(value):
+		hidden = value
+		any_hidden = any_hidden or value
+		_changed()
+## Cultists of others who hide in this town ([Infiltration]).
+var agents: Array[AgentState] = []
 ## A false light ([Cult]): the fleets (army id) that follow it, and for how many months; -1: it woke, and does not look again while it is near.
 var lured: Dictionary[int, int] = {}
 ## What a building of a cult does with its captives ([CultOrderCommand]); "": what it was built for.
@@ -175,6 +185,10 @@ func to_dict() -> Dictionary:
 		data["captives"] = captives.duplicate()
 	if water > 0:
 		data["water"] = water
+	if hidden:
+		data["hidden"] = true
+	if not agents.is_empty():
+		data["agents"] = agents.map(func(agent: AgentState) -> Dictionary: return agent.to_dict())
 	if not lured.is_empty():
 		var fleets: Array = []
 		for fleet: int in lured:
@@ -230,6 +244,10 @@ static func from_dict(data: Dictionary) -> SiteState:
 	site.growing = maxi(DictRead.get_int(data, "growing"), 0)
 	site.workers = RegionMap.people_from(DictRead.get_dict(data, "workers"))
 	site.water = maxi(DictRead.get_int(data, "water"), 0)
+	if data.has("hidden"):
+		site.hidden = true
+	for agent: Dictionary in DictRead.get_dict_array(data, "agents"):
+		site.agents.append(AgentState.from_dict(agent))
 	for entry: Variant in DictRead.get_array(data, "lured"):
 		var pair: Array = entry if entry is Array else []
 		if pair.size() == 2:

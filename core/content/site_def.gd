@@ -61,6 +61,9 @@ class Thralls:
 	var months: int = 3
 	var wakes: int = 10
 
+	## A chapel: how much it corrupts its region each month, in tenths of a percent ([Infiltration]).
+	var corrupts: int = 0
+
 	func is_pool() -> bool:
 		return not lots.is_empty()
 
@@ -129,6 +132,8 @@ var crew: int = 0
 var build: Build = null
 ## Only a cult has it; null for every other site.
 var thralls: Thralls = null
+## It is built in secret, in regions of others too: nobody sees it until it is discovered ([member SiteState.hidden]).
+var secret: bool = false
 ## Whoever starts a game there starts at the coast, beside open sea.
 var coast: bool = false
 ## Null when no ships are built there.
@@ -257,6 +262,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 		def.thralls.lures = maxi(DictRead.get_int(held, "lures"), 0)
 		def.thralls.months = maxi(DictRead.get_int(held, "months", 3), 1)
 		def.thralls.wakes = clampi(DictRead.get_int(held, "wakes", 10), 0, 100)
+		def.thralls.corrupts = maxi(DictRead.get_int(held, "corrupts"), 0)
 		def.thralls.gate = DictRead.get_bool(held, "gate", false)
 		def.thralls.dreams = DictRead.get_bool(held, "dreams", false)
 		for given: Dictionary in DictRead.get_dict_array(held, "weaves"):
@@ -272,6 +278,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 		def.ships = Yard.new()
 		def.ships.kinds = DictRead.get_string_array(yard, "kinds")
 		def.ships.builder = DictRead.get_bool(yard, "builder", false)
+	def.secret = DictRead.get_bool(data, "secret", false)
 	def.coast = DictRead.get_bool(data, "coast", false)
 	def.guard = DictRead.get_string(data, "guard")
 	def.guard_chance = clampi(DictRead.get_int(data, "guard_chance", 100), 0, 100)

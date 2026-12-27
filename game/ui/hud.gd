@@ -935,6 +935,11 @@ func _on_events(events: Array[GameEvent]) -> void:
 					_say(dreamt)
 					if not [GameEvent.CAPTIVES_TAKEN, GameEvent.ALTAR_FED, GameEvent.STARS_ASK].has(event.type):
 						_chronicle.add(dreamt)
+			GameEvent.AGENT_HID, GameEvent.SECRET_SITE_FOUND, GameEvent.AGENT_FOUND, GameEvent.TOWN_RISES:
+				var whispered: String = secret_text(event, human)
+				if not whispered.is_empty():
+					_say(whispered)
+					_chronicle.add(whispered)
 			GameEvent.FLEET_LURED, GameEvent.FLEET_WOKE, GameEvent.FLEET_WRECKED:
 				var shone: String = light_text(event, human)
 				if not shone.is_empty():
@@ -1311,6 +1316,42 @@ static func leviathan_text(event: GameEvent, human: int) -> String:
 			return Lang.t("The Leviathan starves and eats who is inside it. Without food it breaks free in %d months.") % DictRead.get_int(event.data, "months")
 		GameEvent.LEVIATHAN_FREE when mine:
 			return Lang.t("The Leviathan has broken free, and sleeps again.")
+	return ""
+
+
+## The message for what happens in secret ([Infiltration]); "" for what [param human] does not learn.
+static func secret_text(event: GameEvent, human: int) -> String:
+	var state: GameState = Game.core.state
+	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+	var site: SiteState = state.get_site(DictRead.get_int(event.data, "site"))
+	var named: String = TownNames.of(Game.content, site) if site != null else ""
+	var mine: bool = DictRead.get_int(event.data, "player") == human
+	var hurt_us: bool = DictRead.get_int(event.data, "by", -1) == human
+	var cult: String = state.players[DictRead.get_int(event.data, "player")].name
+	match event.type:
+		GameEvent.AGENT_HID when mine:
+			return Lang.t("He takes a room in %s, and a new name.") % named
+		GameEvent.SECRET_SITE_FOUND:
+			if mine:
+				return Lang.t("Your %s at (%d, %d) has been discovered. Everybody knows of it now.") % [named, at.cell.x, at.cell.y]
+			if hurt_us:
+				return Lang.t("Your people have found something at (%d, %d): a %s of %s.") % [at.cell.x, at.cell.y, named, cult]
+		GameEvent.AGENT_FOUND:
+			var hunters: int = DictRead.get_int(event.data, "hunters")
+			if mine and not DictRead.get_bool(event.data, "fled"):
+				return Lang.t("Your cultist in %s was discovered, and is dead.") % named
+			if mine:
+				return Lang.t("Your cultist in %s was discovered. He got out.") % named + (" " + Lang.t("%d armed people hunt him!") % hunters if hunters > 0 else "")
+			if hurt_us and DictRead.get_bool(event.data, "fled"):
+				return Lang.t("A cultist of %s hid in %s. He got out, and %d of your people hunt him. They go home after some months.") % [cult, named, hunters]
+			if hurt_us:
+				return Lang.t("A cultist of %s hid in %s. Your people killed him.") % [cult, named]
+		GameEvent.TOWN_RISES:
+			var count: int = DictRead.get_int(event.data, "count")
+			if mine:
+				return Lang.t("%s rises: %d people with knives come out of their houses.") % [named, count]
+			if hurt_us:
+				return Lang.t("Treason! In the night %d people of %s have taken up arms, for %s.") % [count, named, cult]
 	return ""
 
 

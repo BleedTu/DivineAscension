@@ -684,6 +684,11 @@ static func _finder(content: ContentDB, state: GameState, player: PlayerState) -
 	return best
 
 
+## Whether [param unit_id] is what commoners fight as when they take up arms ([member CultDef.Secrets.commoner]).
+static func is_commoner(content: ContentDB, unit_id: String) -> bool:
+	return content.factions.values().any(func(faction: FactionDef) -> bool: return faction.cult != null and faction.cult.secrets != null and faction.cult.secrets.commoner == unit_id)
+
+
 ## Whether [param unit] can become the Herald: a commander who is no builder.
 static func can_awaken(content: ContentDB, unit: UnitState) -> bool:
 	var def: UnitDef = content.get_unit(unit.def_id) if unit != null else null

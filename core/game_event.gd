@@ -145,6 +145,12 @@ const LEVIATHAN_SWALLOWED: String = "leviathan_swallowed"
 const LEVIATHAN_TAKEN: String = "leviathan_taken"
 const LEVIATHAN_STARVES: String = "leviathan_starves"
 const LEVIATHAN_FREE: String = "leviathan_free"
+## In secret ([Infiltration]). A cultist went into a town: {player, site, pos}. A hidden site was discovered: {player, by (who rules there), site,
+## pos}; a cultist in a town was: {player, by, site, pos, fled, hunters (how many)}. A town took up arms: {player, by, site, count, pos}.
+const AGENT_HID: String = "agent_hid"
+const SECRET_SITE_FOUND: String = "secret_site_found"
+const AGENT_FOUND: String = "agent_found"
+const TOWN_RISES: String = "town_rises"
 const STARS_ASK: String = "stars_ask"
 const ALTAR_FED: String = "altar_fed"
 const CULTIST_MADE: String = "cultist_made"

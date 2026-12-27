@@ -261,6 +261,8 @@ class Setting:
 	## Whether all of [param attackers] are soldiers who fight for the garrison they belonged to: no wall stops them ([Mutiny]).
 	static func _from_within(state: GameState, attackers: Array[ArmyState]) -> bool:
 		for army: ArmyState in attackers:
+			if army.within:
+				continue
 			if army.owner < 0 or state.players[army.owner].rebellion == null or not state.players[army.owner].rebellion.inside.has(army.id):
 				return false
 		return not attackers.is_empty()

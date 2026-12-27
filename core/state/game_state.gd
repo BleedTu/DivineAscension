@@ -219,12 +219,13 @@ func attacking_armies() -> Array[ArmyState]:
 
 
 ## The sites on world [param world], in id order.
-func sites_on(world: int) -> Array[SiteState]:
+## Without the hidden ones ([Infiltration]), of which no rule may know, unless [param all].
+func sites_on(world: int, all: bool = false) -> Array[SiteState]:
 	_index_sites()
 	var found: Array[SiteState] = []
 	if _sites_by_world.has(world):
 		found.assign(_sites_by_world[world])
-	return found
+	return found if all or not SiteState.any_hidden else found.filter(func(site: SiteState) -> bool: return not site.hidden)
 
 
 ## The sites on the tiles [param tiles] of world [param world]. Looks through the tiles or through the world's
