@@ -56,6 +56,11 @@ func refresh() -> void:
 	var state: GameState = Game.core.state if Game.core != null else null
 	if state == null or _region < 0 or Population.on(state, _world) == null:
 		body.add_child(Parchment.label(Lang.t("Nobody lives here who could work for you."), Color(0.9, 0.85, 0.7)))
+		if state != null and Cult.of(Game.content, state.current()) != null:
+			# Their captives do.
+			var alone: VBoxContainer = VBoxContainer.new()
+			alone.add_child(Parchment.box(_buildings(state)))
+			add_scrolled(alone, WIDTH)
 		_add_exit()
 		return
 	var inside: VBoxContainer = VBoxContainer.new()
@@ -138,8 +143,9 @@ func _buildings(state: GameState) -> VBoxContainer:
 			told.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		captions.add_child(told)
 	list.add_child(captions)
+	var sea: bool = Depths.sea_of(Game.content, state, army.pos.world) != null
 	for building: SiteDef in Game.content.sites.values():
-		if building.build != null:
+		if BuildCommand.known_to(Game.content, state, army.owner, building) and (not sea or building.thralls != null):
 			list.add_child(_building_row(state, army, building))
 	return list
 
@@ -153,6 +159,8 @@ func _building_row(state: GameState, army: ArmyState, building: SiteDef) -> Butt
 	row.disabled = not check.ok
 	row.custom_minimum_size = Vector2(0, 50)
 	row.tooltip_text = Lang.t("Stands on: %s. Choose the tile on the map; hold Shift there to plan several. It is paid for when the work begins, and the builder stays until it is finished.") % ", ".join(BuildCommand.ground_names(Game.content, building))
+	if building.thralls != null:
+		row.tooltip_text = thrall_text(building.thralls) + "\n" + Lang.t("On land the people there must obey you. Beneath the sea it stands anywhere.") + "\n" + row.tooltip_text
 	var ink: Color = Parchment.INK if check.ok else Parchment.FADED_INK
 	var columns: HBoxContainer = HBoxContainer.new()
 	columns.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -168,9 +176,17 @@ func _building_row(state: GameState, army: ArmyState, building: SiteDef) -> Butt
 	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	words.add_child(line)
 	columns.add_child(words)
-	for amounts: Dictionary[String, int] in [building.income, building.build.cost]:
+	var makes: Dictionary[String, int] = building.thralls.gain if building.thralls != null and building.thralls.offers > 0 else building.income
+	for amounts: Dictionary[String, int] in [makes, building.build.cost]:
 		var goods: HBoxContainer = ResourceIcon.amounts(amounts, ink, 15, 18.0)
-		if amounts.is_empty() and (building.crew > 0 or building.ships != null):
+		if amounts.is_empty() and building.thralls != null:
+			goods.free()
+			goods = HBoxContainer.new()
+			goods.add_child(Parchment.label(Lang.t("Deep Ones"), ink, 14))
+		elif amounts == building.build.cost and building.thralls != null:
+			goods.add_child(TileBar.icon("slave", 18.0))
+			goods.add_child(Parchment.label("%d" % building.thralls.build, ink, 15))
+		if building.thralls == null and amounts.is_empty() and (building.crew > 0 or building.ships != null):
 			# A tower makes no goods, but control; a dock ships.
 			goods.free()
 			goods = HBoxContainer.new()
@@ -204,11 +220,25 @@ static func _why_not(state: GameState, army: ArmyState, building: SiteDef) -> St
 
 
 static func _told_of(building: SiteDef) -> String:
+	if building.thralls != null:
+		if building.thralls.each > 0:
+			return Lang.t("per %d captives, %d months") % [building.thralls.each, building.build.months]
+		return (Lang.t("offers captives, %d months") if building.thralls.offers > 0 else Lang.t("turns captives, %d months")) % building.build.months
 	if building.housing > 0:
 		return Lang.t("houses %d people, ready in %d months") % [building.housing, building.build.months]
 	if building.crew > 0:
 		return Lang.t("%d soldiers must stay there, ready in %d months") % [building.crew, building.build.months]
 	return Lang.t("%d workers, ready in %d months") % [building.workers, building.build.months]
+
+
+## What a building of a cult does with its captives.
+static func thrall_text(thralls: SiteDef.Thralls) -> String:
+	var reach: int = Cult.of(Game.content, Game.core.state.current()).reach
+	if thralls.each > 0:
+		return Lang.t("Every %d captives make its goods once a month, at most %d find work. All of it is yours.") % [thralls.each, thralls.most]
+	if thralls.offers > 0:
+		return Lang.t("Each month up to %d captives die here for the Cube, wherever it is. They come from here and from docks and pens within %d tiles.") % [thralls.offers, reach]
+	return Lang.t("Each month it turns captives into the kind of Deep One you choose, for %s. They come from here and from docks and pens within %d tiles.") % [Economy.describe(thralls.fee), reach]
 
 
 ## The player's settlements in the region that can grow.

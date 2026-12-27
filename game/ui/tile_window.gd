@@ -44,11 +44,14 @@ func refresh() -> void:
 	inside.add_theme_constant_override("separation", 8)
 	inside.add_child(Parchment.box(_place(terrain, site)))
 	if def != null:
-		_add(inside, Lang.t("Goods each month"), _goods(site, def))
+		if def.thralls == null or not def.thralls.works_alone():
+			_add(inside, Lang.t("Goods each month"), _goods(site, def))
 		if def.housing > 0 and Population.region_at(state, pos) != null:
 			_add(inside, Lang.t("Housing"), _housing(site, def))
 		if def.workers > 0 and Population.region_at(state, pos) != null:
 			_add(inside, Lang.t("Workers and upkeep"), _workers(site, def))
+		if def.thralls != null and site.owner == me and site.building == 0 and Cult.of(Game.content, state.current()) != null:
+			_add(inside, Lang.t("Captives"), _thralls(site, def.thralls))
 	var map: RegionMap = RegionControl.on(state, pos.world) if explored else null
 	if map != null and (map.region_at(pos.cell) != map.rock and not map.is_open_ocean(map.region_at(pos.cell))):
 		_add(inside, Lang.t("Control of this tile"), _control())
@@ -138,7 +141,7 @@ func _goods(site: SiteState, def: SiteDef) -> Control:
 	var others: int = 0
 	for player: PlayerState in state.players if known else []:
 		if player.id != state.current().id:
-			others += map.share_at(player.id, map.tile_of(pos.cell))
+			others += map.share_at(player.id, map.tile_of(pos.cell)) if def.thralls == null else 0
 	var captions: PackedStringArray = PackedStringArray([Lang.t("made"), Lang.t("you get")])
 	if known:
 		captions.append(Lang.t("others get"))
@@ -199,6 +202,44 @@ func _workers(site: SiteState, def: SiteDef) -> VBoxContainer:
 		column.add_child(HSeparator.new())
 		column.add_child(grow_row(site, def))
 	return column
+
+
+## The captives of a cult's building, and what it is told to do with them ([CultOrderCommand]).
+func _thralls(site: SiteState, thralls: SiteDef.Thralls) -> VBoxContainer:
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	var here: int = Horde.count(site.captives)
+	var near: int = Cult.held_near(Game.content, Game.core.state, site)
+	var line: HBoxContainer = told("slave", Lang.t("%d of %d work here, %d more are held near") % [mini(here, thralls.most), thralls.most, near] if thralls.each > 0
+		else Lang.t("%d here, %d more are held near") % [here, near])
+	line.tooltip_text = LandWindow.thrall_text(thralls)
+	line.mouse_filter = Control.MOUSE_FILTER_STOP
+	column.add_child(line)
+	var orders: HFlowContainer = HFlowContainer.new()
+	orders.add_theme_constant_override("h_separation", 8)
+	orders.add_theme_constant_override("v_separation", 6)
+	if thralls.each > 0:
+		orders.add_child(_order(site, CultOrderCommand.BRING, Lang.t("Bring %d") % thralls.each, false))
+	if thralls.offers > 0:
+		orders.add_child(_order(site, CultOrderCommand.WORK, Lang.t("Offer %d a month") % thralls.offers, site.order != CultOrderCommand.REST))
+	for unit_id: String in thralls.spawns:
+		orders.add_child(_order(site, unit_id, "%s (%d)" % [Game.content.get_unit(unit_id).name, thralls.spawns[unit_id]],
+			site.order != CultOrderCommand.REST and Cult.spawn_of(thralls, site) == unit_id, Lang.t("%d captives a month become this") % thralls.spawns[unit_id]))
+	if thralls.works_alone():
+		orders.add_child(_order(site, CultOrderCommand.REST, Lang.t("Rest"), site.order == CultOrderCommand.REST))
+	column.add_child(orders)
+	return column
+
+
+static func _order(site: SiteState, what: String, text: String, chosen: bool, hint: String = "") -> Button:
+	var command: CultOrderCommand = CultOrderCommand.create(site.owner, site.id, what)
+	var check: CommandResult = command.validate(Game.content, Game.core.state)
+	var choice: Button = ModalPanel.button(text, func() -> void: Game.submit(command))
+	choice.toggle_mode = what != CultOrderCommand.BRING
+	choice.set_pressed_no_signal(chosen)
+	choice.disabled = not check.ok
+	choice.tooltip_text = check.reason if not check.ok else hint
+	return choice
 
 
 ## How many it houses, how full the region is, and what it can grow into.

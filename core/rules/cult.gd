@@ -7,6 +7,9 @@ extends RefCounted
 ##   place sets them free ([method Horde.set_free]).
 ## - The changed water ([constant RitualDef.CHANGE]): for some months the captives of a dock drink it. Each month a part of them become Deep
 ##   Ones, some of them undead servants; at the end nobody is left.
+## - Their buildings ([member SiteDef.thralls]) have captives for workers, who come from the nearest docks and pens when one is begun. Black
+##   Nets and Drowned Pens make goods by their work; a Spawning Pool turns some each month into the kind it is told to, a Tide Altar offers some
+##   to the Cube wherever it is. Those two also use the captives of docks and pens near them. They can be told to rest ([CultOrderCommand]).
 ## - The Perfect Cube: their hero, the Herald, carries it and cannot lay it down. It counts who is sacrificed to it
 ##   ([constant RitualDef.SACRIFICE], [member ItemState.count]). With enough of them he becomes something else ([member CultDef.levels]).
 ## - When the Herald dies the Cube is gone. Some months later it comes back to a commander at one of their docks, or in the depths of the sea.
@@ -79,8 +82,60 @@ static func home_at(content: ContentDB, state: GameState, pos: WorldPos, owner: 
 	return site if cult != null and site != null and site.owner == owner and site.building == 0 and cult.homes.has(site.def_id) else null
 
 
-## Takes [param some] of the captives in [param held], from the largest people first. Returns how many there were.
-static func _take(held: Dictionary[String, int], some: int) -> int:
+## The docks and pens of player [param owner] with captives, the nearest to [param pos] first; only those within [param reach] tiles, above
+## and beneath the sea alike, unless it is below 0.
+static func keepers(content: ContentDB, state: GameState, owner: int, pos: WorldPos, reach: int = -1) -> Array[SiteState]:
+	var found: Array[SiteState] = []
+	var cult: CultDef = of(content, state.players[owner])
+	for site: SiteState in state.sites_of(owner):
+		if cult != null and cult.homes.has(site.def_id) and site.building == 0 and not site.captives.is_empty() \
+				and (reach < 0 or _gap(state, pos, site.pos) <= reach):
+			found.append(site)
+	found.sort_custom(func(a: SiteState, b: SiteState) -> bool:
+		var one: int = _gap(state, pos, a.pos)
+		var other: int = _gap(state, pos, b.pos)
+		return one < other or (one == other and a.id < b.id))
+	return found
+
+
+static func _gap(state: GameState, a: WorldPos, b: WorldPos) -> int:
+	var away: Vector2i = (a.cell - b.cell).abs()
+	var joined: bool = a.world == b.world or state.worlds[a.world].above == b.world or state.worlds[b.world].above == a.world
+	return maxi(away.x, away.y) + (0 if joined else 100000)
+
+
+## How many captives all docks and pens of player [param owner] hold.
+static func held_by(content: ContentDB, state: GameState, owner: int) -> int:
+	var count: int = 0
+	for site: SiteState in keepers(content, state, owner, WorldPos.new()):
+		count += Horde.count(site.captives)
+	return count
+
+
+## How many captives other docks and pens in reach of [param place] hold.
+static func held_near(content: ContentDB, state: GameState, place: SiteState) -> int:
+	var count: int = 0
+	for site: SiteState in keepers(content, state, place.owner, place.pos, of(content, state.players[place.owner]).reach):
+		count += Horde.count(site.captives) if site != place else 0
+	return count
+
+
+## Up to [param some] captives come to [param place] from the nearest docks and pens of its holder. Returns how many.
+static func bring(content: ContentDB, state: GameState, place: SiteState, some: int, reach: int = -1) -> int:
+	var brought: int = 0
+	for site: SiteState in keepers(content, state, place.owner, place.pos, reach):
+		if site != place and brought < some:
+			brought += _take(site.captives, some - brought, place.captives)
+	return brought
+
+
+## How many times the captives at [param site] make its income.
+static func loads(thralls: SiteDef.Thralls, site: SiteState) -> int:
+	return floori(mini(Horde.count(site.captives), thralls.most) / float(thralls.each)) if thralls.each > 0 else 0
+
+
+## Takes [param some] of the captives in [param held], from the largest people first, into [param into]. Returns how many there were.
+static func _take(held: Dictionary[String, int], some: int, into: Dictionary[String, int] = {}) -> int:
 	var taken: int = 0
 	while taken < some and not held.is_empty():
 		var most: String = held.keys()[0]
@@ -90,6 +145,7 @@ static func _take(held: Dictionary[String, int], some: int) -> int:
 		var part: int = mini(some - taken, held[most])
 		held[most] -= part
 		taken += part
+		into[most] = (into[most] if into.has(most) else 0) + part
 		if held[most] <= 0:
 			held.erase(most)
 	return taken
@@ -171,7 +227,7 @@ static func refusal(content: ContentDB, state: GameState, army: ArmyState, ritua
 		return ""
 	var home: SiteState = home_at(content, state, army.pos, army.owner)
 	if home == null:
-		return Lang.t("The army must stand at a dock of yours.")
+		return Lang.t("The army must stand at a dock or pens of yours.")
 	if home.water > 0:
 		return Lang.n("The water here is changed already, for %d more month.", "The water here is changed already, for %d more months.", home.water) % home.water
 	return "" if captives_at(content, state, army) > 0 else Lang.t("There are no captives here who could drink it.")
@@ -227,10 +283,13 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 		if cult == null or player.eliminated:
 			continue
 		for army: ArmyState in state.armies_of(player.id, true):
-			var home: SiteState = home_at(content, state, army.pos, player.id) if not army.captives.is_empty() else null
-			if home != null:
+			var home: SiteState = state.site_at(army.pos) if not army.captives.is_empty() else null
+			if home != null and home.owner == player.id and home.building == 0 and (cult.homes.has(home.def_id) or content.get_site(home.def_id).thralls != null):
 				_unload(army, home)
 		for site: SiteState in state.sites_of(player.id):
+			var thralls: SiteDef.Thralls = content.get_site(site.def_id).thralls
+			if thralls != null and site.building == 0 and thralls.works_alone() and site.order != CultOrderCommand.REST:
+				events.append_array(_spawn(content, state, player, cult, site, thralls) if not thralls.spawns.is_empty() else _offer_at(content, state, player, cult, site, thralls))
 			if site.water > 0:
 				events.append_array(_drink(content, state, player, cult, site))
 		events.append_array(_follow_the_cube(content, state, player, cult))
@@ -244,6 +303,12 @@ static func _drink(content: ContentDB, state: GameState, player: PlayerState, cu
 	if some <= 0:
 		return []
 	var turned: Dictionary[String, int] = HordeDef.draw(cult.changed, some, state.rng.derived(["water", state.turn, site.id]))
+	_rise(content, state, player, site, turned)
+	return [GameEvent.make(GameEvent.WATER_TURNED, {"player": player.id, "site": site.id, "count": some, "left": site.water, "pos": site.pos.to_dict()})]
+
+
+## Units (id -> count) come out of the water at [param site] and guard it.
+static func _rise(content: ContentDB, state: GameState, player: PlayerState, site: SiteState, turned: Dictionary[String, int]) -> void:
 	for unit_id: String in turned:
 		if turned[unit_id] > 0:
 			var army: ArmyState = Leadership.guard_on(state, site.pos, player.id)
@@ -253,7 +318,52 @@ static func _drink(content: ContentDB, state: GameState, player: PlayerState, cu
 			if fresh:
 				army.rest(content)
 	ArmyState.moves += 1
-	return [GameEvent.make(GameEvent.WATER_TURNED, {"player": player.id, "site": site.id, "count": some, "left": site.water, "pos": site.pos.to_dict()})]
+
+
+## Takes up to [param some] captives for the pool or altar [param site]: its own first, then those of docks and pens in reach.
+static func _use(content: ContentDB, state: GameState, cult: CultDef, site: SiteState, some: int) -> int:
+	var used: int = _take(site.captives, some)
+	for keeper: SiteState in keepers(content, state, site.owner, site.pos, cult.reach):
+		if used < some:
+			used += _take(keeper.captives, some - used)
+	return used
+
+
+## The kind of unit the pool [param site] makes: the one it was told to, or the first.
+static func spawn_of(thralls: SiteDef.Thralls, site: SiteState) -> String:
+	return site.order if thralls.spawns.has(site.order) else thralls.spawns.keys()[0]
+
+
+## A month of the pool [param site].
+static func _spawn(content: ContentDB, state: GameState, player: PlayerState, cult: CultDef, site: SiteState, thralls: SiteDef.Thralls) -> Array[GameEvent]:
+	if Horde.count(site.captives) + held_near(content, state, site) == 0 or not Economy.can_afford(player, thralls.fee):
+		return []
+	Economy.pay(player, thralls.fee)
+	var kind: String = spawn_of(thralls, site)
+	var some: int = _use(content, state, cult, site, thralls.spawns[kind])
+	_rise(content, state, player, site, {kind: some})
+	return [GameEvent.make(GameEvent.POOL_SPAWNED, {"player": player.id, "site": site.id, "count": some, "unit": kind, "pos": site.pos.to_dict()})]
+
+
+## The army of [param player] that carries the Cube, or null while it is gone.
+static func bearer_army(content: ContentDB, state: GameState, player: PlayerState) -> ArmyState:
+	for army: ArmyState in state.armies_of(player.id, true):
+		if cube_of(content, state, army) != null:
+			return army
+	return null
+
+
+## A month of the altar [param site]: nobody dies while the Cube is gone.
+static func _offer_at(content: ContentDB, state: GameState, player: PlayerState, cult: CultDef, site: SiteState, thralls: SiteDef.Thralls) -> Array[GameEvent]:
+	var army: ArmyState = bearer_army(content, state, player)
+	var some: int = _use(content, state, cult, site, thralls.offers) if army != null else 0
+	if some == 0:
+		return []
+	for resource_id: String in thralls.gain:
+		Economy.add(player, {resource_id: floori(thralls.gain[resource_id] * some / float(thralls.offers))})
+	var events: Array[GameEvent] = [GameEvent.make(GameEvent.ALTAR_FED, {"player": player.id, "site": site.id, "count": some, "pos": site.pos.to_dict()})]
+	events.append_array(_feed(content, state, army, some))
+	return events
 
 
 ## Keeps an eye on the Cube of [param player]: with its bearer, lost since he died, or back again.

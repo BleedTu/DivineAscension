@@ -267,6 +267,8 @@ static func spots(core: GameCore, player_id: int) -> Array[Spot]:
 					or Population.commander_of(content, state, world, region) != player_id:
 				continue
 			for building: SiteDef in content.sites.values():
+				if building.thralls != null:
+					continue
 				if building.build != null and building.crew > 0:
 					_add_tower(core, player_id, Vector2i(world, region), building, income, found)
 				elif building.build != null and can_spare(core, WorldPos.at(world, map.list[region].middle), building.workers) \
@@ -299,7 +301,7 @@ static func _add_larger(core: GameCore, player_id: int, place: Vector2i, income:
 		spot.cost = def.grows.cost
 		spot.months = maxi(def.grows.months, 1)
 		spot.region = place.y
-		spot.value = _worth_of(core, player_id, more, income) * RegionControl.goods_of(core.state, player_id, site) / 100.0
+		spot.value = _worth_of(core, player_id, more, income) * RegionControl.goods_of(core.content, core.state, player_id, site) / 100.0
 		if spot.value > 0.0:
 			found.append(spot)
 

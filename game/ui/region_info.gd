@@ -315,7 +315,9 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 			found.append(Note.make("house", Lang.t("Its people have fled")))
 		var held: int = Horde.count(site.captives)
 		if held > 0 and Sight.sees(Game.content, state, state.current().id, pos):
-			if site.owner >= 0 and Cult.of(Game.content, state.players[site.owner]) != null:
+			if Game.content.get_site(site.def_id).thralls != null and Game.content.get_site(site.def_id).thralls.each > 0:
+				found.append(Note.make("slave", Lang.n("%d captive works here. Whoever takes the place sets them free", "%d captives work here. Whoever takes the place sets them free", held) % held, held))
+			elif site.owner >= 0 and Cult.of(Game.content, state.players[site.owner]) != null:
 				found.append(Note.make("slave", Lang.n("%d captive is held here. Changed water makes Deep Ones of them, or they die for the Cube. Whoever takes the place sets them free",
 					"%d captives are held here. Changed water makes Deep Ones of them, or they die for the Cube. Whoever takes the place sets them free", held) % held, held))
 			else:
@@ -363,10 +365,12 @@ static func building_ground(world: int, cell: Vector2i) -> Array[SiteDef]:
 	var state: GameState = Game.core.state
 	var found: Array[SiteDef] = []
 	var pos: WorldPos = WorldPos.at(world, cell)
-	if Population.region_at(state, pos) == null or state.site_at(pos) != null:
+	var peopled: bool = Population.region_at(state, pos) != null
+	var sea: bool = Depths.sea_of(Game.content, state, world) != null
+	if state.site_at(pos) != null:
 		return found
 	for building: SiteDef in Game.content.sites.values():
-		if building.build != null and building.build.terrain.has(state.worlds[world].terrain_at(cell)):
+		if (peopled or (sea and building.thralls != null)) and BuildCommand.known_to(Game.content, state, state.current().id, building) and building.build.terrain.has(state.worlds[world].terrain_at(cell)):
 			found.append(building)
 	return found
 
@@ -406,7 +410,7 @@ static func planned_goods(pos: WorldPos, def: SiteDef) -> Goods:
 	var found: Goods = Goods.new()
 	found.made = WorldRules.income_on(Game.content, state, def, pos, 0, null, me)
 	var map: RegionMap = RegionControl.on(state, pos.world)
-	var share: int = map.share_at(me, map.tile_of(pos.cell)) if map != null else 100
+	var share: int = map.share_at(me, map.tile_of(pos.cell)) if map != null and def.thralls == null else 100
 	var gold: int = Classes.gold_left_at(Game.content, state, state.current(), pos, true, not Classes.leaders_of(Game.content, state, me).is_empty())
 	for resource_id: String in found.made:
 		found.got[resource_id] = floori(found.made[resource_id] * share * (gold if resource_id == Classes.GOLD else Classes.WHOLE) / (100.0 * Classes.WHOLE))
@@ -423,7 +427,7 @@ static func _goods_of(sites: Array[SiteState]) -> Goods:
 		var paid: Dictionary[String, int] = WorldRules.site_income(Game.content, state, site)
 		for resource_id: String in paid:
 			found.made[resource_id] = (found.made[resource_id] if found.made.has(resource_id) else 0) + paid[resource_id]
-			shares[resource_id] = (shares[resource_id] if shares.has(resource_id) else 0) + paid[resource_id] * RegionControl.goods_of(state, me, site) \
+			shares[resource_id] = (shares[resource_id] if shares.has(resource_id) else 0) + paid[resource_id] * RegionControl.goods_of(Game.content, state, me, site) \
 				* (Classes.gold_left(Game.content, state, state.current(), site, led) if resource_id == Classes.GOLD else Classes.WHOLE)
 	for resource_id: String in shares:
 		if shares[resource_id] >= 100 * Classes.WHOLE:

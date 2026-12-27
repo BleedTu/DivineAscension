@@ -59,6 +59,8 @@ static func from_dict(data: Dictionary) -> Command:
 			return BuildCommand.from_fields(data)
 		WorkCommand.TYPE:
 			return WorkCommand.from_fields(data)
+		CultOrderCommand.TYPE:
+			return CultOrderCommand.from_fields(data)
 		SetShareCommand.TYPE:
 			return SetShareCommand.from_fields(data)
 		GrowCommand.TYPE:

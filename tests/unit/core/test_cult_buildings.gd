@@ -1,0 +1,176 @@
+extends GutTest
+## What the Children of the Sunken City build ([member SiteDef.thralls]): where it stands, its captives, and what each building does.
+
+const NETS: String = "black_nets"
+const PENS: String = "drowned_pens"
+const POOL: String = "spawning_pool"
+const ALTAR: String = "tide_altar"
+
+var core: GameCore
+var state: GameState
+var content: ContentDB
+var player: PlayerState
+var home: SiteState
+var builder: ArmyState
+var sea: int
+
+
+func before_each() -> void:
+	content = TestFixtures.content()
+	var setup: GameSetup = GameSetup.create(5, content.world_order[0])
+	setup.map_size = 64
+	setup.regions = true
+	setup.add_seat("A", "sunken_cult", false).add_seat("B", "dawn_covenant", false)
+	core = GameCore.new_game(content, setup)
+	state = core.state
+	state.fog = false
+	player = state.players[0]
+	home = state.get_site(player.home_site)
+	builder = state.armies_of(0).filter(func(army: ArmyState) -> bool: return Builders.leads(content, army))[0]
+	sea = Depths.beneath(state, home.pos.world)
+	for resource: String in ["gold", "wood", "stone", "blue_gems"]:
+		player.resources[resource] = 500
+
+
+## The free tile beneath the sea nearest to the dock where [param kind] can stand.
+func _ground(kind: String) -> WorldPos:
+	var cells: Array[Vector2i] = BuildCommand.places(content, state, 0, sea, content.get_site(kind))
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - home.pos.cell).length_squared() < (b - home.pos.cell).length_squared())
+	return WorldPos.at(sea, cells[0]) if not cells.is_empty() else null
+
+
+## [param kind] beneath the sea, built and finished.
+func _built(kind: String) -> SiteState:
+	builder.pos = _ground(kind)
+	builder.rest(content)
+	assert_true(core.submit(BuildCommand.create(0, builder.id, kind)).ok, kind)
+	var site: SiteState = state.site_at(builder.pos)
+	site.building = 0
+	return site
+
+
+func _held(site: SiteState) -> int:
+	return Horde.count(site.captives)
+
+
+func test_beneath_the_sea_they_need_no_control_but_captives() -> void:
+	var tile: WorldPos = _ground(NETS)
+	assert_false(Population.obey(content, state, 0, tile))
+	assert_eq(BuildCommand.refusal_at(content, state, 0, tile, content.get_site(NETS)), "")
+	home.captives = {"human": 9}
+	assert_eq(BuildCommand.refusal_at(content, state, 0, tile, content.get_site(NETS)), "It takes 10 captives; your docks and pens hold 9.")
+	assert_eq(BuildCommand.places(content, state, 0, sea, content.get_site(NETS)).size(), 0)
+
+
+func test_on_land_the_people_must_obey() -> void:
+	var map: RegionMap = state.worlds[home.pos.world].regions
+	var asked: int = 0
+	for tile: int in map.tiles.size():
+		var pos: WorldPos = WorldPos.at(home.pos.world, Vector2i(tile % map.width, floori(float(tile) / map.width)))
+		if not content.get_site(PENS).build.terrain.has(state.worlds[pos.world].terrain_at(pos.cell)) or Population.region_at(state, pos) == null or state.site_at(pos) != null:
+			continue
+		asked += 1
+		assert_eq(BuildCommand.refusal_at(content, state, 0, pos, content.get_site(PENS)).is_empty(), Population.obey(content, state, 0, pos))
+		if asked > 40:
+			break
+	assert_gt(asked, 40)
+
+
+func test_nobody_else_builds_them() -> void:
+	var tile: WorldPos = _ground(PENS)
+	assert_eq(BuildCommand.refusal_at(content, state, 1, tile, content.get_site(PENS)), "That cannot be built.")
+	assert_false(BuildCommand.known_to(content, state, 1, content.get_site(PENS)))
+	assert_true(BuildCommand.known_to(content, state, 1, content.get_site("farm")))
+
+
+func test_nets_catch_by_the_ten_and_all_of_it_is_the_holders() -> void:
+	var had: int = _held(home)
+	var nets: SiteState = _built(NETS)
+	assert_eq(_held(nets), 10)
+	assert_eq(_held(home), had - 10)
+	assert_eq(WorldRules.site_income(content, state, nets), {"food": 8} as Dictionary[String, int])
+	assert_eq(RegionControl.goods_of(content, state, 0, nets), 100)
+	assert_eq(RegionControl.goods_of(content, state, 1, nets), 0)
+	nets.captives = {"human": 9}
+	assert_eq(WorldRules.site_income(content, state, nets), {} as Dictionary[String, int])
+	nets.captives = {"human": 300}
+	assert_eq(WorldRules.site_income(content, state, nets), {"food": 24} as Dictionary[String, int], "only 30 find work")
+
+
+func test_more_hands_can_be_brought_from_near() -> void:
+	var nets: SiteState = _built(NETS)
+	nets.pos = WorldPos.at(sea, home.pos.cell + Vector2i(3, 0))
+	home.captives = {"human": 25}
+	assert_true(core.submit(CultOrderCommand.create(0, nets.id, CultOrderCommand.BRING)).ok)
+	assert_true(core.submit(CultOrderCommand.create(0, nets.id, CultOrderCommand.BRING)).ok)
+	assert_eq(Vector2i(_held(nets), _held(home)), Vector2i(30, 5))
+	assert_false(core.submit(CultOrderCommand.create(0, nets.id, CultOrderCommand.BRING)).ok, "no work for more")
+	nets.captives = {"human": 10}
+	nets.pos = WorldPos.at(sea, home.pos.cell + Vector2i(40 if home.pos.cell.x < 20 else -20, 0))
+	assert_false(core.submit(CultOrderCommand.create(0, nets.id, CultOrderCommand.BRING)).ok, "too far away")
+
+
+func test_the_pool_turns_captives_into_the_kind_chosen_and_can_rest() -> void:
+	var pool: SiteState = _built(POOL)
+	assert_true(core.submit(CultOrderCommand.create(0, pool.id, "deep_one_reefguard")).ok)
+	assert_false(core.submit(CultOrderCommand.create(0, pool.id, "militia")).ok)
+	home.captives.clear()
+	var gems: int = player.resources["blue_gems"]
+	var events: Array[GameEvent] = Cult.month_passed(content, state)
+	assert_true(events.any(func(event: GameEvent) -> bool: return event.type == GameEvent.POOL_SPAWNED))
+	assert_eq(_held(pool), 6)
+	assert_eq(player.resources["blue_gems"], gems - 1)
+	var born: int = 0
+	for army: ArmyState in state.armies_at(pool.pos):
+		born += army.units.filter(func(unit: UnitState) -> bool: return unit.def_id == "deep_one_reefguard").size()
+	assert_eq(born, 4)
+	assert_true(core.submit(CultOrderCommand.create(0, pool.id, CultOrderCommand.REST)).ok)
+	Cult.month_passed(content, state)
+	assert_eq(_held(pool), 6)
+	pool.order = ""
+	player.resources["blue_gems"] = 0
+	Cult.month_passed(content, state)
+	assert_eq(_held(pool), 6, "nothing without the gem")
+
+
+func test_the_altar_feeds_the_cube_from_afar_but_not_while_it_is_gone() -> void:
+	var altar: SiteState = _built(ALTAR)
+	altar.pos = WorldPos.at(sea, home.pos.cell + Vector2i(2, 0))
+	home.captives = {"human": 4}
+	var carrier: ArmyState = Cult.bearer_army(content, state, player)
+	var cube: ItemState = Cult.cube_of(content, state, carrier)
+	var gems: int = player.resources["blue_gems"]
+	Cult.month_passed(content, state)
+	assert_eq(cube.count, 10)
+	assert_eq(player.resources["blue_gems"], gems + 3)
+	Cult.month_passed(content, state)
+	assert_eq(cube.count, 14, "the last four from the dock")
+	assert_eq(_held(home), 0)
+	altar.captives = {"human": 10}
+	carrier.items.clear()
+	Cult.month_passed(content, state)
+	assert_eq(_held(altar), 10)
+
+
+func test_armies_leave_their_captives_there_and_whoever_takes_it_frees_them() -> void:
+	var pens: SiteState = _built(PENS)
+	var army: ArmyState = TestFixtures.add_army(core, 0, pens.pos.cell, {"lesser_cultist": 1, "tentacle_cultist": 5})
+	army.pos = pens.pos.duplicate_pos()
+	army.captives = {"human": 5}
+	Cult.month_passed(content, state)
+	assert_eq(_held(pens), 15)
+	assert_eq(Cult.held_by(content, state, 0), _held(home) + 15, "pens hold them like a dock")
+	pens.order = CultOrderCommand.REST
+	var again: SiteState = SiteState.from_dict(pens.to_dict())
+	assert_eq(again.order, CultOrderCommand.REST)
+	assert_eq(again.captives, pens.captives)
+	var command: Command = CommandCodec.from_dict(CultOrderCommand.create(0, pens.id, CultOrderCommand.BRING).to_dict())
+	assert_eq((command as CultOrderCommand).order, CultOrderCommand.BRING)
+
+
+func test_only_elders_and_the_queen_have_mental_fortitude() -> void:
+	var firm: Array[String] = []
+	for def: UnitDef in content.units.values():
+		if def.has_rule(TraitDef.MENTAL_FORTITUDE):
+			firm.append(def.id)
+	assert_eq(firm, ["naga_queen", "naga_elder"] as Array[String])

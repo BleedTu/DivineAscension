@@ -17,6 +17,8 @@ var levels: Array[Level] = []
 var returns: int = 3
 ## Where it can come back, where captives are held and the water is changed: these kinds of its sites.
 var homes: PackedStringArray = PackedStringArray()
+## How many tiles away a pool or an altar still gets captives from those places.
+var reach: int = 12
 ## How many captives are held at its home when a game starts.
 var captives: int = 0
 ## How many percent of the fallen enemies are dragged off alive, and of the people of a place it takes.
@@ -37,6 +39,7 @@ static func from_dict(data: Dictionary, where: String, errors: PackedStringArray
 		def.levels.append(level)
 	def.returns = maxi(DictRead.get_int(data, "returns", 3), 1)
 	def.homes = DictRead.get_string_array(data, "homes")
+	def.reach = maxi(DictRead.get_int(data, "reach", 12), 0)
 	def.captives = maxi(DictRead.get_int(data, "captives"), 0)
 	def.catches = clampi(DictRead.get_int(data, "catches", 50), 0, 100)
 	def.conquest = clampi(DictRead.get_int(data, "conquest", 10), 0, 100)

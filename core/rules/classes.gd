@@ -232,7 +232,7 @@ static func purse_of(content: ContentDB, state: GameState, player: PlayerState) 
 		if not made.has(GOLD):
 			continue
 		# Hundredths of gold; times ten thousandths, that is a tenth of FINE.
-		var gold: int = made[GOLD] * RegionControl.goods_of(state, player.id, site)
+		var gold: int = made[GOLD] * RegionControl.goods_of(content, state, player.id, site)
 		purse.leaders += floori(gold * leaders / 10.0)
 		var region: RegionMap.Region = Population.region_at(state, site.pos)
 		if region == null:
