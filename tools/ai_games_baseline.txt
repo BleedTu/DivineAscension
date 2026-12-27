@@ -16,5 +16,5 @@ seed 15: dawn_covenant vs dusk_conclave: no winner after 200 months
 seed 16: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 75
 seed 17: dawn_covenant vs dusk_conclave: dusk_conclave by conquest in month 42
 seed 18: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 27
-seed 19: dawn_covenant vs dusk_conclave: dawn_covenant by conquest in month 138
+seed 19: dawn_covenant vs dusk_conclave: dawn_covenant by conquest in month 140
 seed 20: dusk_conclave vs dawn_covenant: dawn_covenant by conquest in month 95

@@ -718,7 +718,10 @@ func _begin(keep_view: bool) -> void:
 	top_bar.show_round(0, Game.content.max_rounds)
 	_show_play()
 	var ambusher: int = DictRead.get_int(DictRead.get_dict(_battle, "field"), "ambusher", -1)
-	top_bar.say(Lang.t("Ambush! %s strikes first.") % _side_name(owners, ambusher) if ambusher >= 0 else "")
+	var dread: Array = DictRead.get_array(DictRead.get_dict(_battle, "field"), "dread")
+	var shaken: int = roundi(DictRead.to_float(dread[_your_side])) if dread.size() == 2 else 0
+	top_bar.say(Lang.t("Ambush! %s strikes first.") % _side_name(owners, ambusher) if ambusher >= 0
+		else (Lang.t("Hideous enemies: %d morale less for whoever has to look at them.") % shaken if shaken > 0 else ""))
 	visible = true
 	queue_redraw()
 
