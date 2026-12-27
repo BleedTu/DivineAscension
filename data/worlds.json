@@ -236,6 +236,9 @@
 				{"site": "naga_city", "count": 1, "scale": "fixed", "terrain": ["serpent_halls", "terrace_steps"], "near": "naga_palace", "within": 7},
 				{"site": "naga_bastion", "count": 3, "scale": "fixed", "terrain": ["terrace_steps", "serpent_halls"], "near": "naga_city", "within": 7},
 				{"site": "naga_town", "count": 3, "scale": "fixed", "terrain": ["serpent_halls", "terrace_steps"]},
+				{"site": "kelp_farm", "count": 1, "scale": "fixed", "terrain": ["kelp_clearing", "kelp_forest", "seagrass"], "near": "naga_palace", "within": 5, "every": true},
+				{"site": "kelp_farm", "count": 1, "scale": "fixed", "terrain": ["kelp_clearing", "kelp_forest", "seagrass"], "near": "naga_city", "within": 5, "every": true},
+				{"site": "kelp_farm", "count": 1, "scale": "fixed", "terrain": ["kelp_clearing", "kelp_forest", "seagrass"], "near": "naga_town", "within": 5, "every": true},
 				{"site": "naga_outpost", "count": 2, "scale": "side", "terrain": ["kelp_clearing", "cold_rock", "abyssal_plain", "sand_shelf"]},
 				{"site": "carapace_nest", "count": 1, "scale": "side", "terrain": ["coral_reef"], "amid": {"terrain": ["coral_reef", "seagrass", "sand_shelf"], "within": 9, "least": 100}},
 				{"site": "abandoned_nest", "count": 1, "scale": "side", "terrain": ["coral_reef"]},
@@ -274,6 +277,9 @@
 				{"site": "ancient_wreck", "count": 2, "scale": "side", "terrain": ["abyssal_plain"]},
 				{"site": "sunken_treasure", "count": 1, "scale": "side", "regions_percent": 60, "terrain": ["abyssal_plain"]}
 			]}}
+		,{"id": "leviathan_maw", "name": "Leviathan's Maw", "inside": true,
+			"description": "Warm, dark, and never quite still. The floor gives way under every step, and somewhere far below a heart beats, slowly.",
+			"look": {"sky": {"top": "#1a0408", "bottom": "#050102", "clouds": "#5a1420", "cloud_amount": 0.6}, "light": {"tint": "#ffb0a8", "brightness": 0.85, "saturation": 1.05}}}
 	],
 	"gates": [
 		{"site": "skyreach_peak", "worlds": ["mortal_realm", "cloud_realm"], "count": 1, "stacked": true, "terrain": ["mountains"], "spacing": 8, "min_start_distance": 6, "guards": {"cloud_realm": "summit_wardens"}},

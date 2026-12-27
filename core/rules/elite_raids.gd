@@ -56,7 +56,7 @@ static func rise(content: ContentDB, state: GameState, player: int, place: Vecto
 		region.elites[race] -= some
 		left -= some
 	var seat: PlayerState = Rebellions._new_seat(content, state, player, place)
-	var rebellion: RebellionState = Rebellions._begin(state, seat, player, ClassesDef.ELITES, place)
+	var rebellion: RebellionState = Rebellions._begin(content, state, seat, player, ClassesDef.ELITES, place)
 	var bands: int = mini(count, kind.bands.y)
 	var spots: Array[WorldPos] = Rebellions._spread(content, state, place, [], bands)
 	left = count
@@ -200,7 +200,7 @@ static func _carry_off(content: ContentDB, state: GameState, haul: HaulState, pl
 	var left: int = count
 	for source: Dictionary[String, int] in sources:
 		for race: String in source.keys():
-			var some: int = mini(source[race], left) if race != Classes.SLAVE else 0
+			var some: int = mini(source[race], left) if not state.worlds[place.x].regions.list[place.y].enslaves(race) else 0
 			if some > 0:
 				source[race] -= some
 				left -= some

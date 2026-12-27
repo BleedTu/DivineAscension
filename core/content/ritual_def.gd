@@ -19,6 +19,11 @@ extends RefCounted
 ## - opening: a passage opens from the caster's tile to another world (effect: world, site).
 ## - travel: the casting army goes to another world, to the same spot or the nearest open ground there
 ##   (effect: world, or "any" to choose any world of the game when casting).
+## - sacrifice: captives here die for the Cube of the caster ([Cult]; effect: count, the most at once; others: who dies besides, and
+##   resources gained). With a unit it takes exactly so many and makes one of them, a commander, whom no Cube counts. With rises: exactly so many,
+##   and the cultist who sacrifices them may rise himself.
+## - changing: for effect months the captives at the dock where the army stands drink changed water and become Deep Ones ([Cult]).
+## - cloaking: the dock the army stands on is hidden from everybody else until somebody comes near ([Veil]).
 ## - razing: the camp the army stands on, held by its player, is destroyed for good, and the tile is free again.
 
 const SUMMON: String = "summoning"
@@ -30,10 +35,13 @@ const TRAVEL: String = "travel"
 const BESTOW: String = "bestowal"
 const TRAIN: String = "training"
 const RAZE: String = "razing"
+const SACRIFICE: String = "sacrifice"
+const CHANGE: String = "changing"
+const CLOAK: String = "cloaking"
 ## travel effect world: the caster chooses the world.
 const ANY_WORLD: String = "any"
 ## In the order the ritual menu lists them.
-const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "bestowal", "opening", "travel", "training", "razing"]
+const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "bestowal", "opening", "travel", "training", "sacrifice", "changing", "cloaking", "razing"]
 ## Older names of the types, still read.
 const OLD_NAMES: Dictionary[String, String] = {"summon": "summoning", "raise": "summoning", "heal": "healing",
 	"gain": "blessing", "item": "forging", "open_way": "opening"}
@@ -58,6 +66,10 @@ var kind: String = ""
 ## summoning: what and how many.
 var unit: String = ""
 var count: int = 1
+## sacrifice: others who die besides the captives.
+var others: int = 0
+## sacrifice: the caster does it for himself ([member CultDef.paths]).
+var rises: bool = false
 ## summoning: how many by the kind of site the army stands on (site id -> count); [member count] elsewhere.
 var counts: Dictionary[String, int] = {}
 ## summoning: they are people of the region the army stands in ([Population]), like recruits (levies).
@@ -86,6 +98,8 @@ var commanders: PackedStringArray = PackedStringArray()
 var sites: PackedStringArray = PackedStringArray()
 ## Hidden, and not castable, until the player learns this secret (data/secrets.json); "" for always known.
 var secret: String = ""
+## The race that must be kin of the player ([Marriage]) for them to know it; "" for none.
+var kin: String = ""
 ## Conditions the player must meet to cast it, besides paying its cost (see [RequirementDef]).
 var requires: Array[RequirementDef] = []
 ## Each player may cast it only once.
@@ -107,6 +121,10 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	def.unit = DictRead.get_string(effect, "unit")
 	def.item = DictRead.get_string(effect, "item")
 	def.count = maxi(DictRead.get_int(effect, "count", 1), 1)
+	if def.kind == SACRIFICE:
+		def.count = maxi(DictRead.get_int(effect, "count"), 0)
+		def.rises = DictRead.get_bool(effect, "rises", false)
+		def.others = maxi(DictRead.get_int(effect, "others"), 0)
 	def.counts = _int_dict(DictRead.get_dict(effect, "counts"))
 	def.from_people = DictRead.get_bool(effect, "from_people", false)
 	def.gain = _int_dict(DictRead.get_dict(effect, "resources"))
@@ -134,6 +152,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	def.sites = DictRead.get_string_array(conditions, "sites")
 	def.commanders = DictRead.get_string_array(conditions, "commanders")
 	def.secret = DictRead.get_string(conditions, "secret")
+	def.kin = DictRead.get_string(conditions, "kin")
 	def.requires = RequirementDef.list_from(conditions, "requires", "ritual '%s'" % def.id, errors)
 	def.once = DictRead.get_bool(conditions, "once", false)
 	if def.id.is_empty():
@@ -182,7 +201,7 @@ func open_to(faction_id: String) -> bool:
 
 ## Whether [param player] knows this ritual: open to their faction and its secret learned.
 func known_by(player: PlayerState) -> bool:
-	return open_to(player.faction_id) and (secret.is_empty() or player.secrets.has(secret))
+	return open_to(player.faction_id) and (secret.is_empty() or player.secrets.has(secret)) and (kin.is_empty() or player.kin.has(kin))
 
 
 static func _int_dict(source: Dictionary) -> Dictionary[String, int]:

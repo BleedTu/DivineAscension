@@ -71,7 +71,10 @@ func default_setup(game_seed: int, faction_id: String = "", map_size: int = -1) 
 	setup.roaming = true
 	setup.map_size = content.default_map_size if map_size < 0 else map_size
 	setup.add_seat(Lang.t("You"), content.faction_order[mine], false)
-	setup.add_seat(Lang.t("Rival"), content.faction_order[(mine + 1) % content.faction_order.size()], true)
+	var other: int = (mine + 1) % content.faction_order.size()
+	while not content.get_faction(content.faction_order[other]).rival and other != mine:
+		other = (other + 1) % content.faction_order.size()
+	setup.add_seat(Lang.t("Rival"), content.faction_order[other], true)
 	return setup
 
 

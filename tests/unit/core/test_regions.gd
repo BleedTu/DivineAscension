@@ -149,7 +149,7 @@ func test_a_home_starts_as_strong_as_can_be() -> void:
 			var map: RegionMap = core.state.worlds[0].regions
 			assert_eq(map.strength_at(player.id, map.tile_of(home.pos.cell)), 100)
 			assert_eq(RegionControl.strongest_at(core.content, core.state, player.id, 0, home.pos.cell)[0], player.id)
-			assert_gt(RegionControl.goods_of(core.state, player.id, home), 50, "whoever lives next door")
+			assert_gt(RegionControl.goods_of(core.content, core.state, player.id, home), 50, "whoever lives next door")
 
 
 func test_a_saved_game_keeps_its_regions_and_replays() -> void:

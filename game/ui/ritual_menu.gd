@@ -118,7 +118,8 @@ func _row(state: GameState, army: ArmyState, ritual: RitualDef, world_id: String
 	row.focus_mode = Control.FOCUS_NONE
 	row.custom_minimum_size = Vector2(0, 28)
 	row.disabled = not check.ok
-	row.tooltip_text = describe(ritual) if check.ok else "%s\n%s" % [describe(ritual), check.reason]
+	var says: String = describe(ritual) + ("\n" + rite_text(Cult.of_army(Game.content, state, army), army.commander()) if ritual.rises else "")
+	row.tooltip_text = says if check.ok else "%s\n%s" % [says, check.reason]
 	var ink: Color = Parchment.INK if check.ok else Parchment.FADED_INK
 	var columns: HBoxContainer = HBoxContainer.new()
 	columns.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -140,6 +141,20 @@ func _row(state: GameState, army: ArmyState, ritual: RitualDef, world_id: String
 	row.add_child(columns)
 	row.pressed.connect(func() -> void: cast_requested.emit(command))
 	return row
+
+
+## How many captives cultist [param unit] of [param cult] sacrificed, and how likely the next offering changes him; "" for everyone else.
+static func rite_text(cult: CultDef, unit: UnitState) -> String:
+	if cult == null or unit == null or not cult.paths.has(unit.def_id):
+		return ""
+	var path: CultDef.Path = cult.paths[unit.def_id]
+	var next: int = unit.offered
+	for ritual: RitualDef in Game.content.rituals.values():
+		next += ritual.count if ritual.rises else 0
+	var into: String = Game.content.get_unit(path.into).name
+	if path.chance(next) == 0:
+		return Lang.t("Sacrificed so far: %d. It takes at least %d before he can become a %s.") % [unit.offered, path.steps[0].x, into]
+	return Lang.t("Sacrificed so far: %d. The next offering makes him a %s with %d%%.") % [unit.offered, into, path.chance(next)]
 
 
 ## What a ritual does, in a sentence.
@@ -180,6 +195,19 @@ static func describe(ritual: RitualDef) -> String:
 		RitualDef.ITEM:
 			var item: ItemDef = Game.content.get_item(ritual.item)
 			return Lang.t("Forges %s for this army.") % (item.name if item != null else ritual.item)
+		RitualDef.SACRIFICE:
+			if ritual.others > 0:
+				return Lang.t("The Herald gives his former family to the Cube: %d sacrifices. Their deaths bring %s. Only once.") % [ritual.others, Economy.describe(ritual.gain)]
+			if not ritual.unit.is_empty():
+				return Lang.t("%d captives here die, and one of them stands up again as a %s. The Cube does not count them.") % [ritual.count, Game.content.get_unit(ritual.unit).name]
+			if ritual.rises:
+				return Lang.t("The cultist sacrifices %d captives for himself. Every offering may change him, the more of them the likelier.") % ritual.count
+			return Lang.t("Up to %d captives here die for the Cube, which counts them.") % ritual.count
+		RitualDef.CHANGE:
+			return Lang.n("For %d month the captives at this dock drink changed water. Nobody knows what each becomes: mostly weak Deep Ones and undead servants, seldom something great.",
+				"For %d months the captives at this dock drink changed water. Nobody knows what each becomes: mostly weak Deep Ones and undead servants, seldom something great.", ritual.months) % ritual.months
+		RitualDef.CLOAK:
+			return Lang.t("This dock vanishes from everybody's sight. Whoever comes within one tile of it finds it again.")
 		RitualDef.RAZE:
 			return Lang.t("Destroys the camp or nest you hold here for good: nobody gathers there any more, and the tile is free again. Takes the whole month.")
 		RitualDef.TRAVEL:

@@ -89,6 +89,8 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 	var fighting: Array[ArmyState] = defenders.duplicate()
 	if garrison != null:
 		fighting.append(garrison)
+	for defender: ArmyState in defenders:
+		Vengeance.wronged(content, state, owner, defender.owner, target, defender)
 	# A battle is a hostile act toward every player whose armies or garrison fight it.
 	var struck: Array[int] = []
 	for defender: ArmyState in fighting:
@@ -131,7 +133,14 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 	fought.sort_custom(func(a: ArmyState, b: ArmyState) -> bool: return a.id < b.id)
 	var won: bool = report.winner == Battle.ATTACKER
 	events.append_array(Horde.after_battle(content, state, attackers if won else defenders, defenders if won else attackers, report.dead))
+	for army: ArmyState in fought:
+		for unit: UnitState in army.units:
+			if Ships.is_ship(content, unit.def_id) and report.dead.has(unit.id):
+				events.append(Ships.sink(content, state, army.owner, army.pos, unit.def_id))
+	events.append_array(Cult.after_battle(content, state, attackers if won else defenders, defenders if won else attackers, report.dead))
 	_remove_dead(fought, report)
+	for army: ArmyState in fought:
+		Veil.lift(content, state, army)
 	Wounds.apply(content, fought, report.wounds)
 	Experience.apply(content, state, fought, report.experience)
 	events.append_array(_regroup(content, state, attackers))
@@ -140,6 +149,7 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 	if report.winner == Battle.ATTACKER:
 		var taker: ArmyState = _first_standing(state, attackers)
 		for defender: ArmyState in defenders:
+			events.append_array(Ships.take_over(content, state, defender, owner))
 			if taker != null:
 				events.append_array(_loot(content, state, defender, taker, spoils))
 			events.append_array(Rebellions.scatter(content, state, defender, owner))
@@ -198,7 +208,7 @@ static func _regroup(content: ContentDB, state: GameState, armies: Array[ArmySta
 			var moved: Dictionary[int, bool] = {}
 			for unit: UnitState in army.units:
 				var points: int = Leadership.points_of(content.get_unit(unit.def_id))
-				if points > room:
+				if points > room or Ships.is_ship(content, unit.def_id):
 					staying.append(unit)
 					continue
 				room -= points
@@ -229,18 +239,27 @@ static func _regroup(content: ContentDB, state: GameState, armies: Array[ArmySta
 ## [param army] steps onto [param target] (next to it, or through its gate) and takes any site there.
 static func _move_in(content: ContentDB, state: GameState, army: ArmyState, target: WorldPos) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
+	if Ships.on_water(content, state, target):
+		# Nobody walks on the water: they stay on the shore, or where their ship went down.
+		if Ships.needs(content, army) > Ships.places(content, army):
+			return events
+	elif army.leaderless() and Ships.places(content, army) > 0:
+		return events
+	else:
+		Ships.leave(content, state, army)
 	var from: WorldPos = army.pos.duplicate_pos()
 	army.pos = target.duplicate_pos()
 	events.append(GameEvent.make(GameEvent.ARMY_MOVED, {"army": army.id, "from": from.to_dict(), "to": target.to_dict(), "path": [[target.cell.x, target.cell.y, target.world]]}))
 	if from.world != target.world:
 		events.append(gate_crossed(army, from.world))
+	events.append_array(Ships.board(content, state, army))
 	events.append_array(enter(content, state, army))
 	return events
 
 
 ## Whether [param site] has a garrison that would fight a player [param attacker] (one that may attack its owner).
 static func garrisoned_against(content: ContentDB, state: GameState, site: SiteState, attacker: int) -> bool:
-	if site == null or site.owner < 0 or not Relations.can_attack(content, state, attacker, site.owner):
+	if site == null or site.owner < 0 or site.unseen_by(attacker) or not Relations.can_attack(content, state, attacker, site.owner):
 		return false
 	var def: SiteDef = content.get_site(site.def_id)
 	return def != null and not def.garrison.is_empty()
@@ -292,7 +311,7 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	if Builders.leads(content, army):
 		return events
 	var site: SiteState = state.site_at(army.pos)
-	if site == null or site.owner == army.owner or not Relations.can_attack(content, state, army.owner, site.owner):
+	if site == null or site.unseen_by(army.owner) or site.owner == army.owner or not Relations.can_attack(content, state, army.owner, site.owner):
 		return events
 	var def: SiteDef = content.get_site(site.def_id)
 	if def != null and not def.capturable:
@@ -300,6 +319,9 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	if def != null and def.plunder != null and not def.buried:
 		return Treasures.take(content, state, army, site, def)
 	var previous: int = site.owner
+	if Vengeance.raids(content, state, army):
+		return Vengeance.plunder(content, state, army, site)
+	Vengeance.wronged(content, state, army.owner, previous, site.pos)
 	var turned: GameEvent = Relations.hostile_act(content, state, army.owner, previous, content.relation_site_taken)
 	if turned != null:
 		events.append(turned)
@@ -332,6 +354,7 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	var fled: GameEvent = Settlers.flee(content, state, site, army)
 	site.owner = army.owner
 	events.append(GameEvent.make(GameEvent.SITE_CAPTURED, {"site": site.id, "player": army.owner, "from": previous}))
+	events.append_array(Cult.after_conquest(content, state, army, site))
 	if eggs != null:
 		events.append(eggs)
 	if fled != null:
@@ -368,11 +391,11 @@ static func gate_crossed(army: ArmyState, from_world: int) -> GameEvent:
 
 
 ## Armies on [param pos] that [param owner] may attack ([method Relations.can_attack]: not its own, not its
-## friends' or allies'; independents always).
+## friends' or allies'; independents always). Ships with nobody aboard are no enemies ([Ships]).
 static func hostile_armies_at(content: ContentDB, state: GameState, pos: WorldPos, owner: int) -> Array[ArmyState]:
 	var found: Array[ArmyState] = []
 	for army: ArmyState in state.armies_at(pos):
-		if Relations.can_attack(content, state, owner, army.owner):
+		if Relations.can_attack(content, state, owner, army.owner) and not Ships.adrift(content, army):
 			found.append(army)
 	return found
 

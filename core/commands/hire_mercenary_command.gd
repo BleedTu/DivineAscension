@@ -35,9 +35,8 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	if offer == null or not owner.offers.has(offer_id):
 		return CommandResult.refused(Lang.t("Those mercenaries are not for hire this month."))
 	var site: SiteState = state.get_site(site_id)
-	var site_def: SiteDef = content.get_site(site.def_id) if site != null else null
-	if site == null or site.owner != player or site_def == null or not site_def.recruit:
-		return CommandResult.refused(Lang.t("Mercenaries come to a citadel of yours."))
+	if site == null or site.owner != player or not Mercenaries.come_to(content, state, offer, site):
+		return CommandResult.refused(Lang.t("Mercenaries come to a citadel of yours.") if offer.race.is_empty() else Lang.t("They come only to a town of their people that you hold."))
 	var unit: UnitDef = content.get_unit(offer.unit)
 	if unit == null:
 		return CommandResult.refused(Lang.t("Nobody answers that offer."))

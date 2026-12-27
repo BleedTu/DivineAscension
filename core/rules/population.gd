@@ -285,6 +285,10 @@ static func release(state: GameState, site: SiteState) -> void:
 static func births(content: ContentDB, region: RegionMap.Region, room_percent: int = 100) -> Dictionary[String, int]:
 	var born: Dictionary[String, int] = {}
 	for race: String in region.free:
+		# Slaves have no children of their own.
+		if region.enslaves(race):
+			born[race] = 0
+			continue
 		born[race] = floori(_grown(content, region, race, room_percent) / 100.0)
 	return born
 
@@ -311,6 +315,8 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 				continue
 			var room_percent: int = Housing.births_percent(content, Housing.of(content, state, Vector2i(world, index)))
 			for race: String in region.free.keys():
+				if region.enslaves(race):
+					continue
 				var parts: int = _grown(content, region, race, room_percent)
 				region.grown[race] = parts % 100
 				region.free[race] += floori(parts / 100.0)

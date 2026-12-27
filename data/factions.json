@@ -46,6 +46,21 @@
 				"ledger": { "months": 12, "tolerated": 400, "pay_months": 6, "site_months": 12 }
 			}
 		},
+		{ "id": "sunken_cult", "name": "Children of the Sunken City", "color": "#3f8f86", "commander": "dream_herald", "start_site": "old_dock", "rival": false,
+		  "start_units": [ { "unit": "lesser_cultist", "count": 1 } ],
+		  "start_resources": { "gold": 80, "food": 60, "wood": 20, "blue_gems": 4 },
+		  "recruits": ["lesser_cultist", "tidewright"], "start_builders": ["tidewright"],
+		  "relations": { "naga": "irredeemable" },
+		  "cult": { "_comment": "What it does: core/rules/cult.gd. cube = the artifact its hero carries, risen = what it is when it has come back after his death, returns = after how many months, to a commander at one of the homes or beneath the sea. levels = what the hero is once the Cube has counted so many sacrifices. reach = how many tiles away a pool or an altar gets captives from those homes. captives = held at its home at the start; catches = percent of the fallen dragged off, conquest = percent of the people of a place taken; taking = what an army told to drags off each month of a region: percent of its free people at full control, at least least for 100 soldiers. changed = what captives become who drink the changed water (shares; each is drawn by itself). secrets = hidden corruption and infiltrated towns, explained in core/content/cult_def.gd (agent_region, agent_town and fades in tenths of a percent). paths = cultists who rise by captives they sacrifice themselves: into what, steps = [from so many on, percent each offering].",
+			"cube": "perfect_cube", "risen": "risen_cube", "returns": 3, "homes": ["old_dock", "dock", "harbour", "port", "drowned_pens", "smugglers_cove"], "reach": 12,
+			"levels": [ { "unit": "dream_herald" }, { "unit": "dream_herald_2", "sacrifices": 2000 } ],
+			"captives": 40, "catches": 50, "conquest": 10, "taking": { "percent": 20, "least": 12 },
+			"changed": { "undead_servant": 220, "deep_one_ravager": 400, "deep_one_spearfisher": 200, "deep_one_lurker": 95, "deep_one_reefguard": 70, "deep_one_devourer": 10, "deep_one_tidecaller": 5 },
+			"secrets": { "spies": ["tentacle_cultist"], "town_from": 30, "agent_region": 20, "agent_town": 40, "region_helps": 5, "fades": 10, "risk": 5, "near": 2, "risk_near": 5,
+				"risk_each": 5, "risk_troops": 15, "hunters": 8, "captain": "captain", "hunt_months": 2, "rises_from": 50, "fights": 50, "commoner": "militia", "helper": "lesser_cultist",
+				"comes": 10, "rises_region": 20, "wrecks": ["guard_tower", "dock", "harbour", "port"], "wreck_costs": 10, "wreck_months": 3, "seen": 10, "seen_coming": 5, "seen_wreck": 25, "purge_blow": 15,
+				"veil_control": 20, "veil_corrupts": 20, "unknown_from": 10 },
+			"paths": { "lesser_cultist": { "into": "tentacle_cultist", "steps": [[30, 10], [60, 25], [100, 50]] }, "tentacle_cultist": { "into": "cultist_abomination", "steps": [[100, 5], [200, 15], [300, 30], [450, 50]] } } } },
 		{
 			"id": "empire", "name": "The Empire (placeholder)", "color": "#b8323a", "npc": true, "worlds": ["mortal_realm"],
 			"commander": "captain",
@@ -104,9 +119,9 @@
 		{ "id": "naga", "name": "The Drowned Dynasty", "color": "#2f8f6a", "npc": true, "worlds": ["underwater"], "commander": "naga_queen",
 		  "start_resources": {"gold": 1400, "food": 320},
 		  "recruits": ["naga_spearmaster", "naga_elder", "naga_guard", "naga_bladedancer", "naga_tidehunter", "naga_venomseer", "naga_constrictor", "naga_shellbreaker", "naga_gatherer"],
-		  "prices": {"naga_gatherer": {"gold": 4, "food": 2}, "naga_guard": {"gold": 12, "food": 3}, "naga_bladedancer": {"gold": 18, "food": 4}, "naga_tidehunter": {"gold": 14, "food": 3},
-			"naga_venomseer": {"gold": 18, "food": 4}, "naga_constrictor": {"gold": 45, "food": 10}, "naga_shellbreaker": {"gold": 60, "food": 12},
-			"naga_spearmaster": {"gold": 120, "food": 10}, "naga_elder": {"gold": 120, "food": 10}},
+		  "prices": {"naga_gatherer": {"gold": 4, "food": 2}, "naga_guard": {"gold": 12, "food": 4}, "naga_bladedancer": {"gold": 18, "food": 5}, "naga_tidehunter": {"gold": 14, "food": 4},
+			"naga_venomseer": {"gold": 18, "food": 5}, "naga_constrictor": {"gold": 45, "food": 12}, "naga_shellbreaker": {"gold": 60, "food": 15},
+			"naga_spearmaster": {"gold": 120, "food": 14}, "naga_elder": {"gold": 120, "food": 14}},
 		  "patrols": {"count": 2, "units": {"naga_spearmaster": 1, "naga_guard": 6, "naga_bladedancer": 4, "naga_tidehunter": 4}, "from": ["naga_palace", "jewel_workshops"]},
 		  "gathering": {"band": "naga_gatherers", "count": 2, "units": {"naga_gatherer": 7, "naga_guard": 3, "naga_tidehunter": 1}, "from": ["naga_palace"],
 			"sites": ["kelp_beds", "seal_rookery", "sea_glass_grotto"], "stay": [3, 4], "rest": [4, 12]},
@@ -116,7 +131,16 @@
 			"heartland": {"core": ["naga_palace", "naga_city", "temple_of_neptune"], "sacred": ["naga_palace", "temple_of_neptune"], "around": 8, "close": 2},
 			"alarm": {"near": 3, "within": 14, "odds": 1.3, "patience": 6},
 			"caravans": {"band": "naga_caravan", "to": ["naga_palace", "naga_city", "naga_town"], "units": {"naga_gatherer": 6, "naga_guard": 3, "naga_tidehunter": 1},
-				"ground": ["kelp_clearing", "kelp_forest", "seagrass"], "cutting": [2, 3], "feeds": 18, "start": 14, "most": 20, "goods": {"food": 12}},
+				"farms": ["kelp_farm", "kelp_beds"], "ground": ["kelp_clearing", "kelp_forest", "seagrass"], "cutting": [2, 3], "feeds": 18, "wild": 6, "late": 2, "calm": 24,
+				"steps": [{}, {"naga_gatherer": 2, "naga_guard": 3, "naga_tidehunter": 1}, {"naga_gatherer": 3, "naga_guard": 6, "naga_tidehunter": 3, "naga_bladedancer": 2},
+					{"naga_gatherer": 4, "naga_spearmaster": 1, "naga_guard": 9, "naga_tidehunter": 5, "naga_bladedancer": 4}], "start": 14, "most": 20, "goods": {"food": 12}},
+			"vengeance": {"caravan": 10, "army": 15, "site": 30, "fade": 2, "peace": 6, "hunt_from": 20, "land_from": 50,
+				"recall": ["naga_outpost"], "recall_within": 24, "recall_keep": 2, "recall_bands": ["naga_raiders", "naga_searchers"],
+				"hunters": {"band": "naga_hunters", "units": {"naga_spearmaster": 1, "naga_guard": 9, "naga_bladedancer": 6, "naga_tidehunter": 6, "naga_constrictor": 1},
+					"ground": ["terrace_steps", "serpent_halls", "kelp_clearing", "kelp_forest", "cold_rock", "sand_shelf", "seagrass", "coral_reef", "abyssal_plain", "vent_field"],
+					"radius": 7, "odds": 0.9, "stay": [6, 10], "flees": 50},
+				"raiders": {"band": "naga_avengers", "units": {"naga_spearmaster": 2, "naga_guard": 14, "naga_bladedancer": 9, "naga_tidehunter": 9, "naga_constrictor": 2},
+					"radius": 6, "odds": 1.0, "stay": [5, 7], "flees": 60, "hurt": 60, "takes": {"gold": 1, "food": 1}, "kills": 4}},
 			"refugees": {"band": "naga_refugees", "unit": "naga_gatherer", "to": ["naga_city", "naga_palace", "naga_town"], "percent": 75},
 			"settlers": {"band": "naga_settlers", "escort": {"naga_guard": 4, "naga_tidehunter": 2}, "most": 60, "cost_each": {"gold": 400, "stone": 120, "food": 100}},
 			"journey": {"band": "naga_journey", "to": "temple_of_neptune", "every": 24, "stay": 2, "share": 65, "cost": {"gold": 60, "food": 30}}},
@@ -144,7 +168,7 @@
 			"lost": {"band": "deep_hunters", "size": [10, 18], "ground": ["ruin_streets", "collapsed_halls"], "radius": 8, "odds": 1.0, "moves": 40, "deep": {"ground": ["abyssal_plain"], "radius": 14, "percent": 25}},
 			"hunts": {"ground": ["kelp_forest", "kelp_clearing"], "chance": 3, "reach": 50, "stay": [4, 8], "catches": 50},
 			"taking": {"rest": [8, 20], "stay": [3, 6], "odds": 1.2, "reach": 70, "from": 15, "percent": 20, "least": 12, "flee": 3, "ground": ["terrace_steps", "serpent_halls", "kelp_clearing", "kelp_forest", "cold_rock", "sand_shelf", "seagrass", "abyssal_plain"]},
-			"changing": {"percent": 10, "kinds": {"deep_one_ravager": 5, "deep_one_spearfisher": 3, "deep_one_lurker": 2, "deep_one_reefguard": 1}}
+			"changing": {"percent": 10, "kinds": {"deep_one_ravager": 500, "deep_one_spearfisher": 300, "deep_one_lurker": 120, "deep_one_reefguard": 65, "deep_one_devourer": 10, "deep_one_tidecaller": 5}}
 		  } }
 	]
 }

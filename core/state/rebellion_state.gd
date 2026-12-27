@@ -6,6 +6,8 @@ extends RefCounted
 var against: int = -1
 var class_id: String = ""
 var place: Vector2i = Vector2i(-1, -1)
+## Their race when they are strangers to their ruler ([Governance]); "" for the usual people.
+var race: String = ""
 ## The site id of their camp; it may be gone.
 var camp: int = -1
 ## The month it broke out.
@@ -40,6 +42,8 @@ func to_dict() -> Dictionary:
 	var data: Dictionary = {"against": against, "class": class_id, "world": place.x, "region": place.y, "camp": camp, "began": began,
 		"start": start, "strength": strength, "holding": holding, "free": free, "fleeing": fleeing.duplicate(),
 		"inside": inside.duplicate(), "raider": raider, "raided": raided}
+	if not race.is_empty():
+		data["race"] = race
 	if class_id == ClassesDef.ELITES:
 		var carried: Dictionary = {}
 		for army_id: int in hauls:
@@ -61,6 +65,7 @@ static func from_dict(data: Dictionary) -> RebellionState:
 	made.against = DictRead.get_int(data, "against", -1)
 	made.class_id = DictRead.get_string(data, "class")
 	made.place = Vector2i(DictRead.get_int(data, "world", -1), DictRead.get_int(data, "region", -1))
+	made.race = DictRead.get_string(data, "race")
 	made.camp = DictRead.get_int(data, "camp", -1)
 	made.began = DictRead.get_int(data, "began")
 	made.start = maxi(DictRead.get_int(data, "start", 1), 1)

@@ -24,12 +24,17 @@ const STATS: PackedStringArray = ["hp", "attack", "defense", "strength", "armor"
 ## speed. unhinged (a number): that chance in percent each battle round to strike whoever is nearest, friend or foe.
 ## burning_blows (a number): so much fire damage more with every blow and shot that lands, armour or not. flares (a number): that chance in
 ## percent each battle round to flare up and burn whoever stands beside it, friend or foe.
+## dries_out (a number): a marine one that can come ashore all the same, but loses that many percent of its hit points each month on dry land and does
+## not heal there ([Perils]).
+## hideous (a level): while one of them fights, every enemy has as many points of morale less; of several the highest level counts. It does nothing
+## to who has mental_fortitude (a level) of its level or higher, nor to the unshaken, who have seen worse ([method Battle._behold]).
+## veiled: an army of such units alone is seen by nobody but its player; true_sight: sees them all the same ([Veil]).
 ## alarm_shell: may sound the alarm when a battle lasts long ([Swarm]).
 ## treacherous: a leader who joins every rebellion of leaders and makes all people of their ruler rebel faster ([Usurpers]). An army uses a map rule only when every unit in it has it.
 const RULES: PackedStringArray = ["flying", "swimming", "ethereal", "fearless", "regenerate", "unhealable",
 	"cold_hardy", "heat_hardy", "devoted", "treacherous", "amphibian", "water_breathing", "diving", "marine", "glowing", "pressure_hardy",
 	"aquatic_adapted", "thorns", "bulwark", "lurks", "unshaken", "commands_corrupted", "half_healing", "unhinged", "alarm_shell",
-	"burning_blows", "flares"]
+	"burning_blows", "flares", "dries_out", "hideous", "mental_fortitude", "veiled", "true_sight"]
 const FLYING: String = "flying"
 const SWIMMING: String = "swimming"
 const ETHEREAL: String = "ethereal"
@@ -57,6 +62,11 @@ const UNHINGED: String = "unhinged"
 const ALARM_SHELL: String = "alarm_shell"
 const BURNING_BLOWS: String = "burning_blows"
 const FLARES: String = "flares"
+const DRIES_OUT: String = "dries_out"
+const HIDEOUS: String = "hideous"
+const MENTAL_FORTITUDE: String = "mental_fortitude"
+const VEILED: String = "veiled"
+const TRUE_SIGHT: String = "true_sight"
 
 var id: String = ""
 var name: String = ""
@@ -81,6 +91,8 @@ var wound: bool = false
 var weight: int = 1
 var from_types: PackedStringArray = PackedStringArray()
 var rest: int = 0
+## As a trait of an army it works only for units with one of these tags; empty: for all.
+var only_for: PackedStringArray = PackedStringArray()
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> TraitDef:
@@ -124,9 +136,15 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TraitDef:
 		if not DamageTypes.ALL.has(type_id):
 			errors.append("%s: wound from unknown damage type '%s'" % [where, type_id])
 	def.rest = maxi(DictRead.get_int(data, "rest"), 0)
+	def.only_for = DictRead.get_string_array(data, "for")
 	if def.wound:
 		def.good = false
 	return def
+
+
+## Whether it works for [param unit] when its whole army has it.
+func suits(unit: UnitDef) -> bool:
+	return only_for.is_empty() or Array(only_for).any(func(tag: String) -> bool: return unit.tags.has(tag))
 
 
 ## What the trait does, one line each, for the stats window: "+4 hit points", "Resists poison 100%",

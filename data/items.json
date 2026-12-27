@@ -20,6 +20,8 @@
 		{ "id": "silver_ring", "name": "Silver Ring (placeholder)", "tier": "rare", "slot": "ring", "bonus": { "defense": 1, "magic_resistance": 1 } },
 		{ "id": "two_handed_sword", "name": "Two-handed Sword (placeholder)", "tier": "rare", "slot": "weapon", "two_handed": true, "bonus": { "attack": 2, "strength": 4 } },
 		{ "id": "travellers_bag", "name": "Traveller's Bag (placeholder)", "tier": "special", "slot": "relic", "room": 8 },
+		{ "id": "perfect_cube", "name": "The Perfect Cube", "tier": "unique", "unique": true, "slot": "relic", "bound": true, "description": "Perfect on all sides. It counts who is given to it." },
+		{ "id": "risen_cube", "name": "The Cube, back from the sea", "tier": "unique", "unique": true, "slot": "consumable", "bound": true, "makes_hero": true, "description": "It has swum up out of the dark, and it is waiting. He is still in there. The commander who uses it becomes the Herald: with all he knew, but none of what was given to the Cube." },
 		{ "id": "pill_of_command", "name": "Pill of Command (placeholder)", "tier": "legendary", "slot": "consumable", "makes_commander": true },
 		{ "id": "ethereal_cloak", "name": "Ethereal Cloak (placeholder)", "tier": "unique", "slot": "body", "unique": true, "traits": ["ethereal"], "resist": { "slashing": 70, "piercing": 70, "blunt": 70 } },
 		{ "id": "living_flame", "name": "Living Flame", "tier": "unique", "slot": "relic", "unique": true, "fuses": "living_flame",
@@ -28,7 +30,7 @@
 		  "description": "Teaches a wizard to set an anchor in the Mortal Realm and to return to it with a whole army from anywhere in it, also from above and beneath it, but not from other worlds. It can be learned in a library, once there is one." },
 		{ "id": "shovel", "name": "Shovel", "slot": "tool", "digs": true },
 		{ "id": "treasure_map", "name": "Treasure Map", "tier": "rare", "slot": "map", "shows": "sunken_treasure" },
-		{ "id": "eye_of_the_creator", "name": "Fragment: the Creator's Eye", "slot": "head", "unique": true, "bonus": { "magic_resistance": 6 }, "income": { "white_gems": 1 } },
+		{ "id": "eye_of_the_creator", "name": "Fragment: the Creator's Eye", "slot": "head", "unique": true, "bonus": { "magic_resistance": 6 }, "traits": ["true_sight"], "income": { "white_gems": 1 } },
 		{ "id": "hand_of_the_creator", "name": "Fragment: the Creator's Hand", "slot": "hands", "unique": true, "bonus": { "attack": 4, "strength": 3 }, "income": { "red_gems": 1 } },
 		{ "id": "heart_of_the_creator", "name": "Fragment: the Creator's Heart", "slot": "body", "unique": true, "bonus": { "armor": 4, "morale": 6 }, "income": { "white_gems": 2 } }
 	],

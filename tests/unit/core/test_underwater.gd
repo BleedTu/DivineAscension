@@ -390,7 +390,7 @@ func test_half_a_strength_carries_through_the_water() -> void:
 	assert_eq(RegionControl.parts_at(game.content, state, 0, 0, site.pos.cell).water, roundi(RegionControl.parts_at(game.content, state, 0, below, site.pos.cell).total() / 2.0))
 	for _month: int in 12:
 		RegionControl.month_passed(game.content, state)
-	assert_gte(RegionControl.goods_of(state, 0, site), held, "holding it brings its goods")
+	assert_gte(RegionControl.goods_of(game.content, state, 0, site), held, "holding it brings its goods")
 	for world: int in [0, below] as Array[int]:
 		assert_eq(state.worlds[world].regions.strength_at(0, tile), RegionControl.parts_at(game.content, state, 0, world, site.pos.cell).total(),
 			"tile by tile and all at once come to the same")

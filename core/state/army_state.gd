@@ -89,6 +89,9 @@ var battle_order: String = ORDER_AUTO
 ## The kind of enemy its units prefer when they have a choice: [constant UnitDef.FRONT], [constant UnitDef.MID],
 ## [constant UnitDef.BACK] (by the enemy unit's rank), or "" for none.
 var battle_focus: String = ""
+## From which side of the enemy's ships its people come when they have no ship themselves ([Decks]): [constant FLANK_LEFT],
+## [constant FLANK_RIGHT] or "" for both.
+var flank: String = ""
 ## The number key the player gave its commander (1 to 9; 0: none, they get the next free one), and the group that shares it (0:
 ## none). See [Hotkeys].
 var hotkey: int = 0
@@ -100,6 +103,16 @@ var told: Array[int] = []
 ## A builder's plans, the next first, and whether they wait with them because they were sent away by hand.
 var works: Array[BuildPlan] = []
 var waits: bool = false
+## Whoever hunts a cultist: the month they go home ([Infiltration]); 0 for all others. And whether it attacks a town from within, this very moment.
+var posse: int = 0
+var within: bool = false
+## People a cult's army drags along, by race ([Cult]); bands have theirs in [member BandState.captives].
+var captives: Dictionary[String, int] = {}
+## Whether its Deep Ones eat the people around it each month, and whether they drag them off ([Hunger]).
+var eats: bool = false
+var takes: bool = false
+## The last month in which everybody sees it although it is veiled ([Veil]).
+var bared: int = -1
 ## Traits every unit of the army has while in it (data/traits.json id -> months left, 0: for good; [Traits]).
 var traits: Dictionary[String, int] = {}
 ## For independents that move over the map: what they are up to ([Bands]). Null for everyone else. Setting it keeps [GameState]'s list of them right.
@@ -132,6 +145,9 @@ class Squad:
 		return squad
 
 
+const FLANK_LEFT: String = "left"
+const FLANK_RIGHT: String = "right"
+const FLANKS: PackedStringArray = ["", FLANK_LEFT, FLANK_RIGHT]
 const ORDER_AUTO: String = "auto"
 const ORDER_ADVANCE: String = "advance"
 const ORDER_HIT_AND_RUN: String = "hit_and_run"
@@ -278,10 +294,11 @@ static func changed_since(since: int) -> Variant:
 	return _log.slice(since - _logged_from)
 
 
-## Action points the army gets each month: the slowest unit sets the pace, and worn items can add to it.
+## Action points the army gets each month: the slowest unit sets the pace, and worn items can add to it. At sea the slowest ship does.
 ## (Leaderless troops keep theirs too, though they cannot move: a commander who takes them in is held to it.)
 func max_ap(content: ContentDB) -> int:
 	var slowest: int = 0
+	var ship: int = 0
 	# Ordinary units of the kind just looked at are as fast as it.
 	var plain: bool = traits.is_empty()
 	var bearers: Dictionary[int, bool] = {}
@@ -302,10 +319,16 @@ func max_ap(content: ContentDB) -> int:
 			var as_it_is: UnitDef = content.get_unit(unit.def_id)
 			var its_move: int = as_it_is.move if as_it_is != null else 1
 			slowest = its_move if slowest == 0 else mini(slowest, its_move)
+			if as_it_is != null and as_it_is.carries > 0:
+				ship = its_move if ship == 0 else mini(ship, its_move)
 			continue
 		var def: UnitDef = Traits.fighting_def(content, self, unit)
 		var move: int = def.move if def != null else 1
 		slowest = move if slowest == 0 else mini(slowest, move)
+		if def != null and def.carries > 0:
+			ship = move if ship == 0 else mini(ship, move)
+	if ship > 0:
+		slowest = ship
 	slowest += Items.army_move(content, self)
 	return maxi(slowest, 1) if not is_empty() else 0
 
@@ -313,11 +336,14 @@ func max_ap(content: ContentDB) -> int:
 ## [method max_ap] while its units are only counted and nothing but their kinds decides it.
 func pace_asleep(content: ContentDB) -> int:
 	if _pace == 0:
+		var ship: int = 0
 		for squad: Squad in _squads:
 			var kind: UnitDef = content.get_unit(squad.def_id)
 			var its_pace: int = kind.move if kind != null else 1
 			_pace = its_pace if _pace == 0 else mini(_pace, its_pace)
-		_pace = maxi(_pace, 1)
+			if kind != null and kind.carries > 0:
+				ship = its_pace if ship == 0 else mini(ship, its_pace)
+		_pace = maxi(ship if ship > 0 else _pace, 1)
 	return _pace
 
 
@@ -485,6 +511,8 @@ func to_dict() -> Dictionary:
 		data["battle_order"] = battle_order
 	if not battle_focus.is_empty():
 		data["battle_focus"] = battle_focus
+	if not flank.is_empty():
+		data["flank"] = flank
 	if hotkey != 0:
 		data["hotkey"] = hotkey
 	if group != 0:
@@ -499,6 +527,16 @@ func to_dict() -> Dictionary:
 		data["waits"] = true
 	if not traits.is_empty():
 		data["traits"] = traits.duplicate()
+	if not captives.is_empty():
+		data["captives"] = captives.duplicate()
+	if eats:
+		data["eats"] = true
+	if takes:
+		data["takes"] = true
+	if bared >= 0:
+		data["bared"] = bared
+	if posse > 0:
+		data["posse"] = posse
 	if band != null:
 		data["band"] = band.to_dict()
 	return data
@@ -533,6 +571,8 @@ static func from_dict(data: Dictionary) -> ArmyState:
 	army.battle_order = order if ORDERS.has(order) else ORDER_AUTO
 	var focus: String = DictRead.get_string(data, "battle_focus")
 	army.battle_focus = focus if FOCUSES.has(focus) else ""
+	var beside: String = DictRead.get_string(data, "flank")
+	army.flank = beside if FLANKS.has(beside) else ""
 	army.hotkey = clampi(DictRead.get_int(data, "hotkey"), 0, 9)
 	army.group = maxi(DictRead.get_int(data, "group"), 0)
 	if data.has("goal"):
@@ -543,6 +583,11 @@ static func from_dict(data: Dictionary) -> ArmyState:
 		army.works.append(BuildPlan.from_dict(entry))
 	army.waits = DictRead.get_bool(data, "waits", false)
 	army.traits = UnitState.traits_from(DictRead.get_dict(data, "traits"))
+	army.eats = DictRead.get_bool(data, "eats")
+	army.takes = DictRead.get_bool(data, "takes")
+	army.bared = DictRead.get_int(data, "bared", -1)
+	army.posse = maxi(DictRead.get_int(data, "posse"), 0)
+	army.captives = RegionMap.people_from(DictRead.get_dict(data, "captives"))
 	if data.has("band"):
 		army.band = BandState.from_dict(DictRead.get_dict(data, "band"))
 	return army

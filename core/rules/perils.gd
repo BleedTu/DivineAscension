@@ -27,6 +27,8 @@ static func exposed_to(content: ContentDB, state: GameState, army: ArmyState) ->
 	var terrain: TerrainDef = content.get_terrain(state.worlds[army.pos.world].terrain_at(army.pos.cell))
 	if terrain == null or terrain.harm_percent <= 0 or (terrain.harm_type != PRESSURE and sheltered(content, state, army)):
 		return null
+	if terrain.harm_type == PRESSURE and Cult.gated(content, state, army.owner, army.pos):
+		return null
 	return terrain
 
 
@@ -38,6 +40,31 @@ static func sheltered(content: ContentDB, state: GameState, army: ArmyState) -> 
 					or not Relations.can_attack(content, state, army.owner, site.owner)):
 				return true
 	return false
+
+
+## Whether [param army] stands on dry land, where those who live in the sea dry out ([constant TraitDef.DRIES_OUT]).
+static func dries(content: ContentDB, state: GameState, army: ArmyState) -> bool:
+	if army.owner < 0 or Depths.sea_of(content, state, army.pos.world) != null or (state.leviathan != null and army.pos.world == state.leviathan.world):
+		return false
+	var below: int = Depths.beneath(state, army.pos.world)
+	var sea: SeaDef = Depths.sea_of(content, state, below) if below >= 0 else null
+	return sea == null or not sea.is_sea(state.worlds[army.pos.world].terrain_at(army.pos.cell))
+
+
+static func _dry_out(content: ContentDB, state: GameState, army: ArmyState, events: Array[GameEvent]) -> void:
+	if (army.asleep() and army.squads().all(func(squad: ArmyState.Squad) -> bool: return not content.get_unit(squad.def_id).has_rule(TraitDef.DRIES_OUT))) \
+			or not dries(content, state, army):
+		return
+	var losses: Dictionary[int, int] = {}
+	for unit: UnitState in army.units:
+		var def: UnitDef = content.get_unit(unit.def_id)
+		if def == null or not def.has_rule(TraitDef.DRIES_OUT):
+			continue
+		var monthly: float = def.hp * def.rule(TraitDef.DRIES_OUT) / 100.0
+		var offset: float = fmod(unit.id * 0.618034, 1.0)
+		losses[unit.id] = floori(monthly * (state.turn + 1) + offset) - floori(monthly * state.turn + offset)
+	if not losses.is_empty():
+		hurt(content, state, army, losses, {"why": "dry"}, events)
 
 
 ## The share of its most hit points (percent) a unit like [param def] loses to [param percent] of [param type] harm.
@@ -54,6 +81,7 @@ static func wear_down(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	for army: ArmyState in state.owned_armies():
 		var terrain: TerrainDef = exposed_to(content, state, army)
 		if terrain == null:
+			_dry_out(content, state, army, events)
 			continue
 		var losses: Dictionary[int, int] = {}
 		for unit: UnitState in army.units:
