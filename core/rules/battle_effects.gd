@@ -72,7 +72,7 @@ static func apply(fighter: Battle.Fighter, kind: String, power: int, rounds: int
 		if rng.range_int(1, 20) <= stat:
 			return "resisted"
 	if kind == AFRAID:
-		return "routed" if rng.range_int(1, 20) > fighter.def.morale + 6 - power * 2 else "resisted"
+		return "routed" if rng.range_int(1, 20) > fighter.morale() + 6 - power * 2 else "resisted"
 	var lasting: int = rounds if rounds > 0 else DEFAULT_ROUNDS[kind]
 	if fighter.statuses.has(kind):
 		var status: Status = fighter.statuses[kind]

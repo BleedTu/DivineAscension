@@ -38,6 +38,8 @@ class SiteRule:
 	## One within [member within] of each of those sites first (rather on the first terrain than on the others), then each of the others as near to one placed already, as a chain; [member apart]
 	## tiles from each other. None where there is no room.
 	var chain: bool = false
+	## [member count] of them near each site of [member near], not near any of them.
+	var every: bool = false
 	var apart: int = 0
 	## Terrains it keeps [member clear] tiles away from, where the map has room.
 	var clear_of: PackedStringArray = PackedStringArray()
@@ -153,6 +155,9 @@ var sealed: bool = false
 ## Players do not see this world (in the world list) until they learn this secret (data/secrets.json);
 ## "" for always shown. The rules do not depend on it.
 var hidden_until: String = ""
+## It is inside something that is on another world ([Leviathan]): no game starts on it and nothing is made with it, and only whoever is in there
+## or owns it sees it among their worlds.
+var inside: bool = false
 ## Site placed under each player's starting army (their first citadel); "" for none.
 var start_site: String = ""
 ## Minimum tiles between two sites (and between a site and a start).
@@ -212,6 +217,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 	def.start_site = DictRead.get_string(generator, "start_site")
 	def.sealed = DictRead.get_bool(data, "sealed", false)
 	def.hidden_until = DictRead.get_string(data, "hidden_until")
+	def.inside = DictRead.get_bool(data, "inside", false)
 	def.site_spacing = DictRead.get_int(generator, "site_spacing", 2)
 	def.site_percent = clampi(DictRead.get_int(generator, "site_percent", 100), 0, 500)
 	for entry: Dictionary in DictRead.get_dict_array(generator, "sites"):
@@ -226,6 +232,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 			rule.ring = PackedStringArray([DictRead.get_string(entry, "ring")])
 		rule.near = DictRead.get_string(entry, "near")
 		rule.within = maxi(DictRead.get_int(entry, "within"), 0)
+		rule.every = DictRead.get_bool(entry, "every", false)
 		rule.chain = DictRead.get_bool(entry, "chain", false)
 		var around: Dictionary = DictRead.get_dict(entry, "amid")
 		rule.amid = DictRead.get_string_array(around, "terrain")
@@ -258,6 +265,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 	def.below = def.subworld_of if def.layer == ABOVE else ""
 	if def.id.is_empty():
 		errors.append("world entry without an id")
+	if def.inside:
+		return def
 	if def.width < 8 or def.height < 8:
 		errors.append("world '%s': map must be at least 8x8" % def.id)
 	if def.elevation_bands.is_empty() and def.layout == null and def.clouds == null and def.sea == null:

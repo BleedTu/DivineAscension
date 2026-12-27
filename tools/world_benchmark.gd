@@ -24,7 +24,7 @@ func _initialize() -> void:
 		setup.roaming = true
 		setup.fog = true
 		for seat: int in 2 + game_seed % 3:
-			setup.add_seat("P%d" % seat, content.faction_order[seat % content.faction_order.size()], seat > 0)
+			setup.add_seat("P%d" % seat, content.faction_order[seat % 3], seat > 0)
 		var began: int = Time.get_ticks_usec()
 		var core: GameCore = GameCore.new_game(content, setup)
 		var took: int = roundi((Time.get_ticks_usec() - began) / 1000.0)

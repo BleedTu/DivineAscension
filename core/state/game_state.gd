@@ -46,6 +46,8 @@ var regions: bool = false
 ## Whether independents move over the map and wild animals appear ([Bands], from [member GameSetup.roaming]), and for how
 ## many months yet none appear on each world.
 var roaming: bool = false
+## The Leviathan ([Leviathan]); null in games without one.
+var leviathan: LeviathanState = null
 var wildlife_rest: Dictionary[int, int] = {}
 ## Tiles beneath the sea (x, y, world) where players killed something, and the month from which new life may come near again ([SeaLife]).
 var quiet_grounds: Dictionary[Vector3i, int] = {}
@@ -217,12 +219,13 @@ func attacking_armies() -> Array[ArmyState]:
 
 
 ## The sites on world [param world], in id order.
-func sites_on(world: int) -> Array[SiteState]:
+## Without the hidden ones ([Infiltration]), of which no rule may know, unless [param all].
+func sites_on(world: int, all: bool = false) -> Array[SiteState]:
 	_index_sites()
 	var found: Array[SiteState] = []
 	if _sites_by_world.has(world):
 		found.assign(_sites_by_world[world])
-	return found
+	return found if all or not SiteState.any_hidden else found.filter(func(site: SiteState) -> bool: return not site.hidden)
 
 
 ## The sites on the tiles [param tiles] of world [param world]. Looks through the tiles or through the world's
@@ -691,6 +694,8 @@ func to_dict() -> Dictionary:
 	if roaming:
 		data["roaming"] = true
 		data["wildlife_rest"] = wildlife_rest.duplicate()
+	if leviathan != null:
+		data["leviathan"] = leviathan.to_dict()
 	if not buried.is_empty():
 		var graves: Array[Array] = []
 		for at: Vector3i in buried:
@@ -719,6 +724,8 @@ static func from_dict(data: Dictionary) -> GameState:
 	state.fog = DictRead.get_bool(data, "fog", false)
 	state.regions = DictRead.get_bool(data, "regions", false)
 	state.roaming = DictRead.get_bool(data, "roaming", false)
+	if data.has("leviathan"):
+		state.leviathan = LeviathanState.from_dict(DictRead.get_dict(data, "leviathan"))
 	for entry: Dictionary in DictRead.get_dict_array(data, "ground"):
 		var items: Array = []
 		for item: Dictionary in DictRead.get_dict_array(entry, "items"):

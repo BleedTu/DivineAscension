@@ -27,8 +27,19 @@ class Region:
 	var hungry: int = 0
 	## The specialists among the people, by race: they live here beside the free ones and the workers ([Classes]).
 	var elites: Dictionary[String, int] = {}
+	## The races whose people live here as slaves, whatever they are elsewhere ([Governance]).
+	var bound: PackedStringArray = PackedStringArray()
 	## How commoners and elites feel, by class ([Classes]).
 	var moods: Dictionary[String, ClassMood] = {}
+	## How far each cult has corrupted it in secret, by player, in tenths of a percent ([Infiltration]).
+	var corruption: Dictionary[int, int] = {}
+	## Those who are changing, by player whose cult they belong to ([Changing]): how many tenths of a percent the ruler discovered, whether they come to
+	## the cult (1), and the month in which they last wrecked something.
+	var known: Dictionary[int, int] = {}
+	var comes: Dictionary[int, int] = {}
+	var struck: Dictionary[int, int] = {}
+	## Points of happiness its people hold against each player whose Deep Ones ate of them; they fade ([Hunger]).
+	var eaten_by: Dictionary[int, int] = {}
 	## The last player the people obeyed (or nobody), [constant UNKNOWN_MASTER] when never looked at.
 	var obeys: int = UNKNOWN_MASTER
 	## Who else they obeyed before; and how many more people came than left last month ([Migration]).
@@ -41,6 +52,17 @@ class Region:
 		var count: int = 0
 		for race: String in free:
 			count += free[race]
+		return count
+
+	## Whether people of [param race] are slaves here.
+	func enslaves(race: String) -> bool:
+		return race == Classes.SLAVE or bound.has(race)
+
+	## How many of [param home] (race -> how many) are slaves here.
+	func slaves_among(home: Dictionary[String, int]) -> int:
+		var count: int = 0
+		for race: String in home:
+			count += home[race] if enslaves(race) else 0
 		return count
 
 	func elite_people() -> int:
@@ -242,9 +264,24 @@ func to_dict() -> Dictionary:
 		var people: Array[Array] = []
 		for region: Region in list:
 			people.append([region.free.duplicate(), region.grown.duplicate(), 0, Array(region.history), region.start, region.fed,
-				region.hungry, region.elites.duplicate(), ClassMood.told(region.moods), region.obeys, Array(region.ruled), region.moved])
+				region.hungry, region.elites.duplicate(), ClassMood.told(region.moods), region.obeys, Array(region.ruled), region.moved, Array(region.bound), _pairs(region.corruption),
+				_pairs(region.eaten_by), [] if region.known.is_empty() and region.comes.is_empty() and region.struck.is_empty() else [_pairs(region.known), _pairs(region.comes), _pairs(region.struck)]])
 		data["people"] = people
 	return data
+
+
+static func _pairs(numbers: Dictionary[int, int]) -> Array:
+	var told: Array = []
+	for key: int in numbers:
+		told.append_array([key, numbers[key]])
+	return told
+
+
+## Reads what [method _pairs] wrote.
+static func _read_pairs(told: Variant, into: Dictionary[int, int]) -> void:
+	var numbers: Array = told if told is Array else []
+	for at: int in range(0, numbers.size() - 1, 2):
+		into[roundi(DictRead.to_float(numbers[at]))] = roundi(DictRead.to_float(numbers[at + 1]))
 
 
 ## People by race as saved.
@@ -329,6 +366,20 @@ static func from_dict(data: Dictionary, tile_count: int) -> RegionMap:
 				var rulers: Array = told[10]
 				made.list[index].ruled = _numbers(rulers)
 				made.list[index].moved = roundi(DictRead.to_float(told[11]))
+			if told.size() > 12 and told[12] is Array:
+				var races: Array = told[12]
+				for race: Variant in races:
+					made.list[index].bound.append(str(race))
+			if told.size() > 13:
+				_read_pairs(told[13], made.list[index].corruption)
+			if told.size() > 14:
+				_read_pairs(told[14], made.list[index].eaten_by)
+			if told.size() > 15 and told[15] is Array:
+				var orders: Array = told[15]
+				if orders.size() == 3:
+					_read_pairs(orders[0], made.list[index].known)
+					_read_pairs(orders[1], made.list[index].comes)
+					_read_pairs(orders[2], made.list[index].struck)
 			# Saves from before the numbers were remembered have none.
 			if told.size() > 3 and told[3] is Array:
 				var before: Array = told[3]

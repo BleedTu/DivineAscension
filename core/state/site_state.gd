@@ -4,6 +4,8 @@ extends RefCounted
 
 ## Counts every change of any site's kind, tile or owner, so [GameState]'s indexes know to rebuild.
 static var changes: int = 0
+## Some site was hidden since the program started: only then are they looked for.
+static var any_hidden: bool = false
 ## The sites of the last changes, one entry a change, so those indexes can file these anew instead of all (as [ArmyState] does). The first entry is
 ## change number [member _logged_from] + 1. Whoever raises [member changes] by hand is not in it: then the indexes are made whole.
 static var _log: Array[SiteState] = []
@@ -29,10 +31,12 @@ var owner: int = GameState.NOBODY:
 		_changed()
 ## Its own name ([TownNames]); "" for one called by its kind.
 var name: String = ""
-## Turn this site last recruited on; -1 for never.
+## Turn this site last recruited on, or a pool of a cult got its offering ([Cult]); -1 for never.
 var recruited_turn: int = -1
 ## Groups recruited here on [member recruited_turn].
 var recruited_count: int = 0
+## Turn a ship was last built here ([BuildShipCommand]); -1 for never.
+var ship_turn: int = -1
 ## Months since a lair last grew.
 var lair_age: int = 0
 ## Its loot (data/sites.json "loot") has been rolled; it is only rolled once.
@@ -50,6 +54,8 @@ var eggs: int = 0
 var royal: int = 0
 ## How many months the food of a place that lives on caravans lasts ([Caravans]); from 0 down how long it has had none, [constant NO_LARDER] for all others.
 var larder: int = NO_LARDER
+## The month by which its caravan should be back ([Caravans]); 0: none is out.
+var due: int = 0
 ## Its people fled when it was taken: nobody replaces its guards until settlers come ([Settlers]).
 var emptied: bool = false
 ## A camp that has been cleared once: its bounty is paid only the first time ([ConquestRules]).
@@ -68,6 +74,20 @@ var growing: int = 0
 var workers: Dictionary[String, int] = {}
 ## The captives there, by race, who slowly become what those who hold them are ([Horde]).
 var captives: Dictionary[String, int] = {}
+## For how many months more the captives there drink changed water ([Cult]).
+var water: int = 0
+## Nobody but its holder knows of it ([Infiltration]).
+var hidden: bool = false:
+	set(value):
+		hidden = value
+		any_hidden = any_hidden or value
+		_changed()
+## Cultists of others who hide in this town ([Infiltration]).
+var agents: Array[AgentState] = []
+## A false light ([Cult]): the fleets (army id) that follow it, and for how many months; -1: it woke, and does not look again while it is near.
+var lured: Dictionary[int, int] = {}
+## What a building of a cult does with its captives ([CultOrderCommand]); "": what it was built for.
+var order: String = ""
 ## Its holder closed it: it takes no workers by itself ([Migration]).
 var shut: bool = false
 ## How many percent of its last upkeep was paid ([Provision]).
@@ -127,6 +147,8 @@ func to_dict() -> Dictionary:
 		data["name"] = name
 	if looted:
 		data["looted"] = true
+	if ship_turn >= 0:
+		data["ship"] = ship_turn
 	if not treasure.is_empty():
 		data["treasure"] = treasure
 	if not remembers.is_empty():
@@ -141,6 +163,8 @@ func to_dict() -> Dictionary:
 		data["eggs"] = eggs
 	if royal > 0:
 		data["royal"] = royal
+	if due > 0:
+		data["due"] = due
 	if larder != NO_LARDER:
 		data["larder"] = larder
 	if emptied:
@@ -159,6 +183,19 @@ func to_dict() -> Dictionary:
 		data["workers"] = workers.duplicate()
 	if not captives.is_empty():
 		data["captives"] = captives.duplicate()
+	if water > 0:
+		data["water"] = water
+	if hidden:
+		data["hidden"] = true
+	if not agents.is_empty():
+		data["agents"] = agents.map(func(agent: AgentState) -> Dictionary: return agent.to_dict())
+	if not lured.is_empty():
+		var fleets: Array = []
+		for fleet: int in lured:
+			fleets.append([fleet, lured[fleet]])
+		data["lured"] = fleets
+	if not order.is_empty():
+		data["order"] = order
 	if shut:
 		data["shut"] = true
 	if lasts > 0:
@@ -187,6 +224,7 @@ static func from_dict(data: Dictionary) -> SiteState:
 	if data.size() == ALWAYS.size() and data.has_all(ALWAYS):
 		return site
 	site.looted = DictRead.get_bool(data, "looted", false)
+	site.ship_turn = DictRead.get_int(data, "ship", -1)
 	site.treasure = DictRead.get_string(data, "treasure")
 	site.offer_taken = DictRead.get_bool(data, "offer_taken", false)
 	site.store = maxi(DictRead.get_int(data, "store"), 0)
@@ -194,6 +232,7 @@ static func from_dict(data: Dictionary) -> SiteState:
 	site.raising = DictRead.get_string(data, "raising")
 	site.eggs = maxi(DictRead.get_int(data, "eggs"), 0)
 	site.royal = maxi(DictRead.get_int(data, "royal"), 0)
+	site.due = maxi(DictRead.get_int(data, "due"), 0)
 	site.larder = DictRead.get_int(data, "larder", NO_LARDER)
 	site.emptied = DictRead.get_bool(data, "emptied", false)
 	site.cleared = DictRead.get_bool(data, "cleared", false)
@@ -204,6 +243,16 @@ static func from_dict(data: Dictionary) -> SiteState:
 	site.building = maxi(DictRead.get_int(data, "building"), 0)
 	site.growing = maxi(DictRead.get_int(data, "growing"), 0)
 	site.workers = RegionMap.people_from(DictRead.get_dict(data, "workers"))
+	site.water = maxi(DictRead.get_int(data, "water"), 0)
+	if data.has("hidden"):
+		site.hidden = true
+	for agent: Dictionary in DictRead.get_dict_array(data, "agents"):
+		site.agents.append(AgentState.from_dict(agent))
+	for entry: Variant in DictRead.get_array(data, "lured"):
+		var pair: Array = entry if entry is Array else []
+		if pair.size() == 2:
+			site.lured[roundi(DictRead.to_float(pair[0]))] = roundi(DictRead.to_float(pair[1]))
+	site.order = DictRead.get_string(data, "order")
 	site.captives = RegionMap.people_from(DictRead.get_dict(data, "captives"))
 	site.shut = DictRead.get_bool(data, "shut", false)
 	site.kept = clampi(DictRead.get_int(data, "kept", 100), 0, 100)

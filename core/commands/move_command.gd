@@ -71,6 +71,8 @@ static func barred_from(content: ContentDB, state: GameState, army: ArmyState, t
 			return Lang.t("%s is forbidden to you.") % site_def.name
 		return Lang.t("Only a small escort may enter %s: at most %d units.") % [site_def.name, site_def.escort]
 	var terrain: TerrainDef = content.get_terrain(state.worlds[to.world].terrain_at(to.cell))
+	if Ships.is_water(terrain):
+		return Lang.t("%s: only by ship. Ships wait on the water; go aboard from the coast beside them, with a place for everyone.") % terrain.name
 	if terrain != null and not terrain.passable:
 		return Lang.t("%s cannot be entered.") % terrain.name
 	return ""
@@ -103,8 +105,13 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	army.walk(maxi(reach.cost_to(goal), 0))
 	var stop: Vector3i = reach.attack_from[goal] if attacking else goal
+	if reach.ends_at(goal):
+		# Aboard, or ashore: that was the month.
+		army.spend_all()
 	if stop != Pathfinder.node(army.pos):
 		var from: WorldPos = army.pos.duplicate_pos()
+		if not Ships.on_water(content, state, Pathfinder.pos_of(stop)):
+			Ships.leave(content, state, army, Pathfinder.pos_of(reach.last_from[stop]) if reach.ends_at(stop) else null)
 		army.pos = Pathfinder.pos_of(stop)
 		var walked: Array[Array] = []
 		for step: Vector3i in path:
@@ -114,6 +121,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		events.append(GameEvent.make(GameEvent.ARMY_MOVED, {"army": army_id, "from": from.to_dict(), "to": army.pos.to_dict(), "path": walked}))
 		if from.world != army.pos.world:
 			events.append(ConquestRules.gate_crossed(army, from.world))
+		events.append_array(Ships.board(content, state, army))
 	if attacking:
 		events.append_array(_take_on_the_way(content, state, army))
 		army.attack_target = target.duplicate_pos()

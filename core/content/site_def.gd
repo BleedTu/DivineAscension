@@ -11,12 +11,73 @@ class Build:
 	var months: int = 1
 	## How full the region must be, in percent of its places ([Housing]), before its people found this.
 	var full: int = 0
+	## On how many of its four sides there must be water a ship can sail on ([Ships]).
+	var water: int = 0
+
+## The ships built there ([BuildShipCommand]).
+class Yard:
+	var kinds: PackedStringArray = PackedStringArray()
+	## Only with a builder on the spot.
+	var builder: bool = false
 
 ## A raiding party a camp sends out, one at a time of each.
 class Party:
 	## How many go (least, most), and with how many percent a month.
 	var size: Vector2i = Vector2i.ONE
 	var chance: int = 20
+
+## A building of a cult ([Cult]), whose workers are captives ([member SiteState.captives]).
+class Thralls:
+	## So many are brought when it is begun.
+	var build: int = 0
+	## So many make its income once, and at most this many find work there; 0: it makes nothing by their work.
+	var each: int = 0
+	var most: int = 0
+	## A pool ([method Cult.asked]): the least and the most captives the stars ask for, what an offering costs besides, for how many captives
+	## one lot is drawn, and the lots.
+	var asks: Vector2i = Vector2i.ZERO
+	var fee: Dictionary[String, int] = {}
+	var per_lot: int = 10
+	var lots: Array[Lot] = []
+	## An altar: how many are offered to the artifact each month, and what so many bring.
+	var offers: int = 0
+	var gain: Dictionary[String, int] = {}
+
+	## The captives brought for it are used up when it is begun.
+	var spent: bool = false
+	## A loom: the large units it makes of small Deep Ones, one a month.
+	var weaves: Array[Weave] = []
+	## A reef: its holder's armies and sites on the tiles so near fight behind this layout (data/battlefield.json) beneath the sea.
+	var layout: String = ""
+	## A reef or a gate: how many tiles it reaches. A gate keeps the weight of the deep sea off its holder's armies there.
+	var guards: int = 0
+	var gate: bool = false
+	## A cradle: every load of sleepers dreams of one far place a month, and next month's stars are known.
+	var dreams: bool = false
+
+	## A false light: enemy fleets this many tiles away follow it and cannot sail on. For so many months each of them may wake, with so many
+	## percent a month; then it is wrecked.
+	var lures: int = 0
+	var months: int = 3
+	var wakes: int = 10
+
+	## A chapel: how much it corrupts its region each month, in tenths of a percent ([Infiltration]).
+	var corrupts: int = 0
+
+	func is_pool() -> bool:
+		return not lots.is_empty()
+
+## So many small Deep Ones become one of these in a loom.
+class Weave:
+	var unit: String = ""
+	var takes: int = 1
+	var cost: Dictionary[String, int] = {}
+
+## What may come out of a pool: so many (least, most) of these units (id -> share), as often as its weight among the lots.
+class Lot:
+	var weight: int = 1
+	var count: Vector2i = Vector2i.ONE
+	var units: Dictionary[String, int] = {}
 
 ## What a settlement can grow into, or a building be enlarged to ([GrowCommand]).
 class Grows:
@@ -69,6 +130,14 @@ var levy_slots: int = 0
 var crew: int = 0
 ## Null when it cannot be built.
 var build: Build = null
+## Only a cult has it; null for every other site.
+var thralls: Thralls = null
+## It is built in secret, in regions of others too: nobody sees it until it is discovered ([member SiteState.hidden]).
+var secret: bool = false
+## Whoever starts a game there starts at the coast, beside open sea.
+var coast: bool = false
+## Null when no ships are built there.
+var ships: Yard = null
 ## The terrain around it that makes it earn more ([Yields]): what it, or the smaller building it grew from, is built on. Only of
 ## those with workers.
 var ground: PackedStringArray = PackedStringArray()
@@ -169,8 +238,48 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 		def.build.cost = _int_dict(DictRead.get_dict(given, "cost"))
 		def.build.months = maxi(DictRead.get_int(given, "months", 1), 1)
 		def.build.full = maxi(DictRead.get_int(given, "full"), 0)
+		def.build.water = clampi(DictRead.get_int(given, "water"), 0, 4)
 		if def.build.terrain.is_empty():
 			errors.append("site '%s': build needs terrain to stand on" % def.id)
+	if data.has("captives"):
+		var held: Dictionary = DictRead.get_dict(data, "captives")
+		def.thralls = Thralls.new()
+		def.thralls.build = maxi(DictRead.get_int(held, "build"), 0)
+		def.thralls.each = maxi(DictRead.get_int(held, "each"), 0)
+		def.thralls.most = maxi(DictRead.get_int(held, "most"), 0)
+		def.thralls.asks = MindsDef._pair(held, "asks", Vector2i.ZERO, 0)
+		def.thralls.per_lot = maxi(DictRead.get_int(held, "per_lot", 10), 1)
+		for given: Dictionary in DictRead.get_dict_array(held, "lots"):
+			var lot: Lot = Lot.new()
+			lot.weight = maxi(DictRead.get_int(given, "weight", 1), 0)
+			lot.count = MindsDef._pair(given, "count", Vector2i.ONE, 1)
+			lot.units = _int_dict(DictRead.get_dict(given, "units"))
+			def.thralls.lots.append(lot)
+		def.thralls.fee = _int_dict(DictRead.get_dict(held, "fee"))
+		def.thralls.spent = DictRead.get_bool(held, "spent", false)
+		def.thralls.layout = DictRead.get_string(held, "layout")
+		def.thralls.guards = maxi(DictRead.get_int(held, "guards"), 0)
+		def.thralls.lures = maxi(DictRead.get_int(held, "lures"), 0)
+		def.thralls.months = maxi(DictRead.get_int(held, "months", 3), 1)
+		def.thralls.wakes = clampi(DictRead.get_int(held, "wakes", 10), 0, 100)
+		def.thralls.corrupts = maxi(DictRead.get_int(held, "corrupts"), 0)
+		def.thralls.gate = DictRead.get_bool(held, "gate", false)
+		def.thralls.dreams = DictRead.get_bool(held, "dreams", false)
+		for given: Dictionary in DictRead.get_dict_array(held, "weaves"):
+			var weave: Weave = Weave.new()
+			weave.unit = DictRead.get_string(given, "unit")
+			weave.takes = maxi(DictRead.get_int(given, "takes", 1), 1)
+			weave.cost = _int_dict(DictRead.get_dict(given, "cost"))
+			def.thralls.weaves.append(weave)
+		def.thralls.offers = maxi(DictRead.get_int(held, "offers"), 0)
+		def.thralls.gain = _int_dict(DictRead.get_dict(held, "gain"))
+	if data.has("ships"):
+		var yard: Dictionary = DictRead.get_dict(data, "ships")
+		def.ships = Yard.new()
+		def.ships.kinds = DictRead.get_string_array(yard, "kinds")
+		def.ships.builder = DictRead.get_bool(yard, "builder", false)
+	def.secret = DictRead.get_bool(data, "secret", false)
+	def.coast = DictRead.get_bool(data, "coast", false)
 	def.guard = DictRead.get_string(data, "guard")
 	def.guard_chance = clampi(DictRead.get_int(data, "guard_chance", 100), 0, 100)
 	def.buried = DictRead.get_bool(data, "buried", false)

@@ -32,7 +32,7 @@ static func month_passed(content: ContentDB, state: GameState) -> void:
 
 ## The commoners of [param region] who are free.
 static func free_commoners(region: RegionMap.Region) -> int:
-	return region.free_people() - (region.free[Classes.SLAVE] if region.free.has(Classes.SLAVE) else 0)
+	return region.free_people() - region.slaves_among(region.free)
 
 
 ## How many workers the buildings [param player] holds in region [param place] still wait for.
@@ -170,7 +170,7 @@ static func flee(content: ContentDB, state: GameState, place: Vector2i, old: int
 				sources.append(site.workers)
 		for source: Dictionary[String, int] in sources:
 			for race: String in source.keys():
-				if race == Classes.SLAVE:
+				if region.enslaves(race):
 					continue
 				var count: int = roundi(source[race] * share / 100.0)
 				source[race] -= count
@@ -214,7 +214,7 @@ static func _move(content: ContentDB, state: GameState, from: Vector2i, to: Vect
 	while left > 0:
 		var most: String = ""
 		for race: String in source:
-			if race != Classes.SLAVE and source[race] > (source[most] if not most.is_empty() else 0):
+			if not region.enslaves(race) and source[race] > (source[most] if not most.is_empty() else 0):
 				most = race
 		if most.is_empty():
 			return

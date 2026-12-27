@@ -36,7 +36,7 @@ const ARMY_REGROUPED: String = "army_regrouped"
 ## that burned to death), hurt (units hurt).
 const ARMY_BURNED: String = "army_burned"
 ## Cold, heat, an eruption or breaking ice hurt an army ([Perils]): army, owner, pos, lost (units that died), why
-## ("cold", "fire", "eruption", "thaw", "drowning", "siren"), and terrain or site.
+## ("cold", "fire", "eruption", "thaw", "drowning", "water", "siren"), and terrain or site.
 const ARMY_WORN: String = "army_worn"
 ## Madness took hold of units of an army ([Madness]): army, owner, pos, rose (trait id -> units that reached that level), turned (became
 ## Deep Ones), kept (these serve on), left (walked off).
@@ -103,6 +103,76 @@ const GOAL_BROKEN: String = "goal_broken"
 const PLAYER_ELIMINATED: String = "player_eliminated"
 ## The game is over: player, victory ("conquest" or a way to win's id from data/victory.json).
 const GAME_WON: String = "game_won"
+## People of another race obey a player for the first time: player, race, standing (how they live now), world, region. And a player decided how
+## they live: player, race, standing ([Governance]).
+const STRANGERS_RULED: String = "strangers_ruled"
+const STANDING_SET: String = "standing_set"
+## The queen of an NPC faction married into a player's, with all she had ([Marriage]): player, faction (which it was), race.
+const QUEEN_WED: String = "queen_wed"
+## A caravan did not come back in time ([Caravans]): player, site (its home), step (how much bigger the next ones are).
+const CARAVAN_LOST: String = "caravan_lost"
+## An NPC faction pays a player back ([Vengeance]): player, faction, what (hunters and raid: they set out; ashore: they came onto the land; left: they go
+## home), count, pos.
+const VENGEANCE: String = "vengeance"
+## A dock built a ship ([BuildShipCommand]): player, site, unit, army (the ships it lies with), pos.
+const SHIP_BUILT: String = "ship_built"
+## A player took ships of another ([Ships]): player, from, count, pos. And a ship went down: owner, unit, pos, wreck (the site it became, -1: none).
+const SHIPS_TAKEN: String = "ships_taken"
+const SHIP_SUNK: String = "ship_sunk"
+## A cult ([Cult]): its army dragged people off: player, army, count, pos. Captives drank changed water: player, site, count, left (months), pos. Its
+## hero became something else, or a commander became its hero (again): player, army, level, unit. The hero is dead and the Cube gone: player, months.
+## It is back with an army: player, army, pos.
+const CAPTIVES_TAKEN: String = "captives_taken"
+const WATER_TURNED: String = "water_turned"
+## A pool of a cult got captives and made units of them: {player, site, count, units (id -> count), pos}; the stars ask for some there: {player,
+## count, pos}; an altar offered some: {player, site, count, pos}. The hero made a cultist of captives: {player, army, count, unit}. A cultist
+## sacrificed some himself: {player, army, count (all since he last rose), unit (what he became, "": nothing yet)}.
+const POOL_SPAWNED: String = "pool_spawned"
+## A loom made a large Deep One of small ones: {player, site, count, unit, pos}. Somebody in a cradle dreamt of a place: {player, site, pos}.
+const FLESH_WOVEN: String = "flesh_woven"
+const DREAMT: String = "dreamt"
+## An army of player eats people or takes them off from now on, or not: {player, army, eats, takes}. Deep Ones of by ate people of a region ([Hunger]):
+## {by, race, count, fled, food (none for an NPC faction), world, region, pos}. They ate fallen enemies: {player, army, food, pos}.
+const HUNGER_SET: String = "hunger_set"
+const PEOPLE_EATEN: String = "people_eaten"
+const DEAD_EATEN: String = "dead_eaten"
+## Those who are changing in a region for the cult of player ([Changing]); by = whom the region obeys (-1: nobody). They reached a dock (pos) of the cult,
+## rose beside its commander, wrecked a site (count: how many of them it cost), were discovered, and killed or driven out: {player, by, world, region,
+## count, pos, and site or out}.
+const CHANGING_CAME: String = "changing_came"
+const CHANGING_ROSE: String = "changing_rose"
+const SITE_SABOTAGED: String = "site_sabotaged"
+const CHANGING_FOUND: String = "changing_found"
+const CHANGING_PURGED: String = "changing_purged"
+## A false light of player: a fleet of owner follows it, woke from it, or was wrecked (count: captives of its crew): {player, owner, army, pos, count}.
+const FLEET_LURED: String = "fleet_lured"
+const FLEET_WOKE: String = "fleet_woke"
+const FLEET_WRECKED: String = "fleet_wrecked"
+## The Leviathan ([Leviathan]). A player saw what it is: {player, pos}. It was fed: {player, army, count, slaves, pos, and belly or given and maybe
+## tamed}. It swam: {player, from, to}. It swallowed ships: {player, owner, army, ships, crew, alive, pos}. Somebody took it from inside: {player,
+## from, pos}. It starves: {player, months (left), pos}, and obeys nobody any more: {player (who had it), pos}.
+const LEVIATHAN_FOUND: String = "leviathan_found"
+const LEVIATHAN_FED: String = "leviathan_fed"
+const LEVIATHAN_SWAM: String = "leviathan_swam"
+const LEVIATHAN_SWALLOWED: String = "leviathan_swallowed"
+const LEVIATHAN_TAKEN: String = "leviathan_taken"
+const LEVIATHAN_STARVES: String = "leviathan_starves"
+const LEVIATHAN_FREE: String = "leviathan_free"
+## In secret ([Infiltration]). A cultist went into a town: {player, site, pos}. A hidden site was discovered: {player, by (who rules there), site,
+## pos}; a cultist in a town was: {player, by, site, pos, fled, hunters (how many)}. A town took up arms: {player, by, site, count, pos}.
+const AGENT_HID: String = "agent_hid"
+const SECRET_SITE_FOUND: String = "secret_site_found"
+const AGENT_FOUND: String = "agent_found"
+const TOWN_RISES: String = "town_rises"
+const STARS_ASK: String = "stars_ask"
+const ALTAR_FED: String = "altar_fed"
+const CULTIST_MADE: String = "cultist_made"
+const CULTIST_RITE: String = "cultist_rite"
+const HERALD_CHANGED: String = "herald_changed"
+const CUBE_LOST: String = "cube_lost"
+const CUBE_RISEN: String = "cube_risen"
+## A player sends the caravans of those they rule, or keeps them at home ([Caravans]): player, on.
+const CARAVANS_SET: String = "caravans_set"
 ## An army got an item: {player, army, item, def, source (site, event, ritual, loot)}.
 const ITEM_FOUND: String = "item_found"
 ## An item was put on, taken off or handed to another army: {player, army, item, to_army?, bearer}.

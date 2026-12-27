@@ -105,7 +105,8 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 - ✅ The Naga alive: warnings around the heart of their realm, an alarm that gathers them before they strike, caravans and starving places, refugees, settlers who rebuild, the Queen's journey every two years.
 - ✅ The Legion at home: coral spires with hundreds of Carapace, patrols from spire to spire, pursuit and the alarm. *Waits for sprites:* the spire.
 - ✅ The Legion's growth: Broodmothers, eggs and food, coral farms and hunts, new nests and spires, abandoned nests and lone squads; raids on the coasts only when a nest is hungry. *Waits for sprites:* the farm and the abandoned nest.
-- ✅ The ancient Deep Ones: 300 to 400 around each Sunken City, circles around the few sane Dreamseers, packs of the lost, and how they carry off Naga and turn them. *Waits for the cult:* eating the dead and the living, and the Herald's call.
+- ✅ The ancient Deep Ones: 300 to 400 around each Sunken City, circles around the few sane Dreamseers, packs of the lost, and how they carry off Naga, eat of them and turn them. *Waits for the cult:* the Herald's call.
+- ✅ Ruling over other races: whoever takes the Naga's land decides whether they live as equals, subjects, workers only or slaves; they hate every stranger, serve as soldiers and rise up as Naga. What a marriage with their Queen brings is ready too: all Naga as kin, rare Elders, new princesses. The Naga live on their kelp farms and the caravans that go there, under a player too. Robbed, they send bigger ones, then hunters, and at last warriors onto your land, who dry out there. *Later:* laws. *Waits for religion:* the proposal, and the Deep Ones who come onto the land for it.
 - Ruling over other races.
 
 ### ✅ Part 3. Madness
@@ -114,11 +115,19 @@ One system with the Void's corruption: places and battles wear down the minds of
 
 ### Part 4. Docks, ships and wrecks
 
-Dock, Harbour and Port; ships that carry armies over the sea; lost ships sink and become wreck sites below. Until then, islands without a bridge or a ford cannot be reached.
+✅ Dock, Harbour and Port; ships that carry armies over the sea and can be stolen; battles at sea on their decks, over planks, with the water between them; lost ships sink and become wreck sites below. *Waits:* computer players who sail; sailing into the Void.
+
+*WIP, asked for by the creative lead on 2026-12-27, for later:* polish how ships look on the battle map and how one sails to the next enemy in battles of several ships. Each kind of ship gets a set speed there, which can be changed when different ship types come.
 
 ### Part 5. The Children of the Sunken City
 
 A playable cult that starts at the docks, turns the people who drink its water into Deep Ones, and works Void magic by the stars.
+
+✅ *First part:* the faction at its dock, the Herald with the Perfect Cube, captives, the changed water, his levels 1 and 2, his return after death, the three cultists and the Undead Servant. ✅ *Second part:* eating the dead and the living, and taking people where Deep Ones control a region. ✅ *Third part:* the people changed in secret, with orders for them (hide, come, rise, wreck) and rulers who discover them. *Still to come:* the veil and the hidden dock, the stars and the Offering, the call of the ancient Deep Ones, the other Void spells, level 3.
+
+*Buildings of the cult, decided on 2026-12-27:* the four basics (Black Nets, Drowned Pens, Spawning Pool, Tide Altar), which are built ✅ (computer players do not build them yet); for the secret cult the Fishermen's Chapel and the Smugglers' Cove ✅; for the lords of the deep the Bone Reef and the Deep Gate ✅; for raiders the Flesh Loom and the Slave Hulk ✅; for dreamers the Dream Cradle ✅; and as bold ones the Living City in the Abyss (perhaps inside a leviathan that swims), the False Light ✅, and towns infiltrated by a hidden cultist ✅. *Also decided that day and built* ✅: the Pool as a gamble with the stars, random corruption with very rare commanders, cultists made of 50 captives, who rise by sacrifices of their own. The Living City is the Leviathan itself, with 3 x 3 tiles inside; its rules are in `design/SUNKEN_CITY.md`, and it is built ✅.
+
+*WIP, creative lead, for later:* perhaps an item that turns aquatic creatures into a levitating form that flies, which would make the Leviathan worth even more.
 
 - **Its hero, the Dream-Touched Herald,** and the **Perfect Cube:** an item he carries that cannot be put away or sold. He can raise the Cube's level, and each level changes him:
   - **Level 1:** hooded. So he starts the game. Amphibian, but the pressure of the deep harms him.

@@ -38,6 +38,8 @@ var whisper: WorldPos = null
 var mark: int = -1
 ## How many months it has looked around there.
 var looked: int = 0
+## How many months in a row the way was closed to raiders ([Vengeance]).
+var idled: int = 0
 ## The sites (ids) it remembers as worth a raid, the last one first.
 var known: Array[int] = []
 ## The sites (ids) it found too strong or not worth it any more since it left its camp.
@@ -110,6 +112,10 @@ func to_dict() -> Dictionary:
 	if whisper != null:
 		data["whisper"] = whisper.to_dict()
 		data["looked"] = looked
+	if looked > 0:
+		data["looked"] = looked
+	if idled > 0:
+		data["idled"] = idled
 	if mark >= 0:
 		data["mark"] = mark
 	if not known.is_empty():
@@ -152,6 +158,8 @@ static func from_dict(data: Dictionary) -> BandState:
 	if data.has("whisper"):
 		band.whisper = WorldPos.from_dict(DictRead.get_dict(data, "whisper"))
 		band.looked = DictRead.get_int(data, "looked")
+	band.looked = DictRead.get_int(data, "looked")
+	band.idled = DictRead.get_int(data, "idled")
 	for site_id: Variant in DictRead.get_array(data, "known"):
 		band.known.append(roundi(DictRead.to_float(site_id)))
 	for site_id: Variant in DictRead.get_array(data, "warned"):

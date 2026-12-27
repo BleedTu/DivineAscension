@@ -86,10 +86,10 @@ static func wet_tiles(state: GameState, world: int, other: int) -> PackedInt32Ar
 	return map.wet
 
 
-## How many percent of what [param site] makes [param player] gets.
-static func goods_of(state: GameState, player: int, site: SiteState) -> int:
+## How many percent of what [param site] makes [param player] gets. What captives make ([member SiteDef.thralls]) is all their holder's.
+static func goods_of(content: ContentDB, state: GameState, player: int, site: SiteState) -> int:
 	var map: RegionMap = on(state, site.pos.world)
-	if map == null:
+	if map == null or content.get_site(site.def_id).thralls != null:
 		return 100 if site.owner == player else 0
 	return map.share_at(player, map.tile_of(site.pos.cell))
 
@@ -106,7 +106,7 @@ static func tapped_by(content: ContentDB, state: GameState, player: int) -> Arra
 			if not map.is_present(player, region):
 				continue
 			for site: SiteState in map.paying[region]:
-				if site.owner >= 0 and site.owner != player and map.strength_at(player, map.tile_of(site.pos.cell)) > 0:
+				if site.owner >= 0 and site.owner != player and content.get_site(site.def_id).thralls == null and map.strength_at(player, map.tile_of(site.pos.cell)) > 0:
 					found.append(site)
 	return found
 
@@ -381,7 +381,8 @@ static func _strength_of(rules: RegionsDef, army: ArmyState) -> int:
 ## The strength [param site] gives its holder on its tile, and how many tiles it reaches (one that needs soldiers: with them,
 ## [Garrisons]); nothing for most.
 static func force_at(content: ContentDB, state: GameState, site: SiteState) -> Vector2i:
-	if site.owner >= 0 and site.owner < state.players.size() and site.id == state.players[site.owner].home_site:
+	if site.owner >= 0 and site.owner < state.players.size() and site.id == state.players[site.owner].home_site \
+			and not content.get_site(site.def_id).coast:
 		return Vector2i(content.regions.seat, content.regions.seat_reach)
 	return content.regions.force_of(site.def_id)
 
