@@ -4,7 +4,7 @@
 		{"id": "human", "name": "Human", "tags": ["human"],
 		  "slots": {"weapon": 1, "shield": 1, "head": 1, "necklace": 1, "body": 1, "hands": 1, "feet": 1, "relic": 2, "ring": 4}},
 		{"id": "naga", "name": "Naga", "tags": ["naga"], "classes": {"commoners": "Gatherers", "elites": "Elders", "soldiers": "Guardians"},
-		  "opinions": {"strangers": -30, "deep_ones": -100},
+		  "opinions": {"strangers": -30, "deep_ones": -100, "sunken_cult": -100},
 		  "levies": ["naga_gatherer", "naga_guard", "naga_tidehunter", "naga_bladedancer", "naga_venomseer", "naga_constrictor", "naga_shellbreaker"],
 		  "eats": {"people": 130, "soldiers": 125, "land": 50},
 		  "rebels": {"leader": "naga_spearmaster", "troops": {"naga_gatherer": 6, "naga_guard": 3, "naga_tidehunter": 1}},

@@ -33,7 +33,7 @@
 	"wages": {
 		"_comment": "Hundredths of a gold piece a month: soldier for each of the troops, mercenary for those with that tag. Units with a tag of none want no wages and are no soldiers of the class.",
 		"soldier": 10, "mercenary": 20,
-		"none": ["slave", "spirit", "mindless", "damned", "demon", "angel", "celestial", "summoned", "deity", "beast"]
+		"none": ["slave", "spirit", "mindless", "damned", "demon", "angel", "celestial", "summoned", "deity", "beast", "deep_one"]
 	},
 	"wealth": {
 		"_comment": "spend = percent of what they own that people use up each month. Commoners rise to elites where prosperity is at least rise_from and one of rise_sites stands: rise percent of the free ones a month (at least one), until most percent of a region's people are elites. start = how many elites live around each player's home when a game starts, at least and at most.",

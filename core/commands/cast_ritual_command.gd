@@ -60,6 +60,10 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		var camp_def: SiteDef = content.get_site(camp.def_id) if camp != null else null
 		if camp_def == null or not camp_def.is_camp() or camp.owner != player:
 			return CommandResult.refused(Lang.t("The army must stand on a camp or nest you hold."))
+	if ritual.kind == RitualDef.SACRIFICE or ritual.kind == RitualDef.CHANGE:
+		var why: String = Cult.refusal(content, state, army, ritual)
+		if not why.is_empty():
+			return CommandResult.refused(why)
 	if ritual.kind == RitualDef.TRAIN and ritual.trainees(army).size() < ritual.at_least:
 		var raw: UnitDef = content.get_unit(ritual.from)
 		return CommandResult.refused(Lang.t("The army needs at least %d %s.") % [ritual.at_least, raw.name if raw != null else ritual.from])
@@ -151,6 +155,10 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			army.pos = WorldPos.at(world_index, landing(content, state, army, world_index))
 			data["from"] = from.to_dict()
 			data["to"] = army.pos.to_dict()
+		RitualDef.SACRIFICE:
+			events.append_array(Cult.offer(content, state, army, ritual, data))
+		RitualDef.CHANGE:
+			Cult.change_water(content, state, army, ritual.months)
 		RitualDef.RAZE:
 			var camp: SiteState = state.site_at(army.pos)
 			data["site"] = camp.def_id

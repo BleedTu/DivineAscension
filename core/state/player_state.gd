@@ -118,6 +118,10 @@ var usurped: int = 0
 var in_sight: Array[PackedByteArray] = []
 var sight_key: Vector4i = Vector4i(-1, -1, -1, -1)
 
+## A cult ([Cult]): the month from which on its Cube can come back (0: its hero carries it), and the experience the hero had last.
+var cube_back: int = 0
+var herald_xp: int = 0
+
 const UNKNOWN_RULER: int = -1
 
 
@@ -146,6 +150,9 @@ func to_dict() -> Dictionary:
 		for by: int in wronged_at:
 			places.append([by, wronged_at[by].cell.x, wronged_at[by].cell.y, wronged_at[by].world])
 		data["wronged_at"] = places
+	if cube_back > 0 or herald_xp > 0:
+		data["cube_back"] = cube_back
+		data["herald_xp"] = herald_xp
 	if no_caravans:
 		data["no_caravans"] = true
 	if not kin.is_empty():
@@ -292,6 +299,8 @@ static func from_dict(data: Dictionary) -> PlayerState:
 		if told_at.size() == 4:
 			player.wronged_at[roundi(DictRead.to_float(told_at[0]))] = WorldPos.at(roundi(DictRead.to_float(told_at[3])),
 				Vector2i(roundi(DictRead.to_float(told_at[1])), roundi(DictRead.to_float(told_at[2]))))
+	player.cube_back = maxi(DictRead.get_int(data, "cube_back"), 0)
+	player.herald_xp = maxi(DictRead.get_int(data, "herald_xp"), 0)
 	player.no_caravans = DictRead.get_bool(data, "no_caravans", false)
 	var related: Dictionary = DictRead.get_dict(data, "kin")
 	for race: Variant in related:

@@ -103,6 +103,8 @@ var told: Array[int] = []
 ## A builder's plans, the next first, and whether they wait with them because they were sent away by hand.
 var works: Array[BuildPlan] = []
 var waits: bool = false
+## People a cult's army drags along, by race ([Cult]); bands have theirs in [member BandState.captives].
+var captives: Dictionary[String, int] = {}
 ## Traits every unit of the army has while in it (data/traits.json id -> months left, 0: for good; [Traits]).
 var traits: Dictionary[String, int] = {}
 ## For independents that move over the map: what they are up to ([Bands]). Null for everyone else. Setting it keeps [GameState]'s list of them right.
@@ -517,6 +519,8 @@ func to_dict() -> Dictionary:
 		data["waits"] = true
 	if not traits.is_empty():
 		data["traits"] = traits.duplicate()
+	if not captives.is_empty():
+		data["captives"] = captives.duplicate()
 	if band != null:
 		data["band"] = band.to_dict()
 	return data
@@ -563,6 +567,7 @@ static func from_dict(data: Dictionary) -> ArmyState:
 		army.works.append(BuildPlan.from_dict(entry))
 	army.waits = DictRead.get_bool(data, "waits", false)
 	army.traits = UnitState.traits_from(DictRead.get_dict(data, "traits"))
+	army.captives = RegionMap.people_from(DictRead.get_dict(data, "captives"))
 	if data.has("band"):
 		army.band = BandState.from_dict(DictRead.get_dict(data, "band"))
 	return army

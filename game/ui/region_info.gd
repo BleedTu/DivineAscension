@@ -113,6 +113,8 @@ static func army_name(army: ArmyState) -> String:
 
 ## How many captives [param army] drags along: the Deep Ones ([Horde]) and rebelling elites ([EliteRaids]) do.
 static func captives_of(army: ArmyState) -> int:
+	if not army.captives.is_empty():
+		return Horde.count(army.captives)
 	if army.band != null and not army.band.captives.is_empty():
 		return Horde.count(army.band.captives)
 	var rebellion: RebellionState = Game.core.state.players[army.owner].rebellion if army.owner >= 0 else null
@@ -313,8 +315,14 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 			found.append(Note.make("house", Lang.t("Its people have fled")))
 		var held: int = Horde.count(site.captives)
 		if held > 0 and Sight.sees(Game.content, state, state.current().id, pos):
-			found.append(Note.make("slave", Lang.n("%d captive is held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free",
-				"%d captives are held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free", held) % held, held))
+			if site.owner >= 0 and Cult.of(Game.content, state.players[site.owner]) != null:
+				found.append(Note.make("slave", Lang.n("%d captive is held here. Changed water makes Deep Ones of them, or they die for the Cube. Whoever takes the place sets them free",
+					"%d captives are held here. Changed water makes Deep Ones of them, or they die for the Cube. Whoever takes the place sets them free", held) % held, held))
+			else:
+				found.append(Note.make("slave", Lang.n("%d captive is held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free",
+					"%d captives are held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free", held) % held, held))
+		if site.water > 0 and site.owner == state.current().id:
+			found.append(Note.make("ocean", Lang.n("The water here is changed for %d more month", "The water here is changed for %d more months", site.water) % site.water, site.water))
 		if def.plunder != null:
 			found.append(Note.make("chest", Lang.t("Whoever comes first takes all that is in it, once and for all")))
 		if site.lasts > 0:

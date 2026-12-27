@@ -32,6 +32,7 @@ extends Command
 ## - sink_whale: a dead giant sinks into the deep of every sea ([Abyss]).
 ## - take_region: the region at [member pos] goes to player [member owner] with all its sites and full control; whoever guards them is gone.
 ## - anger: every people that pays back who harasses it ([Vengeance]) is as angry with the player as for a raid on the land, and has the means.
+## - captives: [member amount] captives for the army. sacrifices: the Cube it carries has counted so many more ([Cult]).
 ## - marry: the first queen who still reigns marries into the player's faction ([Marriage]).
 ## - people: [member amount] more free people in the region where army [member army_id] stands ([Population]).
 ## - rebellion: the commoners of the region where army [member army_id] stands rise up when this month ends ([Rebellions]);
@@ -44,9 +45,9 @@ extends Command
 const TYPE: String = "debug"
 const ACTIONS: PackedStringArray = ["resources", "add_units", "spawn_units", "heal", "kill", "refill", "teleport", "give_item", "take_site",
 	"spawn_group", "refill_slots", "give_trait", "level_up", "madden", "set_relation", "add_favor", "add_damage", "decree", "frost", "fog", "regions",
-	"people", "finish_buildings", "rebellion", "feed_nests", "send_nests", "send_horde", "sink_whale", "take_region", "marry", "anger"]
+	"people", "finish_buildings", "rebellion", "feed_nests", "send_nests", "send_horde", "sink_whale", "take_region", "marry", "anger", "captives", "sacrifices"]
 ## Actions that act on an army.
-const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up", "madden", "people", "rebellion"]
+const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up", "madden", "people", "rebellion", "captives", "sacrifices"]
 ## Actions that act on a place.
 const ON_PLACE: PackedStringArray = ["teleport", "take_site", "take_region", "spawn_group", "spawn_units"]
 
@@ -79,6 +80,8 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	if not ACTIONS.has(action):
 		return CommandResult.refused(Lang.t("Unknown cheat '%s'.") % action)
 	var army: ArmyState = state.get_army(army_id)
+	if action == "sacrifices" and army != null and Cult.cube_of(content, state, army) == null:
+		return CommandResult.refused(Lang.t("Only whoever carries the Cube can do that."))
 	if ON_ARMY.has(action) and army == null:
 		return CommandResult.refused(Lang.t("Select an army first."))
 	if ON_PLACE.has(action) and (pos == null or pos.world < 0 or pos.world >= state.worlds.size()
@@ -221,6 +224,10 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 				seat.wronged_at[player] = state.sites_of(seat.id)[0].pos.duplicate_pos()
 				seat.resources["gold"] = maxi(seat.resources["gold"], 1500)
 				seat.resources["food"] = maxi(seat.resources["food"], 500)
+		"captives":
+			army.captives[content.regions.people_race] = (army.captives[content.regions.people_race] if army.captives.has(content.regions.people_race) else 0) + amount
+		"sacrifices":
+			return Cult._feed(content, state, army, amount)
 		"marry":
 			return Marriage.wed(content, state, state.players[player], _bride(content, state))
 		"take_region":

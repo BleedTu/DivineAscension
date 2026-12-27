@@ -117,9 +117,13 @@ One system with the Void's corruption: places and battles wear down the minds of
 
 ✅ Dock, Harbour and Port; ships that carry armies over the sea and can be stolen; battles at sea on their decks, over planks, with the water between them; lost ships sink and become wreck sites below. *Waits:* computer players who sail; sailing into the Void.
 
+*WIP, asked for by the creative lead on 2026-12-27, for later:* polish how ships look on the battle map and how one sails to the next enemy in battles of several ships. Each kind of ship gets a set speed there, which can be changed when different ship types come.
+
 ### Part 5. The Children of the Sunken City
 
 A playable cult that starts at the docks, turns the people who drink its water into Deep Ones, and works Void magic by the stars.
+
+✅ *First part:* the faction at its dock, the Herald with the Perfect Cube, captives, the changed water, his levels 1 and 2, his return after death, the three cultists and the Undead Servant. *Still to come:* eating the dead and the living, taking people where Deep Ones control a region, changing them in secret with orders, the veil and the hidden dock, the stars and the Offering, the call of the ancient Deep Ones, the other Void spells, level 3.
 
 - **Its hero, the Dream-Touched Herald,** and the **Perfect Cube:** an item he carries that cannot be put away or sold. He can raise the Cube's level, and each level changes him:
   - **Level 1:** hooded. So he starts the game. Amphibian, but the pressure of the deep harms him.

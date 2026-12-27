@@ -381,7 +381,8 @@ static func _strength_of(rules: RegionsDef, army: ArmyState) -> int:
 ## The strength [param site] gives its holder on its tile, and how many tiles it reaches (one that needs soldiers: with them,
 ## [Garrisons]); nothing for most.
 static func force_at(content: ContentDB, state: GameState, site: SiteState) -> Vector2i:
-	if site.owner >= 0 and site.owner < state.players.size() and site.id == state.players[site.owner].home_site:
+	if site.owner >= 0 and site.owner < state.players.size() and site.id == state.players[site.owner].home_site \
+			and not content.get_site(site.def_id).coast:
 		return Vector2i(content.regions.seat, content.regions.seat_reach)
 	return content.regions.force_of(site.def_id)
 

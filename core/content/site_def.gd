@@ -77,6 +77,8 @@ var levy_slots: int = 0
 var crew: int = 0
 ## Null when it cannot be built.
 var build: Build = null
+## Whoever starts a game there starts at the coast, beside open sea.
+var coast: bool = false
 ## Null when no ships are built there.
 var ships: Yard = null
 ## The terrain around it that makes it earn more ([Yields]): what it, or the smaller building it grew from, is built on. Only of
@@ -187,6 +189,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 		def.ships = Yard.new()
 		def.ships.kinds = DictRead.get_string_array(yard, "kinds")
 		def.ships.builder = DictRead.get_bool(yard, "builder", false)
+	def.coast = DictRead.get_bool(data, "coast", false)
 	def.guard = DictRead.get_string(data, "guard")
 	def.guard_chance = clampi(DictRead.get_int(data, "guard_chance", 100), 0, 100)
 	def.buried = DictRead.get_bool(data, "buried", false)

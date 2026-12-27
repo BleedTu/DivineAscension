@@ -19,6 +19,9 @@ extends RefCounted
 ## - opening: a passage opens from the caster's tile to another world (effect: world, site).
 ## - travel: the casting army goes to another world, to the same spot or the nearest open ground there
 ##   (effect: world, or "any" to choose any world of the game when casting).
+## - sacrifice: captives here die for the Cube of the caster ([Cult]; effect: count, the most at once; others: who dies besides, and
+##   resources gained).
+## - changing: for effect months the captives at the dock where the army stands drink changed water and become Deep Ones ([Cult]).
 ## - razing: the camp the army stands on, held by its player, is destroyed for good, and the tile is free again.
 
 const SUMMON: String = "summoning"
@@ -30,10 +33,12 @@ const TRAVEL: String = "travel"
 const BESTOW: String = "bestowal"
 const TRAIN: String = "training"
 const RAZE: String = "razing"
+const SACRIFICE: String = "sacrifice"
+const CHANGE: String = "changing"
 ## travel effect world: the caster chooses the world.
 const ANY_WORLD: String = "any"
 ## In the order the ritual menu lists them.
-const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "bestowal", "opening", "travel", "training", "razing"]
+const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "bestowal", "opening", "travel", "training", "sacrifice", "changing", "razing"]
 ## Older names of the types, still read.
 const OLD_NAMES: Dictionary[String, String] = {"summon": "summoning", "raise": "summoning", "heal": "healing",
 	"gain": "blessing", "item": "forging", "open_way": "opening"}
@@ -58,6 +63,8 @@ var kind: String = ""
 ## summoning: what and how many.
 var unit: String = ""
 var count: int = 1
+## sacrifice: others who die besides the captives.
+var others: int = 0
 ## summoning: how many by the kind of site the army stands on (site id -> count); [member count] elsewhere.
 var counts: Dictionary[String, int] = {}
 ## summoning: they are people of the region the army stands in ([Population]), like recruits (levies).
@@ -109,6 +116,9 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	def.unit = DictRead.get_string(effect, "unit")
 	def.item = DictRead.get_string(effect, "item")
 	def.count = maxi(DictRead.get_int(effect, "count", 1), 1)
+	if def.kind == SACRIFICE:
+		def.count = maxi(DictRead.get_int(effect, "count"), 0)
+		def.others = maxi(DictRead.get_int(effect, "others"), 0)
 	def.counts = _int_dict(DictRead.get_dict(effect, "counts"))
 	def.from_people = DictRead.get_bool(effect, "from_people", false)
 	def.gain = _int_dict(DictRead.get_dict(effect, "resources"))

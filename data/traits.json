@@ -20,6 +20,7 @@
 		{"id": "broken", "name": "Broken", "description": "As Unhinged, and a soldier may walk off toward the Drowned Ruins at the end of a month. Madness, level 4 of 5: only a great healing cures it. The next level is Lost.", "good": false, "stats": {"morale": -3}, "rules": {"half_healing": 1, "unhinged": 10}},
 		{"id": "unseen", "name": "Unseen", "description": "Hides so well that it is seen only from the next tile, or in battle.", "rules": ["lurks"]},
 		{"id": "bulwark", "name": "Bulwark", "description": "Great shields: friends right behind it are 40% harder to hit with bows and other shots.", "rules": {"bulwark": 40}},
+		{"id": "mantle_of_the_deep", "name": "Mantle of the Deep", "description": "The Cube keeps the weight of the deep sea away.", "rules": ["pressure_hardy"]},
 		{"id": "deep_dweller", "name": "Deep Dweller", "description": "The pressure of the deep does not harm it.", "rules": ["pressure_hardy"]},
 		{"id": "glowing", "name": "Glowing", "description": "Its army sees far even where no light reaches, beneath the sea.", "rules": ["glowing"]},
 		{"id": "living_flame", "name": "Living Flame", "good": false, "description": "A demon burns in this body and never leaves it. Fire cannot harm it, and its blows and shots do 2 fire damage more. In battle, each round a 15% chance that it flares up and burns everybody beside it, friend or foe, whom fire can harm (4 to 9).", "resist": {"fire": 100}, "rules": {"burning_blows": 2, "flares": 15}},

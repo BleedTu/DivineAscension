@@ -72,6 +72,8 @@ var growing: int = 0
 var workers: Dictionary[String, int] = {}
 ## The captives there, by race, who slowly become what those who hold them are ([Horde]).
 var captives: Dictionary[String, int] = {}
+## For how many months more the captives there drink changed water ([Cult]).
+var water: int = 0
 ## Its holder closed it: it takes no workers by itself ([Migration]).
 var shut: bool = false
 ## How many percent of its last upkeep was paid ([Provision]).
@@ -167,6 +169,8 @@ func to_dict() -> Dictionary:
 		data["workers"] = workers.duplicate()
 	if not captives.is_empty():
 		data["captives"] = captives.duplicate()
+	if water > 0:
+		data["water"] = water
 	if shut:
 		data["shut"] = true
 	if lasts > 0:
@@ -214,6 +218,7 @@ static func from_dict(data: Dictionary) -> SiteState:
 	site.building = maxi(DictRead.get_int(data, "building"), 0)
 	site.growing = maxi(DictRead.get_int(data, "growing"), 0)
 	site.workers = RegionMap.people_from(DictRead.get_dict(data, "workers"))
+	site.water = maxi(DictRead.get_int(data, "water"), 0)
 	site.captives = RegionMap.people_from(DictRead.get_dict(data, "captives"))
 	site.shut = DictRead.get_bool(data, "shut", false)
 	site.kept = clampi(DictRead.get_int(data, "kept", 100), 0, 100)
