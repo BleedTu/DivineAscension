@@ -248,6 +248,7 @@ static func reasons(parts: RegionControl.Parts) -> Array[Array]:
 	return [["crown", parts.centre, Lang.t("From holding the main tile of the region")],
 		["castle", parts.fort, Lang.t("From your home or a fort nearby")],
 		["swords", parts.troops, Lang.t("From your troops nearby")],
+		["unseen", parts.herald, Lang.t("From your veiled Herald in this region. Nobody knows whose it is")],
 		["flag", parts.held, Lang.t("From holding the site here")],
 		["ocean", parts.water, Lang.t("Through the water: half of your strength above or beneath")]]
 
@@ -334,7 +335,9 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 				found.append(Note.make("slave", Lang.n("%d captive is held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free",
 					"%d captives are held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free", held) % held, held))
 		if site.hidden and site.owner == state.current().id and site.building == 0:
-			found.append(Note.make("hidden", Lang.t("Nobody else knows of this place. Each month it is discovered with %d%%") % Infiltration.site_risk(Game.content, state, site)))
+			found.append(Note.make("unseen", Lang.t("Nobody else knows of this place. Each month it is discovered with %d%%") % Infiltration.site_risk(Game.content, state, site)))
+		if site.cloaked and site.owner == state.current().id:
+			found.append(Note.make("unseen", Lang.t("Hidden: nobody else sees this dock until somebody comes within one tile of it")))
 		if site.water > 0 and site.owner == state.current().id:
 			found.append(Note.make("ocean", Lang.n("The water here is changed for %d more month", "The water here is changed for %d more months", site.water) % site.water, site.water))
 		if def.plunder != null:

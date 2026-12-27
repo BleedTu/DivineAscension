@@ -162,6 +162,11 @@ const LEVIATHAN_FREE: String = "leviathan_free"
 ## pos}; a cultist in a town was: {player, by, site, pos, fled, hunters (how many)}. A town took up arms: {player, by, site, count, pos}.
 const AGENT_HID: String = "agent_hid"
 const SECRET_SITE_FOUND: String = "secret_site_found"
+## Of the veiled ([Veil]). An army of others walked into them: {player, army, by, pos}. Somebody came near a hidden dock: {player, by, site, pos}. The
+## ruler of a region feels that somebody without a name controls a part of it: {player (who), by (the ruler), world, region, pos}.
+const VEIL_PIERCED: String = "veil_pierced"
+const DOCK_FOUND: String = "dock_found"
+const STRANGER_FELT: String = "stranger_felt"
 const AGENT_FOUND: String = "agent_found"
 const TOWN_RISES: String = "town_rises"
 const STARS_ASK: String = "stars_ask"

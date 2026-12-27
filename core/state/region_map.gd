@@ -38,6 +38,8 @@ class Region:
 	var known: Dictionary[int, int] = {}
 	var comes: Dictionary[int, int] = {}
 	var struck: Dictionary[int, int] = {}
+	## Those whose control of it nobody else can put a name to, by player: whether its ruler felt it (1) ([Veil]).
+	var masked: Dictionary[int, int] = {}
 	## Points of happiness its people hold against each player whose Deep Ones ate of them; they fade ([Hunger]).
 	var eaten_by: Dictionary[int, int] = {}
 	## The last player the people obeyed (or nobody), [constant UNKNOWN_MASTER] when never looked at.
@@ -265,7 +267,7 @@ func to_dict() -> Dictionary:
 		for region: Region in list:
 			people.append([region.free.duplicate(), region.grown.duplicate(), 0, Array(region.history), region.start, region.fed,
 				region.hungry, region.elites.duplicate(), ClassMood.told(region.moods), region.obeys, Array(region.ruled), region.moved, Array(region.bound), _pairs(region.corruption),
-				_pairs(region.eaten_by), [] if region.known.is_empty() and region.comes.is_empty() and region.struck.is_empty() else [_pairs(region.known), _pairs(region.comes), _pairs(region.struck)]])
+				_pairs(region.eaten_by), [] if region.known.is_empty() and region.comes.is_empty() and region.struck.is_empty() and region.masked.is_empty() else [_pairs(region.known), _pairs(region.comes), _pairs(region.struck), _pairs(region.masked)]])
 		data["people"] = people
 	return data
 
@@ -376,10 +378,12 @@ static func from_dict(data: Dictionary, tile_count: int) -> RegionMap:
 				_read_pairs(told[14], made.list[index].eaten_by)
 			if told.size() > 15 and told[15] is Array:
 				var orders: Array = told[15]
-				if orders.size() == 3:
+				if orders.size() >= 3:
 					_read_pairs(orders[0], made.list[index].known)
 					_read_pairs(orders[1], made.list[index].comes)
 					_read_pairs(orders[2], made.list[index].struck)
+				if orders.size() > 3:
+					_read_pairs(orders[3], made.list[index].masked)
 			# Saves from before the numbers were remembered have none.
 			if told.size() > 3 and told[3] is Array:
 				var before: Array = told[3]

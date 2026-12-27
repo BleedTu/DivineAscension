@@ -146,7 +146,8 @@ static func _man_walls(core: GameCore, player_id: int) -> Array[GameEvent]:
 			var threat: float = 0.0
 			var shooting: float = 0.0
 			for foe: ArmyState in core.state.armies_within(army.pos.world, Rect2i(army.pos.cell - Vector2i.ONE * WALL_WATCH, Vector2i.ONE * (WALL_WATCH * 2 + 1))):
-				if foe.owner != player_id and Relations.can_attack(core.content, core.state, foe.owner, player_id):
+				if foe.owner != player_id and Relations.can_attack(core.content, core.state, foe.owner, player_id) \
+						and not Veil.hides(core.content, core.state, foe):
 					if _power_of(core, foe) > threat:
 						threat = _power_of(core, foe)
 						shooting = _part(core, foe, true)
@@ -888,7 +889,7 @@ static func _ride(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 		var wanted: Array[Vector2i] = []
 		var ways: Array[Vector2i] = []
 		for site: SiteState in state.sites.values():
-			if site.hidden or site.pos.world != world or far.cost_to(Pathfinder.node(site.pos)) >= 0:
+			if site.unseen_by(player_id) or site.pos.world != world or far.cost_to(Pathfinder.node(site.pos)) >= 0:
 				continue
 			if _willing(core, player_id, site.owner) and _beatable(core, player_id, site, power):
 				wanted.append_array(_firm_ground(core.content, map, site.pos.cell))

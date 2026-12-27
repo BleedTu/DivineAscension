@@ -64,6 +64,14 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		var why: String = Cult.refusal(content, state, army, ritual)
 		if not why.is_empty():
 			return CommandResult.refused(why)
+	if ritual.kind == RitualDef.BESTOW and content.get_trait(ritual.trait_id).rules.has(TraitDef.VEILED):
+		var veil: String = Veil.refusal(content, army, content.get_trait(ritual.trait_id))
+		if not veil.is_empty():
+			return CommandResult.refused(veil)
+	if ritual.kind == RitualDef.CLOAK:
+		var seen: String = Veil.dock_refusal(state, army)
+		if not seen.is_empty():
+			return CommandResult.refused(seen)
 	if ritual.kind == RitualDef.TRAIN and ritual.trainees(army).size() < ritual.at_least:
 		var raw: UnitDef = content.get_unit(ritual.from)
 		return CommandResult.refused(Lang.t("The army needs at least %d %s.") % [ritual.at_least, raw.name if raw != null else ritual.from])
@@ -159,6 +167,9 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			events.append_array(Cult.offer(content, state, army, ritual, data))
 		RitualDef.CHANGE:
 			Cult.change_water(content, state, army, ritual.months)
+		RitualDef.CLOAK:
+			state.site_at(army.pos).cloaked = true
+			Veil.mask(content, state, events)
 		RitualDef.RAZE:
 			var camp: SiteState = state.site_at(army.pos)
 			data["site"] = camp.def_id

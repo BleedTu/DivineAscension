@@ -49,6 +49,11 @@ class Secrets:
 	var seen_wreck: int = 25
 	## What it costs a ruler in points of happiness, which come back, to have them killed.
 	var purge_blow: int = 15
+	## What the veiled Herald gains each month where nobody knows his cult ([Veil]): his strength in the whole region moves toward so much, and so many
+	## tenths of a percent of it are corrupted; and from how much control on its ruler feels that somebody is there.
+	var veil_control: int = 20
+	var veil_corrupts: int = 20
+	var unknown_from: int = 10
 
 	static func from_dict(data: Dictionary) -> Secrets:
 		var made: Secrets = Secrets.new()
@@ -79,6 +84,9 @@ class Secrets:
 		made.seen_coming = clampi(DictRead.get_int(data, "seen_coming", made.seen_coming), 0, 100)
 		made.seen_wreck = clampi(DictRead.get_int(data, "seen_wreck", made.seen_wreck), 0, 100)
 		made.purge_blow = clampi(DictRead.get_int(data, "purge_blow", made.purge_blow), 0, 100)
+		made.veil_control = clampi(DictRead.get_int(data, "veil_control", made.veil_control), 0, 100)
+		made.veil_corrupts = maxi(DictRead.get_int(data, "veil_corrupts", made.veil_corrupts), 0)
+		made.unknown_from = clampi(DictRead.get_int(data, "unknown_from", made.unknown_from), 0, 100)
 		return made
 
 ## How a cultist rises by the captives he sacrifices.

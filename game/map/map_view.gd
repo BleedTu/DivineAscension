@@ -1260,9 +1260,13 @@ func _add_chest(cell: Vector2i, count: int, taken: bool) -> void:
 ## Crossed swords on every tile that will be attacked when the month ends.
 func _draw_attacks() -> void:
 	var marked: Dictionary[Vector2i, bool] = {}
-	for army: ArmyState in Game.core.state.attacking_armies():
+	var state: GameState = Game.core.state
+	for army: ArmyState in state.attacking_armies():
+		# The veiled give nothing away before they strike.
+		if army.owner != state.current().id and Veil.hides(Game.content, state, army) and not Veil.seen_through(Game.content, state, state.current().id, army):
+			continue
 		if army.attack_target.world == world_index and not marked.has(army.attack_target.cell) \
-				and (army.owner == Game.core.state.current().id or _in_sight(army.attack_target.cell)):
+				and (army.owner == state.current().id or _in_sight(army.attack_target.cell)):
 			marked[army.attack_target.cell] = true
 			MiniIcon.draw_icon(_canvas, MiniIcon.Kind.SWORDS, _inner(army.attack_target.cell).grow(-2), SWORD_COLOR)
 
@@ -1469,7 +1473,7 @@ func _draw_site(site: SiteState, held: int) -> void:
 		var agent: AgentState = Infiltration.agent_in(site, Game.core.state.current().id)
 		if agent != null:
 			_draw_site_mark(rect, "unseen", "%d" % floori(agent.hold / 10.0))
-		elif site.hidden and site.building == 0:
+		elif (site.hidden or site.cloaked) and site.building == 0:
 			_draw_site_mark(rect, "unseen", "")
 		if closed:
 			_draw_site_mark(rect, "lock", "")
@@ -1862,6 +1866,10 @@ func _draw_army(army: ArmyState, card: Rect2, behind: int = 0) -> void:
 	if site != null and site.owner == army.owner and Builders.work_at(Game.content, site):
 		_draw_work_badge(card, Builders.months_left(Game.content, site),
 			Builders.missing_at(Game.content, Game.core.state, site) or Population.is_closed(Game.content, Game.core.state, site))
+	if army.owner == Game.core.state.current().id and Veil.hides(Game.content, Game.core.state, army):
+		# Nobody else sees it.
+		_canvas.draw_rect(Rect2(card.position + Vector2(1, card.size.y - 19), Vector2(20, 18)), Color(0.07, 0.06, 0.06, 0.85))
+		_canvas.draw_texture_rect(PlaceholderArt.smooth_texture("ui", "unseen"), Rect2(card.position + Vector2(3, card.size.y - 18), Vector2(16, 16)), false)
 	# Unit count badge.
 	var badge: Vector2 = card.end - Vector2(9, 9)
 	_canvas.draw_circle(badge, 9.5, Color(0.1, 0.1, 0.12, 0.9))

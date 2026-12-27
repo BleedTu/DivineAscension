@@ -941,7 +941,7 @@ func _on_events(events: Array[GameEvent]) -> void:
 					if not [GameEvent.CAPTIVES_TAKEN, GameEvent.ALTAR_FED, GameEvent.STARS_ASK].has(event.type):
 						_chronicle.add(dreamt)
 			GameEvent.AGENT_HID, GameEvent.SECRET_SITE_FOUND, GameEvent.AGENT_FOUND, GameEvent.TOWN_RISES, GameEvent.CHANGING_CAME, GameEvent.CHANGING_ROSE, \
-					GameEvent.SITE_SABOTAGED, GameEvent.CHANGING_FOUND, GameEvent.CHANGING_PURGED:
+					GameEvent.SITE_SABOTAGED, GameEvent.CHANGING_FOUND, GameEvent.CHANGING_PURGED, GameEvent.VEIL_PIERCED, GameEvent.DOCK_FOUND, GameEvent.STRANGER_FELT:
 				var whispered: String = secret_text(event, human)
 				if not whispered.is_empty():
 					_say(whispered)
@@ -1357,6 +1357,18 @@ static func secret_text(event: GameEvent, human: int) -> String:
 		GameEvent.CHANGING_PURGED:
 			if mine:
 				return (Lang.t("%d of your changing were driven out of %s. They come to you.") if DictRead.get_bool(event.data, "out") else Lang.t("%d of your changing were killed in %s.")) % [some, land]
+		GameEvent.VEIL_PIERCED when mine:
+			return Lang.t("Somebody walked into your veiled army at (%d, %d), and sees it until the month ends.") % [at.cell.x, at.cell.y]
+		GameEvent.DOCK_FOUND:
+			if mine:
+				return Lang.t("Your hidden dock at (%d, %d) has been found. Everybody sees it now.") % [at.cell.x, at.cell.y]
+			if hurt_us:
+				return Lang.t("At (%d, %d) your people stumbled upon a dock nobody had seen before. It belongs to %s.") % [at.cell.x, at.cell.y, cult]
+		GameEvent.STRANGER_FELT:
+			if mine:
+				return Lang.t("The ruler of %s feels that somebody is there, but not who.") % land
+			if hurt_us:
+				return Lang.t("Somebody unknown wins influence in %s. Nobody has seen anyone.") % land
 		GameEvent.AGENT_HID when mine:
 			return Lang.t("He takes a room in %s, and a new name.") % named
 		GameEvent.SECRET_SITE_FOUND:

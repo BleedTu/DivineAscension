@@ -49,7 +49,7 @@ static func explored(state: GameState, viewer: int, pos: WorldPos) -> bool:
 ## The owner player [param viewer] believes [param site] has: its owner while in sight, the one it had when last
 ## seen otherwise, [constant UNKNOWN] when they do not know of it.
 static func known_owner(content: ContentDB, state: GameState, viewer: int, site: SiteState) -> int:
-	if site.hidden and site.owner != viewer:
+	if site.unseen_by(viewer):
 		return UNKNOWN
 	if sees(content, state, viewer, site.pos):
 		return site.owner
@@ -99,7 +99,7 @@ static func explore(content: ContentDB, state: GameState, viewer: int, events: A
 			var half: int = _half_width(spot.w, y - spot.y)
 			for x: int in range(spot.x - half, spot.x + half + 1):
 				var site: SiteState = state.site_at(WorldPos.at(spot.z, Vector2i(x, y)))
-				if site != null and (not site.hidden or site.owner == viewer):
+				if site != null and not site.unseen_by(viewer):
 					player.known_sites[site.id] = site.owner
 
 
@@ -111,7 +111,7 @@ static func reveal(state: GameState, player: PlayerState, pos: WorldPos, far: in
 		var half: int = _half_width(far, y - pos.cell.y)
 		for x: int in range(pos.cell.x - half, pos.cell.x + half + 1):
 			var site: SiteState = state.site_at(WorldPos.at(pos.world, Vector2i(x, y)))
-			if site != null and not site.hidden:
+			if site != null and not site.unseen_by(player.id):
 				player.known_sites[site.id] = site.owner
 
 

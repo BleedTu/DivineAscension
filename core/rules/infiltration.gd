@@ -142,6 +142,10 @@ static func _spread(content: ContentDB, state: GameState, player: int, rules: Cu
 		if gain > 0 and Population.region_at(state, site.pos) != null:
 			var place: Vector2i = Vector2i(site.pos.world, state.worlds[site.pos.world].regions.region_at(site.pos.cell))
 			gains[place] = (gains[place] if gains.has(place) else 0) + gain
+	for army: ArmyState in state.armies_of(player):
+		if Veil.whispers(content, state, army) > 0 and Population.region_at(state, army.pos) != null:
+			var place: Vector2i = Vector2i(army.pos.world, state.worlds[army.pos.world].regions.region_at(army.pos.cell))
+			gains[place] = (gains[place] if gains.has(place) else 0) + rules.veil_corrupts
 	for world: int in state.worlds.size():
 		var map: RegionMap = Population.on(state, world)
 		for index: int in map.list.size() if map != null else 0:

@@ -206,6 +206,8 @@ static func describe(ritual: RitualDef) -> String:
 		RitualDef.CHANGE:
 			return Lang.n("For %d month the captives at this dock drink changed water. Nobody knows what each becomes: mostly weak Deep Ones and undead servants, seldom something great.",
 				"For %d months the captives at this dock drink changed water. Nobody knows what each becomes: mostly weak Deep Ones and undead servants, seldom something great.", ritual.months) % ritual.months
+		RitualDef.CLOAK:
+			return Lang.t("This dock vanishes from everybody's sight. Whoever comes within one tile of it finds it again.")
 		RitualDef.RAZE:
 			return Lang.t("Destroys the camp or nest you hold here for good: nobody gathers there any more, and the tile is free again. Takes the whole month.")
 		RitualDef.TRAVEL:

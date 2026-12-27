@@ -23,6 +23,7 @@ extends RefCounted
 ##   resources gained). With a unit it takes exactly so many and makes one of them, a commander, whom no Cube counts. With rises: exactly so many,
 ##   and the cultist who sacrifices them may rise himself.
 ## - changing: for effect months the captives at the dock where the army stands drink changed water and become Deep Ones ([Cult]).
+## - cloaking: the dock the army stands on is hidden from everybody else until somebody comes near ([Veil]).
 ## - razing: the camp the army stands on, held by its player, is destroyed for good, and the tile is free again.
 
 const SUMMON: String = "summoning"
@@ -36,10 +37,11 @@ const TRAIN: String = "training"
 const RAZE: String = "razing"
 const SACRIFICE: String = "sacrifice"
 const CHANGE: String = "changing"
+const CLOAK: String = "cloaking"
 ## travel effect world: the caster chooses the world.
 const ANY_WORLD: String = "any"
 ## In the order the ritual menu lists them.
-const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "bestowal", "opening", "travel", "training", "sacrifice", "changing", "razing"]
+const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "bestowal", "opening", "travel", "training", "sacrifice", "changing", "cloaking", "razing"]
 ## Older names of the types, still read.
 const OLD_NAMES: Dictionary[String, String] = {"summon": "summoning", "raise": "summoning", "heal": "healing",
 	"gain": "blessing", "item": "forging", "open_way": "opening"}

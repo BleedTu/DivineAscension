@@ -145,7 +145,7 @@ func _changing(state: GameState, me: int) -> VBoxContainer:
 	column.add_theme_constant_override("separation", 6)
 	column.add_child(TileWindow.told("people", Lang.t("%d%% corrupted: %d people are changing") % [floori(lives.corruption[me] / 10.0), some]))
 	var risk: int = Changing.risk(Game.content, state, me, place)
-	column.add_child(TileWindow.told("lantern", Lang.t("Its ruler discovers them with %d%% this month") % risk if risk > 0 else Lang.t("Nobody rules here who could discover them")))
+	column.add_child(TileWindow.told("lantern", Lang.t("Its ruler discovers them with %d%% this month") % risk if Changing.lord_of(Game.content, state, me, place) >= 0 else Lang.t("Nobody rules here who could discover them")))
 	if lives.known.has(me):
 		column.add_child(TileWindow.told("unknown", Lang.t("%d of them are known to its ruler") % Changing.known_count(state, me, place)))
 	var row: HBoxContainer = HBoxContainer.new()

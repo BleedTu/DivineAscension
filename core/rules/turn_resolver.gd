@@ -93,6 +93,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	events.append_array(WorldEvents.resolve_month(content, state))
 	clock = _lap("events", clock)
 	events.append_array(RegionControl.month_passed(content, state))
+	events.append_array(Veil.month_passed(content, state))
 	var meals: Array[Provision.Plan] = Provision.plans(content, state)
 	events.append_array(Population.month_passed(content, state))
 	events.append_array(Provision.apply(content, state, meals))

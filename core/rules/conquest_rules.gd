@@ -139,6 +139,8 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 				events.append(Ships.sink(content, state, army.owner, army.pos, unit.def_id))
 	events.append_array(Cult.after_battle(content, state, attackers if won else defenders, defenders if won else attackers, report.dead))
 	_remove_dead(fought, report)
+	for army: ArmyState in fought:
+		Veil.lift(content, state, army)
 	Wounds.apply(content, fought, report.wounds)
 	Experience.apply(content, state, fought, report.experience)
 	events.append_array(_regroup(content, state, attackers))
@@ -257,7 +259,7 @@ static func _move_in(content: ContentDB, state: GameState, army: ArmyState, targ
 
 ## Whether [param site] has a garrison that would fight a player [param attacker] (one that may attack its owner).
 static func garrisoned_against(content: ContentDB, state: GameState, site: SiteState, attacker: int) -> bool:
-	if site == null or site.owner < 0 or not Relations.can_attack(content, state, attacker, site.owner):
+	if site == null or site.owner < 0 or site.unseen_by(attacker) or not Relations.can_attack(content, state, attacker, site.owner):
 		return false
 	var def: SiteDef = content.get_site(site.def_id)
 	return def != null and not def.garrison.is_empty()
@@ -309,7 +311,7 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	if Builders.leads(content, army):
 		return events
 	var site: SiteState = state.site_at(army.pos)
-	if site == null or site.hidden or site.owner == army.owner or not Relations.can_attack(content, state, army.owner, site.owner):
+	if site == null or site.unseen_by(army.owner) or site.owner == army.owner or not Relations.can_attack(content, state, army.owner, site.owner):
 		return events
 	var def: SiteDef = content.get_site(site.def_id)
 	if def != null and not def.capturable:

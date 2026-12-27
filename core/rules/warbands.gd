@@ -247,7 +247,7 @@ static func _prey(content: ContentDB, state: GameState, army: ArmyState, kind: F
 	if kind.takes_sites:
 		for site: SiteState in state.sites_within(army.pos.world, near):
 			var def: SiteDef = content.get_site(site.def_id)
-			if site.owner >= 0 and site.owner != army.owner and def != null and def.capturable and kind.ground.has(map.terrain_at(site.pos.cell)) \
+			if site.owner >= 0 and not site.unseen_by(army.owner) and site.owner != army.owner and def != null and def.capturable and kind.ground.has(map.terrain_at(site.pos.cell)) \
 					and state.armies_at(site.pos).is_empty() and Relations.at_war(content, state, army.owner, site.owner) \
 					and not ConquestRules.garrisoned_against(content, state, site, army.owner) \
 					and (best == null or Gatherers._gap(site.pos, army.pos) < Gatherers._gap(best, army.pos)):

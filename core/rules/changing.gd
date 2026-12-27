@@ -54,7 +54,7 @@ static func caller(content: ContentDB, state: GameState, player: int, place: Vec
 static func targets(content: ContentDB, state: GameState, player: int, place: Vector2i) -> Array[SiteState]:
 	var rules: CultDef.Secrets = Infiltration.rules_of(content, state, player)
 	return RegionControl.sites_in(content, state, place.x, place.y).filter(func(site: SiteState) -> bool:
-		return rules.wrecks.has(site.def_id) and site.owner >= 0 and site.owner != player and not site.hidden)
+		return rules.wrecks.has(site.def_id) and site.owner >= 0 and site.owner != player and not site.unseen_by(player))
 
 
 # --- What they can be told ---
