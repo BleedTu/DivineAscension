@@ -65,6 +65,8 @@ static func from_dict(data: Dictionary) -> Command:
 			return LeviathanCommand.from_fields(data)
 		InfiltrateCommand.TYPE:
 			return InfiltrateCommand.from_fields(data)
+		ChangingCommand.TYPE:
+			return ChangingCommand.from_fields(data)
 		SetHungerCommand.TYPE:
 			return SetHungerCommand.from_fields(data)
 		SetShareCommand.TYPE:

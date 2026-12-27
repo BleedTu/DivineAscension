@@ -35,6 +35,20 @@ class Secrets:
 	var fights: int = 50
 	var commoner: String = ""
 	var helper: String = ""
+	## Those who are changing in a region ([Changing]): how many percent of them come to the cult each month when told to, and from how much
+	## corruption on they can rise ([member fights] percent of them do).
+	var comes: int = 10
+	var rises_region: int = 20
+	## What they can wreck (site ids), how many of them it costs, and for how many months it cannot be used.
+	var wrecks: PackedStringArray = PackedStringArray()
+	var wreck_costs: int = 10
+	var wreck_months: int = 3
+	## The monthly risk that the ruler discovers them, were the whole region corrupted; more while they come to the cult, and after they wrecked something.
+	var seen: int = 10
+	var seen_coming: int = 5
+	var seen_wreck: int = 25
+	## What it costs a ruler in points of happiness, which come back, to have them killed.
+	var purge_blow: int = 15
 
 	static func from_dict(data: Dictionary) -> Secrets:
 		var made: Secrets = Secrets.new()
@@ -56,6 +70,15 @@ class Secrets:
 		made.fights = clampi(DictRead.get_int(data, "fights", made.fights), 1, 100)
 		made.commoner = DictRead.get_string(data, "commoner")
 		made.helper = DictRead.get_string(data, "helper")
+		made.comes = clampi(DictRead.get_int(data, "comes", made.comes), 0, 100)
+		made.rises_region = clampi(DictRead.get_int(data, "rises_region", made.rises_region), 1, 100)
+		made.wrecks = DictRead.get_string_array(data, "wrecks")
+		made.wreck_costs = maxi(DictRead.get_int(data, "wreck_costs", made.wreck_costs), 1)
+		made.wreck_months = maxi(DictRead.get_int(data, "wreck_months", made.wreck_months), 1)
+		made.seen = clampi(DictRead.get_int(data, "seen", made.seen), 0, 100)
+		made.seen_coming = clampi(DictRead.get_int(data, "seen_coming", made.seen_coming), 0, 100)
+		made.seen_wreck = clampi(DictRead.get_int(data, "seen_wreck", made.seen_wreck), 0, 100)
+		made.purge_blow = clampi(DictRead.get_int(data, "purge_blow", made.purge_blow), 0, 100)
 		return made
 
 ## How a cultist rises by the captives he sacrifices.
@@ -150,7 +173,7 @@ func check(content: ContentDB, where: String) -> void:
 	for unit_id: String in Array(secrets.spies) + [secrets.captain, secrets.commoner, secrets.helper] if secrets != null else []:
 		if content.get_unit(unit_id) == null:
 			content.errors.append("%s: unknown unit '%s' in the secrets of its cult" % [where, unit_id])
-	for site_id: String in homes:
+	for site_id: String in homes + (secrets.wrecks if secrets != null else PackedStringArray()):
 		if content.get_site(site_id) == null:
 			content.errors.append("%s: unknown site '%s'" % [where, site_id])
 

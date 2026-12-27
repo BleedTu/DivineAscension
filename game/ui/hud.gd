@@ -940,7 +940,8 @@ func _on_events(events: Array[GameEvent]) -> void:
 					_say(dreamt)
 					if not [GameEvent.CAPTIVES_TAKEN, GameEvent.ALTAR_FED, GameEvent.STARS_ASK].has(event.type):
 						_chronicle.add(dreamt)
-			GameEvent.AGENT_HID, GameEvent.SECRET_SITE_FOUND, GameEvent.AGENT_FOUND, GameEvent.TOWN_RISES:
+			GameEvent.AGENT_HID, GameEvent.SECRET_SITE_FOUND, GameEvent.AGENT_FOUND, GameEvent.TOWN_RISES, GameEvent.CHANGING_CAME, GameEvent.CHANGING_ROSE, \
+					GameEvent.SITE_SABOTAGED, GameEvent.CHANGING_FOUND, GameEvent.CHANGING_PURGED:
 				var whispered: String = secret_text(event, human)
 				if not whispered.is_empty():
 					_say(whispered)
@@ -1333,7 +1334,29 @@ static func secret_text(event: GameEvent, human: int) -> String:
 	var mine: bool = DictRead.get_int(event.data, "player") == human
 	var hurt_us: bool = DictRead.get_int(event.data, "by", -1) == human
 	var cult: String = state.players[DictRead.get_int(event.data, "player")].name
+	var some: int = DictRead.get_int(event.data, "count")
+	var land: String = RegionInfo.name_of(DictRead.get_int(event.data, "world"), DictRead.get_int(event.data, "region")) if event.data.has("region") else ""
 	match event.type:
+		GameEvent.CHANGING_CAME when mine:
+			return Lang.n("%d person from %s has come to you in the night, and is a Deep One now.", "%d people from %s have come to you in the night, and are Deep Ones now.", some) % [some, land]
+		GameEvent.CHANGING_ROSE:
+			if mine:
+				return Lang.t("%s rises: %d Deep Ones stand beside your commander.") % [land, some]
+			if hurt_us:
+				return Lang.t("Horror in %s: %d of your people have become monsters, and fight for %s.") % [land, some, cult]
+		GameEvent.SITE_SABOTAGED:
+			if mine:
+				return Lang.t("%s lies in ruins and cannot be used until it is repaired.") % named
+			if hurt_us:
+				return Lang.t("Somebody set fire to %s in the night. A builder has to repair it. Who did it? Nobody knows.") % named
+		GameEvent.CHANGING_FOUND:
+			if mine:
+				return Lang.t("The ruler of %s has discovered those who are changing: %d of them.") % [land, some]
+			if hurt_us:
+				return Lang.t("%d people in %s are turning into something else, for %s. Click the region to decide what happens to them.") % [some, land, cult]
+		GameEvent.CHANGING_PURGED:
+			if mine:
+				return (Lang.t("%d of your changing were driven out of %s. They come to you.") if DictRead.get_bool(event.data, "out") else Lang.t("%d of your changing were killed in %s.")) % [some, land]
 		GameEvent.AGENT_HID when mine:
 			return Lang.t("He takes a room in %s, and a new name.") % named
 		GameEvent.SECRET_SITE_FOUND:

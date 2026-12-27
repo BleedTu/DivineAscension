@@ -288,7 +288,7 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 	if Infiltration.rules_of(Game.content, state, state.current().id) != null:
 		var rot: int = floori(Infiltration.corruption_at(state, state.current().id, pos) / 10.0)
 		if rot > 0:
-			found.append(Note.make("unseen", Lang.t("%d%% of this region is secretly yours. From %d%% on a Tentacle Cultist can hide in its towns") % [
+			found.append(Note.make("unseen", Lang.t("%d%% of this region is secretly yours. From %d%% on a Tentacle Cultist can hide in its towns. Click the region for your orders") % [
 				rot, Infiltration.rules_of(Game.content, state, state.current().id).town_from], rot))
 	if site != null:
 		var def: SiteDef = Game.content.get_site(site.def_id)

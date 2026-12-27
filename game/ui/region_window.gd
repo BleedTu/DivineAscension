@@ -42,6 +42,13 @@ func refresh() -> void:
 	picture.tile_pressed.connect(func(cell: Vector2i) -> void: tile_requested.emit(WorldPos.at(world, cell)))
 	left.add_child(picture)
 	var right: VBoxContainer = _column(columns, RIGHT)
+	var me: int = state.current().id
+	if Infiltration.rules_of(Game.content, state, me) != null and lives.corruption.has(me):
+		_add(right, Lang.t("Those who are changing"), _changing(state, me))
+	if Population.commander_of(Game.content, state, world, region) == me:
+		for cult: int in lives.known:
+			if Changing.known_count(state, cult, Vector2i(world, region)) > 0:
+				_add(right, Lang.t("Discovered"), _discovered(state, me, cult))
 	var peopled: bool = RegionInfo.knows_people(world, region)
 	if peopled:
 		var graph: PopulationGraph = PopulationGraph.new()
@@ -125,6 +132,57 @@ func _people() -> VBoxContainer:
 		column.add_child(TileWindow.told("elite", Lang.t("Supervisors at work: %d of the %d its buildings need") % [people.elites - Supervisors.idle(Game.content, state, Vector2i(world, region)),
 			Supervisors.wanted(Game.content, state, Vector2i(world, region))]))
 	column.add_child(TileWindow.told("flag", RegionInfo.obeyed(people.commander)))
+	return column
+
+
+## The people whom the player's cult changes here in secret, and what they can be told ([Changing]).
+func _changing(state: GameState, me: int) -> VBoxContainer:
+	var place: Vector2i = Vector2i(world, region)
+	var lives: RegionMap.Region = state.worlds[world].regions.list[region]
+	var rules: CultDef.Secrets = Infiltration.rules_of(Game.content, state, me)
+	var some: int = Changing.count(lives, me)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	column.add_child(TileWindow.told("people", Lang.t("%d%% corrupted: %d people are changing") % [floori(lives.corruption[me] / 10.0), some]))
+	var risk: int = Changing.risk(Game.content, state, me, place)
+	column.add_child(TileWindow.told("lantern", Lang.t("Its ruler discovers them with %d%% this month") % risk if risk > 0 else Lang.t("Nobody rules here who could discover them")))
+	if lives.known.has(me):
+		column.add_child(TileWindow.told("unknown", Lang.t("%d of them are known to its ruler") % Changing.known_count(state, me, place)))
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	column.add_child(row)
+	var coming: bool = lives.comes.has(me)
+	_order(row, "unseen", ChangingCommand.create(me, ChangingCommand.HIDE, place), Lang.t("Hide"), Lang.t("They live as before, and nobody notices.")).lit = not coming
+	_order(row, "boot", ChangingCommand.create(me, ChangingCommand.COME, place), Lang.t("Come"),
+		Lang.t("Each month %d%% of them slip away to your nearest dock or pens, and are Deep Ones when they arrive. Their ruler notices sooner.") % rules.comes).lit = coming
+	_order(row, "swords", ChangingCommand.create(me, ChangingCommand.RISE, place), Lang.t("Rise"),
+		Lang.t("%d of them become Deep Ones at once and stand beside your commander in this region. The others go back to their lives, and all corruption here is gone.") % Changing.risers(Game.content, state, me, place))
+	for site: SiteState in Changing.targets(Game.content, state, me, place):
+		_order(row, "torch", ChangingCommand.create(me, ChangingCommand.SABOTAGE, place, site.id), Lang.t("Wreck: %s") % TownNames.with_kind(Game.content, site),
+			Lang.t("In the night %d of them die for it, and it cannot be used until a builder has repaired it for %d months. Their ruler will look for them.") % [rules.wreck_costs, rules.wreck_months])
+	return column
+
+
+## A button for [param command], which says why when it is not possible.
+static func _order(row: HBoxContainer, symbol: String, command: ChangingCommand, named: String, about: String) -> IconButton:
+	var check: CommandResult = command.validate(Game.content, Game.core.state)
+	var made: IconButton = IconButton.make(symbol, 44.0, func() -> void: Game.submit(command))
+	made.disabled = not check.ok
+	row.add_child(made.explain(named, about if check.ok else about + "\n" + check.reason))
+	return made
+
+
+## Those whom the player discovered among their own people, and what can be done with them.
+func _discovered(state: GameState, me: int, cult: int) -> VBoxContainer:
+	var place: Vector2i = Vector2i(world, region)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	column.add_child(TileWindow.told("lantern", Lang.t("%d people here are turning into something else, for %s") % [Changing.known_count(state, cult, place), state.players[cult].name]))
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_order(row, "boot", ChangingCommand.create(me, ChangingCommand.DRIVE_OUT, place, -1, cult), Lang.t("Drive them out"), Lang.t("They leave your land, and go to their cult."))
+	_order(row, "swords", ChangingCommand.create(me, ChangingCommand.KILL, place, -1, cult), Lang.t("Kill them"), Lang.t("They die. The others will not forgive you soon."))
+	column.add_child(row)
 	return column
 
 

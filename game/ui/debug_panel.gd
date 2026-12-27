@@ -453,6 +453,10 @@ func _fill_realm() -> void:
 		var command: DebugCommand = _army_cheat("sacrifices")
 		command.amount = 500
 		Game.submit(command)))
+	_add(cult, sunken, _army_tile("unseen", "+20% corruption", "The region where the army stands is 20 percent more corrupted. Open the region's window (click its name below) for the orders", func() -> void:
+		var command: DebugCommand = _army_cheat("corrupt")
+		command.amount = 20
+		Game.submit(command)))
 	var empire: Section = _section("Realm", "The Empire (playing the Senator)")
 	var favors: GridContainer = empire.grid(3)
 	for step: int in [-100, 100, 500]:

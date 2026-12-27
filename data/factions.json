@@ -57,7 +57,8 @@
 			"captives": 40, "catches": 50, "conquest": 10, "taking": { "percent": 20, "least": 12 },
 			"changed": { "undead_servant": 220, "deep_one_ravager": 400, "deep_one_spearfisher": 200, "deep_one_lurker": 95, "deep_one_reefguard": 70, "deep_one_devourer": 10, "deep_one_tidecaller": 5 },
 			"secrets": { "spies": ["tentacle_cultist"], "town_from": 30, "agent_region": 20, "agent_town": 40, "region_helps": 5, "fades": 10, "risk": 5, "near": 2, "risk_near": 5,
-				"risk_each": 5, "risk_troops": 15, "hunters": 8, "captain": "captain", "hunt_months": 2, "rises_from": 50, "fights": 50, "commoner": "militia", "helper": "lesser_cultist" },
+				"risk_each": 5, "risk_troops": 15, "hunters": 8, "captain": "captain", "hunt_months": 2, "rises_from": 50, "fights": 50, "commoner": "militia", "helper": "lesser_cultist",
+				"comes": 10, "rises_region": 20, "wrecks": ["guard_tower", "dock", "harbour", "port"], "wreck_costs": 10, "wreck_months": 3, "seen": 10, "seen_coming": 5, "seen_wreck": 25, "purge_blow": 15 },
 			"paths": { "lesser_cultist": { "into": "tentacle_cultist", "steps": [[30, 10], [60, 25], [100, 50]] }, "tentacle_cultist": { "into": "cultist_abomination", "steps": [[100, 5], [200, 15], [300, 30], [450, 50]] } } } },
 		{
 			"id": "empire", "name": "The Empire (placeholder)", "color": "#b8323a", "npc": true, "worlds": ["mortal_realm"],

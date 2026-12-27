@@ -136,6 +136,14 @@ const DREAMT: String = "dreamt"
 const HUNGER_SET: String = "hunger_set"
 const PEOPLE_EATEN: String = "people_eaten"
 const DEAD_EATEN: String = "dead_eaten"
+## Those who are changing in a region for the cult of player ([Changing]); by = whom the region obeys (-1: nobody). They reached a dock (pos) of the cult,
+## rose beside its commander, wrecked a site (count: how many of them it cost), were discovered, and killed or driven out: {player, by, world, region,
+## count, pos, and site or out}.
+const CHANGING_CAME: String = "changing_came"
+const CHANGING_ROSE: String = "changing_rose"
+const SITE_SABOTAGED: String = "site_sabotaged"
+const CHANGING_FOUND: String = "changing_found"
+const CHANGING_PURGED: String = "changing_purged"
 ## A false light of player: a fleet of owner follows it, woke from it, or was wrecked (count: captives of its crew): {player, owner, army, pos, count}.
 const FLEET_LURED: String = "fleet_lured"
 const FLEET_WOKE: String = "fleet_woke"
