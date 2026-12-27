@@ -11,6 +11,10 @@ extends RefCounted
 ##   Nets and Drowned Pens make goods by their work; a Tide Altar offers some to the Cube each month, wherever it is, unless told to rest. A
 ##   Spawning Pool stands in for hiring: each month the stars ask for a number of captives, and nobody knows what comes out ([method asked],
 ##   [method offer_to_pool]). Those two also use the captives of docks and pens near them ([CultOrderCommand]).
+##   A Flesh Loom makes one large Deep One of several small ones who stand there ([method weave]). A Bone Reef guards what its holder has near
+##   it beneath the sea with stinging bones ([method reef_layout]), a Deep Gate keeps the weight of the deep sea off armies ([method gated]).
+##   In a Dream Cradle captives sleep and dream of far places ([method _dream]). A Slave Hulk is a ship that holds captives
+##   ([member UnitDef.holds]).
 ## - Cultists: the Herald makes one of 50 captives ([member RitualDef.unit]). A cultist rises by the captives he sacrifices himself: from a
 ##   baseline on each offering may be the one, and with every milestone it is likelier ([member CultDef.paths], [member UnitState.offered]).
 ## - The Perfect Cube: their hero, the Herald, carries it and cannot lay it down. It counts who is sacrificed to it
@@ -154,8 +158,16 @@ static func _take(held: Dictionary[String, int], some: int, into: Dictionary[Str
 	return taken
 
 
-static func _drag_off(army: ArmyState, race: String, some: int) -> int:
-	var part: int = clampi(army.size() - Horde.count(army.captives), 0, some)
+## How many captives [param army] can take along: one for each soldier, and what its ships hold.
+static func room_of(content: ContentDB, army: ArmyState) -> int:
+	var room: int = army.size()
+	for unit: UnitState in army.units:
+		room += content.get_unit(unit.def_id).holds
+	return room
+
+
+static func _drag_off(content: ContentDB, army: ArmyState, race: String, some: int) -> int:
+	var part: int = clampi(room_of(content, army) - Horde.count(army.captives), 0, some)
 	if part > 0:
 		army.captives[race] = (army.captives[race] if army.captives.has(race) else 0) + part
 	return part
@@ -185,7 +197,7 @@ static func after_battle(content: ContentDB, state: GameState, winners: Array[Ar
 	for race: String in caught:
 		var some: int = floori(caught[race] * cult.catches / 100.0)
 		for army: ArmyState in winners:
-			var part: int = _drag_off(army, race, some)
+			var part: int = _drag_off(content, army, race, some)
 			some -= part
 			all += part
 	if all > 0:
@@ -207,7 +219,7 @@ static func after_conquest(content: ContentDB, state: GameState, army: ArmyState
 			most = race
 	if most.is_empty():
 		return []
-	var part: int = _drag_off(army, most, mini(some, region.free[most]))
+	var part: int = _drag_off(content, army, most, mini(some, region.free[most]))
 	if part <= 0:
 		return []
 	region.free[most] -= part
@@ -316,6 +328,8 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 			var thralls: SiteDef.Thralls = content.get_site(site.def_id).thralls
 			if thralls != null and site.building == 0 and thralls.offers > 0 and site.order != CultOrderCommand.REST:
 				events.append_array(_offer_at(content, state, player, cult, site, thralls))
+			if thralls != null and site.building == 0 and thralls.dreams:
+				events.append_array(_dream(content, state, player, site, loads(thralls, site)))
 			if site.water > 0:
 				events.append_array(_drink(content, state, player, cult, site))
 		events.append_array(_follow_the_cube(content, state, player, cult))
@@ -359,8 +373,8 @@ static func _use(content: ContentDB, state: GameState, cult: CultDef, site: Site
 
 
 ## How many captives the stars ask for this month at every pool like [param thralls]: they stand the same for all the world.
-static func asked(state: GameState, thralls: SiteDef.Thralls) -> int:
-	return state.rng.derived(["stars", state.turn]).range_int(thralls.asks.x, thralls.asks.y)
+static func asked(state: GameState, thralls: SiteDef.Thralls, months_ahead: int = 0) -> int:
+	return state.rng.derived(["stars", state.turn + months_ahead]).range_int(thralls.asks.x, thralls.asks.y)
 
 
 ## Why the pool [param site] cannot get its offering now; "" when it can.
@@ -403,6 +417,112 @@ static func offer_to_pool(content: ContentDB, state: GameState, site: SiteState)
 			break
 	_rise(content, state, player, site.pos, made)
 	return [GameEvent.make(GameEvent.POOL_SPAWNED, {"player": player.id, "site": site.id, "count": given, "units": made, "pos": site.pos.to_dict()})]
+
+
+## The small Deep Ones of its holder at the loom [param site], the weakest first: soldiers only.
+static func strands(content: ContentDB, state: GameState, site: SiteState) -> Array[UnitState]:
+	var found: Array[UnitState] = []
+	for army: ArmyState in state.armies_at(site.pos):
+		if army.owner != site.owner:
+			continue
+		for unit: UnitState in army.units:
+			var def: UnitDef = content.get_unit(unit.def_id)
+			if def.tags.has("deep_one") and def.size == 1 and not def.commander:
+				found.append(unit)
+	found.sort_custom(func(a: UnitState, b: UnitState) -> bool:
+		var one: float = content.get_unit(a.def_id).power()
+		var other: float = content.get_unit(b.def_id).power()
+		return one < other or (one == other and (a.xp < b.xp or (a.xp == b.xp and a.id < b.id))))
+	return found
+
+
+static func weave_of(thralls: SiteDef.Thralls, unit_id: String) -> SiteDef.Weave:
+	for weave: SiteDef.Weave in thralls.weaves:
+		if weave.unit == unit_id:
+			return weave
+	return null
+
+
+## Why the loom [param site] cannot make [param weave] now; "" when it can.
+static func loom_refusal(content: ContentDB, state: GameState, site: SiteState, weave: SiteDef.Weave) -> String:
+	if site.recruited_turn == state.turn:
+		return Lang.t("The loom made something this month.")
+	var there: int = strands(content, state, site).size()
+	if there < weave.takes:
+		return Lang.t("It takes %d small Deep Ones; %d stand here.") % [weave.takes, there]
+	return "" if Economy.can_afford(state.players[site.owner], weave.cost) else Lang.t("Not enough resources (%s).") % Economy.describe(weave.cost)
+
+
+## Small Deep Ones at the loom [param site], the weakest first, become one large one.
+static func weave_at(content: ContentDB, state: GameState, site: SiteState, weave: SiteDef.Weave) -> Array[GameEvent]:
+	Economy.pay(state.players[site.owner], weave.cost)
+	site.recruited_turn = state.turn
+	var gone: Dictionary[int, bool] = {}
+	for unit: UnitState in strands(content, state, site).slice(0, weave.takes):
+		gone[unit.id] = true
+	for army: ArmyState in state.armies_at(site.pos).duplicate():
+		if army.owner != site.owner:
+			continue
+		var stay: Array[UnitState] = army.units.filter(func(unit: UnitState) -> bool: return not gone.has(unit.id))
+		if stay.size() == army.units.size():
+			continue
+		army.units = stay
+		Items.drop_from_dead(army)
+		if army.is_empty():
+			state.remove_army(army.id)
+	_rise(content, state, state.players[site.owner], site.pos, {weave.unit: 1})
+	return [GameEvent.make(GameEvent.FLESH_WOVEN, {"player": site.owner, "site": site.id, "count": weave.takes, "unit": weave.unit, "pos": site.pos.to_dict()})]
+
+
+## The battle layout of a reef that guards [param pos] beneath the sea against [param attackers]; "" for none.
+static func reef_layout(content: ContentDB, state: GameState, pos: WorldPos, attackers: Array[ArmyState]) -> String:
+	if content.reefs.is_empty() or state.worlds[pos.world].above < 0:
+		return ""
+	for site: SiteState in state.sites_of_kinds(content.reefs):
+		var thralls: SiteDef.Thralls = content.get_site(site.def_id).thralls
+		if site.owner < 0 or site.building > 0 or site.pos.world != pos.world or _gap(state, site.pos, pos) > thralls.guards \
+				or attackers.any(func(army: ArmyState) -> bool: return army.owner == site.owner):
+			continue
+		var there: SiteState = state.site_at(pos)
+		if (there != null and there.owner == site.owner) or state.armies_at(pos).any(func(army: ArmyState) -> bool: return army.owner == site.owner):
+			return thralls.layout
+	return ""
+
+
+## Whether a gate of [param player] keeps the weight of the deep sea off at [param pos].
+static func gated(content: ContentDB, state: GameState, player: int, pos: WorldPos) -> bool:
+	return state.sites_of_kinds(content.deep_gates).any(func(site: SiteState) -> bool:
+		return site.owner == player and site.building == 0 and site.pos.world == pos.world and _gap(state, site.pos, pos) <= content.get_site(site.def_id).thralls.guards)
+
+
+## A dream shows the land this far around the place dreamt of.
+const DREAM_SIGHT: int = 5
+
+
+## A month in the cradle [param site]: [param some] times somebody dreams of a place of others that [param player] does not know yet, on this
+## world or beneath or above its sea.
+static func _dream(content: ContentDB, state: GameState, player: PlayerState, site: SiteState, some: int) -> Array[GameEvent]:
+	if some <= 0 or not Sight.fogged(state, player.id):
+		return []
+	var unknown: Array[SiteState] = []
+	for site_id: int in state.site_ids_sorted():
+		var other: SiteState = state.sites[site_id]
+		if _gap(state, site.pos, other.pos) < 100000 and not content.get_site(other.def_id).buried and not Sight.explored(state, player.id, other.pos):
+			unknown.append(other)
+	var rng: GameRng = state.rng.derived(["dream", state.turn, site.id])
+	var events: Array[GameEvent] = []
+	for _load: int in mini(some, unknown.size()):
+		var seen: SiteState = unknown.pop_at(rng.range_int(0, unknown.size() - 1))
+		Sight.reveal(state, player, seen.pos, DREAM_SIGHT)
+		events.append(GameEvent.make(GameEvent.DREAMT, {"player": player.id, "site": seen.id, "pos": seen.pos.to_dict()}))
+	return events
+
+
+## Whether [param player] knows what the stars will ask for next month.
+static func reads_stars(content: ContentDB, state: GameState, player: int) -> bool:
+	return state.sites_of(player).any(func(site: SiteState) -> bool:
+		var thralls: SiteDef.Thralls = content.get_site(site.def_id).thralls
+		return thralls != null and thralls.dreams and site.building == 0 and loads(thralls, site) > 0)
 
 
 ## A new month: what the stars ask of the pools of each player who can give it. Returns the events.

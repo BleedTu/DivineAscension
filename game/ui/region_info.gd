@@ -265,7 +265,9 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 	var lane: Vector2i = Depths.current_at(state, pos)
 	if lane.x >= 0:
 		found.append(Note.make("current", Lang.t("A current: it carries armies up to %d tiles along when the month ends") % Depths.sea_of(Game.content, state, pos.world).current_speed))
-	if terrain.harm_type == Perils.PRESSURE:
+	if terrain.harm_type == Perils.PRESSURE and Cult.gated(Game.content, state, state.current().id, pos):
+		found.append(Note.make("pressure", Lang.t("The weight of the deep sea; your Deep Gate keeps it off your armies here")))
+	elif terrain.harm_type == Perils.PRESSURE:
 		found.append(Note.make("pressure", Lang.t("The weight of the deep sea: armies not born to it lose %d%% a month") % terrain.harm_percent))
 	elif terrain.harm_percent > 0:
 		var cold: bool = terrain.harm_type == "cold"
@@ -315,7 +317,10 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 			found.append(Note.make("house", Lang.t("Its people have fled")))
 		var held: int = Horde.count(site.captives)
 		if held > 0 and Sight.sees(Game.content, state, state.current().id, pos):
-			if Game.content.get_site(site.def_id).thralls != null and Game.content.get_site(site.def_id).thralls.each > 0:
+			var thralls: SiteDef.Thralls = Game.content.get_site(site.def_id).thralls
+			if thralls != null and thralls.dreams:
+				found.append(Note.make("slave", Lang.n("%d captive sleeps here. Whoever takes the place sets them free", "%d captives sleep here. Whoever takes the place sets them free", held) % held, held))
+			elif thralls != null and not thralls.is_pool() and thralls.offers == 0:
 				found.append(Note.make("slave", Lang.n("%d captive works here. Whoever takes the place sets them free", "%d captives work here. Whoever takes the place sets them free", held) % held, held))
 			elif site.owner >= 0 and Cult.of(Game.content, state.players[site.owner]) != null:
 				found.append(Note.make("slave", Lang.n("%d captive is held here. Changed water makes Deep Ones of them, or they die for the Cube. Whoever takes the place sets them free",

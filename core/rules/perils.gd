@@ -27,6 +27,8 @@ static func exposed_to(content: ContentDB, state: GameState, army: ArmyState) ->
 	var terrain: TerrainDef = content.get_terrain(state.worlds[army.pos.world].terrain_at(army.pos.cell))
 	if terrain == null or terrain.harm_percent <= 0 or (terrain.harm_type != PRESSURE and sheltered(content, state, army)):
 		return null
+	if terrain.harm_type == PRESSURE and Cult.gated(content, state, army.owner, army.pos):
+		return null
 	return terrain
 
 

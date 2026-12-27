@@ -39,6 +39,8 @@ var people: int = 1
 ## leaves on the sea floor when it sinks: biome id -> site id, "other" for all other biomes; empty for none.
 var carries: int = 0
 var wreck: Dictionary[String, String] = {}
+## A ship of a cult: so many captives can be held on it besides those its soldiers drag along ([Cult]).
+var holds: int = 0
 ## This commander can cast rituals.
 var caster: bool = false
 ## Never dies: battle damage, burning and world events leave it at 1 hit point at worst.
@@ -112,6 +114,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray, weapon_list: 
 	def.command_rank = DictRead.get_int(data, "command_rank", 1 if def.commander else 0)
 	def.immortal = DictRead.get_bool(data, "immortal", false)
 	def.carries = maxi(DictRead.get_int(data, "carries"), 0)
+	def.holds = maxi(DictRead.get_int(data, "holds"), 0)
 	var wrecks: Dictionary = DictRead.get_dict(data, "wreck")
 	for biome_id: Variant in wrecks:
 		def.wreck[str(biome_id)] = DictRead.get_string(wrecks, str(biome_id))
@@ -342,6 +345,7 @@ func _copy() -> UnitDef:
 	copy.caster = caster
 	copy.immortal = immortal
 	copy.carries = carries
+	copy.holds = holds
 	copy.wreck = wreck
 	copy.symbol = symbol
 	copy.rank = rank

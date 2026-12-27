@@ -242,6 +242,8 @@ class Setting:
 		var site: SiteState = state.site_at(pos)
 		var site_def: SiteDef = content.get_site(site.def_id) if site != null else null
 		setting.layout_id = site_def.battle_layout if site_def != null and site.building == 0 and not _from_within(state, attackers) else ""
+		if setting.layout_id.is_empty():
+			setting.layout_id = Cult.reef_layout(content, state, pos, attackers)
 		setting.ambusher = Stealth.ambusher(content, state, attackers, pos)
 		setting.shell = Swarm.keeps_shell(content, site)
 		if Ships.on_water(content, state, pos):

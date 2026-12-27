@@ -128,6 +128,9 @@ var sites: Dictionary[String, SiteDef] = {}
 var groups: Dictionary[String, GroupDef] = {}
 var battle_objects: Dictionary[String, BattleObjectDef] = {}
 var battle_layouts: Dictionary[String, BattleLayoutDef] = {}
+## The kinds of sites that guard what is near them beneath the sea, and those that keep the weight of the deep off ([member SiteDef.thralls]).
+var reefs: PackedStringArray = PackedStringArray()
+var deep_gates: PackedStringArray = PackedStringArray()
 var rituals: Dictionary[String, RitualDef] = {}
 ## Mercenary offers by id, and their ids in file order.
 ## Names of their own for sites, by kind ([TownNames]).
@@ -444,6 +447,10 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 	for entry: Dictionary in db._read_list(dir, "sites.json", "sites"):
 		var def: SiteDef = SiteDef.from_dict(entry, db.errors)
 		db._add(db.sites, def.id, def, "site")
+		if def.thralls != null and not def.thralls.layout.is_empty():
+			db.reefs.append(def.id)
+		if def.thralls != null and def.thralls.gate:
+			db.deep_gates.append(def.id)
 	var named: Dictionary = DictRead.get_dict(db._read_file(dir.path_join("sites.json")), "names")
 	for kind: Variant in named:
 		db.site_names[str(kind)] = DictRead.get_string_array(named, str(kind))
@@ -1026,6 +1033,11 @@ func _check_bands() -> void:
 			for unit_id: String in lot.units:
 				if not units.has(unit_id):
 					errors.append("site '%s' makes unknown unit '%s'" % [site.id, unit_id])
+		for weave: SiteDef.Weave in site.thralls.weaves if site.thralls != null else [] as Array[SiteDef.Weave]:
+			if not units.has(weave.unit):
+				errors.append("site '%s' makes unknown unit '%s'" % [site.id, weave.unit])
+		if site.thralls != null and not site.thralls.layout.is_empty() and not battle_layouts.has(site.thralls.layout):
+			errors.append("site '%s' names unknown battle layout '%s'" % [site.id, site.thralls.layout])
 		if not site.race.is_empty() and not regions.people_growth.has(site.race):
 			errors.append("site '%s': people of unknown race '%s'" % [site.id, site.race])
 

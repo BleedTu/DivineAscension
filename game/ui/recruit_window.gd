@@ -283,11 +283,15 @@ func _list_ships(list: VBoxContainer, state: GameState, player: PlayerState, sit
 	list.add_child(band)
 	for unit_id: String in yard.kinds:
 		var ship: UnitDef = Game.content.get_unit(unit_id)
+		if not BuildShipCommand.known_to(Game.content, state, player.id, ship):
+			continue
 		var command: BuildShipCommand = BuildShipCommand.create(player.id, site.id, unit_id)
 		var check: CommandResult = command.validate(Game.content, state)
 		var row: Button = _row(ship, 1, ship.name, ship.cost, 0, check, func() -> void: Game.submit(command))
 		if check.ok:
 			row.tooltip_text = Lang.t("Room for %d. It waits on the water beside the dock; go aboard from the coast.") % ship.carries
+			if ship.holds > 0:
+				row.tooltip_text += "\n" + Lang.t("It holds %d captives besides those the soldiers drag along.") % ship.holds
 		list.add_child(row)
 
 
