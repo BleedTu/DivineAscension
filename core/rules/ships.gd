@@ -100,30 +100,44 @@ static func may_sail(content: ContentDB, state: GameState, army: ArmyState) -> b
 # --- Boarding and landing ---
 
 ## Adds to [param reach] what [param army] can do only as the last step of its month: go aboard ships beside the coast, land from the water, and attack
-## from one onto the other. Not in the costs a [Pathfinder.Reach] lists: computer players do not know how to sail.
+## from one onto the other. Not in the costs a [Pathfinder.Reach] lists: computer players do not know how to sail. With [param only] just the
+## steps onto that node are looked for: a way across an ocean passes thousands of others.
 static func add_steps(content: ContentDB, state: GameState, army: ArmyState, reach: Pathfinder.Reach, graph: Pathfinder.Graph,
-		blocked: Dictionary[Vector3i, bool], budget: int, near: Array[MovementRules.Area]) -> void:
+		blocked: Dictionary[Vector3i, bool], budget: int, near: Array[MovementRules.Area], only: Vector3i = Pathfinder.ANYWHERE) -> void:
 	if army.owner < 0 or army.leaderless() or budget < 1:
 		return
 	var needed: int = needs(content, army)
 	if on_water(content, state, army.pos):
 		if needed > 0 or places(content, army) > 0:
-			_add_landing(content, state, army, reach, graph, blocked, budget)
+			_add_landing(content, state, army, reach, graph, blocked, budget, only)
 	elif needed > 0:
+		if only != Pathfinder.ANYWHERE:
+			var spot: MovementRules.Area = MovementRules.Area.new()
+			spot.world = only.z
+			spot.tiles = Rect2i(only.x, only.y, 1, 1)
+			near = [spot]
 		_add_boarding(content, state, army, reach, graph, blocked, budget, needed, near)
 
 
 static func _add_landing(content: ContentDB, state: GameState, army: ArmyState, reach: Pathfinder.Reach, graph: Pathfinder.Graph,
-		blocked: Dictionary[Vector3i, bool], budget: int) -> void:
+		blocked: Dictionary[Vector3i, bool], budget: int, only: Vector3i) -> void:
 	var feet: Dictionary[String, int] = Traits.move_costs(content, _on_foot(content, army))
 	var swims: bool = not may_sail(content, state, army)
-	var from: Array[Vector3i] = reach.found()
+	var from: Array[Vector3i] = []
+	if only == Pathfinder.ANYWHERE:
+		from = reach.found()
+	else:
+		for step: Vector2i in _around(content):
+			from.append(only - Vector3i(step.x, step.y, 0))
 	for node: Vector3i in from:
-		var cost: int = reach.cost_to(node) + 1
-		if cost > budget or not on_water(content, state, Pathfinder.pos_of(node)):
+		var there: int = 0 if node == reach.start else reach.cost_to(node)
+		var cost: int = there + 1
+		if there < 0 or cost > budget or reach.ends_at(node) or reach.can_attack(node) or not on_water(content, state, Pathfinder.pos_of(node)):
 			continue
 		for step: Vector2i in _around(content):
 			var to: Vector3i = node + Vector3i(step.x, step.y, 0)
+			if only != Pathfinder.ANYWHERE and to != only:
+				continue
 			var terrain: TerrainDef = graph.terrain_at(to)
 			if terrain == null or graph.closed.has(to) or not graph.knows(to):
 				continue
