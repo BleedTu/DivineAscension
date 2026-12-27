@@ -206,3 +206,55 @@ func test_all_of_it_is_in_a_saved_game() -> void:
 	var again: GameState = GameCore.from_save_dict(content, parsed).state
 	assert_eq(Cult.cube_of(content, again, again.get_army(herald.id)).count, 321)
 	assert_eq([again.get_site(home.id).water, again.players[0].cube_back, again.players[0].herald_xp], [2, 9, 44])
+
+
+# --- Cultists ---
+
+func test_captives_turn_at_random_the_strong_seldom_commanders_least() -> void:
+	var drawn: Dictionary[String, int] = HordeDef.draw(cult.changed, 20000, GameRng.from_seed(3))
+	assert_gt(drawn["deep_one_ravager"], drawn["deep_one_reefguard"])
+	assert_gt(drawn["deep_one_reefguard"], drawn["deep_one_devourer"])
+	assert_gt(drawn["deep_one_devourer"], drawn["deep_one_tidecaller"])
+	assert_gt(drawn["deep_one_tidecaller"], 0)
+
+
+func test_the_herald_makes_a_cultist_of_fifty() -> void:
+	player.resources["blue_gems"] = 50
+	home.captives = {"human": 49}
+	assert_false(_cast("call_a_cultist").ok)
+	home.captives = {"human": 60}
+	var armies: int = state.armies_of(0).size()
+	var count: int = Cult.cube_of(content, state, herald).count
+	assert_true(_cast("call_a_cultist").ok)
+	assert_eq(Horde.count(home.captives), 10)
+	assert_eq(state.armies_of(0).size(), armies + 1)
+	assert_eq(state.armies_of(0)[-1].commander().def_id, "lesser_cultist")
+	assert_eq(Cult.cube_of(content, state, herald).count, count, "the Cube does not count them")
+
+
+func test_a_cultist_rises_by_his_own_offerings() -> void:
+	var path: CultDef.Path = cult.paths["lesser_cultist"]
+	assert_eq([path.chance(29), path.chance(30), path.chance(60), path.chance(500)], [0, 10, 25, 50])
+	var army: ArmyState = Builders.raise(content, state, home.pos, 0, content.get_unit("lesser_cultist"))
+	var needed: Array[int] = []
+	player.resources["blue_gems"] = 5000
+	for _try: int in 30:
+		var unit: UnitState = UnitState.create(state.new_id(), content.get_unit("lesser_cultist"))
+		army.units = [unit]
+		army.leader_id = unit.id
+		var given: int = 0
+		while unit.def_id == "lesser_cultist" and given < 1000:
+			home.captives = {"human": 10}
+			army.rest(content)
+			assert_true(core.submit(CastRitualCommand.create(0, army.id, "own_offering")).ok)
+			given += 10
+			assert_eq(UnitState.from_dict(unit.to_dict()).offered, given if unit.def_id == "lesser_cultist" else 0)
+		assert_eq(unit.def_id, "tentacle_cultist")
+		needed.append(given)
+	needed.sort()
+	assert_gte(needed[0], 30, "never before the baseline")
+	assert_lt(needed[0], needed[-1], "it varies")
+	home.captives = {"human": 9}
+	army.rest(content)
+	assert_false(core.submit(CastRitualCommand.create(0, army.id, "own_offering")).ok, "it takes ten")
+	assert_false(_cast("own_offering").ok, "the Herald has the Cube for that")

@@ -1022,9 +1022,10 @@ func _check_bands() -> void:
 		if faction.relic != null and (get_item(faction.relic.item) == null or get_site(faction.relic.temple) == null):
 			errors.append("faction '%s': its relic names an unknown item or temple" % faction.id)
 	for site: SiteDef in sites.values():
-		for unit_id: String in site.thralls.spawns if site.thralls != null else {} as Dictionary[String, int]:
-			if not units.has(unit_id):
-				errors.append("site '%s' makes unknown unit '%s'" % [site.id, unit_id])
+		for lot: SiteDef.Lot in site.thralls.lots if site.thralls != null else [] as Array[SiteDef.Lot]:
+			for unit_id: String in lot.units:
+				if not units.has(unit_id):
+					errors.append("site '%s' makes unknown unit '%s'" % [site.id, unit_id])
 		if not site.race.is_empty() and not regions.people_growth.has(site.race):
 			errors.append("site '%s': people of unknown race '%s'" % [site.id, site.race])
 

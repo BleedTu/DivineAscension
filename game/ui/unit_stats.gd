@@ -77,6 +77,9 @@ func _show(def: UnitDef, hp: int, army: ArmyState, unit: UnitState, level: int, 
 	if unit != null:
 		timed = Traits.held(army, unit)
 	body.add_child(experience_label(def.id, unit.xp if unit != null else -1, level))
+	var rite: String = RitualMenu.rite_text(Cult.of_army(Game.content, Game.core.state, army), unit) if army != null and army.owner == Game.core.state.current().id else ""
+	if not rite.is_empty():
+		body.add_child(Parchment.label(rite, Color(0.75, 0.72, 0.64)))
 	if _is_leader(army, unit):
 		var loyalty: int = Classes.loyalty_of(Game.content, unit)
 		var loyal: Label = Parchment.label(Lang.t("Loyalty: %d%%") % loyalty, TraitIcon.BOON if loyalty >= Game.content.classes.loyalty_start else Color(0.95, 0.55, 0.45) if loyalty < Game.content.classes.loyalty_hired else Color(0.9, 0.85, 0.7))

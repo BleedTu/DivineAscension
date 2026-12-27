@@ -29,7 +29,7 @@ var owner: int = GameState.NOBODY:
 		_changed()
 ## Its own name ([TownNames]); "" for one called by its kind.
 var name: String = ""
-## Turn this site last recruited on; -1 for never.
+## Turn this site last recruited on, or a pool of a cult got its offering ([Cult]); -1 for never.
 var recruited_turn: int = -1
 ## Groups recruited here on [member recruited_turn].
 var recruited_count: int = 0

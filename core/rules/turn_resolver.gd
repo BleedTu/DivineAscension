@@ -112,6 +112,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 		army.rest(content)
 	Ships.hold_back(content, state)
 	events.append_array(Mercenaries.roll_offers(content, state))
+	events.append_array(Cult.stars_moved(content, state))
 	_lap("movement and mercenaries", clock)
 	events.append(GameEvent.make(GameEvent.MONTH_STARTED, {"turn": state.turn}))
 	return events
