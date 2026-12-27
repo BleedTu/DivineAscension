@@ -69,9 +69,9 @@ static func refusal_at(content: ContentDB, state: GameState, player_id: int, pos
 	return ""
 
 
-## Whether [param building] stands on the ground of world [param world] without control: that of a cult beneath the sea.
+## Whether [param building] stands on the ground of world [param world] without control: that of a cult beneath the sea, or in the Leviathan.
 static func _free_at_sea(content: ContentDB, state: GameState, world: int, building: SiteDef) -> bool:
-	return building.thralls != null and Depths.sea_of(content, state, world) != null
+	return building.thralls != null and (Depths.sea_of(content, state, world) != null or (state.leviathan != null and world == state.leviathan.world))
 
 
 ## Why [param player_id] can have [param building] of a cult nowhere; "" when they can, and for every other building.

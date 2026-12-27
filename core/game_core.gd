@@ -127,6 +127,9 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup, progr
 			if initial.worlds[world_index].above >= 0:
 				SeaLife.populate(game_content, initial, world_index)
 				Abyss.start(game_content, initial, world_index)
+		for world_index: int in initial.worlds.size():
+			if initial.worlds[world_index].above >= 0:
+				Leviathan.start(game_content, initial, world_index)
 	Sight.explore_all(game_content, initial)
 	return initial
 
@@ -242,6 +245,7 @@ func submit(command: Command) -> CommandResult:
 	if not check.ok:
 		return check
 	var events: Array[GameEvent] = command.apply(content, state)
+	events.append_array(Leviathan.noticed(state))
 	events.append_array(VictoryRules.check(content, state, events))
 	# Only the month's end changes what the others see for the better.
 	if command is EndTurnCommand:

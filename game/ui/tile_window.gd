@@ -13,6 +13,8 @@ signal recruit_requested(site_id: int)
 signal goto_requested(pos: WorldPos)
 ## The player wants to look at the troops there that are not theirs ([Onlook]).
 signal onlook_requested(pos: WorldPos)
+## The player wants to choose on the map where the Leviathan swims ([Leviathan]).
+signal swim_requested
 
 const WIDTH: float = 560.0
 const COLUMN: float = 90.0
@@ -39,12 +41,15 @@ func refresh() -> void:
 		site = null
 	var terrain: TerrainDef = Game.content.get_terrain(state.worlds[pos.world].terrain_at(pos.cell)) if explored else null
 	var def: SiteDef = Game.content.get_site(site.def_id) if site != null else null
-	set_title(TownNames.with_kind(Game.content, site) if site != null else (terrain.name if terrain != null else Lang.t("Unexplored")))
+	var veiled: bool = Leviathan.veiled(state, me, site)
+	set_title((TownNames.with_kind(Game.content, site) if not veiled else Game.content.get_site(Leviathan.seen_as(Game.content, state, me, site)).name) if site != null else (terrain.name if terrain != null else Lang.t("Unexplored")))
 	var inside: VBoxContainer = VBoxContainer.new()
 	inside.add_theme_constant_override("separation", 8)
 	inside.add_child(Parchment.box(_place(terrain, site)))
 	if def != null:
-		if def.thralls == null or not def.income.is_empty():
+		if state.leviathan != null and [state.leviathan.site, state.leviathan.throat].has(site.id) and not veiled:
+			_add(inside, Lang.t("The Leviathan"), _leviathan(state, me))
+		elif def.thralls == null or not def.income.is_empty():
 			_add(inside, Lang.t("Goods each month"), _goods(site, def))
 		if def.housing > 0 and Population.region_at(state, pos) != null:
 			_add(inside, Lang.t("Housing"), _housing(site, def))
@@ -86,7 +91,7 @@ func _place(terrain: TerrainDef, site: SiteState) -> HBoxContainer:
 	var line: HBoxContainer = HBoxContainer.new()
 	line.add_theme_constant_override("separation", 12)
 	var face: TileBar.Face = TileBar.Face.new()
-	face.site_id = site.def_id if site != null else ""
+	face.site_id = Leviathan.seen_as(Game.content, state, state.current().id, site) if site != null else ""
 	face.terrain_id = terrain.id if terrain != null else ""
 	face.cell = pos.cell
 	var holder: int = Sight.known_owner(Game.content, state, state.current().id, site) if site != null else -1
@@ -201,6 +206,49 @@ func _workers(site: SiteState, def: SiteDef) -> VBoxContainer:
 	if def.grows != null and site.owner == Game.core.state.current().id:
 		column.add_child(HSeparator.new())
 		column.add_child(grow_row(site, def))
+	return column
+
+
+## What one knows of the Leviathan, and what its owner can let it do.
+func _leviathan(state: GameState, me: int) -> VBoxContainer:
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	var beast: LeviathanState = state.leviathan
+	var rules: LeviathanDef = Game.content.abyss.leviathan
+	if beast.owner != me:
+		var given: int = beast.given[me] if beast.given.has(me) else 0
+		if beast.owner >= 0:
+			column.add_child(told("angler_light", Lang.t("It obeys %s. Whoever is alone inside with an army when a month ends, has it.") % state.players[beast.owner].name))
+			return column
+		column.add_child(told("angler_light", Lang.t("It sleeps, and obeys nobody. Whoever is here without captives may be eaten.")))
+		column.add_child(told("slave", Lang.t("You gave it %d captives. From %d on it may be tamed, with %d it is certain.") % [given, rules.steps[0].x, rules.steps[-1].x]
+			+ (" " + Lang.t("Now each month with %d%%.") % rules.chance(given) if rules.chance(given) > 0 else "")))
+		return column
+	column.add_child(told("food" if beast.hunger == 0 else "hunger", Lang.t("In its belly: %d captives. Each month it eats %d of them, or %d food from your stock.") % [beast.belly, rules.eats_captives, rules.eats_food]
+		+ (" " + Lang.t("It starves, and breaks free in %d months!") % (rules.patience - beast.hunger) if beast.hunger > 0 else "")))
+	column.add_child(told("boot", Lang.t("It can swim %d more tiles this month") % Leviathan.steps_left(Game.content, state)))
+	var orders: HFlowContainer = HFlowContainer.new()
+	orders.add_theme_constant_override("h_separation", 8)
+	var swim: Button = ModalPanel.button(Lang.t("Swim..."), func() -> void:
+		close()
+		swim_requested.emit())
+	swim.disabled = Leviathan.steps_left(Game.content, state) <= 0
+	swim.tooltip_text = Lang.t("Choose a lit tile on the map. On the surface it swallows one enemy fleet beside it a month.")
+	orders.add_child(swim)
+	var turn: LeviathanCommand = LeviathanCommand.create(me, LeviathanCommand.TURN)
+	var check: CommandResult = turn.validate(Game.content, state)
+	var flip: Button = ModalPanel.button(Lang.t("Dive") if Leviathan.is_up(state) else Lang.t("Come up"), func() -> void:
+		if Game.submit(turn):
+			var outer: WorldPos = Leviathan.place(Game.core.state)
+			goto_requested.emit(outer)
+			open(outer))
+	flip.disabled = not check.ok
+	flip.tooltip_text = check.reason
+	orders.add_child(flip)
+	var other: WorldPos = Leviathan.place(state) if pos.world == beast.world else state.get_site(beast.throat).pos
+	orders.add_child(ModalPanel.button(Lang.t("Look outside") if pos.world == beast.world else Lang.t("Look inside"), func() -> void:
+		goto_requested.emit(other)))
+	column.add_child(orders)
 	return column
 
 

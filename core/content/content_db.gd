@@ -372,7 +372,8 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 	for entry: Dictionary in db._read_list(dir, "worlds.json", "worlds"):
 		var def: WorldDef = WorldDef.from_dict(entry, db.errors)
 		db._add(db.worlds, def.id, def, "world")
-		db.world_order.append(def.id)
+		if not def.inside:
+			db.world_order.append(def.id)
 	for entry: Dictionary in db._read_list(dir, "world_types.json", "world_types"):
 		var type: WorldTypeDef = WorldTypeDef.from_dict(entry, db.errors)
 		db._add(db.world_types, type.id, type, "world type")

@@ -108,6 +108,8 @@ var _drifted: Array[int] = []
 ## Set by the debug panel: the next left click on the map picks that tile for it (called with a [WorldPos])
 ## instead of doing anything else; a right click cancels.
 var picking: Callable = Callable()
+## Which tiles of the world shown can be picked then: they light up; none light up when it is empty ([method pick_among]).
+var _pickable: Dictionary[Vector2i, int] = {}
 ## The lead selected army (the one whose details are shown), or -1.
 var selected_army: int = -1
 ## Further selected armies, moving together with the lead one.
@@ -446,6 +448,8 @@ static func shown_worlds() -> Array[int]:
 	for index: int in state.worlds.size():
 		var def: WorldDef = Game.content.get_world(state.worlds[index].def_id)
 		var visible_world: bool = def == null or def.hidden_until.is_empty() or player.secrets.has(def.hidden_until)
+		if def != null and def.inside:
+			visible_world = state.leviathan != null and state.leviathan.owner == player.id
 		for army: ArmyState in state.armies_of(player.id):
 			visible_world = visible_world or army.pos.world == index
 		if visible_world:
@@ -719,6 +723,14 @@ func start_placing(army_id: int, building: SiteDef) -> void:
 	placing_changed.emit()
 
 
+## The next left click on the map calls [param then] with its tile; [param cells] light up until then.
+func pick_among(cells: Dictionary[Vector2i, int], then: Callable) -> void:
+	stop_placing()
+	_pickable = cells
+	picking = then
+	_overlay.queue_redraw()
+
+
 func stop_placing() -> void:
 	if placing < 0:
 		return
@@ -963,6 +975,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if picking.is_valid() and button.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 			var picked: Callable = picking
 			picking = Callable()
+			_pickable.clear()
+			_overlay.queue_redraw()
 			if button.button_index == MOUSE_BUTTON_LEFT and Game.core.state.worlds[world_index].in_bounds(_mouse_cell()):
 				picked.call(WorldPos.at(world_index, _mouse_cell()))
 			get_viewport().set_input_as_handled()
@@ -1191,7 +1205,7 @@ func _draw_armies() -> void:
 		if gate.z != world_index or not _drawn.has_point(Vector2i(gate.x, gate.y)):
 			continue
 		var site: SiteState = state.site_at(WorldPos.at(world_index, Vector2i(gate.x, gate.y)))
-		if site != null and site.link != null and Sight.known_owner(Game.content, state, me, site) != Sight.UNKNOWN:
+		if site != null and site.link != null and Sight.known_owner(Game.content, state, me, site) != Sight.UNKNOWN and not Leviathan.veiled(state, me, site):
 			_draw_portal_mark(site)
 	_draw_attacks()
 	for army: ArmyState in sliding:
@@ -1257,6 +1271,10 @@ func _draw_attacks() -> void:
 func _draw_overlay() -> void:
 	if Game.core == null:
 		return
+	for cell: Vector2i in _pickable:
+		var open_tile: Rect2 = Rect2(Vector2(cell * TILE), Vector2(TILE, TILE)).grow(-1.0)
+		_overlay.draw_rect(open_tile, Color(0.45, 0.9, 1.0, 0.24))
+		_overlay.draw_rect(open_tile, Color(0.45, 0.9, 1.0, 0.7), false, 1.5)
 	if placing >= 0:
 		_draw_placing()
 	else:
@@ -1438,13 +1456,14 @@ func _exit_tree() -> void:
 ## an owned site has a border in its owner's colour ([param held]: the owner the player knows of).
 func _draw_site(site: SiteState, held: int) -> void:
 	var rect: Rect2 = _inner(site.pos.cell)
-	var def: SiteDef = Game.content.get_site(site.def_id)
+	var kind: String = Leviathan.seen_as(Game.content, Game.core.state, Game.core.state.current().id, site)
+	var def: SiteDef = Game.content.get_site(kind)
 	var landmark: Texture2D = PlaceholderArt.texture("decor", def.landmark) if def != null and not def.landmark.is_empty() else null
 	if landmark != null:
 		_draw_landmark_site(site, held, def, landmark)
 	else:
 		var closed: bool = Population.is_closed(Game.content, Game.core.state, site)
-		_draw_site_face(site.def_id, rect, 0.5 if closed or site.building > 0 else 1.0)
+		_draw_site_face(kind, rect, 0.5 if closed or site.building > 0 else 1.0)
 		var border: Color = owner_color(held) if held >= 0 else Color(0, 0, 0, 0.45)
 		_canvas.draw_rect(rect, border, false, 4.0 if held >= 0 else 1.5)
 		if closed:
@@ -1801,7 +1820,7 @@ func _draw_army(army: ArmyState, card: Rect2, behind: int = 0) -> void:
 	_canvas.draw_rect(card, color.darkened(0.45))
 	var site: SiteState = _site_cells[shown_pos(army).cell] if not _slides.has(army.id) and _site_cells.has(shown_pos(army).cell) else null
 	if site != null:
-		_draw_site_face(site.def_id, card, 0.3)
+		_draw_site_face(Leviathan.seen_as(Game.content, Game.core.state, Game.core.state.current().id, site), card, 0.3)
 	_canvas.draw_rect(card, Color(color, 0.35))
 	var face: String = army.face()
 	var def: UnitDef = Game.content.get_unit(face)

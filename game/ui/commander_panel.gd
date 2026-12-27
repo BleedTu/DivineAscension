@@ -31,6 +31,8 @@ var _rituals: Button
 var _troops: Button
 var _stats: Button
 var _portal: Button
+var _feed: Button
+var _cross: Button
 var _build: Button
 var _move: Button
 var _offer: Button
@@ -87,6 +89,10 @@ func _ready() -> void:
 	column.add_child(_offer)
 	_portal = _button("", func() -> void: portal_requested.emit(army_id))
 	column.add_child(_portal)
+	_feed = _button("", func() -> void: Game.submit(LeviathanCommand.create(Game.core.state.current().id, LeviathanCommand.FEED, army_id)))
+	column.add_child(_feed)
+	_cross = _button("", func() -> void: Game.submit(LeviathanCommand.create(Game.core.state.current().id, LeviathanCommand.CROSS, army_id)))
+	column.add_child(_cross)
 	visible = false
 
 
@@ -137,6 +143,7 @@ func show_for(army: int) -> void:
 		var treasure: ItemDef = Game.content.get_item(Game.content.get_faction(taker.faction_id).relic.item)
 		_offer.text = Lang.t("Offer the %s") % treasure.name
 		_offer.tooltip_text = Lang.t("Give it back at the temple. You lose it for good, and %s are your friends, whatever was before.") % taker.name
+	_show_leviathan(state, shown, led)
 	var way: WorldPos = way_out(state, shown)
 	_portal.visible = way != null
 	if way != null:
@@ -155,6 +162,26 @@ func show_for(army: int) -> void:
 	_portal.disabled = not why.is_empty()
 	_portal.tooltip_text = why if not why.is_empty() else (Lang.t("Down into %s. It takes the whole month's movement.") if down
 		else Lang.t("Up to %s. It takes the whole month's movement.")) % MapView.world_name(beyond.world)
+
+
+## At the Leviathan: feeding it; beside it on the surface, or inside: going on or off.
+func _show_leviathan(state: GameState, army: ArmyState, led: bool) -> void:
+	var may: bool = led and state.leviathan != null and Leviathan.knows(state, army.owner)
+	_feed.visible = may and Leviathan.is_at(state, army) and Leviathan.gifts_of(Game.content, army) > 0
+	if _feed.visible:
+		var why: String = Leviathan.feed_refusal(Game.content, state, army)
+		var slaves: int = Leviathan.slaves_of(Game.content, army).size()
+		_feed.text = Lang.t("Feed the Leviathan (%d)") % Leviathan.gifts_of(Game.content, army)
+		_feed.disabled = not why.is_empty()
+		_feed.tooltip_text = why if not why.is_empty() else (Lang.t("It eats all captives of this army.") if slaves == 0
+			else Lang.t("It eats all captives and all %d slaves of this army. Your other slaves will hear of it, and rise up very soon.") % slaves)
+	var inside: bool = may and Leviathan.is_up(state) and army.pos.equals(state.get_site(state.leviathan.throat).pos)
+	_cross.visible = inside or (may and Leviathan.beside(Game.content, state, army))
+	if _cross.visible:
+		var why: String = Leviathan.cross_refusal(Game.content, state, army)
+		_cross.text = Lang.t("Go ashore") if inside else Lang.t("Into the Leviathan")
+		_cross.disabled = not why.is_empty()
+		_cross.tooltip_text = why if not why.is_empty() else Lang.t("It takes the rest of the month. Ships stay behind.")
 
 
 ## How many months of air the army has left beneath the sea: of the one with the least.
