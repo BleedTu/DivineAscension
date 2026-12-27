@@ -205,6 +205,11 @@ func _show_aboard(state: GameState, army: ArmyState) -> void:
 	_aboard.visible = Ships.on_water(Game.content, state, army.pos) and (places > 0 or needed > 0)
 	if not _aboard.visible:
 		return
+	if spare >= 0 and Cult.follows_light(Game.content, state, army):
+		_aboard.text = Lang.t("Follows a light")
+		_aboard.tooltip_text = Lang.t("The crew sees nothing but the light on the coast and does not sail on. Each month they may wake. If they do not, the ships are lost.")
+		_aboard.add_theme_color_override("font_color", Color(0.98, 0.62, 0.42))
+		return
 	_aboard.text = Lang.t("Aboard: %d / %d") % [needed, places] if spare >= 0 else Lang.t("In the water: %d!") % -spare
 	_aboard.tooltip_text = Lang.t("Places on the ships: one for each soldier, more for large beings. Who swims or flies needs none.") if spare >= 0 \
 		else Lang.t("No ship has room for them. They lose %d%% of their health every month. Get ashore.") % Ships.DROWNING

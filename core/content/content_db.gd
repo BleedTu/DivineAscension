@@ -131,6 +131,8 @@ var battle_layouts: Dictionary[String, BattleLayoutDef] = {}
 ## The kinds of sites that guard what is near them beneath the sea, and those that keep the weight of the deep off ([member SiteDef.thralls]).
 var reefs: PackedStringArray = PackedStringArray()
 var deep_gates: PackedStringArray = PackedStringArray()
+## And those whose light draws ships.
+var false_lights: PackedStringArray = PackedStringArray()
 var rituals: Dictionary[String, RitualDef] = {}
 ## Mercenary offers by id, and their ids in file order.
 ## Names of their own for sites, by kind ([TownNames]).
@@ -452,6 +454,8 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 			db.reefs.append(def.id)
 		if def.thralls != null and def.thralls.gate:
 			db.deep_gates.append(def.id)
+		if def.thralls != null and def.thralls.lures > 0:
+			db.false_lights.append(def.id)
 	var named: Dictionary = DictRead.get_dict(db._read_file(dir.path_join("sites.json")), "names")
 	for kind: Variant in named:
 		db.site_names[str(kind)] = DictRead.get_string_array(named, str(kind))

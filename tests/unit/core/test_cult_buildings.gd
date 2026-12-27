@@ -291,3 +291,50 @@ func test_a_hulk_holds_a_hundred_and_only_the_cult_builds_it() -> void:
 	builder.rest(content)
 	player.resources["iron"] = 50
 	assert_true(core.submit(BuildShipCommand.create(0, home.id, "slave_hulk")).ok)
+
+
+func test_a_false_light_holds_fleets_and_wrecks_them() -> void:
+	var site: SiteState = SiteState.create(state.new_id(), content.get_site("false_light"), home.pos.duplicate_pos())
+	home.pos = WorldPos.at(home.pos.world, home.pos.cell + Vector2i(1, 0)) if state.site_at(WorldPos.at(home.pos.world, home.pos.cell + Vector2i(1, 0))) == null else home.pos
+	site.owner = 0
+	state.sites[site.id] = site
+	var water: WorldPos = null
+	for y: int in range(-3, 4):
+		for x: int in range(-3, 4):
+			var pos: WorldPos = WorldPos.at(site.pos.world, site.pos.cell + Vector2i(x, y))
+			if water == null and state.worlds[pos.world].in_bounds(pos.cell) and Ships.on_water(content, state, pos):
+				water = pos
+	var woke: int = 0
+	var wrecked: int = 0
+	for _try: int in 80:
+		site.lured.clear()
+		home.captives.clear()
+		var fleet: ArmyState = TestFixtures.add_army(core, 1, water.cell, {"captain": 1, "militia": 9, "ship": 1})
+		fleet.pos = water.duplicate_pos()
+		fleet.rest(content)
+		assert_true(fleet.ap > 0 and not Cult.follows_light(content, state, fleet))
+		var months: int = 0
+		while state.get_army(fleet.id) != null and (site.lured.is_empty() or site.lured[fleet.id] > 0):
+			Cult.month_passed(content, state)
+			months += 1
+			if state.get_army(fleet.id) != null and site.lured[fleet.id] > 0:
+				fleet.rest(content)
+				Cult.hold_ships(content, state)
+				assert_eq(fleet.ap, 0, "it cannot sail on")
+		if state.get_army(fleet.id) == null:
+			wrecked += 1
+			assert_eq(months, 4, "three months after it came")
+			assert_eq(Horde.count(home.captives) + Horde.count(site.captives), 10, "the whole crew")
+		else:
+			woke += 1
+			fleet.rest(content)
+			Cult.hold_ships(content, state)
+			assert_gt(fleet.ap, 0)
+			Cult.month_passed(content, state)
+			assert_eq(site.lured[fleet.id], -1, "it does not look again")
+			state.remove_army(fleet.id)
+	assert_between(woke, 10, 35, "about 27 of 100")
+	assert_gt(wrecked, 40)
+	site.lured = {5: 2, 6: -1}
+	assert_eq(SiteState.from_dict(site.to_dict()).lured, site.lured)
+	assert_false(content.get_site("false_light").build.terrain.has("sand_shelf"), "only on land, where the people must obey")

@@ -56,7 +56,7 @@ func refresh() -> void:
 		if def.workers > 0 and Population.region_at(state, pos) != null:
 			_add(inside, Lang.t("Workers and upkeep"), _workers(site, def))
 		if def.thralls != null and site.owner == me and site.building == 0 and Cult.of(Game.content, state.current()) != null:
-			_add(inside, Lang.t("What it does") if def.thralls.spent or not def.thralls.weaves.is_empty() else Lang.t("Captives"), _thralls(site, def.thralls))
+			_add(inside, Lang.t("What it does") if def.thralls.spent or def.thralls.lures > 0 or not def.thralls.weaves.is_empty() else Lang.t("Captives"), _thralls(site, def.thralls))
 	var map: RegionMap = RegionControl.on(state, pos.world) if explored else null
 	if map != null and (map.region_at(pos.cell) != map.rock and not map.is_open_ocean(map.region_at(pos.cell))):
 		_add(inside, Lang.t("Control of this tile"), _control())
@@ -256,6 +256,14 @@ func _leviathan(state: GameState, me: int) -> VBoxContainer:
 func _thralls(site: SiteState, thralls: SiteDef.Thralls) -> VBoxContainer:
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
+	if thralls.lures > 0:
+		column.add_child(told("lantern", LandWindow.thrall_text(thralls)))
+		for fleet: int in site.lured:
+			var army: ArmyState = Game.core.state.get_army(fleet)
+			if army != null and site.lured[fleet] > 0:
+				column.add_child(told("ocean", Lang.n("A fleet of %s follows it, for %d month now", "A fleet of %s follows it, for %d months now", site.lured[fleet]) % [
+					RegionInfo.owner_name(army.owner), site.lured[fleet]]))
+		return column
 	if thralls.spent or not thralls.weaves.is_empty() or thralls.dreams:
 		column.add_child(told("stars" if thralls.dreams else ("swords" if thralls.gate == false else "pressure"), LandWindow.thrall_text(thralls)))
 	if thralls.spent:

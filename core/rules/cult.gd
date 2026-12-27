@@ -14,7 +14,8 @@ extends RefCounted
 ##   A Flesh Loom makes one large Deep One of several small ones who stand there ([method weave]). A Bone Reef guards what its holder has near
 ##   it beneath the sea with stinging bones ([method reef_layout]), a Deep Gate keeps the weight of the deep sea off armies ([method gated]).
 ##   In a Dream Cradle captives sleep and dream of far places ([method _dream]). A Slave Hulk is a ship that holds captives
-##   ([member UnitDef.holds]).
+##   ([member UnitDef.holds]). A False Light draws enemy fleets that come near: they cannot sail on, some wake, the others are wrecked and their
+##   crews are captives ([method _shine]).
 ## - Cultists: the Herald makes one of 50 captives ([member RitualDef.unit]). A cultist rises by the captives he sacrifices himself: from a
 ##   baseline on each offering may be the one, and with every milestone it is likelier ([member CultDef.paths], [member UnitState.offered]).
 ## - The Perfect Cube: their hero, the Herald, carries it and cannot lay it down. It counts who is sacrificed to it
@@ -328,6 +329,8 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 			var thralls: SiteDef.Thralls = content.get_site(site.def_id).thralls
 			if thralls != null and site.building == 0 and thralls.offers > 0 and site.order != CultOrderCommand.REST:
 				events.append_array(_offer_at(content, state, player, cult, site, thralls))
+			if thralls != null and site.building == 0 and thralls.lures > 0:
+				_shine(content, state, player, cult, site, thralls, events)
 			if thralls != null and site.building == 0 and thralls.dreams:
 				events.append_array(_dream(content, state, player, site, loads(thralls, site)))
 			if site.water > 0:
@@ -493,6 +496,78 @@ static func reef_layout(content: ContentDB, state: GameState, pos: WorldPos, att
 static func gated(content: ContentDB, state: GameState, player: int, pos: WorldPos) -> bool:
 	return state.sites_of_kinds(content.deep_gates).any(func(site: SiteState) -> bool:
 		return site.owner == player and site.building == 0 and site.pos.world == pos.world and _gap(state, site.pos, pos) <= content.get_site(site.def_id).thralls.guards)
+
+
+## Whether [param army] follows a false light and cannot sail on.
+static func follows_light(content: ContentDB, state: GameState, army: ArmyState) -> bool:
+	return state.sites_of_kinds(content.false_lights).any(func(site: SiteState) -> bool:
+		return site.owner >= 0 and site.owner != army.owner and site.lured.has(army.id) and site.lured[army.id] > 0 and of(content, state.players[site.owner]) != null \
+			and _in_light(content, state, site, army))
+
+
+static func _in_light(content: ContentDB, state: GameState, site: SiteState, army: ArmyState) -> bool:
+	return army.pos.world == site.pos.world and _gap(state, army.pos, site.pos) <= content.get_site(site.def_id).thralls.lures \
+		and Ships.places(content, army) > 0 and Ships.on_water(content, state, army.pos)
+
+
+## A new month: fleets that follow a light stay where they are. Run after the armies have rested.
+static func hold_ships(content: ContentDB, state: GameState) -> void:
+	for site: SiteState in state.sites_of_kinds(content.false_lights):
+		for fleet: int in site.lured:
+			var army: ArmyState = state.get_army(fleet)
+			if army != null and follows_light(content, state, army):
+				army.spend_all()
+
+
+## A month of the false light [param site]: who follows it may wake or is wrecked in the end, and enemy fleets that came near follow it now.
+static func _shine(content: ContentDB, state: GameState, player: PlayerState, cult: CultDef, site: SiteState, thralls: SiteDef.Thralls, events: Array[GameEvent]) -> void:
+	for fleet: int in site.lured.keys():
+		var army: ArmyState = state.get_army(fleet)
+		if army == null or not _in_light(content, state, site, army):
+			site.lured.erase(fleet)
+			continue
+		if site.lured[fleet] < 0:
+			continue
+		var told: Dictionary = {"player": player.id, "owner": army.owner, "army": fleet, "pos": army.pos.to_dict()}
+		if state.rng.range_int(1, 100) <= thralls.wakes:
+			site.lured[fleet] = -1
+			events.append(GameEvent.make(GameEvent.FLEET_WOKE, told))
+		elif site.lured[fleet] >= thralls.months:
+			site.lured.erase(fleet)
+			told["count"] = _wreck(content, state, cult, site, army, events)
+			events.append(GameEvent.make(GameEvent.FLEET_WRECKED, told))
+		else:
+			site.lured[fleet] += 1
+	var near: Rect2i = Rect2i(site.pos.cell - Vector2i.ONE * thralls.lures, Vector2i.ONE * (thralls.lures * 2 + 1))
+	for army: ArmyState in state.armies_within(site.pos.world, near):
+		if army.owner != player.id and not site.lured.has(army.id) and _in_light(content, state, site, army) \
+				and (army.owner < 0 or Relations.can_attack(content, state, player.id, army.owner)):
+			site.lured[army.id] = 1
+			events.append(GameEvent.make(GameEvent.FLEET_LURED, {"player": player.id, "owner": army.owner, "army": army.id, "pos": army.pos.to_dict()}))
+
+
+## The ships of [param army] break on the rocks below the light [param site]. Its crew and the captives on board are brought to the nearest dock or pens.
+## Returns how many.
+static func _wreck(content: ContentDB, state: GameState, cult: CultDef, site: SiteState, army: ArmyState, events: Array[GameEvent]) -> int:
+	var home: SiteState = site
+	var best: int = 100000
+	for other: SiteState in state.sites_of(site.owner):
+		if cult.homes.has(other.def_id) and other.building == 0 and _gap(state, site.pos, other.pos) < best:
+			best = _gap(state, site.pos, other.pos)
+			home = other
+	var count: int = Horde.count(army.captives)
+	_unload(army, home)
+	for unit: UnitState in army.units:
+		var def: UnitDef = content.get_unit(unit.def_id)
+		if def.carries > 0:
+			events.append(Ships.sink(content, state, army.owner, army.pos, unit.def_id))
+			continue
+		var race: String = Population.race_of(content, def)
+		if not race.is_empty():
+			home.captives[race] = (home.captives[race] if home.captives.has(race) else 0) + 1
+			count += 1
+	state.remove_army(army.id)
+	return count
 
 
 ## A dream shows the land this far around the place dreamt of.

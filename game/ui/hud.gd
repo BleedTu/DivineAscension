@@ -935,6 +935,11 @@ func _on_events(events: Array[GameEvent]) -> void:
 					_say(dreamt)
 					if not [GameEvent.CAPTIVES_TAKEN, GameEvent.ALTAR_FED, GameEvent.STARS_ASK].has(event.type):
 						_chronicle.add(dreamt)
+			GameEvent.FLEET_LURED, GameEvent.FLEET_WOKE, GameEvent.FLEET_WRECKED:
+				var shone: String = light_text(event, human)
+				if not shone.is_empty():
+					_say(shone)
+					_chronicle.add(shone)
 			GameEvent.LEVIATHAN_FOUND, GameEvent.LEVIATHAN_FED, GameEvent.LEVIATHAN_SWALLOWED, GameEvent.LEVIATHAN_TAKEN, GameEvent.LEVIATHAN_STARVES, \
 					GameEvent.LEVIATHAN_FREE:
 				var stirred: String = leviathan_text(event, human)
@@ -1307,6 +1312,23 @@ static func leviathan_text(event: GameEvent, human: int) -> String:
 		GameEvent.LEVIATHAN_FREE when mine:
 			return Lang.t("The Leviathan has broken free, and sleeps again.")
 	return ""
+
+
+## The message for a fleet at a false light ([Cult]); "" for what is not [param human]'s.
+static func light_text(event: GameEvent, human: int) -> String:
+	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+	var mine: bool = DictRead.get_int(event.data, "player") == human
+	if not mine and DictRead.get_int(event.data, "owner") != human:
+		return ""
+	match event.type:
+		GameEvent.FLEET_LURED:
+			return (Lang.t("A fleet follows your false light, at (%d, %d).") if mine
+				else Lang.t("Your fleet at (%d, %d) follows a light on the coast, and nobody on board wants to turn away.")) % [at.cell.x, at.cell.y]
+		GameEvent.FLEET_WOKE:
+			return (Lang.t("The fleet at (%d, %d) has seen through your false light.") if mine
+				else Lang.t("Your fleet at (%d, %d) wakes: the light was false. Away from here!")) % [at.cell.x, at.cell.y]
+	return Lang.t("A fleet breaks on the rocks below your false light: %d captives.") % DictRead.get_int(event.data, "count") if mine \
+		else Lang.t("Your fleet at (%d, %d) breaks on the rocks below the light. Nobody comes home.") % [at.cell.x, at.cell.y]
 
 
 ## While the player chooses where a building goes, the message line tells how.
