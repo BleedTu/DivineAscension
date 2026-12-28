@@ -21,7 +21,7 @@ func before_each() -> void:
 	level = Cult.of(content, state.players[0]).levels[2]
 	for site: SiteState in state.sites_of_kinds(level.seek):
 		city = site
-	herald.pos = WorldPos.at(city.pos.world, city.pos.cell + Vector2i(1, 0))
+	herald.pos = city.pos.duplicate_pos()
 
 
 func after_each() -> void:
@@ -65,10 +65,8 @@ func test_he_searches_for_whole_months() -> void:
 	herald.act(1)
 	assert_eq(_search().size(), 0, "he did something else")
 	herald.rest(content)
-	herald.pos = WorldPos.at(city.pos.world, city.pos.cell + Vector2i(2, 0))
-	assert_eq(_search().size(), 0, "too far away")
-	herald.pos = city.pos.duplicate_pos()
-	assert_eq(_search().size(), 1, "in the ruins themselves")
+	herald.pos = WorldPos.at(city.pos.world, city.pos.cell + Vector2i(1, 0))
+	assert_eq(_search().size(), 0, "beside the city is not enough")
 
 
 func test_the_chance_holds_every_month() -> void:

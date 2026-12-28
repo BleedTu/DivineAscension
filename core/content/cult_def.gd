@@ -7,7 +7,7 @@ extends RefCounted
 class Level:
 	var unit: String = ""
 	var sacrifices: int = 0
-	## Instead of sacrifices: an item its bearer uses. He finds it himself, with so many percent for each whole month at one of these kinds of sites.
+	## Instead of sacrifices: an item its bearer uses. He finds it himself, with so many percent for each whole month in one of these kinds of sites.
 	var item: String = ""
 	var chance: int = 1
 	var seek: PackedStringArray = PackedStringArray()

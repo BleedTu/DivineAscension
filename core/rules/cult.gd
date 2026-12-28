@@ -326,10 +326,6 @@ static func raise_to(content: ContentDB, state: GameState, army: ArmyState, bear
 
 # --- The search in the ruins ---
 
-## He searches where he stands and on the tiles beside it.
-const SEARCHES: int = 1
-
-
 ## Whether [param unit] of [param army] reaches his next level by using [param item_id].
 static func can_rise(content: ContentDB, state: GameState, army: ArmyState, unit: UnitState, item_id: String) -> bool:
 	var cult: CultDef = of_army(content, state, army)
@@ -351,17 +347,17 @@ static func sought(content: ContentDB, state: GameState, player: PlayerState) ->
 	return next
 
 
-## Whether there is something to search for [param level] at [param pos].
-static func ruins_near(state: GameState, pos: WorldPos, level: CultDef.Level) -> bool:
-	return state.sites_within(pos.world, Rect2i(pos.cell - Vector2i.ONE * SEARCHES, Vector2i.ONE * (SEARCHES * 2 + 1))).any(func(site: SiteState) -> bool:
-		return level.seek.has(site.def_id))
+## Whether there is something to search for [param level] at [param pos]: only inside, so whoever holds the place has to be beaten first.
+static func ruins_at(state: GameState, pos: WorldPos, level: CultDef.Level) -> bool:
+	var site: SiteState = state.site_at(pos)
+	return site != null and level.seek.has(site.def_id)
 
 
 ## The Herald of [param player] searches the ruins where he stands, when he did nothing else all month.
 static func _search(content: ContentDB, state: GameState, player: PlayerState) -> Array[GameEvent]:
 	var level: CultDef.Level = sought(content, state, player)
 	var army: ArmyState = bearer_army(content, state, player) if level != null else null
-	if army == null or army.ap < army.max_ap(content) or not ruins_near(state, army.pos, level):
+	if army == null or army.ap < army.max_ap(content) or not ruins_at(state, army.pos, level):
 		return []
 	var found: bool = state.rng.derived(["search", state.turn, army.id]).range_int(1, 100) <= level.chance
 	if found:

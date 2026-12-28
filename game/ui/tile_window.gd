@@ -116,7 +116,7 @@ func _place(terrain: TerrainDef, site: SiteState) -> HBoxContainer:
 		words.add_child(told(note.symbol, note.text))
 	var level: CultDef.Level = Cult.sought(Game.content, state, state.current()) if site != null else null
 	if level != null and level.seek.has(Leviathan.seen_as(Game.content, state, state.current().id, site)):
-		var hunt: HBoxContainer = told("chest", Lang.t("The Herald can search here: %d%% a month") % level.chance)
+		var hunt: HBoxContainer = told("chest", Lang.t("The Herald can search inside: %d%% a month") % level.chance)
 		hunt.tooltip_text = search_text(level)
 		hunt.mouse_filter = Control.MOUSE_FILTER_STOP
 		words.add_child(hunt)
@@ -128,7 +128,7 @@ func _place(terrain: TerrainDef, site: SiteState) -> HBoxContainer:
 
 ## What the Herald looks for to reach [param level], and how he finds it.
 static func search_text(level: CultDef.Level) -> String:
-	return Lang.t("The Cube lacks something. The Herald may find it in the ruins of a %s: each whole month he spends there or right beside them, with %d%%.") % [
+	return Lang.t("The Cube lacks something. The Herald may find it in the ruins of a %s: each whole month he spends inside, with %d%%.") % [
 		Game.content.get_site(level.seek[0]).name, level.chance]
 
 
