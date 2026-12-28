@@ -43,6 +43,8 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 			return CommandResult.refused(Lang.t("Those troops already have no commander."))
 	if giver.owner != player or taker.owner != player:
 		return CommandResult.refused(Lang.t("That army is not yours."))
+	if giver.band != null or taker.band != null:
+		return CommandResult.refused(Lang.t("A caravan goes its own way."))
 	if giver.id == taker.id and to_army != LEAVE:
 		return CommandResult.refused(Lang.t("The units are already in that army."))
 	if not giver.pos.equals(taker.pos):
@@ -150,6 +152,9 @@ func _move(state: GameState, giver: ArmyState, taker: ArmyState, going: Array[in
 		# Nobody is left: the baggage goes along and the army is gone.
 		taker.items.append_array(giver.items)
 		giver.items = []
+		for race: String in giver.captives:
+			taker.captives[race] = (taker.captives[race] if taker.captives.has(race) else 0) + giver.captives[race]
+		giver.captives.clear()
 		state.remove_army(giver.id)
 	return [GameEvent.make(GameEvent.UNITS_TRANSFERRED, {"player": player, "from": from_army, "to": taker.id,
 		"units": going.duplicate()})]

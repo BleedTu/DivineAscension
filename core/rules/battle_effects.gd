@@ -12,6 +12,9 @@ extends RefCounted
 ## - held: cannot move (it still strikes what is next to it); breaks free with a strength roll (4 rounds).
 ## - afraid: a morale roll at once (harder with more power); failing it, the unit flees.
 ## - blinded: cannot shoot, and hits a quarter less often in melee (3 rounds).
+## - disheartened: power less morale (6 rounds). Mental Fortitude keeps it away.
+## - maddened: a chance of power percent each round to strike whoever is nearest, friend or foe, as the Unhinged do (2 rounds).
+## - drowning: water in the lungs, power damage each round whatever the armour (4 rounds). Nothing to those who breathe water.
 ## - blessed, shielded, hasted: power more attack and defence, armour, or battle movement (for spells).
 ## Units that are stunned or asleep are easier to hit; held ones a little.
 ##
@@ -31,11 +34,14 @@ const BLESSED: String = "blessed"
 const SHIELDED: String = "shielded"
 const HASTED: String = "hasted"
 const BLINDED: String = "blinded"
+const DISHEARTENED: String = "disheartened"
+const MADDENED: String = "maddened"
+const DROWNING: String = "drowning"
 const KINDS: PackedStringArray = ["burning", "poisoned", "chilled", "weakened", "stunned", "asleep", "held", "afraid",
-	"blessed", "shielded", "hasted", "blinded"]
+	"blessed", "shielded", "hasted", "blinded", "disheartened", "maddened", "drowning"]
 ## Rounds each lasts when the weapon names none.
 const DEFAULT_ROUNDS: Dictionary[String, int] = {"burning": 3, "poisoned": 4, "chilled": 3, "weakened": 4, "stunned": 2,
-	"asleep": 5, "held": 4, "afraid": 1, "blessed": 5, "shielded": 5, "hasted": 5, "blinded": 3}
+	"asleep": 5, "held": 4, "afraid": 1, "blessed": 5, "shielded": 5, "hasted": 5, "blinded": 3, "disheartened": 6, "maddened": 2, "drowning": 4}
 ## The damage type of effects that hurt every round.
 const DAMAGE_TYPE: Dictionary[String, String] = {"burning": "fire", "poisoned": "poison"}
 ## The stat a unit resists each with ("magic" or "strength").
@@ -61,7 +67,7 @@ class Status:
 ## Puts effect [param kind] on [param fighter] unless it resists or is immune. Returns "applied", "resisted",
 ## "immune" or "routed" (afraid and failed its morale roll; the caller makes it flee).
 static func apply(fighter: Battle.Fighter, kind: String, power: int, rounds: int, source: int, rng: GameRng) -> String:
-	if not fighter.on_field():
+	if not fighter.on_field() or immune(fighter, kind):
 		return "immune"
 	if DAMAGE_TYPE.has(kind) and fighter.resist(DAMAGE_TYPE[kind]) >= DamageTypes.MAX_RESIST:
 		return "immune"
@@ -72,7 +78,7 @@ static func apply(fighter: Battle.Fighter, kind: String, power: int, rounds: int
 		if rng.range_int(1, 20) <= stat:
 			return "resisted"
 	if kind == AFRAID:
-		return "routed" if rng.range_int(1, 20) > fighter.def.morale + 6 - power * 2 else "resisted"
+		return "routed" if rng.range_int(1, 20) > fighter.morale() + 6 - power * 2 else "resisted"
 	var lasting: int = rounds if rounds > 0 else DEFAULT_ROUNDS[kind]
 	if fighter.statuses.has(kind):
 		var status: Status = fighter.statuses[kind]
@@ -88,6 +94,18 @@ static func apply(fighter: Battle.Fighter, kind: String, power: int, rounds: int
 	return "applied"
 
 
+## Whether [param kind], one of the effects of the Void, can do nothing to [param fighter].
+static func immune(fighter: Battle.Fighter, kind: String) -> bool:
+	match kind:
+		DISHEARTENED:
+			return fighter.def.morale >= UnitDef.FEARLESS or fighter.def.has_rule(TraitDef.UNSHAKEN) or fighter.def.has_rule(TraitDef.MENTAL_FORTITUDE)
+		MADDENED:
+			return fighter.commanded or Madness.immune(fighter.def)
+		DROWNING:
+			return fighter.def.has_rule(TraitDef.AMPHIBIAN) or fighter.def.has_rule(TraitDef.MARINE) or fighter.def.has_rule(TraitDef.WATER_BREATHING)
+	return false
+
+
 ## Effects that hurt each round: [kind, damage] pairs for [param fighter] this round (after resistance).
 static func round_damage(fighter: Battle.Fighter) -> Array[Array]:
 	var hurts: Array[Array] = []
@@ -95,6 +113,8 @@ static func round_damage(fighter: Battle.Fighter) -> Array[Array]:
 		if fighter.statuses.has(kind):
 			var status: Status = fighter.statuses[kind]
 			hurts.append([kind, DamageTypes.resisted(status.power, fighter.resist(DAMAGE_TYPE[kind]))])
+	if fighter.statuses.has(DROWNING):
+		hurts.append([DROWNING, _power(fighter, DROWNING)])
 	return hurts
 
 
@@ -152,6 +172,15 @@ static func armor_of(fighter: Battle.Fighter) -> int:
 
 static func battle_move_of(fighter: Battle.Fighter) -> int:
 	return fighter.def.battle_move + _power(fighter, HASTED)
+
+
+static func morale_lost(fighter: Battle.Fighter) -> int:
+	return _power(fighter, DISHEARTENED)
+
+
+## The chance in percent that [param fighter] strikes at whoever is nearest this round.
+static func wildness(fighter: Battle.Fighter) -> int:
+	return maxi(fighter.unhinged, _power(fighter, MADDENED))
 
 
 ## Extra chance for a strike on [param fighter] to hit.

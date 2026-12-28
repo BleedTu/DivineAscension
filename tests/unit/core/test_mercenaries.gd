@@ -68,6 +68,9 @@ func _terms(id: String) -> Mercenaries.Terms:
 
 func test_they_cost_gold_only_but_mages_and_more_than_recruits() -> void:
 	for offer: MercenaryDef in core.content.mercenaries.values():
+		if not offer.race.is_empty():
+			# Commanders of other races want much more ([Governance]).
+			continue
 		var unit: UnitDef = core.content.get_unit(offer.unit)
 		var cost: Dictionary[String, int] = Mercenaries.terms(core.content, core.state, 0, offer).cost()
 		assert_eq(cost.keys(), ["gold", "blue_gems"] if unit.tags.has("mage") else ["gold"], offer.id)

@@ -13,6 +13,8 @@ signal recruit_requested(site_id: int)
 signal goto_requested(pos: WorldPos)
 ## The player wants to look at the troops there that are not theirs ([Onlook]).
 signal onlook_requested(pos: WorldPos)
+## The player wants to choose on the map where the Leviathan swims ([Leviathan]).
+signal swim_requested
 
 const WIDTH: float = 560.0
 const COLUMN: float = 90.0
@@ -39,16 +41,24 @@ func refresh() -> void:
 		site = null
 	var terrain: TerrainDef = Game.content.get_terrain(state.worlds[pos.world].terrain_at(pos.cell)) if explored else null
 	var def: SiteDef = Game.content.get_site(site.def_id) if site != null else null
-	set_title(TownNames.with_kind(Game.content, site) if site != null else (terrain.name if terrain != null else Lang.t("Unexplored")))
+	var veiled: bool = Leviathan.veiled(state, me, site)
+	set_title((TownNames.with_kind(Game.content, site) if not veiled else Game.content.get_site(Leviathan.seen_as(Game.content, state, me, site)).name) if site != null else (terrain.name if terrain != null else Lang.t("Unexplored")))
 	var inside: VBoxContainer = VBoxContainer.new()
 	inside.add_theme_constant_override("separation", 8)
 	inside.add_child(Parchment.box(_place(terrain, site)))
 	if def != null:
-		_add(inside, Lang.t("Goods each month"), _goods(site, def))
+		if state.leviathan != null and [state.leviathan.site, state.leviathan.throat].has(site.id) and not veiled:
+			_add(inside, Lang.t("The Leviathan"), _leviathan(state, me))
+		elif def.thralls == null or not def.income.is_empty():
+			_add(inside, Lang.t("Goods each month"), _goods(site, def))
 		if def.housing > 0 and Population.region_at(state, pos) != null:
 			_add(inside, Lang.t("Housing"), _housing(site, def))
 		if def.workers > 0 and Population.region_at(state, pos) != null:
 			_add(inside, Lang.t("Workers and upkeep"), _workers(site, def))
+		if def.thralls != null and site.owner == me and site.building == 0 and Cult.of(Game.content, state.current()) != null:
+			_add(inside, Lang.t("What it does") if def.thralls.spent or def.thralls.lures > 0 or not def.thralls.weaves.is_empty() else Lang.t("Captives"), _thralls(site, def.thralls))
+	if site != null and Infiltration.agent_in(site, me) != null:
+		_add(inside, Lang.t("Your cultist in there"), _agent(state, site, Infiltration.agent_in(site, me)))
 	var map: RegionMap = RegionControl.on(state, pos.world) if explored else null
 	if map != null and (map.region_at(pos.cell) != map.rock and not map.is_open_ocean(map.region_at(pos.cell))):
 		_add(inside, Lang.t("Control of this tile"), _control())
@@ -83,7 +93,7 @@ func _place(terrain: TerrainDef, site: SiteState) -> HBoxContainer:
 	var line: HBoxContainer = HBoxContainer.new()
 	line.add_theme_constant_override("separation", 12)
 	var face: TileBar.Face = TileBar.Face.new()
-	face.site_id = site.def_id if site != null else ""
+	face.site_id = Leviathan.seen_as(Game.content, state, state.current().id, site) if site != null else ""
 	face.terrain_id = terrain.id if terrain != null else ""
 	face.cell = pos.cell
 	var holder: int = Sight.known_owner(Game.content, state, state.current().id, site) if site != null else -1
@@ -104,10 +114,22 @@ func _place(terrain: TerrainDef, site: SiteState) -> HBoxContainer:
 		else Lang.t("%s, nobody can enter") % terrain.name))
 	for note: RegionInfo.Note in RegionInfo.notes(pos, terrain, site):
 		words.add_child(told(note.symbol, note.text))
+	var level: CultDef.Level = Cult.sought(Game.content, state, state.current()) if site != null else null
+	if level != null and level.seek.has(Leviathan.seen_as(Game.content, state, state.current().id, site)):
+		var hunt: HBoxContainer = told("chest", Lang.t("The Herald can search here: %d%% a month") % level.chance)
+		hunt.tooltip_text = search_text(level)
+		hunt.mouse_filter = Control.MOUSE_FILTER_STOP
+		words.add_child(hunt)
 	var recruits: Vector2i = RegionInfo.recruits_left(site) if site != null else Vector2i.ZERO
 	if recruits.y > 0:
 		words.add_child(told("recruits", Lang.t("%d of %d recruitments left this month") % [recruits.x, recruits.y]))
 	return line
+
+
+## What the Herald looks for to reach [param level], and how he finds it.
+static func search_text(level: CultDef.Level) -> String:
+	return Lang.t("The Cube lacks something. The Herald may find it in the ruins of a %s: each whole month he spends there or right beside them, with %d%%.") % [
+		Game.content.get_site(level.seek[0]).name, level.chance]
 
 
 ## A symbol and what it means, in ink.
@@ -138,7 +160,7 @@ func _goods(site: SiteState, def: SiteDef) -> Control:
 	var others: int = 0
 	for player: PlayerState in state.players if known else []:
 		if player.id != state.current().id:
-			others += map.share_at(player.id, map.tile_of(pos.cell))
+			others += map.share_at(player.id, map.tile_of(pos.cell)) if def.thralls == null else 0
 	var captions: PackedStringArray = PackedStringArray([Lang.t("made"), Lang.t("you get")])
 	if known:
 		captions.append(Lang.t("others get"))
@@ -199,6 +221,143 @@ func _workers(site: SiteState, def: SiteDef) -> VBoxContainer:
 		column.add_child(HSeparator.new())
 		column.add_child(grow_row(site, def))
 	return column
+
+
+## The cultist who hides in this town, how much of it is his, the risk, and what he can do ([Infiltration]).
+func _agent(state: GameState, site: SiteState, agent: AgentState) -> VBoxContainer:
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	column.add_child(told("unseen", Lang.t("%d%% of the town is his. From %d%% on it can be called to arms.") % [
+		floori(agent.hold / 10.0), Infiltration.rules_of(Game.content, state, agent.player).rises_from]))
+	column.add_child(told("hidden", Lang.t("Each month he is discovered with %d%%, more with more soldiers here. Then he flees with %d%%, and is hunted, or he dies.") % [
+		Infiltration.agent_risk(Game.content, state, site, agent.player), floori(agent.hold / 10.0)]))
+	if agent.rises:
+		column.add_child(told("swords", Lang.t("When this month ends, the town rises.")))
+		return column
+	column.add_child(told("people", Lang.t("%d people would take up arms now") % Infiltration.fighters(Game.content, state, site, agent)))
+	var orders: HBoxContainer = HBoxContainer.new()
+	orders.add_theme_constant_override("separation", 8)
+	for order: Array in [[InfiltrateCommand.CALL, Lang.t("Call the town to arms"), Lang.t("They attack from within when the month ends. Until then nobody notices.")],
+			[InfiltrateCommand.LEAVE, Lang.t("Leave the town"), Lang.t("He comes out beside it. What he has won there is lost.")]]:
+		var what: String = order[0]
+		var named: String = order[1]
+		var hint: String = order[2]
+		var command: InfiltrateCommand = InfiltrateCommand.create(agent.player, what, site.id)
+		var check: CommandResult = command.validate(Game.content, state)
+		var choice: Button = ModalPanel.button(named, func() -> void: Game.submit(command))
+		choice.disabled = not check.ok
+		choice.tooltip_text = hint if check.ok else check.reason
+		orders.add_child(choice)
+	column.add_child(orders)
+	return column
+
+
+## What one knows of the Leviathan, and what its owner can let it do.
+func _leviathan(state: GameState, me: int) -> VBoxContainer:
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	var beast: LeviathanState = state.leviathan
+	var rules: LeviathanDef = Game.content.abyss.leviathan
+	if beast.owner != me:
+		var given: int = beast.given[me] if beast.given.has(me) else 0
+		if beast.owner >= 0:
+			column.add_child(told("angler_light", Lang.t("It obeys %s. Whoever is alone inside with an army when a month ends, has it.") % state.players[beast.owner].name))
+			return column
+		column.add_child(told("angler_light", Lang.t("It sleeps, and obeys nobody. Whoever is here without captives may be eaten.")))
+		column.add_child(told("slave", Lang.t("You gave it %d captives. From %d on it may be tamed, with %d it is certain.") % [given, rules.steps[0].x, rules.steps[-1].x]
+			+ (" " + Lang.t("Now each month with %d%%.") % rules.chance(given) if rules.chance(given) > 0 else "")))
+		return column
+	column.add_child(told("food" if beast.hunger == 0 else "hunger", Lang.t("In its belly: %d captives. Each month it eats %d of them, or %d food from your stock.") % [beast.belly, rules.eats_captives, rules.eats_food]
+		+ (" " + Lang.t("It starves, and breaks free in %d months!") % (rules.patience - beast.hunger) if beast.hunger > 0 else "")))
+	column.add_child(told("boot", Lang.t("It can swim %d more tiles this month") % Leviathan.steps_left(Game.content, state)))
+	var orders: HFlowContainer = HFlowContainer.new()
+	orders.add_theme_constant_override("h_separation", 8)
+	var swim: Button = ModalPanel.button(Lang.t("Swim..."), func() -> void:
+		close()
+		swim_requested.emit())
+	swim.disabled = Leviathan.steps_left(Game.content, state) <= 0
+	swim.tooltip_text = Lang.t("Choose a lit tile on the map. On the surface it swallows one enemy fleet beside it a month.")
+	orders.add_child(swim)
+	var turn: LeviathanCommand = LeviathanCommand.create(me, LeviathanCommand.TURN)
+	var check: CommandResult = turn.validate(Game.content, state)
+	var flip: Button = ModalPanel.button(Lang.t("Dive") if Leviathan.is_up(state) else Lang.t("Come up"), func() -> void:
+		if Game.submit(turn):
+			var outer: WorldPos = Leviathan.place(Game.core.state)
+			goto_requested.emit(outer)
+			open(outer))
+	flip.disabled = not check.ok
+	flip.tooltip_text = check.reason
+	orders.add_child(flip)
+	var other: WorldPos = Leviathan.place(state) if pos.world == beast.world else state.get_site(beast.throat).pos
+	orders.add_child(ModalPanel.button(Lang.t("Look outside") if pos.world == beast.world else Lang.t("Look inside"), func() -> void:
+		goto_requested.emit(other)))
+	column.add_child(orders)
+	return column
+
+
+## The captives of a cult's building, and what it is told to do with them ([CultOrderCommand]).
+func _thralls(site: SiteState, thralls: SiteDef.Thralls) -> VBoxContainer:
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	if thralls.lures > 0:
+		column.add_child(told("lantern", LandWindow.thrall_text(thralls)))
+		for fleet: int in site.lured:
+			var army: ArmyState = Game.core.state.get_army(fleet)
+			if army != null and site.lured[fleet] > 0:
+				column.add_child(told("ocean", Lang.n("A fleet of %s follows it, for %d month now", "A fleet of %s follows it, for %d months now", site.lured[fleet]) % [
+					RegionInfo.owner_name(army.owner), site.lured[fleet]]))
+		return column
+	if thralls.spent or not thralls.weaves.is_empty() or thralls.dreams:
+		column.add_child(told("stars" if thralls.dreams else ("unseen" if site.hidden else ("swords" if thralls.gate == false else "pressure")), LandWindow.thrall_text(thralls)))
+	if thralls.dreams and Cult.reads_stars(Game.content, Game.core.state, site.owner):
+		column.add_child(told("stars", RitualMenu.stars_text(Game.core.state, site.owner)))
+	if thralls.spent:
+		return column
+	if not thralls.weaves.is_empty():
+		column.add_child(told("soldier", Lang.t("%d small Deep Ones stand here") % Cult.strands(Game.content, Game.core.state, site).size()))
+		for weave: SiteDef.Weave in thralls.weaves:
+			var made: HBoxContainer = HBoxContainer.new()
+			made.add_theme_constant_override("separation", 10)
+			made.add_child(Parchment.portrait(weave.unit, 40.0))
+			made.add_child(_order(site, CultOrderCommand.WEAVE + weave.unit, Lang.t("%s, of %d") % [Game.content.get_unit(weave.unit).name, weave.takes], false))
+			made.add_child(ResourceIcon.amounts(weave.cost, Parchment.INK))
+			column.add_child(made)
+		return column
+	var here: int = Horde.count(site.captives)
+	var near: int = Cult.held_near(Game.content, Game.core.state, site)
+	var line: HBoxContainer = told("slave", Lang.t("%d of %d work here, %d more are held near") % [mini(here, thralls.most), thralls.most, near] if thralls.each > 0
+		else Lang.t("%d here, %d more are held near") % [here, near])
+	line.tooltip_text = LandWindow.thrall_text(thralls)
+	line.mouse_filter = Control.MOUSE_FILTER_STOP
+	column.add_child(line)
+	var orders: HFlowContainer = HFlowContainer.new()
+	orders.add_theme_constant_override("h_separation", 8)
+	orders.add_theme_constant_override("v_separation", 6)
+	if thralls.each > 0:
+		orders.add_child(_order(site, CultOrderCommand.BRING, Lang.t("Bring %d") % thralls.each, false))
+	if thralls.offers > 0:
+		orders.add_child(_order(site, CultOrderCommand.WORK, Lang.t("Offer %d a month") % thralls.offers, site.order != CultOrderCommand.REST))
+	if thralls.is_pool() and Cult.reads_stars(Game.content, Game.core.state, site.owner):
+		column.add_child(told("stars", Lang.t("Next month they will ask for %d") % Cult.asked(Game.core.state, thralls, 1)))
+	if thralls.is_pool():
+		column.add_child(told("stars", Lang.t("The stars ask for %d captives this month") % Cult.asked(Game.core.state, thralls)))
+		orders.add_child(_order(site, CultOrderCommand.OFFER, Lang.t("Offer %d captives") % Cult.asked(Game.core.state, thralls), false, LandWindow.thrall_text(thralls)))
+		orders.add_child(ResourceIcon.amounts(thralls.fee, Parchment.INK))
+	if thralls.offers > 0:
+		orders.add_child(_order(site, CultOrderCommand.REST, Lang.t("Rest"), site.order == CultOrderCommand.REST))
+	column.add_child(orders)
+	return column
+
+
+static func _order(site: SiteState, what: String, text: String, chosen: bool, hint: String = "") -> Button:
+	var command: CultOrderCommand = CultOrderCommand.create(site.owner, site.id, what)
+	var check: CommandResult = command.validate(Game.content, Game.core.state)
+	var choice: Button = ModalPanel.button(text, func() -> void: Game.submit(command))
+	choice.toggle_mode = [CultOrderCommand.WORK, CultOrderCommand.REST].has(what)
+	choice.set_pressed_no_signal(chosen)
+	choice.disabled = not check.ok
+	choice.tooltip_text = check.reason if not check.ok else hint
+	return choice
 
 
 ## How many it houses, how full the region is, and what it can grow into.

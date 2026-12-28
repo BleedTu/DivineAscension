@@ -8,6 +8,7 @@ extends RefCounted
 ## - Tiles never seen are unexplored: nothing is known of them. Tiles seen before stay explored: their land and the
 ##   sites on them are remembered, each site with the owner it had when last seen, but armies there are not seen.
 ## - An army a player cannot see does not block the way shown to them ([Stealth]): walking into one stops the army.
+## - A ritual shows a whole region for a while through the dreams of the people there ([method dream_of]).
 ## - AI players and NPC factions play without fog.
 ##
 ## What is explored is part of the game's state ([member PlayerState.explored]) and kept even while the fog is off;
@@ -49,6 +50,8 @@ static func explored(state: GameState, viewer: int, pos: WorldPos) -> bool:
 ## The owner player [param viewer] believes [param site] has: its owner while in sight, the one it had when last
 ## seen otherwise, [constant UNKNOWN] when they do not know of it.
 static func known_owner(content: ContentDB, state: GameState, viewer: int, site: SiteState) -> int:
+	if site.unseen_by(viewer):
+		return UNKNOWN
 	if sees(content, state, viewer, site.pos):
 		return site.owner
 	var known: Dictionary[int, int] = state.players[viewer].known_sites
@@ -92,13 +95,73 @@ static func explore(content: ContentDB, state: GameState, viewer: int, events: A
 					roundi(DictRead.to_float(place[2])), Depths.sight_of(content, state, army) if roundi(DictRead.to_float(place[2])) == army.pos.world else content.sight_army))
 	_fit(state, player.explored)
 	_mark(state, player.explored, spots)
+	_mark_dreams(state, player, player.explored)
+	for dream: Vector3i in player.dreams:
+		for site: SiteState in state.sites_on(dream.x):
+			if state.worlds[dream.x].regions.region_at(site.pos.cell) == dream.y and not site.unseen_by(viewer):
+				player.known_sites[site.id] = site.owner
 	for spot: Vector4i in spots:
 		for y: int in range(spot.y - spot.w, spot.y + spot.w + 1):
 			var half: int = _half_width(spot.w, y - spot.y)
 			for x: int in range(spot.x - half, spot.x + half + 1):
 				var site: SiteState = state.site_at(WorldPos.at(spot.z, Vector2i(x, y)))
-				if site != null:
+				if site != null and not site.unseen_by(viewer):
 					player.known_sites[site.id] = site.owner
+
+
+## [param player] learns what lies up to [param far] tiles around [param pos], and who holds it, as it is now.
+static func reveal(state: GameState, player: PlayerState, pos: WorldPos, far: int) -> void:
+	_fit(state, player.explored)
+	_mark(state, player.explored, [Vector4i(pos.cell.x, pos.cell.y, pos.world, far)] as Array[Vector4i])
+	for y: int in range(pos.cell.y - far, pos.cell.y + far + 1):
+		var half: int = _half_width(far, y - pos.cell.y)
+		for x: int in range(pos.cell.x - half, pos.cell.x + half + 1):
+			var site: SiteState = state.site_at(WorldPos.at(pos.world, Vector2i(x, y)))
+			if site != null and not site.unseen_by(player.id):
+				player.known_sites[site.id] = site.owner
+
+
+# --- Dreams ---
+
+## Why player [param viewer] cannot see the region around [param pos] in a dream; "" when they can.
+static func dream_refusal(content: ContentDB, state: GameState, viewer: int, pos: WorldPos) -> String:
+	if pos == null or pos.world < 0 or pos.world >= state.worlds.size() or not state.worlds[pos.world].in_bounds(pos.cell):
+		return Lang.t("Choose a region.")
+	var region: RegionMap.Region = Population.region_at(state, pos)
+	if region == null:
+		return Lang.t("Nobody sleeps there.")
+	var number: int = state.worlds[pos.world].regions.region_at(pos.cell)
+	if region.free_people() + Population.workers_in(content, state, pos.world, number) == 0:
+		return Lang.t("Nobody sleeps there.")
+	if state.players[viewer].dreams.any(func(dream: Vector3i) -> bool: return dream.x == pos.world and dream.y == number):
+		return Lang.t("You see that region already.")
+	return ""
+
+
+## [param player] sees the whole region around [param pos] until the next month ends.
+static func dream_of(state: GameState, player: PlayerState, pos: WorldPos) -> void:
+	player.dreams.append(Vector3i(pos.world, state.worlds[pos.world].regions.region_at(pos.cell), state.turn + 1))
+	ArmyState.moves += 1
+
+
+## A new month: dreams that are over are forgotten.
+static func wake(state: GameState) -> void:
+	for player: PlayerState in state.players:
+		if player.dreams.any(func(dream: Vector3i) -> bool: return dream.z < state.turn):
+			player.dreams = player.dreams.filter(func(dream: Vector3i) -> bool: return dream.z >= state.turn)
+			ArmyState.moves += 1
+
+
+## Marks the regions [param player] dreams of in [param masks].
+static func _mark_dreams(state: GameState, player: PlayerState, masks: Array[PackedByteArray]) -> void:
+	for dream: Vector3i in player.dreams:
+		var tiles: PackedInt32Array = state.worlds[dream.x].regions.tiles
+		var mask: PackedByteArray = masks[dream.x]
+		var from: int = tiles.find(dream.y)
+		while from >= 0:
+			mask[from] = MARK
+			from = tiles.find(dream.y, from + 1)
+		masks[dream.x] = mask
 
 
 ## Works out what [param player] sees, unless nothing changed since it was last asked.
@@ -110,6 +173,7 @@ static func _look_around(content: ContentDB, state: GameState, player: PlayerSta
 	player.in_sight.clear()
 	_fit(state, player.in_sight)
 	_mark(state, player.in_sight, _spots(content, state, player))
+	_mark_dreams(state, player, player.in_sight)
 
 
 ## Where [param player]'s armies and sites look from: x, y, world, and how far.
