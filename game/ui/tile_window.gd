@@ -297,6 +297,8 @@ func _thralls(site: SiteState, thralls: SiteDef.Thralls) -> VBoxContainer:
 		return column
 	if thralls.spent or not thralls.weaves.is_empty() or thralls.dreams:
 		column.add_child(told("stars" if thralls.dreams else ("unseen" if site.hidden else ("swords" if thralls.gate == false else "pressure")), LandWindow.thrall_text(thralls)))
+	if thralls.dreams and Cult.reads_stars(Game.content, Game.core.state, site.owner):
+		column.add_child(told("stars", RitualMenu.stars_text(Game.core.state, site.owner)))
 	if thralls.spent:
 		return column
 	if not thralls.weaves.is_empty():

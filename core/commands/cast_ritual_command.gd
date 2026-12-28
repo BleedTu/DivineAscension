@@ -64,6 +64,10 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		var why: String = Cult.refusal(content, state, army, ritual)
 		if not why.is_empty():
 			return CommandResult.refused(why)
+	if ritual.kind == RitualDef.READ:
+		var hidden: String = Stars.refusal(content, state, army, ritual)
+		if not hidden.is_empty():
+			return CommandResult.refused(hidden)
 	if ritual.kind == RitualDef.BESTOW and content.get_trait(ritual.trait_id).rules.has(TraitDef.VEILED):
 		var veil: String = Veil.refusal(content, army, content.get_trait(ritual.trait_id))
 		if not veil.is_empty():
@@ -165,6 +169,9 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			data["to"] = army.pos.to_dict()
 		RitualDef.SACRIFICE:
 			events.append_array(Cult.offer(content, state, army, ritual, data))
+		RitualDef.READ:
+			Cult.spend_captives(content, state, army, ritual.count)
+			events.append(Stars.read(content, state, player))
 		RitualDef.CHANGE:
 			Cult.change_water(content, state, army, ritual.months)
 		RitualDef.CLOAK:

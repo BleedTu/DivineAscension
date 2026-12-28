@@ -1230,6 +1230,14 @@ func _fight(round_number: int) -> void:
 				var caller: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				if not caller.is_empty():
 					_flashes.append({"from": caller["to"], "to": caller["to"], "text": Lang.t("Alarm!"), "color": Color(1.0, 0.75, 0.3)})
+			"join":
+				var turned: Dictionary = _unit(DictRead.get_int(action, "unit"))
+				if not turned.is_empty():
+					turned["side"] = 1 - DictRead.get_int(turned, "side")
+					turned["army"] = DictRead.get_int(action, "army")
+					turned["face"] = -DictRead.get_int(turned, "face", 1)
+					_snap_dirty = true
+					_flashes.append({"from": turned["to"], "to": turned["to"], "text": Lang.t("knows him"), "color": Color(0.55, 0.95, 0.8)})
 			"mimic":
 				var changed: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				if not changed.is_empty():

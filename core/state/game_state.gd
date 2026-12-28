@@ -48,6 +48,8 @@ var regions: bool = false
 var roaming: bool = false
 ## The Leviathan ([Leviathan]); null in games without one.
 var leviathan: LeviathanState = null
+## So many months the stars are ahead of their course (a cheat: [DebugCommand]).
+var sky: int = 0
 var wildlife_rest: Dictionary[int, int] = {}
 ## Tiles beneath the sea (x, y, world) where players killed something, and the month from which new life may come near again ([SeaLife]).
 var quiet_grounds: Dictionary[Vector3i, int] = {}
@@ -694,6 +696,8 @@ func to_dict() -> Dictionary:
 	if roaming:
 		data["roaming"] = true
 		data["wildlife_rest"] = wildlife_rest.duplicate()
+	if sky != 0:
+		data["sky"] = sky
 	if leviathan != null:
 		data["leviathan"] = leviathan.to_dict()
 	if not buried.is_empty():
@@ -724,6 +728,7 @@ static func from_dict(data: Dictionary) -> GameState:
 	state.fog = DictRead.get_bool(data, "fog", false)
 	state.regions = DictRead.get_bool(data, "regions", false)
 	state.roaming = DictRead.get_bool(data, "roaming", false)
+	state.sky = maxi(DictRead.get_int(data, "sky"), 0)
 	if data.has("leviathan"):
 		state.leviathan = LeviathanState.from_dict(DictRead.get_dict(data, "leviathan"))
 	for entry: Dictionary in DictRead.get_dict_array(data, "ground"):

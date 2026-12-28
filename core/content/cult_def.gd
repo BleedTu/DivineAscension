@@ -102,6 +102,17 @@ class Path:
 			percent = step.y if offered >= step.x else percent
 		return percent
 
+## What the god answers to an offering ([Offering]).
+class Gifts:
+	## Trait ids: what its hero may get.
+	var blessings: PackedStringArray = PackedStringArray()
+	var curses: PackedStringArray = PackedStringArray()
+	## The curse that ends with another offering, or after so many months with the loss of a blessing.
+	var hunger: String = ""
+	var patience: int = 6
+	## Where it can be held besides the homes of the cult: these biomes of the sea.
+	var biomes: PackedStringArray = PackedStringArray()
+
 ## The artifact (an item bound to its bearer), and what it is when it has come back from the sea and waits for a new one.
 var cube: String = ""
 var risen: String = ""
@@ -128,6 +139,8 @@ var changed: Dictionary[String, int] = {}
 var paths: Dictionary[String, Path] = {}
 ## Null for a cult without secrets.
 var secrets: Secrets = null
+## Null for a cult whose god answers no offerings.
+var offering: Gifts = null
 
 
 static func from_dict(data: Dictionary, where: String, errors: PackedStringArray) -> CultDef:
@@ -153,6 +166,14 @@ static func from_dict(data: Dictionary, where: String, errors: PackedStringArray
 		def.changed[str(unit_id)] = maxi(DictRead.get_int(kinds, str(unit_id)), 0)
 	if data.has("secrets"):
 		def.secrets = Secrets.from_dict(DictRead.get_dict(data, "secrets"))
+	if data.has("offering"):
+		var gifts: Dictionary = DictRead.get_dict(data, "offering")
+		def.offering = Gifts.new()
+		def.offering.blessings = DictRead.get_string_array(gifts, "blessings")
+		def.offering.curses = DictRead.get_string_array(gifts, "curses")
+		def.offering.hunger = DictRead.get_string(gifts, "hunger")
+		def.offering.patience = maxi(DictRead.get_int(gifts, "patience", def.offering.patience), 1)
+		def.offering.biomes = DictRead.get_string_array(gifts, "biomes")
 	var rising: Dictionary = DictRead.get_dict(data, "paths")
 	for unit_id: Variant in rising:
 		var told: Dictionary = DictRead.get_dict(rising, str(unit_id))
@@ -181,6 +202,9 @@ func check(content: ContentDB, where: String) -> void:
 	for unit_id: String in Array(secrets.spies) + [secrets.captain, secrets.commoner, secrets.helper] if secrets != null else []:
 		if content.get_unit(unit_id) == null:
 			content.errors.append("%s: unknown unit '%s' in the secrets of its cult" % [where, unit_id])
+	for trait_id: String in offering.blessings + offering.curses if offering != null else PackedStringArray():
+		if content.get_trait(trait_id) == null:
+			content.errors.append("%s: unknown trait '%s' in the offering of its cult" % [where, trait_id])
 	for site_id: String in homes + (secrets.wrecks if secrets != null else PackedStringArray()):
 		if content.get_site(site_id) == null:
 			content.errors.append("%s: unknown site '%s'" % [where, site_id])

@@ -934,11 +934,12 @@ func _on_events(events: Array[GameEvent]) -> void:
 					var ritual: RitualDef = Game.content.get_ritual(DictRead.get_string(event.data, "ritual"))
 					_say("%s: %s" % [ritual.name, RitualMenu.describe(ritual)] if ritual != null else Lang.t("Ritual cast."))
 			GameEvent.CAPTIVES_TAKEN, GameEvent.WATER_TURNED, GameEvent.HERALD_CHANGED, GameEvent.CUBE_LOST, GameEvent.CUBE_RISEN, GameEvent.POOL_SPAWNED, GameEvent.ALTAR_FED, \
-					GameEvent.STARS_ASK, GameEvent.CULTIST_MADE, GameEvent.CULTIST_RITE, GameEvent.FLESH_WOVEN, GameEvent.DREAMT:
+					GameEvent.STARS_ASK, GameEvent.CULTIST_MADE, GameEvent.CULTIST_RITE, GameEvent.FLESH_WOVEN, GameEvent.DREAMT, \
+					GameEvent.STARS_READ, GameEvent.OFFERING_ANSWERED, GameEvent.GOD_TOOK_BACK, GameEvent.ANCIENTS_JOINED:
 				if player_id == human:
 					var dreamt: String = cult_text(event)
 					_say(dreamt)
-					if not [GameEvent.CAPTIVES_TAKEN, GameEvent.ALTAR_FED, GameEvent.STARS_ASK].has(event.type):
+					if not [GameEvent.CAPTIVES_TAKEN, GameEvent.ALTAR_FED, GameEvent.STARS_ASK, GameEvent.STARS_READ].has(event.type):
 						_chronicle.add(dreamt)
 			GameEvent.AGENT_HID, GameEvent.SECRET_SITE_FOUND, GameEvent.AGENT_FOUND, GameEvent.TOWN_RISES, GameEvent.CHANGING_CAME, GameEvent.CHANGING_ROSE, \
 					GameEvent.SITE_SABOTAGED, GameEvent.CHANGING_FOUND, GameEvent.CHANGING_PURGED, GameEvent.VEIL_PIERCED, GameEvent.DOCK_FOUND, GameEvent.STRANGER_FELT:
@@ -1599,6 +1600,8 @@ func worn_text(event: GameEvent) -> String:
 			told = Lang.t("The land dries out your Naga at (%d, %d): they need the sea.")
 		"eaten":
 			told = Lang.t("Something here eats your people, at (%d, %d).")
+		"salt":
+			told = Lang.t("Away from the sea the Herald withers, at (%d, %d).")
 		"drowning":
 			told = Lang.t("Your army at (%d, %d) has run out of air and drowns: it must come up at once.")
 		"water":
@@ -1832,6 +1835,21 @@ static func cult_text(event: GameEvent) -> String:
 				Game.content.get_site(dreamt.def_id).name if dreamt != null else Lang.t("a ruin"), at.cell.x, at.cell.y]
 		GameEvent.STARS_ASK:
 			return Lang.t("The stars have moved: they ask the pool at (%d, %d) for %d captives.") % [at.cell.x, at.cell.y, count]
+		GameEvent.STARS_READ:
+			var phase: String = DictRead.get_string(event.data, "phase")
+			return Lang.t("The Deep One looks up for a long time. The stars tell it nothing.") if phase.is_empty() else RitualMenu.phase_text(phase, DictRead.get_int(event.data, "months"))
+		GameEvent.OFFERING_ANSWERED:
+			var given: TraitDef = Game.content.get_trait(DictRead.get_string(event.data, "trait"))
+			var answer: String = Lang.t("The god takes the Offering and is silent.")
+			if given != null:
+				answer = (Lang.t("The god blesses the Herald: %s.") if DictRead.get_bool(event.data, "good") else Lang.t("The god curses the Herald: %s.")) % given.name
+			return (Lang.t("The god hungers no more.") + " " if DictRead.get_bool(event.data, "fed") else "") + answer
+		GameEvent.GOD_TOOK_BACK:
+			var lost: TraitDef = Game.content.get_trait(DictRead.get_string(event.data, "trait"))
+			return Lang.t("The god has waited too long for another Offering and takes a blessing back: %s.") % lost.name if lost != null \
+				else Lang.t("The god has waited too long for another Offering, but the Herald has no blessing to lose.")
+		GameEvent.ANCIENTS_JOINED:
+			return Lang.n("%d of the ancient Deep Ones knew the Herald and follows him now.", "%d of the ancient Deep Ones knew the Herald and follow him now.", count) % count
 		GameEvent.CULTIST_MADE:
 			return Lang.t("%d captives die, and one stands up again: %s.") % [count, Game.content.get_unit(DictRead.get_string(event.data, "unit")).name]
 		GameEvent.CULTIST_RITE:

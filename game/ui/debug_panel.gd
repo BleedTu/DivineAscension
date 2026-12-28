@@ -457,6 +457,11 @@ func _fill_realm() -> void:
 		var command: DebugCommand = _army_cheat("corrupt")
 		command.amount = 20
 		Game.submit(command)))
+	for phase: String in Stars.PHASES:
+		_add(cult, sunken, _tile("stars", "Stars: " + phase, "The stars stand like this from this month on, and you know it", func() -> void:
+			var command: DebugCommand = _cheat("stars")
+			command.def_id = phase
+			Game.submit(command)))
 	var empire: Section = _section("Realm", "The Empire (playing the Senator)")
 	var favors: GridContainer = empire.grid(3)
 	for step: int in [-100, 100, 500]:

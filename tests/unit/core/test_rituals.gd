@@ -88,7 +88,7 @@ func test_every_faction_has_rituals_and_the_mage_factions_casters() -> void:
 		for ritual: RitualDef in db.rituals_for(faction_id):
 			kinds.append(ritual.kind)
 		for kind: String in RitualDef.TYPES:
-			if not kind in [RitualDef.TRAIN, RitualDef.SACRIFICE, RitualDef.CHANGE, RitualDef.CLOAK]:
+			if not kind in [RitualDef.TRAIN, RitualDef.SACRIFICE, RitualDef.CHANGE, RitualDef.CLOAK, RitualDef.READ]:
 				assert_has(kinds, kind, "%s has a %s ritual" % [faction_id, kind])
 		assert_true(db.get_unit(faction.commander).caster, "%s's commander casts" % faction_id)
 

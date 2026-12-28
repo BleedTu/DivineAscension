@@ -128,6 +128,8 @@ class Fighter:
 	## Points of morale it has less, for the sight of a hideous enemy ([constant TraitDef.HIDEOUS]).
 	var dread: int = 0
 	var overboard: int = 0
+	## Changed sides: until this round nobody strikes at it (0: anybody may).
+	var spared: int = 0
 	## Hatched in this battle ([SpellDef]): in no army, and gone when it ends.
 	var hatched: bool = false
 	## Chance in percent each round to strike whoever is nearest ([constant TraitDef.UNHINGED]); 0 in an army that commands the corrupted.
@@ -222,6 +224,8 @@ class Setting:
 	var ambusher: int = -1
 	## The defenders have an alarm shell: they guard a spire or a nest of a swarm ([method Swarm.keeps_shell]).
 	var shell: bool = false
+	## The armies (ids) of ancient Deep Ones, who may know the Herald ([Offering]).
+	var ancients: Dictionary[int, bool] = {}
 	## A battle at sea ([Decks]): the attackers (army id) who come from the coast and what it is there, and the side those without a ship
 	## chose ([member ArmyState.flank]) by army.
 	var ashore: Dictionary[int, bool] = {}
@@ -246,6 +250,7 @@ class Setting:
 			setting.layout_id = Cult.reef_layout(content, state, pos, attackers)
 		setting.ambusher = Stealth.ambusher(content, state, attackers, pos)
 		setting.shell = Swarm.keeps_shell(content, site)
+		setting.ancients = Offering.ancients(content, state, attackers + state.armies_at(pos))
 		if Ships.on_water(content, state, pos):
 			for army: ArmyState in attackers:
 				if not Ships.on_water(content, state, army.pos) and Ships.needs(content, army) > 0:
@@ -293,11 +298,13 @@ class Report:
 	## damage, killed} (burning or poison) · thorns {actor, unit, damage, killed} (a shell gave a part of the blow back) ·
 	## mimic {unit, def} (it looks and fights like this kind now) · hatch {actor, unit: as in [member units]} (joins the battle; it is in no army and none of the other lists) · recover {unit, effect} (wore off) · gate {open, objects} · abandon {units} (the
 	## gate closed before they were back) · surrender {unit} (gives itself up and is out of the battle) ·
-	## alarm {unit} (it sounds its shell: [Swarm]).
+	## alarm {unit} (it sounds its shell: [Swarm]) · join {actor, unit, army} (it changes sides and fights for that army now).
 	var actions: Array[Dictionary] = []
 	var dead: Array[int] = []
 	## Survivors who fled (on or off the field).
 	var routed: Array[int] = []
+	## Who changed sides (unit id), and the army it fought for in the end ([Offering]).
+	var joined: Dictionary[int, int] = {}
 	## Wounds the survivors keep ([Wounds]): {unit, trait}.
 	var wounds: Array[Dictionary] = []
 	## Experience the survivors gained ([Experience]): {unit, xp}, and level when it rose to a new level.
@@ -309,6 +316,8 @@ class Report:
 			"dead": dead, "routed": routed, "wounds": wounds, "experience": experience}
 		if alarm > 0:
 			data["alarm"] = alarm
+		if not joined.is_empty():
+			data["joined"] = joined
 		return data
 
 
@@ -389,6 +398,9 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		strike.in_water = in_water
 		strike.bulwarks = bulwarks
 		strike.start_counts = start_counts
+		strike.ancients = where.ancients
+		if not report.joined.is_empty():
+			crowd.end_mercy(round_number)
 		if field.decks != null:
 			field.decks.begin_round(strike)
 			if crowd.fighting[ATTACKER] == 0 or crowd.fighting[DEFENDER] == 0:
@@ -639,7 +651,7 @@ class Ways:
 	func _init(field: Battlefield, crowd: BattleCrowd, side: int) -> void:
 		_field = field
 		_side = side
-		_enemies.assign(crowd.side_fighting[1 - side])
+		_enemies.assign(crowd.side_fighting[1 - side] if crowd.spared == 0 else crowd.side_fighting[1 - side].filter(func(enemy: Fighter) -> bool: return enemy.spared == 0))
 		_costs = crowd.costs.duplicate()
 
 	func ground() -> Battlefield:
@@ -1042,6 +1054,8 @@ static func _cast(strike: Strike, fighter: Fighter) -> bool:
 			_hatch(strike, fighter, spell)
 			if spell.mimic:
 				_take_shape(strike, fighter, spell)
+			if spell.calls_max > 0:
+				_call(strike, fighter, spell)
 		return true
 	return false
 
@@ -1072,7 +1086,7 @@ static func _spell_target(strike: Strike, fighter: Fighter, spell: SpellDef) -> 
 			return null
 		var first_effect: String = spell.strike.effects[0].effect if not spell.strike.effects.is_empty() else ""
 		for other: Fighter in strike.crowd.side_fighting[1 - fighter.side]:
-			if other.dead or other.routed or gap(fighter, other) > spell.reach:
+			if other.dead or other.routed or other.spared > 0 or gap(fighter, other) > spell.reach:
 				continue
 			var score: float = 0.0
 			var struck_all: Array[Fighter] = [other]
@@ -1102,6 +1116,8 @@ static func _spell_target(strike: Strike, fighter: Fighter, spell: SpellDef) -> 
 			continue
 		var score: float = 1.0 if not spell.hatch_unit.is_empty() and fighter.hp * 100 <= spell.hatch_below * fighter.def.hp else 0.0
 		if spell.mimic and _shape(strike, fighter, spell) != null:
+			score = 1.0
+		if spell.calls_max > 0 and strike.round_number >= spell.calls_from and not _who_hears(strike, fighter).is_empty():
 			score = 1.0
 		for friend: Fighter in _spell_friends(strike, other, spell):
 			if not help.has(friend):
@@ -1186,6 +1202,45 @@ static func _hatch(strike: Strike, fighter: Fighter, spell: SpellDef) -> void:
 		strike.report.actions.append({"round": strike.round_number, "kind": "hatch", "actor": fighter.unit.id, "unit": shown})
 
 
+## The enemies of [param fighter] who may know the Herald: ancient Deep Ones who still fight, but none of their leaders.
+static func _who_hears(strike: Strike, fighter: Fighter) -> Array[Fighter]:
+	var found: Array[Fighter] = []
+	if strike.ancients.is_empty():
+		return found
+	for other: Fighter in strike.crowd.side_fighting[1 - fighter.side]:
+		if other.active() and strike.ancients.has(other.army_id) and not other.def.commander and not other.hatched:
+			found.append(other)
+	return found
+
+
+## Some of those who hear [param spell] know [param fighter], and fight for his army from now on.
+static func _call(strike: Strike, fighter: Fighter, spell: SpellDef) -> void:
+	var able: Array[Fighter] = _who_hears(strike, fighter)
+	# Those nearest to him know him first.
+	able.sort_custom(func(a: Fighter, b: Fighter) -> bool:
+		return gap(fighter, a) < gap(fighter, b) or (gap(fighter, a) == gap(fighter, b) and a.order < b.order))
+	var some: int = maxi(roundi(able.size() * strike.rng.range_int(spell.calls_min, spell.calls_max) / 100.0), 1)
+	for other: Fighter in able.slice(0, some):
+		other.spared = strike.round_number + spell.calls_spared if spell.calls_spared > 0 else 0
+		strike.crowd.change_sides(other)
+		for army_id: int in [other.army_id, fighter.army_id]:
+			if strike.start_counts.has(army_id):
+				strike.start_counts[army_id] += 1 if army_id == fighter.army_id else -1
+		other.army_id = fighter.army_id
+		other.focus = fighter.focus
+		other.holding = false
+		other.waits = false
+		strike.report.joined[other.unit.id] = fighter.army_id
+		strike.report.actions.append({"round": strike.round_number, "kind": "join", "actor": fighter.unit.id, "unit": other.unit.id, "army": fighter.army_id})
+	# Nobody goes on after somebody who is a friend now.
+	for other: Fighter in strike.fighters:
+		if other.seen != null and other.seen.side == other.side:
+			other.seen = null
+		if other.struck_by != null and other.struck_by.side == other.side:
+			other.struck_by = null
+	strike.crowd.look()
+
+
 ## Whose shape [param fighter] takes with [param spell]: the strongest enemy it can see near that is no larger; null for none.
 static func _shape(strike: Strike, fighter: Fighter, spell: SpellDef) -> Fighter:
 	var best: Fighter = null
@@ -1249,6 +1304,8 @@ class Strike:
 	var bulwarks: Array[Fighter] = []
 	## How many units each army began with, by its id, and what hatched since (for morale).
 	var start_counts: Dictionary[int, int] = {}
+	## The armies of ancient Deep Ones ([member Setting.ancients]).
+	var ancients: Dictionary[int, bool] = {}
 	## The side caught in an ambush, which does nothing this round; -1 for none.
 	var surprised: int = -1
 	var report: Report

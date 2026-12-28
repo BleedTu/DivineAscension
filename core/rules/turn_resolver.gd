@@ -81,6 +81,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	clock = _lap("the Empire", clock)
 	events.append_array(WorldRules.burn(content, state))
 	events.append_array(Perils.wear_down(content, state))
+	events.append_array(Offering.wither(content, state))
 	events.append_array(Ships.month_passed(content, state))
 	events.append_array(Perils.erupt(content, state))
 	events.append_array(Perils.frost(content, state))
@@ -106,7 +107,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	events.append_array(Madness.month_passed(content, state, events))
 	events.append_array(Items.month_passed(content, state))
 	events.append_array(VictoryRules.advance_goals(content, state))
-	events.append_array(Traits.month_passed(content, state))
+	events.append_array(Offering.starve(content, state, Traits.month_passed(content, state)))
 	Traits.grant_at_sites(content, state)
 	events.append_array(Relations.month_passed(content, state))
 	clock = _lap("goals and traits", clock)
@@ -115,12 +116,14 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	events.append_array(Abyss.month_passed(content, state))
 	events.append_array(Leviathan.month_passed(content, state))
 	state.turn += 1
+	Offering.turn_tides(content, state)
 	for army: ArmyState in Crew.sift(state.all_armies(), ArmyState.rest_ordinary.bind(content)):
 		army.rest(content)
 	Ships.hold_back(content, state)
 	Cult.hold_ships(content, state)
 	events.append_array(Mercenaries.roll_offers(content, state))
 	events.append_array(Cult.stars_moved(content, state))
+	events.append_array(Stars.month_begins(content, state))
 	_lap("movement and mercenaries", clock)
 	events.append(GameEvent.make(GameEvent.MONTH_STARTED, {"turn": state.turn}))
 	return events

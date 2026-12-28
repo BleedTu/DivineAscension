@@ -29,12 +29,16 @@ const STATS: PackedStringArray = ["hp", "attack", "defense", "strength", "armor"
 ## hideous (a level): while one of them fights, every enemy has as many points of morale less; of several the highest level counts. It does nothing
 ## to who has mental_fortitude (a level) of its level or higher, nor to the unshaken, who have seen worse ([method Battle._behold]).
 ## veiled: an army of such units alone is seen by nobody but its player; true_sight: sees them all the same ([Veil]).
+## deep_sight (tiles): sees so far beneath the sea, however dark it is. sea_pace (a number): its army has so many action points more there.
+## quick_change: the water it changes works a month faster ([Cult]). salt_blood (a number): loses that many percent of its hit points each month away
+## from water, and does not heal there. restless: rest does not heal it. sensed (tiles): the Naga feel it from so far away, veiled or not ([Offering]).
 ## alarm_shell: may sound the alarm when a battle lasts long ([Swarm]).
 ## treacherous: a leader who joins every rebellion of leaders and makes all people of their ruler rebel faster ([Usurpers]). An army uses a map rule only when every unit in it has it.
 const RULES: PackedStringArray = ["flying", "swimming", "ethereal", "fearless", "regenerate", "unhealable",
 	"cold_hardy", "heat_hardy", "devoted", "treacherous", "amphibian", "water_breathing", "diving", "marine", "glowing", "pressure_hardy",
 	"aquatic_adapted", "thorns", "bulwark", "lurks", "unshaken", "commands_corrupted", "half_healing", "unhinged", "alarm_shell",
-	"burning_blows", "flares", "dries_out", "hideous", "mental_fortitude", "veiled", "true_sight"]
+	"burning_blows", "flares", "dries_out", "hideous", "mental_fortitude", "veiled", "true_sight",
+	"deep_sight", "sea_pace", "quick_change", "salt_blood", "restless", "sensed"]
 const FLYING: String = "flying"
 const SWIMMING: String = "swimming"
 const ETHEREAL: String = "ethereal"
@@ -67,6 +71,12 @@ const HIDEOUS: String = "hideous"
 const MENTAL_FORTITUDE: String = "mental_fortitude"
 const VEILED: String = "veiled"
 const TRUE_SIGHT: String = "true_sight"
+const DEEP_SIGHT: String = "deep_sight"
+const SEA_PACE: String = "sea_pace"
+const QUICK_CHANGE: String = "quick_change"
+const SALT_BLOOD: String = "salt_blood"
+const RESTLESS: String = "restless"
+const SENSED: String = "sensed"
 
 var id: String = ""
 var name: String = ""

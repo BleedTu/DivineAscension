@@ -170,6 +170,13 @@ const STRANGER_FELT: String = "stranger_felt"
 const AGENT_FOUND: String = "agent_found"
 const TOWN_RISES: String = "town_rises"
 const STARS_ASK: String = "stars_ask"
+## Somebody of a player read the stars: {player, phase ([constant Stars.PHASES]; "": they told nothing), months (it lasts, this one included)}.
+const STARS_READ: String = "stars_read"
+## The Offering to the Cube ([Offering]). The god answered: {player, army, good, trait ("": he had them all), fed (he hungered and does no more)}. He
+## got nothing for too long: {player, army, trait (the blessing he took back, "" for none)}. Ancient Deep Ones changed sides in a battle: {player, army, count}.
+const OFFERING_ANSWERED: String = "offering_answered"
+const GOD_TOOK_BACK: String = "god_took_back"
+const ANCIENTS_JOINED: String = "ancients_joined"
 const ALTAR_FED: String = "altar_fed"
 const CULTIST_MADE: String = "cultist_made"
 const CULTIST_RITE: String = "cultist_rite"

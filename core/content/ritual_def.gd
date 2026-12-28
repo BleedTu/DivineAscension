@@ -21,7 +21,8 @@ extends RefCounted
 ##   (effect: world, or "any" to choose any world of the game when casting).
 ## - sacrifice: captives here die for the Cube of the caster ([Cult]; effect: count, the most at once; others: who dies besides, and
 ##   resources gained). With a unit it takes exactly so many and makes one of them, a commander, whom no Cube counts. With rises: exactly so many,
-##   and the cultist who sacrifices them may rise himself.
+##   and the cultist who sacrifices them may rise himself. With boon: exactly so many, and the god answers with a blessing or a curse ([Offering]).
+## - reading: a Deep One of the army reads the stars for captives (effect: count; [Stars]).
 ## - changing: for effect months the captives at the dock where the army stands drink changed water and become Deep Ones ([Cult]).
 ## - cloaking: the dock the army stands on is hidden from everybody else until somebody comes near ([Veil]).
 ## - razing: the camp the army stands on, held by its player, is destroyed for good, and the tile is free again.
@@ -38,10 +39,11 @@ const RAZE: String = "razing"
 const SACRIFICE: String = "sacrifice"
 const CHANGE: String = "changing"
 const CLOAK: String = "cloaking"
+const READ: String = "reading"
 ## travel effect world: the caster chooses the world.
 const ANY_WORLD: String = "any"
 ## In the order the ritual menu lists them.
-const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "bestowal", "opening", "travel", "training", "sacrifice", "changing", "cloaking", "razing"]
+const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "bestowal", "opening", "travel", "training", "sacrifice", "changing", "cloaking", "reading", "razing"]
 ## Older names of the types, still read.
 const OLD_NAMES: Dictionary[String, String] = {"summon": "summoning", "raise": "summoning", "heal": "healing",
 	"gain": "blessing", "item": "forging", "open_way": "opening"}
@@ -70,6 +72,8 @@ var count: int = 1
 var others: int = 0
 ## sacrifice: the caster does it for himself ([member CultDef.paths]).
 var rises: bool = false
+## sacrifice: the god answers it.
+var boon: bool = false
 ## summoning: how many by the kind of site the army stands on (site id -> count); [member count] elsewhere.
 var counts: Dictionary[String, int] = {}
 ## summoning: they are people of the region the army stands in ([Population]), like recruits (levies).
@@ -123,6 +127,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	def.count = maxi(DictRead.get_int(effect, "count", 1), 1)
 	if def.kind == SACRIFICE:
 		def.count = maxi(DictRead.get_int(effect, "count"), 0)
+		def.boon = DictRead.get_bool(effect, "boon", false)
 		def.rises = DictRead.get_bool(effect, "rises", false)
 		def.others = maxi(DictRead.get_int(effect, "others"), 0)
 	def.counts = _int_dict(DictRead.get_dict(effect, "counts"))

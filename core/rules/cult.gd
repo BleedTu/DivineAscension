@@ -238,7 +238,11 @@ static func _told_taken(army: ArmyState, count: int) -> GameEvent:
 
 ## Why [param army] cannot cast [param ritual] here; "" when it can.
 static func refusal(content: ContentDB, state: GameState, army: ArmyState, ritual: RitualDef) -> String:
-	if ritual.kind == RitualDef.SACRIFICE and (ritual.rises or not ritual.unit.is_empty()):
+	if ritual.kind == RitualDef.SACRIFICE and (ritual.rises or ritual.boon or not ritual.unit.is_empty()):
+		if ritual.boon and cube_of(content, state, army) == null:
+			return Lang.t("Only whoever carries the Cube can do that.")
+		if ritual.boon and not Offering.holy_here(content, state, army):
+			return Lang.t("The army must stand at a dock or pens of yours, or in the Drowned Ruins.")
 		var there: int = captives_at(content, state, army)
 		return "" if there >= ritual.count else Lang.t("It takes %d captives; %d are here.") % [ritual.count, there]
 	if ritual.kind == RitualDef.SACRIFICE:
@@ -255,20 +259,27 @@ static func refusal(content: ContentDB, state: GameState, army: ArmyState, ritua
 	return "" if captives_at(content, state, army) > 0 else Lang.t("There are no captives here who could drink it.")
 
 
+## Up to [param some] of the captives [param army] can use here die, its own first. Returns how many.
+static func spend_captives(content: ContentDB, state: GameState, army: ArmyState, some: int) -> int:
+	var home: SiteState = home_at(content, state, army.pos, army.owner)
+	var given: int = _take(army.captives, some)
+	return given + (_take(home.captives, some - given) if home != null and given < some else 0)
+
+
 ## Offers up to [param ritual]'s number of captives to the Cube of [param army], and those who die once and for all with the first offering; or
 ## makes a cultist of them, or the cultist who leads the army sacrifices them for himself. Returns
 ## the events; [param told] gets how many.
 static func offer(content: ContentDB, state: GameState, army: ArmyState, ritual: RitualDef, told: Dictionary) -> Array[GameEvent]:
-	var home: SiteState = home_at(content, state, army.pos, army.owner)
-	var given: int = _take(army.captives, ritual.count)
-	if home != null and given < ritual.count:
-		given += _take(home.captives, ritual.count - given)
+	var given: int = spend_captives(content, state, army, ritual.count)
 	told["count"] = given + ritual.others
 	if not ritual.unit.is_empty():
 		Builders.raise(content, state, army.pos, army.owner, content.get_unit(ritual.unit))
 		return [GameEvent.make(GameEvent.CULTIST_MADE, {"player": army.owner, "army": army.id, "count": given, "unit": ritual.unit})]
 	if ritual.rises:
 		return [_rise_by(content, state, army, given)]
+	if ritual.boon:
+		var answered: Array[GameEvent] = [Offering.answer(content, state, army)]
+		return answered + _feed(content, state, army, given)
 	Economy.add(state.players[army.owner], ritual.gain)
 	return _feed(content, state, army, given + ritual.others)
 
@@ -306,7 +317,7 @@ static func _feed(content: ContentDB, state: GameState, army: ArmyState, some: i
 ## The water of the dock where [param army] stands is changed for [param months] months; its captives stay there.
 static func change_water(content: ContentDB, state: GameState, army: ArmyState, months: int) -> void:
 	var home: SiteState = home_at(content, state, army.pos, army.owner)
-	home.water = months
+	home.water = maxi(months - Offering.gift(content, army, TraitDef.QUICK_CHANGE), 1)
 	_unload(army, home)
 
 

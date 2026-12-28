@@ -21,7 +21,9 @@ extends RefCounted
 ## - self: effects on the caster, or young it hatches ("hatch": {"unit": id, "count": [least, most]}): they appear beside it and fight
 ##   for its army until the battle is over. They are no part of the army, so none of them comes along afterwards. With "below": percent it
 ##   casts only once it has fewer hit points than that. Or "mimic": true, once: it takes the shape of the strongest enemy within range no
-##   larger than itself, with all it can do, but keeps its own hit points and spells.
+##   larger than itself, with all it can do, but keeps its own hit points and spells. Or "calls": {"percent": [least, most], "from": round, "spared":
+##   rounds}: from that round on so many percent of the ancient Deep Ones who fight against it change sides ([Offering]); so long nobody they left
+##   strikes at them.
 
 const ENEMY: String = "enemy"
 const ALLY: String = "ally"
@@ -51,6 +53,12 @@ var hatch_max: int = 0
 var hatch_below: int = 100
 ## Takes the shape of an enemy.
 var mimic: bool = false
+## How many percent of the ancient Deep Ones against it know the caster (0: no such spell), and from which round on.
+var calls_min: int = 0
+var calls_max: int = 0
+var calls_from: int = 1
+## For how many rounds those they left do not strike at them.
+var calls_spared: int = 0
 ## Damage, damage type, area and effects, as a weapon (always a ranged one that never misses). Ally and self
 ## spells use only its area and effects.
 var strike: WeaponDef = WeaponDef.new()
@@ -82,6 +90,13 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SpellDef:
 	def.mimic = DictRead.get_bool(data, "mimic", false)
 	if def.mimic:
 		def.reach = maxi(DictRead.get_int(data, "range", 8), 1)
+	var called: Dictionary = DictRead.get_dict(data, "calls")
+	var share: Array = DictRead.get_array(called, "percent")
+	if share.size() == 2:
+		def.calls_min = clampi(roundi(DictRead.to_float(share[0])), 0, 100)
+		def.calls_max = clampi(roundi(DictRead.to_float(share[1])), def.calls_min, 100)
+		def.calls_from = maxi(DictRead.get_int(called, "from", 1), 1)
+		def.calls_spared = maxi(DictRead.get_int(called, "spared"), 0)
 	var where: String = "spell '%s'" % def.id
 	if def.id.is_empty():
 		errors.append("a spell has no id")
@@ -104,10 +119,10 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SpellDef:
 	def.strike.magic = true
 	if def.target == ENEMY and def.strike.damage_max <= 0 and def.strike.effects.is_empty():
 		errors.append("%s: an enemy spell needs damage or effects" % where)
-	if def.target != ENEMY and def.heal_max <= 0 and def.strike.effects.is_empty() and def.hatch_unit.is_empty() and not def.mimic:
+	if def.target != ENEMY and def.heal_max <= 0 and def.strike.effects.is_empty() and def.hatch_unit.is_empty() and not def.mimic and def.calls_max <= 0:
 		errors.append("%s: a %s spell needs heal, effects or hatch" % [where, def.target])
-	if def.target != SELF and (def.mimic or not def.hatch_unit.is_empty()):
-		errors.append("%s: only a self spell can hatch or mimic" % where)
+	if def.target != SELF and (def.mimic or def.calls_max > 0 or not def.hatch_unit.is_empty()):
+		errors.append("%s: only a self spell can hatch, mimic or call" % where)
 	if def.target != ENEMY and def.strike.area != WeaponDef.SINGLE and def.strike.area != WeaponDef.BURST:
 		errors.append("%s: ally and self spells can only be single or burst" % where)
 	return def
@@ -126,6 +141,8 @@ func describe() -> String:
 		parts.append(Lang.t("heals %d-%d") % [heal_min, heal_max])
 	if target == ALLY:
 		parts.append(Lang.t("on a friend"))
+	elif calls_max > 0:
+		parts.append(Lang.t("%d-%d%% of the ancient Deep Ones against him change sides, from round %d on") % [calls_min, calls_max, calls_from])
 	elif target == SELF:
 		parts.append(Lang.t("takes the shape of an enemy") if mimic else Lang.t("on itself") if hatch_unit.is_empty() else Lang.t("hatches %d-%d") % [hatch_min, hatch_max])
 	if strike.area != WeaponDef.SINGLE:

@@ -125,6 +125,8 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 	events.append(GameEvent.make(GameEvent.BATTLE, data))
 	if report.winner == Battle.ATTACKER:
 		events.append_array(_learn_secrets(content, state, owner, defenders))
+	for turned: GameEvent in Offering.recognised(state, report.joined, attackers + defenders, report.dead):
+		events.append(turned)
 	# Only those who fought can have fallen, been wounded or learned something.
 	var fought: Array[ArmyState] = []
 	for army: ArmyState in attackers + defenders:
@@ -176,6 +178,7 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 			for army: ArmyState in attackers:
 				if state.get_army(army.id) != null and army.leaderless() != led:
 					events.append_array(_move_in(content, state, army, target))
+	Offering.settle(content, state, report.joined)
 	return events
 
 

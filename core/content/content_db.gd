@@ -93,6 +93,8 @@ var madness_fades: int = 3
 var madness_deserts: int = 10
 var madness_becomes: Dictionary[String, String] = {}
 var madness_faction: String = ""
+## How the stars move ([Stars]).
+var stars: StarsDef = StarsDef.new()
 ## How the Game Director paces what they do to the players (data/rules.json "director").
 var director: DirectorDef = DirectorDef.new()
 var wildlife_chance: int = 0
@@ -886,6 +888,7 @@ func _read_rules(dir: String) -> void:
 	var becomes: Dictionary = DictRead.get_dict(madness, "becomes")
 	for key: Variant in becomes:
 		madness_becomes[str(key)] = DictRead.get_string(becomes, str(key))
+	stars = StarsDef.from_dict(DictRead.get_dict(data, "stars"))
 	director = DirectorDef.from_dict(DictRead.get_dict(data, "director"))
 	var sight: Dictionary = DictRead.get_dict(data, "sight")
 	sight_army = clampi(DictRead.get_int(sight, "army", 3), 1, 20)
@@ -1265,6 +1268,8 @@ func _check_references() -> void:
 			errors.append("ritual '%s' gives unknown item '%s'" % [ritual.id, ritual.item])
 		if ritual.kind == RitualDef.BESTOW and not traits.has(ritual.trait_id):
 			errors.append("ritual '%s' bestows unknown trait '%s'" % [ritual.id, ritual.trait_id])
+		if ritual.boon and (get_faction(ritual.faction) == null or get_faction(ritual.faction).cult == null or get_faction(ritual.faction).cult.offering == null):
+			errors.append("ritual '%s' is an offering for a faction without a god who answers" % ritual.id)
 		for site_id: String in ritual.counts:
 			if not sites.has(site_id):
 				errors.append("ritual '%s' counts units for unknown site '%s'" % [ritual.id, site_id])

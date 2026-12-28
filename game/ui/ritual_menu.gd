@@ -38,6 +38,11 @@ func refresh() -> void:
 		body.add_child(ModalPanel.header(Lang.t("Chaos Level")))
 		body.add_child(Parchment.box(_chaos(state)))
 	body.add_child(ModalPanel.header(Lang.t("Rituals")))
+	if Cult.of(Game.content, player) != null:
+		var stars: HBoxContainer = TileWindow.told("stars", stars_text(state, player.id))
+		stars.tooltip_text = Lang.t("How the stars stand decides what the god answers to the Offering: a blessing when they stand perfectly, a curse when they stand badly, either of them when nobody can read them. A Deep One can read them.")
+		stars.mouse_filter = Control.MOUSE_FILTER_STOP
+		body.add_child(Parchment.box(stars))
 	var list: VBoxContainer = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 1)
 	list.custom_minimum_size = Vector2(520, 0)
@@ -132,7 +137,7 @@ func _row(state: GameState, army: ArmyState, ritual: RitualDef, world_id: String
 	var price: Label = Parchment.label(Economy.describe(ritual.cost_with(Game.core.state.get_army(army_id))), ink)
 	price.custom_minimum_size = Vector2(180, 0)
 	columns.add_child(price)
-	var moves: Label = Parchment.label(Lang.t("%d move") % ritual.ap, ink)
+	var moves: Label = Parchment.label(Lang.t("a month") if ritual.whole_month else Lang.t("%d move") % ritual.ap, ink)
 	moves.custom_minimum_size = Vector2(64, 0)
 	moves.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	columns.add_child(moves)
@@ -141,6 +146,29 @@ func _row(state: GameState, army: ArmyState, ritual: RitualDef, world_id: String
 	row.add_child(columns)
 	row.pressed.connect(func() -> void: cast_requested.emit(command))
 	return row
+
+
+## How the stars stand, as far as player [param viewer] knows; who dreams of them also knows what comes next.
+static func stars_text(state: GameState, viewer: int) -> String:
+	if not Stars.known(Game.content, state, viewer):
+		return Lang.t("You do not know how the stars stand.")
+	var now: Stars.Phase = Stars.phase(Game.content, state)
+	var months: int = now.until - state.turn + 1
+	var told: String = phase_text(now.kind, months)
+	if Cult.reads_stars(Game.content, state, viewer):
+		told += " " + (Lang.t("After that they stand perfectly.") if now.kind == Stars.BAD else (Lang.t("After that nobody can read them.") if now.kind == Stars.PERFECT
+			else Lang.t("After that they stand badly.")))
+	return told
+
+
+## [param months] months of phase [param kind], this one included.
+static func phase_text(kind: String, months: int) -> String:
+	match kind:
+		Stars.PERFECT:
+			return Lang.n("The stars stand perfectly, for %d month.", "The stars stand perfectly, for %d months.", months) % months
+		Stars.UNREADABLE:
+			return Lang.n("Nobody can say what the stars mean, for %d month.", "Nobody can say what the stars mean, for %d months.", months) % months
+	return Lang.n("The stars stand badly, for %d month.", "The stars stand badly, for %d months.", months) % months
 
 
 ## How many captives cultist [param unit] of [param cult] sacrificed, and how likely the next offering changes him; "" for everyone else.
@@ -200,12 +228,16 @@ static func describe(ritual: RitualDef) -> String:
 				return Lang.t("The Herald gives his former family to the Cube: %d sacrifices. Their deaths bring %s. Only once.") % [ritual.others, Economy.describe(ritual.gain)]
 			if not ritual.unit.is_empty():
 				return Lang.t("%d captives here die, and one of them stands up again as a %s. The Cube does not count them.") % [ritual.count, Game.content.get_unit(ritual.unit).name]
+			if ritual.boon:
+				return Lang.t("%d captives die for the god of the depths, at a dock or in the Drowned Ruins, and he answers with a blessing or a curse that stays with the Herald. It depends on the stars. The Cube counts the dead. Takes the whole month.") % ritual.count
 			if ritual.rises:
 				return Lang.t("The cultist sacrifices %d captives for himself. Every offering may change him, the more of them the likelier.") % ritual.count
 			return Lang.t("Up to %d captives here die for the Cube, which counts them.") % ritual.count
 		RitualDef.CHANGE:
 			return Lang.n("For %d month the captives at this dock drink changed water. Nobody knows what each becomes: mostly weak Deep Ones and undead servants, seldom something great.",
 				"For %d months the captives at this dock drink changed water. Nobody knows what each becomes: mostly weak Deep Ones and undead servants, seldom something great.", ritual.months) % ritual.months
+		RitualDef.READ:
+			return Lang.t("A Deep One of this army reads in the stars how they stand and for how long. It takes %d captives, and in %d%% of the cases they tell nothing.") % [ritual.count, Game.content.stars.fails]
 		RitualDef.CLOAK:
 			return Lang.t("This dock vanishes from everybody's sight. Whoever comes within one tile of it finds it again.")
 		RitualDef.RAZE:
