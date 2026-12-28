@@ -114,10 +114,22 @@ func _place(terrain: TerrainDef, site: SiteState) -> HBoxContainer:
 		else Lang.t("%s, nobody can enter") % terrain.name))
 	for note: RegionInfo.Note in RegionInfo.notes(pos, terrain, site):
 		words.add_child(told(note.symbol, note.text))
+	var level: CultDef.Level = Cult.sought(Game.content, state, state.current()) if site != null else null
+	if level != null and level.seek.has(Leviathan.seen_as(Game.content, state, state.current().id, site)):
+		var hunt: HBoxContainer = told("chest", Lang.t("The Herald can search here: %d%% a month") % level.chance)
+		hunt.tooltip_text = search_text(level)
+		hunt.mouse_filter = Control.MOUSE_FILTER_STOP
+		words.add_child(hunt)
 	var recruits: Vector2i = RegionInfo.recruits_left(site) if site != null else Vector2i.ZERO
 	if recruits.y > 0:
 		words.add_child(told("recruits", Lang.t("%d of %d recruitments left this month") % [recruits.x, recruits.y]))
 	return line
+
+
+## What the Herald looks for to reach [param level], and how he finds it.
+static func search_text(level: CultDef.Level) -> String:
+	return Lang.t("The Cube lacks something. The Herald may find it in the ruins of a %s: each whole month he spends there or right beside them, with %d%%.") % [
+		Game.content.get_site(level.seek[0]).name, level.chance]
 
 
 ## A symbol and what it means, in ink.

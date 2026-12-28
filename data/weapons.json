@@ -85,6 +85,8 @@
 		{"id": "drowning_coil", "name": "Drowning Coil", "damage": [2, 6], "type": "cold", "ranged": true, "range": 7, "ammo": 12, "shot": "drowning_coil", "effects": [{"effect": "held", "chance": 45, "power": 3, "rounds": 2}]},
 		{"id": "abyssal_droplet", "name": "Abyssal Droplet", "damage": [2, 7], "type": "cold", "ranged": true, "range": 8, "ammo": 14, "works_in_water": true, "shot": "abyssal_droplet"},
 		{"id": "abyssal_droplet_2", "name": "Abyssal Droplet", "damage": [4, 10], "type": "cold", "armor": "piercing", "ranged": true, "range": 9, "ammo": 16, "works_in_water": true, "shot": "abyssal_droplet"},
+		{"id": "devouring_depth", "name": "Devouring Depth", "damage": [7, 15], "type": "cold", "armor": "negating", "ranged": true, "range": 10, "ammo": 16, "works_in_water": true, "shot": "devouring_depth"},
+		{"id": "herald_tentacles", "name": "Tentacles", "damage": [5, 11], "type": "blunt", "cleave": true},
 		{"id": "void_whisper", "name": "Void Whisper", "damage": [2, 5], "type": "shadow", "ranged": true, "range": 7, "ammo": 12, "works_in_water": true, "shot": "void_spark"},
 		{"id": "abyssal_spiral", "name": "Abyssal Spiral", "damage": [3, 8], "type": "shadow", "ranged": true, "range": 8, "ammo": 14, "works_in_water": true, "shot": "abyssal_spiral"},
 		{"id": "trench_bite", "name": "Trench Bite", "damage": [6, 13], "type": "piercing", "cleave": true},

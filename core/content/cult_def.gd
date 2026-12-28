@@ -7,6 +7,10 @@ extends RefCounted
 class Level:
 	var unit: String = ""
 	var sacrifices: int = 0
+	## Instead of sacrifices: an item its bearer uses. He finds it himself, with so many percent for each whole month at one of these kinds of sites.
+	var item: String = ""
+	var chance: int = 1
+	var seek: PackedStringArray = PackedStringArray()
 
 ## What it does in secret ([Infiltration]). Corruption and hold count in tenths of a percent, everything else in percent.
 class Secrets:
@@ -151,6 +155,9 @@ static func from_dict(data: Dictionary, where: String, errors: PackedStringArray
 		var level: Level = Level.new()
 		level.unit = DictRead.get_string(told, "unit")
 		level.sacrifices = maxi(DictRead.get_int(told, "sacrifices"), 0)
+		level.item = DictRead.get_string(told, "item")
+		level.chance = clampi(DictRead.get_int(told, "chance", level.chance), 0, 100)
+		level.seek = DictRead.get_string_array(told, "seek")
 		def.levels.append(level)
 	def.returns = maxi(DictRead.get_int(data, "returns", 3), 1)
 	def.homes = DictRead.get_string_array(data, "homes")
@@ -193,7 +200,7 @@ static func from_dict(data: Dictionary, where: String, errors: PackedStringArray
 
 ## Reports what is named here and does not exist.
 func check(content: ContentDB, where: String) -> void:
-	for item_id: String in [cube, risen]:
+	for item_id: String in [cube, risen] + levels.map(func(level: Level) -> String: return level.item if not level.item.is_empty() else cube):
 		if content.get_item(item_id) == null:
 			content.errors.append("%s: unknown item '%s'" % [where, item_id])
 	for unit_id: String in changed.keys() + paths.keys() + paths.values().map(func(path: Path) -> String: return path.into) + levels.map(func(level: Level) -> String: return level.unit):
@@ -205,9 +212,21 @@ func check(content: ContentDB, where: String) -> void:
 	for trait_id: String in offering.blessings + offering.curses if offering != null else PackedStringArray():
 		if content.get_trait(trait_id) == null:
 			content.errors.append("%s: unknown trait '%s' in the offering of its cult" % [where, trait_id])
+	for level: Level in levels:
+		for site_id: String in level.seek:
+			if content.get_site(site_id) == null:
+				content.errors.append("%s: unknown site '%s' to search" % [where, site_id])
 	for site_id: String in homes + (secrets.wrecks if secrets != null else PackedStringArray()):
 		if content.get_site(site_id) == null:
 			content.errors.append("%s: unknown site '%s'" % [where, site_id])
+
+
+## The level after that of its hero [param unit_id]; null for the last one and for others.
+func after(unit_id: String) -> Level:
+	for index: int in levels.size() - 1:
+		if levels[index].unit == unit_id:
+			return levels[index + 1]
+	return null
 
 
 ## Whether [param unit_id] is its hero, at any level.

@@ -174,6 +174,8 @@ const STARS_ASK: String = "stars_ask"
 const STARS_READ: String = "stars_read"
 ## The Offering to the Cube ([Offering]). The god answered: {player, army, good, trait ("": he had them all), fed (he hungered and does no more)}. He
 ## got nothing for too long: {player, army, trait (the blessing he took back, "" for none)}. Ancient Deep Ones changed sides in a battle: {player, army, count}.
+## The Herald spent a month searching ruins: {player, army, item ("": he found nothing), pos}.
+const RUINS_SEARCHED: String = "ruins_searched"
 const OFFERING_ANSWERED: String = "offering_answered"
 const GOD_TOOK_BACK: String = "god_took_back"
 const ANCIENTS_JOINED: String = "ancients_joined"

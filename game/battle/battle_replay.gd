@@ -217,9 +217,8 @@ var _snap_face: PackedInt32Array = PackedInt32Array()
 var _snap_falls: PackedFloat32Array = PackedFloat32Array()
 var _snap_kind: PackedInt32Array = PackedInt32Array()
 var _snap_banner: PackedInt32Array = PackedInt32Array()
-## For the cards close up: which slot each unit has, by its id; its army's colour, how solid it is itself, its share of health, and the
+## For the cards close up: its army's colour, how solid it is itself, its share of health, and the
 ## colours of its card and of the light and dark edges of its frame.
-var _snap_slots: Dictionary[int, int] = {}
 ## The squares with something that stings, and its picture ([method _draw_belt]).
 var _belt: Array[Vector2] = []
 var _belt_art: Texture2D = null
@@ -1711,7 +1710,6 @@ func _make_snapshot() -> void:
 	_snap_block.clear()
 	_snap_alpha.clear()
 	_snap_falls.clear()
-	_snap_slots.clear()
 	_snap_color.clear()
 	_snap_back.clear()
 	_snap_light.clear()
@@ -1761,7 +1759,6 @@ func _make_snapshot() -> void:
 		var color: Color = _army_color(unit)
 		if army_id == _picked_army:
 			color = color.lightened(PICKED_LIGHT)
-		_snap_slots[unit_id] = _snap_units.size() - 1
 		_snap_color.append(color)
 		var wet: bool = DictRead.get_bool(unit, "wet")
 		_snap_solid.append(0.45 if DictRead.get_bool(unit, "routed") or wet else 1.0)
@@ -1837,18 +1834,11 @@ func _place_units(progress: float, shown: Rect2) -> void:
 ## Close up: the units on screen as cards, back rows first, so sprites standing lower on the field overlap the
 ## ones behind them.
 func _draw_cards(progress: float) -> void:
-	# Sorted by how low they stand, then by id: pairs of numbers sort themselves.
-	var order: PackedVector2Array = PackedVector2Array()
-	for slot: int in _seen:
-		order.append(Vector2(_snap_from[slot].lerp(_snap_to[slot], progress).y - (0.0 if is_inf(_snap_falls[slot]) else 1000.0), _snap_units[slot]))
-	order.sort()
-	var slots: PackedInt32Array = PackedInt32Array()
+	var slots: PackedInt32Array = _by_depth(progress)
 	var cards: Array[Rect2] = []
-	for place: Vector2 in order:
-		var slot: int = _snap_slots[int(place.y)]
+	for slot: int in slots:
 		# A large being's card covers its size x size block; its centre is that of the block.
 		var side: float = PlaceholderArt.battle_card(_cell, _snap_size[slot])
-		slots.append(slot)
 		cards.append(Rect2(_centres[slot] - Vector2(side, side) * 0.5, Vector2(side, side)))
 	# In three layers (all cards, all sprites, then frames and health bars), so each layer goes to the screen
 	# in few batches.
@@ -1858,6 +1848,19 @@ func _draw_cards(progress: float) -> void:
 		_draw_sprite(_units[_snap_units[slots[index]]], cards[index], PlaceholderArt.hp_bar_width(cards[index].size.x), _snap_solid[slots[index]])
 	for index: int in slots.size():
 		_draw_frame(slots[index], cards[index])
+
+
+## The units on screen by how low they stand, those higher up first.
+func _by_depth(progress: float) -> PackedInt32Array:
+	# Pairs of numbers sort themselves. The slots go in, not the ids: such a pair cannot hold the high ids of those who hatched ([constant Battle.HATCHED]).
+	var order: PackedVector2Array = PackedVector2Array()
+	for slot: int in _seen:
+		order.append(Vector2(_snap_from[slot].lerp(_snap_to[slot], progress).y - (0.0 if is_inf(_snap_falls[slot]) else 1000.0), slot))
+	order.sort()
+	var slots: PackedInt32Array = PackedInt32Array()
+	for place: Vector2 in order:
+		slots.append(int(place.y))
+	return slots
 
 
 ## Zoomed out: every unit on screen as a block in its army's colour, darker as it is hurt, then the sprites

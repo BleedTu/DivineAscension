@@ -951,11 +951,13 @@ func _on_events(events: Array[GameEvent]) -> void:
 					_say("%s: %s" % [ritual.name, RitualMenu.describe(ritual)] if ritual != null else Lang.t("Ritual cast."))
 			GameEvent.CAPTIVES_TAKEN, GameEvent.WATER_TURNED, GameEvent.HERALD_CHANGED, GameEvent.CUBE_LOST, GameEvent.CUBE_RISEN, GameEvent.POOL_SPAWNED, GameEvent.ALTAR_FED, \
 					GameEvent.STARS_ASK, GameEvent.CULTIST_MADE, GameEvent.CULTIST_RITE, GameEvent.FLESH_WOVEN, GameEvent.DREAMT, \
-					GameEvent.STARS_READ, GameEvent.OFFERING_ANSWERED, GameEvent.GOD_TOOK_BACK, GameEvent.ANCIENTS_JOINED:
+					GameEvent.STARS_READ, GameEvent.OFFERING_ANSWERED, GameEvent.GOD_TOOK_BACK, GameEvent.ANCIENTS_JOINED, \
+					GameEvent.RUINS_SEARCHED:
 				if player_id == human:
 					var dreamt: String = cult_text(event)
 					_say(dreamt)
-					if not [GameEvent.CAPTIVES_TAKEN, GameEvent.ALTAR_FED, GameEvent.STARS_ASK, GameEvent.STARS_READ].has(event.type):
+					var in_vain: bool = event.type == GameEvent.RUINS_SEARCHED and DictRead.get_string(event.data, "item").is_empty()
+					if not in_vain and not [GameEvent.CAPTIVES_TAKEN, GameEvent.ALTAR_FED, GameEvent.STARS_ASK, GameEvent.STARS_READ].has(event.type):
 						_chronicle.add(dreamt)
 			GameEvent.AGENT_HID, GameEvent.SECRET_SITE_FOUND, GameEvent.AGENT_FOUND, GameEvent.TOWN_RISES, GameEvent.CHANGING_CAME, GameEvent.CHANGING_ROSE, \
 					GameEvent.SITE_SABOTAGED, GameEvent.CHANGING_FOUND, GameEvent.CHANGING_PURGED, GameEvent.VEIL_PIERCED, GameEvent.DOCK_FOUND, GameEvent.STRANGER_FELT:
@@ -1851,6 +1853,10 @@ static func cult_text(event: GameEvent) -> String:
 				Game.content.get_site(dreamt.def_id).name if dreamt != null else Lang.t("a ruin"), at.cell.x, at.cell.y]
 		GameEvent.STARS_ASK:
 			return Lang.t("The stars have moved: they ask the pool at (%d, %d) for %d captives.") % [at.cell.x, at.cell.y, count]
+		GameEvent.RUINS_SEARCHED:
+			var relic: ItemDef = Game.content.get_item(DictRead.get_string(event.data, "item"))
+			return Lang.t("The Herald has searched the ruins all month and found nothing.") if relic == null \
+				else Lang.t("The Herald has found it in the ruins: %s. Open his equipment and let him use it.") % relic.name
 		GameEvent.STARS_READ:
 			var phase: String = DictRead.get_string(event.data, "phase")
 			return Lang.t("The Deep One looks up for a long time. The stars tell it nothing.") if phase.is_empty() else RitualMenu.phase_text(phase, DictRead.get_int(event.data, "months"))
@@ -1882,7 +1888,9 @@ static func cult_text(event: GameEvent) -> String:
 		GameEvent.HERALD_CHANGED:
 			if DictRead.get_bool(event.data, "again"):
 				return Lang.t("He opens his eyes, and they are the Herald's. He remembers every ritual. The Cube begins to count anew.")
-			return Lang.t("The Cube has had enough. The Herald changes: level %d.") % DictRead.get_int(event.data, "level")
+			var level: int = DictRead.get_int(event.data, "level")
+			return Lang.t("The Cube has had enough. The Herald changes: level %d.") % level if level < 3 \
+				else Lang.t("The Cube takes it in. The Herald changes: he is a Deep One now, level %d.") % level
 		GameEvent.CUBE_LOST:
 			var months: int = DictRead.get_int(event.data, "months")
 			return Lang.n("The Herald is dead, and the Cube is gone. In %d month it swims up again, at a dock of yours or in the depths. Have a commander there.",
