@@ -94,7 +94,8 @@ const EFFECT_MARKS: Dictionary[String, Array] = {
 	"stunned": ["S", Color(1.0, 0.9, 0.3)], "asleep": ["Z", Color(0.6, 0.6, 1.0)],
 	"held": ["H", Color(0.75, 0.6, 0.45)], "afraid": ["F", Color(0.85, 0.85, 0.85)],
 	"blessed": ["+", Color(1.0, 0.95, 0.6)], "shielded": ["A", Color(0.7, 0.75, 0.8)],
-	"hasted": [">", Color(0.5, 1.0, 0.8)], "blinded": ["?", Color(0.45, 0.4, 0.6)], "drowning": ["~", Color(0.45, 0.8, 1.0)]}
+	"hasted": [">", Color(0.5, 1.0, 0.8)], "blinded": ["?", Color(0.45, 0.4, 0.6)], "drowning": ["~", Color(0.45, 0.8, 1.0)],
+	"disheartened": ["v", Color(0.65, 0.65, 0.85)], "maddened": ["!", Color(0.85, 0.4, 1.0)]}
 
 var _queue: Array[Dictionary] = []
 ## The battle being shown (a [method Battle.Report.to_dict] plus pos and attacker).
@@ -125,6 +126,8 @@ var _flashes: Array[Dictionary] = []
 var _effects: Array[Dictionary] = []
 ## Units that flare up ([constant TraitDef.FLARES]): {at (square), size (squares), begins}.
 var _flares: Array[Dictionary] = []
+## Dark clouds on the field ([Battle.Murk]): {"at": middle, "size", "from": time, "until": last round}.
+var _murks: Array[Dictionary] = []
 ## What long casts will do when they land ([method _when]): {"at": replay time, "act": Callable}.
 var _pending: Array[Dictionary] = []
 ## Replay time this fight beat began, and until when long casts in it need it to go on.
@@ -711,6 +714,7 @@ func _begin(keep_view: bool) -> void:
 	_flashes.clear()
 	_effects.clear()
 	_flares.clear()
+	_murks.clear()
 	_pending.clear()
 	var owners: Array = DictRead.get_array(_battle, "owners")
 	top_bar.for_battle(PackedStringArray([_side_name(owners, _your_side), _side_name(owners, 1 - _your_side)]),
@@ -1280,6 +1284,9 @@ func _fight(round_number: int) -> void:
 						ship["sunk"] = true
 						_flashes.append({"from": helm, "to": helm, "text": Lang.t("the ship sinks"), "color": _effect_color("drowning"), "big": true})
 				_redraw_ground()
+			"murk":
+				_murks.append({"at": Vector2(DictRead.get_float(action, "x"), DictRead.get_float(action, "y")), "size": DictRead.get_int(action, "size"),
+					"from": _clock, "until": round_number + DictRead.get_int(action, "rounds") - 1})
 			"flare":
 				var alight: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				if not alight.is_empty():
@@ -1659,6 +1666,7 @@ func _draw_units_and_strikes() -> void:
 		if _phase != "move":
 			_draw_raised()
 		_draw_flares()
+		_draw_murks()
 		_draw_effects(view)
 	_draw_flashes(far, view)
 
@@ -1904,6 +1912,21 @@ func _place_sprites() -> void:
 		var pixels: Vector2 = art_size / dest.size
 		_kind_part.append(part)
 		_kind_source.append(Rect2((part.position - dest.position) * pixels, part.size * pixels))
+
+
+## The dark clouds, over those who stand in them; those that are gone are dropped.
+func _draw_murks() -> void:
+	if _murks.is_empty():
+		return
+	_murks = _murks.filter(func(murk: Dictionary) -> bool: return DictRead.get_int(murk, "until") >= _round)
+	for murk: Dictionary in _murks:
+		var at: Vector2 = murk["at"]
+		var middle: Vector2 = _screen(at)
+		var side: float = (DictRead.get_int(murk, "size") * 2.0 + 1.0) * _cell
+		var swell: float = 1.0 + 0.04 * sin(_clock * 1.7)
+		for ring: int in 3:
+			var wide: float = side * (1.7 - ring * 0.35) * swell
+			_pen.draw_texture_rect(ChestMarks.glow(), Rect2(middle - Vector2.ONE * wide * 0.5, Vector2.ONE * wide), false, Color(0.02, 0.07, 0.12, 0.3))
 
 
 ## A burst of fire around those who flare up, as wide as it burns; those that are over are dropped.

@@ -15,9 +15,10 @@ extends RefCounted
 ## Targets:
 ## - enemy: strikes an enemy within range, with damage and effects like a weapon that never misses. Area
 ##   spells (burst, line, cone) strike everyone in the area, friend or foe; casters aim them where they hit
-##   more enemies than friends.
+##   more enemies than friends. With "madness": points of madness everyone it strikes gathers ([Madness]), besides what it does in the battle.
 ## - ally: heals and/or puts effects (blessed, shielded, hasted, ...) on another friend within range (never
-##   aimed at the caster itself), and on the friends around it for a burst.
+##   aimed at the caster itself), and on the friends around it for a burst. Or "murk": {"size": squares, "rounds": n}: a dark cloud around friends
+##   whom enemies could shoot, through which missiles mostly miss, whoever shoots.
 ## - self: effects on the caster, or young it hatches ("hatch": {"unit": id, "count": [least, most]}): they appear beside it and fight
 ##   for its army until the battle is over. They are no part of the army, so none of them comes along afterwards. With "below": percent it
 ##   casts only once it has fewer hit points than that. Or "mimic": true, once: it takes the shape of the strongest enemy within range no
@@ -51,6 +52,11 @@ var hatch_min: int = 0
 var hatch_max: int = 0
 ## Hatches only below this many percent of its hit points.
 var hatch_below: int = 100
+## Points of madness for everyone an enemy spell strikes.
+var madness: int = 0
+## The cloud of an ally spell: how far it reaches from its middle (0: none), and for how many rounds.
+var murk_size: int = 0
+var murk_rounds: int = 0
 ## Takes the shape of an enemy.
 var mimic: bool = false
 ## How many percent of the ancient Deep Ones against it know the caster (0: no such spell), and from which round on.
@@ -90,6 +96,10 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SpellDef:
 	def.mimic = DictRead.get_bool(data, "mimic", false)
 	if def.mimic:
 		def.reach = maxi(DictRead.get_int(data, "range", 8), 1)
+	def.madness = maxi(DictRead.get_int(data, "madness"), 0)
+	var cloud: Dictionary = DictRead.get_dict(data, "murk")
+	def.murk_size = maxi(DictRead.get_int(cloud, "size"), 0)
+	def.murk_rounds = maxi(DictRead.get_int(cloud, "rounds", 5), 1)
 	var called: Dictionary = DictRead.get_dict(data, "calls")
 	var share: Array = DictRead.get_array(called, "percent")
 	if share.size() == 2:
@@ -119,7 +129,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SpellDef:
 	def.strike.magic = true
 	if def.target == ENEMY and def.strike.damage_max <= 0 and def.strike.effects.is_empty():
 		errors.append("%s: an enemy spell needs damage or effects" % where)
-	if def.target != ENEMY and def.heal_max <= 0 and def.strike.effects.is_empty() and def.hatch_unit.is_empty() and not def.mimic and def.calls_max <= 0:
+	if def.target != ENEMY and def.heal_max <= 0 and def.strike.effects.is_empty() and def.hatch_unit.is_empty() and not def.mimic and def.calls_max <= 0 and def.murk_size <= 0:
 		errors.append("%s: a %s spell needs heal, effects or hatch" % [where, def.target])
 	if def.target != SELF and (def.mimic or def.calls_max > 0 or not def.hatch_unit.is_empty()):
 		errors.append("%s: only a self spell can hatch, mimic or call" % where)
@@ -139,7 +149,9 @@ func describe() -> String:
 		parts.append(DamageTypes.name_of(strike.damage_type))
 	if heal_max > 0:
 		parts.append(Lang.t("heals %d-%d") % [heal_min, heal_max])
-	if target == ALLY:
+	if murk_size > 0:
+		parts.append(Lang.t("a dark cloud of %d squares around friends, for %d rounds: missiles through it mostly miss") % [murk_size * 2 + 1, murk_rounds])
+	elif target == ALLY:
 		parts.append(Lang.t("on a friend"))
 	elif calls_max > 0:
 		parts.append(Lang.t("%d-%d%% of the ancient Deep Ones against him change sides, from round %d on") % [calls_min, calls_max, calls_from])
@@ -155,6 +167,8 @@ func describe() -> String:
 		parts.append(Lang.t("throws people up to %d squares away") % strike.throws)
 	for on_hit: WeaponDef.OnHit in strike.effects:
 		parts.append(("%d%% %s" % [on_hit.chance, on_hit.effect]) if on_hit.chance < 100 else on_hit.effect)
+	if madness > 0:
+		parts.append(Lang.t("%d points of madness") % madness)
 	return ", ".join(parts) + "  ·  " + timing()
 
 

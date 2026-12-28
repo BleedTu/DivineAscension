@@ -68,6 +68,10 @@ const DEFENDER: int = 1
 const GIANT: int = 3
 ## Ids of units hatched in battle start here: no unit of the game has one so high.
 const HATCHED: int = 2000000000
+## What is left of the chance to hit with a shot through a dark cloud ([Murk]).
+const MURK_HITS: float = 0.25
+## It lies so many squares before those it hides.
+const MURK_AHEAD: int = 3
 
 ## One unit in the battle.
 class Fighter:
@@ -134,6 +138,8 @@ class Fighter:
 	var hatched: bool = false
 	## Chance in percent each round to strike whoever is nearest ([constant TraitDef.UNHINGED]); 0 in an army that commands the corrupted.
 	var unhinged: int = 0
+	## In an army that commands the corrupted: nobody there strikes a friend out of madness.
+	var commanded: bool = false
 	## The damage type of each heavy blow it took ([Wounds]), in order.
 	var heavy_blows: PackedStringArray = PackedStringArray()
 	## Enemies it killed and hit points of harm it dealt to enemies, for its experience ([Experience]).
@@ -189,7 +195,7 @@ class Fighter:
 		return not dead and not routed
 
 	func morale() -> int:
-		return def.morale - dread
+		return def.morale - dread - (BattleEffects.morale_lost(self) if not statuses.is_empty() else 0)
 
 	func on_field() -> bool:
 		return not dead and not fled
@@ -204,6 +210,17 @@ class Fighter:
 
 	func cells() -> Array[Vector2i]:
 		return cells_at(cell)
+
+## A dark cloud on the field: missiles into it or through it mostly miss.
+class Murk:
+	var at: Vector2 = Vector2.ZERO
+	## How far it reaches from its middle, and the last round it is there.
+	var size: int = 1
+	var until: int = 0
+
+	## Whether a shot from [param from] to [param to] passes through it.
+	func between(from: Vector2, to: Vector2) -> bool:
+		return Geometry2D.get_closest_point_to_segment(at, from, to).distance_to(at) <= size + 0.5
 
 ## When one caster may next cast one spell, in rounds.
 class SpellTimer:
@@ -298,13 +315,16 @@ class Report:
 	## damage, killed} (burning or poison) · thorns {actor, unit, damage, killed} (a shell gave a part of the blow back) ·
 	## mimic {unit, def} (it looks and fights like this kind now) · hatch {actor, unit: as in [member units]} (joins the battle; it is in no army and none of the other lists) · recover {unit, effect} (wore off) · gate {open, objects} · abandon {units} (the
 	## gate closed before they were back) · surrender {unit} (gives itself up and is out of the battle) ·
-	## alarm {unit} (it sounds its shell: [Swarm]) · join {actor, unit, army} (it changes sides and fights for that army now).
+	## alarm {unit} (it sounds its shell: [Swarm]) · join {actor, unit, army} (it changes sides and fights for that army now) ·
+	## murk {actor, x, y, size, rounds} (a dark cloud lies there from now on).
 	var actions: Array[Dictionary] = []
 	var dead: Array[int] = []
 	## Survivors who fled (on or off the field).
 	var routed: Array[int] = []
 	## Who changed sides (unit id), and the army it fought for in the end ([Offering]).
 	var joined: Dictionary[int, int] = {}
+	## Points of madness (by unit id) from spells ([member SpellDef.madness]).
+	var madness: Dictionary[int, int] = {}
 	## Wounds the survivors keep ([Wounds]): {unit, trait}.
 	var wounds: Array[Dictionary] = []
 	## Experience the survivors gained ([Experience]): {unit, xp}, and level when it rose to a new level.
@@ -318,6 +338,8 @@ class Report:
 			data["alarm"] = alarm
 		if not joined.is_empty():
 			data["joined"] = joined
+		if not madness.is_empty():
+			data["madness"] = madness
 		return data
 
 
@@ -353,6 +375,8 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		start_counts[fighter.army_id] = (start_counts[fighter.army_id] if start_counts.has(fighter.army_id) else 0) + 1
 		if fighter.def.command_rank > 0:
 			led[fighter.army_id] = true
+	# The armies that command the corrupted.
+	var ruled: Dictionary[int, bool] = {}
 	var healing: Array[Fighter] = []
 	var bulwarks: Array[Fighter] = []
 	var burning: Array[Fighter] = []
@@ -363,6 +387,12 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 			bulwarks.append(fighter)
 		if fighter.def.has_rule(TraitDef.FLARES):
 			burning.append(fighter)
+		if fighter.def.has_rule(TraitDef.COMMANDS_CORRUPTED):
+			ruled[fighter.army_id] = true
+	if not ruled.is_empty():
+		for fighter: Fighter in fighters:
+			fighter.commanded = ruled.has(fighter.army_id)
+	var murks: Array[Murk] = []
 	# The squares of the wall, to find its breaches.
 	var wall: Array[Vector2i] = []
 	for cell: Vector2i in field.obstacles:
@@ -399,6 +429,9 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		strike.bulwarks = bulwarks
 		strike.start_counts = start_counts
 		strike.ancients = where.ancients
+		while not murks.is_empty() and murks[0].until < round_number:
+			murks.pop_front()
+		strike.murks = murks
 		if not report.joined.is_empty():
 			crowd.end_mercy(round_number)
 		if field.decks != null:
@@ -983,7 +1016,8 @@ static func _attack_phase(strike: Strike) -> void:
 			continue
 		if crowd.fighting[1 - fighter.side] == 0:
 			return
-		if fighter.unhinged > 0 and rng.range_int(1, 100) <= fighter.unhinged and _lash_out(strike, fighter):
+		var wild: int = BattleEffects.wildness(fighter)
+		if wild > 0 and rng.range_int(1, 100) <= wild and _lash_out(strike, fighter):
 			continue
 		if not fighter.slotted.is_empty() and _cast(strike, fighter):
 			continue
@@ -1047,11 +1081,21 @@ static func _cast(strike: Strike, fighter: Fighter) -> bool:
 		strike.report.actions.append({"round": now, "kind": "cast", "actor": fighter.unit.id, "spell": spell.name,
 			"target": aim.unit.id, "type": spell.strike.damage_type, "friendly": spell.target != SpellDef.ENEMY}.merged(_pictures(spell.strike, false)))
 		if spell.target == SpellDef.ENEMY:
+			if spell.madness > 0:
+				_madden(strike, fighter, aim, spell)
 			_attack(strike, fighter, aim, spell.strike)
 		else:
 			for friend: Fighter in _spell_friends(strike, aim, spell):
 				_bless(strike, fighter, friend, spell)
 			_hatch(strike, fighter, spell)
+			if spell.murk_size > 0:
+				var murk: Murk = Murk.new()
+				# Before them, so that they walk into it and it lies between them and the shooters.
+				murk.at = Vector2(aim.cell) + Vector2.ONE * (aim.size - 1) * 0.5 + Vector2(MURK_AHEAD if fighter.side == ATTACKER else -MURK_AHEAD, 0)
+				murk.size = spell.murk_size
+				murk.until = now + spell.murk_rounds - 1
+				strike.murks.append(murk)
+				strike.report.actions.append({"round": now, "kind": "murk", "actor": fighter.unit.id, "x": murk.at.x, "y": murk.at.y, "size": murk.size, "rounds": spell.murk_rounds})
 			if spell.mimic:
 				_take_shape(strike, fighter, spell)
 			if spell.calls_max > 0:
@@ -1094,7 +1138,7 @@ static func _spell_target(strike: Strike, fighter: Fighter, spell: SpellDef) -> 
 				struck_all = _in_area(strike, fighter, other, spell.strike)
 			for struck: Fighter in struck_all:
 				var worth: float = 1.0
-				if not spell.deals_damage() and struck.statuses.has(first_effect):
+				if not spell.deals_damage() and (struck.statuses.has(first_effect) or BattleEffects.immune(struck, first_effect)):
 					worth = 0.0
 				score += worth if struck.side != fighter.side else -2.0
 			# Nearer targets first among equals.
@@ -1103,6 +1147,8 @@ static func _spell_target(strike: Strike, fighter: Fighter, spell: SpellDef) -> 
 				best_score = score
 				best = other
 		return best if best_score >= 0.5 else null
+	if spell.murk_size > 0:
+		return _worst_shot_at(strike, fighter, spell)
 	# How much it would help each friend: areas around friends near each other hold the same ones.
 	var help: Dictionary[Fighter, float] = {}
 	for other: Fighter in strike.crowd.side_fighting[fighter.side]:
@@ -1127,6 +1173,40 @@ static func _spell_target(strike: Strike, fighter: Fighter, spell: SpellDef) -> 
 			best_score = score
 			best = other
 	return best if best_score >= 1.0 else null
+
+
+## The friend around whom the cloud of [param spell] hides most who do not shoot themselves and stand in no other cloud; null when hardly anybody would be
+## hidden, or no enemy shoots.
+static func _worst_shot_at(strike: Strike, fighter: Fighter, spell: SpellDef) -> Fighter:
+	var best: Fighter = null
+	var most: int = 1
+	var shooters: Array = strike.crowd.side_fighting[1 - fighter.side].filter(func(enemy: Fighter) -> bool: return enemy.active() and enemy.usable_ranged() != null)
+	if shooters.is_empty():
+		return null
+	for other: Fighter in strike.crowd.side_fighting[fighter.side]:
+		if not other.active() or gap(fighter, other) > spell.reach:
+			continue
+		var hidden: int = 0
+		for friend: Fighter in [other] + strike.crowd.friends_within(other, spell.murk_size):
+			var stands: Vector2 = Vector2(friend.cell)
+			if friend.usable_ranged() != null:
+				hidden -= 1
+			elif not strike.murks.any(func(murk: Murk) -> bool: return murk.at.distance_to(stands) <= murk.size + MURK_AHEAD):
+				hidden += 1
+		if hidden > most and shooters.any(func(enemy: Fighter) -> bool: return gap(enemy, other) <= enemy.usable_ranged().reach + MURK_AHEAD):
+			most = hidden
+			best = other
+	return best
+
+
+## Everyone [param spell] strikes when aimed at [param aim] hears the Void: points of madness, which count after the battle.
+static func _madden(strike: Strike, fighter: Fighter, aim: Fighter, spell: SpellDef) -> void:
+	var struck: Array[Fighter] = [aim]
+	if spell.strike.area != WeaponDef.SINGLE:
+		struck = _in_area(strike, fighter, aim, spell.strike)
+	for other: Fighter in struck:
+		if other.on_field() and not other.hatched and not Madness.immune(other.def):
+			strike.report.madness[other.unit.id] = (strike.report.madness[other.unit.id] if strike.report.madness.has(other.unit.id) else 0) + spell.madness
 
 
 ## How much [param spell] would help [param friend]: hit points it would heal, and 2 for each effect it lacks
@@ -1306,6 +1386,8 @@ class Strike:
 	var start_counts: Dictionary[int, int] = {}
 	## The armies of ancient Deep Ones ([member Setting.ancients]).
 	var ancients: Dictionary[int, bool] = {}
+	## The dark clouds on the field, the oldest first.
+	var murks: Array[Murk] = []
 	## The side caught in an ambush, which does nothing this round; -1 for none.
 	var surprised: int = -1
 	var report: Report
@@ -1391,6 +1473,11 @@ static func _strike(strike: Strike, fighter: Fighter, target: Fighter, weapon: W
 			chance += _shot_bonus(strike, fighter, target)
 			if not strike.bulwarks.is_empty():
 				chance -= _shielded(strike, fighter, target)
+			if not strike.murks.is_empty():
+				var from: Vector2 = Vector2(fighter.cell) + Vector2.ONE * (fighter.size - 1) * 0.5
+				var to: Vector2 = Vector2(target.cell) + Vector2.ONE * (target.size - 1) * 0.5
+				if strike.murks.any(func(murk: Murk) -> bool: return murk.between(from, to)):
+					chance *= MURK_HITS
 		hit = strike.rng.unit_float() < clampf(chance, 0.05, 0.98)
 	if not hit:
 		strike.report.actions.append({"round": strike.round_number, "kind": "strike", "actor": fighter.unit.id,

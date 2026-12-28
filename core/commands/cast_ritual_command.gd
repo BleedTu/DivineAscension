@@ -14,6 +14,10 @@ var army_id: int = 0
 var ritual_id: String = ""
 ## Travel rituals open to any world: the world id chosen.
 var target: String = ""
+## Dreaming rituals: a tile of the region to see.
+var place: WorldPos = null
+## Not cast yet: whether it could be, wherever the place is (the ritual menu asks before the player picks one; never sent).
+var asking: bool = false
 
 
 static func create(player_id: int, army: int, ritual: String, target_world: String = "") -> CastRitualCommand:
@@ -111,6 +115,10 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 			return CommandResult.refused(Lang.t("Choose another world to go to."))
 		if landing(content, state, army, world_index) == Vector2i(-1, -1):
 			return CommandResult.refused(Lang.t("There is no open ground to arrive on there."))
+	if ritual.kind == RitualDef.DREAM and not asking:
+		var why_not: String = Sight.dream_refusal(content, state, player, place)
+		if not why_not.is_empty():
+			return CommandResult.refused(why_not)
 	return CommandResult.accepted()
 
 
@@ -169,6 +177,9 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			data["to"] = army.pos.to_dict()
 		RitualDef.SACRIFICE:
 			events.append_array(Cult.offer(content, state, army, ritual, data))
+		RitualDef.DREAM:
+			Sight.dream_of(state, owner, place)
+			data["seen"] = place.to_dict()
 		RitualDef.READ:
 			Cult.spend_captives(content, state, army, ritual.count)
 			events.append(Stars.read(content, state, player))
@@ -244,9 +255,14 @@ func _fields() -> Dictionary:
 	var fields: Dictionary = {"army": army_id, "ritual": ritual_id}
 	if not target.is_empty():
 		fields["target"] = target
+	if place != null:
+		fields["place"] = place.to_dict()
 	return fields
 
 
 static func from_fields(data: Dictionary) -> CastRitualCommand:
-	return CastRitualCommand.create(DictRead.get_int(data, "player"), DictRead.get_int(data, "army"), DictRead.get_string(data, "ritual"),
+	var command: CastRitualCommand = CastRitualCommand.create(DictRead.get_int(data, "player"), DictRead.get_int(data, "army"), DictRead.get_string(data, "ritual"),
 		DictRead.get_string(data, "target"))
+	if data.has("place"):
+		command.place = WorldPos.from_dict(DictRead.get_dict(data, "place"))
+	return command

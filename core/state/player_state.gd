@@ -123,6 +123,8 @@ var cube_back: int = 0
 var herald_xp: int = 0
 ## The last month of which this player has read how the stars stand ([Stars]); -1 for never.
 var stars_until: int = -1
+## Regions this player sees through the dreams of the people there (world, region, the last month; [method Sight.dream_of]).
+var dreams: Array[Vector3i] = []
 
 const UNKNOWN_RULER: int = -1
 
@@ -152,6 +154,8 @@ func to_dict() -> Dictionary:
 		for by: int in wronged_at:
 			places.append([by, wronged_at[by].cell.x, wronged_at[by].cell.y, wronged_at[by].world])
 		data["wronged_at"] = places
+	if not dreams.is_empty():
+		data["dreams"] = dreams.map(func(dream: Vector3i) -> Array: return [dream.x, dream.y, dream.z])
 	if stars_until >= 0:
 		data["stars_until"] = stars_until
 	if cube_back > 0 or herald_xp > 0:
@@ -304,6 +308,10 @@ static func from_dict(data: Dictionary) -> PlayerState:
 			player.wronged_at[roundi(DictRead.to_float(told_at[0]))] = WorldPos.at(roundi(DictRead.to_float(told_at[3])),
 				Vector2i(roundi(DictRead.to_float(told_at[1])), roundi(DictRead.to_float(told_at[2]))))
 	player.cube_back = maxi(DictRead.get_int(data, "cube_back"), 0)
+	for dreamt: Variant in DictRead.get_array(data, "dreams"):
+		var dream: Array = dreamt if dreamt is Array else []
+		if dream.size() == 3:
+			player.dreams.append(Vector3i(roundi(DictRead.to_float(dream[0])), roundi(DictRead.to_float(dream[1])), roundi(DictRead.to_float(dream[2]))))
 	player.stars_until = DictRead.get_int(data, "stars_until", -1)
 	player.herald_xp = maxi(DictRead.get_int(data, "herald_xp"), 0)
 	player.no_caravans = DictRead.get_bool(data, "no_caravans", false)

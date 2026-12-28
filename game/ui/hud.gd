@@ -112,8 +112,23 @@ func _place_message() -> void:
 	_layout.place_message()
 
 
+## [param text] in as many lines as it takes to stay well inside the window.
+func _in_lines(text: String) -> String:
+	var font: Font = _message.get_theme_font("font")
+	var font_size: int = _message.get_theme_font_size("font_size")
+	var widest: float = get_viewport().get_visible_rect().size.x * 0.75
+	var lines: PackedStringArray = PackedStringArray([""])
+	for word: String in text.split(" "):
+		var longer: String = word if lines[-1].is_empty() else lines[-1] + " " + word
+		if font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > widest and not lines[-1].is_empty():
+			lines.append(word)
+		else:
+			lines[-1] = longer
+	return "\n".join(lines)
+
+
 func show_message(text: String) -> void:
-	_message.text = text
+	_message.text = _in_lines(text)
 	_message.visible = true
 	_message_time = MESSAGE_SECONDS
 	_place_message()
@@ -330,6 +345,7 @@ func _build() -> void:
 	_fps = FpsLabel.add_to(root, 58)
 
 	_message = _outlined_label(20)
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.visible = false
 	root.add_child(_message)
 

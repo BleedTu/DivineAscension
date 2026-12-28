@@ -117,6 +117,8 @@ func _list_rituals(list: VBoxContainer, state: GameState, army: ArmyState, playe
 ## ritual open to any world goes to.
 func _row(state: GameState, army: ArmyState, ritual: RitualDef, world_id: String = "") -> Button:
 	var command: CastRitualCommand = CastRitualCommand.create(army.owner, army.id, ritual.id, world_id)
+	# The place is picked afterwards.
+	command.asking = ritual.kind == RitualDef.DREAM
 	var check: CommandResult = command.validate(Game.content, state)
 	var row: Button = Button.new()
 	row.flat = true
@@ -236,6 +238,8 @@ static func describe(ritual: RitualDef) -> String:
 		RitualDef.CHANGE:
 			return Lang.n("For %d month the captives at this dock drink changed water. Nobody knows what each becomes: mostly weak Deep Ones and undead servants, seldom something great.",
 				"For %d months the captives at this dock drink changed water. Nobody knows what each becomes: mostly weak Deep Ones and undead servants, seldom something great.", ritual.months) % ritual.months
+		RitualDef.DREAM:
+			return Lang.t("You see a region of your choice, however far away, until the next month ends: through the dreams of the people who sleep there.")
 		RitualDef.READ:
 			return Lang.t("A Deep One of this army reads in the stars how they stand and for how long. It takes %d captives, and in %d%% of the cases they tell nothing.") % [ritual.count, Game.content.stars.fails]
 		RitualDef.CLOAK:

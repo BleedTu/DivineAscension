@@ -22,6 +22,7 @@ extends RefCounted
 ## - sacrifice: captives here die for the Cube of the caster ([Cult]; effect: count, the most at once; others: who dies besides, and
 ##   resources gained). With a unit it takes exactly so many and makes one of them, a commander, whom no Cube counts. With rises: exactly so many,
 ##   and the cultist who sacrifices them may rise himself. With boon: exactly so many, and the god answers with a blessing or a curse ([Offering]).
+## - dreaming: until the next month ends the player sees a region they pick, through the dreams of the people there ([member PlayerState.dreams]).
 ## - reading: a Deep One of the army reads the stars for captives (effect: count; [Stars]).
 ## - changing: for effect months the captives at the dock where the army stands drink changed water and become Deep Ones ([Cult]).
 ## - cloaking: the dock the army stands on is hidden from everybody else until somebody comes near ([Veil]).
@@ -40,10 +41,11 @@ const SACRIFICE: String = "sacrifice"
 const CHANGE: String = "changing"
 const CLOAK: String = "cloaking"
 const READ: String = "reading"
+const DREAM: String = "dreaming"
 ## travel effect world: the caster chooses the world.
 const ANY_WORLD: String = "any"
 ## In the order the ritual menu lists them.
-const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "bestowal", "opening", "travel", "training", "sacrifice", "changing", "cloaking", "reading", "razing"]
+const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "bestowal", "opening", "travel", "training", "sacrifice", "changing", "cloaking", "reading", "dreaming", "razing"]
 ## Older names of the types, still read.
 const OLD_NAMES: Dictionary[String, String] = {"summon": "summoning", "raise": "summoning", "heal": "healing",
 	"gain": "blessing", "item": "forging", "open_way": "opening"}

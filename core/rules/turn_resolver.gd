@@ -117,6 +117,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	events.append_array(Leviathan.month_passed(content, state))
 	state.turn += 1
 	Offering.turn_tides(content, state)
+	Sight.wake(state)
 	for army: ArmyState in Crew.sift(state.all_armies(), ArmyState.rest_ordinary.bind(content)):
 		army.rest(content)
 	Ships.hold_back(content, state)
