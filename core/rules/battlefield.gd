@@ -77,6 +77,8 @@ var belt_of: BattleObjectDef = null
 ## Its first and its last column, and for how many rounds the defenders wait behind it.
 var belt_columns: Vector2i = Vector2i(-1, -1)
 var belt_patience: int = 0
+## The ships it is fought on, and what is water; null on land ([Decks]).
+var decks: Decks = null
 ## Open columns behind each army: fleeing units leave the battle when they reach them.
 var margin: int = 0
 ## Starting square of each unit (its top-left square), by unit id.
@@ -246,6 +248,8 @@ static func frame_of(data: Dictionary) -> Battlefield:
 			var there: Obstacle = Obstacle.new()
 			there.cell = Vector2i(DictRead.get_int(object, "x"), DictRead.get_int(object, "y"))
 			field.obstacles[there.cell] = there
+	if data.has("decks"):
+		field.decks = Decks.read(DictRead.get_dict(data, "decks"), field)
 	return field
 
 
@@ -277,7 +281,7 @@ func fits(cell: Vector2i, footprint: int, side: int, taken: Dictionary[Vector2i,
 			var square: Vector2i = cell + Vector2i(dx, dy)
 			if taken.has(square) or obstacles.has(square):
 				return false
-	return true
+	return decks == null or decks.hulls.is_empty() or decks.holds(cell, footprint, side)
 
 
 ## The free square nearest [param target] where a unit [param footprint] squares wide fits in [param side]'s
@@ -845,6 +849,10 @@ func _step_costs(side: int, crowd_costs: PackedInt32Array, over_obstacles: bool)
 		costs.fill(1)
 	if over_obstacles:
 		return costs
+	if decks != null:
+		for square: int in costs.size():
+			if decks.wet[square] != 0:
+				costs[square] = BLOCKED
 	for cell: Vector2i in obstacles:
 		if in_bounds(cell):
 			var obstacle: Obstacle = obstacles[cell]
@@ -867,6 +875,8 @@ func to_dict() -> Dictionary:
 		for cell: Vector2i in belt:
 			stinging.append([cell.x, cell.y])
 		data["belt"] = {"object": belt_of.id, "cells": stinging}
+	if decks != null and not (decks.hulls.is_empty() and decks.shore_to < 0):
+		data["decks"] = decks.to_dict()
 	return data
 
 

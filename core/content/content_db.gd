@@ -93,6 +93,8 @@ var madness_fades: int = 3
 var madness_deserts: int = 10
 var madness_becomes: Dictionary[String, String] = {}
 var madness_faction: String = ""
+## How the stars move ([Stars]).
+var stars: StarsDef = StarsDef.new()
 ## How the Game Director paces what they do to the players (data/rules.json "director").
 var director: DirectorDef = DirectorDef.new()
 var wildlife_chance: int = 0
@@ -128,6 +130,11 @@ var sites: Dictionary[String, SiteDef] = {}
 var groups: Dictionary[String, GroupDef] = {}
 var battle_objects: Dictionary[String, BattleObjectDef] = {}
 var battle_layouts: Dictionary[String, BattleLayoutDef] = {}
+## The kinds of sites that guard what is near them beneath the sea, and those that keep the weight of the deep off ([member SiteDef.thralls]).
+var reefs: PackedStringArray = PackedStringArray()
+var deep_gates: PackedStringArray = PackedStringArray()
+## And those whose light draws ships.
+var false_lights: PackedStringArray = PackedStringArray()
 var rituals: Dictionary[String, RitualDef] = {}
 ## Mercenary offers by id, and their ids in file order.
 ## Names of their own for sites, by kind ([TownNames]).
@@ -369,7 +376,8 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 	for entry: Dictionary in db._read_list(dir, "worlds.json", "worlds"):
 		var def: WorldDef = WorldDef.from_dict(entry, db.errors)
 		db._add(db.worlds, def.id, def, "world")
-		db.world_order.append(def.id)
+		if not def.inside:
+			db.world_order.append(def.id)
 	for entry: Dictionary in db._read_list(dir, "world_types.json", "world_types"):
 		var type: WorldTypeDef = WorldTypeDef.from_dict(entry, db.errors)
 		db._add(db.world_types, type.id, type, "world type")
@@ -444,6 +452,12 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 	for entry: Dictionary in db._read_list(dir, "sites.json", "sites"):
 		var def: SiteDef = SiteDef.from_dict(entry, db.errors)
 		db._add(db.sites, def.id, def, "site")
+		if def.thralls != null and not def.thralls.layout.is_empty():
+			db.reefs.append(def.id)
+		if def.thralls != null and def.thralls.gate:
+			db.deep_gates.append(def.id)
+		if def.thralls != null and def.thralls.lures > 0:
+			db.false_lights.append(def.id)
 	var named: Dictionary = DictRead.get_dict(db._read_file(dir.path_join("sites.json")), "names")
 	for kind: Variant in named:
 		db.site_names[str(kind)] = DictRead.get_string_array(named, str(kind))
@@ -874,6 +888,7 @@ func _read_rules(dir: String) -> void:
 	var becomes: Dictionary = DictRead.get_dict(madness, "becomes")
 	for key: Variant in becomes:
 		madness_becomes[str(key)] = DictRead.get_string(becomes, str(key))
+	stars = StarsDef.from_dict(DictRead.get_dict(data, "stars"))
 	director = DirectorDef.from_dict(DictRead.get_dict(data, "director"))
 	var sight: Dictionary = DictRead.get_dict(data, "sight")
 	sight_army = clampi(DictRead.get_int(sight, "army", 3), 1, 20)
@@ -1015,11 +1030,22 @@ func _check_bands() -> void:
 			errors.append("faction '%s': its dynasty names an unknown unit or site" % faction.id)
 		if faction.realm != null:
 			_check_realm(faction.id, faction.realm)
+		if faction.cult != null:
+			faction.cult.check(self, "faction '%s'" % faction.id)
 		if faction.horde != null:
 			_check_horde(faction.id, faction.horde)
 		if faction.relic != null and (get_item(faction.relic.item) == null or get_site(faction.relic.temple) == null):
 			errors.append("faction '%s': its relic names an unknown item or temple" % faction.id)
 	for site: SiteDef in sites.values():
+		for lot: SiteDef.Lot in site.thralls.lots if site.thralls != null else [] as Array[SiteDef.Lot]:
+			for unit_id: String in lot.units:
+				if not units.has(unit_id):
+					errors.append("site '%s' makes unknown unit '%s'" % [site.id, unit_id])
+		for weave: SiteDef.Weave in site.thralls.weaves if site.thralls != null else [] as Array[SiteDef.Weave]:
+			if not units.has(weave.unit):
+				errors.append("site '%s' makes unknown unit '%s'" % [site.id, weave.unit])
+		if site.thralls != null and not site.thralls.layout.is_empty() and not battle_layouts.has(site.thralls.layout):
+			errors.append("site '%s' names unknown battle layout '%s'" % [site.id, site.thralls.layout])
 		if not site.race.is_empty() and not regions.people_growth.has(site.race):
 			errors.append("site '%s': people of unknown race '%s'" % [site.id, site.race])
 
@@ -1040,6 +1066,8 @@ func _translate() -> void:
 		defs.append(month)
 	for kind: ClassesDef.Kind in classes.all():
 		defs.append(kind)
+	for standing: ClassesDef.Standing in classes.standings:
+		defs.append(standing)
 	for level: ExperienceLevel in xp_levels:
 		defs.append(level)
 	for faction: FactionDef in factions.values():
@@ -1178,6 +1206,8 @@ func _check_references() -> void:
 			errors.append("site '%s' clears into unknown site '%s'" % [site.id, site.cleared_into])
 	_find_ground()
 	_check_bands()
+	for race: RaceDef in races.values():
+		race.check(self)
 	abyss.check(self)
 	for item: ItemDef in items.values():
 		if not item.fuses.is_empty() and not traits.has(item.fuses):
@@ -1194,6 +1224,9 @@ func _check_references() -> void:
 			for terrain_id: String in site.build.terrain:
 				if get_terrain(terrain_id) == null:
 					errors.append("site '%s' is built on unknown terrain '%s'" % [site.id, terrain_id])
+		for unit_id: String in site.ships.kinds if site.ships != null else PackedStringArray():
+			if not units.has(unit_id) or units[unit_id].carries == 0:
+				errors.append("site '%s' builds '%s', which is no ship" % [site.id, unit_id])
 		for unit_id: String in site.garrison:
 			if not units.has(unit_id):
 				errors.append("site '%s' garrisons unknown unit '%s'" % [site.id, unit_id])
@@ -1201,6 +1234,10 @@ func _check_references() -> void:
 			errors.append("site '%s' names unknown loot table '%s'" % [site.id, site.loot])
 		if not site.battle_layout.is_empty() and not battle_layouts.has(site.battle_layout):
 			errors.append("site '%s' names unknown battle layout '%s'" % [site.id, site.battle_layout])
+	for unit: UnitDef in units.values():
+		for biome_id: String in unit.wreck:
+			if not sites.has(unit.wreck[biome_id]):
+				errors.append("unit '%s' sinks into unknown site '%s'" % [unit.id, unit.wreck[biome_id]])
 	for layout: BattleLayoutDef in battle_layouts.values():
 		for object_id: String in layout.referenced_objects():
 			if not battle_objects.has(object_id):
@@ -1214,6 +1251,8 @@ func _check_references() -> void:
 	for offer: MercenaryDef in mercenaries.values():
 		if not offer.faction.is_empty() and not factions.has(offer.faction):
 			errors.append("mercenary offer '%s' names unknown faction '%s'" % [offer.id, offer.faction])
+		if not offer.race.is_empty() and not races.has(offer.race):
+			errors.append("mercenary offer '%s' names unknown race '%s'" % [offer.id, offer.race])
 		if not units.has(offer.unit):
 			errors.append("mercenary offer '%s' names unknown unit '%s'" % [offer.id, offer.unit])
 	for kind: String in site_names:
@@ -1229,6 +1268,8 @@ func _check_references() -> void:
 			errors.append("ritual '%s' gives unknown item '%s'" % [ritual.id, ritual.item])
 		if ritual.kind == RitualDef.BESTOW and not traits.has(ritual.trait_id):
 			errors.append("ritual '%s' bestows unknown trait '%s'" % [ritual.id, ritual.trait_id])
+		if ritual.boon and (get_faction(ritual.faction) == null or get_faction(ritual.faction).cult == null or get_faction(ritual.faction).cult.offering == null):
+			errors.append("ritual '%s' is an offering for a faction without a god who answers" % ritual.id)
 		for site_id: String in ritual.counts:
 			if not sites.has(site_id):
 				errors.append("ritual '%s' counts units for unknown site '%s'" % [ritual.id, site_id])

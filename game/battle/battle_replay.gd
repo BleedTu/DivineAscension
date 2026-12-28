@@ -47,6 +47,8 @@ signal choice_dropped
 const LOOK_FLYING: int = 1
 const LOOK_ETHEREAL: int = 2
 const MOVE_SECONDS: float = 0.3
+## A round in which a ship sails to another takes as long as this.
+const SAIL_SECONDS: float = 1.8
 const FIGHT_SECONDS: float = 0.5
 ## How long a unit's flare burns ([constant TraitDef.FLARES]), and its colours from the outside in.
 const FLARE_SECONDS: float = 0.45
@@ -92,7 +94,8 @@ const EFFECT_MARKS: Dictionary[String, Array] = {
 	"stunned": ["S", Color(1.0, 0.9, 0.3)], "asleep": ["Z", Color(0.6, 0.6, 1.0)],
 	"held": ["H", Color(0.75, 0.6, 0.45)], "afraid": ["F", Color(0.85, 0.85, 0.85)],
 	"blessed": ["+", Color(1.0, 0.95, 0.6)], "shielded": ["A", Color(0.7, 0.75, 0.8)],
-	"hasted": [">", Color(0.5, 1.0, 0.8)], "blinded": ["?", Color(0.45, 0.4, 0.6)]}
+	"hasted": [">", Color(0.5, 1.0, 0.8)], "blinded": ["?", Color(0.45, 0.4, 0.6)], "drowning": ["~", Color(0.45, 0.8, 1.0)],
+	"disheartened": ["v", Color(0.65, 0.65, 0.85)], "maddened": ["!", Color(0.85, 0.4, 1.0)]}
 
 var _queue: Array[Dictionary] = []
 ## The battle being shown (a [method Battle.Report.to_dict] plus pos and attacker).
@@ -123,6 +126,8 @@ var _flashes: Array[Dictionary] = []
 var _effects: Array[Dictionary] = []
 ## Units that flare up ([constant TraitDef.FLARES]): {at (square), size (squares), begins}.
 var _flares: Array[Dictionary] = []
+## Dark clouds on the field ([Battle.Murk]): {"at": middle, "size", "from": time, "until": last round}.
+var _murks: Array[Dictionary] = []
 ## What long casts will do when they land ([method _when]): {"at": replay time, "act": Callable}.
 var _pending: Array[Dictionary] = []
 ## Replay time this fight beat began, and until when long casts in it need it to go on.
@@ -218,8 +223,19 @@ var _snap_slots: Dictionary[int, int] = {}
 ## The squares with something that stings, and its picture ([method _draw_belt]).
 var _belt: Array[Vector2] = []
 var _belt_art: Texture2D = null
+## A battle at sea ([Decks]): the ships by their unit's id (from and to: their top-left square; way: the squares they sail by), the planks
+## between them, the last column of the shore (-1: none) and what it is, and how long this round's moves take.
+var _ships: Dictionary[int, Dictionary] = {}
+var _planks: Array[Rect2] = []
+var _shore: int = -1
+var _shore_art: Array[CanvasTexture] = []
+var _shore_ground: Texture2D = null
+var _shore_color: Color = Color.WHITE
+var _move_time: float = MOVE_SECONDS
 var _snap_color: PackedColorArray = PackedColorArray()
 var _snap_solid: PackedFloat32Array = PackedFloat32Array()
+## The ship that carries it away this round ([method _set_sail]); 0 for none.
+var _snap_ship: PackedInt32Array = PackedInt32Array()
 var _snap_share: PackedFloat32Array = PackedFloat32Array()
 var _snap_back: PackedColorArray = PackedColorArray()
 var _snap_light: PackedColorArray = PackedColorArray()
@@ -698,6 +714,7 @@ func _begin(keep_view: bool) -> void:
 	_flashes.clear()
 	_effects.clear()
 	_flares.clear()
+	_murks.clear()
 	_pending.clear()
 	var owners: Array = DictRead.get_array(_battle, "owners")
 	top_bar.for_battle(PackedStringArray([_side_name(owners, _your_side), _side_name(owners, 1 - _your_side)]),
@@ -705,7 +722,10 @@ func _begin(keep_view: bool) -> void:
 	top_bar.show_round(0, Game.content.max_rounds)
 	_show_play()
 	var ambusher: int = DictRead.get_int(DictRead.get_dict(_battle, "field"), "ambusher", -1)
-	top_bar.say(Lang.t("Ambush! %s strikes first.") % _side_name(owners, ambusher) if ambusher >= 0 else "")
+	var dread: Array = DictRead.get_array(DictRead.get_dict(_battle, "field"), "dread")
+	var shaken: int = roundi(DictRead.to_float(dread[_your_side])) if dread.size() == 2 else 0
+	top_bar.say(Lang.t("Ambush! %s strikes first.") % _side_name(owners, ambusher) if ambusher >= 0
+		else (Lang.t("Hideous enemies: %d morale less for whoever has to look at them.") % shaken if shaken > 0 else ""))
 	visible = true
 	queue_redraw()
 
@@ -816,6 +836,7 @@ func _load_field(field: Dictionary, keep_view: bool = false) -> void:
 	_belt.clear()
 	for pair: Variant in DictRead.get_array(stinging, "cells"):
 		_belt.append(DictRead.to_vector2(pair))
+	_load_ships(DictRead.get_dict(field, "decks"))
 	_objects.clear()
 	_wall_x = DictRead.get_int(field, "wall_x", -1)
 	_wall_at.clear()
@@ -828,6 +849,30 @@ func _load_field(field: Dictionary, keep_view: bool = false) -> void:
 		var wall: BattleObjectDef = Game.content.get_battle_object(DictRead.get_string(object_data, "def"))
 		if wall != null and wall.wall and wall.height > 0 and _wall_x >= 0:
 			_wall_at[DictRead.get_int(object_data, "y")] = DictRead.get_int(object_data, "oid")
+
+
+func _load_ships(decks: Dictionary) -> void:
+	_ships.clear()
+	_move_time = MOVE_SECONDS
+	_shore = DictRead.get_int(decks, "shore", -1)
+	var shore_terrain: String = DictRead.get_string(decks, "shore_terrain")
+	_shore_art = PlaceholderArt.terrain_variants(shore_terrain) if _shore >= 0 else ([] as Array[CanvasTexture])
+	_shore_ground = PlaceholderArt.ground_art(Game.content, shore_terrain) if _shore >= 0 else null
+	var land: TerrainDef = Game.content.get_terrain(shore_terrain)
+	_shore_color = land.color if land != null else Color(0.6, 0.55, 0.4)
+	for told: Dictionary in DictRead.get_dict_array(decks, "ships"):
+		var at: Vector2 = Vector2(DictRead.get_float(told, "x"), DictRead.get_float(told, "y"))
+		_ships[DictRead.get_int(told, "id")] = {"at": at, "way": PackedVector2Array([at]), "side": DictRead.get_int(told, "side"),
+			"hp": DictRead.get_int(told, "hp"), "max_hp": DictRead.get_int(told, "max_hp", 1), "sunk": false}
+	_lay_planks(DictRead.get_array(decks, "planks"))
+
+
+func _lay_planks(told: Array) -> void:
+	_planks.clear()
+	for value: Variant in told:
+		var plank: Array = value if value is Array else []
+		if plank.size() == 4:
+			_planks.append(Rect2(DictRead.to_float(plank[0]), DictRead.to_float(plank[1]), DictRead.to_float(plank[2]), DictRead.to_float(plank[3])))
 
 
 ## Ground without art: patches of lighter and darker [param ground], one pixel per square, drawn smoothly.
@@ -873,6 +918,8 @@ func _process(delta: float) -> void:
 	_timer -= delta * _speed
 	if _timer <= 0.0:
 		_next_beat()
+	if _move_time != MOVE_SECONDS:
+		_object_layer.queue_redraw()
 	queue_redraw()
 
 
@@ -890,7 +937,7 @@ func _next_beat() -> void:
 			top_bar.say("")
 		_start_moves(_round)
 		_phase = "move"
-		_timer = MOVE_SECONDS
+		_timer = _move_time
 	else:
 		_show_result()
 
@@ -938,12 +985,58 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _start_moves(round_number: int) -> void:
 	_snap_dirty = true
 	for action: Dictionary in _rounds[round_number - 1]:
-		if DictRead.get_string(action, "kind") == "move":
+		if DictRead.get_string(action, "kind") == "sail":
+			_set_sail(action)
+		elif DictRead.get_string(action, "kind") == "planks" and DictRead.get_bool(action, "early"):
+			_lay_planks(DictRead.get_array(action, "planks"))
+			_redraw_ground()
+		elif DictRead.get_string(action, "kind") in ["move", "climb"]:
 			var unit: Dictionary = _unit(DictRead.get_int(action, "unit"))
 			if not unit.is_empty():
 				unit["to"] = Vector2(DictRead.get_float(action, "x"), DictRead.get_float(action, "y")) \
 					+ Vector2.ONE * (DictRead.get_int(unit, "size", 1) - 1) * 0.5
 				_turn_toward(unit, unit["to"])
+				if DictRead.get_string(action, "kind") == "climb":
+					unit["wet"] = false
+
+
+## A ship sails to another with everybody on it: out beyond the others, along, and in again.
+func _set_sail(action: Dictionary) -> void:
+	var id: int = DictRead.get_int(action, "ship")
+	if not _ships.has(id):
+		return
+	var ship: Dictionary = _ships[id]
+	var from: Vector2 = ship["at"]
+	var to: Vector2 = Vector2(DictRead.get_float(action, "x"), DictRead.get_float(action, "y"))
+	var out: float = from.x
+	for other: int in _ships:
+		var there: Vector2 = _ships[other]["at"]
+		if not DictRead.get_bool(_ships[other], "sunk"):
+			out = minf(out, there.x - Decks.WIDE - 1.0) if to.x + from.x < _field_size.x - Decks.WIDE else maxf(out, there.x + Decks.WIDE + 1.0)
+	out = clampf(out, 0.0, float(_field_size.x - Decks.WIDE))
+	ship["way"] = PackedVector2Array([from, Vector2(out, from.y), Vector2(out, to.y), to]) if from.y != to.y else PackedVector2Array([from, to])
+	ship["at"] = to
+	_move_time = SAIL_SECONDS
+	for value: Variant in DictRead.get_array(action, "units"):
+		var unit: Dictionary = _unit(roundi(DictRead.to_float(value)))
+		if not unit.is_empty():
+			var here: Vector2 = unit["to"]
+			unit["to"] = here + to - from
+			unit["ship"] = id
+
+
+## Where a ship is on its way, [param progress] (0 to 1) of this round's moves gone.
+static func _on_way(way: PackedVector2Array, progress: float) -> Vector2:
+	var long: float = 0.0
+	for index: int in range(1, way.size()):
+		long += way[index].distance_to(way[index - 1])
+	var gone: float = long * smoothstep(0.0, 1.0, progress)
+	for index: int in range(1, way.size()):
+		var part: float = way[index].distance_to(way[index - 1])
+		if gone <= part and part > 0.0:
+			return way[index - 1].lerp(way[index], gone / part)
+		gone -= part
+	return way[way.size() - 1]
 
 
 ## Turns [param unit] to face the square [param toward] (a Vector2), if it lies to one side.
@@ -968,6 +1061,12 @@ func _settle_moves() -> void:
 	for unit_id: int in _units:
 		var unit: Dictionary = _units[unit_id]
 		unit["from"] = unit["to"]
+		unit.erase("ship")
+	for id: int in _ships:
+		_ships[id]["way"] = PackedVector2Array([_ships[id]["at"]])
+	if _move_time != MOVE_SECONDS:
+		_move_time = MOVE_SECONDS
+		_redraw_ground()
 
 
 ## [param unit] attacks this beat: it shows its attack pose, or plays its attack animation from now on.
@@ -1135,11 +1234,59 @@ func _fight(round_number: int) -> void:
 				var caller: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				if not caller.is_empty():
 					_flashes.append({"from": caller["to"], "to": caller["to"], "text": Lang.t("Alarm!"), "color": Color(1.0, 0.75, 0.3)})
+			"join":
+				var turned: Dictionary = _unit(DictRead.get_int(action, "unit"))
+				if not turned.is_empty():
+					turned["side"] = 1 - DictRead.get_int(turned, "side")
+					turned["army"] = DictRead.get_int(action, "army")
+					turned["face"] = -DictRead.get_int(turned, "face", 1)
+					_snap_dirty = true
+					_flashes.append({"from": turned["to"], "to": turned["to"], "text": Lang.t("knows him"), "color": Color(0.55, 0.95, 0.8)})
 			"mimic":
 				var changed: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				if not changed.is_empty():
 					var shape: String = DictRead.get_string(action, "def")
 					_when(_lands_at(changed), func() -> void: changed["def"] = shape)
+			"throw", "splash":
+				var flung: Dictionary = _unit(DictRead.get_int(action, "unit"))
+				if flung.is_empty():
+					continue
+				var footing: Vector2 = Vector2(DictRead.get_float(action, "x"), DictRead.get_float(action, "y")) \
+					+ Vector2.ONE * (DictRead.get_int(flung, "size", 1) - 1) * 0.5
+				var splash: bool = DictRead.get_string(action, "kind") == "splash"
+				var hit_at: float = DictRead.get_float(flung, "hit_at")
+				_when(hit_at, func() -> void:
+					flung["from"] = footing
+					flung["to"] = footing
+					flung["wet"] = splash or DictRead.get_bool(flung, "wet")
+					_snap_dirty = true)
+				if splash:
+					_flashes.append({"from": footing, "to": footing, "text": Lang.t("overboard"), "color": _effect_color("drowning"), "after": hit_at})
+			"planks":
+				if not DictRead.get_bool(action, "early"):
+					_lay_planks(DictRead.get_array(action, "planks"))
+					_redraw_ground()
+			"taken", "hull", "sink":
+				var ship_id: int = DictRead.get_int(action, "ship")
+				if not _ships.has(ship_id):
+					continue
+				var ship: Dictionary = _ships[ship_id]
+				var lies: Vector2 = ship["at"]
+				var helm: Vector2 = lies + Vector2(Decks.HELM)
+				match DictRead.get_string(action, "kind"):
+					"taken":
+						ship["side"] = DictRead.get_int(action, "side")
+						_flashes.append({"from": helm, "to": helm, "text": Lang.t("ship taken"), "color": Color(1.0, 0.85, 0.45), "big": true})
+					"hull":
+						ship["hp"] = DictRead.get_int(ship, "hp") - DictRead.get_int(action, "damage")
+						_flashes.append({"from": helm, "to": helm, "text": "-%d" % DictRead.get_int(action, "damage"), "color": Color(0.85, 0.65, 0.4)})
+					"sink":
+						ship["sunk"] = true
+						_flashes.append({"from": helm, "to": helm, "text": Lang.t("the ship sinks"), "color": _effect_color("drowning"), "big": true})
+				_redraw_ground()
+			"murk":
+				_murks.append({"at": Vector2(DictRead.get_float(action, "x"), DictRead.get_float(action, "y")), "size": DictRead.get_int(action, "size"),
+					"from": _clock, "until": round_number + DictRead.get_int(action, "rounds") - 1})
 			"flare":
 				var alight: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				if not alight.is_empty():
@@ -1332,11 +1479,81 @@ func _draw_object_layer() -> void:
 		var def_a: String = DictRead.get_string(_objects[a], "def")
 		var def_b: String = DictRead.get_string(_objects[b], "def")
 		return def_a < def_b or (def_a == def_b and a < b))
+	_draw_ships()
 	_draw_belt()
 	for object_id: int in ids:
 		_draw_object(_objects[object_id])
 	_draw_walk()
 	_pen = self
+
+
+## The shore, the ships and the planks between them, and the grid over them.
+func _draw_ships() -> void:
+	if _shore >= 0:
+		_draw_shore()
+	var deck_art: Texture2D = PlaceholderArt.picture("battle", "ship_deck")
+	var plank_art: Texture2D = PlaceholderArt.picture("battle", "ship_plank")
+	for id: int in _ships:
+		var ship: Dictionary = _ships[id]
+		if DictRead.get_bool(ship, "sunk"):
+			continue
+		var way: PackedVector2Array = ship["way"]
+		var at: Vector2 = _on_way(way, _progress())
+		var place: Rect2 = Rect2(_origin + at * _cell, Vector2(Decks.WIDE, Decks.LONG) * _cell)
+		var share: float = clampf(DictRead.get_float(ship, "hp") / maxf(DictRead.get_float(ship, "max_hp", 1.0), 1.0), 0.0, 1.0)
+		if deck_art != null:
+			# Half a square of the picture around it is the rail.
+			_pen.draw_texture_rect(deck_art, place.grow(_cell * 0.5), false, Color.WHITE.lerp(Color(0.45, 0.4, 0.38), 1.0 - share))
+		if _cell >= 6.0 and way.size() == 1:
+			for y: int in Decks.LONG:
+				var inset: int = Decks.SHAPE[y]
+				for x: int in range(inset, Decks.WIDE - inset):
+					_pen.draw_rect(Rect2(place.position + Vector2(x, y) * _cell, Vector2(_cell, _cell)), Color(0, 0, 0, 0.16), false, 1.0)
+		if share < 1.0:
+			var bar: Rect2 = Rect2(place.position + Vector2(_cell * 2.0, place.size.y + _cell * 0.6), Vector2(place.size.x - _cell * 4.0, maxf(_cell * 0.3, 3.0)))
+			_pen.draw_rect(bar.grow(1.0), Color(0, 0, 0, 0.8))
+			_pen.draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), Color(0.75, 0.55, 0.3))
+		# Whose it is: a pennant at the bow.
+		var owners: Array = DictRead.get_array(_battle, "owners")
+		var bow: Vector2 = place.position + Vector2(place.size.x * 0.5, -_cell * 0.2)
+		_pen.draw_colored_polygon(PackedVector2Array([bow, bow + Vector2(_cell * 1.5, -_cell * 0.45), bow + Vector2(0, -_cell * 0.9)]), _side_color(owners, DictRead.get_int(ship, "side")))
+		_pen.draw_line(bow + Vector2(0, _cell * 0.4), bow + Vector2(0, -_cell), Color(0.15, 0.1, 0.07), maxf(_cell * 0.08, 1.5))
+	for plank: Rect2 in _planks:
+		var board: Rect2 = Rect2(_origin + (plank.position - Vector2(0.45, 0.0)) * _cell, (plank.size + Vector2(0.9, 0.0)) * _cell)
+		if plank_art != null:
+			_pen.draw_texture_rect(plank_art, board, false)
+		else:
+			_pen.draw_rect(board, Color(0.5, 0.35, 0.2))
+
+
+func _draw_shore() -> void:
+	var land: Rect2 = Rect2(_origin, Vector2(_shore + 1, _field_size.y) * _cell)
+	if not _shore_art.is_empty():
+		var block: float = 2.0 * _cell
+		for y: int in ceili(land.size.y / block):
+			for x: int in ceili(land.size.x / block):
+				var art: CanvasTexture = _shore_art[PlaceholderArt.pick_variant(_shore_art.size(), [x, y, "shore"], -1, -1)]
+				var spot: Rect2 = Rect2(land.position + Vector2(x, y) * block, Vector2(block, block))
+				var shown: Rect2 = spot.intersection(land)
+				_pen.draw_texture_rect_region(art, shown, Rect2(Vector2.ZERO, shown.size * art.get_size() / block))
+	elif _shore_ground != null:
+		var tile_scale: float = 2.0 * _cell / maxf(PlaceholderArt.terrain_tile(_shore_ground), 1.0)
+		_pen.draw_set_transform(land.position, 0.0, Vector2(tile_scale, tile_scale))
+		_pen.draw_texture_rect(_shore_ground, Rect2(Vector2.ZERO, land.size / tile_scale), true)
+		_pen.draw_set_transform(Vector2.ZERO)
+	else:
+		_pen.draw_rect(land, _shore_color)
+	# Surf along its edge.
+	var surf: PackedVector2Array = PackedVector2Array()
+	for step: int in _field_size.y * 2 + 1:
+		surf.append(Vector2(land.end.x + sin(step * 1.7) * _cell * 0.14, land.position.y + step * 0.5 * _cell))
+	_pen.draw_polyline(surf, Color(0.93, 0.86, 0.66), _cell * 0.5)
+	_pen.draw_polyline(surf, Color(1, 1, 1, 0.55), maxf(_cell * 0.12, 1.5))
+	if _cell >= 6.0:
+		for y: int in _field_size.y + 1:
+			_pen.draw_line(land.position + Vector2(0, y * _cell), Vector2(land.end.x, land.position.y + y * _cell), Color(0, 0, 0, 0.2))
+		for x: int in _shore + 2:
+			_pen.draw_line(land.position + Vector2(x * _cell, 0), Vector2(land.position.x + x * _cell, land.end.y), Color(0, 0, 0, 0.2))
 
 
 ## What stings before the defenders ([member Battlefield.belt]): every other one mirrored, a little larger than its square.
@@ -1449,6 +1666,7 @@ func _draw_units_and_strikes() -> void:
 		if _phase != "move":
 			_draw_raised()
 		_draw_flares()
+		_draw_murks()
 		_draw_effects(view)
 	_draw_flashes(far, view)
 
@@ -1460,7 +1678,7 @@ func _gone(unit: Dictionary) -> bool:
 
 ## How far this beat's moves have got, 0 to 1.
 func _progress() -> float:
-	return clampf(1.0 - _timer / MOVE_SECONDS, 0.0, 1.0) if _phase == "move" else 1.0
+	return clampf(1.0 - _timer / _move_time, 0.0, 1.0) if _phase == "move" else 1.0
 
 
 func _army_color(unit: Dictionary) -> Color:
@@ -1499,6 +1717,7 @@ func _make_snapshot() -> void:
 	_snap_light.clear()
 	_snap_dark.clear()
 	_snap_solid.clear()
+	_snap_ship.clear()
 	_snap_share.clear()
 	_banner_armies.clear()
 	var kind_of: Dictionary[String, int] = {}
@@ -1544,9 +1763,12 @@ func _make_snapshot() -> void:
 			color = color.lightened(PICKED_LIGHT)
 		_snap_slots[unit_id] = _snap_units.size() - 1
 		_snap_color.append(color)
-		_snap_solid.append(0.45 if DictRead.get_bool(unit, "routed") else 1.0)
+		var wet: bool = DictRead.get_bool(unit, "wet")
+		_snap_solid.append(0.45 if DictRead.get_bool(unit, "routed") or wet else 1.0)
 		_snap_share.append(share)
-		_snap_back.append(Color(color.darkened(0.35), alpha))
+		# In the water: only a hint of a card.
+		_snap_back.append(Color(color.darkened(0.35), alpha * 0.25) if wet else Color(color.darkened(0.35), alpha))
+		_snap_ship.append(DictRead.get_int(unit, "ship"))
 		_snap_light.append(Color(color.lightened(0.3), alpha))
 		_snap_dark.append(Color(color.darkened(0.7), alpha))
 		_snap_side.append(DictRead.get_int(unit, "side"))
@@ -1599,6 +1821,9 @@ func _place_units(progress: float, shown: Rect2) -> void:
 		if is_inf(_snap_falls[slot]):
 			_side_counts[clampi(_snap_side[slot], 0, 1)] += 1
 		var at: Vector2 = _snap_from[slot].lerp(_snap_to[slot], progress)
+		if _snap_ship[slot] != 0 and _ships.has(_snap_ship[slot]):
+			var way: PackedVector2Array = _ships[_snap_ship[slot]]["way"]
+			at = _snap_from[slot] + _on_way(way, progress) - way[0] + (_snap_to[slot] - _snap_from[slot] - way[way.size() - 1] + way[0]) * progress
 		var banner: int = _snap_banner[slot]
 		if banner >= 0 and is_inf(_snap_falls[slot]):
 			_banner_sums[banner] += at
@@ -1687,6 +1912,21 @@ func _place_sprites() -> void:
 		var pixels: Vector2 = art_size / dest.size
 		_kind_part.append(part)
 		_kind_source.append(Rect2((part.position - dest.position) * pixels, part.size * pixels))
+
+
+## The dark clouds, over those who stand in them; those that are gone are dropped.
+func _draw_murks() -> void:
+	if _murks.is_empty():
+		return
+	_murks = _murks.filter(func(murk: Dictionary) -> bool: return DictRead.get_int(murk, "until") >= _round)
+	for murk: Dictionary in _murks:
+		var at: Vector2 = murk["at"]
+		var middle: Vector2 = _screen(at)
+		var side: float = (DictRead.get_int(murk, "size") * 2.0 + 1.0) * _cell
+		var swell: float = 1.0 + 0.04 * sin(_clock * 1.7)
+		for ring: int in 3:
+			var wide: float = side * (1.7 - ring * 0.35) * swell
+			_pen.draw_texture_rect(ChestMarks.glow(), Rect2(middle - Vector2.ONE * wide * 0.5, Vector2.ONE * wide), false, Color(0.02, 0.07, 0.12, 0.3))
 
 
 ## A burst of fire around those who flare up, as wide as it burns; those that are over are dropped.
@@ -1922,6 +2162,16 @@ func _make_overview() -> void:
 	if _overview_image == null or _overview_image.get_size() != _field_size:
 		_overview_image = Image.create(_field_size.x, _field_size.y, false, Image.FORMAT_RGBA8)
 	_overview_image.fill(_ground.darkened(0.25))
+	if _shore >= 0:
+		_overview_image.fill_rect(Rect2i(0, 0, _shore + 1, _field_size.y), _shore_color.darkened(0.2))
+	for id: int in _ships:
+		if not DictRead.get_bool(_ships[id], "sunk"):
+			var lies: Vector2 = _ships[id]["at"]
+			var at: Vector2i = Vector2i(lies)
+			for y: int in Decks.LONG:
+				_overview_image.fill_rect(Rect2i(at.x + Decks.SHAPE[y], at.y + y, Decks.WIDE - Decks.SHAPE[y] * 2, 1), Color(0.5, 0.36, 0.22))
+	for plank: Rect2 in _planks:
+		_overview_image.fill_rect(Rect2i(plank), Color(0.42, 0.29, 0.17))
 	for object_id: int in _objects:
 		var object: Dictionary = _objects[object_id]
 		if DictRead.get_bool(object, "destroyed"):

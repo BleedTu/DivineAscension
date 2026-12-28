@@ -19,6 +19,13 @@ static func site_income(content: ContentDB, state: GameState, site: SiteState, f
 	if not Population.works(content, state, site) or Gatherers.at_work(state, site):
 		return {}
 	var paid: Dictionary[String, int] = full_income(content, state, site, faction)
+	var thralls: SiteDef.Thralls = content.get_site(site.def_id).thralls if not paid.is_empty() else null
+	if thralls != null:
+		var loads: int = Cult.loads(thralls, site)
+		if loads == 0:
+			return {}
+		for resource_id: String in paid:
+			paid[resource_id] *= loads
 	var percent: int = Provision.output_percent(content, state, site)
 	if percent < 100:
 		for resource_id: String in paid:

@@ -74,7 +74,7 @@ const REBEL_CAMP_VALUE: float = 250.0
 static func _gather_leaderless(core: GameCore, player_id: int) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for band: ArmyState in core.state.armies_of(player_id, true):
-		if not band.leaderless():
+		if not band.leaderless() or band.band != null:
 			continue
 		var post: SiteState = core.state.site_at(band.pos)
 		if post != null and post.owner == player_id and post.building == 0 and core.content.get_site(post.def_id).crew >= band.size():
@@ -146,7 +146,8 @@ static func _man_walls(core: GameCore, player_id: int) -> Array[GameEvent]:
 			var threat: float = 0.0
 			var shooting: float = 0.0
 			for foe: ArmyState in core.state.armies_within(army.pos.world, Rect2i(army.pos.cell - Vector2i.ONE * WALL_WATCH, Vector2i.ONE * (WALL_WATCH * 2 + 1))):
-				if foe.owner != player_id and Relations.can_attack(core.content, core.state, foe.owner, player_id):
+				if foe.owner != player_id and Relations.can_attack(core.content, core.state, foe.owner, player_id) \
+						and not Veil.hides(core.content, core.state, foe):
 					if _power_of(core, foe) > threat:
 						threat = _power_of(core, foe)
 						shooting = _part(core, foe, true)
@@ -496,6 +497,11 @@ static func _ritual_choice(core: GameCore, army: ArmyState, rituals: Array[Ritua
 			RitualDef.SUMMON:
 				var unit: UnitDef = core.content.get_unit(ritual.unit)
 				score = unit.power() * ritual.count if unit != null else 0.0
+			RitualDef.CHANGE:
+				score = 500.0
+			RitualDef.SACRIFICE:
+				# Only what costs no captives: those it turns into soldiers.
+				score = 400.0 if ritual.others > 0 or not ritual.unit.is_empty() else 0.0
 			RitualDef.TRAIN:
 				var raw: UnitDef = core.content.get_unit(ritual.from)
 				var trained: UnitDef = core.content.get_unit(ritual.unit)
@@ -622,7 +628,7 @@ static func _hire_commander(core: GameCore, player: PlayerState, site: SiteState
 	for offer_id: String in player.offers:
 		var offer: MercenaryDef = core.content.get_mercenary(offer_id)
 		var def: UnitDef = core.content.get_unit(offer.unit) if offer != null else null
-		if def == null or not def.commander:
+		if def == null or not def.commander or not offer.race.is_empty():
 			continue
 		var reserve: Dictionary[String, int] = {}
 		var price: Dictionary[String, int] = Mercenaries.terms(core.content, core.state, player.id, offer).cost()
@@ -787,6 +793,8 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 	var grounded: bool = stays_grounded(core.content, state, player_id, army)
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
+		if site.hidden:
+			continue
 		if grounded and not state.worlds[site.pos.world].drifts.is_empty():
 			continue
 		if far.cost_to(Pathfinder.node(site.pos)) < 0 or not _willing(core, player_id, site.owner):
@@ -881,7 +889,7 @@ static func _ride(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 		var wanted: Array[Vector2i] = []
 		var ways: Array[Vector2i] = []
 		for site: SiteState in state.sites.values():
-			if site.pos.world != world or far.cost_to(Pathfinder.node(site.pos)) >= 0:
+			if site.unseen_by(player_id) or site.pos.world != world or far.cost_to(Pathfinder.node(site.pos)) >= 0:
 				continue
 			if _willing(core, player_id, site.owner) and _beatable(core, player_id, site, power):
 				wanted.append_array(_firm_ground(core.content, map, site.pos.cell))

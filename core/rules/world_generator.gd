@@ -417,6 +417,10 @@ static func _place_sites(map: WorldMap, result: Result, def: WorldDef, regions: 
 		if rule.chain:
 			placements.append_array(_chain(map, result, rule, pool, anchors, count, def.site_spacing, rng))
 			continue
+		if rule.every:
+			for anchor: Vector2i in anchors:
+				placements.append_array(_beside(map, result, rule, pool, anchor, count, def.site_spacing, rng))
+			continue
 		var everywhere: Array[Vector2i] = pool
 		var within: int = rule.within
 		if not anchors.is_empty():
@@ -443,6 +447,25 @@ static func _place_sites(map: WorldMap, result: Result, def: WorldDef, regions: 
 					part.cell = around_cells[index]
 					placements.append(part)
 					result.taken[part.cell] = true
+	return placements
+
+
+## [param count] sites of [param rule] on [param pool] within its [member WorldDef.SiteRule.within] tiles of [param anchor], farther where there
+## is no room.
+static func _beside(map: WorldMap, result: Result, rule: WorldDef.SiteRule, pool: Array[Vector2i], anchor: Vector2i, count: int, spacing: int,
+		rng: GameRng) -> Array[Placement]:
+	var placements: Array[Placement] = []
+	var within: int = rule.within
+	while placements.size() < count and within < maxi(map.width, map.height):
+		var cell: Vector2i = _draw(_near(pool, [anchor], within), func(at: Vector2i) -> bool: return _clear(result.taken, at, spacing), rng)
+		if cell == NONE:
+			within += WIDEN
+			continue
+		var placement: Placement = Placement.new()
+		placement.site = rule.site
+		placement.cell = cell
+		placements.append(placement)
+		result.taken[cell] = true
 	return placements
 
 

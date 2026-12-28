@@ -45,6 +45,7 @@ static func of(content: ContentDB, state: GameState, place: Vector2i) -> Room:
 	var rules: ClassesDef = content.classes
 	var room: Room = Room.new()
 	room.places = rules.land_housing * 100
+	var region: RegionMap.Region = state.worlds[place.x].regions.list[place.y]
 	var working: int = 0
 	var enslaved: int = 0
 	for site: SiteState in RegionControl.sites_in(content, state, place.x, place.y):
@@ -56,9 +57,8 @@ static func of(content: ContentDB, state: GameState, place: Vector2i) -> Room:
 			if site.growing > 0 and def.grows != null:
 				room.coming += maxi(content.get_site(def.grows.into).housing - def.housing, 0) * 100
 		working += site.worker_count()
-		enslaved += site.workers[Classes.SLAVE] if site.workers.has(Classes.SLAVE) else 0
-	var region: RegionMap.Region = state.worlds[place.x].regions.list[place.y]
-	enslaved += region.free[Classes.SLAVE] if region.free.has(Classes.SLAVE) else 0
+		enslaved += region.slaves_among(site.workers)
+	enslaved += region.slaves_among(region.free)
 	room.elites = region.elite_people() * rules.place_elite
 	room.slaves = enslaved * rules.place_slave
 	room.commoners = (region.free_people() + working - enslaved) * rules.place_commoner

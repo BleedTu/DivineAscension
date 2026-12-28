@@ -121,7 +121,7 @@ func _figure_side(army: ArmyState, unit: UnitState) -> VBoxContainer:
 	doll.add_child(_middle(army, unit))
 	doll.add_child(_slots(army, unit, RIGHT))
 	side.add_child(Parchment.box(doll))
-	side.add_child(_traits(def, Traits.held(army, unit)))
+	side.add_child(_traits(def, Traits.held(Game.content, army, unit)))
 	side.add_child(Parchment.box(_numbers(army, unit, def)))
 	return side
 

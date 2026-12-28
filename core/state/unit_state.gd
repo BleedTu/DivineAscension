@@ -26,6 +26,8 @@ var fed: int = 100
 var hungry: int = 0
 ## How many months in a row it has been beneath the sea on held breath ([method Depths.breathe]).
 var under: int = 0
+## How many captives a cultist sacrificed since he last rose ([Cult]).
+var offered: int = 0
 ## How loyal it is as a leader, out of 100; -1 for one that never changed ([method Classes.loyalty_of]).
 var loyalty: int = -1
 
@@ -43,7 +45,7 @@ static func create(unit_id: int, def: UnitDef) -> UnitState:
 
 ## Whether there is nothing to tell of it but its kind and its health.
 func is_fresh() -> bool:
-	return traits.is_empty() and xp <= 0 and madness <= 0 and fed == 100 and hungry <= 0 and under <= 0 and loyalty < 0 and not chose_spells and not has_spot()
+	return traits.is_empty() and xp <= 0 and madness <= 0 and fed == 100 and hungry <= 0 and under <= 0 and offered <= 0 and loyalty < 0 and not chose_spells and not has_spot()
 
 
 ## The spells it casts in battle: the chosen ones it still knows, or its first known ones, up to its slots.
@@ -78,6 +80,8 @@ func to_dict() -> Dictionary:
 		data["hungry"] = hungry
 	if under > 0:
 		data["under"] = under
+	if offered > 0:
+		data["offered"] = offered
 	if loyalty >= 0:
 		data["loyalty"] = loyalty
 	return data
@@ -104,6 +108,7 @@ static func from_dict(data: Dictionary) -> UnitState:
 	unit.fed = maxi(DictRead.get_int(data, "fed", 100), 0)
 	unit.hungry = maxi(DictRead.get_int(data, "hungry"), 0)
 	unit.under = maxi(DictRead.get_int(data, "under"), 0)
+	unit.offered = maxi(DictRead.get_int(data, "offered"), 0)
 	unit.loyalty = clampi(DictRead.get_int(data, "loyalty", -1), -1, 100)
 	return unit
 
