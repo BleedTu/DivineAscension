@@ -142,6 +142,22 @@ A playable cult that starts at the docks, turns the people who drink its water i
 
 *WIP, creative lead:* items and pills that give Water Breathing for a time or for good (a Ring of Water Breathing); a Water Mage with Water Breathing and Diving; the cursed item in the Jewel Terraces; the Stone Saints, the Legion's enemies on land; Deep Ones as a race.
 
+## Next segment: the open sea
+
+Chosen by the creative lead on 2026-12-28. **Nothing of it is built, and nothing starts before the creative lead says so.** Every world is one single land so far and its sea is bare. A pirate faction is planned for later and needs a sea worth living on. The order is a proposal: each step gives the next ones something to stand on.
+
+1. **Islands,** each with a region of its own. Some have a handful of pirates and a port, others are abandoned, some may hold Deep Ones or other monsters.
+2. **Merchant ships** between ports, the Empire's too: to protect, to tax or to rob. With them come fleets for NPCs; only computer players sail so far.
+3. **Independent pirates** in coves on islands. The pirate faction may grow out of them later.
+4. **Signs from below** (bubbling water above vents, birds above shoals, a green glow above a Sunken City), and **fishing and pearl grounds** for boats. Whoever holds the bottom lowers what the boats get, but never takes all of it.
+5. **Lighthouses and sea forts** on capes and islands, and **finds at sea:** drifting wrecks, castaways who join, messages in bottles that lead to treasure.
+6. **Attacks from below.** Large creatures show on the surface first, so that ships have a round to respond; small ones come without a warning. Sirens lure crews.
+7. **Weather** for the whole Mortal Realm, with storms at sea. It belongs together with step 9, the seasons.
+8. **Whirlpools** that one sees forming, tied to the underwater world. They break ships, and take armies that can dive down at once.
+9. **A ghost ship** of the undead that fades away in one part of the sea, appears in another and hunts small ships.
+
+*Waits for the creative lead:* the questions on islands, merchants, pirates, whirlpools, the ghost ship and the weather; pictures of pirates and of the merchant, pirate and ghost ships.
+
 ## Next: foundations (can start now)
 
 These need no further design from the creative lead, and every later step is built on them. Order: 4c and 4e first (small, and cheaper the earlier they come), then 1 to 4 with 4b; the AI framework (4d) starts with traits and grows with every step after.
@@ -318,7 +334,7 @@ The game stays on tiles. **A region is a named group of neighbouring tiles**, li
 - **Speed:** AI turn time and drawing speed are measured at each size.
 
 ### 9. Seasons and winter
-Seasons change the land: in winter snow everywhere except dry lands, affecting movement, supply and some units.
+The weather of the open sea (see "Next segment") belongs with it. Seasons change the land: in winter snow everywhere except dry lands, affecting movement, supply and some units.
 
 ### 10. 🔶 Buildings
 **Done, a first version** (games with regions only): a commander has a farm, lumber camp, quarry or mine built on its own ground for its price, 30 of the region's people and three months; sites can be closed and opened; fewer sites at the start; the AI builds; a window, a map view and the status bar show it; windows about a tile, a region (with its people over time) and the economy; upkeep in wood and iron. The rest of this step is open.
