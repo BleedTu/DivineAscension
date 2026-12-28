@@ -33,7 +33,7 @@ static func find(content: ContentDB, state: GameState, army: ArmyState, to: Worl
 	if not near:
 		if not Sight.explored(state, army.owner, to):
 			return null
-		reach = _far_reach(content, state, army)
+		reach = _far_reach(content, state, army, goal)
 		if not reach.can_reach(goal) and not reach.can_attack(goal):
 			return null
 	var route: Route = Route.new()
@@ -58,10 +58,11 @@ static func find(content: ContentDB, state: GameState, army: ArmyState, to: Worl
 	return route
 
 
-## Where [param army] could go in any number of months, as far as its player knows the land.
-static func _far_reach(content: ContentDB, state: GameState, army: ArmyState) -> Pathfinder.Reach:
+## The way of [param army] to [param goal] in any number of months, as far as its player knows the land. The search ends when it is found: nothing
+## may be asked about but the goal and what lies on the way.
+static func _far_reach(content: ContentDB, state: GameState, army: ArmyState, goal: Vector3i) -> Pathfinder.Reach:
 	var graph: Pathfinder.Graph = MovementRules.graph_of(content, state)
-	graph.costs = Traits.walk_costs(content, army)
+	graph.costs = MovementRules.walk_costs(content, state, army)
 	# What costs more than a whole month's movement is never entered.
 	var most: int = army.max_ap(content)
 	for terrain: TerrainDef in content.terrain.values():
@@ -76,4 +77,7 @@ static func _far_reach(content: ContentDB, state: GameState, army: ArmyState) ->
 			var pos: WorldPos = Pathfinder.pos_of(at)
 			if not Sight.sees(content, state, army.owner, pos) and state.site_at(pos) == null:
 				blocked.erase(at)
-	return Pathfinder.reachable(graph, Pathfinder.node(army.pos), FAR, blocked)
+	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, Pathfinder.node(army.pos), FAR, blocked, goal)
+	if not reach.can_reach(goal) and not reach.can_attack(goal):
+		Ships.add_steps(content, state, army, reach, graph, blocked, FAR, [], goal)
+	return reach

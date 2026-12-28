@@ -139,7 +139,8 @@ static func _stranger(content: ContentDB, state: GameState, player: int, armies:
 		if now:
 			if Stealth.hidden_from(content, state, player, other):
 				continue
-		elif Vector2(away).length() > content.sight_army + 0.5 or (Stealth.concealed(content, state, other) and maxi(away.x, away.y) > Stealth.SPOTTING_RANGE):
+		elif Vector2(away).length() > content.sight_army + 0.5 or (Stealth.concealed(content, state, other) and maxi(away.x, away.y) > Stealth.SPOTTING_RANGE) \
+				or Veil.hides(content, state, other):
 			continue
 		if maxi(away.x, away.y) <= NEAR or way.any(func(step: Vector3i) -> bool:
 				return step.z == here.world and maxi(absi(step.x - other.pos.cell.x), absi(step.y - other.pos.cell.y)) <= NEAR):

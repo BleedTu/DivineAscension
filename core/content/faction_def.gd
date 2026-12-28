@@ -96,6 +96,10 @@ var feud_chance: int = 0
 var feud_within: int = 12
 var feud_odds: float = 1.5
 var feud_months: int = 12
+## It serves a god through what its hero carries; null for everyone else.
+var cult: CultDef = null
+## Whether it is picked by itself as the opponent in a new game.
+var rival: bool = true
 ## The site its players start on instead of the world's (the Senator's villa); "" for the world's.
 var start_site: String = ""
 var worlds: PackedStringArray = PackedStringArray()
@@ -206,6 +210,9 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 	def.never_forgives = DictRead.get_bool(data, "never_forgives", false)
 	def.hates = DictRead.get_string_array(data, "hates")
 	def.from_people = DictRead.get_bool(data, "from_people", false)
+	def.rival = DictRead.get_bool(data, "rival", true)
+	if data.has("cult"):
+		def.cult = CultDef.from_dict(DictRead.get_dict(data, "cult"), "faction '%s'" % def.id, errors)
 	if data.has("horde"):
 		def.horde = HordeDef.from_dict(DictRead.get_dict(data, "horde"))
 	if data.has("realm"):

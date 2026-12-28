@@ -117,6 +117,8 @@ static func rule_people(core: GameCore, player_id: int) -> Array[GameEvent]:
 ## The price of the settlement it would let grow if it could pay: the cheapest in a region that is nearly full. It saves
 ## for that, and goods it lacks for it are worth more. Set by [method make_room] each turn.
 static var _home_cost: Dictionary[String, int] = {}
+## The dock where it wants a ship built ([method SeaPlanner.ship_wanted]); null for none. Set by [method spots] each turn.
+static var _ship_dock: SiteState = null
 
 
 ## Gives in to rebels who have grown to [constant TOO_STRONG] percent or fought for long, the oldest first, when it can pay
@@ -267,6 +269,8 @@ static func spots(core: GameCore, player_id: int) -> Array[Spot]:
 					or Population.commander_of(content, state, world, region) != player_id:
 				continue
 			for building: SiteDef in content.sites.values():
+				if building.thralls != null:
+					continue
 				if building.build != null and building.crew > 0:
 					_add_tower(core, player_id, Vector2i(world, region), building, income, found)
 				elif building.build != null and can_spare(core, WorldPos.at(world, map.list[region].middle), building.workers) \
@@ -274,6 +278,8 @@ static func spots(core: GameCore, player_id: int) -> Array[Spot]:
 					_add_best_tiles(core, player_id, world, region, building, income, found)
 			if enlarges:
 				_add_larger(core, player_id, Vector2i(world, region), income, found)
+	SeaPlanner.add_dock(core, player_id, found)
+	_ship_dock = SeaPlanner.ship_wanted(core, player_id)
 	return found
 
 
@@ -299,7 +305,7 @@ static func _add_larger(core: GameCore, player_id: int, place: Vector2i, income:
 		spot.cost = def.grows.cost
 		spot.months = maxi(def.grows.months, 1)
 		spot.region = place.y
-		spot.value = _worth_of(core, player_id, more, income) * RegionControl.goods_of(core.state, player_id, site) / 100.0
+		spot.value = _worth_of(core, player_id, more, income) * RegionControl.goods_of(core.content, core.state, player_id, site) / 100.0
 		if spot.value > 0.0:
 			found.append(spot)
 
@@ -428,7 +434,18 @@ static func saving(core: GameCore, player_id: int, wanted: Array[Spot]) -> Dicti
 	var kept: Dictionary[String, int] = best.cost.duplicate()
 	for resource_id: String in _home_cost:
 		kept[resource_id] = maxi(kept[resource_id] if kept.has(resource_id) else 0, _home_cost[resource_id])
+	var ship: Dictionary[String, int] = _ship_cost(core, player_id)
+	for resource_id: String in ship:
+		kept[resource_id] = maxi(kept[resource_id] if kept.has(resource_id) else 0, ship[resource_id])
 	return kept
+
+
+## The price of the ship [param player_id] saves for: it does once it has the wood and iron for it, and only the gold is missing.
+static func _ship_cost(core: GameCore, player_id: int) -> Dictionary[String, int]:
+	if _ship_dock == null or _ship_dock.owner != player_id:
+		return {}
+	var cost: Dictionary[String, int] = SeaPlanner.ship_at(core, player_id, _ship_dock).cost
+	return cost if _has_goods(core.state.players[player_id], cost) else ({} as Dictionary[String, int])
 
 
 # --- Builders ([Builders]) ---
@@ -491,9 +508,18 @@ static func direct_builders(core: GameCore, player_id: int, wanted: Array[Spot])
 			taken[Pathfinder.node(site.pos)] = true
 		else:
 			free.append(army)
+	var dock: SiteState = _ship_dock if _ship_dock != null and _can_pay_ship(core, player_id) else null
 	for army: ArmyState in free:
+		if dock != null and army == free[0]:
+			events.append_array(SeaPlanner.build_ship(core, army, dock))
+			continue
 		events.append_array(_employ(core, player_id, army, wanted, claimed, taken))
 	return events
+
+
+## Whether [param player_id] can pay for the ship it wants.
+static func _can_pay_ship(core: GameCore, player_id: int) -> bool:
+	return Economy.can_afford(core.state.players[player_id], SeaPlanner.ship_at(core, player_id, _ship_dock).cost)
 
 
 ## Finds work for builder [param army]; [param claimed] is what the others are on their way to pay, [param taken] where
@@ -556,6 +582,9 @@ static func _can_pay(core: GameCore, player_id: int, spot: Spot, claimed: Dictio
 		helps = helps or _lacks_for_homes(stock, resource_id)
 	for resource_id: String in _home_cost if not helps else ({} as Dictionary[String, int]):
 		price[resource_id] = (price[resource_id] if price.has(resource_id) else 0) + _home_cost[resource_id]
+	var ship: Dictionary[String, int] = _ship_cost(core, player_id) if not helps else ({} as Dictionary[String, int])
+	for resource_id: String in ship:
+		price[resource_id] = (price[resource_id] if price.has(resource_id) else 0) + ship[resource_id]
 	if spot.site_id != 0:
 		price["gold"] = (price["gold"] if price.has("gold") else 0) + PURSE
 	return Economy.can_afford(core.state.players[player_id], price)

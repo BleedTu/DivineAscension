@@ -13,6 +13,7 @@ extends RefCounted
 ## - cleave: strikes every enemy next to the wielder, 1 less damage for each one after the first.
 ## - charge: extra damage the round the wielder comes into melee.
 ## - siege: extra damage against walls and other obstacles.
+## - throws: whoever it hits is thrown up to this many squares away in any direction, larger beings less far, into the water too.
 ## - drain: the wielder heals as much as it deals.
 ## - area: who else is hit around the target: "burst" (every unit within size squares of it), "line" (every
 ##   unit on a line from the wielder through the target, size squares long), "cone" (every unit in front of
@@ -59,6 +60,7 @@ var sweep: bool = false
 var cleave: bool = false
 var charge: int = 0
 var siege: int = 0
+var throws: int = 0
 var drain: bool = false
 var area: String = SINGLE
 var area_size: int = 0
@@ -96,6 +98,7 @@ static func from_dict(data: Dictionary, where: String, errors: PackedStringArray
 	def.siege = maxi(DictRead.get_int(data, "siege", def.siege), 0)
 	def.works_in_water = DictRead.get_bool(data, "works_in_water", def.works_in_water)
 	def.drain = DictRead.get_bool(data, "drain", def.drain)
+	def.throws = clampi(DictRead.get_int(data, "throws", def.throws), 0, 20)
 	def.shot = DictRead.get_string(data, "shot", def.shot)
 	def.splash = DictRead.get_string(data, "splash", def.splash)
 	if data.has("area"):
@@ -144,6 +147,7 @@ func copy() -> WeaponDef:
 	twin.siege = siege
 	twin.works_in_water = works_in_water
 	twin.drain = drain
+	twin.throws = throws
 	twin.shot = shot
 	twin.splash = splash
 	twin.area = area

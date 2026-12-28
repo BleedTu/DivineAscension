@@ -30,7 +30,7 @@ func _initialize() -> void:
 	setup.regions = true
 	setup.roaming = true
 	for seat: int in FACTIONS:
-		setup.add_seat("AI %d" % (seat + 1), content.faction_order[seat % content.faction_order.size()], true)
+		setup.add_seat("AI %d" % (seat + 1), content.faction_order[seat % 3], true)
 	_yardstick()
 	var began: int = Time.get_ticks_usec()
 	var core: GameCore = GameCore.new_game(content, setup)

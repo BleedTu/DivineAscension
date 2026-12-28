@@ -4,7 +4,7 @@ extends RefCounted
 ## creatures, and each [constant STEP] of them raise its madness by one level, a trait it holds ([constant TRAITS], data/traits.json).
 ## Numbers: data/rules.json "madness".
 ##
-## - Sources: a month in the Drowned Ruins or the Abyss, or beside certain sites (only the worst counts), and battles against Deep Ones.
+## - Sources: a month in the Drowned Ruins or the Abyss, or beside certain sites (only the worst counts), battles against Deep Ones, and spells of the Void.
 ## - The first two levels fade in months away from all that. From the third on it stays until a ritual that heals every wound treats it.
 ## - Haunted units heal at half speed ([method Economy.heal_units]); Unhinged ones may strike a friend in battle ([Battle]); Broken soldiers
 ##   may walk off when the month ends, toward the Ruins. A Lost one becomes a Deep One and leaves to join the ancient ones; a commander counts
@@ -90,6 +90,11 @@ static func _battles(content: ContentDB, fought: Array[GameEvent]) -> Dictionary
 			if horror[1 - clampi(DictRead.get_int(unit, "side"), 0, 1)]:
 				var id: int = DictRead.get_int(unit, "uid")
 				found[id] = (found[id] if found.has(id) else 0) + content.madness_battle
+		# What spells of the Void put into their minds.
+		var heard: Dictionary = DictRead.get_dict(event.data, "madness")
+		for unit_id: Variant in heard:
+			var id: int = roundi(DictRead.to_float(unit_id))
+			found[id] = (found[id] if found.has(id) else 0) + roundi(DictRead.to_float(heard[unit_id]))
 	return found
 
 

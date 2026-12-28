@@ -124,7 +124,7 @@ static func _send(content: ContentDB, state: GameState, player: PlayerState, rea
 		Warbands._add(total, faction.price_of(content.get_unit(unit_id)), realm.settler_escort[unit_id])
 	if not Economy.can_afford(player, total):
 		return
-	var army: ArmyState = pay_for(content, state, player, realm.settler_escort, from.pos)
+	var army: ArmyState = pay_for(content, state, player, content.get_faction(player.faction_id), realm.settler_escort, from.pos)
 	if army == null:
 		return
 	Economy.pay(player, goods)
@@ -190,8 +190,7 @@ static func realm_soldiers(realm: RealmDef, army: ArmyState) -> int:
 
 
 ## A new army with [param units] at [param pos], paid whole and taken from the people; null when either is missing.
-static func pay_for(content: ContentDB, state: GameState, player: PlayerState, units: Dictionary[String, int], pos: WorldPos) -> ArmyState:
-	var faction: FactionDef = content.get_faction(player.faction_id)
+static func pay_for(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, units: Dictionary[String, int], pos: WorldPos) -> ArmyState:
 	var total: Dictionary[String, int] = {}
 	var many: int = 0
 	for unit_id: String in units:
@@ -205,8 +204,8 @@ static func pay_for(content: ContentDB, state: GameState, player: PlayerState, u
 
 
 ## Those of [param units] who are missing in [param army] are replaced, as far as the treasury has enough.
-static func fill_up(content: ContentDB, state: GameState, player: PlayerState, units: Dictionary[String, int], army: ArmyState) -> void:
-	Warbands._refill(content, state, player, content.get_faction(player.faction_id), units, army)
+static func fill_up(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, units: Dictionary[String, int], army: ArmyState) -> void:
+	Warbands._refill(content, state, player, faction, units, army)
 
 
 ## The place refugees near [param from] go to and settlers come from: of the best kind they hold, the nearest; the first when [param from] is null.
