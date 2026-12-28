@@ -115,7 +115,7 @@ One system with the Void's corruption: places and battles wear down the minds of
 
 ### Part 4. Docks, ships and wrecks
 
-✅ Dock, Harbour and Port; ships that carry armies over the sea and can be stolen; battles at sea on their decks, over planks, with the water between them; lost ships sink and become wreck sites below. *Waits:* computer players who sail; sailing into the Void.
+✅ Dock, Harbour and Port; ships that carry armies over the sea and can be stolen; battles at sea on their decks, over planks, with the water between them; lost ships sink and become wreck sites below. ✅ Computer players sail: they build a dock and ships and send their strongest army over the water where that is much shorter than the way on foot. *Waits:* something at sea worth sailing to (every world is one single land so far); fleets of NPCs that live at sea; sailing into the Void.
 
 *WIP, asked for by the creative lead on 2026-12-27, for later:* polish how ships look on the battle map and how one sails to the next enemy in battles of several ships. Each kind of ship gets a set speed there, which can be changed when different ship types come.
 

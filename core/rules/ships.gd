@@ -100,7 +100,7 @@ static func may_sail(content: ContentDB, state: GameState, army: ArmyState) -> b
 # --- Boarding and landing ---
 
 ## Adds to [param reach] what [param army] can do only as the last step of its month: go aboard ships beside the coast, land from the water, and attack
-## from one onto the other. Not in the costs a [Pathfinder.Reach] lists: computer players do not know how to sail. With [param only] just the
+## from one onto the other. Not in the costs a [Pathfinder.Reach] lists: computer players plan their voyages apart ([SeaPlanner]). With [param only] just the
 ## steps onto that node are looked for: a way across an ocean passes thousands of others.
 static func add_steps(content: ContentDB, state: GameState, army: ArmyState, reach: Pathfinder.Reach, graph: Pathfinder.Graph,
 		blocked: Dictionary[Vector3i, bool], budget: int, near: Array[MovementRules.Area], only: Vector3i = Pathfinder.ANYWHERE) -> void:
