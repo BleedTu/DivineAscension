@@ -146,17 +146,17 @@ A playable cult that starts at the docks, turns the people who drink its water i
 
 Chosen by the creative lead on 2026-12-28. **Nothing of it is built, and nothing starts before the creative lead says so.** Every world is one single land so far and its sea is bare. A pirate faction is planned for later and needs a sea worth living on. The order is a proposal: each step gives the next ones something to stand on.
 
-1. **Islands,** each with a region of its own. Some have a handful of pirates and a port, others are abandoned, some may hold Deep Ones or other monsters.
-2. **Merchant ships** between ports, the Empire's too: to protect, to tax or to rob. With them come fleets for NPCs; only computer players sail so far.
-3. **Independent pirates** in coves on islands. The pirate faction may grow out of them later.
+1. **Islands,** about 4 to 9, each with a region of its own. Some have a handful of pirates and a port, others are abandoned with old ruins and pirate hideouts, some may hold Deep Ones or other monsters, and one or two are great independent trading islands with a small militia. Nobody starts on one by default.
+2. **The merchant guild:** its members travel all over the world, on land, along the coast and between ports, the Empire's too: to protect, to tax or to rob. Neutral to most, but not to bandits, pirates and monsters. A new building, the **market**, lets its owner recruit merchant caravans for a lot of gold. With them come fleets for NPCs; only computer players sail so far.
+3. **Independent pirates** in coves on islands. They rob the guild's caravans, at sea best of all, and sell the people they take as slaves. One can pay them to be left alone, or hire them against a neighbour who is not stronger than they are. The pirate faction may grow out of them later.
 4. **Signs from below** (bubbling water above vents, birds above shoals, a green glow above a Sunken City), and **fishing and pearl grounds** for boats. Whoever holds the bottom lowers what the boats get, but never takes all of it.
 5. **Lighthouses and sea forts** on capes and islands, and **finds at sea:** drifting wrecks, castaways who join, messages in bottles that lead to treasure.
-6. **Attacks from below.** Large creatures show on the surface first, so that ships have a round to respond; small ones come without a warning. Sirens lure crews.
-7. **Weather** for the whole Mortal Realm, with storms at sea. It belongs together with step 9, the seasons.
-8. **Whirlpools** that one sees forming, tied to the underwater world. They break ships, and take armies that can dive down at once.
-9. **A ghost ship** of the undead that fades away in one part of the sea, appears in another and hunts small ships.
+6. **Attacks from below.** Large creatures show on the surface first, so that ships have a round to respond; small ones come without a warning. The large ones are sea serpents, the great beast and the Leviathan. Sirens lure crews.
+7. **Weather** for the whole Mortal Realm, with storms at sea: rain, fog, storm, snow and drought by region, together with the seasons (step 9). One sees it a month ahead, but never a catastrophe, unless a ritual or a trait foresees it.
+8. **Whirlpools** that one sees forming a month ahead, where strong currents run below. They last 3 to 5 months, break ships, and take armies that can dive down at once, or up again.
+9. **A ghost ship** of the undead that fades away in one part of the sea, appears in another and hunts small ships. There is one, with much gold and a few items, even legendary ones; once destroyed it stays gone.
 
-*Waits for the creative lead:* the questions on islands, merchants, pirates, whirlpools, the ghost ship and the weather; pictures of pirates and of the merchant, pirate and ghost ships.
+*Waits for the creative lead:* the word to start, and pictures (placeholders until then) of pirates and of the merchant, pirate and ghost ships.
 
 ## Next: foundations (can start now)
 
