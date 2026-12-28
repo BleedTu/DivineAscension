@@ -155,7 +155,7 @@ static func rise(content: ContentDB, state: GameState, player: int) -> Array[Gam
 	var all: int = Classes.leaders_of(content, state, player).size()
 	var gold: int = wealth_of(content, state, ruler)
 	var seat: PlayerState = Rebellions._new_seat(content, state, player, place)
-	var rebellion: RebellionState = Rebellions._begin(state, seat, player, ClassesDef.LEADERS, place)
+	var rebellion: RebellionState = Rebellions._begin(content, state, seat, player, ClassesDef.LEADERS, place)
 	rebellion.throne = throne.id
 	for leader: UnitState in rebels:
 		rebellion.leaders.append(leader.id)

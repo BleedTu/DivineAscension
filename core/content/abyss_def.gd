@@ -19,6 +19,8 @@ var draw_from: Vector2i = Vector2i(5, 10)
 ## The band that is the great beast, and the loot table (data/items.json) of what it has with it.
 var beast: String = ""
 var beast_treasure: String = ""
+## The one Leviathan ([Leviathan]).
+var leviathan: LeviathanDef = LeviathanDef.new()
 
 
 static func from_dict(data: Dictionary) -> AbyssDef:
@@ -36,11 +38,13 @@ static func from_dict(data: Dictionary) -> AbyssDef:
 	var alone: Dictionary = DictRead.get_dict(data, "beast")
 	def.beast = DictRead.get_string(alone, "band")
 	def.beast_treasure = DictRead.get_string(alone, "treasure")
+	def.leviathan = LeviathanDef.from_dict(DictRead.get_dict(data, "leviathan"))
 	return def
 
 
 ## Says what in it names something that does not exist.
 func check(content: ContentDB) -> void:
+	leviathan.check(content)
 	for terrain_id: String in terrain:
 		if not content.terrain.has(terrain_id):
 			content.errors.append("the abyss names unknown terrain '%s'" % terrain_id)

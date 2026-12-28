@@ -33,7 +33,7 @@
 	"wages": {
 		"_comment": "Hundredths of a gold piece a month: soldier for each of the troops, mercenary for those with that tag. Units with a tag of none want no wages and are no soldiers of the class.",
 		"soldier": 10, "mercenary": 20,
-		"none": ["slave", "spirit", "mindless", "damned", "demon", "angel", "celestial", "summoned", "deity", "beast"]
+		"none": ["slave", "spirit", "mindless", "damned", "demon", "angel", "celestial", "summoned", "deity", "beast", "deep_one"]
 	},
 	"wealth": {
 		"_comment": "spend = percent of what they own that people use up each month. Commoners rise to elites where prosperity is at least rise_from and one of rise_sites stands: rise percent of the free ones a month (at least one), until most percent of a region's people are elites. start = how many elites live around each player's home when a game starts, at least and at most.",
@@ -47,6 +47,16 @@
 	"work": {
 		"_comment": "Percent of what a site makes: elite = added when all people of the region were elites (half of that when half are), slave = what a slave makes where another worker makes 100. unsupervised = what a building makes without the elites who should supervise it (supervisors in data/sites.json).",
 		"elite": 50, "slave": 80, "unsupervised": 30
+	},
+	"standings": {
+		"_comment": "How people of another race than their ruler's live (core/rules/governance.gd), decided race by race; list = from the most rights down: soldiers, elites = whether they may become those; minds = points of happiness it costs them; slaves = they are slaves. first = what they are when they come under a ruler, freed = what slaves are who won their freedom. months = how long a change holds before the next. degraded = the blow (it fades) when rights are taken. dynasty = points of happiness lost for good while a dynasty of their own still stands (the Naga: a queen, or a princess who can follow her). What a race thinks of strangers is in data/races.json.",
+		"first": "subjects", "freed": "workers", "months": 6, "degraded": 15, "dynasty": 25,
+		"list": [
+			{ "id": "equal", "name": "Equals", "description": "They have the same rights as your own people: they serve you as soldiers and rise to elites.", "soldiers": true, "elites": true },
+			{ "id": "subjects", "name": "Subjects", "description": "They work and serve you as soldiers, but their elites are common people now.", "minds": 8, "soldiers": true },
+			{ "id": "workers", "name": "Workers only", "description": "They work and nothing else: no soldiers and no elites.", "minds": 16 },
+			{ "id": "slaves", "name": "Slaves", "description": "They belong to you. Nobody asks how they feel, but they work worse, have no children, and rebellion grows among them by itself.", "slaves": true }
+		]
 	},
 	"starving": {
 		"_comment": "After more than months months fed below percent, die percent of the unfed die each month: those of a region the land does not feed, and soldiers. Commanders do not starve.",

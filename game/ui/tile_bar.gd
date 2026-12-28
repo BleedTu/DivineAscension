@@ -35,6 +35,9 @@ const INK: Color = Color(0.95, 0.92, 0.85)
 const DIM: Color = Color(0.66, 0.63, 0.56)
 const WARNING: Color = Color(0.95, 0.72, 0.42)
 
+## The colour of somebody nobody knows.
+const STRANGER_COLOR: Color = Color(0.45, 0.32, 0.52)
+
 ## One part of the bar or ring: whose, its colour and control.
 class Slice:
 	## The faction whose symbol it shows; "" for nobody.
@@ -247,7 +250,7 @@ func show_tile(pos: WorldPos, why: bool, planned: SiteDef = null) -> void:
 ## The picture, name, way cost and warnings of a tile. [param ocean]: the name of the open ocean it lies in.
 func _show_place(pos: WorldPos, site: SiteState, known: int, explored: bool, ocean: String) -> void:
 	var terrain: TerrainDef = Game.content.get_terrain(Game.core.state.worlds[pos.world].terrain_at(pos.cell)) if explored else null
-	_face.site_id = site.def_id if site != null else ""
+	_face.site_id = Leviathan.seen_as(Game.content, Game.core.state, Game.core.state.current().id, site) if site != null else ""
 	_face.terrain_id = terrain.id if terrain != null else ""
 	_face.cell = pos.cell
 	_face.ocean = not ocean.is_empty()
@@ -262,7 +265,8 @@ func _show_place(pos: WorldPos, site: SiteState, known: int, explored: bool, oce
 	_name.text = terrain.name
 	_land.text = terrain.name
 	if site != null:
-		_name.text = TownNames.of(Game.content, site)
+		_name.text = TownNames.of(Game.content, site) if not Leviathan.veiled(Game.core.state, Game.core.state.current().id, site) \
+			else Game.content.get_site(_face.site_id).name
 		if not site.name.is_empty():
 			_land.text = "%s, %s" % [Game.content.get_site(site.def_id).name, terrain.name]
 	elif not ocean.is_empty():
@@ -434,7 +438,7 @@ static func slices_of(world: int, region: int) -> Array[Slice]:
 		return _with_rest([], false)
 	var found: Array[Slice] = []
 	for player: int in RegionControl.strongest(Game.content, state, me, world, region):
-		found.append(_slice(player, RegionControl.control_of(Game.content, state, player, world, region)))
+		found.append(_slice(player, RegionControl.control_of(Game.content, state, player, world, region), Veil.masked(state, me, world, region, player)))
 	return _with_rest(found, true)
 
 
@@ -447,12 +451,18 @@ static func tile_slices(world: int, cell: Vector2i) -> Array[Slice]:
 		or Sight.sees(Game.content, state, me, WorldPos.at(world, cell))
 	var found: Array[Slice] = []
 	for player: int in RegionControl.strongest_at(Game.content, state, me, world, cell):
-		found.append(_slice(player, map.share_at(player, map.tile_of(cell))))
+		found.append(_slice(player, map.share_at(player, map.tile_of(cell)), Veil.masked(state, me, world, map.region_at(cell), player)))
 	return _with_rest(found, known)
 
 
-static func _slice(player: int, control: int) -> Slice:
+## [param masked]: whose it is nobody knows ([Veil]).
+static func _slice(player: int, control: int, masked: bool = false) -> Slice:
 	var made: Slice = Slice.new()
+	if masked:
+		made.named = Lang.t("Somebody unknown")
+		made.color = STRANGER_COLOR
+		made.control = control
+		return made
 	made.faction = Game.core.state.players[player].faction_id
 	made.named = RegionInfo.owner_name(player)
 	made.color = MapView.owner_color(player)
@@ -509,7 +519,7 @@ func _draw_bar() -> void:
 ## Draws the symbol and number of [param slice] in the middle of [param part] of the bar, or what of them fits.
 func _draw_owner(slice: Slice, part: Rect2) -> void:
 	var symbol: Texture2D = PlaceholderArt.smooth_texture("factions", slice.faction) if not slice.faction.is_empty() else null
-	var number: String = "%d" % slice.control if not slice.faction.is_empty() else ""
+	var number: String = "%d" % slice.control if not slice.named.is_empty() else ""
 	if slice.control < 0:
 		number = "?"
 	var font: Font = _bar.get_theme_default_font()
@@ -542,7 +552,7 @@ func _draw_ring() -> void:
 		if slice.mine:
 			mine = slice.control
 		unknown = unknown or slice.control < 0
-		if slice.faction.is_empty() or slice.control <= 0:
+		if slice.named.is_empty() or slice.control <= 0:
 			continue
 		var to: float = from + TAU * slice.control / 100.0
 		_ring.draw_arc(middle, radius, from, to, maxi(3, ceili(slice.control * 0.5)), slice.color, 7.0, true)

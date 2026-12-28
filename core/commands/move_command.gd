@@ -71,6 +71,8 @@ static func barred_from(content: ContentDB, state: GameState, army: ArmyState, t
 			return Lang.t("%s is forbidden to you.") % site_def.name
 		return Lang.t("Only a small escort may enter %s: at most %d units.") % [site_def.name, site_def.escort]
 	var terrain: TerrainDef = content.get_terrain(state.worlds[to.world].terrain_at(to.cell))
+	if Ships.is_water(terrain):
+		return Lang.t("%s: only by ship. Ships wait on the water; go aboard from the coast beside them, with a place for everyone.") % terrain.name
 	if terrain != null and not terrain.passable:
 		return Lang.t("%s cannot be entered.") % terrain.name
 	return ""
@@ -86,16 +88,30 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var attacking: bool = reach.can_attack(goal)
 	var path: Array[Vector3i] = reach.path_to(goal)
 	var lurking: ArmyState = null
+	var found: Array[GameEvent] = []
 	for index: int in path.size():
 		if attacking and path[index] == goal:
 			break
 		var hostile: Array[ArmyState] = ConquestRules.hostile_armies_at(content, state, Pathfinder.pos_of(path[index]), army.owner)
 		if not hostile.is_empty():
 			lurking = hostile[0]
+			for foe: ArmyState in hostile:
+				if Veil.hides(content, state, foe):
+					# Now they see who stands there.
+					foe.bared = state.turn
+					found.append(GameEvent.make(GameEvent.VEIL_PIERCED, {"player": foe.owner, "army": foe.id, "by": army.owner, "pos": foe.pos.to_dict()}))
 			attacking = false
 			goal = path[index - 1] if index > 0 else Pathfinder.node(army.pos)
 			path = path.slice(0, index)
 			break
+		if reach.can_reach(path[index]):
+			found.append_array(Veil.found_from(state, army.owner, Pathfinder.pos_of(path[index])))
+			if not found.is_empty():
+				# A hidden dock beside it: they stop and look.
+				attacking = false
+				goal = path[index]
+				path = path.slice(0, index + 1)
+				break
 	# There, or on to a battle: the planned way is over. A builder sent somewhere by hand waits with their plans.
 	if army.goal != null and (attacking or army.goal.equals(target)):
 		army.goal = null
@@ -103,8 +119,13 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	army.walk(maxi(reach.cost_to(goal), 0))
 	var stop: Vector3i = reach.attack_from[goal] if attacking else goal
+	if reach.ends_at(goal):
+		# Aboard, or ashore: that was the month.
+		army.spend_all()
 	if stop != Pathfinder.node(army.pos):
 		var from: WorldPos = army.pos.duplicate_pos()
+		if not Ships.on_water(content, state, Pathfinder.pos_of(stop)):
+			Ships.leave(content, state, army, Pathfinder.pos_of(reach.last_from[stop]) if reach.ends_at(stop) else null)
 		army.pos = Pathfinder.pos_of(stop)
 		var walked: Array[Array] = []
 		for step: Vector3i in path:
@@ -114,6 +135,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		events.append(GameEvent.make(GameEvent.ARMY_MOVED, {"army": army_id, "from": from.to_dict(), "to": army.pos.to_dict(), "path": walked}))
 		if from.world != army.pos.world:
 			events.append(ConquestRules.gate_crossed(army, from.world))
+		events.append_array(Ships.board(content, state, army))
 	if attacking:
 		events.append_array(_take_on_the_way(content, state, army))
 		army.attack_target = target.duplicate_pos()
@@ -122,6 +144,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		events.append(GameEvent.make(GameEvent.ATTACK_ORDERED, {"army": army_id, "owner": army.owner, "target": target.to_dict(),
 			"from": army.pos.to_dict()}))
 		return events
+	events.append_array(found)
 	if lurking != null:
 		events.append(GameEvent.make(GameEvent.ARMY_HALTED, {"army": army_id, "owner": army.owner, "by": lurking.owner,
 			"pos": lurking.pos.to_dict()}))

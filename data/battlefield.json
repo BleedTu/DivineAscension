@@ -14,6 +14,7 @@
 		{ "id": "great_gate", "name": "Great Gate", "symbol": "G", "color": "#7a6a58", "hp": 120, "armor": 10, "cover": true, "wall": true, "height": 25 },
 		{ "id": "iron_gate", "name": "Iron Gate", "symbol": "G", "color": "#5d6168", "hp": 45, "armor": 6, "cover": true, "wall": true, "height": 25 },
 		{ "id": "anemone", "name": "Stinging Anemones", "symbol": "a", "color": "#d86aa8", "hp": 1, "sting": { "damage": [1, 2], "type": "poison", "holds": 35, "spares": ["naga"] } },
+		{ "id": "bone_stinger", "name": "Stinging Bones", "symbol": "b", "color": "#d8cfb0", "hp": 1, "sting": { "damage": [1, 3], "type": "poison", "holds": 35, "spares": ["deep_one", "cultist", "undead"] } },
 		{ "id": "mushroom", "name": "Giant Mushroom", "symbol": "f", "color": "#9a7fc0", "hp": 10, "armor": 1, "cover": true },
 		{ "id": "coral", "name": "Coral", "symbol": "c", "color": "#e86a7a", "hp": 12, "armor": 2, "cover": true },
 		{ "id": "kelp", "name": "Giant Kelp", "symbol": "k", "color": "#3f6a3a", "hp": 8, "armor": 0, "cover": true },
@@ -32,6 +33,7 @@
 		{ "id": "coral_spires", "scatter": [{ "object": "coral", "count": 26 }] },
 		{ "id": "anemone_garden", "belt": { "object": "anemone", "deep": 3, "share": 90 }, "worth": 140, "scatter": [{ "object": "pillar", "count": 3 }] },
 		{ "id": "anemone_belt", "belt": { "object": "anemone", "deep": 2, "share": 85 }, "worth": 125 },
+		{ "id": "bone_reef", "belt": { "object": "bone_stinger", "deep": 2, "share": 85 }, "worth": 130 },
 		{ "id": "mine_rocks", "scatter": [ { "object": "rock", "count": 5 } ] },
 		{ "id": "ruins_rubble", "scatter": [ { "object": "rock", "count": 3 }, { "object": "bush", "count": 3 } ] },
 		{ "id": "rift_stones", "scatter": [ { "object": "standing_stone", "count": 6 } ] }

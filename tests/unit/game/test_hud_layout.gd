@@ -60,7 +60,7 @@ func test_nothing_covers_anything_else() -> void:
 	var state: GameState = Game.core.state
 	var place: Vector2i = Rebellions.against(state, 0).rebellion.place
 	for class_id: String in [ClassesDef.SOLDIERS, ClassesDef.SLAVES]:
-		Rebellions._begin(state, Rebellions._new_seat(Game.content, state, 0, place), 0, class_id, place)
+		Rebellions._begin(Game.content, state, Rebellions._new_seat(Game.content, state, 0, place), 0, class_id, place)
 	_bars.refresh()
 	assert_eq(_bars._bars.size(), 3)
 	await _check("three")

@@ -77,6 +77,45 @@ var food_army_most: int = 105
 var food_army_extra: int = 50
 var food_change: int = 35
 var food_fasting: PackedStringArray = PackedStringArray()
+## What the Deep Ones do to people ([Hunger]).
+var feast: Feast = Feast.new()
+
+## Eating people and the dead: "feasting" in data/regions.json.
+class Feast:
+	## Units with one of these tags eat, one person for so many of them a month, for so much food each.
+	var tags: PackedStringArray = PackedStringArray()
+	var each: int = 10
+	var food: int = 2
+	## How many percent of their health they get back then, and the trait their army has for the next month.
+	var heals: int = 10
+	var gorged: String = ""
+	## The percent of the others who flee, the points of happiness it costs to have eaten them, and how many of those fade each month.
+	var flee: int = 3
+	var hate: int = 40
+	var forgets: int = 2
+	## Food for each square a fallen enemy takes up, and the tags of those who have no flesh.
+	var corpse: int = 1
+	var no_flesh: PackedStringArray = PackedStringArray()
+
+	func is_eater(unit: UnitDef) -> bool:
+		for tag: String in tags:
+			if unit.tags.has(tag):
+				return true
+		return false
+
+	static func from_dict(data: Dictionary) -> Feast:
+		var made: Feast = Feast.new()
+		made.tags = DictRead.get_string_array(data, "tags")
+		made.each = maxi(DictRead.get_int(data, "each", made.each), 1)
+		made.food = maxi(DictRead.get_int(data, "food", made.food), 0)
+		made.heals = clampi(DictRead.get_int(data, "heals", made.heals), 0, 100)
+		made.gorged = DictRead.get_string(data, "gorged")
+		made.flee = clampi(DictRead.get_int(data, "flee", made.flee), 0, 100)
+		made.hate = clampi(DictRead.get_int(data, "hate", made.hate), 0, 100)
+		made.forgets = clampi(DictRead.get_int(data, "forgets", made.forgets), 1, 100)
+		made.corpse = maxi(DictRead.get_int(data, "corpse", made.corpse), 0)
+		made.no_flesh = DictRead.get_string_array(data, "no_flesh")
+		return made
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> RegionsDef:
@@ -155,6 +194,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RegionsDef
 	def.food_army_extra = maxi(DictRead.get_int(food, "army_extra", def.food_army_extra), 0)
 	def.food_change = clampi(DictRead.get_int(food, "change", def.food_change), 1, 100)
 	def.food_fasting = DictRead.get_string_array(food, "fasting")
+	def.feast = Feast.from_dict(DictRead.get_dict(data, "feasting"))
 	var races: Dictionary = DictRead.get_dict(people, "races")
 	if not races.is_empty():
 		def.people_growth.clear()
@@ -169,6 +209,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RegionsDef
 
 ## Reports terrain, sites and worlds [param content] does not have.
 func check(content: ContentDB) -> void:
+	if not feast.tags.is_empty() and content.get_trait(feast.gorged) == null:
+		content.errors.append("regions.json: feasting names unknown trait '%s'" % feast.gorged)
 	for division: Division in divisions.values():
 		if content.get_world(division.world) == null:
 			content.errors.append("regions.json names unknown world '%s'" % division.world)

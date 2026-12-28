@@ -45,6 +45,7 @@ const WHEEL_STEP: float = 90.0
 ## The colour of a group of commanders, by its number.
 const GROUP_COLORS: Array[Color] = [Color(0.95, 0.38, 0.33), Color(0.36, 0.8, 0.95), Color(0.56, 0.88, 0.36), Color(0.83, 0.52, 0.98),
 	Color(1.0, 0.62, 0.25), Color(0.3, 0.88, 0.7), Color(0.98, 0.55, 0.78), Color(0.55, 0.62, 1.0), Color(0.85, 0.85, 0.85)]
+const FLANK_ICONS: PackedStringArray = ["flank_both", "flank_left", "flank_right"]
 const ORDER_ICONS: PackedStringArray = ["order_auto", "order_advance", "order_hit_and_run", "order_hold", "order_sortie"]
 const FOCUS_ICONS: PackedStringArray = ["any_foe", "front_foes", "middle_foes", "back_foes"]
 
@@ -528,6 +529,25 @@ func _add_orders(index: int) -> void:
 		var button: IconButton = _small(second, FOCUS_ICONS[at], _send_orders.bind(index, lead.battle_order, focus), false)
 		button.lit = lead.battle_focus == focus
 		button.explain(foes[at][0], foes[at][1])
+	if not _swims_at_sea(lead):
+		return
+	var sides: Array[PackedStringArray] = [
+		PackedStringArray([Lang.t("Both sides"), Lang.t("They swim at the enemy's ship from the left and the right.")]),
+		PackedStringArray([Lang.t("From the left"), Lang.t("They all swim at the enemy's ship from the left.")]),
+		PackedStringArray([Lang.t("From the right"), Lang.t("They all swim at the enemy's ship from the right.")])]
+	var third: HBoxContainer = HBoxContainer.new()
+	third.add_theme_constant_override("separation", 4)
+	rows.add_child(third)
+	for at: int in ArmyState.FLANKS.size():
+		var flank: String = ArmyState.FLANKS[at]
+		var button: IconButton = _small(third, FLANK_ICONS[at], _send_orders.bind(index, lead.battle_order, lead.battle_focus, flank), false)
+		button.lit = lead.flank == flank
+		button.explain(sides[at][0], sides[at][1])
+
+
+## Whether [param army] is in the sea without a ship: then it can choose from which side it comes ([Decks]).
+static func _swims_at_sea(army: ArmyState) -> bool:
+	return Ships.on_water(Game.content, Game.core.state, army.pos) and Ships.places(Game.content, army) == 0
 
 
 func _grid(columns: int) -> GridContainer:
@@ -548,11 +568,11 @@ func _small(parent: Control, icon: String, action: Callable, disabled: bool) -> 
 
 
 ## Gives every army of band [param index] the same orders.
-func _send_orders(index: int, order: String, focus: String) -> void:
+func _send_orders(index: int, order: String, focus: String, flank: String = "-") -> void:
 	busy = true
 	var player: int = Game.core.state.current().id
 	for army_id: int in _groups[index]:
-		Game.submit(SetBattleOrderCommand.create(player, army_id, order, focus))
+		Game.submit(SetBattleOrderCommand.create(player, army_id, order, focus, _army(army_id).flank if flank == "-" else flank))
 	busy = false
 	changed.emit()
 
