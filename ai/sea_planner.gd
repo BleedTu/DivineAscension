@@ -8,7 +8,7 @@ extends RefCounted
 ## sails home. Everything goes through ordinary commands.
 
 ## How many months a voyage takes at most, and how far inland (tiles) from the water it looks for targets.
-const MONTHS: int = 5
+const MONTHS: int = 8
 const INLAND: int = 3
 ## So far inland its home may lie for an army that sails back there.
 const HOME_FAR: int = 9
@@ -16,6 +16,12 @@ const HOME_FAR: int = 9
 const OVERHEAD: float = 1.5
 ## A voyage has to be worth so many times as much as the best target on foot.
 const BETTER: float = 1.25
+## An army too big for the ships that wait goes with as many as they carry, at least so many places' worth, when one of its sites lies so near the
+## ships that the others guard it meanwhile.
+const LEAST_PARTY: int = 15
+const GUARD_NEAR: int = 3
+## An enemy army so many months' walk away keeps an army from going to sea.
+const ALARM: int = 1
 ## A ship is built only for a target that would take at least so many times as long on foot.
 const FASTER: float = 1.5
 ## It has a dock built once it has so many troops, within so many tiles of one of its sites, beside water of so many tiles. What the dock is worth to
@@ -161,8 +167,12 @@ static func embark(core: GameCore, player_id: int, army: ArmyState, far: Pathfin
 	var berth: Vector3i = ConquestBot.NOWHERE
 	var coast: Vector3i = ConquestBot.NOWHERE
 	var least: int = 0
+	var share: float = 1.0
 	for waiting: ArmyState in core.state.armies_of(player_id, true):
-		if not Ships.adrift(core.content, waiting) or waiting.pos.world != army.pos.world or Ships.spare_at(core.content, core.state, waiting.pos, player_id) < needed:
+		if not Ships.adrift(core.content, waiting) or waiting.pos.world != army.pos.world:
+			continue
+		var spare: int = Ships.spare_at(core.content, core.state, waiting.pos, player_id)
+		if spare < needed and (spare < LEAST_PARTY or not _guarded(core, player_id, waiting.pos)):
 			continue
 		for step: Vector2i in Pathfinder.STRAIGHT + Pathfinder.DIAGONAL:
 			var beside: Vector3i = Pathfinder.node(waiting.pos) + Vector3i(step.x, step.y, 0)
@@ -171,19 +181,21 @@ static func embark(core: GameCore, player_id: int, army: ArmyState, far: Pathfin
 				berth = Pathfinder.node(waiting.pos)
 				coast = beside
 				least = way
+				share = minf(float(spare) / needed, 1.0)
 	if berth == ConquestBot.NOWHERE:
 		return null
-	var power: float = ConquestBot._power_of(core, army)
+	var power: float = ConquestBot._power_of(core, army) * share
 	var trip: Voyage = voyage(core, player_id, army, berth, power, attack_players)
 	if trip == null:
 		return null
 	# The way to the ship counts too.
 	var pace: float = _pace(core.content, army)
 	var worth: float = trip.score * (1.0 + (trip.months + OVERHEAD) * pace) / (1.0 + (trip.months + OVERHEAD) * pace + least)
-	if worth <= _worth_on_foot(core, player_id, far, target, power, attack_players) * BETTER:
+	if worth <= _worth_on_foot(core, player_id, army, far, target, power, attack_players) * BETTER:
 		return null
 	var reach: Pathfinder.Reach = core.reach_of(army.id)
-	if reach.can_reach(berth):
+	# The whole of an army too big cannot; those who go can, once it stands beside the ships ([method lighten]).
+	if reach.can_reach(berth) or (share < 1.0 and coast == far.start):
 		return MoveCommand.create(player_id, army.id, Pathfinder.pos_of(berth))
 	var goal: Vector3i = far.start
 	for step: Vector3i in far.path_to(coast) if coast != far.start else ([] as Array[Vector3i]):
@@ -192,14 +204,44 @@ static func embark(core: GameCore, player_id: int, army: ArmyState, far: Pathfin
 	return MoveCommand.create(player_id, army.id, Pathfinder.pos_of(goal)) if goal != far.start else null
 
 
-## What walking to [param target] is worth, as [method voyage] rates it: nothing for going home, and more than any voyage when it is no site (an
-## enemy army near).
-static func _worth_on_foot(core: GameCore, player_id: int, far: Pathfinder.Reach, target: Vector3i, power: float, attack_players: bool) -> float:
+## Whether a site of [param player_id] lies near [param pos].
+static func _guarded(core: GameCore, player_id: int, pos: WorldPos) -> bool:
+	return core.state.sites_within(pos.world, Rect2i(pos.cell - Vector2i.ONE * GUARD_NEAR, Vector2i.ONE * (GUARD_NEAR * 2 + 1))).any(func(site: SiteState) -> bool:
+		return site.owner == player_id)
+
+
+## Before [param army] goes aboard with [param aboard], those the ships have no room for stay on the shore, the cheapest troops first.
+static func lighten(core: GameCore, army: ArmyState, aboard: Command) -> Array[GameEvent]:
+	var move: MoveCommand = aboard as MoveCommand
+	if move == null or not Ships.on_water(core.content, core.state, move.target):
+		return []
+	var over: int = Ships.needs(core.content, army) - Ships.spare_at(core.content, core.state, move.target, army.owner)
+	if over <= 0:
+		return []
+	var troops: Array[UnitState] = army.units.filter(func(unit: UnitState) -> bool: return not core.content.get_unit(unit.def_id).commander)
+	troops.sort_custom(func(a: UnitState, b: UnitState) -> bool:
+		var one: float = core.content.get_unit(a.def_id).power()
+		var other: float = core.content.get_unit(b.def_id).power()
+		return one < other or (one == other and a.id < b.id))
+	var staying: Array[int] = []
+	for unit: UnitState in troops:
+		if over <= 0:
+			break
+		var room: int = Ships.room_for(core.content, army, unit)
+		if room > 0:
+			staying.append(unit.id)
+			over -= room
+	return core.submit(TransferUnitsCommand.create(army.owner, army.id, TransferUnitsCommand.LEAVE, staying)).events if over <= 0 else ([] as Array[GameEvent])
+
+
+## What walking to [param target] is worth, as [method voyage] rates it: nothing for going home. An enemy army comes before any voyage when it is
+## so near that [param army] could be there in [constant ALARM] months, and else is no reason to stay.
+static func _worth_on_foot(core: GameCore, player_id: int, army: ArmyState, far: Pathfinder.Reach, target: Vector3i, power: float, attack_players: bool) -> float:
 	if target == far.start:
 		return 0.0
 	var site: SiteState = core.state.site_at(Pathfinder.pos_of(target))
 	if site == null:
-		return INF
+		return INF if far.cost_to(target) <= ALARM * _pace(core.content, army) else 0.0
 	if site.owner == player_id:
 		return 0.0
 	var prospect: ConquestBot.Prospect = ConquestBot.prospect(core, player_id, site, power, attack_players)

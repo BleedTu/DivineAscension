@@ -61,6 +61,8 @@ const OPEN_WAY_SCORE: float = 3000.0
 const HEAL_SCORE: float = 1000.0
 ## Destroying a camp for good, before anything else: left behind, its independents would only come back.
 const RAZE_SCORE: float = 1000.0
+## What an item that may lie in a place emptied once is worth to it.
+const LOOT_VALUE: float = 40.0
 ## What a site with a trait (an inn, hot springs) is worth besides its income.
 const TRAIT_VALUE: float = 8.0
 ## What taking back a site from rebels who fight the bot is worth besides, and destroying their camp.
@@ -754,7 +756,9 @@ static func _move_army(core: GameCore, player_id: int, army: ArmyState, attack_p
 	if SeaPlanner.ships_wait(core, player_id) and SeaPlanner.can_embark(core, army):
 		var aboard: Command = SeaPlanner.embark(core, player_id, army, far, target, attack_players)
 		if aboard != null:
-			return _march(core, aboard, [army] as Array[ArmyState])
+			var ashore: Array[GameEvent] = SeaPlanner.lighten(core, army, aboard)
+			ashore.append_array(_march(core, aboard, [army] as Array[ArmyState]))
+			return ashore
 	if target == here:
 		return []
 	var marching: Array[ArmyState] = [army]
@@ -1168,6 +1172,11 @@ static func _site_value(content: ContentDB, state: GameState, site: SiteState, p
 				value += BREAK_GOAL_VALUE
 	for resource_id: String in def.bounty:
 		value += def.bounty[resource_id] if not site.cleared else 0
+	if def.plunder != null:
+		# Taken once, by whoever comes first.
+		for resource_id: String in def.plunder.goods:
+			value += (def.plunder.goods[resource_id].x + def.plunder.goods[resource_id].y) * 0.5 * content.resource_value(resource_id)
+		value += LOOT_VALUE * def.loot_chance / 100.0
 	if not def.traits.is_empty() and not def.is_camp():
 		value += TRAIT_VALUE
 	if _our_rebels(state, player_id, site.owner):

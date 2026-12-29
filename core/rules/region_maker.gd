@@ -86,7 +86,9 @@ static func _centres(content: ContentDB, state: GameState, world: int, division:
 	var map: WorldMap = state.worlds[world]
 	var room: PackedFloat32Array = _room(content, state, world, land)
 	var blocks_wide: int = ceili(float(map.width) / BLOCK)
-	var big_enough: PackedByteArray = _big_lands(map, land, maxi(roundi(division.size * SMALLEST), 1))
+	# Land smaller than a region is an island, and stays one: each has a number and its tiles here.
+	var isles: Array[PackedInt32Array] = []
+	var big_enough: PackedInt32Array = _big_lands(map, land, maxi(roundi(division.size * SMALLEST), 1), division.size, isles)
 	var taken: PackedByteArray = PackedByteArray()
 	taken.resize(land.size())
 	var centres: Array[Vector2i] = []
@@ -110,7 +112,7 @@ static func _centres(content: ContentDB, state: GameState, world: int, division:
 		candidates.append_array(cells)
 	var wilds: Array[Vector2i] = []
 	for tile: int in land.size():
-		if big_enough[tile] == 1:
+		if big_enough[tile] > 0:
 			wilds.append(Vector2i(tile % map.width, floori(float(tile) / map.width)))
 	rng.shuffle(wilds)
 	candidates.append_array(wilds)
@@ -120,6 +122,10 @@ static func _centres(content: ContentDB, state: GameState, world: int, division:
 		if index >= homes_here and (taken[tile] == 1 or big_enough[tile] == 0):
 			continue
 		centres.append(cell)
+		if big_enough[tile] > 1:
+			for other: int in isles[big_enough[tile] - 2]:
+				taken[other] = 1
+			continue
 		var apart: float = SPACING * sqrt(division.size) * room[floori(float(cell.y) / BLOCK) * blocks_wide + floori(float(cell.x) / BLOCK)]
 		var reach: int = floori(apart)
 		for y: int in range(maxi(cell.y - reach, 0), mini(cell.y + reach + 1, map.height)):
@@ -282,9 +288,10 @@ static func _room(content: ContentDB, state: GameState, world: int, land: Packed
 	return room
 
 
-## The land tiles (1) that are part of a landmass of at least [param smallest] tiles.
-static func _big_lands(map: WorldMap, land: PackedByteArray, smallest: int) -> PackedByteArray:
-	var big: PackedByteArray = PackedByteArray()
+## Which land tiles are part of a landmass of at least [param smallest] tiles: 0 for the others, 1, or for one of less than [param region]
+## tiles its place in [param isles] and 2 more; [param isles] gets the tiles of each of those.
+static func _big_lands(map: WorldMap, land: PackedByteArray, smallest: int, region: int, isles: Array[PackedInt32Array]) -> PackedInt32Array:
+	var big: PackedInt32Array = PackedInt32Array()
 	big.resize(land.size())
 	var seen: PackedByteArray = PackedByteArray()
 	seen.resize(land.size())
@@ -313,8 +320,12 @@ static func _big_lands(map: WorldMap, land: PackedByteArray, smallest: int) -> P
 				seen[here + width] = 1
 				mass.append(here + width)
 		if mass.size() >= smallest:
+			var number: int = 1
+			if mass.size() < region:
+				isles.append(mass)
+				number = isles.size() + 1
 			for tile: int in mass:
-				big[tile] = 1
+				big[tile] = number
 	return big
 
 

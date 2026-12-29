@@ -101,6 +101,29 @@ func test_an_army_too_big_for_the_ship_stays_ashore() -> void:
 	assert_false(Ships.on_water(core.content, state, army.pos))
 
 
+func test_beside_its_own_dock_a_part_of_it_stays_as_a_guard() -> void:
+	_on(PackedStringArray(["ppp~~~~~~~ppp"]))
+	TestFixtures.add_site(core, "dock", Vector2i(1, 0), 0)
+	var village: SiteState = TestFixtures.add_site(core, "village", Vector2i(12, 0))
+	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(2, 0), {"dawn_herald": 1, "dawn_swordsman": 45})
+	_ship(Vector2i(3, 0))
+	ConquestBot.play_turn(core, 0, true)
+	assert_true(Ships.on_water(core.content, state, army.pos))
+	assert_eq(Ships.needs(core.content, army), 40, "as many as the ship carries")
+	assert_eq(state.armies_at(WorldPos.at(0, Vector2i(2, 0))).map(func(left: ArmyState) -> int: return left.count_of("dawn_swordsman")), [6])
+	core.submit(EndTurnCommand.create(1))
+	_months(5)
+	assert_true(_mine(village))
+
+
+func test_a_far_enemy_is_no_reason_to_stay() -> void:
+	_on(PackedStringArray(["ppp~~~~~~~ppp", "p~~~~~~~~~~~~", "p".repeat(13)]))
+	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(2, 0), FORCE)
+	var far: Pathfinder.Reach = Pathfinder.reachable(MovementRules.graph_of(core.content, state), Pathfinder.node(army.pos), 100, {})
+	assert_eq(SeaPlanner._worth_on_foot(core, 0, army, far, Vector3i(12, 2, 0), 100.0, true), 0.0)
+	assert_eq(SeaPlanner._worth_on_foot(core, 0, army, far, Vector3i(0, 1, 0), 100.0, true), INF)
+
+
 func test_a_rich_one_builds_a_dock_and_ships() -> void:
 	var content: ContentDB = TestFixtures.content()
 	var setup: GameSetup = GameSetup.create(5, content.world_order[0])

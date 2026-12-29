@@ -144,9 +144,9 @@ A playable cult that starts at the docks, turns the people who drink its water i
 
 ## Next segment: the open sea
 
-Chosen by the creative lead on 2026-12-28. **Nothing of it is built, and nothing starts before the creative lead says so.** Every world is one single land so far and its sea is bare. A pirate faction is planned for later and needs a sea worth living on. The order is a proposal: each step gives the next ones something to stand on.
+Chosen by the creative lead on 2026-12-28. Built step by step, each when the creative lead says so. Before step 1 every world was one single land and its sea bare. A pirate faction is planned for later and needs a sea worth living on. The order is a proposal: each step gives the next ones something to stand on.
 
-1. **Islands,** about 4 to 9, each with a region of its own. Some have a handful of pirates and a port, others are abandoned with old ruins and pirate hideouts, some may hold Deep Ones or other monsters, and one or two are great independent trading islands with a small militia. Those can be conquered, but the merchants then ban whoever did it from trade forever, unless they buy a way out. Nobody starts on one by default.
+1. ✅ **Islands,** about 4 to 9, each with a region of its own. Some have a handful of pirates and a port, others are abandoned with old ruins and pirate hideouts, some may hold Deep Ones or other monsters, and one or two are great independent trading islands with a small militia. Those can be conquered, but the merchants then ban whoever did it from trade forever, unless they buy a way out. Nobody starts on one by default.
 2. **The merchant guild:** its members travel all over the world, on land, along the coast and between ports, the Empire's too: to protect, to tax or to rob. Neutral to most, but not to bandits, pirates and monsters. A new building, the **market**, lets its owner recruit merchant caravans for a lot of gold. With them come fleets for NPCs; only computer players sail so far.
 3. **Independent pirates** in coves on islands. They rob the guild's caravans, at sea best of all, and sell the people they take as slaves. One can pay them to be left alone, or hire them to raid an enemy who is not stronger than they are; nobody controls them. The pirate faction may grow out of them later.
 4. **Signs from below** (bubbling water above vents, birds above shoals, a green glow above a Sunken City), and **fishing and pearl grounds** for boats. Whoever holds the bottom lowers what the boats get, but never takes all of it.
@@ -156,7 +156,7 @@ Chosen by the creative lead on 2026-12-28. **Nothing of it is built, and nothing
 8. **Whirlpools** that one sees forming a month ahead, where strong currents run below. They last 3 to 5 months, break ships, and take armies that can dive down at once, or up again.
 9. **The ghost fleet** of the Ghost Pirate King. He sails a very strong ship with a name of its own, lives only inside storms and is not on the map without one. Ships he destroys can become ghost ships, which he sends around the world to hunt. Those make no new ships, but some of the dead join them as restless spirits and wraiths. He carries much gold and a few items, even legendary ones; once destroyed he stays gone.
 
-*Waits for the creative lead:* the word to start, and pictures (placeholders until then) of pirates and of the merchant, pirate and ghost ships.
+*Waits for the creative lead:* pictures (placeholders until then) of pirates and of the merchant, pirate and ghost ships.
 
 ## Next: foundations (can start now)
 

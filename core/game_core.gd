@@ -81,7 +81,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup, progr
 				continue
 			var site: SiteState = SiteState.create(initial.new_id(), def, WorldPos.at(world_index, placement.cell))
 			initial.sites[site.id] = site
-			if not def.guard.is_empty():
+			if not def.guard.is_empty() and (def.guard_chance >= 100 or initial.rng.range_int(1, 100) <= def.guard_chance):
 				Independents.spawn_group(game_content, initial, def.guard, site.pos)
 	_make_gates(game_content, initial, world_ids, results)
 	NpcFactions.add_seats(game_content, initial, world_ids)
