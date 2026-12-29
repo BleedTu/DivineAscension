@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## - Down and up ([DiveCommand]): from any tile of the sea to the one beneath it and back, the whole month's movement each way. Every unit
 ##   of the army must be able to: Amphibian ones, or those that have both Water Breathing and Diving. Marine ones live there and never
-##   come up.
+##   come up, but for those who only dry out on land ([constant TraitDef.DRIES_OUT]).
 ## - Air: who has only Water Breathing and Diving can stay [constant AIR_MONTHS] months, then loses half its hit points at the end of every
 ##   month until it comes up. Who can breathe no more (a pill wears off) loses them at once.
 ## - Pressure: terrain with harm "pressure" ([Perils]) wears down everyone but those born to the deep.
@@ -61,9 +61,9 @@ static func refusal(content: ContentDB, state: GameState, army: ArmyState) -> St
 		return Lang.t("There is no ground to stand on below.")
 	for unit: UnitState in army.units:
 		var def: UnitDef = Traits.fighting_def(content, army, unit)
-		if def == null:
+		if def == null or def.carries > 0:
 			continue
-		if not down and def.has_rule(TraitDef.MARINE):
+		if not down and def.has_rule(TraitDef.MARINE) and not def.has_rule(TraitDef.DRIES_OUT):
 			return Lang.t("%s cannot live out of the water.") % def.name
 		if down and not can_dive(def):
 			return Lang.t("%s cannot dive: only the Amphibian can, or who has both Water Breathing and Diving.") % def.name
@@ -130,8 +130,8 @@ static func sight_of(content: ContentDB, state: GameState, army: ArmyState) -> i
 	for unit: UnitState in army.units:
 		var def: UnitDef = Traits.fighting_def(content, army, unit)
 		if def != null and def.has_rule(TraitDef.GLOWING):
-			return maxi(content.sight_army, biome.sight)
-	return biome.sight
+			return maxi(maxi(content.sight_army, biome.sight), Offering.gift(content, army, TraitDef.DEEP_SIGHT))
+	return maxi(biome.sight, Offering.gift(content, army, TraitDef.DEEP_SIGHT))
 
 
 ## The biome of [param pos]; null when it is not beneath a sea, or rock.

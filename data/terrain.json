@@ -88,6 +88,8 @@
 		{"id": "terrace_steps", "name": "Terrace Steps", "move_cost": 2, "passable": true, "color": "#2f7f80", "underwater": true, "blend": 3, "battle": [{"object": "pillar", "density": 0.05}]},
 		{"id": "serpent_halls", "name": "Serpent Halls", "move_cost": 1, "passable": true, "color": "#7fae8a", "underwater": true, "blend": 2, "ground": "terrace_steps", "decor_scale": 1.3, "glow": "#f4ecd033", "battle": [{"object": "pillar", "density": 0.1}]},
 		{"id": "shelf_drop", "name": "Shelf Drop", "move_cost": 1, "passable": false, "color": "#0c3344", "underwater": true, "blend": 1},
+		{"id": "living_flesh", "name": "Living Flesh", "move_cost": 1, "passable": true, "color": "#a04a52", "underwater": true, "blend": 2},
+		{"id": "flesh_wall", "name": "Wall of Flesh", "move_cost": 1, "passable": false, "color": "#3a121c", "underwater": true},
 		{"id": "sea_rock", "name": "Rock beneath the Land", "move_cost": 1, "passable": false, "color": "#101c26", "underwater": true}
 	]
 }

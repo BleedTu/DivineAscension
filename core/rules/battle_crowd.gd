@@ -23,6 +23,8 @@ var steps: PackedInt32Array = PackedInt32Array()
 var costs: PackedInt32Array = PackedInt32Array()
 ## Whether a side has units that hit and run (some may have fallen since).
 var runners: Array[bool] = [false, false]
+## How many who changed sides nobody strikes at for now ([member Battle.Fighter.spared]): they are not among those their enemies can find.
+var spared: int = 0
 ## As of the last [method look], in the order of [member Battle.Fighter.order]: every unit on the field, those of each
 ## side, and those of each side still fighting.
 var standing: Array[Battle.Fighter] = []
@@ -185,7 +187,7 @@ func place(fighter: Battle.Fighter, anchor: Vector2i) -> void:
 		costs[from] = 1
 	_taken[to] = number
 	costs[to] = 1 + Battlefield.CROWD_COST
-	if not (fighter.dead or fighter.routed):
+	if not (fighter.dead or fighter.routed or fighter.spared > 0):
 		var side: int = fighter.side
 		_moved[side] = true
 		_fighting_at[side][from] = 0
@@ -222,6 +224,32 @@ func rout(fighter: Battle.Fighter) -> void:
 		fighting[fighter.side] -= 1
 		_list(fighter, false)
 	fighter.routed = true
+
+
+## [param fighter] changes sides: from now on it fights for the other one.
+func change_sides(fighter: Battle.Fighter) -> void:
+	fighting[fighter.side] -= 1
+	_list(fighter, false)
+	fighter.side = 1 - fighter.side
+	spared += 1 if fighter.spared > 0 else 0
+	fighting[fighter.side] += 1
+	_list(fighter, true)
+	runners[fighter.side] = runners[fighter.side] or fighter.hit_and_run
+
+
+## Those who changed sides long enough before round [param now] are enemies like all others.
+func end_mercy(now: int) -> void:
+	if spared == 0:
+		return
+	spared = 0
+	for fighter: Battle.Fighter in standing:
+		if fighter.spared == 0:
+			continue
+		if fighter.spared > now:
+			spared += 1 if fighter.active() else 0
+			continue
+		fighter.spared = 0
+		_list(fighter, true)
 
 
 ## Whether every fighting enemy of [param fighter] is more than [param reach] squares away for sure (false: some
@@ -383,7 +411,7 @@ func _stand(fighter: Battle.Fighter, there: bool) -> void:
 
 ## Adds [param fighter] to its side's fighting units, by square and block, or takes it out; only while it fights.
 func _list(fighter: Battle.Fighter, there: bool) -> void:
-	if not fighter.active():
+	if not fighter.active() or (there and fighter.spared > 0):
 		return
 	_moved[fighter.side] = _moved[fighter.side] or there
 	var first: int = (fighter.cell.y + 1) * row + fighter.cell.x + 1

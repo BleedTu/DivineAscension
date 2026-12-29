@@ -30,7 +30,7 @@ func _initialize() -> void:
 	setup.regions = options.has("regions")
 	setup.roaming = options.has("roaming")
 	for seat: int in players:
-		var faction_id: String = content.faction_order[seat % content.faction_order.size()]
+		var faction_id: String = content.faction_order[seat % 3]
 		setup.add_seat("AI %d" % (seat + 1), faction_id, true)
 	var core: GameCore = GameCore.new_game(content, setup)
 	var rng: GameRng = GameRng.from_seed(game_seed + 7919)

@@ -52,6 +52,8 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup, progr
 		initial.players.append(player)
 		var start: WorldPos = WorldPos.at(0, generated.starts[mini(seat_index, generated.starts.size() - 1)])
 		var start_site: String = faction.start_site if not faction.start_site.is_empty() else world_def.start_site
+		if not start_site.is_empty() and game_content.get_site(start_site).coast:
+			start = _at_the_coast(game_content, initial, start, generated)
 		if not start_site.is_empty():
 			var citadel: SiteState = SiteState.create(initial.new_id(), game_content.get_site(start_site), start)
 			citadel.owner = player.id
@@ -79,7 +81,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup, progr
 				continue
 			var site: SiteState = SiteState.create(initial.new_id(), def, WorldPos.at(world_index, placement.cell))
 			initial.sites[site.id] = site
-			if not def.guard.is_empty():
+			if not def.guard.is_empty() and (def.guard_chance >= 100 or initial.rng.range_int(1, 100) <= def.guard_chance):
 				Independents.spawn_group(game_content, initial, def.guard, site.pos)
 	_make_gates(game_content, initial, world_ids, results)
 	NpcFactions.add_seats(game_content, initial, world_ids)
@@ -94,6 +96,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup, progr
 		Population.start(game_content, initial)
 		Classes.start(game_content, initial)
 		Builders.start(game_content, initial)
+	Cult.start(game_content, initial)
 	progress.reach(Progress.SEABED)
 	# Sites beneath the sea come last, so the ids of all others are the same with them as without.
 	for world_index: int in results.size():
@@ -124,8 +127,41 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup, progr
 			if initial.worlds[world_index].above >= 0:
 				SeaLife.populate(game_content, initial, world_index)
 				Abyss.start(game_content, initial, world_index)
+		for world_index: int in initial.worlds.size():
+			if initial.worlds[world_index].above >= 0:
+				Leviathan.start(game_content, initial, world_index)
 	Sight.explore_all(game_content, initial)
 	return initial
+
+
+## The place nearest to [param start] on its land, beside open sea, with nothing on it: where those begin whose home is a dock. [param start] itself
+## when there is none.
+static func _at_the_coast(game_content: ContentDB, initial: GameState, start: WorldPos, generated: WorldGenerator.Result) -> WorldPos:
+	var map: WorldMap = initial.worlds[start.world]
+	var taken: Dictionary[Vector2i, bool] = {}
+	for placement: WorldGenerator.Placement in generated.placements:
+		taken[placement.cell] = true
+	for other: Vector2i in generated.starts:
+		taken[other] = other != start.cell
+	var walks: Dictionary[String, int] = {}
+	for terrain_id: String in game_content.terrain_order:
+		walks[terrain_id] = 1 if game_content.get_terrain(terrain_id).passable else -1
+	for least: int in [30, 8]:
+		for ring: int in maxi(map.width, map.height):
+			for dy: int in range(-ring, ring + 1):
+				for dx: int in range(-ring, ring + 1) if absi(dy) == ring else [-ring, ring]:
+					var at: WorldPos = WorldPos.at(start.world, start.cell + Vector2i(dx, dy))
+					if not map.in_bounds(at.cell) or (taken.has(at.cell) and taken[at.cell]) or Ships.wet_sides(game_content, initial, at) == 0 \
+							or not Landmass.joined(game_content, map, walks, start.cell, at.cell):
+						continue
+					# No pond: so many of the tiles around are sea.
+					var sea: int = 0
+					for y: int in range(-4, 5):
+						for x: int in range(-4, 5):
+							sea += 1 if Ships.on_water(game_content, initial, WorldPos.at(at.world, at.cell + Vector2i(x, y))) else 0
+					if sea >= least:
+						return at
+	return start
 
 
 ## The lands of all worlds [param world_ids], in their order.
@@ -209,6 +245,7 @@ func submit(command: Command) -> CommandResult:
 	if not check.ok:
 		return check
 	var events: Array[GameEvent] = command.apply(content, state)
+	events.append_array(Leviathan.noticed(state))
 	events.append_array(VictoryRules.check(content, state, events))
 	# Only the month's end changes what the others see for the better.
 	if command is EndTurnCommand:

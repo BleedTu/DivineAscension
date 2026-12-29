@@ -40,6 +40,21 @@ func _show_oracle(foes: int) -> void:
 	replay.show_battle(Battle.fight(core.content, GameRng.from_seed(5), attackers, defenders, Battle.Setting.of("plains", "")).to_dict())
 
 
+func test_those_called_in_the_battle_are_drawn() -> void:
+	var core: GameCore = TestFixtures.arena(PackedStringArray(["ppp"]))
+	var attackers: Array[ArmyState] = [TestFixtures.add_army(core, 0, Vector2i(0, 0), {"dream_herald_3": 1})]
+	var defenders: Array[ArmyState] = [TestFixtures.add_army(core, 1, Vector2i(1, 0), {"militia": 8})]
+	replay.show_battle(Battle.fight(core.content, GameRng.from_seed(5), attackers, defenders, Battle.Setting.of("plains", "")).to_dict())
+	replay.freeze_at(2)
+	replay._clock += 10.0
+	replay._make_snapshot()
+	replay._place_units(1.0, Rect2(Vector2(-100000, -100000), Vector2(200000, 200000)))
+	assert_gt(replay._snap_units.size(), 9, "somebody was called")
+	var slots: Array = Array(replay._by_depth(1.0))
+	slots.sort()
+	assert_eq(slots, range(replay._snap_units.size()), "each of them once")
+
+
 ## Every unit's health and whether it is dead, as the replay has it.
 func _left() -> Dictionary[int, Array]:
 	var left: Dictionary[int, Array] = {}

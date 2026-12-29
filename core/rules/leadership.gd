@@ -64,7 +64,7 @@ static func takes(content: ContentDB, state: GameState, pos: WorldPos, player_id
 ## commander takes them in ([method ArmyState.leaderless]).
 static func guard_on(state: GameState, pos: WorldPos, player_id: int) -> ArmyState:
 	for army: ArmyState in state.armies_at(pos):
-		if army.owner == player_id and army.leaderless():
+		if army.owner == player_id and army.leaderless() and army.band == null:
 			return army
 	var band: ArmyState = ArmyState.new()
 	band.id = state.new_id()
