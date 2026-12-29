@@ -25,7 +25,8 @@ static func add_seats(content: ContentDB, state: GameState, world_ids: PackedStr
 		var present: bool = false
 		for world_id: String in faction.worlds:
 			present = present or world_ids.has(world_id)
-		if not present:
+		if not present or (faction.needs_site and not state.sites.values().any(func(site: SiteState) -> bool:
+				return content.get_site(site.def_id).faction == faction.id)):
 			continue
 		var count: int = 1
 		if not faction.seat_site.is_empty():
@@ -197,6 +198,13 @@ static func _walk(content: ContentDB, state: GameState, player: PlayerState, fac
 	var hunt: WorldPos = Imperium.hunted(content, state, player, army, eyes)
 	if hunt == null and state.sites.has(player.feud):
 		hunt = state.sites[player.feud].pos
+	if hunt == null:
+		var felt: ArmyState = Offering.felt_by(content, state, faction, army)
+		if felt != null:
+			hunt = felt.pos
+			if eyes.sees(felt.pos):
+				# No veil helps against them.
+				felt.bared = maxi(felt.bared, state.turn)
 	# Working out where it can go is the costly part: a patrol with nothing to attack within a month's march and
 	# nowhere to go (an NPC senator's at its only villa) skips it.
 	var quiet: bool = hunt == null and _quiet(content, state, player, faction, army, eyes)
@@ -350,6 +358,8 @@ static func _begrudged(content: ContentDB, state: GameState, player: PlayerState
 static func _hated(content: ContentDB, faction: FactionDef, army: ArmyState) -> bool:
 	if faction.hates.is_empty():
 		return false
+	if faction.hates.has(content.madness_tag) and Offering.gift(content, army, TraitDef.SENSED) > 0:
+		return true
 	return army.squads().any(func(squad: ArmyState.Squad) -> bool:
 		var def: UnitDef = content.get_unit(squad.def_id)
 		return def != null and Array(def.tags).any(func(tag: String) -> bool: return faction.hates.has(tag)))

@@ -1,7 +1,7 @@
 class_name RecruitCommand
 extends Command
 ## Recruits one group of a unit at a site the player holds. Each site has a few recruitment slots a month: homes
-## recruit everyone, towns and manned towers ([Garrisons]) troops only, and only in regions with a population ([method slots_at]). There the recruits
+## recruit everyone (in towns of another race its people, [Governance]), towns and manned towers ([Garrisons]) troops only, and only in regions with a population ([method slots_at]). There the recruits
 ## come from the region's free people ([Population]).
 ## Troops join the army [member army_id] when it stands there and has room, else the player's first army on the site
 ## whose commanders can lead them ([method Leadership.takes]); without one they
@@ -43,9 +43,9 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		return CommandResult.refused(Lang.t("This site has recruited all it can this month."))
 	var faction: FactionDef = content.get_faction(state.players[player].faction_id)
 	var unit: UnitDef = content.get_unit(unit_id)
-	if unit == null or faction == null or not faction.recruits.has(unit_id):
+	if unit == null or faction == null or not Governance.recruits_at(content, state, state.players[player], site).has(unit_id):
 		return CommandResult.refused(Lang.t("Your faction cannot recruit that."))
-	if unit.commander and not content.get_site(site.def_id).recruit:
+	if unit.commander and not content.get_site(site.def_id).recruit and faction.recruits.has(unit_id):
 		return CommandResult.refused(Lang.t("Commanders are recruited at your home only."))
 	if unit.builder and Population.on(state, site.pos.world) == null:
 		return CommandResult.refused(Lang.t("Nobody lives here who could build."))

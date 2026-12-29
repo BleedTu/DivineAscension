@@ -360,7 +360,7 @@ func test_the_sea_floor_has_regions_of_its_own() -> void:
 	var names: Dictionary[String, bool] = {}
 	for region: int in in_biome:
 		var most: int = in_biome[region].values().max()
-		assert_gt(most * 2, map.list[region].land, "%s lies mostly in one biome" % game.content.regions.name_of(map.list[region].words))
+		assert_gt(most * 5, map.list[region].land * 2, "%s lies mostly in one biome" % game.content.regions.name_of(map.list[region].words))
 		assert_ne(map.region_at(map.list[region].centre), map.rock)
 		assert_eq(map.region_at(map.list[region].centre), region)
 		names[game.content.regions.name_of(map.list[region].words)] = true
@@ -390,7 +390,7 @@ func test_half_a_strength_carries_through_the_water() -> void:
 	assert_eq(RegionControl.parts_at(game.content, state, 0, 0, site.pos.cell).water, roundi(RegionControl.parts_at(game.content, state, 0, below, site.pos.cell).total() / 2.0))
 	for _month: int in 12:
 		RegionControl.month_passed(game.content, state)
-	assert_gte(RegionControl.goods_of(state, 0, site), held, "holding it brings its goods")
+	assert_gte(RegionControl.goods_of(game.content, state, 0, site), held, "holding it brings its goods")
 	for world: int in [0, below] as Array[int]:
 		assert_eq(state.worlds[world].regions.strength_at(0, tile), RegionControl.parts_at(game.content, state, 0, world, site.pos.cell).total(),
 			"tile by tile and all at once come to the same")

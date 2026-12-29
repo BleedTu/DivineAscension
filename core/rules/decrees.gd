@@ -95,7 +95,7 @@ static func _targets(content: ContentDB, state: GameState, lord: PlayerState, ki
 		DecreesDef.CONQUER:
 			for site_id: int in state.site_ids_sorted():
 				var site: SiteState = state.sites[site_id]
-				if worlds.has(site.pos.world) and not named.has(site_id) and not _serves(content, state, lord, site.owner) \
+				if worlds.has(site.pos.world) and not site.hidden and not site.cloaked and not named.has(site_id) and not _serves(content, state, lord, site.owner) \
 						and (rebel_ids.is_empty() or rebel_ids.has(site.owner)):
 					found.append(site_id)
 		DecreesDef.DESTROY:

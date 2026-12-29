@@ -137,7 +137,18 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 		words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		words.custom_minimum_size = Vector2(320, 0)
 		column.add_child(words)
-	var use: String = Lang.t("Double click: this unit swallows it.") if def.makes_commander else Lang.t("Double click: read it.") if not def.shows.is_empty() \
+	if item != null and item.def_id != "" and Game.core != null:
+		var cult: CultDef = Cult.of(Game.content, Game.core.state.current())
+		if cult != null and cult.cube == item.def_id:
+			var next: int = Cult.next_level(cult, item.count)
+			column.add_child(Parchment.label(Lang.t("Sacrifices: %d of %d") % [item.count, next] if next > 0 else Lang.t("Sacrifices: %d") % item.count, Color(0.55, 0.95, 0.82), 15))
+			var level: CultDef.Level = Cult.sought(Game.content, Game.core.state, Game.core.state.current())
+			if level != null:
+				var hint: Label = Parchment.label(TileWindow.search_text(level), Color(0.55, 0.95, 0.82), 14)
+				hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				hint.custom_minimum_size = Vector2(320, 0)
+				column.add_child(hint)
+	var use: String = Lang.t("Double click: this commander becomes the Herald.") if def.makes_hero else Lang.t("Double click: the Herald uses it, and is never the same again.") if def.raises_hero else Lang.t("Double click: this unit swallows it.") if def.makes_commander else Lang.t("Double click: read it.") if not def.shows.is_empty() \
 		else Lang.t("Double click: dig here. It takes the rest of the month.") if def.digs else ""
 	if where != Where.SHOWN and not use.is_empty():
 		column.add_child(Parchment.label(use, Color(0.66, 0.61, 0.5), 13))

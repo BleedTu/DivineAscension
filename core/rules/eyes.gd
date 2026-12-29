@@ -5,6 +5,8 @@ extends RefCounted
 
 ## From where: x, y, world, and how far.
 var _spots: Array[Vector4i] = []
+## Whose eyes they are, for True Sight ([Veil]).
+var _lookers: Array[ArmyState] = []
 
 
 ## What [param army] sees: [param own] tiles (0: as far as any army), beneath the sea no farther than the light reaches.
@@ -14,6 +16,7 @@ static func of_army(content: ContentDB, state: GameState, army: ArmyState, own: 
 	if own > 0:
 		tiles = own if Depths.biome_at(content, state, army.pos) == null else mini(own, tiles)
 	eyes._spots.append(Vector4i(army.pos.cell.x, army.pos.cell.y, army.pos.world, tiles))
+	eyes._lookers.append(army)
 	return eyes
 
 
@@ -21,6 +24,7 @@ static func of_army(content: ContentDB, state: GameState, army: ArmyState, own: 
 static func of_player(content: ContentDB, state: GameState, player: PlayerState) -> Eyes:
 	var eyes: Eyes = Eyes.new()
 	eyes._spots = Sight._spots(content, state, player)
+	eyes._lookers = state.armies_of(player.id, true)
 	return eyes
 
 
@@ -31,10 +35,12 @@ func sees(pos: WorldPos) -> bool:
 	return false
 
 
-## Whether they see [param army]: where the land hides it only from beside it ([Stealth]).
+## Whether they see [param army]: where the land hides it only from beside it ([Stealth]), the veiled only with True Sight.
 func sees_army(content: ContentDB, state: GameState, army: ArmyState) -> bool:
 	if not sees(army.pos):
 		return false
+	if Veil.hides(content, state, army):
+		return _lookers.any(func(looker: ArmyState) -> bool: return Veil.pierces(content, state, looker, army))
 	if not Stealth.concealed(content, state, army):
 		return true
 	return _spots.any(func(spot: Vector4i) -> bool:

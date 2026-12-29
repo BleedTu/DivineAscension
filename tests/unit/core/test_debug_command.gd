@@ -151,3 +151,13 @@ func test_next_level_gives_every_unit_its_next_experience_level() -> void:
 		assert_eq(Experience.level_of(core.content, unit), 1)
 	assert_true(core.submit(_cheat("level_up")).ok)
 	assert_eq(Experience.level_of(core.content, army.units[1]), 2)
+
+
+func test_every_button_of_the_panel_sends_a_cheat_that_exists() -> void:
+	var finder: RegEx = RegEx.create_from_string("_cheat\\(\"([a-z_]+)\"\\)")
+	var sent: PackedStringArray = PackedStringArray()
+	for found: RegExMatch in finder.search_all(FileAccess.get_file_as_string("res://game/ui/debug_panel.gd")):
+		sent.append(found.get_string(1))
+	assert_gt(sent.size(), 10)
+	for action: String in sent:
+		assert_true(DebugCommand.ACTIONS.has(action), action)

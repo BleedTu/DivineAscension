@@ -27,6 +27,14 @@ static func from_dict(data: Dictionary) -> Command:
 			return HireMercenaryCommand.from_fields(data)
 		EndTurnCommand.TYPE:
 			return EndTurnCommand.from_fields(data)
+		BuildShipCommand.TYPE:
+			return BuildShipCommand.from_fields(data)
+		PirateDealCommand.TYPE:
+			return PirateDealCommand.from_fields(data)
+		AtoneCommand.TYPE:
+			return AtoneCommand.from_fields(data)
+		RaiseCaravanCommand.TYPE:
+			return RaiseCaravanCommand.from_fields(data)
 		RecruitCommand.TYPE:
 			return RecruitCommand.from_fields(data)
 		CastRitualCommand.TYPE:
@@ -57,10 +65,24 @@ static func from_dict(data: Dictionary) -> Command:
 			return BuildCommand.from_fields(data)
 		WorkCommand.TYPE:
 			return WorkCommand.from_fields(data)
+		CultOrderCommand.TYPE:
+			return CultOrderCommand.from_fields(data)
+		LeviathanCommand.TYPE:
+			return LeviathanCommand.from_fields(data)
+		InfiltrateCommand.TYPE:
+			return InfiltrateCommand.from_fields(data)
+		ChangingCommand.TYPE:
+			return ChangingCommand.from_fields(data)
+		SetHungerCommand.TYPE:
+			return SetHungerCommand.from_fields(data)
 		SetShareCommand.TYPE:
 			return SetShareCommand.from_fields(data)
 		GrowCommand.TYPE:
 			return GrowCommand.from_fields(data)
+		SetCaravansCommand.TYPE:
+			return SetCaravansCommand.from_fields(data)
+		SetStandingCommand.TYPE:
+			return SetStandingCommand.from_fields(data)
 		SetTaxCommand.TYPE:
 			return SetTaxCommand.from_fields(data)
 		ChooseRulerCommand.TYPE:

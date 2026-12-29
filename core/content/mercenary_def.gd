@@ -18,6 +18,10 @@ var goods: Dictionary[String, int] = {}
 var chance: int = 0
 ## Whether they can be experienced ([MercenaryDef.Level]).
 var seasoned: bool = true
+## Of which race they are who offer themselves only to players who rule their people, and come to its towns; "" for all others. With
+## [member kin_only] only to those whom a marriage made their kin ([Marriage]).
+var race: String = ""
+var kin_only: bool = false
 
 
 ## A level of experience mercenaries can have: its id among the levels in data/rules.json, how often (percent of all bands) and what
@@ -53,6 +57,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> MercenaryD
 	for key: Variant in wanted:
 		def.goods[str(key)] = DictRead.get_int(wanted, str(key))
 	def.seasoned = DictRead.get_bool(data, "seasoned", true)
+	def.race = DictRead.get_string(data, "race")
+	def.kin_only = DictRead.get_bool(data, "kin_only", false)
 	if def.id.is_empty():
 		errors.append("mercenary offer without an id")
 	if def.each <= 0:

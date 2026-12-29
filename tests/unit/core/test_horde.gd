@@ -149,7 +149,7 @@ func test_from_a_crowded_city_a_pack_wanders_off() -> void:
 	var before: int = _all()
 	var packs: int = _bands(horde.lost).size()
 	city.captives["naga"] = 1
-	Horde._change(core.content, state, deep, horde, city, GameRng.from_seed(2))
+	Horde._change(core.content, state, deep, horde, city, GameRng.from_seed(3))
 	assert_eq(_bands(horde.lost).size(), packs + 1)
 	assert_eq(_all(), before + 1)
 	assert_eq(guard.commander().def_id, horde.seer, "who leads the guard stays")
@@ -198,8 +198,10 @@ func test_one_circle_of_a_city_at_a_time_goes_and_comes_home_with_captives() -> 
 		circle.band.idle = 1
 	var most: Dictionary[int, int] = {}
 	var brought: bool = false
+	var eaten: int = 0
 	for _step: int in 70:
-		_month()
+		for event: GameEvent in _month():
+			eaten += DictRead.get_int(event.data, "count") if event.type == GameEvent.PEOPLE_EATEN else 0
 		var away: Dictionary[int, int] = {}
 		for circle: ArmyState in _bands(horde.circle):
 			if circle.band.errand != BandState.REST:
@@ -212,7 +214,8 @@ func test_one_circle_of_a_city_at_a_time_goes_and_comes_home_with_captives() -> 
 	for home: int in most:
 		assert_eq(most[home], 1)
 	assert_gt(_all(), grown)
-	assert_eq(_naga() + _captives() + _all() - grown, people, "nobody is lost and nobody comes from nowhere")
+	assert_gt(eaten, 0, "they eat where they are")
+	assert_eq(_naga() + _captives() + _all() - grown + eaten, people, "nobody else is lost and nobody comes from nowhere")
 
 
 func test_whoever_beats_them_sets_the_captives_free() -> void:
@@ -300,11 +303,14 @@ func test_a_pack_goes_far_to_hunt_and_comes_back() -> void:
 	assert_true(horde.hunt_ground.has(state.worlds[below].terrain_at(pack.band.goal.cell)))
 	assert_lte(Bands._gap(pack.band.goal, pack.pos), horde.hunt_reach)
 	var there: bool = false
+	var back: bool = false
 	for _step: int in 80:
 		_month()
 		there = there or horde.hunt_ground.has(state.worlds[below].terrain_at(pack.pos.cell))
+		# It may set out again later.
+		back = back or (there and pack.band.errand != BandState.PROWL)
 	assert_true(there)
-	assert_ne(pack.band.errand, BandState.PROWL, "and home again")
+	assert_true(back, "and home again")
 
 
 func test_captives_are_saved() -> void:

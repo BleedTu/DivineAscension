@@ -51,15 +51,7 @@ class Kind:
 
 	## What the [param index]th of them fights as.
 	func troop_at(index: int) -> String:
-		var parts: int = 0
-		for unit_id: String in troops:
-			parts += troops[unit_id]
-		var at: int = posmod(index, maxi(parts, 1))
-		for unit_id: String in troops:
-			at -= troops[unit_id]
-			if at < 0:
-				return unit_id
-		return ""
+		return RebellionsDef.pick(troops, index)
 
 ## Months without a rebellion after one is over.
 var calm: int = 6
@@ -102,6 +94,19 @@ var bold: int = 10
 var bold_months: int = 24
 var promise_months: int = 24
 var kinds: Dictionary[String, Kind] = {}
+
+
+## The [param index]th of a group made of [param troops] (unit id -> parts).
+static func pick(troops: Dictionary[String, int], index: int) -> String:
+	var parts: int = 0
+	for unit_id: String in troops:
+		parts += troops[unit_id]
+	var at: int = posmod(index, maxi(parts, 1))
+	for unit_id: String in troops:
+		at -= troops[unit_id]
+		if at < 0:
+			return unit_id
+	return ""
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> RebellionsDef:

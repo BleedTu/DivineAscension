@@ -10,6 +10,7 @@ extends RefCounted
 ## It never targets the armies or sites of a player it is friendly or allied with ([Relations]), and only armies
 ## of players who may attack it threaten its citadels; it does not declare war yet.
 ##
+## Where a way over the sea is better it sails ([SeaPlanner]).
 ## In games with regions it also puts their people to work and has builders put up buildings ([LandPlanner]).
 ##
 ## Responsible for: playing a whole turn for one player through ordinary commands (no special access).
@@ -60,6 +61,8 @@ const OPEN_WAY_SCORE: float = 3000.0
 const HEAL_SCORE: float = 1000.0
 ## Destroying a camp for good, before anything else: left behind, its independents would only come back.
 const RAZE_SCORE: float = 1000.0
+## What an item that may lie in a place emptied once is worth to it.
+const LOOT_VALUE: float = 40.0
 ## What a site with a trait (an inn, hot springs) is worth besides its income.
 const TRAIT_VALUE: float = 8.0
 ## What taking back a site from rebels who fight the bot is worth besides, and destroying their camp.
@@ -74,7 +77,7 @@ const REBEL_CAMP_VALUE: float = 250.0
 static func _gather_leaderless(core: GameCore, player_id: int) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	for band: ArmyState in core.state.armies_of(player_id, true):
-		if not band.leaderless():
+		if not band.leaderless() or band.band != null:
 			continue
 		var post: SiteState = core.state.site_at(band.pos)
 		if post != null and post.owner == player_id and post.building == 0 and core.content.get_site(post.def_id).crew >= band.size():
@@ -109,6 +112,8 @@ static func play_turn(core: GameCore, player_id: int, attack_players: bool = fal
 		events.append_array(LandPlanner.make_room(core, player_id))
 		_wanted = LandPlanner.spots(core, player_id)
 		events.append_array(LandPlanner.direct_builders(core, player_id, _wanted))
+		events.append_array(TradePlanner.outfit(core, player_id))
+		events.append_array(PiratePlanner.deal(core, player_id))
 	events.append_array(_equip_items(core, player_id))
 	events.append_array(_cast_rituals(core, player_id, attack_players))
 	events.append_array(_equip_items(core, player_id))
@@ -146,7 +151,8 @@ static func _man_walls(core: GameCore, player_id: int) -> Array[GameEvent]:
 			var threat: float = 0.0
 			var shooting: float = 0.0
 			for foe: ArmyState in core.state.armies_within(army.pos.world, Rect2i(army.pos.cell - Vector2i.ONE * WALL_WATCH, Vector2i.ONE * (WALL_WATCH * 2 + 1))):
-				if foe.owner != player_id and Relations.can_attack(core.content, core.state, foe.owner, player_id):
+				if foe.owner != player_id and Relations.can_attack(core.content, core.state, foe.owner, player_id) \
+						and not Veil.hides(core.content, core.state, foe):
 					if _power_of(core, foe) > threat:
 						threat = _power_of(core, foe)
 						shooting = _part(core, foe, true)
@@ -496,6 +502,11 @@ static func _ritual_choice(core: GameCore, army: ArmyState, rituals: Array[Ritua
 			RitualDef.SUMMON:
 				var unit: UnitDef = core.content.get_unit(ritual.unit)
 				score = unit.power() * ritual.count if unit != null else 0.0
+			RitualDef.CHANGE:
+				score = 500.0
+			RitualDef.SACRIFICE:
+				# Only what costs no captives: those it turns into soldiers.
+				score = 400.0 if ritual.others > 0 or not ritual.unit.is_empty() else 0.0
 			RitualDef.TRAIN:
 				var raw: UnitDef = core.content.get_unit(ritual.from)
 				var trained: UnitDef = core.content.get_unit(ritual.unit)
@@ -622,7 +633,7 @@ static func _hire_commander(core: GameCore, player: PlayerState, site: SiteState
 	for offer_id: String in player.offers:
 		var offer: MercenaryDef = core.content.get_mercenary(offer_id)
 		var def: UnitDef = core.content.get_unit(offer.unit) if offer != null else null
-		if def == null or not def.commander:
+		if def == null or not def.commander or not offer.race.is_empty():
 			continue
 		var reserve: Dictionary[String, int] = {}
 		var price: Dictionary[String, int] = Mercenaries.terms(core.content, core.state, player.id, offer).cost()
@@ -677,6 +688,42 @@ static func _affords(player: PlayerState, cost: Dictionary[String, int], saved: 
 	return true
 
 
+## What a site is worth to an army that could take it ([method prospect]).
+class Prospect:
+	var value: float = 0.0
+	var guard_power: float = 0.0
+	## A player's garrison or army stands there.
+	var by_player: bool = false
+	## The power of the armies already ordered against it.
+	var joining: float = 0.0
+
+	## Its value for the way there of [param distance] action points.
+	func score(distance: float) -> float:
+		return (value + 5.0) / (1.0 + distance) / (1.0 + guard_power / 200.0)
+
+
+## What [param site] is worth to armies of [param power] of [param player_id]; null when it is too strong for them or nothing is to be had there.
+static func prospect(core: GameCore, player_id: int, site: SiteState, power: float, attack_players: bool) -> Prospect:
+	var state: GameState = core.state
+	var found: Prospect = Prospect.new()
+	var defenders: Array[ArmyState] = ConquestRules.hostile_armies_at(core.content, state, site.pos, player_id)
+	found.guard_power = ConquestRules.garrison_power(core.content, state, site, player_id)
+	found.by_player = found.guard_power > 0.0
+	for defender: ArmyState in defenders:
+		found.guard_power += _power_of(core, defender)
+		found.by_player = found.by_player or defender.owner >= 0
+	found.guard_power *= ConquestRules.wall_factor(core.content, site)
+	if (found.by_player or site.owner >= 0) and not attack_players and not _our_rebels(state, player_id, site.owner):
+		return null
+	found.joining = _joining_power(core, player_id, site.pos)
+	if found.guard_power * SAFETY > power + found.joining:
+		return null
+	found.value = _site_value(core.content, state, site, player_id, defenders, attack_players)
+	if _decreed(core, player_id, site.id):
+		found.value = found.value * 2.0 + DECREE_BONUS
+	return null if found.value <= 0.0 and defenders.is_empty() else found
+
+
 ## Moves [param army] toward the target it picks. Its stack (the player's other armies on its tile that can still
 ## move) counts toward what it can beat: when the target is too strong for it alone, the strongest of the stack
 ## march with it until together they are strong enough, in one group move, as a player would (each commander
@@ -684,6 +731,9 @@ static func _affords(player: PlayerState, cost: Dictionary[String, int], saved: 
 static func _move_army(core: GameCore, player_id: int, army: ArmyState, attack_players: bool) -> Array[GameEvent]:
 	if army.ap <= 0:
 		return []
+	if SeaPlanner.at_sea(core, army):
+		var course: Command = SeaPlanner.sail(core, player_id, army, attack_players)
+		return _march(core, course, [army] as Array[ArmyState]) if course != null else ([] as Array[GameEvent])
 	var state: GameState = core.state
 	var here: Vector3i = Pathfinder.node(army.pos)
 	var graph: Pathfinder.Graph = MovementRules.graph_of(core.content, state)
@@ -705,6 +755,12 @@ static func _move_army(core: GameCore, player_id: int, army: ArmyState, attack_p
 		# target would otherwise turn back every time).
 		far = Pathfinder.reachable(graph, here, WHOLE_MAP, MovementRules.blocked_for(core.content, state, player_id))
 		target = _pick_target(core, player_id, army, far, attack_players, stack_power)
+	if SeaPlanner.ships_wait(core, player_id) and SeaPlanner.can_embark(core, army):
+		var aboard: Command = SeaPlanner.embark(core, player_id, army, far, target, attack_players)
+		if aboard != null:
+			var ashore: Array[GameEvent] = SeaPlanner.lighten(core, army, aboard)
+			ashore.append_array(_march(core, aboard, [army] as Array[ArmyState]))
+			return ashore
 	if target == here:
 		return []
 	var marching: Array[ArmyState] = [army]
@@ -787,40 +843,28 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 	var grounded: bool = stays_grounded(core.content, state, player_id, army)
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
+		if site.hidden:
+			continue
 		if grounded and not state.worlds[site.pos.world].drifts.is_empty():
 			continue
 		if far.cost_to(Pathfinder.node(site.pos)) < 0 or not _willing(core, player_id, site.owner):
 			continue
-		var defenders: Array[ArmyState] = ConquestRules.hostile_armies_at(core.content, state, site.pos, player_id)
-		var guard_power: float = ConquestRules.garrison_power(core.content, core.state, site, player_id)
-		var guarded_by_player: bool = guard_power > 0.0
-		for defender: ArmyState in defenders:
-			guard_power += _power_of(core, defender)
-			guarded_by_player = guarded_by_player or defender.owner >= 0
-		guard_power *= ConquestRules.wall_factor(core.content, site)
-		if (guarded_by_player or site.owner >= 0) and not attack_players and not _our_rebels(core.state, player_id, site.owner):
-			continue
-		var joining: float = _joining_power(core, player_id, site.pos)
-		if guard_power * SAFETY > power + joining:
+		var chance: Prospect = prospect(core, player_id, site, power, attack_players)
+		if chance == null:
 			continue
 		var goal: Vector3i = Pathfinder.node(site.pos)
-		if guard_power > 0.0 and joining >= guard_power * SAFETY:
+		if chance.guard_power > 0.0 and chance.joining >= chance.guard_power * SAFETY:
 			# Enough armies are already ordered against it. Against monsters and garrisons the others go elsewhere;
 			# a rival's army could still slip away before the attack lands, so they stand on its ways out.
-			if not guarded_by_player:
+			if not chance.by_player:
 				continue
 			goal = _way_out(core, far, goal)
 			if goal == NOWHERE:
 				continue
-		var value: float = _site_value(core.content, state, site, player_id, defenders, attack_players)
-		if _decreed(core, player_id, site_id):
-			value = value * 2.0 + DECREE_BONUS
-		if value <= 0.0 and defenders.is_empty():
-			continue
 		var distance: int = far.cost_to(goal)
 		if distance < 0:
 			continue
-		var score: float = (value + 5.0) / (1.0 + distance) / (1.0 + guard_power / 200.0)
+		var score: float = chance.score(distance)
 		if score > best_score:
 			best_score = score
 			best = goal
@@ -881,7 +925,7 @@ static func _ride(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 		var wanted: Array[Vector2i] = []
 		var ways: Array[Vector2i] = []
 		for site: SiteState in state.sites.values():
-			if site.pos.world != world or far.cost_to(Pathfinder.node(site.pos)) >= 0:
+			if site.unseen_by(player_id) or site.pos.world != world or far.cost_to(Pathfinder.node(site.pos)) >= 0:
 				continue
 			if _willing(core, player_id, site.owner) and _beatable(core, player_id, site, power):
 				wanted.append_array(_firm_ground(core.content, map, site.pos.cell))
@@ -1130,6 +1174,11 @@ static func _site_value(content: ContentDB, state: GameState, site: SiteState, p
 				value += BREAK_GOAL_VALUE
 	for resource_id: String in def.bounty:
 		value += def.bounty[resource_id] if not site.cleared else 0
+	if def.plunder != null:
+		# Taken once, by whoever comes first.
+		for resource_id: String in def.plunder.goods:
+			value += (def.plunder.goods[resource_id].x + def.plunder.goods[resource_id].y) * 0.5 * content.resource_value(resource_id)
+		value += LOOT_VALUE * def.loot_chance / 100.0
 	if not def.traits.is_empty() and not def.is_camp():
 		value += TRAIT_VALUE
 	if _our_rebels(state, player_id, site.owner):

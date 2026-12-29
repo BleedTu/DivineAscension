@@ -131,6 +131,12 @@ func test_the_same_seed_makes_the_same_regions_on_the_same_land() -> void:
 	plain_setup.regions = false
 	var plain: GameCore = GameCore.new_game(TestFixtures.content(), plain_setup)
 	assert_null(plain.state.worlds[0].regions)
+	# Islands come with the regions and take a little of the coast.
+	var realm: WorldDef = TestFixtures.content().get_world("mortal_realm")
+	var islands: IslandsDef = realm.islands
+	realm.islands = null
+	core = GameCore.new_game(TestFixtures.content(), _setup(5))
+	realm.islands = islands
 	var land: WorldMap = core.state.worlds[0]
 	for tile: int in land.width * land.height:
 		var cell: Vector2i = Vector2i(tile % land.width, floori(float(tile) / land.width))
@@ -149,7 +155,7 @@ func test_a_home_starts_as_strong_as_can_be() -> void:
 			var map: RegionMap = core.state.worlds[0].regions
 			assert_eq(map.strength_at(player.id, map.tile_of(home.pos.cell)), 100)
 			assert_eq(RegionControl.strongest_at(core.content, core.state, player.id, 0, home.pos.cell)[0], player.id)
-			assert_gt(RegionControl.goods_of(core.state, player.id, home), 50, "whoever lives next door")
+			assert_gt(RegionControl.goods_of(core.content, core.state, player.id, home), 50, "whoever lives next door")
 
 
 func test_a_saved_game_keeps_its_regions_and_replays() -> void:

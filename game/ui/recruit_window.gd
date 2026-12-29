@@ -25,7 +25,7 @@ const NUMBER_WIDTH: float = 68.0
 const COLUMN_GAP: int = 10
 ## The least the map is high, and the most the sites to pick from are before they scroll.
 const HEADER_INK: Color = Color(0.42, 0.27, 0.12)
-const MAP_HEIGHT: float = 170.0
+const MAP_HEIGHT: float = 110.0
 const ICONS_HEIGHT: float = 96.0
 
 var site_id: int = -1
@@ -48,7 +48,8 @@ static func recruit_sites() -> Array[SiteState]:
 		return found
 	var state: GameState = Game.core.state
 	for site: SiteState in state.sites_of(state.current().id):
-		if Game.content.get_site(site.def_id) != null and RecruitCommand.slots_at(Game.content, state, site) > 0:
+		if Game.content.get_site(site.def_id) != null and (RecruitCommand.slots_at(Game.content, state, site) > 0 or BuildShipCommand.builds_at(Game.content, site) \
+				or RaiseCaravanCommand.raises_at(Game.content, site)):
 			found.append(site)
 	return found
 
@@ -93,8 +94,15 @@ func refresh() -> void:
 	var list: VBoxContainer = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 1)
 	list.custom_minimum_size = Vector2(WIDTH, 0)
-	_list_recruits(list, state, player, site)
-	if Game.content.get_site(site.def_id).recruit:
+	if RecruitCommand.slots_at(Game.content, state, site) > 0:
+		_list_recruits(list, state, player, site)
+	if BuildShipCommand.builds_at(Game.content, site):
+		_list_ships(list, state, player, site)
+	if RaiseCaravanCommand.raises_at(Game.content, site):
+		_list_caravans(list, state, player, site)
+	if Game.content.get_site(site.def_id).recruit or Array(player.offers).any(func(id: String) -> bool:
+			var known: MercenaryDef = Game.content.get_mercenary(id)
+			return known != null and Mercenaries.come_to(Game.content, state, known, site)):
 		_list_mercenaries(list, state, player, site)
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -143,8 +151,9 @@ func _location(state: GameState, site: SiteState, sites: Array[SiteState]) -> VB
 	var facts: HBoxContainer = HBoxContainer.new()
 	facts.add_theme_constant_override("separation", 22)
 	column.add_child(facts)
-	facts.add_child(_fact("recruits", "%d / %d" % [slots, all],
-		Lang.n("%d recruitment left this month, of %d.", "%d recruitments left this month, of %d.", slots) % [slots, all]))
+	if all > 0:
+		facts.add_child(_fact("recruits", "%d / %d" % [slots, all],
+			Lang.n("%d recruitment left this month, of %d.", "%d recruitments left this month, of %d.", slots) % [slots, all]))
 	var region: RegionMap.Region = Population.region_at(state, site.pos)
 	if region != null:
 		facts.add_child(_fact("people", "%d" % region.free_people(),
@@ -250,10 +259,12 @@ static func region_less(state: GameState, site: SiteState) -> bool:
 
 func _list_recruits(list: VBoxContainer, state: GameState, player: PlayerState, site: SiteState) -> void:
 	var faction: FactionDef = Game.content.get_faction(player.faction_id)
-	var offered: PackedStringArray = faction.recruits.duplicate() if faction != null else PackedStringArray()
+	var offered: PackedStringArray = Governance.recruits_at(Game.content, state, player, site)
+	if offered.is_empty():
+		list.add_child(Parchment.label(Lang.t("As they live now, none of the people here may serve you."), Parchment.FADED_INK, 14))
 	for unit_id: String in offered:
 		var unit: UnitDef = Game.content.get_unit(unit_id)
-		if unit == null or (unit.commander and not Game.content.get_site(site.def_id).recruit) or (unit.builder and region_less(state, site)):
+		if unit == null or (unit.commander and faction.recruits.has(unit_id) and not Game.content.get_site(site.def_id).recruit) or (unit.builder and region_less(state, site)):
 			continue
 		var command: RecruitCommand = RecruitCommand.create(player.id, site.id, unit_id, army_id)
 		# The command's own check: slots and money.
@@ -267,6 +278,45 @@ func _list_recruits(list: VBoxContainer, state: GameState, player: PlayerState, 
 		list.add_child(row)
 
 
+## The ships built at this dock.
+func _list_ships(list: VBoxContainer, state: GameState, player: PlayerState, site: SiteState) -> void:
+	var yard: SiteDef.Yard = Game.content.get_site(site.def_id).ships
+	var band: PanelContainer = Parchment.band(Lang.t("Ships"))
+	band.tooltip_text = Lang.t("One a month. It takes a builder on the spot, for the rest of their month.") if yard.builder else Lang.t("One a month.")
+	list.add_child(band)
+	for unit_id: String in yard.kinds:
+		var ship: UnitDef = Game.content.get_unit(unit_id)
+		if not BuildShipCommand.known_to(Game.content, state, player.id, ship):
+			continue
+		var command: BuildShipCommand = BuildShipCommand.create(player.id, site.id, unit_id)
+		var check: CommandResult = command.validate(Game.content, state)
+		var row: Button = _row(ship, 1, ship.name, ship.cost, 0, check, func() -> void: Game.submit(command))
+		if check.ok:
+			row.tooltip_text = Lang.t("Room for %d. It waits on the water beside the dock; go aboard from the coast.") % ship.carries
+			if ship.holds > 0:
+				row.tooltip_text += "\n" + Lang.t("It holds %d captives besides those the soldiers drag along.") % ship.holds
+		list.add_child(row)
+
+
+## The caravan of this market, and how many it has.
+func _list_caravans(list: VBoxContainer, state: GameState, player: PlayerState, site: SiteState) -> void:
+	var rules: TradeDef = Game.content.guild.trade
+	var band: PanelContainer = Parchment.band(Lang.t("Caravans (%d of %d)") % [Merchants.caravans_of(Game.content, state, site), rules.own.most])
+	band.tooltip_text = Lang.t("A caravan travels on its own to towns, villages and other places of trade, sells there and brings the gold home: the farther, the more. Robbers go for it.")
+	list.add_child(band)
+	var command: RaiseCaravanCommand = RaiseCaravanCommand.create(player.id, site.id)
+	var check: CommandResult = command.validate(Game.content, state)
+	var many: int = 0
+	var face: UnitDef = null
+	for unit_id: String in rules.own.units:
+		face = Game.content.get_unit(unit_id) if face == null else face
+		many += rules.own.units[unit_id]
+	var row: Button = _row(face, many, Game.content.bands[rules.own.band].name, rules.cost, 0, check, func() -> void: Game.submit(command))
+	if check.ok:
+		row.tooltip_text = Lang.t("It sets out next month. You cannot give it orders.")
+	list.add_child(row)
+
+
 ## This month's mercenary offers: hired at this site, into the army here.
 func _list_mercenaries(list: VBoxContainer, state: GameState, player: PlayerState, site: SiteState) -> void:
 	var band: PanelContainer = Parchment.band(Lang.t("Mercenaries this month") if not player.offers.is_empty() else Lang.t("No mercenaries this month"))
@@ -274,7 +324,7 @@ func _list_mercenaries(list: VBoxContainer, state: GameState, player: PlayerStat
 	list.add_child(band)
 	for offer_id: String in player.offers:
 		var offer: MercenaryDef = Game.content.get_mercenary(offer_id)
-		if offer == null:
+		if offer == null or not Mercenaries.come_to(Game.content, state, offer, site):
 			continue
 		var command: HireMercenaryCommand = HireMercenaryCommand.create(player.id, offer_id, site.id, army_id)
 		var check: CommandResult = command.validate(Game.content, state)

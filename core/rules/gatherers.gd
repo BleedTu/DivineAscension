@@ -189,7 +189,8 @@ static func _in_danger(content: ContentDB, state: GameState, army: ArmyState) ->
 static func _is_foe(content: ContentDB, state: GameState, army: ArmyState, other: ArmyState) -> bool:
 	if other.owner < 0:
 		return other.band != null
-	return other.owner != army.owner and Relations.at_war(content, state, army.owner, other.owner)
+	return other.owner != army.owner and Relations.at_war(content, state, army.owner, other.owner) \
+		and (not Veil.hides(content, state, other) or Veil.pierces(content, state, army, other))
 
 
 ## A month's walk toward [member BandState.goal]: past other sites and armies, stopping only where nobody is. The way is planned once.

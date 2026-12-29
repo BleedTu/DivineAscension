@@ -36,12 +36,15 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var army: ArmyState = state.get_army(army_id)
 	var from: WorldPos = army.pos.duplicate_pos()
+	# Ships stay on the water, and wait.
+	Ships.leave(content, state, army)
 	army.pos = Depths.other_side(content, state, army.pos)
 	army.spend_all()
 	army.goal = null
 	army.waits = not army.works.is_empty()
 	var events: Array[GameEvent] = [GameEvent.make(GameEvent.ARMY_MOVED, {"army": army_id, "from": from.to_dict(), "to": army.pos.to_dict(),
 		"path": [[army.pos.cell.x, army.pos.cell.y, army.pos.world]]}), ConquestRules.gate_crossed(army, from.world)]
+	events.append_array(Ships.board(content, state, army))
 	events.append_array(ConquestRules.enter(content, state, army))
 	return events
 

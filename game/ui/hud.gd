@@ -112,8 +112,23 @@ func _place_message() -> void:
 	_layout.place_message()
 
 
+## [param text] in as many lines as it takes to stay well inside the window.
+func _in_lines(text: String) -> String:
+	var font: Font = _message.get_theme_font("font")
+	var font_size: int = _message.get_theme_font_size("font_size")
+	var widest: float = get_viewport().get_visible_rect().size.x * 0.75
+	var lines: PackedStringArray = PackedStringArray([""])
+	for word: String in text.split(" "):
+		var longer: String = word if lines[-1].is_empty() else lines[-1] + " " + word
+		if font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > widest and not lines[-1].is_empty():
+			lines.append(word)
+		else:
+			lines[-1] = longer
+	return "\n".join(lines)
+
+
 func show_message(text: String) -> void:
-	_message.text = text
+	_message.text = _in_lines(text)
 	_message.visible = true
 	_message_time = MESSAGE_SECONDS
 	_place_message()
@@ -330,6 +345,7 @@ func _build() -> void:
 	_fps = FpsLabel.add_to(root, 58)
 
 	_message = _outlined_label(20)
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.visible = false
 	root.add_child(_message)
 
@@ -377,6 +393,7 @@ func _build() -> void:
 	_tile_window.region_requested.connect(_region_window.open)
 	_tile_window.goto_requested.connect(_go_to)
 	_tile_window.onlook_requested.connect(onlook_requested.emit)
+	_tile_window.swim_requested.connect(_choose_swim)
 	_tile_window.recruit_requested.connect(func(site_id: int) -> void:
 		_close_land_windows()
 		_recruit_window.open(site_id, map_view.selected_army))
@@ -768,7 +785,8 @@ func _on_events(events: Array[GameEvent]) -> void:
 			GameEvent.ATTACK_ORDERED:
 				if DictRead.get_int(event.data, "owner") == human:
 					show_message(Lang.t("Attack ordered: the battle is fought when the month ends."))
-				elif DictRead.get_int(event.data, "owner") == GameState.NEUTRAL or _are_rebels(DictRead.get_int(event.data, "owner")):
+				elif DictRead.get_int(event.data, "owner") == GameState.NEUTRAL or _are_rebels(DictRead.get_int(event.data, "owner")) \
+						or Pirates.is_seat(Game.content, Game.core.state, DictRead.get_int(event.data, "owner")):
 					var warning: String = _threat_text(event.data, human)
 					if not warning.is_empty():
 						_say(warning)
@@ -792,11 +810,73 @@ func _on_events(events: Array[GameEvent]) -> void:
 				if not realm_news.is_empty():
 					_say(realm_news)
 					_chronicle.add(realm_news)
+			GameEvent.PEOPLE_EATEN, GameEvent.DEAD_EATEN:
+				var meal_news: String = meal_text(event, human)
+				if not meal_news.is_empty():
+					_say(meal_news)
+					_chronicle.add(meal_news)
 			GameEvent.PEOPLE_TAKEN, GameEvent.CAPTIVES_FREED:
 				var horde_news: String = horde_text(event, human)
 				if not horde_news.is_empty():
 					_say(horde_news)
 					_chronicle.add(horde_news)
+			GameEvent.STRANGERS_RULED:
+				if player_id == human:
+					var ruled: String = Lang.t("%s: the %s there obey you now. Decide how they live (K, Population).") % [
+						RegionInfo.name_of(DictRead.get_int(event.data, "world"), DictRead.get_int(event.data, "region")), RegionInfo.race_name(DictRead.get_string(event.data, "race"))]
+					_say(ruled)
+					_chronicle.add(ruled)
+			GameEvent.QUEEN_WED:
+				if player_id == human:
+					var wed: String = Lang.t("The Queen of the %s is your faction's now, with all her land, people and armies.") % RegionInfo.race_name(DictRead.get_string(event.data, "race"))
+					_say(wed)
+					_chronicle.add(wed)
+			GameEvent.CARAVAN_LOST:
+				if player_id == human:
+					var gone: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
+					_say(Lang.t("The kelp caravan of %s did not come back. The next one is bigger and better guarded.") % (TownNames.of(Game.content, gone) if gone != null else ""))
+			GameEvent.MERCHANTS_PAID, GameEvent.CARAVAN_HOME, GameEvent.MERCHANTS_BANNED, GameEvent.CARAVAN_RAISED, GameEvent.MERCHANTS_BACK:
+				if player_id == human:
+					var trade_news: String = trade_text(event)
+					if event.type != GameEvent.MERCHANTS_PAID:
+						_say(trade_news)
+					_chronicle.add(trade_news)
+			GameEvent.PIRATES_PAID, GameEvent.PIRATES_HIRED, GameEvent.SLAVES_BOUGHT, GameEvent.PIRATES_BACK:
+				if player_id == human:
+					var pirate_news: String = pirate_text(event)
+					_say(pirate_news)
+					_chronicle.add(pirate_news)
+			GameEvent.SHIP_BUILT:
+				if player_id == human:
+					var berth: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+					_say(Lang.t("%s built: it waits on the water at (%d, %d).") % [Game.content.get_unit(DictRead.get_string(event.data, "unit")).name, berth.cell.x, berth.cell.y])
+			GameEvent.SHIPS_TAKEN:
+				if human in [player_id, DictRead.get_int(event.data, "from", -99)]:
+					var ships: int = DictRead.get_int(event.data, "count")
+					var bay: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+					var stolen: String = Lang.n("You took %d ship at (%d, %d).", "You took %d ships at (%d, %d).", ships) % [ships, bay.cell.x, bay.cell.y]
+					if player_id != human:
+						stolen = Lang.n("%s took %d of your ships at (%d, %d).", "%s took %d of your ships at (%d, %d).", ships) % [_owner_name(player_id), ships, bay.cell.x, bay.cell.y]
+					_say(stolen)
+					_chronicle.add(stolen)
+			GameEvent.SHIP_SUNK:
+				if DictRead.get_int(event.data, "owner", -99) == human:
+					var grave: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+					var sank: String = Lang.t("Your ship sank at (%d, %d).") % [grave.cell.x, grave.cell.y]
+					_say(sank)
+					_chronicle.add(sank)
+			GameEvent.VENGEANCE:
+				if player_id == human:
+					var paid_back: String = vengeance_text(event)
+					_say(paid_back)
+					_chronicle.add(paid_back)
+			GameEvent.CARAVANS_SET:
+				if player_id == human:
+					_say(Lang.t("The Naga send caravans for kelp again.") if DictRead.get_bool(event.data, "on") else Lang.t("The caravans come home. Your store feeds the Naga now."))
+			GameEvent.STANDING_SET:
+				if player_id == human:
+					_chronicle.add(Lang.t("The %s in your regions live as %s from now on.") % [RegionInfo.race_name(DictRead.get_string(event.data, "race")),
+						Game.content.classes.standing_named(DictRead.get_string(event.data, "standing")).name])
 			GameEvent.EGGS_TAKEN:
 				if player_id == human:
 					var eaten: int = DictRead.get_int(event.data, "food")
@@ -870,7 +950,7 @@ func _on_events(events: Array[GameEvent]) -> void:
 						var offer: MercenaryDef = Game.content.get_mercenary(offer_id)
 						if offer != null:
 							offers.append(Mercenaries.describe(Game.content, Game.core.state, human, offer))
-					_say(Lang.t("Mercenaries offer their swords (hire them at a citadel): %s.") % "; ".join(offers))
+					_say(Lang.t("Mercenaries offer their swords (B to hire them): %s.") % "; ".join(offers))
 			GameEvent.MERCENARY_HIRED:
 				if player_id == human:
 					var hired: UnitDef = Game.content.get_unit(DictRead.get_string(event.data, "unit"))
@@ -881,6 +961,33 @@ func _on_events(events: Array[GameEvent]) -> void:
 				if player_id == human:
 					var ritual: RitualDef = Game.content.get_ritual(DictRead.get_string(event.data, "ritual"))
 					_say("%s: %s" % [ritual.name, RitualMenu.describe(ritual)] if ritual != null else Lang.t("Ritual cast."))
+			GameEvent.CAPTIVES_TAKEN, GameEvent.WATER_TURNED, GameEvent.HERALD_CHANGED, GameEvent.CUBE_LOST, GameEvent.CUBE_RISEN, GameEvent.POOL_SPAWNED, GameEvent.ALTAR_FED, \
+					GameEvent.STARS_ASK, GameEvent.CULTIST_MADE, GameEvent.CULTIST_RITE, GameEvent.FLESH_WOVEN, GameEvent.DREAMT, \
+					GameEvent.STARS_READ, GameEvent.OFFERING_ANSWERED, GameEvent.GOD_TOOK_BACK, GameEvent.ANCIENTS_JOINED, \
+					GameEvent.RUINS_SEARCHED:
+				if player_id == human:
+					var dreamt: String = cult_text(event)
+					_say(dreamt)
+					var in_vain: bool = event.type == GameEvent.RUINS_SEARCHED and DictRead.get_string(event.data, "item").is_empty()
+					if not in_vain and not [GameEvent.CAPTIVES_TAKEN, GameEvent.ALTAR_FED, GameEvent.STARS_ASK, GameEvent.STARS_READ].has(event.type):
+						_chronicle.add(dreamt)
+			GameEvent.AGENT_HID, GameEvent.SECRET_SITE_FOUND, GameEvent.AGENT_FOUND, GameEvent.TOWN_RISES, GameEvent.CHANGING_CAME, GameEvent.CHANGING_ROSE, \
+					GameEvent.SITE_SABOTAGED, GameEvent.CHANGING_FOUND, GameEvent.CHANGING_PURGED, GameEvent.VEIL_PIERCED, GameEvent.DOCK_FOUND, GameEvent.STRANGER_FELT:
+				var whispered: String = secret_text(event, human)
+				if not whispered.is_empty():
+					_say(whispered)
+					_chronicle.add(whispered)
+			GameEvent.FLEET_LURED, GameEvent.FLEET_WOKE, GameEvent.FLEET_WRECKED:
+				var shone: String = light_text(event, human)
+				if not shone.is_empty():
+					_say(shone)
+					_chronicle.add(shone)
+			GameEvent.LEVIATHAN_FOUND, GameEvent.LEVIATHAN_FED, GameEvent.LEVIATHAN_SWALLOWED, GameEvent.LEVIATHAN_TAKEN, GameEvent.LEVIATHAN_STARVES, \
+					GameEvent.LEVIATHAN_FREE:
+				var stirred: String = leviathan_text(event, human)
+				if not stirred.is_empty():
+					_say(stirred)
+					_chronicle.add(stirred)
 			GameEvent.SECRET_LEARNED:
 				if player_id == human:
 					var secret: SecretDef = Game.content.get_secret(DictRead.get_string(event.data, "secret"))
@@ -992,7 +1099,7 @@ func _on_events(events: Array[GameEvent]) -> void:
 			GameEvent.ARMY_WORN, GameEvent.ARMY_BURNED:
 				if DictRead.get_int(event.data, "owner") == human:
 					var dead: bool = DictRead.get_int(event.data, "lost") > 0
-					if not dead and DictRead.get_string(event.data, "why") in ["cold", "fire", "pressure"]:
+					if not dead and DictRead.get_string(event.data, "why") in ["cold", "fire", "pressure", "dry"]:
 						weathered += 1
 					else:
 						var worn: String = worn_text(event)
@@ -1205,6 +1312,137 @@ static func stopped_text(event: GameEvent) -> String:
 	return Lang.t("%s knows no way to (%d, %d) any more.") % [who, at.x, at.y]
 
 
+## The player chooses on the map where the Leviathan swims.
+func _choose_swim() -> void:
+	var state: GameState = Game.core.state
+	map_view.go_to(Leviathan.place(state))
+	_say(Lang.t("Click a lit tile: the Leviathan swims there. A right click cancels."))
+	map_view.pick_among(Leviathan.reach(Game.content, state), func(to: WorldPos) -> void:
+		if to.world == Leviathan.place(state).world and Game.submit(LeviathanCommand.create(state.current().id, LeviathanCommand.SWIM, -1, to.cell)):
+			map_view.go_to(to))
+
+
+## The message for what the Leviathan does ([Leviathan]); "" for what [param human] does not notice.
+static func leviathan_text(event: GameEvent, human: int) -> String:
+	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+	var mine: bool = DictRead.get_int(event.data, "player") == human
+	var count: int = DictRead.get_int(event.data, "count")
+	match event.type:
+		GameEvent.LEVIATHAN_FOUND when mine:
+			return Lang.t("These are no ruins. They breathe. You have found the Leviathan, at (%d, %d).") % [at.cell.x, at.cell.y]
+		GameEvent.LEVIATHAN_FED when mine:
+			if DictRead.get_bool(event.data, "tamed"):
+				return Lang.t("The Leviathan has eaten enough. It opens its eyes, and waits for your word.")
+			if event.data.has("belly"):
+				return Lang.t("The Leviathan eats %d people. It has %d in its belly.") % [count, DictRead.get_int(event.data, "belly")]
+			return Lang.t("The Leviathan eats %d people, %d so far. It sleeps on.") % [count, DictRead.get_int(event.data, "given")]
+		GameEvent.LEVIATHAN_SWALLOWED:
+			var crew: int = DictRead.get_int(event.data, "crew")
+			var alive: int = DictRead.get_int(event.data, "alive")
+			if mine:
+				return Lang.n("The Leviathan swallows %d ship", "The Leviathan swallows %d ships", DictRead.get_int(event.data, "ships")) % DictRead.get_int(event.data, "ships") \
+					+ " " + (Lang.t("with %d people. %d of them live, and stand inside it!") % [crew, alive] if alive > 0 else Lang.t("with %d people.") % crew)
+			if DictRead.get_int(event.data, "owner") == human:
+				return Lang.t("The sea opens at (%d, %d), and your ships are gone. %d of %d live, inside the Leviathan.") % [at.cell.x, at.cell.y, alive, crew]
+		GameEvent.LEVIATHAN_TAKEN:
+			if mine:
+				return Lang.t("The Leviathan is yours: nobody else is left inside it.")
+			if DictRead.get_int(event.data, "from") == human:
+				return Lang.t("The Leviathan is lost: enemies are alone inside it.")
+		GameEvent.LEVIATHAN_STARVES when mine:
+			return Lang.t("The Leviathan starves and eats who is inside it. Without food it breaks free in %d months.") % DictRead.get_int(event.data, "months")
+		GameEvent.LEVIATHAN_FREE when mine:
+			return Lang.t("The Leviathan has broken free, and sleeps again.")
+	return ""
+
+
+## The message for what happens in secret ([Infiltration]); "" for what [param human] does not learn.
+static func secret_text(event: GameEvent, human: int) -> String:
+	var state: GameState = Game.core.state
+	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+	var site: SiteState = state.get_site(DictRead.get_int(event.data, "site"))
+	var named: String = TownNames.of(Game.content, site) if site != null else ""
+	var mine: bool = DictRead.get_int(event.data, "player") == human
+	var hurt_us: bool = DictRead.get_int(event.data, "by", -1) == human
+	var cult: String = state.players[DictRead.get_int(event.data, "player")].name
+	var some: int = DictRead.get_int(event.data, "count")
+	var land: String = RegionInfo.name_of(DictRead.get_int(event.data, "world"), DictRead.get_int(event.data, "region")) if event.data.has("region") else ""
+	match event.type:
+		GameEvent.CHANGING_CAME when mine:
+			return Lang.n("%d person from %s has come to you in the night, and is a Deep One now.", "%d people from %s have come to you in the night, and are Deep Ones now.", some) % [some, land]
+		GameEvent.CHANGING_ROSE:
+			if mine:
+				return Lang.t("%s rises: %d Deep Ones stand beside your commander.") % [land, some]
+			if hurt_us:
+				return Lang.t("Horror in %s: %d of your people have become monsters, and fight for %s.") % [land, some, cult]
+		GameEvent.SITE_SABOTAGED:
+			if mine:
+				return Lang.t("%s lies in ruins and cannot be used until it is repaired.") % named
+			if hurt_us:
+				return Lang.t("Somebody set fire to %s in the night. A builder has to repair it. Who did it? Nobody knows.") % named
+		GameEvent.CHANGING_FOUND:
+			if mine:
+				return Lang.t("The ruler of %s has discovered those who are changing: %d of them.") % [land, some]
+			if hurt_us:
+				return Lang.t("%d people in %s are turning into something else, for %s. Click the region to decide what happens to them.") % [some, land, cult]
+		GameEvent.CHANGING_PURGED:
+			if mine:
+				return (Lang.t("%d of your changing were driven out of %s. They come to you.") if DictRead.get_bool(event.data, "out") else Lang.t("%d of your changing were killed in %s.")) % [some, land]
+		GameEvent.VEIL_PIERCED when mine:
+			return Lang.t("Somebody walked into your veiled army at (%d, %d), and sees it until the month ends.") % [at.cell.x, at.cell.y]
+		GameEvent.DOCK_FOUND:
+			if mine:
+				return Lang.t("Your hidden dock at (%d, %d) has been found. Everybody sees it now.") % [at.cell.x, at.cell.y]
+			if hurt_us:
+				return Lang.t("At (%d, %d) your people stumbled upon a dock nobody had seen before. It belongs to %s.") % [at.cell.x, at.cell.y, cult]
+		GameEvent.STRANGER_FELT:
+			if mine:
+				return Lang.t("The ruler of %s feels that somebody is there, but not who.") % land
+			if hurt_us:
+				return Lang.t("Somebody unknown wins influence in %s. Nobody has seen anyone.") % land
+		GameEvent.AGENT_HID when mine:
+			return Lang.t("He takes a room in %s, and a new name.") % named
+		GameEvent.SECRET_SITE_FOUND:
+			if mine:
+				return Lang.t("Your %s at (%d, %d) has been discovered. Everybody knows of it now.") % [named, at.cell.x, at.cell.y]
+			if hurt_us:
+				return Lang.t("Your people have found something at (%d, %d): a %s of %s.") % [at.cell.x, at.cell.y, named, cult]
+		GameEvent.AGENT_FOUND:
+			var hunters: int = DictRead.get_int(event.data, "hunters")
+			if mine and not DictRead.get_bool(event.data, "fled"):
+				return Lang.t("Your cultist in %s was discovered, and is dead.") % named
+			if mine:
+				return Lang.t("Your cultist in %s was discovered. He got out.") % named + (" " + Lang.t("%d armed people hunt him!") % hunters if hunters > 0 else "")
+			if hurt_us and DictRead.get_bool(event.data, "fled"):
+				return Lang.t("A cultist of %s hid in %s. He got out, and %d of your people hunt him. They go home after some months.") % [cult, named, hunters]
+			if hurt_us:
+				return Lang.t("A cultist of %s hid in %s. Your people killed him.") % [cult, named]
+		GameEvent.TOWN_RISES:
+			var count: int = DictRead.get_int(event.data, "count")
+			if mine:
+				return Lang.t("%s rises: %d people with knives come out of their houses.") % [named, count]
+			if hurt_us:
+				return Lang.t("Treason! In the night %d people of %s have taken up arms, for %s.") % [count, named, cult]
+	return ""
+
+
+## The message for a fleet at a false light ([Cult]); "" for what is not [param human]'s.
+static func light_text(event: GameEvent, human: int) -> String:
+	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+	var mine: bool = DictRead.get_int(event.data, "player") == human
+	if not mine and DictRead.get_int(event.data, "owner") != human:
+		return ""
+	match event.type:
+		GameEvent.FLEET_LURED:
+			return (Lang.t("A fleet follows your false light, at (%d, %d).") if mine
+				else Lang.t("Your fleet at (%d, %d) follows a light on the coast, and nobody on board wants to turn away.")) % [at.cell.x, at.cell.y]
+		GameEvent.FLEET_WOKE:
+			return (Lang.t("The fleet at (%d, %d) has seen through your false light.") if mine
+				else Lang.t("Your fleet at (%d, %d) wakes: the light was false. Away from here!")) % [at.cell.x, at.cell.y]
+	return Lang.t("A fleet breaks on the rocks below your false light: %d captives.") % DictRead.get_int(event.data, "count") if mine \
+		else Lang.t("Your fleet at (%d, %d) breaks on the rocks below the light. Nobody comes home.") % [at.cell.x, at.cell.y]
+
+
 ## While the player chooses where a building goes, the message line tells how.
 func _on_placing() -> void:
 	_on_hover(_hovered)
@@ -1388,8 +1626,16 @@ func worn_text(event: GameEvent) -> String:
 			told = Lang.t("The heat wears down your army at (%d, %d).")
 		"pressure":
 			told = Lang.t("The weight of the deep sea wears down your army at (%d, %d).")
+		"dry":
+			told = Lang.t("The land dries out your Naga at (%d, %d): they need the sea.")
+		"eaten":
+			told = Lang.t("Something here eats your people, at (%d, %d).")
+		"salt":
+			told = Lang.t("Away from the sea the Herald withers, at (%d, %d).")
 		"drowning":
 			told = Lang.t("Your army at (%d, %d) has run out of air and drowns: it must come up at once.")
+		"water":
+			told = Lang.t("Soldiers of yours are in the water at (%d, %d) and drown: get them ashore.")
 		"siren":
 			told = Lang.t("The song of the Sirens lures your army off its path, to (%d, %d).")
 		"eruption":
@@ -1493,6 +1739,11 @@ static func dynasty_text(event: GameEvent, viewer: int) -> String:
 	var state: GameState = Game.core.state
 	var seat: PlayerState = state.players[DictRead.get_int(event.data, "faction")]
 	var by: int = DictRead.get_int(event.data, "by", -1)
+	if seat.id == viewer:
+		# The line of a queen who married into their own faction.
+		var left: int = DictRead.get_int(event.data, "heirs")
+		return Lang.n("Your Queen is dead. %d princess is left to follow her.", "Your Queen is dead. %d princesses are left to follow her.", left) % left \
+			if event.type == GameEvent.QUEEN_FELL else Lang.t("A princess of yours has been crowned Queen.")
 	if by != viewer and not state.sites.values().any(func(site: SiteState) -> bool:
 			return Game.content.get_site(site.def_id) != null and Game.content.get_site(site.def_id).faction == seat.faction_id and Sight.explored(state, viewer, site.pos)):
 		return ""
@@ -1513,13 +1764,54 @@ static func dynasty_text(event: GameEvent, viewer: int) -> String:
 	return Lang.t("%s have found the %s and brought it home.") % [seat.name, item.name] if by == seat.id else Lang.t("%s brought the %s home to %s.") % [state.players[by].name if by >= 0 else "", item.name, seat.name]
 
 
+## The news of merchants ([Merchants]) for the player they concern.
+static func trade_text(event: GameEvent) -> String:
+	var site: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
+	var place: String = TownNames.of(Game.content, site) if site != null else ""
+	match event.type:
+		GameEvent.MERCHANTS_PAID:
+			return Lang.t("Merchants trade in %s: %d gold for you.") % [place, DictRead.get_int(event.data, "gold")]
+		GameEvent.CARAVAN_HOME:
+			var goods: Dictionary[String, int] = {}
+			var held: Dictionary = DictRead.get_dict(event.data, "goods")
+			for good: Variant in held:
+				goods[str(good)] = DictRead.get_int(held, str(good))
+			return Lang.t("Your caravan is back at the %s and brings %s.") % [place, Economy.describe(goods)]
+		GameEvent.CARAVAN_RAISED:
+			return Lang.t("Your caravan is ready and sets out next month.")
+		GameEvent.MERCHANTS_BACK:
+			return Lang.t("The Merchant Guild has forgiven you. Its merchants come to you again.")
+	return Lang.t("You took the %s from the merchants. Their guild trades with you no more.") % place
+
+
+## The news of deals with the pirates ([Pirates]) for the player who made them.
+static func pirate_text(event: GameEvent) -> String:
+	var until: int = DictRead.get_int(event.data, "until")
+	match event.type:
+		GameEvent.PIRATES_PAID:
+			return Lang.t("The pirates take your gold and leave you alone until %s, Year %d.") % [Game.content.month_for_turn(until).name, Game.content.year_for_turn(until)]
+		GameEvent.PIRATES_HIRED:
+			return Lang.t("The pirates take your gold. Until %s, Year %d they go for %s.") % [Game.content.month_for_turn(until).name, Game.content.year_for_turn(until),
+				Game.core.state.players[DictRead.get_int(event.data, "against")].name]
+		GameEvent.SLAVES_BOUGHT:
+			var count: int = DictRead.get_int(event.data, "count")
+			return Lang.n("You bought %d slave from the pirates.", "You bought %d slaves from the pirates.", count) % count
+	return Lang.t("You attacked the pirates: your peace with them is over.") if DictRead.get_bool(event.data, "broken") \
+		else Lang.t("The peace you paid the pirates for is over. They come again, unless you pay again.")
+
+
 ## The news of how an NPC faction guards its land and lives in it ([Heartland], [Alarm], [Caravans], [Settlers]) for [param viewer]; "" when it does not
 ## concern them and they do not see it.
 static func realm_text(event: GameEvent, viewer: int) -> String:
 	var state: GameState = Game.core.state
 	if event.type == GameEvent.BAND_ROBBED:
+		var from: SiteState = state.get_site(DictRead.get_int(event.data, "home", -1))
 		if DictRead.get_int(event.data, "player") != viewer:
-			return ""
+			if from == null or from.owner != viewer or from.larder == SiteState.NO_LARDER:
+				return ""
+			var left: int = maxi(from.larder, 0)
+			return Lang.n("The kelp caravan of %s was robbed. It has food for %d more month, then your store must feed it.",
+				"The kelp caravan of %s was robbed. It has food for %d more months, then your store must feed it.", left) % [TownNames.of(Game.content, from), left]
 		var goods: Dictionary[String, int] = {}
 		var held: Dictionary = DictRead.get_dict(event.data, "goods")
 		for good: Variant in held:
@@ -1549,6 +1841,8 @@ static func realm_text(event: GameEvent, viewer: int) -> String:
 				return ""
 			return Lang.t("%s raise the alarm against your army at (%d, %d): they gather at %s (%d, %d).") % [seat.name, at.cell.x, at.cell.y, place, site.pos.cell.x, site.pos.cell.y]
 		GameEvent.PLACE_STARVES:
+			if seat.id == viewer:
+				return Lang.t("%s (%d, %d) has no kelp left: your store must feed its people now.") % [place, at.cell.x, at.cell.y] if site != null and site.larder == 0 else ""
 			return Lang.t("The people of %s (%d, %d) begin to starve.") % [place, at.cell.x, at.cell.y] if site != null and site.larder == 0 and Sight.explored(state, viewer, at) else ""
 		GameEvent.PLACE_FLED:
 			var to: SiteState = state.get_site(DictRead.get_int(event.data, "to", -1))
@@ -1557,6 +1851,21 @@ static func realm_text(event: GameEvent, viewer: int) -> String:
 			var folk: int = DictRead.get_int(event.data, "folk")
 			return Lang.n("%d person flees from %s to %s.", "%d people flee from %s to %s.", folk) % [folk, place, TownNames.of(Game.content, to)]
 	return Lang.t("%s have rebuilt %s (%d, %d).") % [seat.name, place, at.cell.x, at.cell.y] if Sight.explored(state, viewer, at) else ""
+
+
+## The news that an independent people pays the player back ([Vengeance]).
+static func vengeance_text(event: GameEvent) -> String:
+	var seat: String = Game.core.state.players[DictRead.get_int(event.data, "faction")].name
+	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+	var count: int = DictRead.get_int(event.data, "count")
+	match DictRead.get_string(event.data, "what"):
+		"hunters":
+			return Lang.t("%s will not let you rob them any longer: they gather hunters, who search the sea for you.") % seat
+		"raid":
+			return Lang.t("%s have had enough of you: their warriors set out for your coast.") % seat
+		"ashore":
+			return Lang.t("%d warriors of %s climb out of the sea at (%d, %d)! The land dries them out: they cannot stay for long.") % [count, seat, at.cell.x, at.cell.y]
+	return Lang.t("The warriors of %s turn back to the sea.") % seat
 
 
 ## What came of an item that was used up; the map goes to the place a treasure map shows.
@@ -1571,6 +1880,72 @@ func _used_text(event: GameEvent) -> String:
 	return Lang.t("Now a commander: %s.") % (was.name if was != null else "")
 
 
+## The message for what happens in a cult ([Cult]).
+static func cult_text(event: GameEvent) -> String:
+	var count: int = DictRead.get_int(event.data, "count")
+	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+	match event.type:
+		GameEvent.CAPTIVES_TAKEN:
+			return Lang.n("Your army drags off %d captive.", "Your army drags off %d captives.", count) % count
+		GameEvent.POOL_SPAWNED:
+			var made: Dictionary = DictRead.get_dict(event.data, "units")
+			var came: PackedStringArray = PackedStringArray()
+			for unit_id: Variant in made:
+				came.append("%d x %s" % [DictRead.get_int(made, str(unit_id)), Game.content.get_unit(str(unit_id)).name])
+			return Lang.t("%d captives go into the pool. Out of it come: %s.") % [count, ", ".join(came)]
+		GameEvent.FLESH_WOVEN:
+			return Lang.t("%d Deep Ones go into the loom, and one comes out: %s.") % [count, Game.content.get_unit(DictRead.get_string(event.data, "unit")).name]
+		GameEvent.DREAMT:
+			var dreamt: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
+			return Lang.t("A sleeper dreams of a place he never saw: %s, at (%d, %d).") % [
+				Game.content.get_site(dreamt.def_id).name if dreamt != null else Lang.t("a ruin"), at.cell.x, at.cell.y]
+		GameEvent.STARS_ASK:
+			return Lang.t("The stars have moved: they ask the pool at (%d, %d) for %d captives.") % [at.cell.x, at.cell.y, count]
+		GameEvent.RUINS_SEARCHED:
+			var relic: ItemDef = Game.content.get_item(DictRead.get_string(event.data, "item"))
+			return Lang.t("The Herald has searched the ruins all month and found nothing.") if relic == null \
+				else Lang.t("The Herald has found it in the ruins: %s. Open his equipment and let him use it.") % relic.name
+		GameEvent.STARS_READ:
+			var phase: String = DictRead.get_string(event.data, "phase")
+			return Lang.t("The Deep One looks up for a long time. The stars tell it nothing.") if phase.is_empty() else RitualMenu.phase_text(phase, DictRead.get_int(event.data, "months"))
+		GameEvent.OFFERING_ANSWERED:
+			var given: TraitDef = Game.content.get_trait(DictRead.get_string(event.data, "trait"))
+			var answer: String = Lang.t("The god takes the Offering and is silent.")
+			if given != null:
+				answer = (Lang.t("The god blesses the Herald: %s.") if DictRead.get_bool(event.data, "good") else Lang.t("The god curses the Herald: %s.")) % given.name
+			return (Lang.t("The god hungers no more.") + " " if DictRead.get_bool(event.data, "fed") else "") + answer
+		GameEvent.GOD_TOOK_BACK:
+			var lost: TraitDef = Game.content.get_trait(DictRead.get_string(event.data, "trait"))
+			return Lang.t("The god has waited too long for another Offering and takes a blessing back: %s.") % lost.name if lost != null \
+				else Lang.t("The god has waited too long for another Offering, but the Herald has no blessing to lose.")
+		GameEvent.ANCIENTS_JOINED:
+			return Lang.n("%d of the ancient Deep Ones knew the Herald and follows him now.", "%d of the ancient Deep Ones knew the Herald and follow him now.", count) % count
+		GameEvent.CULTIST_MADE:
+			return Lang.t("%d captives die, and one stands up again: %s.") % [count, Game.content.get_unit(DictRead.get_string(event.data, "unit")).name]
+		GameEvent.CULTIST_RITE:
+			var into: UnitDef = Game.content.get_unit(DictRead.get_string(event.data, "unit"))
+			if into != null:
+				return Lang.t("After %d sacrifices the deep answers him: he is a %s now.") % [count, into.name]
+			return Lang.t("The deep is silent. He has sacrificed %d so far.") % count
+		GameEvent.ALTAR_FED:
+			return Lang.n("%d captive dies on the altar at (%d, %d). The Cube counts.", "%d captives die on the altar at (%d, %d). The Cube counts.", count) % [count, at.cell.x, at.cell.y]
+		GameEvent.WATER_TURNED:
+			var left: int = DictRead.get_int(event.data, "left")
+			return Lang.n("The water has changed %d captive at your dock.", "The water has changed %d captives at your dock.", count) % count \
+				+ (" " + Lang.n("It lasts %d month more.", "It lasts %d months more.", left) % left if left > 0 else "")
+		GameEvent.HERALD_CHANGED:
+			if DictRead.get_bool(event.data, "again"):
+				return Lang.t("He opens his eyes, and they are the Herald's. He remembers every ritual. The Cube begins to count anew.")
+			var level: int = DictRead.get_int(event.data, "level")
+			return Lang.t("The Cube has had enough. The Herald changes: level %d.") % level if level < 3 \
+				else Lang.t("The Cube takes it in. The Herald changes: he is a Deep One now, level %d.") % level
+		GameEvent.CUBE_LOST:
+			var months: int = DictRead.get_int(event.data, "months")
+			return Lang.n("The Herald is dead, and the Cube is gone. In %d month it swims up again, at a dock of yours or in the depths. Have a commander there.",
+				"The Herald is dead, and the Cube is gone. In %d months it swims up again, at a dock of yours or in the depths. Have a commander there.", months) % months
+	return Lang.t("The Cube is back, with your commander at (%d, %d). Open the equipment and let a commander use it: they become the Herald.") % [at.cell.x, at.cell.y]
+
+
 ## The message for people whom the ancient Deep Ones drag off, or who are free again ([Horde]); "" for what the viewer does not see.
 static func horde_text(event: GameEvent, viewer: int) -> String:
 	var state: GameState = Game.core.state
@@ -1580,6 +1955,9 @@ static func horde_text(event: GameEvent, viewer: int) -> String:
 		var count: int = DictRead.get_int(event.data, "count")
 		if not seen or count <= 0:
 			return ""
+		if DictRead.get_int(event.data, "by") == viewer:
+			return Lang.n("Your army takes %d person captive in %s.", "Your army takes %d people captive in %s.", count) % [
+				count, RegionInfo.name_of(DictRead.get_int(event.data, "world"), DictRead.get_int(event.data, "region"))]
 		return Lang.n("%s take %d person captive at (%d, %d): %s.", "%s take %d people captive at (%d, %d): %s.", count) % [
 			state.players[DictRead.get_int(event.data, "by")].name, count, at.cell.x, at.cell.y, RegionInfo.race_name(DictRead.get_string(event.data, "race"))]
 	var freed: Dictionary = DictRead.get_dict(event.data, "freed")
@@ -1593,6 +1971,20 @@ static func horde_text(event: GameEvent, viewer: int) -> String:
 	if DictRead.get_int(event.data, "player") == viewer:
 		return Lang.n("You set %d captive free (%s). They go home.", "You set %d captives free (%s). They go home.", all) % [all, ", ".join(who)]
 	return Lang.n("%d captive is free again at (%d, %d): %s.", "%d captives are free again at (%d, %d): %s.", all) % [all, at.cell.x, at.cell.y, ", ".join(who)] if seen else ""
+
+
+## The message for Deep Ones who ate people of a region or the dead of a battle ([Hunger]); "" for what [param viewer] does not see.
+static func meal_text(event: GameEvent, viewer: int) -> String:
+	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+	var food: int = DictRead.get_int(event.data, "food")
+	if event.type == GameEvent.DEAD_EATEN:
+		return Lang.t("Your Deep Ones eat the fallen enemies: +%d food.") % food if DictRead.get_int(event.data, "player") == viewer else ""
+	var count: int = DictRead.get_int(event.data, "count")
+	var by: int = DictRead.get_int(event.data, "by")
+	var where: String = RegionInfo.name_of(DictRead.get_int(event.data, "world"), DictRead.get_int(event.data, "region"))
+	if by == viewer:
+		return Lang.n("Your Deep Ones eat %d person in %s: +%d food.", "Your Deep Ones eat %d people in %s: +%d food.", count) % [count, where, food]
+	return Lang.n("%s eat %d person in %s.", "%s eat %d people in %s.", count) % [Game.core.state.players[by].name, count, where] if Sight.sees(Game.content, Game.core.state, viewer, at) else ""
 
 
 ## The message for an alarm shell that sounded against the viewer ([Swarm]).
@@ -1659,6 +2051,9 @@ func _band_text(event: GameEvent, viewer: int) -> String:
 		parts.append(Lang.t("They took: %s.") % Economy.describe(taken))
 	if died > 0:
 		parts.append(Lang.n("%d person was killed.", "%d people were killed.", died) % died)
+	var dragged: int = DictRead.get_int(event.data, "people")
+	if dragged > 0:
+		parts.append(Lang.n("%d person was dragged off, to be sold as a slave.", "%d people were dragged off, to be sold as slaves.", dragged) % dragged)
 	if DictRead.get_bool(event.data, "lost"):
 		parts.append(Lang.t("You no longer hold it."))
 	return " ".join(parts)

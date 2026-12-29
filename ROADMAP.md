@@ -96,7 +96,7 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 
 - ✅ They hold the Drowned Ruins, are hostile to everything and hunt what wanders in. The Naga raid them now and then.
 - ✅ **10 units:** Ravager, Spearfisher, Reefguard, Lurker, Tidecaller, Devourer, Abyssal Behemoth, Deep One Queen, Ancient Sentinel, Ancient Dreamseer. The cultists and the Undead Servant come with the cult (part 5).
-- *Waits for the cult:* they give up and join the Dream-Touched Herald when they recognise him.
+- ✅ Some join the Dream-Touched Herald when he speaks with the Voice of the Sleeper.
 
 **🔶 2e. A sea floor with room, and its peoples** (decided on 2026-12-26; each step is a branch)
 
@@ -105,7 +105,8 @@ The sea floor beneath the Mortal Realm's sea, tile under tile, with five biomes 
 - ✅ The Naga alive: warnings around the heart of their realm, an alarm that gathers them before they strike, caravans and starving places, refugees, settlers who rebuild, the Queen's journey every two years.
 - ✅ The Legion at home: coral spires with hundreds of Carapace, patrols from spire to spire, pursuit and the alarm. *Waits for sprites:* the spire.
 - ✅ The Legion's growth: Broodmothers, eggs and food, coral farms and hunts, new nests and spires, abandoned nests and lone squads; raids on the coasts only when a nest is hungry. *Waits for sprites:* the farm and the abandoned nest.
-- ✅ The ancient Deep Ones: 300 to 400 around each Sunken City, circles around the few sane Dreamseers, packs of the lost, and how they carry off Naga and turn them. *Waits for the cult:* eating the dead and the living, and the Herald's call.
+- ✅ The ancient Deep Ones: 300 to 400 around each Sunken City, circles around the few sane Dreamseers, packs of the lost, how they carry off Naga, eat of them and turn them, and the Herald's call.
+- ✅ Ruling over other races: whoever takes the Naga's land decides whether they live as equals, subjects, workers only or slaves; they hate every stranger, serve as soldiers and rise up as Naga. What a marriage with their Queen brings is ready too: all Naga as kin, rare Elders, new princesses. The Naga live on their kelp farms and the caravans that go there, under a player too. Robbed, they send bigger ones, then hunters, and at last warriors onto your land, who dry out there. *Later:* laws. *Waits for religion:* the proposal, and the Deep Ones who come onto the land for it.
 - Ruling over other races.
 
 ### ✅ Part 3. Madness
@@ -114,11 +115,19 @@ One system with the Void's corruption: places and battles wear down the minds of
 
 ### Part 4. Docks, ships and wrecks
 
-Dock, Harbour and Port; ships that carry armies over the sea; lost ships sink and become wreck sites below. Until then, islands without a bridge or a ford cannot be reached.
+✅ Dock, Harbour and Port; ships that carry armies over the sea and can be stolen; battles at sea on their decks, over planks, with the water between them; lost ships sink and become wreck sites below. ✅ Computer players sail: they build a dock and ships and send their strongest army over the water where that is much shorter than the way on foot. *Waits:* something at sea worth sailing to (every world is one single land so far); fleets of NPCs that live at sea; sailing into the Void.
+
+*WIP, asked for by the creative lead on 2026-12-27, for later:* polish how ships look on the battle map and how one sails to the next enemy in battles of several ships. Each kind of ship gets a set speed there, which can be changed when different ship types come.
 
 ### Part 5. The Children of the Sunken City
 
 A playable cult that starts at the docks, turns the people who drink its water into Deep Ones, and works Void magic by the stars.
+
+✅ *First part:* the faction at its dock, the Herald with the Perfect Cube, captives, the changed water, his levels 1 and 2, his return after death, the three cultists and the Undead Servant. ✅ *Second part:* eating the dead and the living, and taking people where Deep Ones control a region. ✅ *Third part:* the people changed in secret, with orders for them (hide, come, rise, wreck) and rulers who discover them. ✅ *Fourth part:* the veil of the Herald and his cultists, his secret control in regions of others, and the ritual that hides a dock. ✅ *Fifth part:* the stars that go round, Deep Ones who read them, the Offering with four blessings and four curses, and the Voice of the Sleeper, by which ancient Deep Ones change sides. ✅ *Sixth part:* the other Void spells: five for battle, and the rituals Gift of Gills and Sleeper's Dream. ✅ *Seventh part:* the Herald's level 3, by an item he finds in the Sunken Cities, with 1% for every month he searches inside one.
+
+*Buildings of the cult, decided on 2026-12-27:* the four basics (Black Nets, Drowned Pens, Spawning Pool, Tide Altar), which are built ✅ (computer players do not build them yet); for the secret cult the Fishermen's Chapel and the Smugglers' Cove ✅; for the lords of the deep the Bone Reef and the Deep Gate ✅; for raiders the Flesh Loom and the Slave Hulk ✅; for dreamers the Dream Cradle ✅; and as bold ones the Living City in the Abyss (perhaps inside a leviathan that swims), the False Light ✅, and towns infiltrated by a hidden cultist ✅. *Also decided that day and built* ✅: the Pool as a gamble with the stars, random corruption with very rare commanders, cultists made of 50 captives, who rise by sacrifices of their own. The Living City is the Leviathan itself, with 3 x 3 tiles inside; its rules are in `design/SUNKEN_CITY.md`, and it is built ✅.
+
+*WIP, creative lead, for later:* perhaps an item that turns aquatic creatures into a levitating form that flies, which would make the Leviathan worth even more.
 
 - **Its hero, the Dream-Touched Herald,** and the **Perfect Cube:** an item he carries that cannot be put away or sold. He can raise the Cube's level, and each level changes him:
   - **Level 1:** hooded. So he starts the game. Amphibian, but the pressure of the deep harms him.
@@ -132,6 +141,22 @@ A playable cult that starts at the docks, turns the people who drink its water i
   - Ancient ones: Ancient Sentinel, Ancient Dreamseer (see 2d).
 
 *WIP, creative lead:* items and pills that give Water Breathing for a time or for good (a Ring of Water Breathing); a Water Mage with Water Breathing and Diving; the cursed item in the Jewel Terraces; the Stone Saints, the Legion's enemies on land; Deep Ones as a race.
+
+## Next segment: the open sea
+
+Chosen by the creative lead on 2026-12-28. Built step by step, each when the creative lead says so. Before step 1 every world was one single land and its sea bare. A pirate faction is planned for later and needs a sea worth living on. The order is a proposal: each step gives the next ones something to stand on.
+
+1. ✅ **Islands,** about 4 to 9, each with a region of its own. Some have a handful of pirates and a port, others are abandoned with old ruins and pirate hideouts, some may hold Deep Ones or other monsters, and one or two are great independent trading islands with a small militia. Those can be conquered, but the merchants then ban whoever did it from trade forever, unless they buy a way out. Nobody starts on one by default.
+2. ✅ **The merchant guild:** its members travel all over the world, on land, along the coast and between ports, the Empire's too: to protect, to tax or to rob. Neutral to most, but not to bandits, pirates and monsters. A new building, the **market**, lets its owner recruit merchant caravans for a lot of gold. The Empire has no ports yet, so its towns see caravans only. Who took a trading island can trade again for a very large sum of gold and by giving the island back. *Left:* other fleets for NPCs.
+3. ✅ **Independent pirates** in coves on islands. They rob the guild's caravans, at sea best of all, and sell the people they take as slaves. One can pay them to be left alone for two years, or hire them to raid an enemy who is not stronger than they are, the dearer the stronger it is; nobody controls them. The pirate faction may grow out of them later.
+4. **Signs from below** (bubbling water above vents, birds above shoals, a green glow above a Sunken City), and **fishing and pearl grounds** for boats. Whoever holds the bottom lowers what the boats get, but never takes all of it.
+5. **Lighthouses and sea forts** on capes and islands, and **finds at sea:** drifting wrecks, castaways who join, messages in bottles that lead to treasure.
+6. **Attacks from below.** Large creatures show on the surface first, so that ships have a round to respond; small ones come without a warning. The large ones are sea serpents, the great beast and the Leviathan. Sirens lure crews.
+7. **Weather** for the whole Mortal Realm, with storms at sea: rain, fog, storm, snow and drought by region, together with the seasons (step 9). **Natural catastrophes** come with it: a divine wind storm over sea and land, living lightning that breaks out of the ground and strikes the Underworld too, and a mistfall that closes in the sight; three more are proposed. Nothing warns of either, unless a trait, a ritual or the like foresees it.
+8. **Whirlpools** that one sees forming a month ahead, where strong currents run below. They last 3 to 5 months, break ships, and take armies that can dive down at once, or up again.
+9. **The ghost fleet** of the Ghost Pirate King. He sails a very strong ship with a name of its own, lives only inside storms and is not on the map without one. Ships he destroys can become ghost ships, which he sends around the world to hunt. Those make no new ships, but some of the dead join them as restless spirits and wraiths. He carries much gold and a few items, even legendary ones; once destroyed he stays gone.
+
+*Waits for the creative lead:* pictures (placeholders until then) of pirates and of the merchant, pirate and ghost ships.
 
 ## Next: foundations (can start now)
 
@@ -309,7 +334,7 @@ The game stays on tiles. **A region is a named group of neighbouring tiles**, li
 - **Speed:** AI turn time and drawing speed are measured at each size.
 
 ### 9. Seasons and winter
-Seasons change the land: in winter snow everywhere except dry lands, affecting movement, supply and some units.
+The weather of the open sea (see "Next segment") belongs with it. Seasons change the land: in winter snow everywhere except dry lands, affecting movement, supply and some units.
 
 ### 10. 🔶 Buildings
 **Done, a first version** (games with regions only): a commander has a farm, lumber camp, quarry or mine built on its own ground for its price, 30 of the region's people and three months; sites can be closed and opened; fewer sites at the start; the AI builds; a window, a map view and the status bar show it; windows about a tile, a region (with its people over time) and the economy; upkeep in wood and iron. The rest of this step is open.

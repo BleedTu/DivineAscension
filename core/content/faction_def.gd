@@ -96,6 +96,10 @@ var feud_chance: int = 0
 var feud_within: int = 12
 var feud_odds: float = 1.5
 var feud_months: int = 12
+## It serves a god through what its hero carries; null for everyone else.
+var cult: CultDef = null
+## Whether it is picked by itself as the opponent in a new game.
+var rival: bool = true
 ## The site its players start on instead of the world's (the Senator's villa); "" for the world's.
 var start_site: String = ""
 var worlds: PackedStringArray = PackedStringArray()
@@ -106,6 +110,11 @@ var prices: Dictionary[String, Dictionary] = {}
 var patrol_count: int = 0
 var patrol_units: Dictionary[String, int] = {}
 var patrol_from: PackedStringArray = PackedStringArray()
+## A guild of merchants ([Merchants]); null for everyone else. And an NPC faction that is only in games where a site names it.
+var trade: TradeDef = null
+var needs_site: bool = false
+## How pirates live ([Pirates]); null for everyone else.
+var piracy: PiracyDef = null
 ## Its bands that gather elsewhere; null for none.
 var gathering: Gathering = null
 ## Its bands that hunt.
@@ -206,6 +215,9 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 	def.never_forgives = DictRead.get_bool(data, "never_forgives", false)
 	def.hates = DictRead.get_string_array(data, "hates")
 	def.from_people = DictRead.get_bool(data, "from_people", false)
+	def.rival = DictRead.get_bool(data, "rival", true)
+	if data.has("cult"):
+		def.cult = CultDef.from_dict(DictRead.get_dict(data, "cult"), "faction '%s'" % def.id, errors)
 	if data.has("horde"):
 		def.horde = HordeDef.from_dict(DictRead.get_dict(data, "horde"))
 	if data.has("realm"):
@@ -224,6 +236,11 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 		def.relic.temple = DictRead.get_string(given, "temple")
 		def.relic.hidden_in = DictRead.get_string_array(given, "hidden_in")
 		def.relic.standing = clampi(DictRead.get_int(given, "standing", 50), 0, 100)
+	if data.has("trade"):
+		def.trade = TradeDef.from_dict(DictRead.get_dict(data, "trade"))
+	if data.has("piracy"):
+		def.piracy = PiracyDef.from_dict(DictRead.get_dict(data, "piracy"))
+	def.needs_site = DictRead.get_bool(data, "needs_site", false)
 	if data.has("gathering"):
 		var given: Dictionary = DictRead.get_dict(data, "gathering")
 		def.gathering = Gathering.new()
