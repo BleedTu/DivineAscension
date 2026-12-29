@@ -68,6 +68,10 @@ const DEFENDER: int = 1
 const GIANT: int = 3
 ## Ids of units hatched in battle start here: no unit of the game has one so high.
 const HATCHED: int = 2000000000
+## What is left of the chance to hit with a shot through a dark cloud ([Murk]).
+const MURK_HITS: float = 0.25
+## It lies so many squares before those it hides.
+const MURK_AHEAD: int = 3
 
 ## One unit in the battle.
 class Fighter:
@@ -122,10 +126,20 @@ class Fighter:
 	var vigor: int = 100
 	## Flies over obstacles ([constant TraitDef.FLYING]).
 	var flies: bool = false
+	## At sea ([Decks]): swims or flies; the ship it began on (-1: none); and the round it fell into the water, 0 while it is not in it.
+	var crosses: bool = false
+	var hull: int = -1
+	## Points of morale it has less, for the sight of a hideous enemy ([constant TraitDef.HIDEOUS]).
+	var dread: int = 0
+	var overboard: int = 0
+	## Changed sides: until this round nobody strikes at it (0: anybody may).
+	var spared: int = 0
 	## Hatched in this battle ([SpellDef]): in no army, and gone when it ends.
 	var hatched: bool = false
 	## Chance in percent each round to strike whoever is nearest ([constant TraitDef.UNHINGED]); 0 in an army that commands the corrupted.
 	var unhinged: int = 0
+	## In an army that commands the corrupted: nobody there strikes a friend out of madness.
+	var commanded: bool = false
 	## The damage type of each heavy blow it took ([Wounds]), in order.
 	var heavy_blows: PackedStringArray = PackedStringArray()
 	## Enemies it killed and hit points of harm it dealt to enemies, for its experience ([Experience]).
@@ -145,6 +159,7 @@ class Fighter:
 			fighter.charger = fighter.charger or weapon.charge > 0
 		fighter.size = clampi(fighting_def.size, 1, UnitDef.MAX_SIZE)
 		fighter.flies = fighting_def.has_rule(TraitDef.FLYING) or (in_water and fighting_def.has_rule(TraitDef.MARINE))
+		fighter.crosses = fighter.flies or fighting_def.has_rule(TraitDef.SWIMMING)
 		fighter.slotted = who.slotted(fighting_def)
 		for index: int in fighting_def.weapons.size():
 			if fighting_def.weapons[index].ranged and fighting_def.weapons[index].ammo > 0:
@@ -179,6 +194,9 @@ class Fighter:
 	func active() -> bool:
 		return not dead and not routed
 
+	func morale() -> int:
+		return def.morale - dread - (BattleEffects.morale_lost(self) if not statuses.is_empty() else 0)
+
 	func on_field() -> bool:
 		return not dead and not fled
 
@@ -192,6 +210,17 @@ class Fighter:
 
 	func cells() -> Array[Vector2i]:
 		return cells_at(cell)
+
+## A dark cloud on the field: missiles into it or through it mostly miss.
+class Murk:
+	var at: Vector2 = Vector2.ZERO
+	## How far it reaches from its middle, and the last round it is there.
+	var size: int = 1
+	var until: int = 0
+
+	## Whether a shot from [param from] to [param to] passes through it.
+	func between(from: Vector2, to: Vector2) -> bool:
+		return Geometry2D.get_closest_point_to_segment(at, from, to).distance_to(at) <= size + 0.5
 
 ## When one caster may next cast one spell, in rounds.
 class SpellTimer:
@@ -212,6 +241,13 @@ class Setting:
 	var ambusher: int = -1
 	## The defenders have an alarm shell: they guard a spire or a nest of a swarm ([method Swarm.keeps_shell]).
 	var shell: bool = false
+	## The armies (ids) of ancient Deep Ones, who may know the Herald ([Offering]).
+	var ancients: Dictionary[int, bool] = {}
+	## A battle at sea ([Decks]): the attackers (army id) who come from the coast and what it is there, and the side those without a ship
+	## chose ([member ArmyState.flank]) by army.
+	var ashore: Dictionary[int, bool] = {}
+	var shore_terrain: String = ""
+	var flanks: Dictionary[int, String] = {}
 
 	static func of(terrain: String, layout: String = "") -> Setting:
 		var setting: Setting = Setting.new()
@@ -227,8 +263,16 @@ class Setting:
 		var site: SiteState = state.site_at(pos)
 		var site_def: SiteDef = content.get_site(site.def_id) if site != null else null
 		setting.layout_id = site_def.battle_layout if site_def != null and site.building == 0 and not _from_within(state, attackers) else ""
+		if setting.layout_id.is_empty():
+			setting.layout_id = Cult.reef_layout(content, state, pos, attackers)
 		setting.ambusher = Stealth.ambusher(content, state, attackers, pos)
 		setting.shell = Swarm.keeps_shell(content, site)
+		setting.ancients = Offering.ancients(content, state, attackers + state.armies_at(pos))
+		if Ships.on_water(content, state, pos):
+			for army: ArmyState in attackers:
+				if not Ships.on_water(content, state, army.pos) and Ships.needs(content, army) > 0:
+					setting.ashore[army.id] = true
+					setting.shore_terrain = state.worlds[army.pos.world].terrain_at(army.pos.cell)
 		return setting
 
 	## Whether it is fought beneath the sea.
@@ -239,6 +283,8 @@ class Setting:
 	## Whether all of [param attackers] are soldiers who fight for the garrison they belonged to: no wall stops them ([Mutiny]).
 	static func _from_within(state: GameState, attackers: Array[ArmyState]) -> bool:
 		for army: ArmyState in attackers:
+			if army.within:
+				continue
 			if army.owner < 0 or state.players[army.owner].rebellion == null or not state.players[army.owner].rebellion.inside.has(army.id):
 				return false
 		return not attackers.is_empty()
@@ -262,16 +308,23 @@ class Report:
 	## roll), area (struck by an area attack), sweep (carried over from a kill), drained (healed the actor),
 	## spell (a spell's strike), shot, splash (pictures of [EffectArt])} · cast {actor, spell, target, type, friendly} · heal {actor, unit, amount, spell} ·
 	## fatigue {unit, spell, rounds} (a spell rests) ·
+	## at sea ([Decks]): throw, splash (fell into the water), climb {unit, x, y} · sail {ship, x, y, units} · planks {planks: [[x, y, w, h]], early} ·
+	## taken {ship, side} · hull {ship, damage} · sink {ship} ·
 	## break {actor, object, damage, destroyed} · rout {unit} · flee {unit} (left the field) ·
 	## effect {unit, effect, actor, rounds} (took hold) · resist {unit, effect} · tick {unit, effect, actor,
 	## damage, killed} (burning or poison) · thorns {actor, unit, damage, killed} (a shell gave a part of the blow back) ·
 	## mimic {unit, def} (it looks and fights like this kind now) · hatch {actor, unit: as in [member units]} (joins the battle; it is in no army and none of the other lists) · recover {unit, effect} (wore off) · gate {open, objects} · abandon {units} (the
 	## gate closed before they were back) · surrender {unit} (gives itself up and is out of the battle) ·
-	## alarm {unit} (it sounds its shell: [Swarm]).
+	## alarm {unit} (it sounds its shell: [Swarm]) · join {actor, unit, army} (it changes sides and fights for that army now) ·
+	## murk {actor, x, y, size, rounds} (a dark cloud lies there from now on).
 	var actions: Array[Dictionary] = []
 	var dead: Array[int] = []
 	## Survivors who fled (on or off the field).
 	var routed: Array[int] = []
+	## Who changed sides (unit id), and the army it fought for in the end ([Offering]).
+	var joined: Dictionary[int, int] = {}
+	## Points of madness (by unit id) from spells ([member SpellDef.madness]).
+	var madness: Dictionary[int, int] = {}
 	## Wounds the survivors keep ([Wounds]): {unit, trait}.
 	var wounds: Array[Dictionary] = []
 	## Experience the survivors gained ([Experience]): {unit, xp}, and level when it rose to a new level.
@@ -283,6 +336,10 @@ class Report:
 			"dead": dead, "routed": routed, "wounds": wounds, "experience": experience}
 		if alarm > 0:
 			data["alarm"] = alarm
+		if not joined.is_empty():
+			data["joined"] = joined
+		if not madness.is_empty():
+			data["madness"] = madness
 		return data
 
 
@@ -295,7 +352,9 @@ static func muster(content: ContentDB, rng: GameRng, attackers: Array[ArmyState]
 	report.owners = [attackers[0].owner if not attackers.is_empty() else GameState.NOBODY,
 		defenders[0].owner if not defenders.is_empty() else GameState.NOBODY]
 	report.winner = ATTACKER
-	_line_up(content, rng, attackers, defenders, setting if setting != null else Setting.new(), report)
+	var lineup: Lineup = _line_up(content, rng, attackers, defenders, setting if setting != null else Setting.new(), report)
+	if lineup.field.decks != null:
+		report.units.append_array(lineup.field.decks.at_the_helm())
 	return report
 
 
@@ -316,6 +375,8 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		start_counts[fighter.army_id] = (start_counts[fighter.army_id] if start_counts.has(fighter.army_id) else 0) + 1
 		if fighter.def.command_rank > 0:
 			led[fighter.army_id] = true
+	# The armies that command the corrupted.
+	var ruled: Dictionary[int, bool] = {}
 	var healing: Array[Fighter] = []
 	var bulwarks: Array[Fighter] = []
 	var burning: Array[Fighter] = []
@@ -326,11 +387,22 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 			bulwarks.append(fighter)
 		if fighter.def.has_rule(TraitDef.FLARES):
 			burning.append(fighter)
+		if fighter.def.has_rule(TraitDef.COMMANDS_CORRUPTED):
+			ruled[fighter.army_id] = true
+	if not ruled.is_empty():
+		for fighter: Fighter in fighters:
+			fighter.commanded = ruled.has(fighter.army_id)
+	var murks: Array[Murk] = []
 	# The squares of the wall, to find its breaches.
 	var wall: Array[Vector2i] = []
 	for cell: Vector2i in field.obstacles:
 		if field.obstacles[cell].def.wall:
 			wall.append(cell)
+	var horrors: Array[Fighter] = fighters.filter(func(fighter: Fighter) -> bool: return fighter.def.has_rule(TraitDef.HIDEOUS))
+	var beheld: Array[int] = [0, 0]
+	if not horrors.is_empty():
+		beheld = _behold(horrors, fighters, beheld)
+		report.field["dread"] = beheld
 	var ordered: Dictionary[int, bool] = {}
 	for army: ArmyState in defenders:
 		if army.battle_order == ArmyState.ORDER_SORTIE:
@@ -356,6 +428,16 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		strike.in_water = in_water
 		strike.bulwarks = bulwarks
 		strike.start_counts = start_counts
+		strike.ancients = where.ancients
+		while not murks.is_empty() and murks[0].until < round_number:
+			murks.pop_front()
+		strike.murks = murks
+		if not report.joined.is_empty():
+			crowd.end_mercy(round_number)
+		if field.decks != null:
+			field.decks.begin_round(strike)
+			if crowd.fighting[ATTACKER] == 0 or crowd.fighting[DEFENDER] == 0:
+				break
 		_rouse(strike)
 		var sallied: bool = _sally(strike, sortie)
 		if sortie != null:
@@ -369,12 +451,16 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		if crowd.fighting[ATTACKER] == 0 or crowd.fighting[DEFENDER] == 0:
 			break
 		_attack_phase(strike)
+		if not horrors.is_empty():
+			beheld = _behold(horrors, fighters, beheld)
 		_check_morale(content, fighters, crowd, start_counts, led, rng, round_number, report)
 		if not shells.is_empty() and report.alarm == 0 and round_number >= content.alarm_from:
 			_sound(strike, shells)
 		_wear_off(fighters, rng, round_number, report)
 		_regenerate(healing, round_number, report)
 	report.winner = ATTACKER if crowd.fighting[ATTACKER] > 0 and crowd.fighting[DEFENDER] == 0 else DEFENDER
+	if field.decks != null:
+		report.dead.append_array(field.decks.settle())
 	for fighter: Fighter in fighters:
 		# Units that remember each other would keep each other in memory for good.
 		fighter.struck_by = null
@@ -422,6 +508,8 @@ static func _move_side(strike: Strike, side: int, wall: Array[Vector2i], sortie:
 	var report: Report = strike.report
 	crowd.look()
 	var ways: Ways = Ways.new(field, crowd, side)
+	if field.decks != null:
+		field.decks.begin_moves(side, crowd.side_fighting[1 - side], crowd.costs)
 	var breached: bool = _breached(side, field, fighters, wall)
 	# Behind a belt those near enough meet the enemies who come through it.
 	var met: bool = side == DEFENDER and not field.belt.is_empty() and _reached(fighters, field.belt_columns.y + 1)
@@ -437,7 +525,11 @@ static func _move_side(strike: Strike, side: int, wall: Array[Vector2i], sortie:
 		var from: Vector2i = fighter.cell
 		if not fighter.statuses.is_empty() and not BattleEffects.can_move(fighter):
 			continue
-		if fighter.routed:
+		if fighter.overboard > 0:
+			continue
+		if fighter.routed and field.decks != null and not field.decks.hulls.is_empty():
+			field.decks.flee(strike, fighter, ways.away())
+		elif fighter.routed:
 			_flee(fighter, field, crowd, round_number, report)
 		elif _stung(fighter, field) and strike.rng.range_int(1, 100) <= field.belt_of.holds:
 			# Caught in it for this round.
@@ -457,7 +549,7 @@ static func _move_side(strike: Strike, side: int, wall: Array[Vector2i], sortie:
 			continue
 		else:
 			# Flying units go over walls, trees and rocks, toward their focus too.
-			var flying: bool = fighter.flies and not field.obstacles.is_empty()
+			var flying: bool = (fighter.flies and not field.obstacles.is_empty()) or (field.decks != null and fighter.crosses)
 			var way: PackedInt32Array = ways.flight() if flying else ways.nearest()
 			if not fighter.focus.is_empty():
 				var aim: PackedInt32Array = ways.toward(fighter.focus, flying)
@@ -592,7 +684,7 @@ class Ways:
 	func _init(field: Battlefield, crowd: BattleCrowd, side: int) -> void:
 		_field = field
 		_side = side
-		_enemies.assign(crowd.side_fighting[1 - side])
+		_enemies.assign(crowd.side_fighting[1 - side] if crowd.spared == 0 else crowd.side_fighting[1 - side].filter(func(enemy: Fighter) -> bool: return enemy.spared == 0))
 		_costs = crowd.costs.duplicate()
 
 	func ground() -> Battlefield:
@@ -732,7 +824,7 @@ static func _holds_position(fighter: Fighter, crowd: BattleCrowd, ways: Ways) ->
 ## A square next to an enemy costs at most one step onto a taken square, so once its side's distances are known
 ## most units, farther away, need no look around.
 static func _in_touch(fighter: Fighter, crowd: BattleCrowd, ways: Ways) -> bool:
-	if fighter.size == 1 and not fighter.flies:
+	if fighter.size == 1 and not fighter.flies and not (fighter.crosses and ways.ground().decks != null):
 		var dist: PackedInt32Array = ways.known()
 		if not dist.is_empty() and dist[crowd.number_of(fighter.cell)] > 1 + Battlefield.CROWD_COST:
 			return false
@@ -746,6 +838,8 @@ static func _step_toward_enemy(fighter: Fighter, field: Battlefield, dist: Packe
 		crowd: BattleCrowd) -> bool:
 	if fighter.size == 1:
 		return _step_one(fighter, field, dist, crowd)
+	if field.decks != null and not fighter.crosses:
+		return field.decks.step_broad(fighter, crowd)
 	var here: int = _footprint_distance(fighter, fighter.cell, field, dist)
 	# The neighbouring positions nearest the enemy first (equally near ones in the order of NEIGHBOURS), as
 	# score * 8 + the neighbour's number in one sorted list.
@@ -903,6 +997,8 @@ static func _fits(fighter: Fighter, anchor: Vector2i, field: Battlefield, crowd:
 	for cell: Vector2i in fighter.cells_at(anchor):
 		if not field.in_bounds(cell) or (field.obstacle_at(cell) != null and not fighter.flies):
 			return false
+	if field.decks != null and not fighter.crosses and field.decks.wet_at(anchor, fighter.size):
+		return false
 	return crowd.free_for(fighter, anchor)
 
 
@@ -914,13 +1010,14 @@ static func _attack_phase(strike: Strike) -> void:
 	var report: Report = strike.report
 	crowd.look()
 	for fighter: Fighter in _shuffled(crowd.standing, rng):
-		if fighter.dead or fighter.routed or fighter.side == strike.surprised:
+		if fighter.dead or fighter.routed or fighter.side == strike.surprised or fighter.overboard > 0:
 			continue
 		if not fighter.statuses.is_empty() and not BattleEffects.can_act(fighter):
 			continue
 		if crowd.fighting[1 - fighter.side] == 0:
 			return
-		if fighter.unhinged > 0 and rng.range_int(1, 100) <= fighter.unhinged and _lash_out(strike, fighter):
+		var wild: int = BattleEffects.wildness(fighter)
+		if wild > 0 and rng.range_int(1, 100) <= wild and _lash_out(strike, fighter):
 			continue
 		if not fighter.slotted.is_empty() and _cast(strike, fighter):
 			continue
@@ -984,13 +1081,25 @@ static func _cast(strike: Strike, fighter: Fighter) -> bool:
 		strike.report.actions.append({"round": now, "kind": "cast", "actor": fighter.unit.id, "spell": spell.name,
 			"target": aim.unit.id, "type": spell.strike.damage_type, "friendly": spell.target != SpellDef.ENEMY}.merged(_pictures(spell.strike, false)))
 		if spell.target == SpellDef.ENEMY:
+			if spell.madness > 0:
+				_madden(strike, fighter, aim, spell)
 			_attack(strike, fighter, aim, spell.strike)
 		else:
 			for friend: Fighter in _spell_friends(strike, aim, spell):
 				_bless(strike, fighter, friend, spell)
 			_hatch(strike, fighter, spell)
+			if spell.murk_size > 0:
+				var murk: Murk = Murk.new()
+				# Before them, so that they walk into it and it lies between them and the shooters.
+				murk.at = Vector2(aim.cell) + Vector2.ONE * (aim.size - 1) * 0.5 + Vector2(MURK_AHEAD if fighter.side == ATTACKER else -MURK_AHEAD, 0)
+				murk.size = spell.murk_size
+				murk.until = now + spell.murk_rounds - 1
+				strike.murks.append(murk)
+				strike.report.actions.append({"round": now, "kind": "murk", "actor": fighter.unit.id, "x": murk.at.x, "y": murk.at.y, "size": murk.size, "rounds": spell.murk_rounds})
 			if spell.mimic:
 				_take_shape(strike, fighter, spell)
+			if spell.calls_max > 0:
+				_call(strike, fighter, spell)
 		return true
 	return false
 
@@ -1021,7 +1130,7 @@ static func _spell_target(strike: Strike, fighter: Fighter, spell: SpellDef) -> 
 			return null
 		var first_effect: String = spell.strike.effects[0].effect if not spell.strike.effects.is_empty() else ""
 		for other: Fighter in strike.crowd.side_fighting[1 - fighter.side]:
-			if other.dead or other.routed or gap(fighter, other) > spell.reach:
+			if other.dead or other.routed or other.spared > 0 or gap(fighter, other) > spell.reach:
 				continue
 			var score: float = 0.0
 			var struck_all: Array[Fighter] = [other]
@@ -1029,7 +1138,7 @@ static func _spell_target(strike: Strike, fighter: Fighter, spell: SpellDef) -> 
 				struck_all = _in_area(strike, fighter, other, spell.strike)
 			for struck: Fighter in struck_all:
 				var worth: float = 1.0
-				if not spell.deals_damage() and struck.statuses.has(first_effect):
+				if not spell.deals_damage() and (struck.statuses.has(first_effect) or BattleEffects.immune(struck, first_effect)):
 					worth = 0.0
 				score += worth if struck.side != fighter.side else -2.0
 			# Nearer targets first among equals.
@@ -1038,6 +1147,8 @@ static func _spell_target(strike: Strike, fighter: Fighter, spell: SpellDef) -> 
 				best_score = score
 				best = other
 		return best if best_score >= 0.5 else null
+	if spell.murk_size > 0:
+		return _worst_shot_at(strike, fighter, spell)
 	# How much it would help each friend: areas around friends near each other hold the same ones.
 	var help: Dictionary[Fighter, float] = {}
 	for other: Fighter in strike.crowd.side_fighting[fighter.side]:
@@ -1052,6 +1163,8 @@ static func _spell_target(strike: Strike, fighter: Fighter, spell: SpellDef) -> 
 		var score: float = 1.0 if not spell.hatch_unit.is_empty() and fighter.hp * 100 <= spell.hatch_below * fighter.def.hp else 0.0
 		if spell.mimic and _shape(strike, fighter, spell) != null:
 			score = 1.0
+		if spell.calls_max > 0 and strike.round_number >= spell.calls_from and not _who_hears(strike, fighter).is_empty():
+			score = 1.0
 		for friend: Fighter in _spell_friends(strike, other, spell):
 			if not help.has(friend):
 				help[friend] = _help(strike, friend, spell)
@@ -1060,6 +1173,40 @@ static func _spell_target(strike: Strike, fighter: Fighter, spell: SpellDef) -> 
 			best_score = score
 			best = other
 	return best if best_score >= 1.0 else null
+
+
+## The friend around whom the cloud of [param spell] hides most who do not shoot themselves and stand in no other cloud; null when hardly anybody would be
+## hidden, or no enemy shoots.
+static func _worst_shot_at(strike: Strike, fighter: Fighter, spell: SpellDef) -> Fighter:
+	var best: Fighter = null
+	var most: int = 1
+	var shooters: Array = strike.crowd.side_fighting[1 - fighter.side].filter(func(enemy: Fighter) -> bool: return enemy.active() and enemy.usable_ranged() != null)
+	if shooters.is_empty():
+		return null
+	for other: Fighter in strike.crowd.side_fighting[fighter.side]:
+		if not other.active() or gap(fighter, other) > spell.reach:
+			continue
+		var hidden: int = 0
+		for friend: Fighter in [other] + strike.crowd.friends_within(other, spell.murk_size):
+			var stands: Vector2 = Vector2(friend.cell)
+			if friend.usable_ranged() != null:
+				hidden -= 1
+			elif not strike.murks.any(func(murk: Murk) -> bool: return murk.at.distance_to(stands) <= murk.size + MURK_AHEAD):
+				hidden += 1
+		if hidden > most and shooters.any(func(enemy: Fighter) -> bool: return gap(enemy, other) <= enemy.usable_ranged().reach + MURK_AHEAD):
+			most = hidden
+			best = other
+	return best
+
+
+## Everyone [param spell] strikes when aimed at [param aim] hears the Void: points of madness, which count after the battle.
+static func _madden(strike: Strike, fighter: Fighter, aim: Fighter, spell: SpellDef) -> void:
+	var struck: Array[Fighter] = [aim]
+	if spell.strike.area != WeaponDef.SINGLE:
+		struck = _in_area(strike, fighter, aim, spell.strike)
+	for other: Fighter in struck:
+		if other.on_field() and not other.hatched and not Madness.immune(other.def):
+			strike.report.madness[other.unit.id] = (strike.report.madness[other.unit.id] if strike.report.madness.has(other.unit.id) else 0) + spell.madness
 
 
 ## How much [param spell] would help [param friend]: hit points it would heal, and 2 for each effect it lacks
@@ -1135,6 +1282,45 @@ static func _hatch(strike: Strike, fighter: Fighter, spell: SpellDef) -> void:
 		strike.report.actions.append({"round": strike.round_number, "kind": "hatch", "actor": fighter.unit.id, "unit": shown})
 
 
+## The enemies of [param fighter] who may know the Herald: ancient Deep Ones who still fight, but none of their leaders.
+static func _who_hears(strike: Strike, fighter: Fighter) -> Array[Fighter]:
+	var found: Array[Fighter] = []
+	if strike.ancients.is_empty():
+		return found
+	for other: Fighter in strike.crowd.side_fighting[1 - fighter.side]:
+		if other.active() and strike.ancients.has(other.army_id) and not other.def.commander and not other.hatched:
+			found.append(other)
+	return found
+
+
+## Some of those who hear [param spell] know [param fighter], and fight for his army from now on.
+static func _call(strike: Strike, fighter: Fighter, spell: SpellDef) -> void:
+	var able: Array[Fighter] = _who_hears(strike, fighter)
+	# Those nearest to him know him first.
+	able.sort_custom(func(a: Fighter, b: Fighter) -> bool:
+		return gap(fighter, a) < gap(fighter, b) or (gap(fighter, a) == gap(fighter, b) and a.order < b.order))
+	var some: int = maxi(roundi(able.size() * strike.rng.range_int(spell.calls_min, spell.calls_max) / 100.0), 1)
+	for other: Fighter in able.slice(0, some):
+		other.spared = strike.round_number + spell.calls_spared if spell.calls_spared > 0 else 0
+		strike.crowd.change_sides(other)
+		for army_id: int in [other.army_id, fighter.army_id]:
+			if strike.start_counts.has(army_id):
+				strike.start_counts[army_id] += 1 if army_id == fighter.army_id else -1
+		other.army_id = fighter.army_id
+		other.focus = fighter.focus
+		other.holding = false
+		other.waits = false
+		strike.report.joined[other.unit.id] = fighter.army_id
+		strike.report.actions.append({"round": strike.round_number, "kind": "join", "actor": fighter.unit.id, "unit": other.unit.id, "army": fighter.army_id})
+	# Nobody goes on after somebody who is a friend now.
+	for other: Fighter in strike.fighters:
+		if other.seen != null and other.seen.side == other.side:
+			other.seen = null
+		if other.struck_by != null and other.struck_by.side == other.side:
+			other.struck_by = null
+	strike.crowd.look()
+
+
 ## Whose shape [param fighter] takes with [param spell]: the strongest enemy it can see near that is no larger; null for none.
 static func _shape(strike: Strike, fighter: Fighter, spell: SpellDef) -> Fighter:
 	var best: Fighter = null
@@ -1168,7 +1354,7 @@ static func _fits_new(fighter: Fighter, field: Battlefield, crowd: BattleCrowd) 
 	for cell: Vector2i in fighter.cells():
 		if not field.in_bounds(cell) or field.obstacle_at(cell) != null or crowd.unit_on(cell) != null:
 			return false
-	return true
+	return field.decks == null or fighter.crosses or not field.decks.wet_at(fighter.cell, fighter.size)
 
 
 ## [param fighter] as the report shows it ([member Report.units]).
@@ -1198,6 +1384,10 @@ class Strike:
 	var bulwarks: Array[Fighter] = []
 	## How many units each army began with, by its id, and what hatched since (for morale).
 	var start_counts: Dictionary[int, int] = {}
+	## The armies of ancient Deep Ones ([member Setting.ancients]).
+	var ancients: Dictionary[int, bool] = {}
+	## The dark clouds on the field, the oldest first.
+	var murks: Array[Murk] = []
 	## The side caught in an ambush, which does nothing this round; -1 for none.
 	var surprised: int = -1
 	var report: Report
@@ -1283,6 +1473,11 @@ static func _strike(strike: Strike, fighter: Fighter, target: Fighter, weapon: W
 			chance += _shot_bonus(strike, fighter, target)
 			if not strike.bulwarks.is_empty():
 				chance -= _shielded(strike, fighter, target)
+			if not strike.murks.is_empty():
+				var from: Vector2 = Vector2(fighter.cell) + Vector2.ONE * (fighter.size - 1) * 0.5
+				var to: Vector2 = Vector2(target.cell) + Vector2.ONE * (target.size - 1) * 0.5
+				if strike.murks.any(func(murk: Murk) -> bool: return murk.between(from, to)):
+					chance *= MURK_HITS
 		hit = strike.rng.unit_float() < clampf(chance, 0.05, 0.98)
 	if not hit:
 		strike.report.actions.append({"round": strike.round_number, "kind": "strike", "actor": fighter.unit.id,
@@ -1428,6 +1623,10 @@ static func _deal(strike: Strike, fighter: Fighter, target: Fighter, weapon: Wea
 		for on_hit: WeaponDef.OnHit in weapon.effects:
 			if strike.rng.range_int(1, 100) <= on_hit.chance:
 				_affect(strike, target, on_hit.effect, on_hit.power, on_hit.rounds, fighter.unit.id)
+	if strike.field != null and strike.field.decks != null and not weapon.magic and (weapon.siege > 0 or fighter.size >= GIANT):
+		strike.field.decks.strain(strike, target.cell, fighter.side, raw + weapon.siege)
+	if weapon.throws > 0 and strike.field != null and target.on_field():
+		_throw(strike, target, weapon.throws)
 	if weapon.sweep and target.dead and damage > before and not DictRead.get_bool(extra, "sweep"):
 		var next: Array[Fighter] = strike.crowd.beside(fighter)
 		if not next.is_empty():
@@ -1435,6 +1634,29 @@ static func _deal(strike: Strike, fighter: Fighter, target: Fighter, weapon: Wea
 	if damage > 0 and target.def.has_rule(TraitDef.THORNS) and fighter != target and not fighter.dead \
 			and strike.rng.range_int(1, 100) <= target.def.rule(TraitDef.THORNS):
 		_give_back(strike, target, fighter, damage)
+
+
+## [param target] is thrown in any direction, up to [param squares] squares and at least half as far; one less for each square a larger being is
+## wider. It comes down where there is room on the way; into water, it is in it ([Decks]).
+static func _throw(strike: Strike, target: Fighter, squares: int) -> void:
+	var far: int = strike.rng.range_int(ceili(squares / 2.0), squares) - (target.size - 1)
+	var step: Vector2i = Battlefield.NEIGHBOURS[strike.rng.range_int(0, Battlefield.NEIGHBOURS.size() - 1)]
+	var landing: Vector2i = target.cell
+	for index: int in range(1, far + 1):
+		var next: Vector2i = target.cell + step * index
+		if target.cells_at(next).any(func(cell: Vector2i) -> bool: return not strike.field.in_bounds(cell) or strike.field.obstacle_at(cell) != null):
+			break
+		if strike.crowd.free_for(target, next):
+			landing = next
+	if landing == target.cell:
+		return
+	strike.crowd.place(target, landing)
+	strike.report.actions.append({"round": strike.round_number, "kind": "throw", "unit": target.unit.id, "x": landing.x, "y": landing.y})
+	if strike.field.decks != null:
+		if target.overboard > 0 and not strike.field.decks.wet_at(landing, target.size):
+			target.overboard = 0
+		elif strike.field.decks.wet_at(landing, target.size):
+			Decks.drop(strike, target)
 
 
 ## The shell of [param target] throws a part of the [param damage] it took back at [param fighter], armour or not ([constant TraitDef.THORNS]).
@@ -1665,6 +1887,21 @@ static func break_point(content: ContentDB, own_rank: int, support_rank: int, le
 
 
 ## Morale, army by army (see the class notes): the units of each army past its break point roll to flee.
+## What the sight of the [param horrors] still fighting takes from the morale of each side's enemies; [param before]: what it was. Returns the
+## levels by the side that has to look at them.
+static func _behold(horrors: Array[Fighter], fighters: Array[Fighter], before: Array[int]) -> Array[int]:
+	var levels: Array[int] = [0, 0]
+	for horror: Fighter in horrors:
+		if horror.active() and horror.on_field():
+			levels[1 - horror.side] = maxi(levels[1 - horror.side], horror.def.rule(TraitDef.HIDEOUS))
+	if levels == before:
+		return levels
+	for fighter: Fighter in fighters:
+		var level: int = levels[fighter.side]
+		fighter.dread = 0 if fighter.def.rule(TraitDef.MENTAL_FORTITUDE) >= level or fighter.def.has_rule(TraitDef.UNSHAKEN) else level
+	return levels
+
+
 static func _check_morale(content: ContentDB, fighters: Array[Fighter], crowd: BattleCrowd, start_counts: Dictionary[int, int],
 		led: Dictionary[int, bool], rng: GameRng, round_number: int, report: Report) -> void:
 	var fighting: Dictionary[int, int] = {}
@@ -1706,7 +1943,7 @@ static func _check_morale(content: ContentDB, fighters: Array[Fighter], crowd: B
 			if fighter.side != side or not breaking.has(fighter.army_id) or not fighter.active() \
 					or fighter.def.morale >= UnitDef.FEARLESS:
 				continue
-			if rng.range_int(1, 20) > fighter.def.morale + 6:
+			if rng.range_int(1, 20) > fighter.morale() + 6:
 				crowd.rout(fighter)
 				report.actions.append({"round": round_number, "kind": "rout", "unit": fighter.unit.id})
 
@@ -1915,6 +2152,9 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 			orders[army.id] = army.battle_order
 			steady[army.id] = Formations.holds(army.shape)
 			for unit: UnitState in army.units:
+				if Ships.is_ship(content, unit.def_id):
+					# The ground of a battle at sea ([Decks]); it waits offshore in one on land.
+					continue
 				var fighter: Fighter = Fighter.of(unit, Items.fighting_def(content, army, unit), army.id, side, in_water)
 				fighter.hit_and_run = army.battle_order == ArmyState.ORDER_HIT_AND_RUN
 				fighter.focus = army.battle_focus
@@ -1933,9 +2173,20 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 				var ids: PackedInt32Array = army_ranks[fighter.def.rank]
 				ids.append(unit.id)
 				army_ranks[fighter.def.rank] = ids
-	var field: Battlefield = Battlefield.build_bands(content, rng, where.terrain_id, where.layout_id,
-		_bands_of(content, attackers, ranks), _bands_of(content, defenders, ranks), sizes,
-		_placing(content, attackers, defenders), content.ambush_gap if where.ambusher >= 0 else -1)
+	var field: Battlefield = null
+	var wet: bool = Decks.needed(content, where, attackers + defenders, fighters)
+	if wet:
+		for army: ArmyState in attackers + defenders:
+			where.flanks[army.id] = army.flank
+		field = Decks.lay(content, where, attackers, defenders, fighters, _placing(content, attackers, defenders))
+	if field == null:
+		field = Battlefield.build_bands(content, rng, where.terrain_id, where.layout_id,
+			_bands_of(content, attackers, ranks), _bands_of(content, defenders, ranks), sizes,
+			_placing(content, attackers, defenders), content.ambush_gap if where.ambusher >= 0 else -1)
+		if wet:
+			Decks.flood(field)
+	elif not where.shore_terrain.is_empty():
+		field.decks.shore_terrain = where.shore_terrain
 	for fighter: Fighter in fighters:
 		fighter.cell = field.deployment[fighter.unit.id]
 		# Defenders hold when ordered to, or on Auto behind a wall or in a formation made for it.

@@ -93,6 +93,13 @@ func refresh() -> void:
 		shown.tooltip_text = Lang.t("Standing from -100 to 100. Battles and sites taken lower it; it rises slowly toward 0 in months without fighting.")
 		shown.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(shown)
+		if Merchants.banned(Game.content, state, me) and Merchants.seat_of(Game.content, state) == other:
+			var ban: Label = Label.new()
+			ban.text = Lang.t("no trade")
+			ban.add_theme_color_override("font_color", LEVEL_COLORS[Relations.HOSTILE])
+			ban.tooltip_text = Lang.t("You took one of their trading islands. Their merchants never come to you again.")
+			ban.mouse_filter = Control.MOUSE_FILTER_PASS
+			row.add_child(ban)
 		if not other.eliminated and not Relations.at_war(Game.content, state, me, other.id) and not state.players[me].is_ai:
 			var war: Button = ModalPanel.button(Lang.t("Declare war"), func() -> void:
 				Game.submit(DeclareWarCommand.create(me, other.id))

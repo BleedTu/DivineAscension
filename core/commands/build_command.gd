@@ -5,6 +5,10 @@ extends Command
 ## people at once ([Population]); they build first and work there afterwards. The builder has walked enough for this month,
 ## and must stay until it is finished: in months that end without a builder there the work stands still. The building is a
 ## site like any other, taken by whoever stands on it, finished or not.
+##
+## The buildings of a cult ([member SiteDef.thralls]) take captives instead of people, from the nearest docks and pens. Beneath the sea they
+## need no control of the region and nobody who lives there; on land they do like all others, but for what is built in secret ([Infiltration]).
+## In the Leviathan nothing needs control, but it must obey nobody else.
 
 const TYPE: String = "build"
 
@@ -40,32 +44,92 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 static func refusal_at(content: ContentDB, state: GameState, player_id: int, pos: WorldPos, building: SiteDef) -> String:
 	if building == null or building.build == null:
 		return Lang.t("That cannot be built.")
+	var refused: String = _cult_refusal(content, state, player_id, building)
+	if not refused.is_empty():
+		return refused
+	var sea: bool = _free_at_sea(content, state, pos.world, building)
+	if _in_leviathan(state, pos.world) and state.leviathan.owner >= 0 and state.leviathan.owner != player_id:
+		return Lang.t("It obeys somebody else.")
 	var region: RegionMap.Region = Population.region_at(state, pos)
-	if region == null:
+	if region == null and not sea:
 		return Lang.t("Nobody lives here who could build.")
 	if not building.build.terrain.has(state.worlds[pos.world].terrain_at(pos.cell)):
 		return Lang.t("Only on: %s.") % ", ".join(ground_names(content, building))
+	if not sea and Ships.wet_sides(content, state, pos) < building.build.water:
+		return Lang.t("Only beside the sea.")
 	if state.site_at(pos) != null:
 		return Lang.t("There is a site on this tile already.")
-	if not Population.obey(content, state, player_id, pos):
+	if not sea and not building.secret and not Population.obey(content, state, player_id, pos):
 		return Population.not_obeyed(content)
-	if building.build.full > 0:
+	if region != null and building.build.full > 0:
 		var full: int = Housing.of(content, state, Vector2i(pos.world, state.worlds[pos.world].regions.region_at(pos.cell))).percent_later()
 		if full < building.build.full:
 			return Lang.t("There is room left: people found it when the region is %d%% full, now it is %d%%.") % [building.build.full, full]
-	if region.free_people() < building.workers:
+	if region != null and region.free_people() < building.workers:
 		return Lang.t("It takes %d free people; the region has %d.") % [building.workers, region.free_people()]
 	if not Economy.can_afford(state.players[player_id], building.build.cost):
 		return Lang.t("Not enough resources (%s).") % Economy.describe(building.build.cost)
 	return ""
 
 
+## Whether [param building] stands on the ground of world [param world] without control: that of a cult beneath the sea, or in the Leviathan.
+static func _free_at_sea(content: ContentDB, state: GameState, world: int, building: SiteDef) -> bool:
+	return _in_leviathan(state, world) or (building.thralls != null and Depths.sea_of(content, state, world) != null)
+
+
+static func _in_leviathan(state: GameState, world: int) -> bool:
+	return state.leviathan != null and world == state.leviathan.world
+
+
+## Why [param player_id] can have [param building] of a cult nowhere; "" when they can, and for every other building.
+static func _cult_refusal(content: ContentDB, state: GameState, player_id: int, building: SiteDef) -> String:
+	if building.thralls == null:
+		return ""
+	if not known_to(content, state, player_id, building):
+		return Lang.t("That cannot be built.")
+	var held: int = Cult.held_by(content, state, player_id)
+	return "" if held >= building.thralls.build else Lang.t("It takes %d captives; your docks and pens hold %d.") % [building.thralls.build, held]
+
+
+## Whether [param player_id] knows how to put up [param building]: only a cult builds what is made for captives.
+static func known_to(content: ContentDB, state: GameState, player_id: int, building: SiteDef) -> bool:
+	return building.build != null and (building.thralls == null or Cult.of(content, state.players[player_id]) != null)
+
+
+## [method places] for a building that needs no control: beneath the sea, in the Leviathan and in secret.
+static func _places_at_sea(content: ContentDB, state: GameState, player_id: int, world: int, building: SiteDef) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	var secret: bool = building.secret and not _free_at_sea(content, state, world, building)
+	if (_in_leviathan(state, world) and state.leviathan.owner >= 0 and state.leviathan.owner != player_id) or (secret and Population.on(state, world) == null):
+		return found
+	if not _cult_refusal(content, state, player_id, building).is_empty() or not Economy.can_afford(state.players[player_id], building.build.cost):
+		return found
+	var map: WorldMap = state.worlds[world]
+	var fits: PackedByteArray = PackedByteArray()
+	for terrain_id: String in map.palette:
+		fits.append(1 if building.build.terrain.has(terrain_id) else 0)
+	var known: PackedByteArray = Sight.explored_mask(state, player_id, world) if Sight.fogged(state, player_id) else PackedByteArray()
+	for tile: int in map.tiles.size():
+		if fits[map.tiles[tile]] == 0 or (not known.is_empty() and known[tile] == 0):
+			continue
+		var cell: Vector2i = Vector2i(tile % map.width, floori(float(tile) / map.width))
+		var pos: WorldPos = WorldPos.at(world, cell)
+		if state.site_at(pos) != null or (secret and (Population.region_at(state, pos) == null or Ships.wet_sides(content, state, pos) < building.build.water)):
+			continue
+		found.append(cell)
+	return found
+
+
 ## The explored tiles of world [param world] where [param player_id] can have [param building] put up now; empty when a whole region has too few
 ## people or too much room, or it cannot be paid.
 static func places(content: ContentDB, state: GameState, player_id: int, world: int, building: SiteDef) -> Array[Vector2i]:
 	var found: Array[Vector2i] = []
+	if building == null or building.build == null:
+		return found
+	if building.secret or _free_at_sea(content, state, world, building):
+		return _places_at_sea(content, state, player_id, world, building)
 	var map: RegionMap = Population.on(state, world)
-	if map == null or building == null or building.build == null:
+	if map == null:
 		return found
 	for region: int in map.list.size():
 		if map.list[region].ocean or not map.is_present(player_id, region):
@@ -77,7 +141,8 @@ static func places(content: ContentDB, state: GameState, player_id: int, world: 
 		var asked: bool = false
 		for tile: int in map.tiles_of(region):
 			var pos: WorldPos = WorldPos.at(world, Vector2i(tile % map.width, floori(float(tile) / map.width)))
-			if not building.build.terrain.has(state.worlds[world].terrain_at(pos.cell)) or not Sight.explored(state, player_id, pos) or state.site_at(pos) != null:
+			if not building.build.terrain.has(state.worlds[world].terrain_at(pos.cell)) or not Sight.explored(state, player_id, pos) or state.site_at(pos) != null \
+					or Ships.wet_sides(content, state, pos) < building.build.water:
 				continue
 			if not asked or commander == GameState.NOBODY:
 				if not refusal_at(content, state, player_id, pos, building).is_empty():
@@ -104,8 +169,14 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var site: SiteState = SiteState.create(state.new_id(), building, army.pos.duplicate_pos())
 	site.owner = player
 	site.building = building.build.months
+	if building.secret:
+		site.hidden = true
 	state.sites[site.id] = site
 	Population.hire(content, state, site)
+	if building.thralls != null:
+		Cult.bring(content, state, site, building.thralls.build)
+		if building.thralls.spent:
+			site.captives.clear()
 	army.spend_all()
 	return [GameEvent.make(GameEvent.BUILDING_STARTED, {"player": player, "site": site.id, "army": army_id, "months": site.building})]
 

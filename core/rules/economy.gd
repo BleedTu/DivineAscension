@@ -14,9 +14,9 @@ static func income_of(content: ContentDB, state: GameState, player_id: int) -> D
 	var player: PlayerState = state.players[player_id]
 	var led: bool = Provision.active(state, player) and not Classes.leaders_of(content, state, player_id).is_empty()
 	for site: SiteState in state.sites_of(player_id):
-		_add_share(shares, made_for_owner(content, state, site), RegionControl.goods_of(state, player_id, site), Classes.gold_left(content, state, player, site, led))
+		_add_share(shares, made_for_owner(content, state, site), RegionControl.goods_of(content, state, player_id, site), Classes.gold_left(content, state, player, site, led))
 	for site: SiteState in RegionControl.tapped_by(content, state, player_id):
-		_add_share(shares, WorldRules.site_income(content, state, site), RegionControl.goods_of(state, player_id, site), Classes.gold_left(content, state, player, site, led))
+		_add_share(shares, WorldRules.site_income(content, state, site), RegionControl.goods_of(content, state, player_id, site), Classes.gold_left(content, state, player, site, led))
 	_add_whole(total, shares)
 	var worn: Dictionary[String, int] = Items.income_of(content, state, player_id)
 	for resource_id: String in worn:
@@ -28,7 +28,7 @@ static func income_of(content: ContentDB, state: GameState, player_id: int) -> D
 static func missed_of(content: ContentDB, state: GameState, player_id: int) -> Dictionary[String, int]:
 	var shares: Dictionary[String, int] = {}
 	for site: SiteState in state.sites_of(player_id):
-		_add_share(shares, made_for_owner(content, state, site), 100 - RegionControl.goods_of(state, player_id, site))
+		_add_share(shares, made_for_owner(content, state, site), 100 - RegionControl.goods_of(content, state, player_id, site))
 	var missed: Dictionary[String, int] = {}
 	_add_whole(missed, shares)
 	return missed
@@ -38,7 +38,7 @@ static func missed_of(content: ContentDB, state: GameState, player_id: int) -> D
 static func tapped_of(content: ContentDB, state: GameState, player_id: int) -> Dictionary[String, int]:
 	var shares: Dictionary[String, int] = {}
 	for site: SiteState in RegionControl.tapped_by(content, state, player_id):
-		_add_share(shares, WorldRules.site_income(content, state, site), RegionControl.goods_of(state, player_id, site))
+		_add_share(shares, WorldRules.site_income(content, state, site), RegionControl.goods_of(content, state, player_id, site))
 	var tapped: Dictionary[String, int] = {}
 	_add_whole(tapped, shares)
 	return tapped
@@ -152,6 +152,10 @@ static func heal_units(content: ContentDB, state: GameState) -> void:
 			if not looked:
 				looked = true
 				harsh = Perils.exposed_to(content, state, army)
+			if def.has_rule(TraitDef.DRIES_OUT) and Perils.dries(content, state, army):
+				continue
+			if def.has_rule(TraitDef.RESTLESS) or (def.has_rule(TraitDef.SALT_BLOOD) and not Offering.by_water(content, state, army.pos)):
+				continue
 			if harsh != null and Perils.share_for(def, harsh.harm_type, harsh.harm_percent) > 0.0:
 				continue
 			var healed: float = def.hp * percent / (100.0 if not def.has_rule(TraitDef.HALF_HEALING) else 200.0)

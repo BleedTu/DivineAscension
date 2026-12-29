@@ -29,6 +29,13 @@ extends Command
 ## - madden: every unit of the army gets [member amount] points of madness ([Madness]).
 ## - feed_nests: every nest that grows by food ([Broods]) gets [member amount] food; send_nests: each sends raiders now ([Bands]).
 ## - send_horde: from every home of a horde ([Horde]) one circle sets out when this month ends.
+## - sink_whale: a dead giant sinks into the deep of every sea ([Abyss]).
+## - take_region: the region at [member pos] goes to player [member owner] with all its sites and full control; whoever guards them is gone.
+## - anger: every people that pays back who harasses it ([Vengeance]) is as angry with the player as for a raid on the land, and has the means.
+## - captives: [member amount] captives for the army. sacrifices: the Cube it carries has counted so many more ([Cult]).
+## - corrupt: the region where army [member army_id] stands is [member amount] percent more corrupted by its player ([Infiltration]).
+## - stars: they stand as [member def_id] says ([constant Stars.PHASES]) from this month on.
+## - marry: the first queen who still reigns marries into the player's faction ([Marriage]).
 ## - people: [member amount] more free people in the region where army [member army_id] stands ([Population]).
 ## - rebellion: the commoners of the region where army [member army_id] stands rise up when this month ends ([Rebellions]);
 ##   with [member def_id] "slaves" or "soldiers" all the player's slaves, or soldiers; with "leaders" the commander of the army, or a
@@ -40,11 +47,11 @@ extends Command
 const TYPE: String = "debug"
 const ACTIONS: PackedStringArray = ["resources", "add_units", "spawn_units", "heal", "kill", "refill", "teleport", "give_item", "take_site",
 	"spawn_group", "refill_slots", "give_trait", "level_up", "madden", "set_relation", "add_favor", "add_damage", "decree", "frost", "fog", "regions",
-	"people", "finish_buildings", "rebellion", "feed_nests", "send_nests", "send_horde"]
+	"people", "finish_buildings", "rebellion", "feed_nests", "send_nests", "send_horde", "sink_whale", "take_region", "marry", "anger", "captives", "sacrifices", "corrupt", "stars"]
 ## Actions that act on an army.
-const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up", "madden", "people", "rebellion"]
+const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up", "madden", "people", "rebellion", "captives", "sacrifices", "corrupt"]
 ## Actions that act on a place.
-const ON_PLACE: PackedStringArray = ["teleport", "take_site", "spawn_group", "spawn_units"]
+const ON_PLACE: PackedStringArray = ["teleport", "take_site", "take_region", "spawn_group", "spawn_units"]
 
 var action: String = ""
 var army_id: int = 0
@@ -75,6 +82,8 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	if not ACTIONS.has(action):
 		return CommandResult.refused(Lang.t("Unknown cheat '%s'.") % action)
 	var army: ArmyState = state.get_army(army_id)
+	if action == "sacrifices" and army != null and Cult.cube_of(content, state, army) == null:
+		return CommandResult.refused(Lang.t("Only whoever carries the Cube can do that."))
 	if ON_ARMY.has(action) and army == null:
 		return CommandResult.refused(Lang.t("Select an army first."))
 	if ON_PLACE.has(action) and (pos == null or pos.world < 0 or pos.world >= state.worlds.size()
@@ -97,9 +106,20 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		"give_trait":
 			if content.get_trait(def_id) == null:
 				return CommandResult.refused(Lang.t("No trait '%s'.") % def_id)
+		"stars":
+			if not Stars.PHASES.has(def_id):
+				return CommandResult.refused(Lang.t("Unknown cheat '%s'.") % def_id)
 		"take_site":
 			if state.site_at(pos) == null:
 				return CommandResult.refused(Lang.t("There is no site on that tile."))
+			if owner < 0 or owner >= state.players.size():
+				return CommandResult.refused(Lang.t("No such player."))
+		"marry":
+			if _bride(content, state) == null:
+				return CommandResult.refused(Lang.t("No queen reigns there."))
+		"take_region":
+			if RegionControl.on(state, pos.world) == null:
+				return CommandResult.refused(Lang.t("There are no regions there."))
 			if owner < 0 or owner >= state.players.size():
 				return CommandResult.refused(Lang.t("No such player."))
 		"spawn_group":
@@ -111,6 +131,14 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 			if not Relations.LEVELS.has(def_id):
 				return CommandResult.refused(Lang.t("No relation '%s'.") % def_id)
 	return CommandResult.accepted()
+
+
+## The NPC faction whose queen the player can marry; null for none.
+func _bride(content: ContentDB, state: GameState) -> PlayerState:
+	for seat: PlayerState in state.players:
+		if Marriage.refusal(content, state, state.players[player], seat).is_empty():
+			return seat
+	return null
 
 
 func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
@@ -158,6 +186,8 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		"refill":
 			army.rest(content)
 		"teleport":
+			if not Ships.on_water(content, state, pos):
+				Ships.leave(content, state, army)
 			army.pos = pos.duplicate_pos()
 			army.attack_target = null
 		"give_item":
@@ -188,6 +218,46 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			for guard: ArmyState in state.armies_at(pos):
 				if guard.owner == GameState.NEUTRAL:
 					state.remove_army(guard.id)
+		"anger":
+			for seat: PlayerState in state.players:
+				var rules: VengeanceDef = Vengeance.of(content, seat) if seat.npc else null
+				if rules == null or state.sites_of(seat.id).is_empty():
+					continue
+				Relations.set_level(content, state, player, seat.id, Relations.IRREDEEMABLE)
+				seat.wrongs[player] = rules.land_from + rules.hunt_from
+				seat.wronged_when[player] = state.turn
+				seat.wronged_at[player] = state.sites_of(seat.id)[0].pos.duplicate_pos()
+				seat.resources["gold"] = maxi(seat.resources["gold"], 1500)
+				seat.resources["food"] = maxi(seat.resources["food"], 500)
+		"corrupt":
+			var region: RegionMap.Region = Population.region_at(state, army.pos)
+			if region != null:
+				region.corruption[army.owner] = clampi((region.corruption[army.owner] if region.corruption.has(army.owner) else 0) + amount * 10, 1, Infiltration.ALL)
+		"stars":
+			while Stars.phase(content, state).kind != def_id:
+				state.sky += 1
+			state.players[player].stars_until = Stars.phase(content, state).until
+		"captives":
+			army.captives[content.regions.people_race] = (army.captives[content.regions.people_race] if army.captives.has(content.regions.people_race) else 0) + amount
+		"sacrifices":
+			return Cult._feed(content, state, army, amount)
+		"marry":
+			return Marriage.wed(content, state, state.players[player], _bride(content, state))
+		"take_region":
+			var map: RegionMap = RegionControl.on(state, pos.world)
+			if map == null:
+				return []
+			for held: SiteState in RegionControl.sites_in(content, state, pos.world, map.region_at(pos.cell)):
+				for guard: ArmyState in state.armies_at(held.pos):
+					if guard.owner != owner:
+						state.remove_army(guard.id)
+				if content.get_site(held.def_id).capturable:
+					held.owner = owner
+			for player_id: int in state.players.size():
+				var strength: PackedByteArray = map.strength[player_id].duplicate()
+				for tile: int in map.tiles_of(map.region_at(pos.cell)):
+					strength[tile] = 100 if player_id == owner else 0
+				map.set_strength(player_id, strength)
 		"spawn_group":
 			if state.site_at(pos) == null:
 				Independents.spawn_band(content, state, def_id, pos)
@@ -270,6 +340,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		"refill_slots":
 			for site: SiteState in state.sites_of(player):
 				site.recruited_count = 0
+				site.ship_turn = -1
 	var events: Array[GameEvent] = [GameEvent.make(GameEvent.CHEATED, {"player": player, "action": action})]
 	if action == "add_favor":
 		events.append_array(Imperium.gain_favor(content, state, state.players[player], amount, "debug"))

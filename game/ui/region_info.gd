@@ -111,8 +111,17 @@ static func army_name(army: ArmyState) -> String:
 	return leader.name if leader != null else Lang.t("Guard without a commander")
 
 
+## Where merchants are going and what they carry ([Merchants]).
+static func journey_text(state: GameState, army: ArmyState) -> String:
+	var aim: SiteState = state.get_site(army.band.home if army.band.errand == BandState.HOME else army.band.mark)
+	var says: String = "%s: %s" % [Bands.name_of(Game.content, army), Lang.t("on the way to %s") % TownNames.of(Game.content, aim) if aim != null else Lang.t("resting")]
+	return says if army.band.goods.is_empty() else "%s. %s" % [says, Lang.t("They carry %s") % Economy.describe(army.band.goods)]
+
+
 ## How many captives [param army] drags along: the Deep Ones ([Horde]) and rebelling elites ([EliteRaids]) do.
 static func captives_of(army: ArmyState) -> int:
+	if not army.captives.is_empty():
+		return Horde.count(army.captives)
 	if army.band != null and not army.band.captives.is_empty():
 		return Horde.count(army.band.captives)
 	var rebellion: RebellionState = Game.core.state.players[army.owner].rebellion if army.owner >= 0 else null
@@ -246,6 +255,7 @@ static func reasons(parts: RegionControl.Parts) -> Array[Array]:
 	return [["crown", parts.centre, Lang.t("From holding the main tile of the region")],
 		["castle", parts.fort, Lang.t("From your home or a fort nearby")],
 		["swords", parts.troops, Lang.t("From your troops nearby")],
+		["unseen", parts.herald, Lang.t("From your veiled Herald in this region. Nobody knows whose it is")],
 		["flag", parts.held, Lang.t("From holding the site here")],
 		["ocean", parts.water, Lang.t("Through the water: half of your strength above or beneath")]]
 
@@ -263,7 +273,9 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 	var lane: Vector2i = Depths.current_at(state, pos)
 	if lane.x >= 0:
 		found.append(Note.make("current", Lang.t("A current: it carries armies up to %d tiles along when the month ends") % Depths.sea_of(Game.content, state, pos.world).current_speed))
-	if terrain.harm_type == Perils.PRESSURE:
+	if terrain.harm_type == Perils.PRESSURE and Cult.gated(Game.content, state, state.current().id, pos):
+		found.append(Note.make("pressure", Lang.t("The weight of the deep sea; your Deep Gate keeps it off your armies here")))
+	elif terrain.harm_type == Perils.PRESSURE:
 		found.append(Note.make("pressure", Lang.t("The weight of the deep sea: armies not born to it lose %d%% a month") % terrain.harm_percent))
 	elif terrain.harm_percent > 0:
 		var cold: bool = terrain.harm_type == "cold"
@@ -277,10 +289,17 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 	if state.current().marks.has(Pathfinder.node(pos)):
 		found.append(Note.make("chest", Lang.t("Your map has a cross here: an army on this tile can dig with a shovel (U)")))
 	for army: ArmyState in state.armies_at(pos):
+		if Merchants.are(Game.content, army) and not Stealth.hidden_from(Game.content, state, state.current().id, army) and Sight.sees(Game.content, state, state.current().id, pos):
+			found.append(Note.make("chest", journey_text(state, army)))
 		var dragged: int = captives_of(army)
 		if dragged > 0 and not Stealth.hidden_from(Game.content, state, state.current().id, army) and Sight.sees(Game.content, state, state.current().id, pos):
 			found.append(Note.make("slave", Lang.n("%s drag %d captive along. Whoever beats them sets the captive free", "%s drag %d captives along. Whoever beats them sets the captives free",
 				dragged) % [Bands.name_of(Game.content, army) if army.band != null else owner_name(army.owner), dragged], dragged))
+	if Infiltration.rules_of(Game.content, state, state.current().id) != null:
+		var rot: int = floori(Infiltration.corruption_at(state, state.current().id, pos) / 10.0)
+		if rot > 0:
+			found.append(Note.make("unseen", Lang.t("%d%% of this region is secretly yours. From %d%% on a Tentacle Cultist can hide in its towns. Click the region for your orders") % [
+				rot, Infiltration.rules_of(Game.content, state, state.current().id).town_from], rot))
 	if site != null:
 		var def: SiteDef = Game.content.get_site(site.def_id)
 		var status: String = site_status(site)
@@ -293,7 +312,7 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 			found.append(Note.make("elite", supervised_text(site)))
 		if def.crew > 0 and site.building == 0 and not Garrisons.mans(Game.content, state, site) and site.owner == state.current().id:
 			found.append(Note.make("soldier", crew_text(site)))
-		if site.link != null:
+		if site.link != null and not Leviathan.veiled(state, state.current().id, site):
 			found.append(Note.make("portal", Lang.t("Leads to %s (%d, %d)") % [MapView.world_name(site.link.world), site.link.cell.x, site.link.cell.y]))
 		for trait_id: String in def.traits:
 			var site_trait: SiteTraitDef = Game.content.site_traits[trait_id]
@@ -313,8 +332,23 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 			found.append(Note.make("house", Lang.t("Its people have fled")))
 		var held: int = Horde.count(site.captives)
 		if held > 0 and Sight.sees(Game.content, state, state.current().id, pos):
-			found.append(Note.make("slave", Lang.n("%d captive is held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free",
-				"%d captives are held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free", held) % held, held))
+			var thralls: SiteDef.Thralls = Game.content.get_site(site.def_id).thralls
+			if thralls != null and thralls.dreams:
+				found.append(Note.make("slave", Lang.n("%d captive sleeps here. Whoever takes the place sets them free", "%d captives sleep here. Whoever takes the place sets them free", held) % held, held))
+			elif thralls != null and not thralls.is_pool() and thralls.offers == 0:
+				found.append(Note.make("slave", Lang.n("%d captive works here. Whoever takes the place sets them free", "%d captives work here. Whoever takes the place sets them free", held) % held, held))
+			elif site.owner >= 0 and Cult.of(Game.content, state.players[site.owner]) != null:
+				found.append(Note.make("slave", Lang.n("%d captive is held here. Changed water makes Deep Ones of them, or they die for the Cube. Whoever takes the place sets them free",
+					"%d captives are held here. Changed water makes Deep Ones of them, or they die for the Cube. Whoever takes the place sets them free", held) % held, held))
+			else:
+				found.append(Note.make("slave", Lang.n("%d captive is held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free",
+					"%d captives are held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free", held) % held, held))
+		if site.hidden and site.owner == state.current().id and site.building == 0:
+			found.append(Note.make("unseen", Lang.t("Nobody else knows of this place. Each month it is discovered with %d%%") % Infiltration.site_risk(Game.content, state, site)))
+		if site.cloaked and site.owner == state.current().id:
+			found.append(Note.make("unseen", Lang.t("Hidden: nobody else sees this dock until somebody comes within one tile of it")))
+		if site.water > 0 and site.owner == state.current().id:
+			found.append(Note.make("ocean", Lang.n("The water here is changed for %d more month", "The water here is changed for %d more months", site.water) % site.water, site.water))
 		if def.plunder != null:
 			found.append(Note.make("chest", Lang.t("Whoever comes first takes all that is in it, once and for all")))
 		if site.lasts > 0:
@@ -355,10 +389,12 @@ static func building_ground(world: int, cell: Vector2i) -> Array[SiteDef]:
 	var state: GameState = Game.core.state
 	var found: Array[SiteDef] = []
 	var pos: WorldPos = WorldPos.at(world, cell)
-	if Population.region_at(state, pos) == null or state.site_at(pos) != null:
+	var peopled: bool = Population.region_at(state, pos) != null
+	var sea: bool = Depths.sea_of(Game.content, state, world) != null
+	if state.site_at(pos) != null:
 		return found
 	for building: SiteDef in Game.content.sites.values():
-		if building.build != null and building.build.terrain.has(state.worlds[world].terrain_at(cell)):
+		if (peopled or (sea and building.thralls != null)) and BuildCommand.known_to(Game.content, state, state.current().id, building) and building.build.terrain.has(state.worlds[world].terrain_at(cell)):
 			found.append(building)
 	return found
 
@@ -398,7 +434,7 @@ static func planned_goods(pos: WorldPos, def: SiteDef) -> Goods:
 	var found: Goods = Goods.new()
 	found.made = WorldRules.income_on(Game.content, state, def, pos, 0, null, me)
 	var map: RegionMap = RegionControl.on(state, pos.world)
-	var share: int = map.share_at(me, map.tile_of(pos.cell)) if map != null else 100
+	var share: int = map.share_at(me, map.tile_of(pos.cell)) if map != null and def.thralls == null else 100
 	var gold: int = Classes.gold_left_at(Game.content, state, state.current(), pos, true, not Classes.leaders_of(Game.content, state, me).is_empty())
 	for resource_id: String in found.made:
 		found.got[resource_id] = floori(found.made[resource_id] * share * (gold if resource_id == Classes.GOLD else Classes.WHOLE) / (100.0 * Classes.WHOLE))
@@ -415,7 +451,7 @@ static func _goods_of(sites: Array[SiteState]) -> Goods:
 		var paid: Dictionary[String, int] = WorldRules.site_income(Game.content, state, site)
 		for resource_id: String in paid:
 			found.made[resource_id] = (found.made[resource_id] if found.made.has(resource_id) else 0) + paid[resource_id]
-			shares[resource_id] = (shares[resource_id] if shares.has(resource_id) else 0) + paid[resource_id] * RegionControl.goods_of(state, me, site) \
+			shares[resource_id] = (shares[resource_id] if shares.has(resource_id) else 0) + paid[resource_id] * RegionControl.goods_of(Game.content, state, me, site) \
 				* (Classes.gold_left(Game.content, state, state.current(), site, led) if resource_id == Classes.GOLD else Classes.WHOLE)
 	for resource_id: String in shares:
 		if shares[resource_id] >= 100 * Classes.WHOLE:

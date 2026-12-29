@@ -24,10 +24,10 @@ static func blocked_for(content: ContentDB, state: GameState, owner: int, near: 
 	for site: SiteState in _sites_in(state, near):
 		if site.owner >= 0 and ConquestRules.garrisoned_against(content, state, site, owner):
 			blocked[Pathfinder.node(site.pos)] = true
-	for other: ArmyState in _armies_in(state, near):
+	for other: ArmyState in armies_in(state, near):
 		if not may_attack.has(other.owner):
 			may_attack[other.owner] = Relations.can_attack(content, state, owner, other.owner)
-		if not may_attack[other.owner]:
+		if not may_attack[other.owner] or Ships.adrift(content, other):
 			continue
 		var node: Vector3i = Pathfinder.node(other.pos)
 		if not blocked.has(node) and not Stealth.hidden_from(content, state, owner, other):
@@ -41,7 +41,7 @@ static func blocked_for(content: ContentDB, state: GameState, owner: int, near: 
 static func closed_for(content: ContentDB, state: GameState, army: ArmyState, near: Array[Area] = []) -> Dictionary[Vector3i, bool]:
 	var closed: Dictionary[Vector3i, bool] = {}
 	for site: SiteState in _sites_in(state, near):
-		if site.owner < 0 or site.owner == army.owner or Relations.can_attack(content, state, army.owner, site.owner):
+		if site.owner < 0 or site.unseen_by(army.owner) or site.owner == army.owner or Relations.can_attack(content, state, army.owner, site.owner):
 			continue
 		var def: SiteDef = content.get_site(site.def_id)
 		var forbidden: bool = def != null and def.forbidden and not Imperium.may_enter(content, state, army.owner, def)
@@ -93,7 +93,7 @@ static func _sites_in(state: GameState, near: Array[Area]) -> Array[SiteState]:
 
 
 ## The armies on the tiles of [param near] (one in two squares is listed twice); every one when it is empty.
-static func _armies_in(state: GameState, near: Array[Area]) -> Array[ArmyState]:
+static func armies_in(state: GameState, near: Array[Area]) -> Array[ArmyState]:
 	var found: Array[ArmyState] = []
 	if near.is_empty():
 		for army_id: int in state.army_ids_sorted():
@@ -103,14 +103,25 @@ static func _armies_in(state: GameState, near: Array[Area]) -> Array[ArmyState]:
 	return found
 
 
+## [method Traits.walk_costs]; none when it has ships that cannot sail ([method Ships.may_sail]).
+static func walk_costs(content: ContentDB, state: GameState, army: ArmyState) -> Dictionary[String, int]:
+	var costs: Dictionary[String, int] = Traits.walk_costs(content, army)
+	if army.owner >= 0 and Ships.places(content, army) > 0 and not Ships.may_sail(content, state, army):
+		for terrain_id: String in content.terrain_order:
+			costs[terrain_id] = -1
+	return costs
+
+
 ## Where [param army] can go this month, and what it can attack.
 static func reach_of(content: ContentDB, state: GameState, army: ArmyState) -> Pathfinder.Reach:
 	var graph: Pathfinder.Graph = graph_of(content, state)
-	graph.costs = Traits.walk_costs(content, army)
+	graph.costs = walk_costs(content, state, army)
 	var start: Vector3i = Pathfinder.node(army.pos)
 	var near: Array[Area] = around(graph, start, army.ap)
 	graph.closed = closed_for(content, state, army, near)
-	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, start, army.ap, blocked_for(content, state, army.owner, near))
+	var blocked: Dictionary[Vector3i, bool] = blocked_for(content, state, army.owner, near)
+	var reach: Pathfinder.Reach = Pathfinder.reachable(graph, start, army.ap, blocked)
+	Ships.add_steps(content, state, army, reach, graph, blocked, army.ap, near)
 	if Builders.leads(content, army):
 		# They attack nobody.
 		reach.attack_from.clear()

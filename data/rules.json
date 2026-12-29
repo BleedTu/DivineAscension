@@ -27,6 +27,10 @@
 		"fades": 3, "deserts": 10, "faction": "deep_ones",
 		"becomes": {"huge": "abyssal_behemoth", "large": "deep_one_devourer", "caster": "deep_one_tidecaller", "shooter": "deep_one_spearfisher", "shield": "deep_one_reefguard", "swift": "deep_one_lurker", "other": "deep_one_ravager"}
 	},
+	"stars": {
+		"_comment": "How the stars stand for everybody who works Void magic (core/rules/stars.gd): bad, then perfect, then unreadable, again and again; each lasts so many months [least, most]. fails: percent of the attempts to read them that tell nothing.",
+		"bad": [3, 4], "perfect": [1, 1], "unreadable": [2, 2], "fails": 12
+	},
 	"director": {
 		"_comment": "The Game Director paces what roaming independents do to human players (core/rules/director.gd). It keeps a pressure from 0 to 100 for each: weighs = what each trouble adds (raid: a site of theirs raided; plundered: by rebels; site_lost; attacked: a battle others began; beaten: an army destroyed; rebellion: each one, every month; hunger: stores too small), eases = how much is gone each month. From peak on they get a breather of so many months (least, most), in which no new band is sent after them, and at least between months lie between two. bands: how many may be after a player at once: first, one more every so many months and every so many sites, never more than most; half as many from half the peak on. After calm months without trouble the whispers become precise, one more band may come, and camps near send raiders likelier (percent of their chance); in a breather rarer. It never more than doubles or halves a chance. near a strong army of the player it sends them rarer (rarer) as well. crowd: how much a band wants a site another is after already, in percent. luck: percent points more to find an item at a site for luck_months after a battle won against somebody about as strong or stronger; kept very small on purpose, 0 switches it off.",
 		"weighs": { "raid": 22, "plundered": 12, "site_lost": 25, "attacked": 10, "beaten": 30, "rebellion": 5, "hunger": 5 },
