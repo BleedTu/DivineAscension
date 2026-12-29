@@ -327,6 +327,13 @@ static func _decide(content: ContentDB, state: GameState, army: ArmyState, def: 
 		if band.idle < 0:
 			band.idle += 1
 			return _stroll(content, state, army, def, taken)
+		var prize: WorldPos = _merchants_near(content, state, army, def, eyes) if def.robs > 0 else null
+		if prize != null:
+			if band.goal == null or not band.goal.equals(prize):
+				band.goal = prize
+				band.lose_way()
+			band.forget_whisper()
+			return _go(content, state, army, def, eyes, taken)
 		_think(content, state, army, def, eyes)
 		if band.aim() == null:
 			band.idle += 1
@@ -337,6 +344,17 @@ static func _decide(content: ContentDB, state: GameState, army: ArmyState, def: 
 			# Here it should be: they look around.
 			return _stray(content, state, army, def, taken, Director.little(content, state))
 	return _go(content, state, army, def, eyes, taken)
+
+
+## The nearest merchants the raiders in [param army] see and can beat ([member BandDef.robs]); null for none.
+static func _merchants_near(content: ContentDB, state: GameState, army: ArmyState, def: BandDef, eyes: Eyes) -> WorldPos:
+	var best: WorldPos = null
+	for other: ArmyState in state.armies_within(army.pos.world, _square(army.pos.cell, def.robs)):
+		if other.owner >= 0 and Merchants.are(content, other) and eyes.sees_army(content, state, other) and state.site_at(other.pos) == null \
+				and (best == null or _gap(other.pos, army.pos) < _gap(best, army.pos)) and _strong_enough(content, state, army, def, other.pos) \
+				and Landmass.joined(content, state.worlds[army.pos.world], _costs(content, army), army.pos.cell, other.pos.cell):
+			best = other.pos
+	return best.duplicate_pos() if best != null else null
 
 
 ## What the raiders in [param army] make of what they see, remember and hear: their goal, or where a whisper sends them.

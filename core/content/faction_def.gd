@@ -110,6 +110,9 @@ var prices: Dictionary[String, Dictionary] = {}
 var patrol_count: int = 0
 var patrol_units: Dictionary[String, int] = {}
 var patrol_from: PackedStringArray = PackedStringArray()
+## A guild of merchants ([Merchants]); null for everyone else. And an NPC faction that is only in games where a site names it.
+var trade: TradeDef = null
+var needs_site: bool = false
 ## Its bands that gather elsewhere; null for none.
 var gathering: Gathering = null
 ## Its bands that hunt.
@@ -231,6 +234,9 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 		def.relic.temple = DictRead.get_string(given, "temple")
 		def.relic.hidden_in = DictRead.get_string_array(given, "hidden_in")
 		def.relic.standing = clampi(DictRead.get_int(given, "standing", 50), 0, 100)
+	if data.has("trade"):
+		def.trade = TradeDef.from_dict(DictRead.get_dict(data, "trade"))
+	def.needs_site = DictRead.get_bool(data, "needs_site", false)
 	if data.has("gathering"):
 		var given: Dictionary = DictRead.get_dict(data, "gathering")
 		def.gathering = Gathering.new()

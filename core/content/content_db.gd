@@ -46,6 +46,8 @@ var _changed_by: Dictionary[String, String] = {}
 var terrain: Dictionary[String, TerrainDef] = {}
 ## Terrain ids in file order: the order the map view lists them in and saves use for their palette.
 var terrain_order: PackedStringArray = PackedStringArray()
+## The NPC faction of the merchants ([Merchants]); null for none.
+var guild: FactionDef = null
 var worlds: Dictionary[String, WorldDef] = {}
 var world_order: PackedStringArray = PackedStringArray()
 ## The kinds of world a new game can be played on ([WorldTypeDef]), and their ids in file order: the first is the default.
@@ -447,6 +449,8 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 		db._add(db.factions, def.id, def, "faction")
 		if def.npc:
 			db.npc_faction_order.append(def.id)
+			if def.trade != null and db.guild == null:
+				db.guild = def
 		else:
 			db.faction_order.append(def.id)
 	for entry: Dictionary in db._read_list(dir, "sites.json", "sites"):
@@ -1030,6 +1034,8 @@ func _check_bands() -> void:
 			errors.append("faction '%s': its dynasty names an unknown unit or site" % faction.id)
 		if faction.realm != null:
 			_check_realm(faction.id, faction.realm)
+		if faction.trade != null:
+			_check_trade(faction.id, faction.trade)
 		if faction.cult != null:
 			faction.cult.check(self, "faction '%s'" % faction.id)
 		if faction.horde != null:
@@ -1388,6 +1394,25 @@ func _check_horde(faction_id: String, horde: HordeDef) -> void:
 	for terrain_id: String in Array(horde.ground) + Array(horde.deep_ground) + Array(horde.hunt_ground) + Array(horde.take_ground):
 		if not terrain.has(terrain_id):
 			errors.append("faction '%s': unknown terrain '%s' in its horde" % [faction_id, terrain_id])
+
+
+## The sites, units, bands and resources that the "trade" of faction [param faction_id] names must exist.
+func _check_trade(faction_id: String, trade: TradeDef) -> void:
+	for site_id: String in trade.pays.keys() + Array(trade.bans):
+		if get_site(site_id) == null:
+			errors.append("faction '%s': unknown site '%s' in its trade" % [faction_id, site_id])
+	for party: TradeDef.Party in [trade.caravans, trade.ships, trade.own] as Array[TradeDef.Party]:
+		if not bands.has(party.band):
+			errors.append("faction '%s': unknown band '%s' in its trade" % [faction_id, party.band])
+		for unit_id: String in party.units:
+			if get_unit(unit_id) == null:
+				errors.append("faction '%s': unknown unit '%s' in its trade" % [faction_id, unit_id])
+			elif get_unit(unit_id).commander:
+				errors.append("faction '%s': '%s' in its trade is a commander: merchants take no orders" % [faction_id, unit_id])
+		for good: String in party.goods:
+			if not resources.has(good):
+				errors.append("faction '%s': unknown resource '%s' in its trade" % [faction_id, good])
+	_check_resources(trade.cost, "faction '%s'" % faction_id)
 
 
 ## The units, sites, bands and terrain that the "realm" of faction [param faction_id] names must exist.

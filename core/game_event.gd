@@ -111,6 +111,12 @@ const STANDING_SET: String = "standing_set"
 const QUEEN_WED: String = "queen_wed"
 ## A caravan did not come back in time ([Caravans]): player, site (its home), step (how much bigger the next ones are).
 const CARAVAN_LOST: String = "caravan_lost"
+## Merchants reached a place or came from there ([Merchants]): player (its holder), site, gold, pos. A player's own caravan was outfitted: player,
+## site, army, pos; it is home again: player, site, goods, pos. The guild never trades with a player again: player, site (what they took), pos.
+const MERCHANTS_PAID: String = "merchants_paid"
+const CARAVAN_RAISED: String = "caravan_raised"
+const CARAVAN_HOME: String = "caravan_home"
+const MERCHANTS_BANNED: String = "merchants_banned"
 ## An NPC faction pays a player back ([Vengeance]): player, faction, what (hunters and raid: they set out; ashore: they came onto the land; left: they go
 ## home), count, pos.
 const VENGEANCE: String = "vengeance"

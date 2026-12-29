@@ -269,7 +269,8 @@ static func spots(core: GameCore, player_id: int) -> Array[Spot]:
 					or Population.commander_of(content, state, world, region) != player_id:
 				continue
 			for building: SiteDef in content.sites.values():
-				if building.thralls != null:
+				if building.thralls != null or building.market:
+					# Markets are another matter ([TradePlanner]).
 					continue
 				if building.build != null and building.crew > 0:
 					_add_tower(core, player_id, Vector2i(world, region), building, income, found)
@@ -279,6 +280,7 @@ static func spots(core: GameCore, player_id: int) -> Array[Spot]:
 			if enlarges:
 				_add_larger(core, player_id, Vector2i(world, region), income, found)
 	SeaPlanner.add_dock(core, player_id, found)
+	TradePlanner.add_market(core, player_id, found)
 	_ship_dock = SeaPlanner.ship_wanted(core, player_id)
 	return found
 
@@ -437,6 +439,9 @@ static func saving(core: GameCore, player_id: int, wanted: Array[Spot]) -> Dicti
 	var ship: Dictionary[String, int] = _ship_cost(core, player_id)
 	for resource_id: String in ship:
 		kept[resource_id] = maxi(kept[resource_id] if kept.has(resource_id) else 0, ship[resource_id])
+	var caravan: Dictionary[String, int] = TradePlanner.saves_for(core, player_id)
+	for resource_id: String in caravan:
+		kept[resource_id] = maxi(kept[resource_id] if kept.has(resource_id) else 0, caravan[resource_id])
 	return kept
 
 

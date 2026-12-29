@@ -12,6 +12,8 @@ const PATROL: String = "patrol"
 const QUEEN: String = "queen"
 ## Comes out of its camp to hunt, and goes home full or after some months ([member BandDef.hunts]).
 const PROWL: String = "prowl"
+## Merchants on their way to where they sell what they carry ([Merchants]).
+const TRADE: String = "trade"
 ## Gatherers of an NPC faction ([Gatherers]): they rest at home, or go to a site and work there.
 const REST: String = "rest"
 const GATHER: String = "gather"

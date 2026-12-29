@@ -62,7 +62,7 @@ static func legend_of(id: String) -> String:
 static func building_colors() -> Dictionary[String, Color]:
 	var colors: Dictionary[String, Color] = {}
 	for building: SiteDef in Game.content.sites.values():
-		if building.build != null and building.thralls == null and building.crew == 0 and building.build.water == 0:
+		if building.build != null and building.thralls == null and building.crew == 0 and building.build.water == 0 and not building.market:
 			colors[building.id] = KINDS[colors.size() % KINDS.size()]
 	return colors
 

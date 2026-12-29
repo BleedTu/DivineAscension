@@ -111,6 +111,13 @@ static func army_name(army: ArmyState) -> String:
 	return leader.name if leader != null else Lang.t("Guard without a commander")
 
 
+## Where merchants are going and what they carry ([Merchants]).
+static func journey_text(state: GameState, army: ArmyState) -> String:
+	var aim: SiteState = state.get_site(army.band.home if army.band.errand == BandState.HOME else army.band.mark)
+	var says: String = "%s: %s" % [Bands.name_of(Game.content, army), Lang.t("on the way to %s") % TownNames.of(Game.content, aim) if aim != null else Lang.t("resting")]
+	return says if army.band.goods.is_empty() else "%s. %s" % [says, Lang.t("They carry %s") % Economy.describe(army.band.goods)]
+
+
 ## How many captives [param army] drags along: the Deep Ones ([Horde]) and rebelling elites ([EliteRaids]) do.
 static func captives_of(army: ArmyState) -> int:
 	if not army.captives.is_empty():
@@ -282,6 +289,8 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 	if state.current().marks.has(Pathfinder.node(pos)):
 		found.append(Note.make("chest", Lang.t("Your map has a cross here: an army on this tile can dig with a shovel (U)")))
 	for army: ArmyState in state.armies_at(pos):
+		if Merchants.are(Game.content, army) and not Stealth.hidden_from(Game.content, state, state.current().id, army) and Sight.sees(Game.content, state, state.current().id, pos):
+			found.append(Note.make("chest", journey_text(state, army)))
 		var dragged: int = captives_of(army)
 		if dragged > 0 and not Stealth.hidden_from(Game.content, state, state.current().id, army) and Sight.sees(Game.content, state, state.current().id, pos):
 			found.append(Note.make("slave", Lang.n("%s drag %d captive along. Whoever beats them sets the captive free", "%s drag %d captives along. Whoever beats them sets the captives free",

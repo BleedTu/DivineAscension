@@ -97,6 +97,8 @@ var caravan_lost: int = 0
 var wrongs: Dictionary[int, int] = {}
 var wronged_when: Dictionary[int, int] = {}
 var wronged_at: Dictionary[int, WorldPos] = {}
+## The guild of merchants: the players it never trades with again ([method Merchants.banned]).
+var barred: Array[int] = []
 ## The towns of other races it rules send no caravans ([Caravans]).
 var no_caravans: bool = false
 var moods: Dictionary[String, ClassMood] = {}
@@ -161,6 +163,8 @@ func to_dict() -> Dictionary:
 	if cube_back > 0 or herald_xp > 0:
 		data["cube_back"] = cube_back
 		data["herald_xp"] = herald_xp
+	if not barred.is_empty():
+		data["barred"] = barred.duplicate()
 	if no_caravans:
 		data["no_caravans"] = true
 	if not kin.is_empty():
@@ -314,6 +318,8 @@ static func from_dict(data: Dictionary) -> PlayerState:
 			player.dreams.append(Vector3i(roundi(DictRead.to_float(dream[0])), roundi(DictRead.to_float(dream[1])), roundi(DictRead.to_float(dream[2]))))
 	player.stars_until = DictRead.get_int(data, "stars_until", -1)
 	player.herald_xp = maxi(DictRead.get_int(data, "herald_xp"), 0)
+	for who: Variant in DictRead.get_array(data, "barred"):
+		player.barred.append(roundi(DictRead.to_float(who)))
 	player.no_caravans = DictRead.get_bool(data, "no_caravans", false)
 	var related: Dictionary = DictRead.get_dict(data, "kin")
 	for race: Variant in related:

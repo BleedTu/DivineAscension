@@ -357,6 +357,9 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	var fled: GameEvent = Settlers.flee(content, state, site, army)
 	site.owner = army.owner
 	events.append(GameEvent.make(GameEvent.SITE_CAPTURED, {"site": site.id, "player": army.owner, "from": previous}))
+	var ban: GameEvent = Merchants.taken(content, state, site, previous, army.owner)
+	if ban != null:
+		events.append(ban)
 	events.append_array(Cult.after_conquest(content, state, army, site))
 	if eggs != null:
 		events.append(eggs)

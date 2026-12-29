@@ -130,6 +130,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup, progr
 		for world_index: int in initial.worlds.size():
 			if initial.worlds[world_index].above >= 0:
 				Leviathan.start(game_content, initial, world_index)
+	Merchants.start(game_content, initial)
 	Sight.explore_all(game_content, initial)
 	return initial
 

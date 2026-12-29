@@ -138,6 +138,8 @@ var secret: bool = false
 var coast: bool = false
 ## Null when no ships are built there.
 var ships: Yard = null
+## Its holder outfits caravans there ([RaiseCaravanCommand]).
+var market: bool = false
 ## The terrain around it that makes it earn more ([Yields]): what it, or the smaller building it grew from, is built on. Only of
 ## those with workers.
 var ground: PackedStringArray = PackedStringArray()
@@ -278,6 +280,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 		def.ships = Yard.new()
 		def.ships.kinds = DictRead.get_string_array(yard, "kinds")
 		def.ships.builder = DictRead.get_bool(yard, "builder", false)
+	def.market = DictRead.get_bool(data, "market", false)
 	def.secret = DictRead.get_bool(data, "secret", false)
 	def.coast = DictRead.get_bool(data, "coast", false)
 	def.guard = DictRead.get_string(data, "guard")

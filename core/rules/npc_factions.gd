@@ -25,7 +25,8 @@ static func add_seats(content: ContentDB, state: GameState, world_ids: PackedStr
 		var present: bool = false
 		for world_id: String in faction.worlds:
 			present = present or world_ids.has(world_id)
-		if not present:
+		if not present or (faction.needs_site and not state.sites.values().any(func(site: SiteState) -> bool:
+				return content.get_site(site.def_id).faction == faction.id)):
 			continue
 		var count: int = 1
 		if not faction.seat_site.is_empty():

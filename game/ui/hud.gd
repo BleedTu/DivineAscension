@@ -834,6 +834,12 @@ func _on_events(events: Array[GameEvent]) -> void:
 				if player_id == human:
 					var gone: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
 					_say(Lang.t("The kelp caravan of %s did not come back. The next one is bigger and better guarded.") % (TownNames.of(Game.content, gone) if gone != null else ""))
+			GameEvent.MERCHANTS_PAID, GameEvent.CARAVAN_HOME, GameEvent.MERCHANTS_BANNED, GameEvent.CARAVAN_RAISED:
+				if player_id == human:
+					var trade_news: String = trade_text(event)
+					if event.type != GameEvent.MERCHANTS_PAID:
+						_say(trade_news)
+					_chronicle.add(trade_news)
 			GameEvent.SHIP_BUILT:
 				if player_id == human:
 					var berth: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
@@ -1750,6 +1756,24 @@ static func dynasty_text(event: GameEvent, viewer: int) -> String:
 	if by == viewer:
 		return Lang.t("The %s is home. %s will never forget what you did for them.") % [item.name, seat.name]
 	return Lang.t("%s have found the %s and brought it home.") % [seat.name, item.name] if by == seat.id else Lang.t("%s brought the %s home to %s.") % [state.players[by].name if by >= 0 else "", item.name, seat.name]
+
+
+## The news of merchants ([Merchants]) for the player they concern.
+static func trade_text(event: GameEvent) -> String:
+	var site: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
+	var place: String = TownNames.of(Game.content, site) if site != null else ""
+	match event.type:
+		GameEvent.MERCHANTS_PAID:
+			return Lang.t("Merchants trade in %s: %d gold for you.") % [place, DictRead.get_int(event.data, "gold")]
+		GameEvent.CARAVAN_HOME:
+			var goods: Dictionary[String, int] = {}
+			var held: Dictionary = DictRead.get_dict(event.data, "goods")
+			for good: Variant in held:
+				goods[str(good)] = DictRead.get_int(held, str(good))
+			return Lang.t("Your caravan is back at the %s and brings %s.") % [place, Economy.describe(goods)]
+		GameEvent.CARAVAN_RAISED:
+			return Lang.t("Your caravan is ready and sets out next month.")
+	return Lang.t("You took the %s from the merchants. Their guild will never trade with you again.") % place
 
 
 ## The news of how an NPC faction guards its land and lives in it ([Heartland], [Alarm], [Caravans], [Settlers]) for [param viewer]; "" when it does not
