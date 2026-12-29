@@ -26,6 +26,8 @@ var profit: int = 0
 var rest: Vector2i = Vector2i(1, 3)
 ## Whoever takes one of these sites from the guild is banned from its trade for good.
 var bans: PackedStringArray = PackedStringArray()
+## What who is banned pays to be forgiven ([AtoneCommand]).
+var atone: Dictionary[String, int] = {}
 ## A player's own caravans: the price of one, what it earns in percent of [member pays] and for every tile between its market and there.
 var own: Party = Party.new()
 var cost: Dictionary[String, int] = {}
@@ -41,6 +43,7 @@ static func from_dict(data: Dictionary) -> TradeDef:
 	def.profit = maxi(DictRead.get_int(data, "profit"), 0)
 	def.rest = IslandsDef.span(data, "rest", def.rest)
 	def.bans = DictRead.get_string_array(data, "bans")
+	def.atone = _numbers(DictRead.get_dict(data, "atone"))
 	var given: Dictionary = DictRead.get_dict(data, "own")
 	def.own = _party(given)
 	def.cost = _numbers(DictRead.get_dict(given, "cost"))

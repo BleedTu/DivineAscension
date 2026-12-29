@@ -28,6 +28,7 @@ extends Command
 ## - regions: regions and control go off, or on ([RegionControl]); a game without regions is divided into them now.
 ## - madden: every unit of the army gets [member amount] points of madness ([Madness]).
 ## - feed_nests: every nest that grows by food ([Broods]) gets [member amount] food; send_nests: each sends raiders now ([Bands]).
+## - send_pirates: every fleet of the pirates goes for the nearest place of the player it can get to and beat ([Pirates]).
 ## - send_horde: from every home of a horde ([Horde]) one circle sets out when this month ends.
 ## - sink_whale: a dead giant sinks into the deep of every sea ([Abyss]).
 ## - take_region: the region at [member pos] goes to player [member owner] with all its sites and full control; whoever guards them is gone.
@@ -47,7 +48,7 @@ extends Command
 const TYPE: String = "debug"
 const ACTIONS: PackedStringArray = ["resources", "add_units", "spawn_units", "heal", "kill", "refill", "teleport", "give_item", "take_site",
 	"spawn_group", "refill_slots", "give_trait", "level_up", "madden", "set_relation", "add_favor", "add_damage", "decree", "frost", "fog", "regions",
-	"people", "finish_buildings", "rebellion", "feed_nests", "send_nests", "send_horde", "sink_whale", "take_region", "marry", "anger", "captives", "sacrifices", "corrupt", "stars"]
+	"people", "finish_buildings", "rebellion", "feed_nests", "send_nests", "send_pirates", "send_horde", "sink_whale", "take_region", "marry", "anger", "captives", "sacrifices", "corrupt", "stars"]
 ## Actions that act on an army.
 const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up", "madden", "people", "rebellion", "captives", "sacrifices", "corrupt"]
 ## Actions that act on a place.
@@ -283,6 +284,8 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 				else:
 					site.store += amount
 					site.eaten += amount
+		"send_pirates":
+			Pirates.send_against(content, state, player)
 		"fog":
 			state.fog = not state.fog
 		"regions":

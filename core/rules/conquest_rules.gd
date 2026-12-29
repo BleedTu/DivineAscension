@@ -246,7 +246,7 @@ static func _move_in(content: ContentDB, state: GameState, army: ArmyState, targ
 		# Nobody walks on the water: they stay on the shore, or where their ship went down.
 		if Ships.needs(content, army) > Ships.places(content, army):
 			return events
-	elif army.leaderless() and Ships.places(content, army) > 0:
+	elif army.leaderless() and Ships.places(content, army) > 0 and not Pirates.are(content, army):
 		return events
 	else:
 		Ships.leave(content, state, army)
@@ -319,6 +319,8 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	var def: SiteDef = content.get_site(site.def_id)
 	if def != null and not def.capturable:
 		return events
+	if Pirates.are(content, army):
+		return Pirates.plunder(content, state, army, site)
 	if def != null and def.plunder != null and not def.buried:
 		return Treasures.take(content, state, army, site, def)
 	var previous: int = site.owner
@@ -333,7 +335,7 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 		events.append(GameEvent.make(GameEvent.REBEL_CAMP_DESTROYED, {"player": army.owner, "by": previous, "pos": army.pos.to_dict()}))
 		return events
 	var loot_event: GameEvent = null
-	if def != null and previous == GameState.NOBODY and not def.loot.is_empty() and not site.looted:
+	if def != null and (previous == GameState.NOBODY or Pirates.is_seat(content, state, previous)) and not def.loot.is_empty() and not site.looted:
 		site.looted = true
 		if state.rng.range_int(1, 100) <= def.loot_chance + (Director.luck_of(content, state, army.owner) if def.loot_chance > 0 else 0):
 			loot_event = Items.find(content, state, army, def.loot, "site")
@@ -447,7 +449,11 @@ static func _loot(content: ContentDB, state: GameState, from: ArmyState, to: Arm
 	var events: Array[GameEvent] = []
 	if from.band != null and to.owner >= 0 and not from.band.goods.is_empty():
 		# What gatherers, caravans and settlers carried.
-		Economy.add(state.players[to.owner], from.band.goods)
+		if Pirates.are(content, to):
+			# They bring it home first: who beats them on the way has it.
+			Pirates.carry(to, from.band.goods)
+		else:
+			Economy.add(state.players[to.owner], from.band.goods)
 		events.append(GameEvent.make(GameEvent.BAND_ROBBED, {"player": to.owner, "band": from.band.def_id, "goods": from.band.goods.duplicate(),
 			"home": from.band.home}))
 		from.band.goods.clear()

@@ -785,7 +785,8 @@ func _on_events(events: Array[GameEvent]) -> void:
 			GameEvent.ATTACK_ORDERED:
 				if DictRead.get_int(event.data, "owner") == human:
 					show_message(Lang.t("Attack ordered: the battle is fought when the month ends."))
-				elif DictRead.get_int(event.data, "owner") == GameState.NEUTRAL or _are_rebels(DictRead.get_int(event.data, "owner")):
+				elif DictRead.get_int(event.data, "owner") == GameState.NEUTRAL or _are_rebels(DictRead.get_int(event.data, "owner")) \
+						or Pirates.is_seat(Game.content, Game.core.state, DictRead.get_int(event.data, "owner")):
 					var warning: String = _threat_text(event.data, human)
 					if not warning.is_empty():
 						_say(warning)
@@ -834,12 +835,17 @@ func _on_events(events: Array[GameEvent]) -> void:
 				if player_id == human:
 					var gone: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
 					_say(Lang.t("The kelp caravan of %s did not come back. The next one is bigger and better guarded.") % (TownNames.of(Game.content, gone) if gone != null else ""))
-			GameEvent.MERCHANTS_PAID, GameEvent.CARAVAN_HOME, GameEvent.MERCHANTS_BANNED, GameEvent.CARAVAN_RAISED:
+			GameEvent.MERCHANTS_PAID, GameEvent.CARAVAN_HOME, GameEvent.MERCHANTS_BANNED, GameEvent.CARAVAN_RAISED, GameEvent.MERCHANTS_BACK:
 				if player_id == human:
 					var trade_news: String = trade_text(event)
 					if event.type != GameEvent.MERCHANTS_PAID:
 						_say(trade_news)
 					_chronicle.add(trade_news)
+			GameEvent.PIRATES_PAID, GameEvent.PIRATES_HIRED, GameEvent.SLAVES_BOUGHT, GameEvent.PIRATES_BACK:
+				if player_id == human:
+					var pirate_news: String = pirate_text(event)
+					_say(pirate_news)
+					_chronicle.add(pirate_news)
 			GameEvent.SHIP_BUILT:
 				if player_id == human:
 					var berth: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
@@ -1773,7 +1779,25 @@ static func trade_text(event: GameEvent) -> String:
 			return Lang.t("Your caravan is back at the %s and brings %s.") % [place, Economy.describe(goods)]
 		GameEvent.CARAVAN_RAISED:
 			return Lang.t("Your caravan is ready and sets out next month.")
-	return Lang.t("You took the %s from the merchants. Their guild will never trade with you again.") % place
+		GameEvent.MERCHANTS_BACK:
+			return Lang.t("The Merchant Guild has forgiven you. Its merchants come to you again.")
+	return Lang.t("You took the %s from the merchants. Their guild trades with you no more.") % place
+
+
+## The news of deals with the pirates ([Pirates]) for the player who made them.
+static func pirate_text(event: GameEvent) -> String:
+	var until: int = DictRead.get_int(event.data, "until")
+	match event.type:
+		GameEvent.PIRATES_PAID:
+			return Lang.t("The pirates take your gold and leave you alone until %s, Year %d.") % [Game.content.month_for_turn(until).name, Game.content.year_for_turn(until)]
+		GameEvent.PIRATES_HIRED:
+			return Lang.t("The pirates take your gold. Until %s, Year %d they go for %s.") % [Game.content.month_for_turn(until).name, Game.content.year_for_turn(until),
+				Game.core.state.players[DictRead.get_int(event.data, "against")].name]
+		GameEvent.SLAVES_BOUGHT:
+			var count: int = DictRead.get_int(event.data, "count")
+			return Lang.n("You bought %d slave from the pirates.", "You bought %d slaves from the pirates.", count) % count
+	return Lang.t("You attacked the pirates: your peace with them is over.") if DictRead.get_bool(event.data, "broken") \
+		else Lang.t("The peace you paid the pirates for is over. They come again, unless you pay again.")
 
 
 ## The news of how an NPC faction guards its land and lives in it ([Heartland], [Alarm], [Caravans], [Settlers]) for [param viewer]; "" when it does not
@@ -2027,6 +2051,9 @@ func _band_text(event: GameEvent, viewer: int) -> String:
 		parts.append(Lang.t("They took: %s.") % Economy.describe(taken))
 	if died > 0:
 		parts.append(Lang.n("%d person was killed.", "%d people were killed.", died) % died)
+	var dragged: int = DictRead.get_int(event.data, "people")
+	if dragged > 0:
+		parts.append(Lang.n("%d person was dragged off, to be sold as a slave.", "%d people were dragged off, to be sold as slaves.", dragged) % dragged)
 	if DictRead.get_bool(event.data, "lost"):
 		parts.append(Lang.t("You no longer hold it."))
 	return " ".join(parts)

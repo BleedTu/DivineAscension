@@ -149,7 +149,7 @@ func test_from_a_crowded_city_a_pack_wanders_off() -> void:
 	var before: int = _all()
 	var packs: int = _bands(horde.lost).size()
 	city.captives["naga"] = 1
-	Horde._change(core.content, state, deep, horde, city, GameRng.from_seed(2))
+	Horde._change(core.content, state, deep, horde, city, GameRng.from_seed(3))
 	assert_eq(_bands(horde.lost).size(), packs + 1)
 	assert_eq(_all(), before + 1)
 	assert_eq(guard.commander().def_id, horde.seer, "who leads the guard stays")

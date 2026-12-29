@@ -258,12 +258,12 @@ static func _taken(from: int, by: int, pos: WorldPos, count: int) -> GameEvent:
 
 # --- After a battle ---
 
-## The ships of the beaten [param army] still afloat go to player [param winner], where they are; to nobody when they are independents: then they sink.
+## The ships of the beaten [param army] still afloat go to player [param winner], where they are; to nobody when they are independents or pirates: then they sink.
 static func take_over(content: ContentDB, state: GameState, army: ArmyState, winner: int) -> Array[GameEvent]:
 	var ships: Array[UnitState] = _ships_of(content, army)
 	if ships.is_empty():
 		return []
-	if winner < 0:
+	if winner < 0 or Pirates.is_seat(content, state, winner):
 		var lost: Array[GameEvent] = []
 		for ship: UnitState in ships:
 			lost.append(sink(content, state, army.owner, army.pos, ship.def_id))

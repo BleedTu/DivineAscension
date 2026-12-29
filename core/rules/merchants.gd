@@ -6,8 +6,8 @@ extends RefCounted
 ##   arrive they rest for a while, load and set out for another place, the likelier the more it pays and the nearer it is. When they arrive, the
 ##   holders of the place they come from and of the place they reach both get gold for it. The guild earns from it too, and pays for new ones when some
 ##   are lost.
-## - It is neutral to most. Its merchants do not go to places of those who are at war with it, nor ever again to those of who took one of its trading
-##   islands ([member PlayerState.barred]).
+## - It is neutral to most. Its merchants do not go to places of those who are at war with it, nor to those of who took one of its trading
+##   islands ([member PlayerState.barred]) until it atones ([AtoneCommand]).
 ## - **A player's own caravans** set out from a market ([member SiteDef.market], [RaiseCaravanCommand]), sell far away and bring the gold home: the more the farther it was. Nobody gives them orders.
 ## - Whoever beats merchants takes what they carry ([method ConquestRules._loot]), and raiders of the wild go for them ([member BandDef.robs]).
 ##
@@ -34,7 +34,7 @@ static func are(content: ContentDB, army: ArmyState) -> bool:
 	return army.band != null and content.guild != null and content.guild.trade.bands().has(army.band.def_id)
 
 
-## Whether the guild never trades with player [param player_id] again.
+## Whether the guild trades no more with player [param player_id].
 static func banned(content: ContentDB, state: GameState, player_id: int) -> bool:
 	var seat: PlayerState = seat_of(content, state)
 	return seat != null and seat.barred.has(player_id)
@@ -47,6 +47,25 @@ static func taken(content: ContentDB, state: GameState, site: SiteState, previou
 		return null
 	seat.barred.append(taker)
 	return GameEvent.make(GameEvent.MERCHANTS_BANNED, {"player": taker, "site": site.id, "pos": site.pos.to_dict()})
+
+
+## The trading islands player [param player_id] took and still holds.
+static func taken_by(content: ContentDB, state: GameState, player_id: int) -> Array[SiteState]:
+	return state.sites_of(player_id).filter(func(site: SiteState) -> bool:
+		return content.guild.trade.bans.has(site.def_id) and content.get_site(site.def_id).faction == content.guild.id)
+
+
+## Player [param player_id] pays, gives back what it took, and the guild trades with it again.
+static func forgive(content: ContentDB, state: GameState, player_id: int) -> GameEvent:
+	var seat: PlayerState = seat_of(content, state)
+	Economy.pay(state.players[player_id], content.guild.trade.atone)
+	Economy.add(seat, content.guild.trade.atone)
+	var back: Array[SiteState] = taken_by(content, state, player_id)
+	for site: SiteState in back:
+		site.owner = seat.id
+	seat.barred.erase(player_id)
+	Relations.set_level(content, state, seat.id, player_id, Relations.NEUTRAL)
+	return GameEvent.make(GameEvent.MERCHANTS_BACK, {"player": player_id, "sites": back.map(func(site: SiteState) -> int: return site.id)})
 
 
 # --- The month ---

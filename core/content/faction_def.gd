@@ -113,6 +113,8 @@ var patrol_from: PackedStringArray = PackedStringArray()
 ## A guild of merchants ([Merchants]); null for everyone else. And an NPC faction that is only in games where a site names it.
 var trade: TradeDef = null
 var needs_site: bool = false
+## How pirates live ([Pirates]); null for everyone else.
+var piracy: PiracyDef = null
 ## Its bands that gather elsewhere; null for none.
 var gathering: Gathering = null
 ## Its bands that hunt.
@@ -236,6 +238,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 		def.relic.standing = clampi(DictRead.get_int(given, "standing", 50), 0, 100)
 	if data.has("trade"):
 		def.trade = TradeDef.from_dict(DictRead.get_dict(data, "trade"))
+	if data.has("piracy"):
+		def.piracy = PiracyDef.from_dict(DictRead.get_dict(data, "piracy"))
 	def.needs_site = DictRead.get_bool(data, "needs_site", false)
 	if data.has("gathering"):
 		var given: Dictionary = DictRead.get_dict(data, "gathering")

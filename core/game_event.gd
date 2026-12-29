@@ -112,11 +112,19 @@ const QUEEN_WED: String = "queen_wed"
 ## A caravan did not come back in time ([Caravans]): player, site (its home), step (how much bigger the next ones are).
 const CARAVAN_LOST: String = "caravan_lost"
 ## Merchants reached a place or came from there ([Merchants]): player (its holder), site, gold, pos. A player's own caravan was outfitted: player,
-## site, army, pos; it is home again: player, site, goods, pos. The guild never trades with a player again: player, site (what they took), pos.
+## site, army, pos; it is home again: player, site, goods, pos. The guild trades no more with a player: player, site (what they took), pos;
+## and it does again: player, sites (what they gave back).
 const MERCHANTS_PAID: String = "merchants_paid"
 const CARAVAN_RAISED: String = "caravan_raised"
 const CARAVAN_HOME: String = "caravan_home"
 const MERCHANTS_BANNED: String = "merchants_banned"
+const MERCHANTS_BACK: String = "merchants_back"
+## Deals with pirates ([Pirates]): a player paid to be left alone: player, gold, until (month); hired them: player, gold, against, until; bought captives:
+## player, gold, count. They leave a player alone no more: player, broken (whether that one broke the peace).
+const PIRATES_PAID: String = "pirates_paid"
+const PIRATES_HIRED: String = "pirates_hired"
+const SLAVES_BOUGHT: String = "slaves_bought"
+const PIRATES_BACK: String = "pirates_back"
 ## An NPC faction pays a player back ([Vengeance]): player, faction, what (hunters and raid: they set out; ashore: they came onto the land; left: they go
 ## home), count, pos.
 const VENGEANCE: String = "vengeance"

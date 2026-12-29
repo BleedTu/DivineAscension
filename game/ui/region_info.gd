@@ -291,6 +291,8 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 	for army: ArmyState in state.armies_at(pos):
 		if Merchants.are(Game.content, army) and not Stealth.hidden_from(Game.content, state, state.current().id, army) and Sight.sees(Game.content, state, state.current().id, pos):
 			found.append(Note.make("chest", journey_text(state, army)))
+		elif Pirates.are(Game.content, army) and not army.band.goods.is_empty() and Sight.sees(Game.content, state, state.current().id, pos):
+			found.append(Note.make("chest", Lang.t("%s with their loot: %s. Whoever beats them has it") % [Bands.name_of(Game.content, army), Economy.describe(army.band.goods)]))
 		var dragged: int = captives_of(army)
 		if dragged > 0 and not Stealth.hidden_from(Game.content, state, state.current().id, army) and Sight.sees(Game.content, state, state.current().id, pos):
 			found.append(Note.make("slave", Lang.n("%s drag %d captive along. Whoever beats them sets the captive free", "%s drag %d captives along. Whoever beats them sets the captives free",

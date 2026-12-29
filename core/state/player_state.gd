@@ -99,6 +99,13 @@ var wronged_when: Dictionary[int, int] = {}
 var wronged_at: Dictionary[int, WorldPos] = {}
 ## The guild of merchants: the players it never trades with again ([method Merchants.banned]).
 var barred: Array[int] = []
+## The pirates ([Pirates]): who paid to be left alone -> until which month; who has hired them against whom, and until which month (-1: nobody).
+var tributes: Dictionary[int, int] = {}
+var hired_by: int = -1
+var hired_against: int = -1
+var hired_until: int = 0
+## And whom they raided -> the last time.
+var raided: Dictionary[int, int] = {}
 ## The towns of other races it rules send no caravans ([Caravans]).
 var no_caravans: bool = false
 var moods: Dictionary[String, ClassMood] = {}
@@ -165,6 +172,12 @@ func to_dict() -> Dictionary:
 		data["herald_xp"] = herald_xp
 	if not barred.is_empty():
 		data["barred"] = barred.duplicate()
+	if not tributes.is_empty():
+		data["tributes"] = _pairs(tributes)
+	if not raided.is_empty():
+		data["raided"] = _pairs(raided)
+	if hired_by >= 0:
+		data["hired"] = [hired_by, hired_against, hired_until]
 	if no_caravans:
 		data["no_caravans"] = true
 	if not kin.is_empty():
@@ -320,6 +333,13 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	player.herald_xp = maxi(DictRead.get_int(data, "herald_xp"), 0)
 	for who: Variant in DictRead.get_array(data, "barred"):
 		player.barred.append(roundi(DictRead.to_float(who)))
+	player.tributes = _read_pairs(data, "tributes")
+	player.raided = _read_pairs(data, "raided")
+	var hired: Array = DictRead.get_array(data, "hired")
+	if hired.size() == 3:
+		player.hired_by = roundi(DictRead.to_float(hired[0]))
+		player.hired_against = roundi(DictRead.to_float(hired[1]))
+		player.hired_until = roundi(DictRead.to_float(hired[2]))
 	player.no_caravans = DictRead.get_bool(data, "no_caravans", false)
 	var related: Dictionary = DictRead.get_dict(data, "kin")
 	for race: Variant in related:

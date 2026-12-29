@@ -58,6 +58,7 @@
 		{"id": "guild_caravan", "name": "Merchant caravan"},
 		{"id": "guild_ship", "name": "Merchant ship"},
 		{"id": "own_caravan", "name": "Caravan"},
+		{"id": "pirate_fleet", "name": "Pirates", "seeks": {"gold": 3, "settlement": 6}},
 		{"id": "naga_hunters", "name": "Naga hunters"},
 		{"id": "naga_avengers", "name": "Naga warriors"},
 		{"id": "whales", "name": "A Hollow Whale", "stray": 90, "animals": {"unit": "hollow_whale", "count": [1, 1], "weight": 1, "terrain": ["coral_reef", "seagrass", "sand_shelf", "kelp_forest", "kelp_clearing", "cold_rock"], "most": 2}},

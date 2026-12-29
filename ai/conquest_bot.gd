@@ -113,6 +113,7 @@ static func play_turn(core: GameCore, player_id: int, attack_players: bool = fal
 		_wanted = LandPlanner.spots(core, player_id)
 		events.append_array(LandPlanner.direct_builders(core, player_id, _wanted))
 		events.append_array(TradePlanner.outfit(core, player_id))
+		events.append_array(PiratePlanner.deal(core, player_id))
 	events.append_array(_equip_items(core, player_id))
 	events.append_array(_cast_rituals(core, player_id, attack_players))
 	events.append_array(_equip_items(core, player_id))

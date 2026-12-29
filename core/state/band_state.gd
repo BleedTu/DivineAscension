@@ -61,6 +61,8 @@ var region: int = -1
 var food: int = 0
 ## Where it leaves the world it is on, up out of the sea or down into it, on its way to a goal on the other; null when it needs none.
 var door: WorldPos = null
+## Where the ships lie that pirates left to go ashore ([Pirates]); null while they are aboard.
+var ships: WorldPos = null
 ## The player who took its camp; -1 for nobody.
 var grudge: int = -1
 
@@ -140,6 +142,8 @@ func to_dict() -> Dictionary:
 		data["region"] = region
 	if food > 0:
 		data["food"] = food
+	if ships != null:
+		data["ships"] = ships.to_dict()
 	if door != null:
 		data["door"] = door.to_dict()
 	if not route.is_empty():
@@ -177,6 +181,8 @@ static func from_dict(data: Dictionary) -> BandState:
 	band.captives = RegionMap.people_from(DictRead.get_dict(data, "captives"))
 	band.region = DictRead.get_int(data, "region", -1)
 	band.food = DictRead.get_int(data, "food")
+	if data.has("ships"):
+		band.ships = WorldPos.from_dict(DictRead.get_dict(data, "ships"))
 	if data.has("door"):
 		band.door = WorldPos.from_dict(DictRead.get_dict(data, "door"))
 	var cells: Array = DictRead.get_array(data, "route")

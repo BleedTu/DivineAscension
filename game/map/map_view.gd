@@ -1780,7 +1780,7 @@ func _selected_among(armies: Array[ArmyState]) -> bool:
 
 ## Troops without a commander in [param loose] on a tile ([param card] is its inner square): no card, just one
 ## of them standing there, the most common kind, with a shadow at its feet and a small count when there are
-## several. [param selected] adds the corner brackets.
+## several; at sea their ship. [param selected] adds the corner brackets.
 func _draw_loose(loose: Array[ArmyState], card: Rect2, selected: bool) -> void:
 	var counts: Dictionary[String, int] = {}
 	var total: int = 0
@@ -1792,6 +1792,9 @@ func _draw_loose(loose: Array[ArmyState], card: Rect2, selected: bool) -> void:
 	for def_id: String in counts:
 		if most.is_empty() or counts[def_id] > counts[most] or (counts[def_id] == counts[most] and def_id < most):
 			most = def_id
+	for army: ArmyState in loose:
+		var ship: String = Ships.first_of(Game.content, army)
+		most = ship if not ship.is_empty() else most
 	var feet: Vector2 = Vector2(card.get_center().x, card.end.y - 3.0)
 	_canvas.draw_set_transform(feet, 0.0, Vector2(1.0, 0.3))
 	_canvas.draw_circle(Vector2.ZERO, card.size.x * 0.22, Color(0, 0, 0, 0.35))

@@ -442,6 +442,9 @@ static func saving(core: GameCore, player_id: int, wanted: Array[Spot]) -> Dicti
 	var caravan: Dictionary[String, int] = TradePlanner.saves_for(core, player_id)
 	for resource_id: String in caravan:
 		kept[resource_id] = maxi(kept[resource_id] if kept.has(resource_id) else 0, caravan[resource_id])
+	var tribute: Dictionary[String, int] = PiratePlanner.saves_for(core, player_id)
+	for resource_id: String in tribute:
+		kept[resource_id] = maxi(kept[resource_id] if kept.has(resource_id) else 0, tribute[resource_id])
 	return kept
 
 
