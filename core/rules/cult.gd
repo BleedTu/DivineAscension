@@ -6,7 +6,8 @@ extends RefCounted
 ##   soldier ([member ArmyState.captives]). At a dock of theirs they are held ([member SiteState.captives]). Who beats the army or takes the
 ##   place sets them free ([method Horde.set_free]).
 ## - The changed water ([constant RitualDef.CHANGE]): for some months the captives of a dock drink it. Each month a part of them become Deep
-##   Ones, some of them undead servants; at the end nobody is left.
+##   Ones, newly turned and weak for the most part; at the end nobody is left.
+## - Of those who die in its rituals a few stand up again as ghouls, and a ritual of its own makes many of them ([Rites]).
 ## - Their buildings ([member SiteDef.thralls]) have captives for workers, who come from the nearest docks and pens when one is begun. Black
 ##   Nets and Drowned Pens make goods by their work; a Tide Altar offers some to the Cube each month, wherever it is, unless told to rest. A
 ##   Spawning Pool stands in for hiring: each month the stars ask for a number of captives, and nobody knows what comes out ([method asked],
@@ -273,16 +274,22 @@ static func spend_captives(content: ContentDB, state: GameState, army: ArmyState
 static func offer(content: ContentDB, state: GameState, army: ArmyState, ritual: RitualDef, told: Dictionary) -> Array[GameEvent]:
 	var given: int = spend_captives(content, state, army, ritual.count)
 	told["count"] = given + ritual.others
+	var remains: GameEvent = Rites.by_chance(content, state, army, given)
+	var ghouls: Array[GameEvent] = []
+	if remains != null:
+		ghouls.append(remains)
 	if not ritual.unit.is_empty():
 		Builders.raise(content, state, army.pos, army.owner, content.get_unit(ritual.unit))
-		return [GameEvent.make(GameEvent.CULTIST_MADE, {"player": army.owner, "army": army.id, "count": given, "unit": ritual.unit})]
+		ghouls.push_front(GameEvent.make(GameEvent.CULTIST_MADE, {"player": army.owner, "army": army.id, "count": given, "unit": ritual.unit}))
+		return ghouls
 	if ritual.rises:
-		return [_rise_by(content, state, army, given)]
+		ghouls.push_front(_rise_by(content, state, army, given))
+		return ghouls
 	if ritual.boon:
 		var answered: Array[GameEvent] = [Offering.answer(content, state, army)]
-		return answered + _feed(content, state, army, given)
+		return answered + _feed(content, state, army, given) + ghouls
 	Economy.add(state.players[army.owner], ritual.gain)
-	return _feed(content, state, army, given + ritual.others)
+	return _feed(content, state, army, given + ritual.others) + ghouls
 
 
 ## The commander of [param army] sacrificed [param some] captives himself, and may become more than he was.

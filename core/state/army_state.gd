@@ -108,6 +108,8 @@ var posse: int = 0
 var within: bool = false
 ## People a cult's army drags along, by race ([Cult]); bands have theirs in [member BandState.captives].
 var captives: Dictionary[String, int] = {}
+## The long ritual its commander is in the middle of ([Rites]); null for none.
+var rite: RiteState = null
 ## Whether its Deep Ones eat the people around it each month, and whether they drag them off ([Hunger]).
 var eats: bool = false
 var takes: bool = false
@@ -529,6 +531,8 @@ func to_dict() -> Dictionary:
 		data["waits"] = true
 	if not traits.is_empty():
 		data["traits"] = traits.duplicate()
+	if rite != null:
+		data["rite"] = rite.to_dict()
 	if not captives.is_empty():
 		data["captives"] = captives.duplicate()
 	if eats:
@@ -592,6 +596,8 @@ static func from_dict(data: Dictionary) -> ArmyState:
 	army.tide = maxi(DictRead.get_int(data, "tide"), 0)
 	army.bared = DictRead.get_int(data, "bared", -1)
 	army.posse = maxi(DictRead.get_int(data, "posse"), 0)
+	if data.has("rite"):
+		army.rite = RiteState.from_dict(DictRead.get_dict(data, "rite"))
 	army.captives = RegionMap.people_from(DictRead.get_dict(data, "captives"))
 	if data.has("band"):
 		army.band = BandState.from_dict(DictRead.get_dict(data, "band"))

@@ -131,7 +131,7 @@ func test_the_lost_become_deep_ones_and_join_the_ancient_ones() -> void:
 	for other: ArmyState in core.state.armies.values():
 		if other.owner == GameState.NEUTRAL:
 			band = other
-	assert_eq(band.units[0].def_id, "deep_one_ravager")
+	assert_eq(band.units[0].def_id, "maddened_militiaman")
 	for _step: int in 6:
 		if core.state.get_army(band.id) != null:
 			Madness.wander(core.content, core.state, band)
@@ -180,8 +180,8 @@ func test_who_commands_the_corrupted_keeps_them_all_and_gains_deep_ones() -> voi
 	for unit: UnitState in army.units:
 		kinds.append(unit.def_id)
 		assert_eq(unit.madness, 0)
-	assert_eq(kinds.count("deep_one_ravager"), 2)
-	for unit_id: String in ["captain", "deep_one_spearfisher", "deep_one_devourer", "deep_one_reefguard"]:
+	assert_eq(kinds.count("maddened_militiaman"), 3, "only just turned")
+	for unit_id: String in ["captain", "hollow_crossbowman", "deep_one_devourer"]:
 		assert_has(kinds, unit_id)
 	assert_eq(army.owner, 0)
 
@@ -216,7 +216,7 @@ func test_whoever_goes_mad_fighting_a_cult_joins_it_when_the_month_ends() -> voi
 		units.append({"uid": unit.id, "def": unit.def_id, "side": 1, "army": army.id})
 	var events: Array[GameEvent] = _month([GameEvent.make(GameEvent.BATTLE, {"units": units})])
 	assert_eq(army.units.size(), 1, "only the captain is left")
-	assert_eq(cult.count_of("deep_one_ravager"), 3)
+	assert_eq(cult.count_of("maddened_militiaman"), 3)
 	var joined: Array[GameEvent] = events.filter(func(event: GameEvent) -> bool: return event.type == GameEvent.LOST_JOINED)
 	assert_eq(joined.size(), 1)
 	assert_eq([joined[0].data["player"], joined[0].data["from"], joined[0].data["count"]], [1, 0, 3])

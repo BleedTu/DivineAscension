@@ -124,6 +124,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 		army.rest(content)
 	Ships.hold_back(content, state)
 	Cult.hold_ships(content, state)
+	events.append_array(Rites.month_begins(content, state))
 	events.append_array(Mercenaries.roll_offers(content, state))
 	events.append_array(Cult.stars_moved(content, state))
 	events.append_array(Stars.month_begins(content, state))

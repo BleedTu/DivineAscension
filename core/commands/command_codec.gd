@@ -31,6 +31,8 @@ static func from_dict(data: Dictionary) -> Command:
 			return BuildShipCommand.from_fields(data)
 		PirateDealCommand.TYPE:
 			return PirateDealCommand.from_fields(data)
+		StopRiteCommand.TYPE:
+			return StopRiteCommand.from_fields(data)
 		AtoneCommand.TYPE:
 			return AtoneCommand.from_fields(data)
 		RaiseCaravanCommand.TYPE:

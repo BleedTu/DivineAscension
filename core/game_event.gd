@@ -195,6 +195,10 @@ const GOD_TOOK_BACK: String = "god_took_back"
 const ANCIENTS_JOINED: String = "ancients_joined"
 ## Units lost their minds in a battle against a cult and fight for it as Deep Ones now ([Madness]): player, army, from (their old owner), count.
 const LOST_JOINED: String = "lost_joined"
+## People who were sacrificed stand up again as ghouls ([Rites]): player, army, count, died (who only died; -1: a by-product of another ritual), unit, pos. The
+## long ritual of an army is over before it was done: player, army, pos.
+const GHOULS_ROSE: String = "ghouls_rose"
+const RITE_BROKEN: String = "rite_broken"
 const ALTAR_FED: String = "altar_fed"
 const CULTIST_MADE: String = "cultist_made"
 const CULTIST_RITE: String = "cultist_rite"

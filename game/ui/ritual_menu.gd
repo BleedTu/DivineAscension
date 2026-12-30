@@ -7,15 +7,22 @@ extends ModalPanel
 signal cast_requested(command: CastRitualCommand)
 
 var army_id: int = -1
+## The ritual (id) for which the player is choosing how many are sacrificed; "" for none. And how many so far.
+var _choosing: String = ""
+var _amount: int = 0
+## The list, to keep it where it was when the window is made anew.
+var _list: ScrollContainer
 
 
 func open(army: int) -> void:
 	army_id = army
+	_choosing = ""
 	refresh()
 	visible = true
 
 
 func refresh() -> void:
+	var at: int = _list.scroll_vertical if is_instance_valid(_list) and visible else 0
 	clear_body()
 	var state: GameState = Game.core.state if Game.core != null else null
 	var army: ArmyState = state.get_army(army_id) if state != null else null
@@ -53,6 +60,12 @@ func refresh() -> void:
 	var room: float = maxf(get_viewport_rect().size.y - 440.0, 120.0)
 	scroll.custom_minimum_size = Vector2(540, minf(list.get_child_count() * 30.0 + 10.0, room))
 	scroll.add_child(list)
+	_list = scroll
+	if at > 0:
+		# Once it knows how long it is.
+		get_tree().process_frame.connect(func() -> void:
+			if is_instance_valid(scroll):
+				scroll.scroll_vertical = at, CONNECT_ONE_SHOT)
 	body.add_child(Parchment.box(scroll))
 	var exit: Button = ModalPanel.exit_button(close)
 	exit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -104,6 +117,8 @@ func _list_rituals(list: VBoxContainer, state: GameState, army: ArmyState, playe
 						rows.append(_row(state, army, ritual, state.worlds[index].def_id))
 			else:
 				rows.append(_row(state, army, ritual))
+				if ritual.kind == RitualDef.WAKE and _choosing == ritual.id:
+					rows.append(_amount_row(state, army, ritual))
 		if rows.is_empty():
 			continue
 		list.add_child(Parchment.band(RitualDef.type_name(type_id)))
@@ -118,16 +133,19 @@ func _list_rituals(list: VBoxContainer, state: GameState, army: ArmyState, playe
 func _row(state: GameState, army: ArmyState, ritual: RitualDef, world_id: String = "") -> Button:
 	var command: CastRitualCommand = CastRitualCommand.create(army.owner, army.id, ritual.id, world_id)
 	# The place is picked afterwards.
-	command.asking = ritual.kind == RitualDef.DREAM
+	command.asking = ritual.kind == RitualDef.DREAM or ritual.kind == RitualDef.WAKE
+	var going_on: bool = army.rite != null and army.rite.ritual == ritual.id
 	var check: CommandResult = command.validate(Game.content, state)
 	var row: Button = Button.new()
 	row.flat = true
 	row.focus_mode = Control.FOCUS_NONE
 	row.custom_minimum_size = Vector2(0, 28)
-	row.disabled = not check.ok
+	row.disabled = not check.ok and not going_on
 	var says: String = describe(ritual) + ("\n" + rite_text(Cult.of_army(Game.content, state, army), army.commander()) if ritual.rises else "")
 	row.tooltip_text = says if check.ok else "%s\n%s" % [says, check.reason]
-	var ink: Color = Parchment.INK if check.ok else Parchment.FADED_INK
+	if going_on:
+		row.tooltip_text = "%s\n%s" % [rite_going(army), Lang.t("Click to stop it. The blood is lost, and nobody dies.")]
+	var ink: Color = Parchment.INK if check.ok or going_on else Parchment.FADED_INK
 	var columns: HBoxContainer = HBoxContainer.new()
 	columns.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	columns.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -136,18 +154,74 @@ func _row(state: GameState, army: ArmyState, ritual: RitualDef, world_id: String
 		world_def.name if world_def != null else world_id], ink)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	columns.add_child(title)
-	var price: Label = Parchment.label(Economy.describe(ritual.cost_with(Game.core.state.get_army(army_id))), ink)
+	var price: Label = Parchment.label(Economy.describe(ritual.cost_with(Game.core.state.get_army(army_id))) if ritual.kind != RitualDef.WAKE else Lang.t("his blood"), ink)
 	price.custom_minimum_size = Vector2(180, 0)
 	columns.add_child(price)
-	var moves: Label = Parchment.label(Lang.t("a month") if ritual.whole_month else Lang.t("%d move") % ritual.ap, ink)
+	var moves: Label = Parchment.label(Lang.t("a month") if ritual.whole_month else Lang.t("%d move") % (army.rite.left if going_on else ritual.ap), ink)
 	moves.custom_minimum_size = Vector2(64, 0)
 	moves.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	columns.add_child(moves)
 	for label: Label in [title, price, moves]:
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(columns)
-	row.pressed.connect(func() -> void: cast_requested.emit(command))
+	row.pressed.connect(func() -> void:
+		if going_on:
+			Game.submit(StopRiteCommand.create(army.owner, army.id))
+			refresh()
+		elif ritual.kind == RitualDef.WAKE:
+			_choosing = ritual.id if _choosing.is_empty() else ""
+			_amount = 0
+			refresh()
+		else:
+			cast_requested.emit(command))
 	return row
+
+
+## A slider for how many people are sacrificed, what it costs, and the button that begins it.
+func _amount_row(state: GameState, army: ArmyState, ritual: RitualDef) -> HBoxContainer:
+	var most: int = Rites.most(Game.content, state, army, ritual)
+	_amount = clampi(_amount if _amount > 0 else most, 1, maxi(most, 1))
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var pick: HSlider = HSlider.new()
+	pick.min_value = 1
+	pick.max_value = maxi(most, 1)
+	pick.value = _amount
+	pick.focus_mode = Control.FOCUS_NONE
+	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pick.tooltip_text = Lang.t("How many captives die")
+	row.add_child(pick)
+	row.add_child(TileBar.icon("slave", 18.0))
+	var many: Label = Parchment.label(str(_amount))
+	many.custom_minimum_size = Vector2(34, 0)
+	row.add_child(many)
+	var blood: Label = Parchment.label("")
+	blood.custom_minimum_size = Vector2(96, 0)
+	blood.add_theme_color_override("font_color", Color(0.62, 0.1, 0.1))
+	blood.tooltip_text = Lang.t("The hit points it costs him, and those he has")
+	blood.mouse_filter = Control.MOUSE_FILTER_STOP
+	row.add_child(blood)
+	var tell: Callable = func() -> void:
+		many.text = str(_amount)
+		blood.text = Lang.t("%d of %d blood") % [Rites.blood_for(ritual, _amount), army.commander().hp]
+	tell.call()
+	pick.value_changed.connect(func(value: float) -> void:
+		_amount = roundi(value)
+		tell.call())
+	var begin: Button = ModalPanel.button(Lang.t("Begin"), func() -> void:
+		var command: CastRitualCommand = CastRitualCommand.create(army.owner, army.id, ritual.id)
+		command.victims = _amount
+		_choosing = ""
+		cast_requested.emit(command))
+	ModalPanel.solid(begin)
+	row.add_child(begin)
+	return row
+
+
+## How far the long ritual of [param army] is.
+static func rite_going(army: ArmyState) -> String:
+	return Lang.n("%d captive is to be sacrificed. It takes %d more movement.", "%d captives are to be sacrificed. It takes %d more movement.", army.rite.count) % [army.rite.count, army.rite.left]
 
 
 ## How the stars stand, as far as player [param viewer] knows; who dreams of them also knows what comes next.
@@ -236,10 +310,14 @@ static func describe(ritual: RitualDef) -> String:
 				return Lang.t("The cultist sacrifices %d captives for himself. Every offering may change him, the more of them the likelier.") % ritual.count
 			return Lang.t("Up to %d captives here die for the Cube, which counts them.") % ritual.count
 		RitualDef.CHANGE:
-			return Lang.n("For %d month the captives at this dock drink changed water. Nobody knows what each becomes: mostly weak Deep Ones and undead servants, seldom something great.",
-				"For %d months the captives at this dock drink changed water. Nobody knows what each becomes: mostly weak Deep Ones and undead servants, seldom something great.", ritual.months) % ritual.months
+			return Lang.n("For %d month the captives at this dock drink changed water. Nobody knows what each becomes: mostly weak Deep Ones who have only just turned, seldom something strong.",
+				"For %d months the captives at this dock drink changed water. Nobody knows what each becomes: mostly weak Deep Ones who have only just turned, seldom something strong.", ritual.months) % ritual.months
 		RitualDef.DREAM:
 			return Lang.t("You see a region of your choice, however far away, until the next month ends: through the dreams of the people who sleep there.")
+		RitualDef.WAKE:
+			var risen: UnitDef = Game.content.get_unit(ritual.unit)
+			return Lang.t("You choose how many captives die here. Each of them stands up again as a %s, but %d to %d%% only die. It costs him 1 hit point for every %d people, at once, and all his movement until %d are spent. The Cube does not count them.") % [
+				risen.name, ritual.deaths.x, ritual.deaths.y, ritual.blood, ritual.ap]
 		RitualDef.READ:
 			return Lang.t("A Deep One of this army reads in the stars how they stand and for how long. It takes %d captives, and in %d%% of the cases they tell nothing.") % [ritual.count, Game.content.stars.fails]
 		RitualDef.CLOAK:

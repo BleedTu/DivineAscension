@@ -139,6 +139,9 @@ var takes_percent: int = 20
 var takes_least: int = 12
 ## What captives become who drink the changed water: unit id -> share.
 var changed: Dictionary[String, int] = {}
+## Of those sacrificed in its rituals so many percent stand up again as this unit ([method Rites.by_chance]); "" for nobody.
+var remains: String = ""
+var remains_percent: int = 0
 ## Who rises by sacrifices of his own: unit id -> how.
 var paths: Dictionary[String, Path] = {}
 ## Null for a cult without secrets.
@@ -168,6 +171,9 @@ static func from_dict(data: Dictionary, where: String, errors: PackedStringArray
 	var hauls: Dictionary = DictRead.get_dict(data, "taking")
 	def.takes_percent = clampi(DictRead.get_int(hauls, "percent", def.takes_percent), 0, 100)
 	def.takes_least = clampi(DictRead.get_int(hauls, "least", def.takes_least), 0, 100)
+	var remaining: Dictionary = DictRead.get_dict(data, "remains")
+	def.remains = DictRead.get_string(remaining, "unit")
+	def.remains_percent = clampi(DictRead.get_int(remaining, "percent"), 0, 100)
 	var kinds: Dictionary = DictRead.get_dict(data, "changed")
 	for unit_id: Variant in kinds:
 		def.changed[str(unit_id)] = maxi(DictRead.get_int(kinds, str(unit_id)), 0)
@@ -203,7 +209,7 @@ func check(content: ContentDB, where: String) -> void:
 	for item_id: String in [cube, risen] + levels.map(func(level: Level) -> String: return level.item if not level.item.is_empty() else cube):
 		if content.get_item(item_id) == null:
 			content.errors.append("%s: unknown item '%s'" % [where, item_id])
-	for unit_id: String in changed.keys() + paths.keys() + paths.values().map(func(path: Path) -> String: return path.into) + levels.map(func(level: Level) -> String: return level.unit):
+	for unit_id: String in changed.keys() + ([remains] if not remains.is_empty() else []) + paths.keys() + paths.values().map(func(path: Path) -> String: return path.into) + levels.map(func(level: Level) -> String: return level.unit):
 		if content.get_unit(unit_id) == null:
 			content.errors.append("%s: unknown unit '%s'" % [where, unit_id])
 	for unit_id: String in Array(secrets.spies) + [secrets.captain, secrets.commoner, secrets.helper] if secrets != null else []:
