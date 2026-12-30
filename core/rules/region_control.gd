@@ -86,10 +86,10 @@ static func wet_tiles(state: GameState, world: int, other: int) -> PackedInt32Ar
 	return map.wet
 
 
-## How many percent of what [param site] makes [param player] gets.
-static func goods_of(state: GameState, player: int, site: SiteState) -> int:
+## How many percent of what [param site] makes [param player] gets. What captives make ([member SiteDef.thralls]) is all their holder's.
+static func goods_of(content: ContentDB, state: GameState, player: int, site: SiteState) -> int:
 	var map: RegionMap = on(state, site.pos.world)
-	if map == null:
+	if map == null or content.get_site(site.def_id).thralls != null:
 		return 100 if site.owner == player else 0
 	return map.share_at(player, map.tile_of(site.pos.cell))
 
@@ -106,7 +106,7 @@ static func tapped_by(content: ContentDB, state: GameState, player: int) -> Arra
 			if not map.is_present(player, region):
 				continue
 			for site: SiteState in map.paying[region]:
-				if site.owner >= 0 and site.owner != player and map.strength_at(player, map.tile_of(site.pos.cell)) > 0:
+				if site.owner >= 0 and site.owner != player and content.get_site(site.def_id).thralls == null and map.strength_at(player, map.tile_of(site.pos.cell)) > 0:
 					found.append(site)
 	return found
 

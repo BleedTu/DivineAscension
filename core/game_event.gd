@@ -124,6 +124,9 @@ const SHIP_SUNK: String = "ship_sunk"
 ## It is back with an army: player, army, pos.
 const CAPTIVES_TAKEN: String = "captives_taken"
 const WATER_TURNED: String = "water_turned"
+## A pool of a cult made units of captives: {player, site, count, unit, pos}; an altar offered some: {player, site, count, pos}.
+const POOL_SPAWNED: String = "pool_spawned"
+const ALTAR_FED: String = "altar_fed"
 const HERALD_CHANGED: String = "herald_changed"
 const CUBE_LOST: String = "cube_lost"
 const CUBE_RISEN: String = "cube_risen"

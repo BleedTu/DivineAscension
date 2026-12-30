@@ -26,6 +26,24 @@ class Party:
 	var size: Vector2i = Vector2i.ONE
 	var chance: int = 20
 
+## A building of a cult ([Cult]), whose workers are captives ([member SiteState.captives]).
+class Thralls:
+	## So many are brought when it is begun.
+	var build: int = 0
+	## So many make its income once, and at most this many find work there; 0: it makes nothing by their work.
+	var each: int = 0
+	var most: int = 0
+	## A pool: how many captives a month become which unit, and what each such month costs.
+	var spawns: Dictionary[String, int] = {}
+	var fee: Dictionary[String, int] = {}
+	## An altar: how many are offered to the artifact each month, and what so many bring.
+	var offers: int = 0
+	var gain: Dictionary[String, int] = {}
+
+	## Whether it uses up captives month by month, those of the docks and pens around it too.
+	func works_alone() -> bool:
+		return offers > 0 or not spawns.is_empty()
+
 ## What a settlement can grow into, or a building be enlarged to ([GrowCommand]).
 class Grows:
 	## The id of the larger site.
@@ -77,6 +95,8 @@ var levy_slots: int = 0
 var crew: int = 0
 ## Null when it cannot be built.
 var build: Build = null
+## Only a cult has it; null for every other site.
+var thralls: Thralls = null
 ## Whoever starts a game there starts at the coast, beside open sea.
 var coast: bool = false
 ## Null when no ships are built there.
@@ -184,6 +204,16 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 		def.build.water = clampi(DictRead.get_int(given, "water"), 0, 4)
 		if def.build.terrain.is_empty():
 			errors.append("site '%s': build needs terrain to stand on" % def.id)
+	if data.has("captives"):
+		var held: Dictionary = DictRead.get_dict(data, "captives")
+		def.thralls = Thralls.new()
+		def.thralls.build = maxi(DictRead.get_int(held, "build"), 0)
+		def.thralls.each = maxi(DictRead.get_int(held, "each"), 0)
+		def.thralls.most = maxi(DictRead.get_int(held, "most"), 0)
+		def.thralls.spawns = _int_dict(DictRead.get_dict(held, "spawns"))
+		def.thralls.fee = _int_dict(DictRead.get_dict(held, "fee"))
+		def.thralls.offers = maxi(DictRead.get_int(held, "offers"), 0)
+		def.thralls.gain = _int_dict(DictRead.get_dict(held, "gain"))
 	if data.has("ships"):
 		var yard: Dictionary = DictRead.get_dict(data, "ships")
 		def.ships = Yard.new()

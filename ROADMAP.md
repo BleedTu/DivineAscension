@@ -125,6 +125,8 @@ A playable cult that starts at the docks, turns the people who drink its water i
 
 ✅ *First part:* the faction at its dock, the Herald with the Perfect Cube, captives, the changed water, his levels 1 and 2, his return after death, the three cultists and the Undead Servant. *Still to come:* eating the dead and the living, taking people where Deep Ones control a region, changing them in secret with orders, the veil and the hidden dock, the stars and the Offering, the call of the ancient Deep Ones, the other Void spells, level 3.
 
+*Buildings of the cult, decided on 2026-12-27:* the four basics (Black Nets, Drowned Pens, Spawning Pool, Tide Altar), which are built ✅ (computer players do not build them yet); for the secret cult the Fishermen's Chapel and the Smugglers' Cove; for the lords of the deep the Bone Reef and the Deep Gate; for raiders the Flesh Loom and the Slave Hulk; for dreamers the Dream Cradle; and as bold ones the Living City in the Abyss (perhaps inside a leviathan that swims), the False Light, and towns infiltrated by a hidden cultist.
+
 - **Its hero, the Dream-Touched Herald,** and the **Perfect Cube:** an item he carries that cannot be put away or sold. He can raise the Cube's level, and each level changes him:
   - **Level 1:** hooded. So he starts the game. Amphibian, but the pressure of the deep harms him.
   - **Level 2:** by about 2,000 sacrifices; the Cube counts them and shows the count in its tooltip. From now on the pressure does not harm him, and a ritual protects his whole army from it for 3 months.
