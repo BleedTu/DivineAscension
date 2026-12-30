@@ -9,7 +9,7 @@ extends RefCounted
 ## - Ships wait as troops without a commander. With soldiers among them they are guarded; without ([method adrift]) whoever comes takes them.
 ## - Several armies may share the places on one tile ([method spare_at]). Who has none is in the water: the army gets one tile a month,
 ##   and each of them loses [constant DROWNING] percent of its hit points when the month ends ([method month_passed]).
-## - They fight only in battles on the water. A side with nobody but ships left standing gives them up to the winner ([method take_over]).
+## - Battles on the water are fought on them ([Decks]); the ships of the beaten go to the winner ([method take_over]).
 ##   What sinks may become a wreck on the ground beneath ([method sink]).
 ## - Docks build them ([member SiteDef.ships], [BuildShipCommand]).
 

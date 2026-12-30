@@ -122,6 +122,10 @@ class Fighter:
 	var vigor: int = 100
 	## Flies over obstacles ([constant TraitDef.FLYING]).
 	var flies: bool = false
+	## At sea ([Decks]): swims or flies; the ship it began on (-1: none); and the round it fell into the water, 0 while it is not in it.
+	var crosses: bool = false
+	var hull: int = -1
+	var overboard: int = 0
 	## Hatched in this battle ([SpellDef]): in no army, and gone when it ends.
 	var hatched: bool = false
 	## Chance in percent each round to strike whoever is nearest ([constant TraitDef.UNHINGED]); 0 in an army that commands the corrupted.
@@ -145,6 +149,7 @@ class Fighter:
 			fighter.charger = fighter.charger or weapon.charge > 0
 		fighter.size = clampi(fighting_def.size, 1, UnitDef.MAX_SIZE)
 		fighter.flies = fighting_def.has_rule(TraitDef.FLYING) or (in_water and fighting_def.has_rule(TraitDef.MARINE))
+		fighter.crosses = fighter.flies or fighting_def.has_rule(TraitDef.SWIMMING)
 		fighter.slotted = who.slotted(fighting_def)
 		for index: int in fighting_def.weapons.size():
 			if fighting_def.weapons[index].ranged and fighting_def.weapons[index].ammo > 0:
@@ -212,6 +217,11 @@ class Setting:
 	var ambusher: int = -1
 	## The defenders have an alarm shell: they guard a spire or a nest of a swarm ([method Swarm.keeps_shell]).
 	var shell: bool = false
+	## A battle at sea ([Decks]): the attackers (army id) who come from the coast and what it is there, and the side those without a ship
+	## chose ([member ArmyState.flank]) by army.
+	var ashore: Dictionary[int, bool] = {}
+	var shore_terrain: String = ""
+	var flanks: Dictionary[int, String] = {}
 
 	static func of(terrain: String, layout: String = "") -> Setting:
 		var setting: Setting = Setting.new()
@@ -229,6 +239,11 @@ class Setting:
 		setting.layout_id = site_def.battle_layout if site_def != null and site.building == 0 and not _from_within(state, attackers) else ""
 		setting.ambusher = Stealth.ambusher(content, state, attackers, pos)
 		setting.shell = Swarm.keeps_shell(content, site)
+		if Ships.on_water(content, state, pos):
+			for army: ArmyState in attackers:
+				if not Ships.on_water(content, state, army.pos) and Ships.needs(content, army) > 0:
+					setting.ashore[army.id] = true
+					setting.shore_terrain = state.worlds[army.pos.world].terrain_at(army.pos.cell)
 		return setting
 
 	## Whether it is fought beneath the sea.
@@ -262,6 +277,8 @@ class Report:
 	## roll), area (struck by an area attack), sweep (carried over from a kill), drained (healed the actor),
 	## spell (a spell's strike), shot, splash (pictures of [EffectArt])} · cast {actor, spell, target, type, friendly} · heal {actor, unit, amount, spell} ·
 	## fatigue {unit, spell, rounds} (a spell rests) ·
+	## at sea ([Decks]): throw, splash (fell into the water), climb {unit, x, y} · sail {ship, x, y, units} · planks {planks: [[x, y, w, h]], early} ·
+	## taken {ship, side} · hull {ship, damage} · sink {ship} ·
 	## break {actor, object, damage, destroyed} · rout {unit} · flee {unit} (left the field) ·
 	## effect {unit, effect, actor, rounds} (took hold) · resist {unit, effect} · tick {unit, effect, actor,
 	## damage, killed} (burning or poison) · thorns {actor, unit, damage, killed} (a shell gave a part of the blow back) ·
@@ -295,7 +312,9 @@ static func muster(content: ContentDB, rng: GameRng, attackers: Array[ArmyState]
 	report.owners = [attackers[0].owner if not attackers.is_empty() else GameState.NOBODY,
 		defenders[0].owner if not defenders.is_empty() else GameState.NOBODY]
 	report.winner = ATTACKER
-	_line_up(content, rng, attackers, defenders, setting if setting != null else Setting.new(), report)
+	var lineup: Lineup = _line_up(content, rng, attackers, defenders, setting if setting != null else Setting.new(), report)
+	if lineup.field.decks != null:
+		report.units.append_array(lineup.field.decks.at_the_helm())
 	return report
 
 
@@ -338,7 +357,6 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 	var sortie: Sortie = Sortie.of(field, fighters, ordered)
 	var shells: Array[Fighter] = fighters.filter(func(fighter: Fighter) -> bool: 
 		return fighter.def.has_rule(TraitDef.ALARM_SHELL) or (where.shell and fighter.side == DEFENDER))
-	var ships: Array[Fighter] = fighters.filter(func(fighter: Fighter) -> bool: return fighter.def.carries > 0)
 	for round_number: int in range(1, content.max_rounds + 1):
 		if crowd.fighting[ATTACKER] == 0 or crowd.fighting[DEFENDER] == 0:
 			break
@@ -357,6 +375,10 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		strike.in_water = in_water
 		strike.bulwarks = bulwarks
 		strike.start_counts = start_counts
+		if field.decks != null:
+			field.decks.begin_round(strike)
+			if crowd.fighting[ATTACKER] == 0 or crowd.fighting[DEFENDER] == 0:
+				break
 		_rouse(strike)
 		var sallied: bool = _sally(strike, sortie)
 		if sortie != null:
@@ -373,11 +395,11 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		_check_morale(content, fighters, crowd, start_counts, led, rng, round_number, report)
 		if not shells.is_empty() and report.alarm == 0 and round_number >= content.alarm_from:
 			_sound(strike, shells)
-		if not ships.is_empty():
-			_strike_colours(ships, crowd, round_number, report)
 		_wear_off(fighters, rng, round_number, report)
 		_regenerate(healing, round_number, report)
 	report.winner = ATTACKER if crowd.fighting[ATTACKER] > 0 and crowd.fighting[DEFENDER] == 0 else DEFENDER
+	if field.decks != null:
+		report.dead.append_array(field.decks.settle())
 	for fighter: Fighter in fighters:
 		# Units that remember each other would keep each other in memory for good.
 		fighter.struck_by = null
@@ -425,6 +447,8 @@ static func _move_side(strike: Strike, side: int, wall: Array[Vector2i], sortie:
 	var report: Report = strike.report
 	crowd.look()
 	var ways: Ways = Ways.new(field, crowd, side)
+	if field.decks != null:
+		field.decks.begin_moves(side, crowd.side_fighting[1 - side], crowd.costs)
 	var breached: bool = _breached(side, field, fighters, wall)
 	# Behind a belt those near enough meet the enemies who come through it.
 	var met: bool = side == DEFENDER and not field.belt.is_empty() and _reached(fighters, field.belt_columns.y + 1)
@@ -440,7 +464,11 @@ static func _move_side(strike: Strike, side: int, wall: Array[Vector2i], sortie:
 		var from: Vector2i = fighter.cell
 		if not fighter.statuses.is_empty() and not BattleEffects.can_move(fighter):
 			continue
-		if fighter.routed:
+		if fighter.overboard > 0:
+			continue
+		if fighter.routed and field.decks != null and not field.decks.hulls.is_empty():
+			field.decks.flee(strike, fighter, ways.away())
+		elif fighter.routed:
 			_flee(fighter, field, crowd, round_number, report)
 		elif _stung(fighter, field) and strike.rng.range_int(1, 100) <= field.belt_of.holds:
 			# Caught in it for this round.
@@ -460,7 +488,7 @@ static func _move_side(strike: Strike, side: int, wall: Array[Vector2i], sortie:
 			continue
 		else:
 			# Flying units go over walls, trees and rocks, toward their focus too.
-			var flying: bool = fighter.flies and not field.obstacles.is_empty()
+			var flying: bool = (fighter.flies and not field.obstacles.is_empty()) or (field.decks != null and fighter.crosses)
 			var way: PackedInt32Array = ways.flight() if flying else ways.nearest()
 			if not fighter.focus.is_empty():
 				var aim: PackedInt32Array = ways.toward(fighter.focus, flying)
@@ -735,7 +763,7 @@ static func _holds_position(fighter: Fighter, crowd: BattleCrowd, ways: Ways) ->
 ## A square next to an enemy costs at most one step onto a taken square, so once its side's distances are known
 ## most units, farther away, need no look around.
 static func _in_touch(fighter: Fighter, crowd: BattleCrowd, ways: Ways) -> bool:
-	if fighter.size == 1 and not fighter.flies:
+	if fighter.size == 1 and not fighter.flies and not (fighter.crosses and ways.ground().decks != null):
 		var dist: PackedInt32Array = ways.known()
 		if not dist.is_empty() and dist[crowd.number_of(fighter.cell)] > 1 + Battlefield.CROWD_COST:
 			return false
@@ -749,6 +777,8 @@ static func _step_toward_enemy(fighter: Fighter, field: Battlefield, dist: Packe
 		crowd: BattleCrowd) -> bool:
 	if fighter.size == 1:
 		return _step_one(fighter, field, dist, crowd)
+	if field.decks != null and not fighter.crosses:
+		return field.decks.step_broad(fighter, crowd)
 	var here: int = _footprint_distance(fighter, fighter.cell, field, dist)
 	# The neighbouring positions nearest the enemy first (equally near ones in the order of NEIGHBOURS), as
 	# score * 8 + the neighbour's number in one sorted list.
@@ -906,6 +936,8 @@ static func _fits(fighter: Fighter, anchor: Vector2i, field: Battlefield, crowd:
 	for cell: Vector2i in fighter.cells_at(anchor):
 		if not field.in_bounds(cell) or (field.obstacle_at(cell) != null and not fighter.flies):
 			return false
+	if field.decks != null and not fighter.crosses and field.decks.wet_at(anchor, fighter.size):
+		return false
 	return crowd.free_for(fighter, anchor)
 
 
@@ -917,7 +949,7 @@ static func _attack_phase(strike: Strike) -> void:
 	var report: Report = strike.report
 	crowd.look()
 	for fighter: Fighter in _shuffled(crowd.standing, rng):
-		if fighter.dead or fighter.routed or fighter.side == strike.surprised:
+		if fighter.dead or fighter.routed or fighter.side == strike.surprised or fighter.overboard > 0:
 			continue
 		if not fighter.statuses.is_empty() and not BattleEffects.can_act(fighter):
 			continue
@@ -1171,7 +1203,7 @@ static func _fits_new(fighter: Fighter, field: Battlefield, crowd: BattleCrowd) 
 	for cell: Vector2i in fighter.cells():
 		if not field.in_bounds(cell) or field.obstacle_at(cell) != null or crowd.unit_on(cell) != null:
 			return false
-	return true
+	return field.decks == null or fighter.crosses or not field.decks.wet_at(fighter.cell, fighter.size)
 
 
 ## [param fighter] as the report shows it ([member Report.units]).
@@ -1431,6 +1463,10 @@ static func _deal(strike: Strike, fighter: Fighter, target: Fighter, weapon: Wea
 		for on_hit: WeaponDef.OnHit in weapon.effects:
 			if strike.rng.range_int(1, 100) <= on_hit.chance:
 				_affect(strike, target, on_hit.effect, on_hit.power, on_hit.rounds, fighter.unit.id)
+	if strike.field != null and strike.field.decks != null and not weapon.magic and (weapon.siege > 0 or fighter.size >= GIANT):
+		strike.field.decks.strain(strike, target.cell, fighter.side, raw + weapon.siege)
+	if weapon.throws > 0 and strike.field != null and target.on_field():
+		_throw(strike, target, weapon.throws)
 	if weapon.sweep and target.dead and damage > before and not DictRead.get_bool(extra, "sweep"):
 		var next: Array[Fighter] = strike.crowd.beside(fighter)
 		if not next.is_empty():
@@ -1438,6 +1474,29 @@ static func _deal(strike: Strike, fighter: Fighter, target: Fighter, weapon: Wea
 	if damage > 0 and target.def.has_rule(TraitDef.THORNS) and fighter != target and not fighter.dead \
 			and strike.rng.range_int(1, 100) <= target.def.rule(TraitDef.THORNS):
 		_give_back(strike, target, fighter, damage)
+
+
+## [param target] is thrown in any direction, up to [param squares] squares and at least half as far; one less for each square a larger being is
+## wider. It comes down where there is room on the way; into water, it is in it ([Decks]).
+static func _throw(strike: Strike, target: Fighter, squares: int) -> void:
+	var far: int = strike.rng.range_int(ceili(squares / 2.0), squares) - (target.size - 1)
+	var step: Vector2i = Battlefield.NEIGHBOURS[strike.rng.range_int(0, Battlefield.NEIGHBOURS.size() - 1)]
+	var landing: Vector2i = target.cell
+	for index: int in range(1, far + 1):
+		var next: Vector2i = target.cell + step * index
+		if target.cells_at(next).any(func(cell: Vector2i) -> bool: return not strike.field.in_bounds(cell) or strike.field.obstacle_at(cell) != null):
+			break
+		if strike.crowd.free_for(target, next):
+			landing = next
+	if landing == target.cell:
+		return
+	strike.crowd.place(target, landing)
+	strike.report.actions.append({"round": strike.round_number, "kind": "throw", "unit": target.unit.id, "x": landing.x, "y": landing.y})
+	if strike.field.decks != null:
+		if target.overboard > 0 and not strike.field.decks.wet_at(landing, target.size):
+			target.overboard = 0
+		elif strike.field.decks.wet_at(landing, target.size):
+			Decks.drop(strike, target)
 
 
 ## The shell of [param target] throws a part of the [param damage] it took back at [param fighter], armour or not ([constant TraitDef.THORNS]).
@@ -1668,17 +1727,6 @@ static func break_point(content: ContentDB, own_rank: int, support_rank: int, le
 
 
 ## Morale, army by army (see the class notes): the units of each army past its break point roll to flee.
-## Ships with nobody left to fight for them give themselves up ([Ships]).
-static func _strike_colours(ships: Array[Fighter], crowd: BattleCrowd, round_number: int, report: Report) -> void:
-	for side: int in 2:
-		var afloat: Array[Fighter] = ships.filter(func(ship: Fighter) -> bool: return ship.side == side and ship.active() and not ship.routed)
-		if afloat.is_empty() or afloat.size() < crowd.fighting[side]:
-			continue
-		for ship: Fighter in afloat:
-			crowd.rout(ship)
-			report.actions.append({"round": round_number, "kind": "surrender", "unit": ship.unit.id})
-
-
 static func _check_morale(content: ContentDB, fighters: Array[Fighter], crowd: BattleCrowd, start_counts: Dictionary[int, int],
 		led: Dictionary[int, bool], rng: GameRng, round_number: int, report: Report) -> void:
 	var fighting: Dictionary[int, int] = {}
@@ -1924,14 +1972,13 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 	# The traits lent by what a unit wears, by its id, for everyone who wears something: hidden from others who look on.
 	var lent: Dictionary[int, PackedStringArray] = {}
 	var in_water: bool = where.in_water(content)
-	var at_sea: bool = Ships.is_water(content.get_terrain(where.terrain_id))
 	for side: int in 2:
 		for army: ArmyState in (attackers if side == ATTACKER else defenders):
 			orders[army.id] = army.battle_order
 			steady[army.id] = Formations.holds(army.shape)
 			for unit: UnitState in army.units:
-				if not at_sea and Ships.is_ship(content, unit.def_id):
-					# It waits offshore.
+				if Ships.is_ship(content, unit.def_id):
+					# The ground of a battle at sea ([Decks]); it waits offshore in one on land.
 					continue
 				var fighter: Fighter = Fighter.of(unit, Items.fighting_def(content, army, unit), army.id, side, in_water)
 				fighter.hit_and_run = army.battle_order == ArmyState.ORDER_HIT_AND_RUN
@@ -1951,9 +1998,20 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 				var ids: PackedInt32Array = army_ranks[fighter.def.rank]
 				ids.append(unit.id)
 				army_ranks[fighter.def.rank] = ids
-	var field: Battlefield = Battlefield.build_bands(content, rng, where.terrain_id, where.layout_id,
-		_bands_of(content, attackers, ranks), _bands_of(content, defenders, ranks), sizes,
-		_placing(content, attackers, defenders), content.ambush_gap if where.ambusher >= 0 else -1)
+	var field: Battlefield = null
+	var wet: bool = Decks.needed(content, where, attackers + defenders, fighters)
+	if wet:
+		for army: ArmyState in attackers + defenders:
+			where.flanks[army.id] = army.flank
+		field = Decks.lay(content, where, attackers, defenders, fighters, _placing(content, attackers, defenders))
+	if field == null:
+		field = Battlefield.build_bands(content, rng, where.terrain_id, where.layout_id,
+			_bands_of(content, attackers, ranks), _bands_of(content, defenders, ranks), sizes,
+			_placing(content, attackers, defenders), content.ambush_gap if where.ambusher >= 0 else -1)
+		if wet:
+			Decks.flood(field)
+	elif not where.shore_terrain.is_empty():
+		field.decks.shore_terrain = where.shore_terrain
 	for fighter: Fighter in fighters:
 		fighter.cell = field.deployment[fighter.unit.id]
 		# Defenders hold when ordered to, or on Auto behind a wall or in a formation made for it.

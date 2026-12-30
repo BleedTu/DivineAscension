@@ -89,6 +89,9 @@ var battle_order: String = ORDER_AUTO
 ## The kind of enemy its units prefer when they have a choice: [constant UnitDef.FRONT], [constant UnitDef.MID],
 ## [constant UnitDef.BACK] (by the enemy unit's rank), or "" for none.
 var battle_focus: String = ""
+## From which side of the enemy's ships its people come when they have no ship themselves ([Decks]): [constant FLANK_LEFT],
+## [constant FLANK_RIGHT] or "" for both.
+var flank: String = ""
 ## The number key the player gave its commander (1 to 9; 0: none, they get the next free one), and the group that shares it (0:
 ## none). See [Hotkeys].
 var hotkey: int = 0
@@ -132,6 +135,9 @@ class Squad:
 		return squad
 
 
+const FLANK_LEFT: String = "left"
+const FLANK_RIGHT: String = "right"
+const FLANKS: PackedStringArray = ["", FLANK_LEFT, FLANK_RIGHT]
 const ORDER_AUTO: String = "auto"
 const ORDER_ADVANCE: String = "advance"
 const ORDER_HIT_AND_RUN: String = "hit_and_run"
@@ -495,6 +501,8 @@ func to_dict() -> Dictionary:
 		data["battle_order"] = battle_order
 	if not battle_focus.is_empty():
 		data["battle_focus"] = battle_focus
+	if not flank.is_empty():
+		data["flank"] = flank
 	if hotkey != 0:
 		data["hotkey"] = hotkey
 	if group != 0:
@@ -543,6 +551,8 @@ static func from_dict(data: Dictionary) -> ArmyState:
 	army.battle_order = order if ORDERS.has(order) else ORDER_AUTO
 	var focus: String = DictRead.get_string(data, "battle_focus")
 	army.battle_focus = focus if FOCUSES.has(focus) else ""
+	var beside: String = DictRead.get_string(data, "flank")
+	army.flank = beside if FLANKS.has(beside) else ""
 	army.hotkey = clampi(DictRead.get_int(data, "hotkey"), 0, 9)
 	army.group = maxi(DictRead.get_int(data, "group"), 0)
 	if data.has("goal"):

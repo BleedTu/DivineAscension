@@ -19,6 +19,7 @@
 		{ "id": "court_mage", "faction": "dawn_covenant", "unit": "court_mage", "count": 1, "each": 80, "goods": { "blue_gems": 1 }, "chance": 15 },
 		{ "id": "frost_wizard_dawn", "faction": "dawn_covenant", "unit": "frost_wizard", "count": 1, "each": 95, "goods": { "blue_gems": 1 }, "chance": 10 },
 
+		{ "id": "wind_mage_dawn", "faction": "dawn_covenant", "unit": "wind_mage", "count": 1, "each": 90, "goods": { "blue_gems": 1 }, "chance": 10 },
 		{ "id": "captain_senator", "faction": "senator", "unit": "captain", "count": 1, "each": 75, "chance": 40 },
 		{ "id": "sellsword_few", "faction": "senator", "unit": "sellsword", "count": [4, 8], "each": 13, "chance": 18 },
 		{ "id": "sellsword_band", "faction": "senator", "unit": "sellsword", "count": [9, 20], "each": 12, "chance": 13 },
@@ -30,6 +31,7 @@
 		{ "id": "sling_company", "faction": "dusk_conclave", "unit": "dusk_slinger", "count": [9, 18], "each": 12, "chance": 9 },
 		{ "id": "frost_wizard_dusk", "faction": "dusk_conclave", "unit": "frost_wizard", "count": 1, "each": 95, "goods": { "blue_gems": 1 }, "chance": 10 },
 
+		{ "id": "wind_mage_dusk", "faction": "dusk_conclave", "unit": "wind_mage", "count": 1, "each": 90, "goods": { "blue_gems": 1 }, "chance": 10 },
 		{ "id": "hermit", "faction": "", "unit": "court_mage", "count": 1, "each": 70, "goods": { "blue_gems": 1 }, "chance": 0 }
 	]
 }

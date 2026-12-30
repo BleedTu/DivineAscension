@@ -134,6 +134,8 @@ func describe() -> String:
 		parts.append(Lang.t("armour piercing"))
 	elif strike.armor_mode == WeaponDef.NEGATING:
 		parts.append(Lang.t("ignores armour"))
+	if strike.throws > 0:
+		parts.append(Lang.t("throws people up to %d squares away") % strike.throws)
 	for on_hit: WeaponDef.OnHit in strike.effects:
 		parts.append(("%d%% %s" % [on_hit.chance, on_hit.effect]) if on_hit.chance < 100 else on_hit.effect)
 	return ", ".join(parts) + "  ·  " + timing()
@@ -149,7 +151,7 @@ func timing() -> String:
 
 ## A rough value for the AI's army strength (per battle round it can be cast).
 func power() -> float:
-	var value: float = strike.average_damage() + (heal_min + heal_max) * 0.5 + strike.effects.size() * 2.0 + (hatch_min + hatch_max) * 2.0 + (12.0 if mimic else 0.0)
+	var value: float = strike.average_damage() + (heal_min + heal_max) * 0.5 + strike.effects.size() * 2.0 + strike.throws * 0.5 + (hatch_min + hatch_max) * 2.0 + (12.0 if mimic else 0.0)
 	if strike.area != WeaponDef.SINGLE:
 		value *= 1.0 + 0.8 * maxi(strike.area_size, 1)
 	value /= cooldown + 1.0
