@@ -1,18 +1,20 @@
 class_name CultOrderCommand
 extends Command
-## What a building of a cult does with its captives ([Cult]): a pool turns them into one kind of Deep One, an altar offers them, both can
-## rest; and more captives can be brought from the docks and pens around it.
+## What a building of a cult does with its captives ([Cult]): a pool gets as many as the stars ask for this month, once a month; an altar
+## offers them or rests; and more captives can be brought from the docks and pens around it.
 
 const TYPE: String = "cult_order"
 ## It leaves its captives alone.
 const REST: String = "rest"
+## The offering to a pool.
+const OFFER: String = "offer"
 ## An altar goes on.
 const WORK: String = "work"
 ## As many captives as make one load come from the docks and pens in reach.
 const BRING: String = "bring"
 
 var site_id: int = 0
-## [constant REST], [constant WORK], [constant BRING] or the kind of unit a pool makes.
+## [constant REST], [constant WORK], [constant BRING] or [constant OFFER].
 var order: String = REST
 
 
@@ -45,8 +47,10 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		if Cult.held_near(content, state, site) == 0:
 			return CommandResult.refused(Lang.t("No dock or pens of yours within %d tiles hold captives.") % Cult.of(content, state.players[player]).reach)
 		return CommandResult.accepted()
-	var known: bool = thralls.spawns.has(order) or (order == REST and thralls.works_alone()) or (order == WORK and thralls.offers > 0)
-	return CommandResult.accepted() if known else CommandResult.refused(Lang.t("No such order."))
+	if order == OFFER and thralls.is_pool():
+		var why: String = Cult.pool_refusal(content, state, site)
+		return CommandResult.accepted() if why.is_empty() else CommandResult.refused(why)
+	return CommandResult.accepted() if [REST, WORK].has(order) and thralls.offers > 0 else CommandResult.refused(Lang.t("No such order."))
 
 
 func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
@@ -54,6 +58,8 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	if order == BRING:
 		var thralls: SiteDef.Thralls = content.get_site(site.def_id).thralls
 		Cult.bring(content, state, site, mini(thralls.each, thralls.most - Horde.count(site.captives)), Cult.of(content, state.players[player]).reach)
+	elif order == OFFER:
+		return Cult.offer_to_pool(content, state, site)
 	else:
 		site.order = order
 	return [GameEvent.make(GameEvent.WORK_CHANGED, {"player": player, "site": site_id, "open": order != REST})]

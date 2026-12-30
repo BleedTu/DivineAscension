@@ -20,7 +20,8 @@ extends RefCounted
 ## - travel: the casting army goes to another world, to the same spot or the nearest open ground there
 ##   (effect: world, or "any" to choose any world of the game when casting).
 ## - sacrifice: captives here die for the Cube of the caster ([Cult]; effect: count, the most at once; others: who dies besides, and
-##   resources gained).
+##   resources gained). With a unit it takes exactly so many and makes one of them, a commander, whom no Cube counts. With rises: exactly so many,
+##   and the cultist who sacrifices them may rise himself.
 ## - changing: for effect months the captives at the dock where the army stands drink changed water and become Deep Ones ([Cult]).
 ## - razing: the camp the army stands on, held by its player, is destroyed for good, and the tile is free again.
 
@@ -65,6 +66,8 @@ var unit: String = ""
 var count: int = 1
 ## sacrifice: others who die besides the captives.
 var others: int = 0
+## sacrifice: the caster does it for himself ([member CultDef.paths]).
+var rises: bool = false
 ## summoning: how many by the kind of site the army stands on (site id -> count); [member count] elsewhere.
 var counts: Dictionary[String, int] = {}
 ## summoning: they are people of the region the army stands in ([Population]), like recruits (levies).
@@ -118,6 +121,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	def.count = maxi(DictRead.get_int(effect, "count", 1), 1)
 	if def.kind == SACRIFICE:
 		def.count = maxi(DictRead.get_int(effect, "count"), 0)
+		def.rises = DictRead.get_bool(effect, "rises", false)
 		def.others = maxi(DictRead.get_int(effect, "others"), 0)
 	def.counts = _int_dict(DictRead.get_dict(effect, "counts"))
 	def.from_people = DictRead.get_bool(effect, "from_people", false)

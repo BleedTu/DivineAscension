@@ -44,7 +44,7 @@ func refresh() -> void:
 	inside.add_theme_constant_override("separation", 8)
 	inside.add_child(Parchment.box(_place(terrain, site)))
 	if def != null:
-		if def.thralls == null or not def.thralls.works_alone():
+		if def.thralls == null or def.thralls.each > 0:
 			_add(inside, Lang.t("Goods each month"), _goods(site, def))
 		if def.housing > 0 and Population.region_at(state, pos) != null:
 			_add(inside, Lang.t("Housing"), _housing(site, def))
@@ -222,10 +222,11 @@ func _thralls(site: SiteState, thralls: SiteDef.Thralls) -> VBoxContainer:
 		orders.add_child(_order(site, CultOrderCommand.BRING, Lang.t("Bring %d") % thralls.each, false))
 	if thralls.offers > 0:
 		orders.add_child(_order(site, CultOrderCommand.WORK, Lang.t("Offer %d a month") % thralls.offers, site.order != CultOrderCommand.REST))
-	for unit_id: String in thralls.spawns:
-		orders.add_child(_order(site, unit_id, "%s (%d)" % [Game.content.get_unit(unit_id).name, thralls.spawns[unit_id]],
-			site.order != CultOrderCommand.REST and Cult.spawn_of(thralls, site) == unit_id, Lang.t("%d captives a month become this") % thralls.spawns[unit_id]))
-	if thralls.works_alone():
+	if thralls.is_pool():
+		column.add_child(told("stars", Lang.t("The stars ask for %d captives this month") % Cult.asked(Game.core.state, thralls)))
+		orders.add_child(_order(site, CultOrderCommand.OFFER, Lang.t("Offer %d captives") % Cult.asked(Game.core.state, thralls), false, LandWindow.thrall_text(thralls)))
+		orders.add_child(ResourceIcon.amounts(thralls.fee, Parchment.INK))
+	if thralls.offers > 0:
 		orders.add_child(_order(site, CultOrderCommand.REST, Lang.t("Rest"), site.order == CultOrderCommand.REST))
 	column.add_child(orders)
 	return column
@@ -235,7 +236,7 @@ static func _order(site: SiteState, what: String, text: String, chosen: bool, hi
 	var command: CultOrderCommand = CultOrderCommand.create(site.owner, site.id, what)
 	var check: CommandResult = command.validate(Game.content, Game.core.state)
 	var choice: Button = ModalPanel.button(text, func() -> void: Game.submit(command))
-	choice.toggle_mode = what != CultOrderCommand.BRING
+	choice.toggle_mode = [CultOrderCommand.WORK, CultOrderCommand.REST].has(what)
 	choice.set_pressed_no_signal(chosen)
 	choice.disabled = not check.ok
 	choice.tooltip_text = check.reason if not check.ok else hint

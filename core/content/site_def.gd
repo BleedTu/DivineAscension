@@ -33,16 +33,24 @@ class Thralls:
 	## So many make its income once, and at most this many find work there; 0: it makes nothing by their work.
 	var each: int = 0
 	var most: int = 0
-	## A pool: how many captives a month become which unit, and what each such month costs.
-	var spawns: Dictionary[String, int] = {}
+	## A pool ([method Cult.asked]): the least and the most captives the stars ask for, what an offering costs besides, for how many captives
+	## one lot is drawn, and the lots.
+	var asks: Vector2i = Vector2i.ZERO
 	var fee: Dictionary[String, int] = {}
+	var per_lot: int = 10
+	var lots: Array[Lot] = []
 	## An altar: how many are offered to the artifact each month, and what so many bring.
 	var offers: int = 0
 	var gain: Dictionary[String, int] = {}
 
-	## Whether it uses up captives month by month, those of the docks and pens around it too.
-	func works_alone() -> bool:
-		return offers > 0 or not spawns.is_empty()
+	func is_pool() -> bool:
+		return not lots.is_empty()
+
+## What may come out of a pool: so many (least, most) of these units (id -> share), as often as its weight among the lots.
+class Lot:
+	var weight: int = 1
+	var count: Vector2i = Vector2i.ONE
+	var units: Dictionary[String, int] = {}
 
 ## What a settlement can grow into, or a building be enlarged to ([GrowCommand]).
 class Grows:
@@ -210,7 +218,14 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 		def.thralls.build = maxi(DictRead.get_int(held, "build"), 0)
 		def.thralls.each = maxi(DictRead.get_int(held, "each"), 0)
 		def.thralls.most = maxi(DictRead.get_int(held, "most"), 0)
-		def.thralls.spawns = _int_dict(DictRead.get_dict(held, "spawns"))
+		def.thralls.asks = MindsDef._pair(held, "asks", Vector2i.ZERO, 0)
+		def.thralls.per_lot = maxi(DictRead.get_int(held, "per_lot", 10), 1)
+		for given: Dictionary in DictRead.get_dict_array(held, "lots"):
+			var lot: Lot = Lot.new()
+			lot.weight = maxi(DictRead.get_int(given, "weight", 1), 0)
+			lot.count = MindsDef._pair(given, "count", Vector2i.ONE, 1)
+			lot.units = _int_dict(DictRead.get_dict(given, "units"))
+			def.thralls.lots.append(lot)
 		def.thralls.fee = _int_dict(DictRead.get_dict(held, "fee"))
 		def.thralls.offers = maxi(DictRead.get_int(held, "offers"), 0)
 		def.thralls.gain = _int_dict(DictRead.get_dict(held, "gain"))

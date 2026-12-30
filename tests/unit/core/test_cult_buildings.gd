@@ -110,27 +110,50 @@ func test_more_hands_can_be_brought_from_near() -> void:
 	assert_false(core.submit(CultOrderCommand.create(0, nets.id, CultOrderCommand.BRING)).ok, "too far away")
 
 
-func test_the_pool_turns_captives_into_the_kind_chosen_and_can_rest() -> void:
+func test_the_pool_takes_what_the_stars_ask_once_a_month() -> void:
 	var pool: SiteState = _built(POOL)
-	assert_true(core.submit(CultOrderCommand.create(0, pool.id, "deep_one_reefguard")).ok)
-	assert_false(core.submit(CultOrderCommand.create(0, pool.id, "militia")).ok)
+	var thralls: SiteDef.Thralls = content.get_site(POOL).thralls
+	var asked: int = Cult.asked(state, thralls)
+	assert_between(asked, thralls.asks.x, thralls.asks.y)
 	home.captives.clear()
+	pool.captives = {"human": asked - 1}
+	assert_eq(Cult.pool_refusal(content, state, pool), "The stars ask for %d captives; %d are here and near." % [asked, asked - 1])
+	assert_eq(Cult.stars_moved(content, state).size(), 0)
+	pool.captives = {"human": asked + 2}
+	assert_eq(Cult.stars_moved(content, state).size(), 1)
 	var gems: int = player.resources["blue_gems"]
-	var events: Array[GameEvent] = Cult.month_passed(content, state)
-	assert_true(events.any(func(event: GameEvent) -> bool: return event.type == GameEvent.POOL_SPAWNED))
-	assert_eq(_held(pool), 6)
-	assert_eq(player.resources["blue_gems"], gems - 1)
-	var born: int = 0
+	assert_true(core.submit(CultOrderCommand.create(0, pool.id, CultOrderCommand.OFFER)).ok)
+	assert_eq(_held(pool), 2)
+	assert_eq(player.resources["blue_gems"], gems - 2)
+	pool.captives = {"human": 100}
+	assert_false(core.submit(CultOrderCommand.create(0, pool.id, CultOrderCommand.OFFER)).ok, "once a month")
+	assert_false(core.submit(CultOrderCommand.create(0, pool.id, CultOrderCommand.REST)).ok, "it does nothing by itself")
+
+
+func test_what_comes_out_of_the_pool_is_luck_but_never_more_than_went_in() -> void:
+	var pool: SiteState = _built(POOL)
+	var thralls: SiteDef.Thralls = content.get_site(POOL).thralls
+	var asks: Dictionary[int, bool] = {}
+	var made: Dictionary[String, int] = {}
+	for month: int in 300:
+		state.turn += 1
+		pool.captives = {"human": 100}
+		player.resources["blue_gems"] = 10
+		asks[Cult.asked(state, thralls)] = true
+		var event: GameEvent = Cult.offer_to_pool(content, state, pool)[0]
+		var units: Dictionary = DictRead.get_dict(event.data, "units")
+		var count: int = 0
+		for unit_id: String in units:
+			count += DictRead.get_int(units, unit_id)
+			made[unit_id] = (made[unit_id] if made.has(unit_id) else 0) + DictRead.get_int(units, unit_id)
+		assert_between(count, 1, DictRead.get_int(event.data, "count"))
+	assert_gt(asks.size(), 15, "the stars ask for something else each month")
+	for unit_id: String in ["undead_servant", "deep_one_ravager", "deep_one_reefguard", "deep_one_devourer", "abyssal_behemoth", "deep_one_tidecaller"]:
+		assert_true(made.has(unit_id), unit_id)
+	assert_gt(made["deep_one_ravager"], made["deep_one_devourer"] * 3)
 	for army: ArmyState in state.armies_at(pool.pos):
-		born += army.units.filter(func(unit: UnitState) -> bool: return unit.def_id == "deep_one_reefguard").size()
-	assert_eq(born, 4)
-	assert_true(core.submit(CultOrderCommand.create(0, pool.id, CultOrderCommand.REST)).ok)
-	Cult.month_passed(content, state)
-	assert_eq(_held(pool), 6)
-	pool.order = ""
-	player.resources["blue_gems"] = 0
-	Cult.month_passed(content, state)
-	assert_eq(_held(pool), 6, "nothing without the gem")
+		if army.leaderless():
+			assert_false(army.units.any(func(unit: UnitState) -> bool: return content.get_unit(unit.def_id).commander), "commanders lead themselves")
 
 
 func test_the_altar_feeds_the_cube_from_afar_but_not_while_it_is_gone() -> void:

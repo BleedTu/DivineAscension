@@ -124,9 +124,14 @@ const SHIP_SUNK: String = "ship_sunk"
 ## It is back with an army: player, army, pos.
 const CAPTIVES_TAKEN: String = "captives_taken"
 const WATER_TURNED: String = "water_turned"
-## A pool of a cult made units of captives: {player, site, count, unit, pos}; an altar offered some: {player, site, count, pos}.
+## A pool of a cult got captives and made units of them: {player, site, count, units (id -> count), pos}; the stars ask for some there: {player,
+## count, pos}; an altar offered some: {player, site, count, pos}. The hero made a cultist of captives: {player, army, count, unit}. A cultist
+## sacrificed some himself: {player, army, count (all since he last rose), unit (what he became, "": nothing yet)}.
 const POOL_SPAWNED: String = "pool_spawned"
+const STARS_ASK: String = "stars_ask"
 const ALTAR_FED: String = "altar_fed"
+const CULTIST_MADE: String = "cultist_made"
+const CULTIST_RITE: String = "cultist_rite"
 const HERALD_CHANGED: String = "herald_changed"
 const CUBE_LOST: String = "cube_lost"
 const CUBE_RISEN: String = "cube_risen"

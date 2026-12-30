@@ -8,8 +8,11 @@ extends RefCounted
 ## - The changed water ([constant RitualDef.CHANGE]): for some months the captives of a dock drink it. Each month a part of them become Deep
 ##   Ones, some of them undead servants; at the end nobody is left.
 ## - Their buildings ([member SiteDef.thralls]) have captives for workers, who come from the nearest docks and pens when one is begun. Black
-##   Nets and Drowned Pens make goods by their work; a Spawning Pool turns some each month into the kind it is told to, a Tide Altar offers some
-##   to the Cube wherever it is. Those two also use the captives of docks and pens near them. They can be told to rest ([CultOrderCommand]).
+##   Nets and Drowned Pens make goods by their work; a Tide Altar offers some to the Cube each month, wherever it is, unless told to rest. A
+##   Spawning Pool stands in for hiring: each month the stars ask for a number of captives, and nobody knows what comes out ([method asked],
+##   [method offer_to_pool]). Those two also use the captives of docks and pens near them ([CultOrderCommand]).
+## - Cultists: the Herald makes one of 50 captives ([member RitualDef.unit]). A cultist rises by the captives he sacrifices himself: from a
+##   baseline on each offering may be the one, and with every milestone it is likelier ([member CultDef.paths], [member UnitState.offered]).
 ## - The Perfect Cube: their hero, the Herald, carries it and cannot lay it down. It counts who is sacrificed to it
 ##   ([constant RitualDef.SACRIFICE], [member ItemState.count]). With enough of them he becomes something else ([member CultDef.levels]).
 ## - When the Herald dies the Cube is gone. Some months later it comes back to a commander at one of their docks, or in the depths of the sea.
@@ -219,6 +222,9 @@ static func _told_taken(army: ArmyState, count: int) -> GameEvent:
 
 ## Why [param army] cannot cast [param ritual] here; "" when it can.
 static func refusal(content: ContentDB, state: GameState, army: ArmyState, ritual: RitualDef) -> String:
+	if ritual.kind == RitualDef.SACRIFICE and (ritual.rises or not ritual.unit.is_empty()):
+		var there: int = captives_at(content, state, army)
+		return "" if there >= ritual.count else Lang.t("It takes %d captives; %d are here.") % [ritual.count, there]
 	if ritual.kind == RitualDef.SACRIFICE:
 		if cube_of(content, state, army) == null:
 			return Lang.t("Only whoever carries the Cube can do that.")
@@ -233,7 +239,8 @@ static func refusal(content: ContentDB, state: GameState, army: ArmyState, ritua
 	return "" if captives_at(content, state, army) > 0 else Lang.t("There are no captives here who could drink it.")
 
 
-## Offers up to [param ritual]'s number of captives to the Cube of [param army], and those who die once and for all with the first offering. Returns
+## Offers up to [param ritual]'s number of captives to the Cube of [param army], and those who die once and for all with the first offering; or
+## makes a cultist of them, or the cultist who leads the army sacrifices them for himself. Returns
 ## the events; [param told] gets how many.
 static func offer(content: ContentDB, state: GameState, army: ArmyState, ritual: RitualDef, told: Dictionary) -> Array[GameEvent]:
 	var home: SiteState = home_at(content, state, army.pos, army.owner)
@@ -241,8 +248,27 @@ static func offer(content: ContentDB, state: GameState, army: ArmyState, ritual:
 	if home != null and given < ritual.count:
 		given += _take(home.captives, ritual.count - given)
 	told["count"] = given + ritual.others
+	if not ritual.unit.is_empty():
+		Builders.raise(content, state, army.pos, army.owner, content.get_unit(ritual.unit))
+		return [GameEvent.make(GameEvent.CULTIST_MADE, {"player": army.owner, "army": army.id, "count": given, "unit": ritual.unit})]
+	if ritual.rises:
+		return [_rise_by(content, state, army, given)]
 	Economy.add(state.players[army.owner], ritual.gain)
 	return _feed(content, state, army, given + ritual.others)
+
+
+## The commander of [param army] sacrificed [param some] captives himself, and may become more than he was.
+static func _rise_by(content: ContentDB, state: GameState, army: ArmyState, some: int) -> GameEvent:
+	var unit: UnitState = army.commander()
+	var cult: CultDef = of_army(content, state, army)
+	unit.offered += some
+	var told: Dictionary = {"player": army.owner, "army": army.id, "count": unit.offered, "unit": ""}
+	if cult.paths.has(unit.def_id) and state.rng.range_int(1, 100) <= cult.paths[unit.def_id].chance(unit.offered):
+		told["unit"] = cult.paths[unit.def_id].into
+		unit.offered = 0
+		Training.become(content, unit, content.get_unit(cult.paths[unit.def_id].into))
+		unit.hp = Traits.fighting_def(content, army, unit).hp
+	return GameEvent.make(GameEvent.CULTIST_RITE, told)
 
 
 ## The Cube of [param army] counts [param some] more sacrifices; its bearer changes when they are enough.
@@ -288,8 +314,8 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 				_unload(army, home)
 		for site: SiteState in state.sites_of(player.id):
 			var thralls: SiteDef.Thralls = content.get_site(site.def_id).thralls
-			if thralls != null and site.building == 0 and thralls.works_alone() and site.order != CultOrderCommand.REST:
-				events.append_array(_spawn(content, state, player, cult, site, thralls) if not thralls.spawns.is_empty() else _offer_at(content, state, player, cult, site, thralls))
+			if thralls != null and site.building == 0 and thralls.offers > 0 and site.order != CultOrderCommand.REST:
+				events.append_array(_offer_at(content, state, player, cult, site, thralls))
 			if site.water > 0:
 				events.append_array(_drink(content, state, player, cult, site))
 		events.append_array(_follow_the_cube(content, state, player, cult))
@@ -303,15 +329,18 @@ static func _drink(content: ContentDB, state: GameState, player: PlayerState, cu
 	if some <= 0:
 		return []
 	var turned: Dictionary[String, int] = HordeDef.draw(cult.changed, some, state.rng.derived(["water", state.turn, site.id]))
-	_rise(content, state, player, site, turned)
+	_rise(content, state, player, site.pos, turned)
 	return [GameEvent.make(GameEvent.WATER_TURNED, {"player": player.id, "site": site.id, "count": some, "left": site.water, "pos": site.pos.to_dict()})]
 
 
-## Units (id -> count) come out of the water at [param site] and guard it.
-static func _rise(content: ContentDB, state: GameState, player: PlayerState, site: SiteState, turned: Dictionary[String, int]) -> void:
+## Units (id -> count) come out of the water at [param pos] and guard it; a commander has an army of his own.
+static func _rise(content: ContentDB, state: GameState, player: PlayerState, pos: WorldPos, turned: Dictionary[String, int]) -> void:
 	for unit_id: String in turned:
-		if turned[unit_id] > 0:
-			var army: ArmyState = Leadership.guard_on(state, site.pos, player.id)
+		if content.get_unit(unit_id).commander:
+			for _i: int in turned[unit_id]:
+				Builders.raise(content, state, pos, player.id, content.get_unit(unit_id))
+		elif turned[unit_id] > 0:
+			var army: ArmyState = Leadership.guard_on(state, pos, player.id)
 			var fresh: bool = army.is_empty()
 			for _i: int in turned[unit_id]:
 				army.units.append(UnitState.create(state.new_id(), content.get_unit(unit_id)))
@@ -329,20 +358,65 @@ static func _use(content: ContentDB, state: GameState, cult: CultDef, site: Site
 	return used
 
 
-## The kind of unit the pool [param site] makes: the one it was told to, or the first.
-static func spawn_of(thralls: SiteDef.Thralls, site: SiteState) -> String:
-	return site.order if thralls.spawns.has(site.order) else thralls.spawns.keys()[0]
+## How many captives the stars ask for this month at every pool like [param thralls]: they stand the same for all the world.
+static func asked(state: GameState, thralls: SiteDef.Thralls) -> int:
+	return state.rng.derived(["stars", state.turn]).range_int(thralls.asks.x, thralls.asks.y)
 
 
-## A month of the pool [param site].
-static func _spawn(content: ContentDB, state: GameState, player: PlayerState, cult: CultDef, site: SiteState, thralls: SiteDef.Thralls) -> Array[GameEvent]:
-	if Horde.count(site.captives) + held_near(content, state, site) == 0 or not Economy.can_afford(player, thralls.fee):
-		return []
+## Why the pool [param site] cannot get its offering now; "" when it can.
+static func pool_refusal(content: ContentDB, state: GameState, site: SiteState) -> String:
+	var thralls: SiteDef.Thralls = content.get_site(site.def_id).thralls
+	if site.recruited_turn == state.turn:
+		return Lang.t("The pool had its offering this month.")
+	var need: int = asked(state, thralls)
+	var there: int = Horde.count(site.captives) + held_near(content, state, site)
+	if there < need:
+		return Lang.t("The stars ask for %d captives; %d are here and near.") % [need, there]
+	return "" if Economy.can_afford(state.players[site.owner], thralls.fee) else Lang.t("Not enough resources (%s).") % Economy.describe(thralls.fee)
+
+
+## The pool [param site] gets as many captives as the stars ask for. For every ten or so one lot is drawn: much or little, fine or worthless,
+## but never more units than captives.
+static func offer_to_pool(content: ContentDB, state: GameState, site: SiteState) -> Array[GameEvent]:
+	var player: PlayerState = state.players[site.owner]
+	var thralls: SiteDef.Thralls = content.get_site(site.def_id).thralls
 	Economy.pay(player, thralls.fee)
-	var kind: String = spawn_of(thralls, site)
-	var some: int = _use(content, state, cult, site, thralls.spawns[kind])
-	_rise(content, state, player, site, {kind: some})
-	return [GameEvent.make(GameEvent.POOL_SPAWNED, {"player": player.id, "site": site.id, "count": some, "unit": kind, "pos": site.pos.to_dict()})]
+	site.recruited_turn = state.turn
+	var given: int = _use(content, state, of(content, player), site, asked(state, thralls))
+	var rng: GameRng = state.rng.derived(["pool", state.turn, site.id])
+	var made: Dictionary[String, int] = {}
+	var left: int = given
+	var all: int = 0
+	for lot: SiteDef.Lot in thralls.lots:
+		all += lot.weight
+	for _draw: int in ceili(given / float(thralls.per_lot)):
+		var roll: int = rng.range_int(1, all)
+		for lot: SiteDef.Lot in thralls.lots:
+			roll -= lot.weight
+			if roll > 0:
+				continue
+			var some: int = mini(rng.range_int(lot.count.x, lot.count.y), left)
+			left -= some
+			var drawn: Dictionary[String, int] = HordeDef.draw(lot.units, some, rng)
+			for unit_id: String in drawn:
+				made[unit_id] = (made[unit_id] if made.has(unit_id) else 0) + drawn[unit_id]
+			break
+	_rise(content, state, player, site.pos, made)
+	return [GameEvent.make(GameEvent.POOL_SPAWNED, {"player": player.id, "site": site.id, "count": given, "units": made, "pos": site.pos.to_dict()})]
+
+
+## A new month: what the stars ask of the pools of each player who can give it. Returns the events.
+static func stars_moved(content: ContentDB, state: GameState) -> Array[GameEvent]:
+	var events: Array[GameEvent] = []
+	for player: PlayerState in state.players:
+		if player.eliminated or of(content, player) == null:
+			continue
+		for site: SiteState in state.sites_of(player.id):
+			var thralls: SiteDef.Thralls = content.get_site(site.def_id).thralls
+			if thralls != null and thralls.is_pool() and site.building == 0 and pool_refusal(content, state, site).is_empty():
+				events.append(GameEvent.make(GameEvent.STARS_ASK, {"player": player.id, "count": asked(state, thralls), "pos": site.pos.to_dict()}))
+				break
+	return events
 
 
 ## The army of [param player] that carries the Cube, or null while it is gone.

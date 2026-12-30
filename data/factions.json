@@ -51,11 +51,12 @@
 		  "start_resources": { "gold": 80, "food": 60, "wood": 20, "blue_gems": 4 },
 		  "recruits": ["lesser_cultist", "tidewright"], "start_builders": ["tidewright"],
 		  "relations": { "naga": "irredeemable" },
-		  "cult": { "_comment": "What it does: core/rules/cult.gd. cube = the artifact its hero carries, risen = what it is when it has come back after his death, returns = after how many months, to a commander at one of the homes or beneath the sea. levels = what the hero is once the Cube has counted so many sacrifices. reach = how many tiles away a pool or an altar gets captives from those homes. captives = held at its home at the start; catches = percent of the fallen dragged off, conquest = percent of the people of a place taken. changed = what captives become who drink the changed water (shares).",
+		  "cult": { "_comment": "What it does: core/rules/cult.gd. cube = the artifact its hero carries, risen = what it is when it has come back after his death, returns = after how many months, to a commander at one of the homes or beneath the sea. levels = what the hero is once the Cube has counted so many sacrifices. reach = how many tiles away a pool or an altar gets captives from those homes. captives = held at its home at the start; catches = percent of the fallen dragged off, conquest = percent of the people of a place taken. changed = what captives become who drink the changed water (shares; each is drawn by itself). paths = cultists who rise by captives they sacrifice themselves: into what, steps = [from so many on, percent each offering].",
 			"cube": "perfect_cube", "risen": "risen_cube", "returns": 3, "homes": ["old_dock", "dock", "harbour", "port", "drowned_pens"], "reach": 12,
 			"levels": [ { "unit": "dream_herald" }, { "unit": "dream_herald_2", "sacrifices": 2000 } ],
 			"captives": 40, "catches": 50, "conquest": 10,
-			"changed": { "deep_one_ravager": 40, "deep_one_spearfisher": 20, "deep_one_lurker": 10, "deep_one_reefguard": 8, "undead_servant": 22 } } },
+			"changed": { "undead_servant": 220, "deep_one_ravager": 400, "deep_one_spearfisher": 200, "deep_one_lurker": 95, "deep_one_reefguard": 70, "deep_one_devourer": 10, "deep_one_tidecaller": 5 },
+			"paths": { "lesser_cultist": { "into": "tentacle_cultist", "steps": [[30, 10], [60, 25], [100, 50]] }, "tentacle_cultist": { "into": "cultist_abomination", "steps": [[100, 5], [200, 15], [300, 30], [450, 50]] } } } },
 		{
 			"id": "empire", "name": "The Empire (placeholder)", "color": "#b8323a", "npc": true, "worlds": ["mortal_realm"],
 			"commander": "captain",
@@ -163,7 +164,7 @@
 			"lost": {"band": "deep_hunters", "size": [10, 18], "ground": ["ruin_streets", "collapsed_halls"], "radius": 8, "odds": 1.0, "moves": 40, "deep": {"ground": ["abyssal_plain"], "radius": 14, "percent": 25}},
 			"hunts": {"ground": ["kelp_forest", "kelp_clearing"], "chance": 3, "reach": 50, "stay": [4, 8], "catches": 50},
 			"taking": {"rest": [8, 20], "stay": [3, 6], "odds": 1.2, "reach": 70, "from": 15, "percent": 20, "least": 12, "flee": 3, "ground": ["terrace_steps", "serpent_halls", "kelp_clearing", "kelp_forest", "cold_rock", "sand_shelf", "seagrass", "abyssal_plain"]},
-			"changing": {"percent": 10, "kinds": {"deep_one_ravager": 5, "deep_one_spearfisher": 3, "deep_one_lurker": 2, "deep_one_reefguard": 1}}
+			"changing": {"percent": 10, "kinds": {"deep_one_ravager": 500, "deep_one_spearfisher": 300, "deep_one_lurker": 120, "deep_one_reefguard": 65, "deep_one_devourer": 10, "deep_one_tidecaller": 5}}
 		  } }
 	]
 }

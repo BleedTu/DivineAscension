@@ -182,7 +182,7 @@ func _building_row(state: GameState, army: ArmyState, building: SiteDef) -> Butt
 		if amounts.is_empty() and building.thralls != null:
 			goods.free()
 			goods = HBoxContainer.new()
-			goods.add_child(Parchment.label(Lang.t("Deep Ones"), ink, 14))
+			goods.add_child(Parchment.label(Lang.t("random units"), ink, 14))
 		elif amounts == building.build.cost and building.thralls != null:
 			goods.add_child(TileBar.icon("slave", 18.0))
 			goods.add_child(Parchment.label("%d" % building.thralls.build, ink, 15))
@@ -238,7 +238,8 @@ static func thrall_text(thralls: SiteDef.Thralls) -> String:
 		return Lang.t("Every %d captives make its goods once a month, at most %d find work. All of it is yours.") % [thralls.each, thralls.most]
 	if thralls.offers > 0:
 		return Lang.t("Each month up to %d captives die here for the Cube, wherever it is. They come from here and from docks and pens within %d tiles.") % [thralls.offers, reach]
-	return Lang.t("Each month it turns captives into the kind of Deep One you choose, for %s. They come from here and from docks and pens within %d tiles.") % [Economy.describe(thralls.fee), reach]
+	return Lang.t("Once a month you can offer it captives, as many as the stars ask for (%d to %d), and %s. Nobody knows what comes out: great Deep Ones, many small ones, or hardly anything. The captives come from here and from docks and pens within %d tiles.") % [
+		thralls.asks.x, thralls.asks.y, Economy.describe(thralls.fee), reach]
 
 
 ## The player's settlements in the region that can grow.

@@ -927,11 +927,12 @@ func _on_events(events: Array[GameEvent]) -> void:
 				if player_id == human:
 					var ritual: RitualDef = Game.content.get_ritual(DictRead.get_string(event.data, "ritual"))
 					_say("%s: %s" % [ritual.name, RitualMenu.describe(ritual)] if ritual != null else Lang.t("Ritual cast."))
-			GameEvent.CAPTIVES_TAKEN, GameEvent.WATER_TURNED, GameEvent.HERALD_CHANGED, GameEvent.CUBE_LOST, GameEvent.CUBE_RISEN, GameEvent.POOL_SPAWNED, GameEvent.ALTAR_FED:
+			GameEvent.CAPTIVES_TAKEN, GameEvent.WATER_TURNED, GameEvent.HERALD_CHANGED, GameEvent.CUBE_LOST, GameEvent.CUBE_RISEN, GameEvent.POOL_SPAWNED, GameEvent.ALTAR_FED, \
+					GameEvent.STARS_ASK, GameEvent.CULTIST_MADE, GameEvent.CULTIST_RITE:
 				if player_id == human:
 					var dreamt: String = cult_text(event)
 					_say(dreamt)
-					if not [GameEvent.CAPTIVES_TAKEN, GameEvent.POOL_SPAWNED, GameEvent.ALTAR_FED].has(event.type):
+					if not [GameEvent.CAPTIVES_TAKEN, GameEvent.ALTAR_FED, GameEvent.STARS_ASK].has(event.type):
 						_chronicle.add(dreamt)
 			GameEvent.SECRET_LEARNED:
 				if player_id == human:
@@ -1662,7 +1663,20 @@ static func cult_text(event: GameEvent) -> String:
 		GameEvent.CAPTIVES_TAKEN:
 			return Lang.n("Your army drags off %d captive.", "Your army drags off %d captives.", count) % count
 		GameEvent.POOL_SPAWNED:
-			return Lang.t("Out of the pool at (%d, %d) come %d x %s.") % [at.cell.x, at.cell.y, count, Game.content.get_unit(DictRead.get_string(event.data, "unit")).name]
+			var made: Dictionary = DictRead.get_dict(event.data, "units")
+			var came: PackedStringArray = PackedStringArray()
+			for unit_id: Variant in made:
+				came.append("%d x %s" % [DictRead.get_int(made, str(unit_id)), Game.content.get_unit(str(unit_id)).name])
+			return Lang.t("%d captives go into the pool. Out of it come: %s.") % [count, ", ".join(came)]
+		GameEvent.STARS_ASK:
+			return Lang.t("The stars have moved: they ask the pool at (%d, %d) for %d captives.") % [at.cell.x, at.cell.y, count]
+		GameEvent.CULTIST_MADE:
+			return Lang.t("%d captives die, and one stands up again: %s.") % [count, Game.content.get_unit(DictRead.get_string(event.data, "unit")).name]
+		GameEvent.CULTIST_RITE:
+			var into: UnitDef = Game.content.get_unit(DictRead.get_string(event.data, "unit"))
+			if into != null:
+				return Lang.t("After %d sacrifices the deep answers him: he is a %s now.") % [count, into.name]
+			return Lang.t("The deep is silent. He has sacrificed %d so far.") % count
 		GameEvent.ALTAR_FED:
 			return Lang.n("%d captive dies on the altar at (%d, %d). The Cube counts.", "%d captives die on the altar at (%d, %d). The Cube counts.", count) % [count, at.cell.x, at.cell.y]
 		GameEvent.WATER_TURNED:
