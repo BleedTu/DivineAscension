@@ -93,6 +93,9 @@ static func _prepare(content: ContentDB, battle: Ahead) -> void:
 					var young: UnitDef = content.get_unit(spell.hatch_unit) if not spell.hatch_unit.is_empty() else null
 					if young != null:
 						young.prepare()
+					if spell.madness > 0:
+						for kind: String in content.madness_becomes.values():
+							content.get_unit(kind).prepare()
 
 
 static func _fight_one(content: ContentDB, battle: Ahead) -> void:

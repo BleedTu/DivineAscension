@@ -254,7 +254,7 @@ static func _goal(content: ContentDB, state: GameState, seat: PlayerState, army:
 static func outmatched(content: ContentDB, state: GameState, seat: PlayerState, army: ArmyState) -> bool:
 	var against: float = 0.0
 	for foe: ArmyState in state.armies_within(army.pos.world, Rect2i(army.pos.cell - Vector2i.ONE * NEAR, Vector2i.ONE * (NEAR * 2 + 1))):
-		if foe.owner >= 0 and Relations.at_war(content, state, seat.id, foe.owner):
+		if foe.owner >= 0 and Relations.at_war(content, state, seat.id, foe.owner) and not Veil.hides(content, state, foe):
 			against += NpcFactions.power_of(content, [foe])
 	return against > NpcFactions.power_of(content, [army])
 

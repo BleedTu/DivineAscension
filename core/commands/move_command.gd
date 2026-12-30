@@ -88,16 +88,30 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	var attacking: bool = reach.can_attack(goal)
 	var path: Array[Vector3i] = reach.path_to(goal)
 	var lurking: ArmyState = null
+	var found: Array[GameEvent] = []
 	for index: int in path.size():
 		if attacking and path[index] == goal:
 			break
 		var hostile: Array[ArmyState] = ConquestRules.hostile_armies_at(content, state, Pathfinder.pos_of(path[index]), army.owner)
 		if not hostile.is_empty():
 			lurking = hostile[0]
+			for foe: ArmyState in hostile:
+				if Veil.hides(content, state, foe):
+					# Now they see who stands there.
+					foe.bared = state.turn
+					found.append(GameEvent.make(GameEvent.VEIL_PIERCED, {"player": foe.owner, "army": foe.id, "by": army.owner, "pos": foe.pos.to_dict()}))
 			attacking = false
 			goal = path[index - 1] if index > 0 else Pathfinder.node(army.pos)
 			path = path.slice(0, index)
 			break
+		if reach.can_reach(path[index]):
+			found.append_array(Veil.found_from(state, army.owner, Pathfinder.pos_of(path[index])))
+			if not found.is_empty():
+				# A hidden dock beside it: they stop and look.
+				attacking = false
+				goal = path[index]
+				path = path.slice(0, index + 1)
+				break
 	# There, or on to a battle: the planned way is over. A builder sent somewhere by hand waits with their plans.
 	if army.goal != null and (attacking or army.goal.equals(target)):
 		army.goal = null
@@ -130,6 +144,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		events.append(GameEvent.make(GameEvent.ATTACK_ORDERED, {"army": army_id, "owner": army.owner, "target": target.to_dict(),
 			"from": army.pos.to_dict()}))
 		return events
+	events.append_array(found)
 	if lurking != null:
 		events.append(GameEvent.make(GameEvent.ARMY_HALTED, {"army": army_id, "owner": army.owner, "by": lurking.owner,
 			"pos": lurking.pos.to_dict()}))
