@@ -26,12 +26,14 @@ const STATS: PackedStringArray = ["hp", "attack", "defense", "strength", "armor"
 ## percent each battle round to flare up and burn whoever stands beside it, friend or foe.
 ## dries_out (a number): a marine one that can come ashore all the same, but loses that many percent of its hit points each month on dry land and does
 ## not heal there ([Perils]).
+## hideous (a level): while one of them fights, every enemy has as many points of morale less; of several the highest level counts. It does nothing
+## to who has mental_fortitude (a level) of its level or higher, nor to the unshaken, who have seen worse ([method Battle._behold]).
 ## alarm_shell: may sound the alarm when a battle lasts long ([Swarm]).
 ## treacherous: a leader who joins every rebellion of leaders and makes all people of their ruler rebel faster ([Usurpers]). An army uses a map rule only when every unit in it has it.
 const RULES: PackedStringArray = ["flying", "swimming", "ethereal", "fearless", "regenerate", "unhealable",
 	"cold_hardy", "heat_hardy", "devoted", "treacherous", "amphibian", "water_breathing", "diving", "marine", "glowing", "pressure_hardy",
 	"aquatic_adapted", "thorns", "bulwark", "lurks", "unshaken", "commands_corrupted", "half_healing", "unhinged", "alarm_shell",
-	"burning_blows", "flares", "dries_out"]
+	"burning_blows", "flares", "dries_out", "hideous", "mental_fortitude"]
 const FLYING: String = "flying"
 const SWIMMING: String = "swimming"
 const ETHEREAL: String = "ethereal"
@@ -60,6 +62,8 @@ const ALARM_SHELL: String = "alarm_shell"
 const BURNING_BLOWS: String = "burning_blows"
 const FLARES: String = "flares"
 const DRIES_OUT: String = "dries_out"
+const HIDEOUS: String = "hideous"
+const MENTAL_FORTITUDE: String = "mental_fortitude"
 
 var id: String = ""
 var name: String = ""

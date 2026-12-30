@@ -125,6 +125,8 @@ class Fighter:
 	## At sea ([Decks]): swims or flies; the ship it began on (-1: none); and the round it fell into the water, 0 while it is not in it.
 	var crosses: bool = false
 	var hull: int = -1
+	## Points of morale it has less, for the sight of a hideous enemy ([constant TraitDef.HIDEOUS]).
+	var dread: int = 0
 	var overboard: int = 0
 	## Hatched in this battle ([SpellDef]): in no army, and gone when it ends.
 	var hatched: bool = false
@@ -183,6 +185,9 @@ class Fighter:
 
 	func active() -> bool:
 		return not dead and not routed
+
+	func morale() -> int:
+		return def.morale - dread
 
 	func on_field() -> bool:
 		return not dead and not fled
@@ -350,6 +355,11 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 	for cell: Vector2i in field.obstacles:
 		if field.obstacles[cell].def.wall:
 			wall.append(cell)
+	var horrors: Array[Fighter] = fighters.filter(func(fighter: Fighter) -> bool: return fighter.def.has_rule(TraitDef.HIDEOUS))
+	var beheld: Array[int] = [0, 0]
+	if not horrors.is_empty():
+		beheld = _behold(horrors, fighters, beheld)
+		report.field["dread"] = beheld
 	var ordered: Dictionary[int, bool] = {}
 	for army: ArmyState in defenders:
 		if army.battle_order == ArmyState.ORDER_SORTIE:
@@ -392,6 +402,8 @@ static func fight(content: ContentDB, rng: GameRng, attackers: Array[ArmyState],
 		if crowd.fighting[ATTACKER] == 0 or crowd.fighting[DEFENDER] == 0:
 			break
 		_attack_phase(strike)
+		if not horrors.is_empty():
+			beheld = _behold(horrors, fighters, beheld)
 		_check_morale(content, fighters, crowd, start_counts, led, rng, round_number, report)
 		if not shells.is_empty() and report.alarm == 0 and round_number >= content.alarm_from:
 			_sound(strike, shells)
@@ -1727,6 +1739,21 @@ static func break_point(content: ContentDB, own_rank: int, support_rank: int, le
 
 
 ## Morale, army by army (see the class notes): the units of each army past its break point roll to flee.
+## What the sight of the [param horrors] still fighting takes from the morale of each side's enemies; [param before]: what it was. Returns the
+## levels by the side that has to look at them.
+static func _behold(horrors: Array[Fighter], fighters: Array[Fighter], before: Array[int]) -> Array[int]:
+	var levels: Array[int] = [0, 0]
+	for horror: Fighter in horrors:
+		if horror.active() and horror.on_field():
+			levels[1 - horror.side] = maxi(levels[1 - horror.side], horror.def.rule(TraitDef.HIDEOUS))
+	if levels == before:
+		return levels
+	for fighter: Fighter in fighters:
+		var level: int = levels[fighter.side]
+		fighter.dread = 0 if fighter.def.rule(TraitDef.MENTAL_FORTITUDE) >= level or fighter.def.has_rule(TraitDef.UNSHAKEN) else level
+	return levels
+
+
 static func _check_morale(content: ContentDB, fighters: Array[Fighter], crowd: BattleCrowd, start_counts: Dictionary[int, int],
 		led: Dictionary[int, bool], rng: GameRng, round_number: int, report: Report) -> void:
 	var fighting: Dictionary[int, int] = {}
@@ -1768,7 +1795,7 @@ static func _check_morale(content: ContentDB, fighters: Array[Fighter], crowd: B
 			if fighter.side != side or not breaking.has(fighter.army_id) or not fighter.active() \
 					or fighter.def.morale >= UnitDef.FEARLESS:
 				continue
-			if rng.range_int(1, 20) > fighter.def.morale + 6:
+			if rng.range_int(1, 20) > fighter.morale() + 6:
 				crowd.rout(fighter)
 				report.actions.append({"round": round_number, "kind": "rout", "unit": fighter.unit.id})
 
