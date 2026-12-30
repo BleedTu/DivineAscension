@@ -55,6 +55,12 @@ class Thralls:
 	## A cradle: every load of sleepers dreams of one far place a month, and next month's stars are known.
 	var dreams: bool = false
 
+	## A false light: enemy fleets this many tiles away follow it and cannot sail on. For so many months each of them may wake, with so many
+	## percent a month; then it is wrecked.
+	var lures: int = 0
+	var months: int = 3
+	var wakes: int = 10
+
 	func is_pool() -> bool:
 		return not lots.is_empty()
 
@@ -248,6 +254,9 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 		def.thralls.spent = DictRead.get_bool(held, "spent", false)
 		def.thralls.layout = DictRead.get_string(held, "layout")
 		def.thralls.guards = maxi(DictRead.get_int(held, "guards"), 0)
+		def.thralls.lures = maxi(DictRead.get_int(held, "lures"), 0)
+		def.thralls.months = maxi(DictRead.get_int(held, "months", 3), 1)
+		def.thralls.wakes = clampi(DictRead.get_int(held, "wakes", 10), 0, 100)
 		def.thralls.gate = DictRead.get_bool(held, "gate", false)
 		def.thralls.dreams = DictRead.get_bool(held, "dreams", false)
 		for given: Dictionary in DictRead.get_dict_array(held, "weaves"):

@@ -74,6 +74,8 @@ var workers: Dictionary[String, int] = {}
 var captives: Dictionary[String, int] = {}
 ## For how many months more the captives there drink changed water ([Cult]).
 var water: int = 0
+## A false light ([Cult]): the fleets (army id) that follow it, and for how many months; -1: it woke, and does not look again while it is near.
+var lured: Dictionary[int, int] = {}
 ## What a building of a cult does with its captives ([CultOrderCommand]); "": what it was built for.
 var order: String = ""
 ## Its holder closed it: it takes no workers by itself ([Migration]).
@@ -173,6 +175,11 @@ func to_dict() -> Dictionary:
 		data["captives"] = captives.duplicate()
 	if water > 0:
 		data["water"] = water
+	if not lured.is_empty():
+		var fleets: Array = []
+		for fleet: int in lured:
+			fleets.append([fleet, lured[fleet]])
+		data["lured"] = fleets
 	if not order.is_empty():
 		data["order"] = order
 	if shut:
@@ -223,6 +230,10 @@ static func from_dict(data: Dictionary) -> SiteState:
 	site.growing = maxi(DictRead.get_int(data, "growing"), 0)
 	site.workers = RegionMap.people_from(DictRead.get_dict(data, "workers"))
 	site.water = maxi(DictRead.get_int(data, "water"), 0)
+	for entry: Variant in DictRead.get_array(data, "lured"):
+		var pair: Array = entry if entry is Array else []
+		if pair.size() == 2:
+			site.lured[roundi(DictRead.to_float(pair[0]))] = roundi(DictRead.to_float(pair[1]))
 	site.order = DictRead.get_string(data, "order")
 	site.captives = RegionMap.people_from(DictRead.get_dict(data, "captives"))
 	site.shut = DictRead.get_bool(data, "shut", false)

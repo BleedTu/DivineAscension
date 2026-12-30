@@ -246,6 +246,8 @@ static func makes_text(thralls: SiteDef.Thralls) -> String:
 		return Lang.t("defence")
 	if thralls.gate:
 		return Lang.t("no pressure")
+	if thralls.lures > 0:
+		return Lang.t("wrecks ships")
 	return Lang.t("far sight") if thralls.dreams else Lang.t("random units")
 
 
@@ -261,6 +263,8 @@ static func thrall_text(thralls: SiteDef.Thralls) -> String:
 		return Lang.t("Whoever attacks your armies or sites up to %d tiles away beneath the sea has to come through stinging bones. Deep Ones and cultists do not mind them. The captives become the reef.") % thralls.guards
 	if thralls.gate:
 		return Lang.t("The weight of the deep sea does not harm your armies up to %d tiles away. The captives become the gate.") % thralls.guards
+	if thralls.lures > 0:
+		return Lang.t("Enemy ships up to %d tiles away follow this light and cannot sail on. Each month they wake with %d%%. After %d months they are wrecked, and their crews are your captives.") % [thralls.lures, thralls.wakes, thralls.months]
 	if thralls.dreams:
 		return Lang.t("Captives sleep here, at most %d. Every %d of them dream of a far place each month and show it to you. You also know what the stars will ask for next month.") % [thralls.most, thralls.each]
 	if thralls.each > 0:
