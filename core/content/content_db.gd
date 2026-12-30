@@ -1040,6 +1040,8 @@ func _translate() -> void:
 		defs.append(month)
 	for kind: ClassesDef.Kind in classes.all():
 		defs.append(kind)
+	for standing: ClassesDef.Standing in classes.standings:
+		defs.append(standing)
 	for level: ExperienceLevel in xp_levels:
 		defs.append(level)
 	for faction: FactionDef in factions.values():
@@ -1178,6 +1180,8 @@ func _check_references() -> void:
 			errors.append("site '%s' clears into unknown site '%s'" % [site.id, site.cleared_into])
 	_find_ground()
 	_check_bands()
+	for race: RaceDef in races.values():
+		race.check(self)
 	abyss.check(self)
 	for item: ItemDef in items.values():
 		if not item.fuses.is_empty() and not traits.has(item.fuses):
@@ -1214,6 +1218,8 @@ func _check_references() -> void:
 	for offer: MercenaryDef in mercenaries.values():
 		if not offer.faction.is_empty() and not factions.has(offer.faction):
 			errors.append("mercenary offer '%s' names unknown faction '%s'" % [offer.id, offer.faction])
+		if not offer.race.is_empty() and not races.has(offer.race):
+			errors.append("mercenary offer '%s' names unknown race '%s'" % [offer.id, offer.race])
 		if not units.has(offer.unit):
 			errors.append("mercenary offer '%s' names unknown unit '%s'" % [offer.id, offer.unit])
 	for kind: String in site_names:

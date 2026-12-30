@@ -103,6 +103,14 @@ const GOAL_BROKEN: String = "goal_broken"
 const PLAYER_ELIMINATED: String = "player_eliminated"
 ## The game is over: player, victory ("conquest" or a way to win's id from data/victory.json).
 const GAME_WON: String = "game_won"
+## People of another race obey a player for the first time: player, race, standing (how they live now), world, region. And a player decided how
+## they live: player, race, standing ([Governance]).
+const STRANGERS_RULED: String = "strangers_ruled"
+const STANDING_SET: String = "standing_set"
+## The queen of an NPC faction married into a player's, with all she had ([Marriage]): player, faction (which it was), race.
+const QUEEN_WED: String = "queen_wed"
+## A player sends the caravans of those they rule, or keeps them at home ([Caravans]): player, on.
+const CARAVANS_SET: String = "caravans_set"
 ## An army got an item: {player, army, item, def, source (site, event, ritual, loot)}.
 const ITEM_FOUND: String = "item_found"
 ## An item was put on, taken off or handed to another army: {player, army, item, to_army?, bearer}.

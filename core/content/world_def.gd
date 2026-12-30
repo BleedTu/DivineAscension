@@ -38,6 +38,8 @@ class SiteRule:
 	## One within [member within] of each of those sites first (rather on the first terrain than on the others), then each of the others as near to one placed already, as a chain; [member apart]
 	## tiles from each other. None where there is no room.
 	var chain: bool = false
+	## [member count] of them near each site of [member near], not near any of them.
+	var every: bool = false
 	var apart: int = 0
 	## Terrains it keeps [member clear] tiles away from, where the map has room.
 	var clear_of: PackedStringArray = PackedStringArray()
@@ -226,6 +228,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 			rule.ring = PackedStringArray([DictRead.get_string(entry, "ring")])
 		rule.near = DictRead.get_string(entry, "near")
 		rule.within = maxi(DictRead.get_int(entry, "within"), 0)
+		rule.every = DictRead.get_bool(entry, "every", false)
 		rule.chain = DictRead.get_bool(entry, "chain", false)
 		var around: Dictionary = DictRead.get_dict(entry, "amid")
 		rule.amid = DictRead.get_string_array(around, "terrain")

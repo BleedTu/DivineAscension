@@ -79,6 +79,7 @@ static func roll_offers(content: ContentDB, state: GameState) -> Array[GameEvent
 		for offer: MercenaryDef in content.mercenaries_for(player.faction_id):
 			if rng.range_int(1, 100) <= floori(offer.chance * (100 + more) / 100.0):
 				player.offers.append(offer.id)
+		_roll_races(content, state, player, more)
 		for site: SiteState in held:
 			for site_trait: SiteTraitDef in content.traits_of_site(site.def_id):
 				if not site_trait.offer.is_empty() and not site.offer_taken and not player.offers.has(site_trait.offer):
@@ -86,6 +87,37 @@ static func roll_offers(content: ContentDB, state: GameState) -> Array[GameEvent
 		if not player.offers.is_empty():
 			events.append(GameEvent.make(GameEvent.MERCENARIES_OFFERED, {"player": player.id, "offers": player.offers.duplicate()}))
 	return events
+
+
+## Commanders of other races whose people [param player] rules: those of their kin, and of strangers those who may serve and are for sale at
+## all ([MercenaryDef.kin_only]).
+static func _roll_races(content: ContentDB, state: GameState, player: PlayerState, more: int) -> void:
+	if not state.regions:
+		return
+	var rng: GameRng = state.rng.derived([state.turn, player.id, "mercenaries", "races"])
+	var strangers: Dictionary[String, int] = {}
+	var looked: bool = false
+	for offer_id: String in content.mercenary_order:
+		var offer: MercenaryDef = content.mercenaries[offer_id]
+		if offer.race.is_empty() or rng.range_int(1, 100) > floori(offer.chance * (100 + more) / 100.0):
+			continue
+		if player.kin.has(offer.race):
+			player.offers.append(offer.id)
+			continue
+		if not looked:
+			looked = true
+			strangers = Governance.strangers_of(content, state, player)
+		if not offer.kin_only and strangers.has(offer.race) and Governance.may_fight(content, player, offer.race):
+			player.offers.append(offer.id)
+
+
+## Whether the band of [param offer] comes to [param site] of its player: those of another race to a town of their people that recruits, all
+## others to a citadel.
+static func come_to(content: ContentDB, state: GameState, offer: MercenaryDef, site: SiteState) -> bool:
+	var def: SiteDef = content.get_site(site.def_id)
+	if def == null:
+		return false
+	return def.recruit if offer.race.is_empty() else def.race == offer.race and RecruitCommand.slots_at(content, state, site) > 0
 
 
 ## [param player_id] hired [param offer_id]: when it came from a site of theirs, nobody else can be hired there.

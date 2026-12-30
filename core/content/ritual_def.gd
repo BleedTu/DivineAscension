@@ -86,6 +86,8 @@ var commanders: PackedStringArray = PackedStringArray()
 var sites: PackedStringArray = PackedStringArray()
 ## Hidden, and not castable, until the player learns this secret (data/secrets.json); "" for always known.
 var secret: String = ""
+## The race that must be kin of the player ([Marriage]) for them to know it; "" for none.
+var kin: String = ""
 ## Conditions the player must meet to cast it, besides paying its cost (see [RequirementDef]).
 var requires: Array[RequirementDef] = []
 ## Each player may cast it only once.
@@ -134,6 +136,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	def.sites = DictRead.get_string_array(conditions, "sites")
 	def.commanders = DictRead.get_string_array(conditions, "commanders")
 	def.secret = DictRead.get_string(conditions, "secret")
+	def.kin = DictRead.get_string(conditions, "kin")
 	def.requires = RequirementDef.list_from(conditions, "requires", "ritual '%s'" % def.id, errors)
 	def.once = DictRead.get_bool(conditions, "once", false)
 	if def.id.is_empty():
@@ -182,7 +185,7 @@ func open_to(faction_id: String) -> bool:
 
 ## Whether [param player] knows this ritual: open to their faction and its secret learned.
 func known_by(player: PlayerState) -> bool:
-	return open_to(player.faction_id) and (secret.is_empty() or player.secrets.has(secret))
+	return open_to(player.faction_id) and (secret.is_empty() or player.secrets.has(secret)) and (kin.is_empty() or player.kin.has(kin))
 
 
 static func _int_dict(source: Dictionary) -> Dictionary[String, int]:

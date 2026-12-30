@@ -177,10 +177,120 @@ func _build() -> void:
 	for row: Row in rows:
 		table.add_child(_line(row))
 	add_child(table)
+	var strangers: Dictionary[String, int] = Governance.strangers_of(Game.content, Game.core.state, Game.core.state.current())
+	for race: String in strangers:
+		add_child(_stranger_line(race, strangers[race]))
+	var kin: Dictionary[String, int] = Governance.strangers_of(Game.content, Game.core.state, Game.core.state.current(), true)
+	for race: String in kin:
+		var line: HBoxContainer = HBoxContainer.new()
+		line.add_theme_constant_override("separation", 10)
+		line.add_child(TileBar.icon("people", 22.0))
+		line.add_child(Parchment.label("%s: %d" % [RegionInfo.race_name(race), kin[race]]))
+		line.add_child(TileBar.icon("crown", 20.0))
+		line.add_child(Parchment.label(Lang.t("Kin by marriage")))
+		line.mouse_filter = Control.MOUSE_FILTER_PASS
+		line.tooltip_text = Lang.t("Their Queen married into your faction: they have every right and serve you gladly.")
+		_add_caravans(line)
+		add_child(line)
 	add_child(HSeparator.new())
 	for row: Row in rows:
 		if row.kind.id == class_id:
 			add_child(_about(row))
+
+
+## One other race the player rules: how many obey, what they think of strangers, and how they live, as symbols to choose from
+## ([SetStandingCommand]): each shows the highest they can become.
+func _stranger_line(race: String, people: int) -> HBoxContainer:
+	var state: GameState = Game.core.state
+	var player: PlayerState = state.current()
+	var held: ClassesDef.Standing = Governance.standing_of(Game.content, player, race)
+	var line: HBoxContainer = HBoxContainer.new()
+	line.add_theme_constant_override("separation", 10)
+	line.add_child(TileBar.icon("people", 22.0))
+	line.add_child(Parchment.label("%s: %d" % [RegionInfo.race_name(race), people]))
+	for standing: ClassesDef.Standing in Game.content.classes.standings:
+		var command: SetStandingCommand = SetStandingCommand.create(player.id, race, standing.id)
+		var check: CommandResult = command.validate(Game.content, state)
+		var pick: Button = Button.new()
+		pick.custom_minimum_size = Vector2(36, 32)
+		pick.focus_mode = Control.FOCUS_NONE
+		pick.disabled = not check.ok
+		var plate: StyleBoxFlat = StyleBoxFlat.new()
+		plate.bg_color = Color(0.17, 0.12, 0.08, 0.3 if standing == held else 0.06)
+		plate.border_color = Color(0.17, 0.12, 0.08, 0.9 if standing == held else 0.3)
+		plate.set_border_width_all(2 if standing == held else 1)
+		plate.set_corner_radius_all(4)
+		for state_of: String in ["normal", "hover", "pressed", "disabled"]:
+			pick.add_theme_stylebox_override(state_of, plate)
+		var sign_of: Control = TileBar.icon(_standing_symbol(standing), 22.0)
+		sign_of.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sign_of.modulate.a = 1.0 if check.ok or standing == held else 0.4
+		var middle: CenterContainer = CenterContainer.new()
+		middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		middle.add_child(sign_of)
+		pick.add_child(middle)
+		var tip: String = "%s: %s" % [standing.name, standing.description]
+		if standing.minds > 0:
+			tip += "\n" + Lang.t("Happiness -%d") % standing.minds
+		pick.tooltip_text = tip if check.ok or standing == held else tip + "\n" + check.reason
+		pick.pressed.connect(func() -> void: Game.submit(command))
+		line.add_child(pick)
+	line.add_child(Parchment.label(held.name))
+	var opinion: int = Governance.opinion(Game.content, race, player)
+	if opinion != 0:
+		var minds: HBoxContainer = HBoxContainer.new()
+		minds.mouse_filter = Control.MOUSE_FILTER_PASS
+		minds.tooltip_text = Lang.t("What they think of being ruled by you: it stays, however well they live")
+		minds.add_child(TileBar.icon("unhappy" if opinion < 0 else "happy", 20.0))
+		minds.add_child(Parchment.label("%+d" % opinion, BAD if opinion < 0 else GOOD))
+		line.add_child(minds)
+	if Governance.loyal_elsewhere(Game.content, state, race, player):
+		var crown: HBoxContainer = HBoxContainer.new()
+		crown.mouse_filter = Control.MOUSE_FILTER_PASS
+		crown.tooltip_text = Lang.t("Their own dynasty still stands, and their hearts are with it. Only when it has fallen will this end.")
+		crown.add_child(TileBar.icon("crown", 20.0))
+		crown.add_child(Parchment.label("-%d" % Game.content.classes.dynasty, BAD))
+		line.add_child(crown)
+	_add_caravans(line)
+	return line
+
+
+## Whether their towns send caravans for kelp, to switch with a click ([SetCaravansCommand]), and how long the kelp lasts where it is shortest.
+func _add_caravans(line: HBoxContainer) -> void:
+	var state: GameState = Game.core.state
+	var player: PlayerState = state.current()
+	var faction: FactionDef = Caravans.served(Game.content, state, player)
+	if faction == null:
+		return
+	var least: SiteState = null
+	for site: SiteState in state.sites_of(player.id):
+		if faction.realm.fed.has(site.def_id) and site.larder != SiteState.NO_LARDER and (least == null or site.larder < least.larder):
+			least = site
+	var send: CheckButton = CheckButton.new()
+	send.focus_mode = Control.FOCUS_NONE
+	send.button_pressed = not player.no_caravans
+	send.tooltip_text = Lang.t("Send caravans to the kelp farms. They are taken from the people of the towns, paid from your store, and swim by themselves: guard their way. While a town has kelp it needs no food from your store.")
+	send.toggled.connect(func(on: bool) -> void: Game.submit(SetCaravansCommand.create(player.id, on)))
+	line.add_child(TileBar.icon("gatherers", 22.0))
+	line.add_child(send)
+	if least != null:
+		var months: int = maxi(least.larder, 0)
+		var lasts: HBoxContainer = HBoxContainer.new()
+		lasts.mouse_filter = Control.MOUSE_FILTER_PASS
+		lasts.tooltip_text = Lang.n("%s has kelp for %d more month, the least of your towns.", "%s has kelp for %d more months, the least of your towns.", months) % [
+			TownNames.of(Game.content, least), months]
+		lasts.add_child(TileBar.icon("food", 20.0))
+		lasts.add_child(Parchment.label("%d" % months, BAD if months <= Caravans.DESPERATE else Parchment.INK))
+		line.add_child(lasts)
+
+
+static func _standing_symbol(standing: ClassesDef.Standing) -> String:
+	if standing.slaves:
+		return SYMBOLS[ClassesDef.SLAVES]
+	if standing.elites:
+		return SYMBOLS[ClassesDef.ELITES]
+	return SYMBOLS[ClassesDef.SOLDIERS] if standing.soldiers else "hammer"
 
 
 ## What the regions bring, what the people keep of it and what the soldiers cost.
@@ -447,6 +557,14 @@ static func cause_text(reason: Classes.Reason) -> String:
 			return Lang.t("Enemy armies in the region")
 		Classes.NO_RULER:
 			return Lang.t("Nobody rules")
+		Classes.STRANGER:
+			return Lang.t("Ruled by strangers") if reason.points < 0 else Lang.t("They like their rulers")
+		Classes.STANDING:
+			return Lang.t("Fewer rights than others")
+		Classes.DYNASTY:
+			return Lang.t("Their own dynasty still stands")
+		Classes.DEGRADED:
+			return Lang.t("Their rights were taken (fades)")
 		Classes.CONQUERED:
 			return Lang.t("New masters (fades)")
 		Classes.DEFEAT:

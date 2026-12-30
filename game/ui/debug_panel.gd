@@ -158,6 +158,8 @@ func _cheats_tab() -> Control:
 			_refresh())
 	tab.add_child(_regions)
 	tab.add_child(ModalPanel.header("Relations"))
+	tab.add_child(_button("Marry the Naga Queen", func() -> void: Game.submit(_cheat("marry")),
+		"All land, people, armies and stores of the Naga are yours, and they are kin. The proposal itself comes with religion"))
 	var relation_row: HBoxContainer = HBoxContainer.new()
 	tab.add_child(relation_row)
 	_relation_player = OptionButton.new()
@@ -378,6 +380,12 @@ func _map_tab() -> Control:
 			command.pos = pos
 			command.owner = _owner_pick.get_selected_id()
 			Game.submit(command)), "Click a site on the map: it goes to the player chosen here"))
+	sites.add_child(_button("Give a region", func() -> void:
+		_pick_tile("Click a region", func(pos: WorldPos) -> void:
+			var command: DebugCommand = _cheat("take_region")
+			command.pos = pos
+			command.owner = _owner_pick.get_selected_id()
+			Game.submit(command)), "Click a tile on the map: its region, with all sites and full control, goes to the player chosen here"))
 	var groups: HBoxContainer = HBoxContainer.new()
 	tab.add_child(groups)
 	_group_pick = _picker(Game.content.groups.keys(), func(id: String) -> String: return id)

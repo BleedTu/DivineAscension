@@ -27,6 +27,8 @@ class Region:
 	var hungry: int = 0
 	## The specialists among the people, by race: they live here beside the free ones and the workers ([Classes]).
 	var elites: Dictionary[String, int] = {}
+	## The races whose people live here as slaves, whatever they are elsewhere ([Governance]).
+	var bound: PackedStringArray = PackedStringArray()
 	## How commoners and elites feel, by class ([Classes]).
 	var moods: Dictionary[String, ClassMood] = {}
 	## The last player the people obeyed (or nobody), [constant UNKNOWN_MASTER] when never looked at.
@@ -41,6 +43,17 @@ class Region:
 		var count: int = 0
 		for race: String in free:
 			count += free[race]
+		return count
+
+	## Whether people of [param race] are slaves here.
+	func enslaves(race: String) -> bool:
+		return race == Classes.SLAVE or bound.has(race)
+
+	## How many of [param home] (race -> how many) are slaves here.
+	func slaves_among(home: Dictionary[String, int]) -> int:
+		var count: int = 0
+		for race: String in home:
+			count += home[race] if enslaves(race) else 0
 		return count
 
 	func elite_people() -> int:
@@ -242,7 +255,7 @@ func to_dict() -> Dictionary:
 		var people: Array[Array] = []
 		for region: Region in list:
 			people.append([region.free.duplicate(), region.grown.duplicate(), 0, Array(region.history), region.start, region.fed,
-				region.hungry, region.elites.duplicate(), ClassMood.told(region.moods), region.obeys, Array(region.ruled), region.moved])
+				region.hungry, region.elites.duplicate(), ClassMood.told(region.moods), region.obeys, Array(region.ruled), region.moved, Array(region.bound)])
 		data["people"] = people
 	return data
 
@@ -329,6 +342,10 @@ static func from_dict(data: Dictionary, tile_count: int) -> RegionMap:
 				var rulers: Array = told[10]
 				made.list[index].ruled = _numbers(rulers)
 				made.list[index].moved = roundi(DictRead.to_float(told[11]))
+			if told.size() > 12 and told[12] is Array:
+				var races: Array = told[12]
+				for race: Variant in races:
+					made.list[index].bound.append(str(race))
 			# Saves from before the numbers were remembered have none.
 			if told.size() > 3 and told[3] is Array:
 				var before: Array = told[3]

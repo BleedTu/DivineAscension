@@ -136,7 +136,7 @@ func test_several_rebellions_have_a_bar_and_a_window_each() -> void:
 	var state: GameState = Game.core.state
 	_seat.rebellion.began = state.turn - 20
 	var other: PlayerState = Rebellions._new_seat(Game.content, state, 0, _seat.rebellion.place)
-	Rebellions._begin(state, other, 0, ClassesDef.SOLDIERS, _seat.rebellion.place)
+	Rebellions._begin(Game.content, state, other, 0, ClassesDef.SOLDIERS, _seat.rebellion.place)
 	var bars: RebellionBars = RebellionBars.new()
 	add_child_autofree(bars)
 	bars.refresh()

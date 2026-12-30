@@ -1,9 +1,13 @@
 {
-	"_comment": "Races: what body a unit has, that is what it can wear. slots = how many items of each kind (weapon, shield, head, necklace, body, hands, feet, relic, ring); a kind not named cannot be worn. A unit belongs to the race its entry in data/units.json names (race), else to the first race here one of whose tags it has, else to the first race. A single unit may have more or fewer: slots in its own entry (\"slots\": {\"feet\": 0}). Which races there will be and what each can wear is the creative lead's to say (design/ITEMS.md); classes = what a race calls its commoners, elites and soldiers, where that differs; how fast its people grow is in data/regions.json.",
+	"_comment": "Races: what body a unit has, that is what it can wear. slots = how many items of each kind (weapon, shield, head, necklace, body, hands, feet, relic, ring); a kind not named cannot be worn. A unit belongs to the race its entry in data/units.json names (race), else to the first race here one of whose tags it has, else to the first race. A single unit may have more or fewer: slots in its own entry (\"slots\": {\"feet\": 0}). Which races there will be and what each can wear is the creative lead's to say (design/ITEMS.md); classes = what a race calls its commoners, elites and soldiers, where that differs; opinions = what it thinks of a ruler of another race, in points of happiness for good, by faction or race, strangers = all others; at -100 it rises up at once (core/rules/governance.gd); levies = the soldiers such a ruler can recruit in its towns (their cost is in data/units.json), if it may serve (its commanders are rare mercenaries, data/mercenaries.json race); eats = how much its people and soldiers eat under such a ruler, in percent of what humans do, and land = how many percent of the people a region began with its own land feeds (the Naga live on kelp their caravans bring, core/rules/caravans.gd); rebels = what it rises up as; how fast its people grow is in data/regions.json.",
 	"races": [
 		{"id": "human", "name": "Human", "tags": ["human"],
 		  "slots": {"weapon": 1, "shield": 1, "head": 1, "necklace": 1, "body": 1, "hands": 1, "feet": 1, "relic": 2, "ring": 4}},
 		{"id": "naga", "name": "Naga", "tags": ["naga"], "classes": {"commoners": "Gatherers", "elites": "Elders", "soldiers": "Guardians"},
+		  "opinions": {"strangers": -30, "deep_ones": -100},
+		  "levies": ["naga_gatherer", "naga_guard", "naga_tidehunter", "naga_bladedancer", "naga_venomseer", "naga_constrictor", "naga_shellbreaker"],
+		  "eats": {"people": 130, "soldiers": 125, "land": 50},
+		  "rebels": {"leader": "naga_spearmaster", "troops": {"naga_gatherer": 6, "naga_guard": 3, "naga_tidehunter": 1}},
 		  "slots": {"weapon": 1, "shield": 1, "head": 1, "necklace": 1, "body": 1, "hands": 1, "relic": 2, "ring": 4}},
 		{"id": "beast", "name": "Beast", "tags": ["beast", "dragon"],
 		  "slots": {"necklace": 1, "relic": 1}},

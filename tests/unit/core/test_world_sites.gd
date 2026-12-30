@@ -42,6 +42,9 @@ func test_sites_follow_each_worlds_rules() -> void:
 					if rule.site == site.def_id and not rule.terrain.is_empty():
 						assert_has(rule.terrain, map.terrain_at(site.pos.cell), "seed %d: %s on wrong terrain" % [game_seed, site.def_id])
 			for rule: WorldDef.SiteRule in world.site_rules:
+				if rule.every:
+					# Some beside each of others: counted where those are tested ([test_governance.gd]).
+					continue
 				var placed: int = counts[rule.site] if counts.has(rule.site) else 0
 				if _biome_only(world, rule) or world.sea != null or world_index == 0:
 					# On this tiny map the land or a biome can be too small for its sites (test_climate.gd looks at a full map).
