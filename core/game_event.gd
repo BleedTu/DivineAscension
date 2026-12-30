@@ -131,6 +131,16 @@ const POOL_SPAWNED: String = "pool_spawned"
 ## A loom made a large Deep One of small ones: {player, site, count, unit, pos}. Somebody in a cradle dreamt of a place: {player, site, pos}.
 const FLESH_WOVEN: String = "flesh_woven"
 const DREAMT: String = "dreamt"
+## The Leviathan ([Leviathan]). A player saw what it is: {player, pos}. It was fed: {player, army, count, slaves, pos, and belly or given and maybe
+## tamed}. It swam: {player, from, to}. It swallowed ships: {player, owner, army, ships, crew, alive, pos}. Somebody took it from inside: {player,
+## from, pos}. It starves: {player, months (left), pos}, and obeys nobody any more: {player (who had it), pos}.
+const LEVIATHAN_FOUND: String = "leviathan_found"
+const LEVIATHAN_FED: String = "leviathan_fed"
+const LEVIATHAN_SWAM: String = "leviathan_swam"
+const LEVIATHAN_SWALLOWED: String = "leviathan_swallowed"
+const LEVIATHAN_TAKEN: String = "leviathan_taken"
+const LEVIATHAN_STARVES: String = "leviathan_starves"
+const LEVIATHAN_FREE: String = "leviathan_free"
 const STARS_ASK: String = "stars_ask"
 const ALTAR_FED: String = "altar_fed"
 const CULTIST_MADE: String = "cultist_made"

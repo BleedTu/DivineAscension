@@ -247,7 +247,7 @@ func show_tile(pos: WorldPos, why: bool, planned: SiteDef = null) -> void:
 ## The picture, name, way cost and warnings of a tile. [param ocean]: the name of the open ocean it lies in.
 func _show_place(pos: WorldPos, site: SiteState, known: int, explored: bool, ocean: String) -> void:
 	var terrain: TerrainDef = Game.content.get_terrain(Game.core.state.worlds[pos.world].terrain_at(pos.cell)) if explored else null
-	_face.site_id = site.def_id if site != null else ""
+	_face.site_id = Leviathan.seen_as(Game.content, Game.core.state, Game.core.state.current().id, site) if site != null else ""
 	_face.terrain_id = terrain.id if terrain != null else ""
 	_face.cell = pos.cell
 	_face.ocean = not ocean.is_empty()
@@ -262,7 +262,8 @@ func _show_place(pos: WorldPos, site: SiteState, known: int, explored: bool, oce
 	_name.text = terrain.name
 	_land.text = terrain.name
 	if site != null:
-		_name.text = TownNames.of(Game.content, site)
+		_name.text = TownNames.of(Game.content, site) if not Leviathan.veiled(Game.core.state, Game.core.state.current().id, site) \
+			else Game.content.get_site(_face.site_id).name
 		if not site.name.is_empty():
 			_land.text = "%s, %s" % [Game.content.get_site(site.def_id).name, terrain.name]
 	elif not ocean.is_empty():

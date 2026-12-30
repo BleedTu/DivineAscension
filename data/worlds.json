@@ -277,6 +277,9 @@
 				{"site": "ancient_wreck", "count": 2, "scale": "side", "terrain": ["abyssal_plain"]},
 				{"site": "sunken_treasure", "count": 1, "scale": "side", "regions_percent": 60, "terrain": ["abyssal_plain"]}
 			]}}
+		,{"id": "leviathan_maw", "name": "Leviathan's Maw", "inside": true,
+			"description": "Warm, dark, and never quite still. The floor gives way under every step, and somewhere far below a heart beats, slowly.",
+			"look": {"sky": {"top": "#1a0408", "bottom": "#050102", "clouds": "#5a1420", "cloud_amount": 0.6}, "light": {"tint": "#ffb0a8", "brightness": 0.85, "saturation": 1.05}}}
 	],
 	"gates": [
 		{"site": "skyreach_peak", "worlds": ["mortal_realm", "cloud_realm"], "count": 1, "stacked": true, "terrain": ["mountains"], "spacing": 8, "min_start_distance": 6, "guards": {"cloud_realm": "summit_wardens"}},

@@ -377,6 +377,7 @@ func _build() -> void:
 	_tile_window.region_requested.connect(_region_window.open)
 	_tile_window.goto_requested.connect(_go_to)
 	_tile_window.onlook_requested.connect(onlook_requested.emit)
+	_tile_window.swim_requested.connect(_choose_swim)
 	_tile_window.recruit_requested.connect(func(site_id: int) -> void:
 		_close_land_windows()
 		_recruit_window.open(site_id, map_view.selected_army))
@@ -934,6 +935,12 @@ func _on_events(events: Array[GameEvent]) -> void:
 					_say(dreamt)
 					if not [GameEvent.CAPTIVES_TAKEN, GameEvent.ALTAR_FED, GameEvent.STARS_ASK].has(event.type):
 						_chronicle.add(dreamt)
+			GameEvent.LEVIATHAN_FOUND, GameEvent.LEVIATHAN_FED, GameEvent.LEVIATHAN_SWALLOWED, GameEvent.LEVIATHAN_TAKEN, GameEvent.LEVIATHAN_STARVES, \
+					GameEvent.LEVIATHAN_FREE:
+				var stirred: String = leviathan_text(event, human)
+				if not stirred.is_empty():
+					_say(stirred)
+					_chronicle.add(stirred)
 			GameEvent.SECRET_LEARNED:
 				if player_id == human:
 					var secret: SecretDef = Game.content.get_secret(DictRead.get_string(event.data, "secret"))
@@ -1258,6 +1265,50 @@ static func stopped_text(event: GameEvent) -> String:
 	return Lang.t("%s knows no way to (%d, %d) any more.") % [who, at.x, at.y]
 
 
+## The player chooses on the map where the Leviathan swims.
+func _choose_swim() -> void:
+	var state: GameState = Game.core.state
+	map_view.go_to(Leviathan.place(state))
+	_say(Lang.t("Click a lit tile: the Leviathan swims there. A right click cancels."))
+	map_view.pick_among(Leviathan.reach(Game.content, state), func(to: WorldPos) -> void:
+		if to.world == Leviathan.place(state).world and Game.submit(LeviathanCommand.create(state.current().id, LeviathanCommand.SWIM, -1, to.cell)):
+			map_view.go_to(to))
+
+
+## The message for what the Leviathan does ([Leviathan]); "" for what [param human] does not notice.
+static func leviathan_text(event: GameEvent, human: int) -> String:
+	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+	var mine: bool = DictRead.get_int(event.data, "player") == human
+	var count: int = DictRead.get_int(event.data, "count")
+	match event.type:
+		GameEvent.LEVIATHAN_FOUND when mine:
+			return Lang.t("These are no ruins. They breathe. You have found the Leviathan, at (%d, %d).") % [at.cell.x, at.cell.y]
+		GameEvent.LEVIATHAN_FED when mine:
+			if DictRead.get_bool(event.data, "tamed"):
+				return Lang.t("The Leviathan has eaten enough. It opens its eyes, and waits for your word.")
+			if event.data.has("belly"):
+				return Lang.t("The Leviathan eats %d people. It has %d in its belly.") % [count, DictRead.get_int(event.data, "belly")]
+			return Lang.t("The Leviathan eats %d people, %d so far. It sleeps on.") % [count, DictRead.get_int(event.data, "given")]
+		GameEvent.LEVIATHAN_SWALLOWED:
+			var crew: int = DictRead.get_int(event.data, "crew")
+			var alive: int = DictRead.get_int(event.data, "alive")
+			if mine:
+				return Lang.n("The Leviathan swallows %d ship", "The Leviathan swallows %d ships", DictRead.get_int(event.data, "ships")) % DictRead.get_int(event.data, "ships") \
+					+ " " + (Lang.t("with %d people. %d of them live, and stand inside it!") % [crew, alive] if alive > 0 else Lang.t("with %d people.") % crew)
+			if DictRead.get_int(event.data, "owner") == human:
+				return Lang.t("The sea opens at (%d, %d), and your ships are gone. %d of %d live, inside the Leviathan.") % [at.cell.x, at.cell.y, alive, crew]
+		GameEvent.LEVIATHAN_TAKEN:
+			if mine:
+				return Lang.t("The Leviathan is yours: nobody else is left inside it.")
+			if DictRead.get_int(event.data, "from") == human:
+				return Lang.t("The Leviathan is lost: enemies are alone inside it.")
+		GameEvent.LEVIATHAN_STARVES when mine:
+			return Lang.t("The Leviathan starves and eats who is inside it. Without food it breaks free in %d months.") % DictRead.get_int(event.data, "months")
+		GameEvent.LEVIATHAN_FREE when mine:
+			return Lang.t("The Leviathan has broken free, and sleeps again.")
+	return ""
+
+
 ## While the player chooses where a building goes, the message line tells how.
 func _on_placing() -> void:
 	_on_hover(_hovered)
@@ -1443,6 +1494,8 @@ func worn_text(event: GameEvent) -> String:
 			told = Lang.t("The weight of the deep sea wears down your army at (%d, %d).")
 		"dry":
 			told = Lang.t("The land dries out your Naga at (%d, %d): they need the sea.")
+		"eaten":
+			told = Lang.t("Something here eats your people, at (%d, %d).")
 		"drowning":
 			told = Lang.t("Your army at (%d, %d) has run out of air and drowns: it must come up at once.")
 		"water":

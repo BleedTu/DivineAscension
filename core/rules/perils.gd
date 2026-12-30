@@ -44,7 +44,7 @@ static func sheltered(content: ContentDB, state: GameState, army: ArmyState) -> 
 
 ## Whether [param army] stands on dry land, where those who live in the sea dry out ([constant TraitDef.DRIES_OUT]).
 static func dries(content: ContentDB, state: GameState, army: ArmyState) -> bool:
-	if army.owner < 0 or Depths.sea_of(content, state, army.pos.world) != null:
+	if army.owner < 0 or Depths.sea_of(content, state, army.pos.world) != null or (state.leviathan != null and army.pos.world == state.leviathan.world):
 		return false
 	var below: int = Depths.beneath(state, army.pos.world)
 	var sea: SeaDef = Depths.sea_of(content, state, below) if below >= 0 else null

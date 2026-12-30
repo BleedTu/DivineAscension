@@ -46,6 +46,8 @@ var regions: bool = false
 ## Whether independents move over the map and wild animals appear ([Bands], from [member GameSetup.roaming]), and for how
 ## many months yet none appear on each world.
 var roaming: bool = false
+## The Leviathan ([Leviathan]); null in games without one.
+var leviathan: LeviathanState = null
 var wildlife_rest: Dictionary[int, int] = {}
 ## Tiles beneath the sea (x, y, world) where players killed something, and the month from which new life may come near again ([SeaLife]).
 var quiet_grounds: Dictionary[Vector3i, int] = {}
@@ -691,6 +693,8 @@ func to_dict() -> Dictionary:
 	if roaming:
 		data["roaming"] = true
 		data["wildlife_rest"] = wildlife_rest.duplicate()
+	if leviathan != null:
+		data["leviathan"] = leviathan.to_dict()
 	if not buried.is_empty():
 		var graves: Array[Array] = []
 		for at: Vector3i in buried:
@@ -719,6 +723,8 @@ static func from_dict(data: Dictionary) -> GameState:
 	state.fog = DictRead.get_bool(data, "fog", false)
 	state.regions = DictRead.get_bool(data, "regions", false)
 	state.roaming = DictRead.get_bool(data, "roaming", false)
+	if data.has("leviathan"):
+		state.leviathan = LeviathanState.from_dict(DictRead.get_dict(data, "leviathan"))
 	for entry: Dictionary in DictRead.get_dict_array(data, "ground"):
 		var items: Array = []
 		for item: Dictionary in DictRead.get_dict_array(entry, "items"):

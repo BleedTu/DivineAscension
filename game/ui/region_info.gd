@@ -297,7 +297,7 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 			found.append(Note.make("elite", supervised_text(site)))
 		if def.crew > 0 and site.building == 0 and not Garrisons.mans(Game.content, state, site) and site.owner == state.current().id:
 			found.append(Note.make("soldier", crew_text(site)))
-		if site.link != null:
+		if site.link != null and not Leviathan.veiled(state, state.current().id, site):
 			found.append(Note.make("portal", Lang.t("Leads to %s (%d, %d)") % [MapView.world_name(site.link.world), site.link.cell.x, site.link.cell.y]))
 		for trait_id: String in def.traits:
 			var site_trait: SiteTraitDef = Game.content.site_traits[trait_id]

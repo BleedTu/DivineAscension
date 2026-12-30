@@ -107,6 +107,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	Director.month_passed(content, state, events)
 	SeaLife.remember(content, state, events)
 	events.append_array(Abyss.month_passed(content, state))
+	events.append_array(Leviathan.month_passed(content, state))
 	state.turn += 1
 	for army: ArmyState in Crew.sift(state.all_armies(), ArmyState.rest_ordinary.bind(content)):
 		army.rest(content)
