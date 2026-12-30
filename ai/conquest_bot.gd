@@ -496,6 +496,11 @@ static func _ritual_choice(core: GameCore, army: ArmyState, rituals: Array[Ritua
 			RitualDef.SUMMON:
 				var unit: UnitDef = core.content.get_unit(ritual.unit)
 				score = unit.power() * ritual.count if unit != null else 0.0
+			RitualDef.CHANGE:
+				score = 500.0
+			RitualDef.SACRIFICE:
+				# Only what costs no captives: those it turns into soldiers.
+				score = 400.0 if ritual.others > 0 else 0.0
 			RitualDef.TRAIN:
 				var raw: UnitDef = core.content.get_unit(ritual.from)
 				var trained: UnitDef = core.content.get_unit(ritual.unit)

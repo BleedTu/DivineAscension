@@ -443,6 +443,16 @@ func _fill_realm() -> void:
 		func() -> void: Game.submit(_cheat("marry"))))
 	_add(naga, sea, _tile("naga_grudge", "Anger them", "As if you had robbed their caravans for years: when the month ends hunters gather, and warriors set out for your coast if they can reach it",
 		func() -> void: Game.submit(_cheat("anger")), true))
+	var cult: Section = _section("Realm", "The Sunken City cult (selected army)")
+	var sunken: GridContainer = cult.grid(2)
+	_add(cult, sunken, _army_tile("slave", "50 captives", "The army drags 50 more people along", func() -> void:
+		var command: DebugCommand = _army_cheat("captives")
+		command.amount = 50
+		Game.submit(command)))
+	_add(cult, sunken, _army_tile("ocean", "500 sacrifices", "The Perfect Cube the army carries has counted 500 more. At 2000 the Herald changes", func() -> void:
+		var command: DebugCommand = _army_cheat("sacrifices")
+		command.amount = 500
+		Game.submit(command)))
 	var empire: Section = _section("Realm", "The Empire (playing the Senator)")
 	var favors: GridContainer = empire.grid(3)
 	for step: int in [-100, 100, 500]:

@@ -87,6 +87,10 @@ func _ritual_effect(content: ContentDB, ritual: RitualDef) -> String:
 		RitualDef.ITEM:
 			var item: ItemDef = content.get_item(ritual.item)
 			return item.name if item != null else ritual.item
+		RitualDef.SACRIFICE:
+			return "%d captives at most, %d others for the Cube" % [ritual.count, ritual.others]
+		RitualDef.CHANGE:
+			return "turns the captives of a dock in %d months" % ritual.months
 		RitualDef.OPEN_WAY:
 			var world: WorldDef = content.get_world(ritual.world)
 			var secret: String = " (hidden until: %s)" % ritual.secret if not ritual.secret.is_empty() else ""

@@ -180,6 +180,13 @@ static func describe(ritual: RitualDef) -> String:
 		RitualDef.ITEM:
 			var item: ItemDef = Game.content.get_item(ritual.item)
 			return Lang.t("Forges %s for this army.") % (item.name if item != null else ritual.item)
+		RitualDef.SACRIFICE:
+			if ritual.others > 0:
+				return Lang.t("The Herald gives his former family to the Cube: %d sacrifices. Their deaths bring %s. Only once.") % [ritual.others, Economy.describe(ritual.gain)]
+			return Lang.t("Up to %d captives here die for the Cube, which counts them.") % ritual.count
+		RitualDef.CHANGE:
+			return Lang.n("For %d month the captives at this dock drink changed water. All of them become Deep Ones or undead servants.",
+				"For %d months the captives at this dock drink changed water. All of them become Deep Ones or undead servants.", ritual.months) % ritual.months
 		RitualDef.RAZE:
 			return Lang.t("Destroys the camp or nest you hold here for good: nobody gathers there any more, and the tile is free again. Takes the whole month.")
 		RitualDef.TRAVEL:

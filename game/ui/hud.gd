@@ -927,6 +927,12 @@ func _on_events(events: Array[GameEvent]) -> void:
 				if player_id == human:
 					var ritual: RitualDef = Game.content.get_ritual(DictRead.get_string(event.data, "ritual"))
 					_say("%s: %s" % [ritual.name, RitualMenu.describe(ritual)] if ritual != null else Lang.t("Ritual cast."))
+			GameEvent.CAPTIVES_TAKEN, GameEvent.WATER_TURNED, GameEvent.HERALD_CHANGED, GameEvent.CUBE_LOST, GameEvent.CUBE_RISEN:
+				if player_id == human:
+					var dreamt: String = cult_text(event)
+					_say(dreamt)
+					if event.type != GameEvent.CAPTIVES_TAKEN:
+						_chronicle.add(dreamt)
 			GameEvent.SECRET_LEARNED:
 				if player_id == human:
 					var secret: SecretDef = Game.content.get_secret(DictRead.get_string(event.data, "secret"))
@@ -1646,6 +1652,28 @@ func _used_text(event: GameEvent) -> String:
 		return Lang.t("The map shows a treasure buried at (%d, %d). It takes a shovel to dig it up.") % [place.cell.x, place.cell.y]
 	var was: UnitDef = Game.content.get_unit(DictRead.get_string(event.data, "unit_def"))
 	return Lang.t("Now a commander: %s.") % (was.name if was != null else "")
+
+
+## The message for what happens in a cult ([Cult]).
+static func cult_text(event: GameEvent) -> String:
+	var count: int = DictRead.get_int(event.data, "count")
+	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+	match event.type:
+		GameEvent.CAPTIVES_TAKEN:
+			return Lang.n("Your army drags off %d captive.", "Your army drags off %d captives.", count) % count
+		GameEvent.WATER_TURNED:
+			var left: int = DictRead.get_int(event.data, "left")
+			return Lang.n("The water has changed %d captive at your dock.", "The water has changed %d captives at your dock.", count) % count \
+				+ (" " + Lang.n("It lasts %d month more.", "It lasts %d months more.", left) % left if left > 0 else "")
+		GameEvent.HERALD_CHANGED:
+			if DictRead.get_bool(event.data, "again"):
+				return Lang.t("He opens his eyes, and they are the Herald's. He remembers every ritual. The Cube begins to count anew.")
+			return Lang.t("The Cube has had enough. The Herald changes: level %d.") % DictRead.get_int(event.data, "level")
+		GameEvent.CUBE_LOST:
+			var months: int = DictRead.get_int(event.data, "months")
+			return Lang.n("The Herald is dead, and the Cube is gone. In %d month it swims up again, at a dock of yours or in the depths. Have a commander there.",
+				"The Herald is dead, and the Cube is gone. In %d months it swims up again, at a dock of yours or in the depths. Have a commander there.", months) % months
+	return Lang.t("The Cube is back, with your commander at (%d, %d). Open the equipment and let a commander use it: they become the Herald.") % [at.cell.x, at.cell.y]
 
 
 ## The message for people whom the ancient Deep Ones drag off, or who are free again ([Horde]); "" for what the viewer does not see.

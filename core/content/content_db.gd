@@ -1015,6 +1015,8 @@ func _check_bands() -> void:
 			errors.append("faction '%s': its dynasty names an unknown unit or site" % faction.id)
 		if faction.realm != null:
 			_check_realm(faction.id, faction.realm)
+		if faction.cult != null:
+			faction.cult.check(self, "faction '%s'" % faction.id)
 		if faction.horde != null:
 			_check_horde(faction.id, faction.horde)
 		if faction.relic != null and (get_item(faction.relic.item) == null or get_site(faction.relic.temple) == null):

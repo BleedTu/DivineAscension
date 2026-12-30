@@ -137,6 +137,7 @@ static func attack(content: ContentDB, state: GameState, attackers: Array[ArmySt
 		for unit: UnitState in army.units:
 			if Ships.is_ship(content, unit.def_id) and report.dead.has(unit.id):
 				events.append(Ships.sink(content, state, army.owner, army.pos, unit.def_id))
+	events.append_array(Cult.after_battle(content, state, attackers if won else defenders, defenders if won else attackers, report.dead))
 	_remove_dead(fought, report)
 	Wounds.apply(content, fought, report.wounds)
 	Experience.apply(content, state, fought, report.experience)
@@ -351,6 +352,7 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	var fled: GameEvent = Settlers.flee(content, state, site, army)
 	site.owner = army.owner
 	events.append(GameEvent.make(GameEvent.SITE_CAPTURED, {"site": site.id, "player": army.owner, "from": previous}))
+	events.append_array(Cult.after_conquest(content, state, army, site))
 	if eggs != null:
 		events.append(eggs)
 	if fled != null:

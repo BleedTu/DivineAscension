@@ -22,6 +22,7 @@ var planned: bool = false
 var _title: Label
 var _leadership: Label
 var _aboard: Label
+var _captives: Label
 ## How well fed the army is, when it is not simply well fed ([Provision]).
 var _fed: Label
 ## How long the army can stay beneath the sea, when not for good.
@@ -64,6 +65,11 @@ func _ready() -> void:
 	_aboard.add_theme_font_size_override("font_size", 13)
 	_aboard.mouse_filter = Control.MOUSE_FILTER_PASS
 	column.add_child(_aboard)
+	_captives = Label.new()
+	_captives.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_captives.add_theme_font_size_override("font_size", 13)
+	_captives.mouse_filter = Control.MOUSE_FILTER_PASS
+	column.add_child(_captives)
 	column.add_child(HSeparator.new())
 	_move = _button(Lang.t("Move (M)"), func() -> void: move_requested.emit(army_id))
 	_move.tooltip_text = ""
@@ -112,6 +118,9 @@ func show_for(army: int) -> void:
 	_fed.add_theme_color_override("font_color", Color(0.95, 0.72, 0.42) if fed < 100 else Color(0.6, 0.85, 0.55))
 	_show_air(state, shown)
 	_show_aboard(state, shown)
+	_captives.visible = not shown.captives.is_empty()
+	_captives.text = Lang.t("Captives: %d / %d") % [Horde.count(shown.captives), shown.size()]
+	_captives.tooltip_text = Lang.t("Each soldier drags one along. At a dock of yours they are held when the month ends. Whoever beats this army sets them free.")
 	_move.visible = led and planned
 	_move.text = Lang.t("Go on with the plans (M)") if shown.waits else Lang.t("Move (M)")
 	_move.tooltip_text = Lang.t("This builder was sent away and waits. Now they go on with what is planned.") if shown.waits \

@@ -119,6 +119,14 @@ const SHIP_BUILT: String = "ship_built"
 ## A player took ships of another ([Ships]): player, from, count, pos. And a ship went down: owner, unit, pos, wreck (the site it became, -1: none).
 const SHIPS_TAKEN: String = "ships_taken"
 const SHIP_SUNK: String = "ship_sunk"
+## A cult ([Cult]): its army dragged people off: player, army, count, pos. Captives drank changed water: player, site, count, left (months), pos. Its
+## hero became something else, or a commander became its hero (again): player, army, level, unit. The hero is dead and the Cube gone: player, months.
+## It is back with an army: player, army, pos.
+const CAPTIVES_TAKEN: String = "captives_taken"
+const WATER_TURNED: String = "water_turned"
+const HERALD_CHANGED: String = "herald_changed"
+const CUBE_LOST: String = "cube_lost"
+const CUBE_RISEN: String = "cube_risen"
 ## A player sends the caravans of those they rule, or keeps them at home ([Caravans]): player, on.
 const CARAVANS_SET: String = "caravans_set"
 ## An army got an item: {player, army, item, def, source (site, event, ritual, loot)}.

@@ -104,6 +104,8 @@
 		{ "id": "guard_tower", "name": "Guard Tower", "symbol": "G", "color": "#9a958c", "glow": "#ffcf7a99", "traits": ["far_view"], "crew": 10, "levy_slots": 1,
 		  "build": { "terrain": ["plains", "weald_clearing", "hills", "desert", "tundra", "stone", "badlands", "ash_flat", "forest", "weald", "snow_pine"], "cost": { "gold": 80, "stone": 120, "wood": 20 }, "months": 5 },
 		  "battle_layout": "guard_tower" },
+		{ "id": "old_dock", "name": "The Herald's Dock (placeholder)", "symbol": "d", "color": "#4f7a78", "glow": "#7cffd044", "coast": true, "recruit": true, "recruit_slots": 1, "ships": { "kinds": ["ship"], "builder": true },
+		  "garrison": { "militia": 8 }, "income": { "gold": 20, "food": 30, "blue_gems": 3 } },
 		{ "id": "dock", "name": "Dock", "symbol": "d", "color": "#7a8c96", "glow": "#ffb45c55", "workers": 10, "supervisors": 0, "ships": { "kinds": ["ship"], "builder": true },
 		  "grows": { "into": "harbour", "cost": { "gold": 250, "wood": 150, "stone": 60 }, "months": 5 },
 		  "build": { "terrain": ["plains", "weald_clearing", "hills", "desert", "tundra", "stone", "badlands", "ash_flat", "forest", "weald", "snow_pine", "swamp"], "water": 1, "cost": { "gold": 60, "wood": 60 }, "months": 3 } },
