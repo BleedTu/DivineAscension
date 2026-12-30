@@ -41,6 +41,13 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 				return CommandResult.refused(Lang.t("The builder carries items: give them to an army first."))
 		elif unit_id == army.leader_id:
 			return CommandResult.refused(Lang.t("A commander cannot leave the army it leads."))
+	if Ships.on_water(content, state, army.pos):
+		var places: int = 0
+		for unit: UnitState in army.units:
+			if unit_ids.has(unit.id):
+				places += content.get_unit(unit.def_id).carries - Ships.room_for(content, army, unit)
+		if places > 0 and Ships.spare_at(content, state, army.pos, player) < places:
+			return CommandResult.refused(Lang.t("Those aboard need that ship."))
 	return CommandResult.accepted()
 
 

@@ -195,6 +195,11 @@ static func move_costs(content: ContentDB, army: ArmyState) -> Dictionary[String
 				seen[unit.def_id] = true
 			if def != null and not defs.has(def):
 				defs.append(def)
+	if defs.any(func(def: UnitDef) -> bool: return def.carries > 0):
+		# They sail: only the water, whoever is aboard ([Ships]).
+		for terrain_id: String in content.terrain_order:
+			costs[terrain_id] = content.terrain[terrain_id].move_cost if Ships.is_water(content.terrain[terrain_id]) else -1
+		return costs
 	for def: UnitDef in defs:
 		changed = changed or not def.terrain_cost.is_empty() or def.has_rule(TraitDef.FLYING) or def.has_rule(TraitDef.SWIMMING)
 	if not changed or defs.is_empty():

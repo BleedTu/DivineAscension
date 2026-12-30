@@ -178,6 +178,8 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		"refill":
 			army.rest(content)
 		"teleport":
+			if not Ships.on_water(content, state, pos):
+				Ships.leave(content, state, army)
 			army.pos = pos.duplicate_pos()
 			army.attack_target = null
 		"give_item":
@@ -318,6 +320,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		"refill_slots":
 			for site: SiteState in state.sites_of(player):
 				site.recruited_count = 0
+				site.ship_turn = -1
 	var events: Array[GameEvent] = [GameEvent.make(GameEvent.CHEATED, {"player": player, "action": action})]
 	if action == "add_favor":
 		events.append_array(Imperium.gain_favor(content, state, state.players[player], amount, "debug"))

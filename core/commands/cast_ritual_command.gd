@@ -147,6 +147,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 		RitualDef.TRAVEL:
 			var world_index: int = state.world_index_of(destination(ritual))
 			var from: WorldPos = army.pos.duplicate_pos()
+			Ships.leave(content, state, army)
 			army.pos = WorldPos.at(world_index, landing(content, state, army, world_index))
 			data["from"] = from.to_dict()
 			data["to"] = army.pos.to_dict()

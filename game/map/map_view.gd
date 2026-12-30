@@ -1636,6 +1636,9 @@ func _draw_reach() -> void:
 	for place: Vector3i in _reach.costs:
 		if place != _reach.start and place.z == world_index and _reach.can_reach(place) and _can_go(place, armies):
 			draw_rect(Rect2(Vector2(place.x, place.y) * TILE, Vector2(TILE, TILE)), REACH_COLOR)
+	for place: Vector3i in _reach.last_from:
+		if place.z == world_index and _can_go(place, armies):
+			draw_rect(Rect2(Vector2(place.x, place.y) * TILE, Vector2(TILE, TILE)), REACH_COLOR)
 	for place: Vector3i in _reach.attack_from:
 		if place.z == world_index and _can_go(place, armies) and _known(place):
 			draw_rect(Rect2(Vector2(place.x, place.y) * TILE, Vector2(TILE, TILE)).grow(-2), ATTACK_COLOR, false, 3.0)
@@ -1798,7 +1801,16 @@ func _draw_army(army: ArmyState, card: Rect2, behind: int = 0) -> void:
 	var face: String = army.face()
 	var def: UnitDef = Game.content.get_unit(face)
 	var art: CanvasTexture = PlaceholderArt.smooth_texture("units", face) if not face.is_empty() else null
-	if art != null:
+	var ship: String = Ships.first_of(Game.content, army)
+	var sail: CanvasTexture = PlaceholderArt.smooth_texture("units", ship) if not ship.is_empty() else null
+	if sail != null and art != null:
+		# At sea: the ship, and who leads it in a corner.
+		PlaceholderArt.draw_in_card(_canvas, sail, card)
+		var corner: Rect2 = Rect2(card.position + Vector2(2, 2), card.size * 0.46)
+		_canvas.draw_rect(corner, Color(0.08, 0.09, 0.12, 0.75))
+		PlaceholderArt.draw_in_card(_canvas, art, corner)
+		_canvas.draw_rect(corner, color, false, 1.0)
+	elif art != null:
 		# Every sprite is card-sized on the map, large beings included; draw_size fine-tunes it per unit.
 		PlaceholderArt.draw_in_card(_canvas, art, card, 1, def.draw_size / 100.0 if def != null else 1.0)
 	else:

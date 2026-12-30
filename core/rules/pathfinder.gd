@@ -30,6 +30,10 @@ class Graph:
 		graph.gate_cost = db.gate_cost
 		return graph
 
+	## Whether the search may use [param node] ([member known]).
+	func knows(node: Vector3i) -> bool:
+		return known.is_empty() or known[node.z].is_empty() or known[node.z][node.y * worlds[node.z].width + node.x] != 0
+
 	func in_bounds(node: Vector3i) -> bool:
 		return node.z >= 0 and node.z < worlds.size() and worlds[node.z].in_bounds(Vector2i(node.x, node.y))
 
@@ -62,6 +66,9 @@ class Reach:
 	var attack_from: Dictionary[Vector3i, Vector3i] = {}
 	## ...and the total action points to get there and attack.
 	var attack_costs: Dictionary[Vector3i, int] = {}
+	## Nodes that can only be entered as the last step of the month ([Ships]): the node it is taken from, and the total action points.
+	var last_from: Dictionary[Vector3i, Vector3i] = {}
+	var last_costs: Dictionary[Vector3i, int] = {}
 
 	# The search itself works on plain numbers: every tile of every world has one index, world after world, row
 	# by row. Per tile: the cost to get there ([constant FAR]: not reached, [constant CLOSED]: may not be
@@ -75,7 +82,27 @@ class Reach:
 	var _heights: PackedInt32Array = PackedInt32Array()
 
 	func can_reach(node: Vector3i) -> bool:
-		return node != start and _cost(node) >= 0
+		return node != start and (_cost(node) >= 0 or last_from.has(node))
+
+	## Whether the way to [param node] ends there for this month ([member last_from]).
+	func ends_at(node: Vector3i) -> bool:
+		return last_from.has(node)
+
+	## Adds a last step from [param from] to [param node] for [param cost] points together, with [param attack] an attack, if none is cheaper.
+	func end_at(node: Vector3i, from: Vector3i, cost: int, attack: bool) -> void:
+		var steps: Dictionary[Vector3i, Vector3i] = attack_from if attack else last_from
+		var totals: Dictionary[Vector3i, int] = attack_costs if attack else last_costs
+		if node == start or (not attack and _cost(node) >= 0) or (totals.has(node) and totals[node] <= cost):
+			return
+		steps[node] = from
+		totals[node] = cost
+
+	## Every node it can walk to, in the order they were found, the start first.
+	func found() -> Array[Vector3i]:
+		var nodes: Array[Vector3i] = []
+		for index: int in _found:
+			nodes.append(_node(index))
+		return nodes
 
 	func can_attack(node: Vector3i) -> bool:
 		return attack_from.has(node)
@@ -84,7 +111,7 @@ class Reach:
 	func cost_to(node: Vector3i) -> int:
 		if attack_costs.has(node):
 			return attack_costs[node]
-		return _cost(node)
+		return last_costs[node] if last_costs.has(node) else _cost(node)
 
 	## Nodes from the first step to [param node] (the start not included); empty when unreachable.
 	## For an attack, the path ends with the attacked node.
@@ -92,6 +119,10 @@ class Reach:
 		var path: Array[Vector3i] = []
 		if can_attack(node):
 			path = path_to(attack_from[node])
+			path.append(node)
+			return path
+		if last_from.has(node):
+			path = path_to(last_from[node])
 			path.append(node)
 			return path
 		if not can_reach(node):

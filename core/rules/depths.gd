@@ -61,7 +61,7 @@ static func refusal(content: ContentDB, state: GameState, army: ArmyState) -> St
 		return Lang.t("There is no ground to stand on below.")
 	for unit: UnitState in army.units:
 		var def: UnitDef = Traits.fighting_def(content, army, unit)
-		if def == null:
+		if def == null or def.carries > 0:
 			continue
 		if not down and def.has_rule(TraitDef.MARINE) and not def.has_rule(TraitDef.DRIES_OUT):
 			return Lang.t("%s cannot live out of the water.") % def.name

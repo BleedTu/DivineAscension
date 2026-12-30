@@ -21,6 +21,7 @@ var army_id: int = -1
 var planned: bool = false
 var _title: Label
 var _leadership: Label
+var _aboard: Label
 ## How well fed the army is, when it is not simply well fed ([Provision]).
 var _fed: Label
 ## How long the army can stay beneath the sea, when not for good.
@@ -58,6 +59,11 @@ func _ready() -> void:
 	_air.add_theme_font_size_override("font_size", 13)
 	_air.mouse_filter = Control.MOUSE_FILTER_PASS
 	column.add_child(_air)
+	_aboard = Label.new()
+	_aboard.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_aboard.add_theme_font_size_override("font_size", 13)
+	_aboard.mouse_filter = Control.MOUSE_FILTER_PASS
+	column.add_child(_aboard)
 	column.add_child(HSeparator.new())
 	_move = _button(Lang.t("Move (M)"), func() -> void: move_requested.emit(army_id))
 	_move.tooltip_text = ""
@@ -105,6 +111,7 @@ func show_for(army: int) -> void:
 	_fed.tooltip_text = RegionInfo.fed_army_text(fed)
 	_fed.add_theme_color_override("font_color", Color(0.95, 0.72, 0.42) if fed < 100 else Color(0.6, 0.85, 0.55))
 	_show_air(state, shown)
+	_show_aboard(state, shown)
 	_move.visible = led and planned
 	_move.text = Lang.t("Go on with the plans (M)") if shown.waits else Lang.t("Move (M)")
 	_move.tooltip_text = Lang.t("This builder was sent away and waits. Now they go on with what is planned.") if shown.waits \
@@ -152,6 +159,20 @@ func _show_air(state: GameState, army: ArmyState) -> void:
 	_air.text = Lang.n("Air for %d more month", "Air for %d more months", least) % least if least > 0 else Lang.t("No air left: come up!")
 	_air.tooltip_text = Lang.t("Afterwards they drown: they lose %d%% of their hit points every month until they come up.") % Depths.DROWNING
 	_air.add_theme_color_override("font_color", Color(0.6, 0.85, 0.95) if least > 2 else Color(0.98, 0.62, 0.42))
+
+
+## At sea: how many places the army takes and has on its ships, or how many of its player's soldiers there are in the water.
+func _show_aboard(state: GameState, army: ArmyState) -> void:
+	var places: int = Ships.places(Game.content, army)
+	var needed: int = Ships.needs(Game.content, army)
+	var spare: int = Ships.spare_at(Game.content, state, army.pos, army.owner)
+	_aboard.visible = Ships.on_water(Game.content, state, army.pos) and (places > 0 or needed > 0)
+	if not _aboard.visible:
+		return
+	_aboard.text = Lang.t("Aboard: %d / %d") % [needed, places] if spare >= 0 else Lang.t("In the water: %d!") % -spare
+	_aboard.tooltip_text = Lang.t("Places on the ships: one for each soldier, more for large beings. Who swims or flies needs none.") if spare >= 0 \
+		else Lang.t("No ship has room for them. They lose %d%% of their health every month. Get ashore.") % Ships.DROWNING
+	_aboard.add_theme_color_override("font_color", Color(0.6, 0.85, 0.95) if spare >= 0 else Color(0.98, 0.62, 0.42))
 
 
 ## Where the way on [param army]'s tile leads (its other end), or null when the tile has none.

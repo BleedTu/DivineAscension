@@ -812,6 +812,25 @@ func _on_events(events: Array[GameEvent]) -> void:
 				if player_id == human:
 					var gone: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
 					_say(Lang.t("The kelp caravan of %s did not come back. The next one is bigger and better guarded.") % (TownNames.of(Game.content, gone) if gone != null else ""))
+			GameEvent.SHIP_BUILT:
+				if player_id == human:
+					var berth: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+					_say(Lang.t("%s built: it waits on the water at (%d, %d).") % [Game.content.get_unit(DictRead.get_string(event.data, "unit")).name, berth.cell.x, berth.cell.y])
+			GameEvent.SHIPS_TAKEN:
+				if human in [player_id, DictRead.get_int(event.data, "from", -99)]:
+					var ships: int = DictRead.get_int(event.data, "count")
+					var bay: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+					var stolen: String = Lang.n("You took %d ship at (%d, %d).", "You took %d ships at (%d, %d).", ships) % [ships, bay.cell.x, bay.cell.y]
+					if player_id != human:
+						stolen = Lang.n("%s took %d of your ships at (%d, %d).", "%s took %d of your ships at (%d, %d).", ships) % [_owner_name(player_id), ships, bay.cell.x, bay.cell.y]
+					_say(stolen)
+					_chronicle.add(stolen)
+			GameEvent.SHIP_SUNK:
+				if DictRead.get_int(event.data, "owner", -99) == human:
+					var grave: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+					var sank: String = Lang.t("Your ship sank at (%d, %d).") % [grave.cell.x, grave.cell.y]
+					_say(sank)
+					_chronicle.add(sank)
 			GameEvent.VENGEANCE:
 				if player_id == human:
 					var paid_back: String = vengeance_text(event)
@@ -1419,6 +1438,8 @@ func worn_text(event: GameEvent) -> String:
 			told = Lang.t("The land dries out your Naga at (%d, %d): they need the sea.")
 		"drowning":
 			told = Lang.t("Your army at (%d, %d) has run out of air and drowns: it must come up at once.")
+		"water":
+			told = Lang.t("Soldiers of yours are in the water at (%d, %d) and drown: get them ashore.")
 		"siren":
 			told = Lang.t("The song of the Sirens lures your army off its path, to (%d, %d).")
 		"eruption":

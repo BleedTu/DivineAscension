@@ -1198,6 +1198,9 @@ func _check_references() -> void:
 			for terrain_id: String in site.build.terrain:
 				if get_terrain(terrain_id) == null:
 					errors.append("site '%s' is built on unknown terrain '%s'" % [site.id, terrain_id])
+		for unit_id: String in site.ships.kinds if site.ships != null else PackedStringArray():
+			if not units.has(unit_id) or units[unit_id].carries == 0:
+				errors.append("site '%s' builds '%s', which is no ship" % [site.id, unit_id])
 		for unit_id: String in site.garrison:
 			if not units.has(unit_id):
 				errors.append("site '%s' garrisons unknown unit '%s'" % [site.id, unit_id])
@@ -1205,6 +1208,10 @@ func _check_references() -> void:
 			errors.append("site '%s' names unknown loot table '%s'" % [site.id, site.loot])
 		if not site.battle_layout.is_empty() and not battle_layouts.has(site.battle_layout):
 			errors.append("site '%s' names unknown battle layout '%s'" % [site.id, site.battle_layout])
+	for unit: UnitDef in units.values():
+		for biome_id: String in unit.wreck:
+			if not sites.has(unit.wreck[biome_id]):
+				errors.append("unit '%s' sinks into unknown site '%s'" % [unit.id, unit.wreck[biome_id]])
 	for layout: BattleLayoutDef in battle_layouts.values():
 		for object_id: String in layout.referenced_objects():
 			if not battle_objects.has(object_id):
