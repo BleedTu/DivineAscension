@@ -363,7 +363,7 @@
 		{ "id": "tidewright", "name": "Tidewright (placeholder)", "traits": ["amphibian", "deep_dweller", "marked_by_madness", "hideous"], "commander": true, "builder": true, "people": 30, "leadership": 0, "command_rank": 0, "symbol": "B",
 		  "hp": 13, "attack": 8, "defense": 8, "strength": 2, "armor": 1, "morale": 10, "magic_resistance": 8, "move": 3, "weapons": ["club"], "resist": {"cold": 50, "shadow": 25},
 		  "cost": { "gold": 60, "wood": 30, "food": 20 }, "recruit_count": 1, "tags": ["deep_one", "sea"],
-		  "description": "A Deep One who remembers how to build. Leads 30 drowned workmen, no troops: nobody has to leave a region for them. Builds and enlarges as any builder does and must stay until the work is done, but walks on the sea floor as easily as on land." },
+		  "description": "A Deep One who remembers how to build. Leads 30 drowned workmen, no troops: nobody has to leave a region for them. Knows the buildings of the cult and how to build docks, but nothing else that people build. Must stay until the work is done, but walks on the sea floor as easily as on land." },
 		{ "id": "whispered_villager", "name": "Whispered Villager", "traits": ["amphibian", "deep_dweller", "marked_by_madness"], "symbol": "v", "rank": "front",
 		  "hp": 8, "attack": 8, "defense": 7, "strength": 1, "armor": 0, "morale": 12, "magic_resistance": 6, "move": 3,
 		  "weapons": ["rusty_sickle"], "promotes": {"at": "veteran", "into": ["deep_one_ravager"]}, "resist": {"cold": 25},

@@ -58,11 +58,13 @@ static func legend_of(id: String) -> String:
 	return ""
 
 
-## The colour of each building, by site id; towers, docks and what a cult builds fit almost any ground and are left out.
+## The colour of each building, by site id; towers, docks and what a cult builds fit almost any ground and are left out, and what the builders
+## of the player in turn do not know.
 static func building_colors() -> Dictionary[String, Color]:
 	var colors: Dictionary[String, Color] = {}
 	for building: SiteDef in Game.content.sites.values():
-		if building.build != null and building.thralls == null and building.crew == 0 and building.build.water == 0 and not building.market:
+		if building.build != null and building.thralls == null and building.crew == 0 and building.build.water == 0 and not building.market \
+				and (Game.core == null or Cult.can_build(Game.content, Game.core.state.current(), building)):
 			colors[building.id] = KINDS[colors.size() % KINDS.size()]
 	return colors
 

@@ -115,8 +115,8 @@
 		  "upkeep": { "wood": 3 } },
 		{ "id": "black_nets", "name": "Black Nets", "symbol": "n", "color": "#3c5a58", "captives": { "build": 10, "each": 10, "most": 30 }, "income": { "food": 8 },
 		  "build": { "terrain": ["plains", "weald_clearing", "hills", "desert", "tundra", "stone", "badlands", "ash_flat", "forest", "weald", "snow_pine", "swamp", "sand_shelf", "seagrass", "kelp_clearing", "kelp_forest", "coral_reef", "cold_rock"], "water": 1, "cost": { "gold": 20, "wood": 30 }, "months": 2 } },
-		{ "id": "drowned_pens", "name": "Drowned Pens", "symbol": "p", "color": "#4a5a50", "captives": { "build": 10, "each": 10, "most": 200 }, "income": { "gold": 1, "stone": 1 },
-		  "build": { "terrain": ["living_flesh", "plains", "weald_clearing", "hills", "desert", "tundra", "stone", "badlands", "ash_flat", "forest", "weald", "snow_pine", "swamp", "sand_shelf", "seagrass", "kelp_clearing", "kelp_forest", "coral_reef", "cold_rock", "abyssal_plain"], "cost": { "gold": 40, "wood": 20, "stone": 20 }, "months": 2 } },
+		{ "id": "drowned_pens", "name": "Drowned Pens", "symbol": "p", "color": "#4a5a50", "captives": { "build": 10, "each": 10, "most": 200 }, "income": { "gold": 1, "wood": 1, "stone": 1 },
+		  "build": { "terrain": ["living_flesh", "plains", "weald_clearing", "hills", "desert", "tundra", "stone", "badlands", "ash_flat", "forest", "weald", "snow_pine", "swamp", "sand_shelf", "seagrass", "kelp_clearing", "kelp_forest", "coral_reef", "cold_rock", "abyssal_plain"], "cost": { "gold": 40, "wood": 20 }, "months": 2 } },
 		{ "id": "spawning_pool", "name": "Spawning Pool", "symbol": "s", "color": "#2f7a6a", "glow": "#7cffd077",
 		  "captives": { "build": 10, "asks": [3, 24], "fee": { "blue_gems": 2 }, "per_lot": 10, "lots": [
 			{ "weight": 30, "count": [1, 4], "units": { "undead_servant": 1 } },

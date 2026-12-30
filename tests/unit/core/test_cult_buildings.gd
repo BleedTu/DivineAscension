@@ -15,6 +15,39 @@ var builder: ArmyState
 var sea: int
 
 
+func test_his_builders_know_no_buildings_of_ordinary_people() -> void:
+	var known: Array[String] = []
+	for building: SiteDef in content.sites.values():
+		if building.build != null and building.thralls == null and BuildCommand.known_to(content, state, 0, building):
+			known.append(building.id)
+		if building.build != null and building.thralls == null:
+			assert_true(BuildCommand.known_to(content, state, 1, building), "%s: others know it" % building.id)
+	assert_eq(known, ["dock"] as Array[String])
+	assert_false(BuildCommand.refusal_at(content, state, 0, home.pos, content.get_site("farm")).is_empty())
+	var cult: CultDef = Cult.of(content, state.players[0])
+	for site_id: String in ["harbour", "port"]:
+		assert_true(cult.builds.has(site_id), "docks can be enlarged")
+	assert_false(Cult.can_build(content, state.players[0], content.get_site("farm_2")), "farms cannot")
+
+
+func test_captives_in_the_pens_bring_wood() -> void:
+	var pens: SiteState = TestFixtures.add_site(core, "drowned_pens", home.pos.cell + Vector2i(0, 1), 0)
+	pens.captives = {"human": 45}
+	assert_eq(Cult.loads(content.get_site("drowned_pens").thralls, pens), 4)
+	assert_eq(content.get_site("drowned_pens").income["wood"], 1)
+	var before: int = Economy.income_of(content, state, 0)["wood"]
+	pens.captives = {"human": 65}
+	assert_eq(Economy.income_of(content, state, 0)["wood"], before + 2)
+
+
+func test_it_can_begin_with_what_it_has_on_the_first_day() -> void:
+	player.resources = content.get_faction("sunken_cult").start_resources.duplicate()
+	builder.pos = _ground("drowned_pens")
+	builder.rest(content)
+	var order: BuildCommand = BuildCommand.create(0, builder.id, "drowned_pens")
+	assert_true(core.submit(order).ok, order.validate(content, state).reason)
+
+
 func before_each() -> void:
 	content = TestFixtures.content()
 	var setup: GameSetup = GameSetup.create(5, content.world_order[0])
@@ -78,7 +111,7 @@ func test_on_land_the_people_must_obey() -> void:
 
 func test_nobody_else_builds_them() -> void:
 	var tile: WorldPos = _ground(PENS)
-	assert_eq(BuildCommand.refusal_at(content, state, 1, tile, content.get_site(PENS)), "That cannot be built.")
+	assert_eq(BuildCommand.refusal_at(content, state, 1, tile, content.get_site(PENS)), "Your builders do not know how to build that.")
 	assert_false(BuildCommand.known_to(content, state, 1, content.get_site(PENS)))
 	assert_true(BuildCommand.known_to(content, state, 1, content.get_site("farm")))
 

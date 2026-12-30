@@ -139,6 +139,13 @@ static func bring(content: ContentDB, state: GameState, place: SiteState, some: 
 	return brought
 
 
+## Whether the builders of [param player] know how to put up [param building], or to enlarge something into it. Those of a cult know what is made for
+## captives and little else ([member CultDef.builds]); everybody else knows all the rest.
+static func can_build(content: ContentDB, player: PlayerState, building: SiteDef) -> bool:
+	var cult: CultDef = of(content, player)
+	return (cult == null) == (building.thralls == null) or (cult != null and cult.builds.has(building.id))
+
+
 ## How many times the captives at [param site] make its income.
 static func loads(thralls: SiteDef.Thralls, site: SiteState) -> int:
 	return floori(mini(Horde.count(site.captives), thralls.most) / float(thralls.each)) if thralls.each > 0 else 0

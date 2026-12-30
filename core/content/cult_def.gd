@@ -124,6 +124,8 @@ var risen: String = ""
 var levels: Array[Level] = []
 ## Months from its bearer's death until it comes back.
 var returns: int = 3
+## The buildings of ordinary people its builders know, and into what they enlarge them (site ids); besides these they put up only what is made for captives.
+var builds: PackedStringArray = PackedStringArray()
 ## Where it can come back, where captives are held and the water is changed: these kinds of its sites.
 var homes: PackedStringArray = PackedStringArray()
 ## How many tiles away a pool or an altar still gets captives from those places.
@@ -174,6 +176,7 @@ static func from_dict(data: Dictionary, where: String, errors: PackedStringArray
 	var remaining: Dictionary = DictRead.get_dict(data, "remains")
 	def.remains = DictRead.get_string(remaining, "unit")
 	def.remains_percent = clampi(DictRead.get_int(remaining, "percent"), 0, 100)
+	def.builds = DictRead.get_string_array(data, "builds")
 	var kinds: Dictionary = DictRead.get_dict(data, "changed")
 	for unit_id: Variant in kinds:
 		def.changed[str(unit_id)] = maxi(DictRead.get_int(kinds, str(unit_id)), 0)
@@ -222,7 +225,7 @@ func check(content: ContentDB, where: String) -> void:
 		for site_id: String in level.seek:
 			if content.get_site(site_id) == null:
 				content.errors.append("%s: unknown site '%s' to search" % [where, site_id])
-	for site_id: String in homes + (secrets.wrecks if secrets != null else PackedStringArray()):
+	for site_id: String in homes + builds + (secrets.wrecks if secrets != null else PackedStringArray()):
 		if content.get_site(site_id) == null:
 			content.errors.append("%s: unknown site '%s'" % [where, site_id])
 
