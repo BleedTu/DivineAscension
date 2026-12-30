@@ -31,6 +31,7 @@ extends Command
 ## - send_horde: from every home of a horde ([Horde]) one circle sets out when this month ends.
 ## - sink_whale: a dead giant sinks into the deep of every sea ([Abyss]).
 ## - take_region: the region at [member pos] goes to player [member owner] with all its sites and full control; whoever guards them is gone.
+## - anger: every people that pays back who harasses it ([Vengeance]) is as angry with the player as for a raid on the land, and has the means.
 ## - marry: the first queen who still reigns marries into the player's faction ([Marriage]).
 ## - people: [member amount] more free people in the region where army [member army_id] stands ([Population]).
 ## - rebellion: the commoners of the region where army [member army_id] stands rise up when this month ends ([Rebellions]);
@@ -43,7 +44,7 @@ extends Command
 const TYPE: String = "debug"
 const ACTIONS: PackedStringArray = ["resources", "add_units", "spawn_units", "heal", "kill", "refill", "teleport", "give_item", "take_site",
 	"spawn_group", "refill_slots", "give_trait", "level_up", "madden", "set_relation", "add_favor", "add_damage", "decree", "frost", "fog", "regions",
-	"people", "finish_buildings", "rebellion", "feed_nests", "send_nests", "send_horde", "sink_whale", "take_region", "marry"]
+	"people", "finish_buildings", "rebellion", "feed_nests", "send_nests", "send_horde", "sink_whale", "take_region", "marry", "anger"]
 ## Actions that act on an army.
 const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up", "madden", "people", "rebellion"]
 ## Actions that act on a place.
@@ -207,6 +208,17 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			for guard: ArmyState in state.armies_at(pos):
 				if guard.owner == GameState.NEUTRAL:
 					state.remove_army(guard.id)
+		"anger":
+			for seat: PlayerState in state.players:
+				var rules: VengeanceDef = Vengeance.of(content, seat) if seat.npc else null
+				if rules == null or state.sites_of(seat.id).is_empty():
+					continue
+				Relations.set_level(content, state, player, seat.id, Relations.IRREDEEMABLE)
+				seat.wrongs[player] = rules.land_from + rules.hunt_from
+				seat.wronged_when[player] = state.turn
+				seat.wronged_at[player] = state.sites_of(seat.id)[0].pos.duplicate_pos()
+				seat.resources["gold"] = maxi(seat.resources["gold"], 1500)
+				seat.resources["food"] = maxi(seat.resources["food"], 500)
 		"marry":
 			return Marriage.wed(content, state, state.players[player], _bride(content, state))
 		"take_region":

@@ -90,6 +90,13 @@ var standings: Dictionary[String, String] = {}
 var standings_set: Dictionary[String, int] = {}
 ## The races that are kin through a marriage ([Marriage]), and the faction (id) whose queen it was.
 var kin: Dictionary[String, String] = {}
+## How often its caravans were lost lately, so how big the next ones are, and the month of the last loss ([Caravans]).
+var caravan_step: int = 0
+var caravan_lost: int = 0
+## An NPC faction's memory of who harassed it: player -> how much, when and where last ([Vengeance]).
+var wrongs: Dictionary[int, int] = {}
+var wronged_when: Dictionary[int, int] = {}
+var wronged_at: Dictionary[int, WorldPos] = {}
 ## The towns of other races it rules send no caravans ([Caravans]).
 var no_caravans: bool = false
 var moods: Dictionary[String, ClassMood] = {}
@@ -128,6 +135,17 @@ func to_dict() -> Dictionary:
 		"ruler": ruler, "taxes": taxes.duplicate(), "moods": ClassMood.told(moods), "paid": paid, "wages": wages}
 	if not marks.is_empty():
 		data["marks"] = marks.map(func(at: Vector3i) -> Array: return [at.x, at.y, at.z])
+	if caravan_step > 0 or caravan_lost > 0:
+		data["caravan_step"] = caravan_step
+		data["caravan_lost"] = caravan_lost
+	if not wrongs.is_empty():
+		data["wrongs"] = _pairs(wrongs)
+		data["wronged_when"] = _pairs(wronged_when)
+	if not wronged_at.is_empty():
+		var places: Array[Array] = []
+		for by: int in wronged_at:
+			places.append([by, wronged_at[by].cell.x, wronged_at[by].cell.y, wronged_at[by].world])
+		data["wronged_at"] = places
 	if no_caravans:
 		data["no_caravans"] = true
 	if not kin.is_empty():
@@ -265,6 +283,15 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	var ruled: Dictionary = DictRead.get_dict(data, "standings")
 	for race: Variant in ruled:
 		player.standings[str(race)] = DictRead.get_string(ruled, str(race))
+	player.caravan_step = maxi(DictRead.get_int(data, "caravan_step"), 0)
+	player.caravan_lost = DictRead.get_int(data, "caravan_lost")
+	player.wrongs = _read_pairs(data, "wrongs")
+	player.wronged_when = _read_pairs(data, "wronged_when")
+	for entry: Variant in DictRead.get_array(data, "wronged_at"):
+		var told_at: Array = entry if entry is Array else []
+		if told_at.size() == 4:
+			player.wronged_at[roundi(DictRead.to_float(told_at[0]))] = WorldPos.at(roundi(DictRead.to_float(told_at[3])),
+				Vector2i(roundi(DictRead.to_float(told_at[1])), roundi(DictRead.to_float(told_at[2]))))
 	player.no_caravans = DictRead.get_bool(data, "no_caravans", false)
 	var related: Dictionary = DictRead.get_dict(data, "kin")
 	for race: Variant in related:

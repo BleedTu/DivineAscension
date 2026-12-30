@@ -8,15 +8,21 @@ extends RefCounted
 ## store, and nobody can give them orders, but the player can keep them at home ([SetCaravansCommand]). While its larder lasts a place needs
 ## nothing from the store; then its people eat from the store like everybody else ([method Provision.unfed]).
 ##
-## A place keeps food for so many months ([member SiteState.larder]). When a caravan is robbed nothing comes until a new one, paid and manned like all
-## their bands, has made the way. A place without food starves: people die every month, the guards of the place grow weak and die too, and nobody who falls
+## A place keeps food for so many months ([member SiteState.larder]). When a caravan does not come back in time ([member SiteState.due]) a new one,
+## paid and manned like all their bands, sets out. They learn from it: every loss makes the next caravans bigger and better guarded
+## ([member RealmDef.caravan_steps]), until none was lost for a long time. Who robs them has to reckon with [Vengeance]. A place without food starves: people die every month, the guards of the place grow weak and die too, and nobody who falls
 ## there is replaced. What a caravan carries is worth little to whoever robs it.
+
+## How much longer than as the fish swims a way is taken to be.
+const WINDING: float = 1.4
 
 ## A place is dying when it has had nothing for this many months; then so many percent of its people die each month.
 const DYING_AFTER: int = 2
 const DYING: int = 4
 ## With food for no more months than this a place sends its caravan past any danger.
 const DESPERATE: int = 3
+## With no more than this it waits for a missing caravan no longer.
+const HUNGRY: int = 6
 ## How far from its place a caravan goes to a farm, in action points; how far it looks for wild kelp, in tiles, and how near is too near to be worth a caravan.
 const FARM_FAR: int = 45
 const FAR: int = 40
@@ -30,6 +36,9 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 		if faction == null:
 			continue
 		var realm: RealmDef = faction.realm
+		if player.caravan_step > 0 and state.turn - player.caravan_lost >= realm.caravan_calm:
+			player.caravan_step -= 1
+			player.caravan_lost = state.turn
 		var manned: Dictionary[int, bool] = {}
 		for army: ArmyState in state.armies_of(player.id, true).duplicate():
 			if army.band != null and army.band.def_id == realm.caravan and army.attack_target == null:
@@ -43,8 +52,18 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 			_eat(content, state, site)
 			if site.larder == 0:
 				events.append(GameEvent.make(GameEvent.PLACE_STARVES, {"faction": player.id, "site": site.id, "pos": site.pos.to_dict()}))
-			if not manned.has(site.id) and not player.no_caravans:
-				_raise(content, state, player, faction, site)
+			if manned.has(site.id) or player.no_caravans:
+				continue
+			if site.due > state.turn and site.larder > HUNGRY:
+				# It may still come back.
+				continue
+			if site.due > 0:
+				# It will not come back any more: the next ones are bigger and better guarded.
+				site.due = 0
+				player.caravan_step = mini(player.caravan_step + 1, maxi(realm.caravan_steps.size() - 1, 0))
+				player.caravan_lost = state.turn
+				events.append(GameEvent.make(GameEvent.CARAVAN_LOST, {"player": player.id, "site": site.id, "step": player.caravan_step}))
+			_raise(content, state, player, faction, site)
 	return events
 
 
@@ -107,7 +126,7 @@ static func _eat(content: ContentDB, state: GameState, site: SiteState) -> void:
 ## A new caravan for [param home], paid whole; none when the treasury does not have enough or nobody is left to go.
 static func _raise(content: ContentDB, state: GameState, player: PlayerState, faction: FactionDef, home: SiteState) -> void:
 	var realm: RealmDef = faction.realm
-	var army: ArmyState = Settlers.pay_for(content, state, player, faction, realm.caravan_units, home.pos)
+	var army: ArmyState = Settlers.pay_for(content, state, player, faction, realm.caravan_of(player.caravan_step), home.pos)
 	if army != null:
 		army.band = BandState.create(realm.caravan, home.id, BandState.REST)
 		army.band.idle = 1
@@ -129,6 +148,7 @@ static func _month(content: ContentDB, state: GameState, player: PlayerState, fa
 		if army.pos.equals(home.pos) and band.goods.is_empty():
 			Population.settle(content, state, home.pos, army.units)
 			state.remove_army(army.id)
+			home.due = 0
 			return []
 		if band.errand != BandState.HOME:
 			_go_home(band, home)
@@ -159,8 +179,9 @@ static func _month(content: ContentDB, state: GameState, player: PlayerState, fa
 			band.errand = BandState.REST
 			band.goal = null
 			band.idle = 1
+			home.due = 0
 			return []
-	Settlers.fill_up(content, state, player, faction, realm.caravan_units, army)
+	Settlers.fill_up(content, state, player, faction, realm.caravan_of(player.caravan_step), army)
 	band.idle -= 1
 	if band.idle <= 0:
 		var farm: SiteState = farm_for(content, state, realm, army)
@@ -170,6 +191,8 @@ static func _month(content: ContentDB, state: GameState, player: PlayerState, fa
 			band.goal = kelp
 			band.idle = state.rng.range_int(realm.cutting.x, realm.cutting.y)
 			band.lose_way()
+			# There and back, with some patience.
+			home.due = state.turn + ceili(Gatherers._gap(kelp, army.pos) * WINDING / float(maxi(army.max_ap(content), 1))) * 2 + realm.cutting.y + realm.caravan_late
 	return []
 
 
