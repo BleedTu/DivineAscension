@@ -88,6 +88,8 @@ var wound: bool = false
 var weight: int = 1
 var from_types: PackedStringArray = PackedStringArray()
 var rest: int = 0
+## As a trait of an army it works only for units with one of these tags; empty: for all.
+var only_for: PackedStringArray = PackedStringArray()
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> TraitDef:
@@ -131,9 +133,15 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TraitDef:
 		if not DamageTypes.ALL.has(type_id):
 			errors.append("%s: wound from unknown damage type '%s'" % [where, type_id])
 	def.rest = maxi(DictRead.get_int(data, "rest"), 0)
+	def.only_for = DictRead.get_string_array(data, "for")
 	if def.wound:
 		def.good = false
 	return def
+
+
+## Whether it works for [param unit] when its whole army has it.
+func suits(unit: UnitDef) -> bool:
+	return only_for.is_empty() or Array(only_for).any(func(tag: String) -> bool: return unit.tags.has(tag))
 
 
 ## What the trait does, one line each, for the stats window: "+4 hit points", "Resists poison 100%",

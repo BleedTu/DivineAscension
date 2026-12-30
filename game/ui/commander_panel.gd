@@ -23,6 +23,10 @@ var _title: Label
 var _leadership: Label
 var _aboard: Label
 var _captives: Label
+## What its Deep Ones do to the people around them ([Hunger]): eat them, take them off.
+var _hunger: HBoxContainer
+var _eat: Button
+var _take: Button
 ## How well fed the army is, when it is not simply well fed ([Provision]).
 var _fed: Label
 ## How long the army can stay beneath the sea, when not for good.
@@ -73,6 +77,11 @@ func _ready() -> void:
 	_captives.add_theme_font_size_override("font_size", 13)
 	_captives.mouse_filter = Control.MOUSE_FILTER_PASS
 	column.add_child(_captives)
+	_hunger = HBoxContainer.new()
+	_hunger.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(_hunger)
+	_eat = _order_icon("jaw")
+	_take = _order_icon("slave")
 	column.add_child(HSeparator.new())
 	_move = _button(Lang.t("Move (M)"), func() -> void: move_requested.emit(army_id))
 	_move.tooltip_text = ""
@@ -133,6 +142,7 @@ func show_for(army: int) -> void:
 	_captives.visible = not shown.captives.is_empty()
 	_captives.text = Lang.t("Captives: %d / %d") % [Horde.count(shown.captives), Cult.room_of(Game.content, shown)]
 	_captives.tooltip_text = Lang.t("Each soldier drags one along, a Slave Hulk holds 100. At a dock or pens of yours they are held when the month ends. Whoever beats this army sets them free.")
+	_show_hunger(state, shown)
 	_move.visible = led and planned
 	_move.text = Lang.t("Go on with the plans (M)") if shown.waits else Lang.t("Move (M)")
 	_move.tooltip_text = Lang.t("This builder was sent away and waits. Now they go on with what is planned.") if shown.waits \
@@ -175,6 +185,49 @@ func show_for(army: int) -> void:
 	_portal.disabled = not why.is_empty()
 	_portal.tooltip_text = why if not why.is_empty() else (Lang.t("Down into %s. It takes the whole month's movement.") if down
 		else Lang.t("Up to %s. It takes the whole month's movement.")) % MapView.world_name(beyond.world)
+
+
+## A small button for an order that holds until it is told otherwise.
+func _order_icon(symbol: String) -> Button:
+	var made: Button = Button.new()
+	made.toggle_mode = true
+	made.focus_mode = Control.FOCUS_NONE
+	made.icon = PlaceholderArt.smooth_texture("ui", symbol)
+	made.expand_icon = true
+	made.custom_minimum_size = Vector2(44, 34)
+	var chosen: StyleBoxFlat = StyleBoxFlat.new()
+	chosen.bg_color = Color(0.32, 0.25, 0.12, 0.95)
+	chosen.border_color = Color(0.95, 0.78, 0.4)
+	chosen.set_border_width_all(2)
+	chosen.set_corner_radius_all(4)
+	chosen.set_content_margin_all(4)
+	for look: String in ["pressed", "hover_pressed"]:
+		made.add_theme_stylebox_override(look, chosen)
+	made.pressed.connect(func() -> void: Game.submit(SetHungerCommand.create(Game.core.state.current().id, army_id, _eat.button_pressed, _take.button_pressed)))
+	_hunger.add_child(made)
+	return made
+
+
+## Whether its Deep Ones eat the people here and take them off, and what a month of it brings.
+func _show_hunger(state: GameState, army: ArmyState) -> void:
+	_hunger.visible = Hunger.can_eat(Game.content, army)
+	if not _hunger.visible:
+		return
+	var feast: RegionsDef.Feast = Game.content.regions.feast
+	var why: String = Hunger.refusal(Game.content, state, army)
+	_eat.set_pressed_no_signal(army.eats)
+	_eat.modulate = Color.WHITE if army.eats else Color(1, 1, 1, 0.6)
+	var eaten: int = Hunger.meal(Game.content, state, army) if why.is_empty() else 0
+	_eat.tooltip_text = (Lang.t("They eat the people here (on).") if army.eats else Lang.t("They leave the people here alone. Click: they eat them.")) + "\n" \
+		+ (why if not why.is_empty() else Lang.t("Each month here: %d people, that is %d food.") % [eaten, eaten * feast.food]) + "\n" \
+		+ Lang.t("Deep Ones who eat heal %d%% of their health at once, and 1 hit point every round of a battle. Some people flee, and the others hate you: they are hard to rule for a long time.") % feast.heals
+	_take.visible = Hunger.can_take(Game.content, state, army)
+	_take.set_pressed_no_signal(army.takes)
+	_take.modulate = Color.WHITE if army.takes else Color(1, 1, 1, 0.6)
+	var hauled: Vector2i = Hunger.haul(Game.content, state, army) if why.is_empty() else Vector2i.ZERO
+	_take.tooltip_text = (Lang.t("They take the people here captive (on).") if army.takes else Lang.t("They take nobody captive here. Click: they do.")) + "\n" \
+		+ (why if not why.is_empty() else Lang.t("Each month here, as things stand: %d captives, and %d people flee.") % [hauled.x, hauled.y]) + "\n" \
+		+ Lang.t("The more control of the region you have, the more they catch and the fewer flee. Your army brings control when it stays. Each soldier drags one along.")
 
 
 ## At the Leviathan: feeding it; beside it on the surface, or inside: going on or off.

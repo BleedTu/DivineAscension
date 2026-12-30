@@ -24,6 +24,7 @@
 		{"id": "hideous_2", "name": "Hideous II", "description": "Too terrible to look at: while one of them fights, every enemy has 2 morale less. Mental Fortitude does not help.", "rules": {"hideous": 2}},
 		{"id": "mental_fortitude", "name": "Mental Fortitude", "description": "Attacks on morale of the first level, such as the sight of the Hideous, do nothing to it.", "rules": {"mental_fortitude": 1}},
 		{"id": "mantle_of_the_deep", "name": "Mantle of the Deep", "description": "The Cube keeps the weight of the deep sea away.", "rules": ["pressure_hardy"]},
+		{"id": "gorged", "name": "Gorged", "description": "The Deep Ones of this army have eaten people and still taste it: they heal 1 hit point every round of a battle. It lasts as long as they eat.", "for": ["deep_one"], "rules": {"regenerate": 1}},
 		{"id": "deep_dweller", "name": "Deep Dweller", "description": "The pressure of the deep does not harm it.", "rules": ["pressure_hardy"]},
 		{"id": "glowing", "name": "Glowing", "description": "Its army sees far even where no light reaches, beneath the sea.", "rules": ["glowing"]},
 		{"id": "living_flame", "name": "Living Flame", "good": false, "description": "A demon burns in this body and never leaves it. Fire cannot harm it, and its blows and shots do 2 fire damage more. In battle, each round a 15% chance that it flares up and burns everybody beside it, friend or foe, whom fire can harm (4 to 9).", "resist": {"fire": 100}, "rules": {"burning_blows": 2, "flares": 15}},

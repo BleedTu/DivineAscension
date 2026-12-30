@@ -87,6 +87,10 @@ var captives: int = 0
 ## How many percent of the fallen enemies are dragged off alive, and of the people of a place it takes.
 var catches: int = 50
 var conquest: int = 10
+## What an army told to take people off gets each month ([Hunger]): so many percent of a region's free people at full control, but at least so many for
+## 100 of its soldiers.
+var takes_percent: int = 20
+var takes_least: int = 12
 ## What captives become who drink the changed water: unit id -> share.
 var changed: Dictionary[String, int] = {}
 ## Who rises by sacrifices of his own: unit id -> how.
@@ -110,6 +114,9 @@ static func from_dict(data: Dictionary, where: String, errors: PackedStringArray
 	def.captives = maxi(DictRead.get_int(data, "captives"), 0)
 	def.catches = clampi(DictRead.get_int(data, "catches", 50), 0, 100)
 	def.conquest = clampi(DictRead.get_int(data, "conquest", 10), 0, 100)
+	var hauls: Dictionary = DictRead.get_dict(data, "taking")
+	def.takes_percent = clampi(DictRead.get_int(hauls, "percent", def.takes_percent), 0, 100)
+	def.takes_least = clampi(DictRead.get_int(hauls, "least", def.takes_least), 0, 100)
 	var kinds: Dictionary = DictRead.get_dict(data, "changed")
 	for unit_id: Variant in kinds:
 		def.changed[str(unit_id)] = maxi(DictRead.get_int(kinds, str(unit_id)), 0)

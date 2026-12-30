@@ -198,8 +198,10 @@ func test_one_circle_of_a_city_at_a_time_goes_and_comes_home_with_captives() -> 
 		circle.band.idle = 1
 	var most: Dictionary[int, int] = {}
 	var brought: bool = false
+	var eaten: int = 0
 	for _step: int in 70:
-		_month()
+		for event: GameEvent in _month():
+			eaten += DictRead.get_int(event.data, "count") if event.type == GameEvent.PEOPLE_EATEN else 0
 		var away: Dictionary[int, int] = {}
 		for circle: ArmyState in _bands(horde.circle):
 			if circle.band.errand != BandState.REST:
@@ -212,7 +214,8 @@ func test_one_circle_of_a_city_at_a_time_goes_and_comes_home_with_captives() -> 
 	for home: int in most:
 		assert_eq(most[home], 1)
 	assert_gt(_all(), grown)
-	assert_eq(_naga() + _captives() + _all() - grown, people, "nobody is lost and nobody comes from nowhere")
+	assert_gt(eaten, 0, "they eat where they are")
+	assert_eq(_naga() + _captives() + _all() - grown + eaten, people, "nobody else is lost and nobody comes from nowhere")
 
 
 func test_whoever_beats_them_sets_the_captives_free() -> void:

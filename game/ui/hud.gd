@@ -793,6 +793,11 @@ func _on_events(events: Array[GameEvent]) -> void:
 				if not realm_news.is_empty():
 					_say(realm_news)
 					_chronicle.add(realm_news)
+			GameEvent.PEOPLE_EATEN, GameEvent.DEAD_EATEN:
+				var meal_news: String = meal_text(event, human)
+				if not meal_news.is_empty():
+					_say(meal_news)
+					_chronicle.add(meal_news)
 			GameEvent.PEOPLE_TAKEN, GameEvent.CAPTIVES_FREED:
 				var horde_news: String = horde_text(event, human)
 				if not horde_news.is_empty():
@@ -1825,6 +1830,9 @@ static func horde_text(event: GameEvent, viewer: int) -> String:
 		var count: int = DictRead.get_int(event.data, "count")
 		if not seen or count <= 0:
 			return ""
+		if DictRead.get_int(event.data, "by") == viewer:
+			return Lang.n("Your army takes %d person captive in %s.", "Your army takes %d people captive in %s.", count) % [
+				count, RegionInfo.name_of(DictRead.get_int(event.data, "world"), DictRead.get_int(event.data, "region"))]
 		return Lang.n("%s take %d person captive at (%d, %d): %s.", "%s take %d people captive at (%d, %d): %s.", count) % [
 			state.players[DictRead.get_int(event.data, "by")].name, count, at.cell.x, at.cell.y, RegionInfo.race_name(DictRead.get_string(event.data, "race"))]
 	var freed: Dictionary = DictRead.get_dict(event.data, "freed")
@@ -1838,6 +1846,20 @@ static func horde_text(event: GameEvent, viewer: int) -> String:
 	if DictRead.get_int(event.data, "player") == viewer:
 		return Lang.n("You set %d captive free (%s). They go home.", "You set %d captives free (%s). They go home.", all) % [all, ", ".join(who)]
 	return Lang.n("%d captive is free again at (%d, %d): %s.", "%d captives are free again at (%d, %d): %s.", all) % [all, at.cell.x, at.cell.y, ", ".join(who)] if seen else ""
+
+
+## The message for Deep Ones who ate people of a region or the dead of a battle ([Hunger]); "" for what [param viewer] does not see.
+static func meal_text(event: GameEvent, viewer: int) -> String:
+	var at: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
+	var food: int = DictRead.get_int(event.data, "food")
+	if event.type == GameEvent.DEAD_EATEN:
+		return Lang.t("Your Deep Ones eat the fallen enemies: +%d food.") % food if DictRead.get_int(event.data, "player") == viewer else ""
+	var count: int = DictRead.get_int(event.data, "count")
+	var by: int = DictRead.get_int(event.data, "by")
+	var where: String = RegionInfo.name_of(DictRead.get_int(event.data, "world"), DictRead.get_int(event.data, "region"))
+	if by == viewer:
+		return Lang.n("Your Deep Ones eat %d person in %s: +%d food.", "Your Deep Ones eat %d people in %s: +%d food.", count) % [count, where, food]
+	return Lang.n("%s eat %d person in %s.", "%s eat %d people in %s.", count) % [Game.core.state.players[by].name, count, where] if Sight.sees(Game.content, Game.core.state, viewer, at) else ""
 
 
 ## The message for an alarm shell that sounded against the viewer ([Swarm]).

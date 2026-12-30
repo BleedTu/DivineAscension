@@ -363,6 +363,7 @@ static func _take_month(content: ContentDB, state: GameState, player: PlayerStat
 				_go_home(band)
 		return events
 	events.append_array(_take(content, state, player, horde, army, map))
+	Hunger.eat(content, state, army, events)
 	band.idle -= 1
 	if band.goal == null and band.idle > 0 and rng.range_int(1, 100) <= horde.moves:
 		band.goal = _stand(content, state, player, horde, army, map, band.region, Bands._costs(content, army), NpcFactions.power_of(content, [army]), rng)

@@ -42,7 +42,9 @@ static func fighting_def(content: ContentDB, army: ArmyState, unit: UnitState, g
 				resist[type_id] = (resist[type_id] if resist.has(type_id) else 0) + item_def.resist[type_id]
 			added.append_array(content.traits_of(item_def.traits))
 			treated.append_array(item_def.treats)
-		added.append_array(content.traits_of(PackedStringArray(army.traits.keys())))
+		for shared: TraitDef in content.traits_of(PackedStringArray(army.traits.keys())):
+			if shared.suits(base):
+				added.append(shared)
 	for trait_id: String in unit.traits:
 		var own: TraitDef = content.get_trait(trait_id)
 		if own != null and not treated.has(trait_id):
@@ -285,8 +287,11 @@ static func step_cost(def: UnitDef, terrain: TerrainDef) -> int:
 
 
 ## The traits [param army] and [param unit] hold for a time or for good, as trait id -> months left.
-static func held(army: ArmyState, unit: UnitState) -> Dictionary[String, int]:
-	var found: Dictionary[String, int] = army.traits.duplicate() if army != null else {}
+static func held(content: ContentDB, army: ArmyState, unit: UnitState) -> Dictionary[String, int]:
+	var found: Dictionary[String, int] = {}
+	for trait_id: String in army.traits if army != null else {}:
+		if content.get_trait(trait_id) == null or content.get_trait(trait_id).suits(content.get_unit(unit.def_id)):
+			found[trait_id] = army.traits[trait_id]
 	for trait_id: String in unit.traits:
 		found[trait_id] = unit.traits[trait_id]
 	return found

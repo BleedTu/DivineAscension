@@ -203,6 +203,9 @@ static func after_battle(content: ContentDB, state: GameState, winners: Array[Ar
 			all += part
 	if all > 0:
 		events.append(_told_taken(winners[0], all))
+	var fed: GameEvent = Hunger.eat_dead(content, state, winners, losers, fell, all)
+	if fed != null:
+		events.append(fed)
 	return events
 
 
