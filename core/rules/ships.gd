@@ -100,7 +100,7 @@ static func may_sail(content: ContentDB, state: GameState, army: ArmyState) -> b
 # --- Boarding and landing ---
 
 ## Adds to [param reach] what [param army] can do only as the last step of its month: go aboard ships beside the coast, land from the water, and attack
-## from one onto the other. Not in the costs a [Pathfinder.Reach] lists: computer players do not know how to sail. With [param only] just the
+## from one onto the other. Not in the costs a [Pathfinder.Reach] lists: computer players plan their voyages apart ([SeaPlanner]). With [param only] just the
 ## steps onto that node are looked for: a way across an ocean passes thousands of others.
 static func add_steps(content: ContentDB, state: GameState, army: ArmyState, reach: Pathfinder.Reach, graph: Pathfinder.Graph,
 		blocked: Dictionary[Vector3i, bool], budget: int, near: Array[MovementRules.Area], only: Vector3i = Pathfinder.ANYWHERE) -> void:
@@ -258,12 +258,12 @@ static func _taken(from: int, by: int, pos: WorldPos, count: int) -> GameEvent:
 
 # --- After a battle ---
 
-## The ships of the beaten [param army] still afloat go to player [param winner], where they are; to nobody when they are independents: then they sink.
+## The ships of the beaten [param army] still afloat go to player [param winner], where they are; to nobody when they are independents or pirates: then they sink.
 static func take_over(content: ContentDB, state: GameState, army: ArmyState, winner: int) -> Array[GameEvent]:
 	var ships: Array[UnitState] = _ships_of(content, army)
 	if ships.is_empty():
 		return []
-	if winner < 0:
+	if winner < 0 or Pirates.is_seat(content, state, winner):
 		var lost: Array[GameEvent] = []
 		for ship: UnitState in ships:
 			lost.append(sink(content, state, army.owner, army.pos, ship.def_id))

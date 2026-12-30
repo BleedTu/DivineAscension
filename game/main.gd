@@ -285,7 +285,21 @@ func _process(_delta: float) -> void:
 
 ## Casts a ritual chosen in the ritual menu. A summoning shows the army on its battlefield with the new units
 ## fading in, then brings the menu back; other rituals just close it.
+## The player picks on the map the region a dreaming ritual shows; it is cast then.
+func _choose_dream(asked: CastRitualCommand) -> void:
+	_rituals.close()
+	_hud.show_message(Lang.t("Click any region on the map, even one you do not know: you see it through the dreams of its people. A right click cancels."))
+	_map_view.pick_among({}, func(to: WorldPos) -> void:
+		var command: CastRitualCommand = CastRitualCommand.create(asked.player, asked.army_id, asked.ritual_id)
+		command.place = to
+		if Game.submit(command):
+			_map_view.go_to(to))
+
+
 func _cast(command: CastRitualCommand) -> void:
+	if command.asking:
+		_choose_dream(command)
+		return
 	var cast: Array[GameEvent] = []
 	var once: Callable = func(events: Array[GameEvent]) -> void: cast.append_array(events)
 	Game.events_happened.connect(once)

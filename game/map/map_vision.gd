@@ -62,7 +62,7 @@ static func legend_of(id: String) -> String:
 static func building_colors() -> Dictionary[String, Color]:
 	var colors: Dictionary[String, Color] = {}
 	for building: SiteDef in Game.content.sites.values():
-		if building.build != null and building.thralls == null and building.crew == 0 and building.build.water == 0:
+		if building.build != null and building.thralls == null and building.crew == 0 and building.build.water == 0 and not building.market:
 			colors[building.id] = KINDS[colors.size() % KINDS.size()]
 	return colors
 
@@ -85,7 +85,16 @@ static func picture_job(id: String, world: int) -> Callable:
 	var known: PackedByteArray = PackedByteArray()
 	for region: int in map.list.size():
 		known.append(1 if id == CONTROL and RegionControl.known_to(Game.content, state, me, world, region) else 0)
-	return _paint.bind(id, map.tiles, map.width, RegionMaker.land_of(Game.content, state.worlds[world]), me, known, colors, map.strength.duplicate())
+	var strength: Array[PackedByteArray] = map.strength.duplicate()
+	for region: int in map.list.size() if id == CONTROL else 0:
+		# Of whom nobody knows ([Veil]) the map does not tell.
+		for player: int in map.list[region].masked:
+			if player != me:
+				var levels: PackedByteArray = strength[player].duplicate()
+				for tile: int in map.tiles_of(region):
+					levels[tile] = 0
+				strength[player] = levels
+	return _paint.bind(id, map.tiles, map.width, RegionMaker.land_of(Game.content, state.worlds[world]), me, known, colors, strength)
 
 
 ## The work that paints [constant GROUND].

@@ -327,6 +327,13 @@ static func _decide(content: ContentDB, state: GameState, army: ArmyState, def: 
 		if band.idle < 0:
 			band.idle += 1
 			return _stroll(content, state, army, def, taken)
+		var prize: WorldPos = _merchants_near(content, state, army, def, eyes) if def.robs > 0 else null
+		if prize != null:
+			if band.goal == null or not band.goal.equals(prize):
+				band.goal = prize
+				band.lose_way()
+			band.forget_whisper()
+			return _go(content, state, army, def, eyes, taken)
 		_think(content, state, army, def, eyes)
 		if band.aim() == null:
 			band.idle += 1
@@ -337,6 +344,17 @@ static func _decide(content: ContentDB, state: GameState, army: ArmyState, def: 
 			# Here it should be: they look around.
 			return _stray(content, state, army, def, taken, Director.little(content, state))
 	return _go(content, state, army, def, eyes, taken)
+
+
+## The nearest merchants the raiders in [param army] see and can beat ([member BandDef.robs]); null for none.
+static func _merchants_near(content: ContentDB, state: GameState, army: ArmyState, def: BandDef, eyes: Eyes) -> WorldPos:
+	var best: WorldPos = null
+	for other: ArmyState in state.armies_within(army.pos.world, _square(army.pos.cell, def.robs)):
+		if other.owner >= 0 and Merchants.are(content, other) and eyes.sees_army(content, state, other) and state.site_at(other.pos) == null \
+				and (best == null or _gap(other.pos, army.pos) < _gap(best, army.pos)) and _strong_enough(content, state, army, def, other.pos) \
+				and Landmass.joined(content, state.worlds[army.pos.world], _costs(content, army), army.pos.cell, other.pos.cell):
+			best = other.pos
+	return best.duplicate_pos() if best != null else null
 
 
 ## What the raiders in [param army] make of what they see, remember and hear: their goal, or where a whisper sends them.
@@ -549,7 +567,8 @@ static func _go(content: ContentDB, state: GameState, army: ArmyState, def: Band
 		if cost > army.ap or index - band.at > tiles:
 			break
 		var pos: WorldPos = WorldPos.at(army.pos.world, band.route[index])
-		if not ConquestRules.hostile_armies_at(content, state, pos, GameState.NEUTRAL).is_empty() \
+		# Past the veiled they walk without noticing them.
+		if ConquestRules.hostile_armies_at(content, state, pos, GameState.NEUTRAL).any(func(foe: ArmyState) -> bool: return not Veil.hides(content, state, foe)) \
 				or ConquestRules.garrisoned_against(content, state, state.site_at(pos), GameState.NEUTRAL):
 			foes = pos
 			break
@@ -826,7 +845,8 @@ static func _dreaded(content: ContentDB, state: GameState, army: ArmyState, def:
 		return nearest
 	for other: ArmyState in state.armies_within(army.pos.world, _square(army.pos.cell, DREAD_TILES)):
 		if (nearest == null or _gap(other.pos, army.pos) < _gap(nearest.pos, army.pos)) and other.squads().any(func(squad: ArmyState.Squad) -> bool:
-				return Array(content.get_unit(squad.def_id).tags).any(func(tag: String) -> bool: return def.fears.has(tag))):
+				return Array(content.get_unit(squad.def_id).tags).any(func(tag: String) -> bool: return def.fears.has(tag))) \
+				and not Veil.hides(content, state, other):
 			nearest = other
 	return nearest
 
@@ -843,6 +863,8 @@ static func _prey(content: ContentDB, state: GameState, army: ArmyState, def: Ba
 	var best_worth: int = 0
 	for other: ArmyState in state.armies_within(army.pos.world, _square(army.pos.cell, def.hunts.scent)):
 		if other.owner < 0 or state.site_at(other.pos) != null or (def.animals != null and not hungry and not def.animals.terrain.has(map.terrain_at(other.pos.cell))):
+			continue
+		if Veil.hides(content, state, other) and not Veil.pierces(content, state, army, other):
 			continue
 		if strength < NpcFactions.power_of(content, ConquestRules.hostile_armies_at(content, state, other.pos, GameState.NEUTRAL)) * (def.hunts.bold if hungry else def.hunts.odds):
 			continue
@@ -962,7 +984,7 @@ static func _choose(content: ContentDB, state: GameState, army: ArmyState, def: 
 	for world: int in _hunts_on(state, army, def):
 		near.append_array(state.sites_within(world, _square(army.pos.cell, eyes.far() if eyes != null else def.hears)))
 	for site: SiteState in near:
-		if site.owner < 0 or site.pos.equals(army.pos) or (eyes != null and not eyes.sees(site.pos)) \
+		if site.owner < 0 or site.unseen_by(army.owner) or site.pos.equals(army.pos) or (eyes != null and not eyes.sees(site.pos)) \
 				or (eyes == null and not Landmass.joined(content, state.worlds[site.pos.world], costs, army.pos.cell, site.pos.cell)) \
 				or (def.climbs > 0 and band_warned.has(site.id)) or (def.climbs > 0 and state.worlds[site.pos.world].above < 0 and not _by_the_sea(content, state, site.pos, def.climbs)):
 			continue
@@ -1024,10 +1046,10 @@ static func _intruder(content: ContentDB, state: GameState, around: WorldPos, de
 	var near: Rect2i = _square(around.cell, def.ground)
 	for site: SiteState in state.sites_within(around.world, near):
 		var kind: SiteDef = content.get_site(site.def_id)
-		if site.owner >= 0 and kind != null and kind.capturable:
+		if site.owner >= 0 and not site.unseen_by(GameState.NEUTRAL) and kind != null and kind.capturable:
 			places.append(site.pos)
 	for army: ArmyState in state.armies_within(around.world, near):
-		if army.owner >= 0:
+		if army.owner >= 0 and not Veil.hides(content, state, army):
 			places.append(army.pos)
 	var best: WorldPos = null
 	for place: WorldPos in places:
@@ -1075,7 +1097,7 @@ static func _arrive(content: ContentDB, state: GameState, army: ArmyState, joine
 		band.goal = null
 		return events
 	var site: SiteState = state.site_at(army.pos)
-	site = null if site != null and site.hidden else site
+	site = null if site != null and site.unseen_by(army.owner) else site
 	var there: bool = band.goal != null and band.goal.equals(army.pos)
 	if site == null:
 		if there and band.errand == BandState.RAID and def.seeks.has(BandDef.ITEMS):

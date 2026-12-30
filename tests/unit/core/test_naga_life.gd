@@ -10,7 +10,7 @@ var below: int
 
 
 func before_each() -> void:
-	var setup: GameSetup = TestFixtures.two_humans(5)
+	var setup: GameSetup = TestFixtures.two_humans(3)
 	setup.regions = true
 	setup.map_size = 64
 	core = GameCore.new_game(TestFixtures.content(), setup)

@@ -7,6 +7,10 @@ extends RefCounted
 class Level:
 	var unit: String = ""
 	var sacrifices: int = 0
+	## Instead of sacrifices: an item its bearer uses. He finds it himself, with so many percent for each whole month in one of these kinds of sites.
+	var item: String = ""
+	var chance: int = 1
+	var seek: PackedStringArray = PackedStringArray()
 
 ## What it does in secret ([Infiltration]). Corruption and hold count in tenths of a percent, everything else in percent.
 class Secrets:
@@ -35,6 +39,25 @@ class Secrets:
 	var fights: int = 50
 	var commoner: String = ""
 	var helper: String = ""
+	## Those who are changing in a region ([Changing]): how many percent of them come to the cult each month when told to, and from how much
+	## corruption on they can rise ([member fights] percent of them do).
+	var comes: int = 10
+	var rises_region: int = 20
+	## What they can wreck (site ids), how many of them it costs, and for how many months it cannot be used.
+	var wrecks: PackedStringArray = PackedStringArray()
+	var wreck_costs: int = 10
+	var wreck_months: int = 3
+	## The monthly risk that the ruler discovers them, were the whole region corrupted; more while they come to the cult, and after they wrecked something.
+	var seen: int = 10
+	var seen_coming: int = 5
+	var seen_wreck: int = 25
+	## What it costs a ruler in points of happiness, which come back, to have them killed.
+	var purge_blow: int = 15
+	## What the veiled Herald gains each month where nobody knows his cult ([Veil]): his strength in the whole region moves toward so much, and so many
+	## tenths of a percent of it are corrupted; and from how much control on its ruler feels that somebody is there.
+	var veil_control: int = 20
+	var veil_corrupts: int = 20
+	var unknown_from: int = 10
 
 	static func from_dict(data: Dictionary) -> Secrets:
 		var made: Secrets = Secrets.new()
@@ -56,6 +79,18 @@ class Secrets:
 		made.fights = clampi(DictRead.get_int(data, "fights", made.fights), 1, 100)
 		made.commoner = DictRead.get_string(data, "commoner")
 		made.helper = DictRead.get_string(data, "helper")
+		made.comes = clampi(DictRead.get_int(data, "comes", made.comes), 0, 100)
+		made.rises_region = clampi(DictRead.get_int(data, "rises_region", made.rises_region), 1, 100)
+		made.wrecks = DictRead.get_string_array(data, "wrecks")
+		made.wreck_costs = maxi(DictRead.get_int(data, "wreck_costs", made.wreck_costs), 1)
+		made.wreck_months = maxi(DictRead.get_int(data, "wreck_months", made.wreck_months), 1)
+		made.seen = clampi(DictRead.get_int(data, "seen", made.seen), 0, 100)
+		made.seen_coming = clampi(DictRead.get_int(data, "seen_coming", made.seen_coming), 0, 100)
+		made.seen_wreck = clampi(DictRead.get_int(data, "seen_wreck", made.seen_wreck), 0, 100)
+		made.purge_blow = clampi(DictRead.get_int(data, "purge_blow", made.purge_blow), 0, 100)
+		made.veil_control = clampi(DictRead.get_int(data, "veil_control", made.veil_control), 0, 100)
+		made.veil_corrupts = maxi(DictRead.get_int(data, "veil_corrupts", made.veil_corrupts), 0)
+		made.unknown_from = clampi(DictRead.get_int(data, "unknown_from", made.unknown_from), 0, 100)
 		return made
 
 ## How a cultist rises by the captives he sacrifices.
@@ -70,6 +105,17 @@ class Path:
 		for step: Vector2i in steps:
 			percent = step.y if offered >= step.x else percent
 		return percent
+
+## What the god answers to an offering ([Offering]).
+class Gifts:
+	## Trait ids: what its hero may get.
+	var blessings: PackedStringArray = PackedStringArray()
+	var curses: PackedStringArray = PackedStringArray()
+	## The curse that ends with another offering, or after so many months with the loss of a blessing.
+	var hunger: String = ""
+	var patience: int = 6
+	## Where it can be held besides the homes of the cult: these biomes of the sea.
+	var biomes: PackedStringArray = PackedStringArray()
 
 ## The artifact (an item bound to its bearer), and what it is when it has come back from the sea and waits for a new one.
 var cube: String = ""
@@ -97,6 +143,8 @@ var changed: Dictionary[String, int] = {}
 var paths: Dictionary[String, Path] = {}
 ## Null for a cult without secrets.
 var secrets: Secrets = null
+## Null for a cult whose god answers no offerings.
+var offering: Gifts = null
 
 
 static func from_dict(data: Dictionary, where: String, errors: PackedStringArray) -> CultDef:
@@ -107,6 +155,9 @@ static func from_dict(data: Dictionary, where: String, errors: PackedStringArray
 		var level: Level = Level.new()
 		level.unit = DictRead.get_string(told, "unit")
 		level.sacrifices = maxi(DictRead.get_int(told, "sacrifices"), 0)
+		level.item = DictRead.get_string(told, "item")
+		level.chance = clampi(DictRead.get_int(told, "chance", level.chance), 0, 100)
+		level.seek = DictRead.get_string_array(told, "seek")
 		def.levels.append(level)
 	def.returns = maxi(DictRead.get_int(data, "returns", 3), 1)
 	def.homes = DictRead.get_string_array(data, "homes")
@@ -122,6 +173,14 @@ static func from_dict(data: Dictionary, where: String, errors: PackedStringArray
 		def.changed[str(unit_id)] = maxi(DictRead.get_int(kinds, str(unit_id)), 0)
 	if data.has("secrets"):
 		def.secrets = Secrets.from_dict(DictRead.get_dict(data, "secrets"))
+	if data.has("offering"):
+		var gifts: Dictionary = DictRead.get_dict(data, "offering")
+		def.offering = Gifts.new()
+		def.offering.blessings = DictRead.get_string_array(gifts, "blessings")
+		def.offering.curses = DictRead.get_string_array(gifts, "curses")
+		def.offering.hunger = DictRead.get_string(gifts, "hunger")
+		def.offering.patience = maxi(DictRead.get_int(gifts, "patience", def.offering.patience), 1)
+		def.offering.biomes = DictRead.get_string_array(gifts, "biomes")
 	var rising: Dictionary = DictRead.get_dict(data, "paths")
 	for unit_id: Variant in rising:
 		var told: Dictionary = DictRead.get_dict(rising, str(unit_id))
@@ -141,7 +200,7 @@ static func from_dict(data: Dictionary, where: String, errors: PackedStringArray
 
 ## Reports what is named here and does not exist.
 func check(content: ContentDB, where: String) -> void:
-	for item_id: String in [cube, risen]:
+	for item_id: String in [cube, risen] + levels.map(func(level: Level) -> String: return level.item if not level.item.is_empty() else cube):
 		if content.get_item(item_id) == null:
 			content.errors.append("%s: unknown item '%s'" % [where, item_id])
 	for unit_id: String in changed.keys() + paths.keys() + paths.values().map(func(path: Path) -> String: return path.into) + levels.map(func(level: Level) -> String: return level.unit):
@@ -150,9 +209,24 @@ func check(content: ContentDB, where: String) -> void:
 	for unit_id: String in Array(secrets.spies) + [secrets.captain, secrets.commoner, secrets.helper] if secrets != null else []:
 		if content.get_unit(unit_id) == null:
 			content.errors.append("%s: unknown unit '%s' in the secrets of its cult" % [where, unit_id])
-	for site_id: String in homes:
+	for trait_id: String in offering.blessings + offering.curses if offering != null else PackedStringArray():
+		if content.get_trait(trait_id) == null:
+			content.errors.append("%s: unknown trait '%s' in the offering of its cult" % [where, trait_id])
+	for level: Level in levels:
+		for site_id: String in level.seek:
+			if content.get_site(site_id) == null:
+				content.errors.append("%s: unknown site '%s' to search" % [where, site_id])
+	for site_id: String in homes + (secrets.wrecks if secrets != null else PackedStringArray()):
 		if content.get_site(site_id) == null:
 			content.errors.append("%s: unknown site '%s'" % [where, site_id])
+
+
+## The level after that of its hero [param unit_id]; null for the last one and for others.
+func after(unit_id: String) -> Level:
+	for index: int in levels.size() - 1:
+		if levels[index].unit == unit_id:
+			return levels[index + 1]
+	return null
 
 
 ## Whether [param unit_id] is its hero, at any level.

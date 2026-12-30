@@ -94,7 +94,8 @@ const EFFECT_MARKS: Dictionary[String, Array] = {
 	"stunned": ["S", Color(1.0, 0.9, 0.3)], "asleep": ["Z", Color(0.6, 0.6, 1.0)],
 	"held": ["H", Color(0.75, 0.6, 0.45)], "afraid": ["F", Color(0.85, 0.85, 0.85)],
 	"blessed": ["+", Color(1.0, 0.95, 0.6)], "shielded": ["A", Color(0.7, 0.75, 0.8)],
-	"hasted": [">", Color(0.5, 1.0, 0.8)], "blinded": ["?", Color(0.45, 0.4, 0.6)], "drowning": ["~", Color(0.45, 0.8, 1.0)]}
+	"hasted": [">", Color(0.5, 1.0, 0.8)], "blinded": ["?", Color(0.45, 0.4, 0.6)], "drowning": ["~", Color(0.45, 0.8, 1.0)],
+	"disheartened": ["v", Color(0.65, 0.65, 0.85)], "maddened": ["!", Color(0.85, 0.4, 1.0)]}
 
 var _queue: Array[Dictionary] = []
 ## The battle being shown (a [method Battle.Report.to_dict] plus pos and attacker).
@@ -125,6 +126,8 @@ var _flashes: Array[Dictionary] = []
 var _effects: Array[Dictionary] = []
 ## Units that flare up ([constant TraitDef.FLARES]): {at (square), size (squares), begins}.
 var _flares: Array[Dictionary] = []
+## Dark clouds on the field ([Battle.Murk]): {"at": middle, "size", "from": time, "until": last round}.
+var _murks: Array[Dictionary] = []
 ## What long casts will do when they land ([method _when]): {"at": replay time, "act": Callable}.
 var _pending: Array[Dictionary] = []
 ## Replay time this fight beat began, and until when long casts in it need it to go on.
@@ -214,9 +217,8 @@ var _snap_face: PackedInt32Array = PackedInt32Array()
 var _snap_falls: PackedFloat32Array = PackedFloat32Array()
 var _snap_kind: PackedInt32Array = PackedInt32Array()
 var _snap_banner: PackedInt32Array = PackedInt32Array()
-## For the cards close up: which slot each unit has, by its id; its army's colour, how solid it is itself, its share of health, and the
+## For the cards close up: its army's colour, how solid it is itself, its share of health, and the
 ## colours of its card and of the light and dark edges of its frame.
-var _snap_slots: Dictionary[int, int] = {}
 ## The squares with something that stings, and its picture ([method _draw_belt]).
 var _belt: Array[Vector2] = []
 var _belt_art: Texture2D = null
@@ -711,6 +713,7 @@ func _begin(keep_view: bool) -> void:
 	_flashes.clear()
 	_effects.clear()
 	_flares.clear()
+	_murks.clear()
 	_pending.clear()
 	var owners: Array = DictRead.get_array(_battle, "owners")
 	top_bar.for_battle(PackedStringArray([_side_name(owners, _your_side), _side_name(owners, 1 - _your_side)]),
@@ -1230,6 +1233,27 @@ func _fight(round_number: int) -> void:
 				var caller: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				if not caller.is_empty():
 					_flashes.append({"from": caller["to"], "to": caller["to"], "text": Lang.t("Alarm!"), "color": Color(1.0, 0.75, 0.3)})
+			"join":
+				var turned: Dictionary = _unit(DictRead.get_int(action, "unit"))
+				if not turned.is_empty():
+					turned["side"] = 1 - DictRead.get_int(turned, "side")
+					turned["army"] = DictRead.get_int(action, "army")
+					turned["face"] = -DictRead.get_int(turned, "face", 1)
+					_snap_dirty = true
+					_flashes.append({"from": turned["to"], "to": turned["to"], "text": Lang.t("knows him"), "color": Color(0.55, 0.95, 0.8)})
+			"turn":
+				var lost: Dictionary = _unit(DictRead.get_int(action, "unit"))
+				if not lost.is_empty():
+					lost["side"] = 1 - DictRead.get_int(lost, "side")
+					lost["army"] = DictRead.get_int(action, "army")
+					lost["face"] = -DictRead.get_int(lost, "face", 1)
+					_when(_lands_at(lost), func() -> void:
+						lost["def"] = DictRead.get_string(action, "def")
+						lost["hp"] = DictRead.get_int(action, "hp")
+						lost["max_hp"] = DictRead.get_int(action, "max_hp", 1)
+						_snap_dirty = true)
+					var over: Vector2 = lost["to"] + Vector2(0.0, -0.4)
+					_flashes.append({"from": over, "to": over, "text": Lang.t("Lost to the deep"), "color": Color(0.55, 0.95, 0.8)})
 			"mimic":
 				var changed: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				if not changed.is_empty():
@@ -1272,6 +1296,9 @@ func _fight(round_number: int) -> void:
 						ship["sunk"] = true
 						_flashes.append({"from": helm, "to": helm, "text": Lang.t("the ship sinks"), "color": _effect_color("drowning"), "big": true})
 				_redraw_ground()
+			"murk":
+				_murks.append({"at": Vector2(DictRead.get_float(action, "x"), DictRead.get_float(action, "y")), "size": DictRead.get_int(action, "size"),
+					"from": _clock, "until": round_number + DictRead.get_int(action, "rounds") - 1})
 			"flare":
 				var alight: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				if not alight.is_empty():
@@ -1651,6 +1678,7 @@ func _draw_units_and_strikes() -> void:
 		if _phase != "move":
 			_draw_raised()
 		_draw_flares()
+		_draw_murks()
 		_draw_effects(view)
 	_draw_flashes(far, view)
 
@@ -1695,7 +1723,6 @@ func _make_snapshot() -> void:
 	_snap_block.clear()
 	_snap_alpha.clear()
 	_snap_falls.clear()
-	_snap_slots.clear()
 	_snap_color.clear()
 	_snap_back.clear()
 	_snap_light.clear()
@@ -1745,7 +1772,6 @@ func _make_snapshot() -> void:
 		var color: Color = _army_color(unit)
 		if army_id == _picked_army:
 			color = color.lightened(PICKED_LIGHT)
-		_snap_slots[unit_id] = _snap_units.size() - 1
 		_snap_color.append(color)
 		var wet: bool = DictRead.get_bool(unit, "wet")
 		_snap_solid.append(0.45 if DictRead.get_bool(unit, "routed") or wet else 1.0)
@@ -1821,18 +1847,11 @@ func _place_units(progress: float, shown: Rect2) -> void:
 ## Close up: the units on screen as cards, back rows first, so sprites standing lower on the field overlap the
 ## ones behind them.
 func _draw_cards(progress: float) -> void:
-	# Sorted by how low they stand, then by id: pairs of numbers sort themselves.
-	var order: PackedVector2Array = PackedVector2Array()
-	for slot: int in _seen:
-		order.append(Vector2(_snap_from[slot].lerp(_snap_to[slot], progress).y - (0.0 if is_inf(_snap_falls[slot]) else 1000.0), _snap_units[slot]))
-	order.sort()
-	var slots: PackedInt32Array = PackedInt32Array()
+	var slots: PackedInt32Array = _by_depth(progress)
 	var cards: Array[Rect2] = []
-	for place: Vector2 in order:
-		var slot: int = _snap_slots[int(place.y)]
+	for slot: int in slots:
 		# A large being's card covers its size x size block; its centre is that of the block.
 		var side: float = PlaceholderArt.battle_card(_cell, _snap_size[slot])
-		slots.append(slot)
 		cards.append(Rect2(_centres[slot] - Vector2(side, side) * 0.5, Vector2(side, side)))
 	# In three layers (all cards, all sprites, then frames and health bars), so each layer goes to the screen
 	# in few batches.
@@ -1842,6 +1861,19 @@ func _draw_cards(progress: float) -> void:
 		_draw_sprite(_units[_snap_units[slots[index]]], cards[index], PlaceholderArt.hp_bar_width(cards[index].size.x), _snap_solid[slots[index]])
 	for index: int in slots.size():
 		_draw_frame(slots[index], cards[index])
+
+
+## The units on screen by how low they stand, those higher up first.
+func _by_depth(progress: float) -> PackedInt32Array:
+	# Pairs of numbers sort themselves. The slots go in, not the ids: such a pair cannot hold the high ids of those who hatched ([constant Battle.HATCHED]).
+	var order: PackedVector2Array = PackedVector2Array()
+	for slot: int in _seen:
+		order.append(Vector2(_snap_from[slot].lerp(_snap_to[slot], progress).y - (0.0 if is_inf(_snap_falls[slot]) else 1000.0), slot))
+	order.sort()
+	var slots: PackedInt32Array = PackedInt32Array()
+	for place: Vector2 in order:
+		slots.append(int(place.y))
+	return slots
 
 
 ## Zoomed out: every unit on screen as a block in its army's colour, darker as it is hurt, then the sprites
@@ -1896,6 +1928,21 @@ func _place_sprites() -> void:
 		var pixels: Vector2 = art_size / dest.size
 		_kind_part.append(part)
 		_kind_source.append(Rect2((part.position - dest.position) * pixels, part.size * pixels))
+
+
+## The dark clouds, over those who stand in them; those that are gone are dropped.
+func _draw_murks() -> void:
+	if _murks.is_empty():
+		return
+	_murks = _murks.filter(func(murk: Dictionary) -> bool: return DictRead.get_int(murk, "until") >= _round)
+	for murk: Dictionary in _murks:
+		var at: Vector2 = murk["at"]
+		var middle: Vector2 = _screen(at)
+		var side: float = (DictRead.get_int(murk, "size") * 2.0 + 1.0) * _cell
+		var swell: float = 1.0 + 0.04 * sin(_clock * 1.7)
+		for ring: int in 3:
+			var wide: float = side * (1.7 - ring * 0.35) * swell
+			_pen.draw_texture_rect(ChestMarks.glow(), Rect2(middle - Vector2.ONE * wide * 0.5, Vector2.ONE * wide), false, Color(0.02, 0.07, 0.12, 0.3))
 
 
 ## A burst of fire around those who flare up, as wide as it burns; those that are over are dropped.
