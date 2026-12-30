@@ -145,7 +145,7 @@ func _buildings(state: GameState) -> VBoxContainer:
 	list.add_child(captions)
 	var sea: bool = Depths.sea_of(Game.content, state, army.pos.world) != null
 	for building: SiteDef in Game.content.sites.values():
-		if BuildCommand.known_to(Game.content, state, army.owner, building) and (not sea or building.thralls != null):
+		if BuildCommand.known_to(Game.content, state, army.owner, building) and stands_in(building, sea):
 			list.add_child(_building_row(state, army, building))
 	return list
 
@@ -182,7 +182,7 @@ func _building_row(state: GameState, army: ArmyState, building: SiteDef) -> Butt
 		if amounts.is_empty() and building.thralls != null:
 			goods.free()
 			goods = HBoxContainer.new()
-			goods.add_child(Parchment.label(Lang.t("random units"), ink, 14))
+			goods.add_child(Parchment.label(makes_text(building.thralls), ink, 14))
 		elif amounts == building.build.cost and building.thralls != null:
 			goods.add_child(TileBar.icon("slave", 18.0))
 			goods.add_child(Parchment.label("%d" % building.thralls.build, ink, 15))
@@ -219,7 +219,14 @@ static func _why_not(state: GameState, army: ArmyState, building: SiteDef) -> St
 	return Lang.t("No free ground for it in your regions: %s.") % ", ".join(BuildCommand.ground_names(Game.content, building))
 
 
+## Whether [param building] has any ground beneath the sea, or on land.
+static func stands_in(building: SiteDef, sea: bool) -> bool:
+	return Array(building.build.terrain).any(func(terrain_id: String) -> bool: return Game.content.get_terrain(terrain_id).underwater == sea)
+
+
 static func _told_of(building: SiteDef) -> String:
+	if building.thralls != null and building.income.is_empty() and building.thralls.offers == 0 and not building.thralls.is_pool():
+		return Lang.t("ready in %d months") % building.build.months
 	if building.thralls != null:
 		if building.thralls.each > 0:
 			return Lang.t("per %d captives, %d months") % [building.thralls.each, building.build.months]
@@ -231,9 +238,31 @@ static func _told_of(building: SiteDef) -> String:
 	return Lang.t("%d workers, ready in %d months") % [building.workers, building.build.months]
 
 
+## What it makes, in a word or two, where that is no goods.
+static func makes_text(thralls: SiteDef.Thralls) -> String:
+	if not thralls.weaves.is_empty():
+		return Lang.t("large Deep Ones")
+	if not thralls.layout.is_empty():
+		return Lang.t("defence")
+	if thralls.gate:
+		return Lang.t("no pressure")
+	return Lang.t("far sight") if thralls.dreams else Lang.t("random units")
+
+
 ## What a building of a cult does with its captives.
 static func thrall_text(thralls: SiteDef.Thralls) -> String:
 	var reach: int = Cult.of(Game.content, Game.core.state.current()).reach
+	if not thralls.weaves.is_empty():
+		var parts: PackedStringArray = PackedStringArray()
+		for weave: SiteDef.Weave in thralls.weaves:
+			parts.append(Lang.t("%s: %d and %s") % [Game.content.get_unit(weave.unit).name, weave.takes, Economy.describe(weave.cost)])
+		return Lang.t("Once a month small Deep Ones who stand here become a large one, the weakest go first. %s.") % "; ".join(parts)
+	if not thralls.layout.is_empty():
+		return Lang.t("Whoever attacks your armies or sites up to %d tiles away beneath the sea has to come through stinging bones. Deep Ones and cultists do not mind them. The captives become the reef.") % thralls.guards
+	if thralls.gate:
+		return Lang.t("The weight of the deep sea does not harm your armies up to %d tiles away. The captives become the gate.") % thralls.guards
+	if thralls.dreams:
+		return Lang.t("Captives sleep here, at most %d. Every %d of them dream of a far place each month and show it to you. You also know what the stars will ask for next month.") % [thralls.most, thralls.each]
 	if thralls.each > 0:
 		return Lang.t("Every %d captives make its goods once a month, at most %d find work. All of it is yours.") % [thralls.each, thralls.most]
 	if thralls.offers > 0:

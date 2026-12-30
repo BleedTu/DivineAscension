@@ -44,14 +44,14 @@ func refresh() -> void:
 	inside.add_theme_constant_override("separation", 8)
 	inside.add_child(Parchment.box(_place(terrain, site)))
 	if def != null:
-		if def.thralls == null or def.thralls.each > 0:
+		if def.thralls == null or not def.income.is_empty():
 			_add(inside, Lang.t("Goods each month"), _goods(site, def))
 		if def.housing > 0 and Population.region_at(state, pos) != null:
 			_add(inside, Lang.t("Housing"), _housing(site, def))
 		if def.workers > 0 and Population.region_at(state, pos) != null:
 			_add(inside, Lang.t("Workers and upkeep"), _workers(site, def))
 		if def.thralls != null and site.owner == me and site.building == 0 and Cult.of(Game.content, state.current()) != null:
-			_add(inside, Lang.t("Captives"), _thralls(site, def.thralls))
+			_add(inside, Lang.t("What it does") if def.thralls.spent or not def.thralls.weaves.is_empty() else Lang.t("Captives"), _thralls(site, def.thralls))
 	var map: RegionMap = RegionControl.on(state, pos.world) if explored else null
 	if map != null and (map.region_at(pos.cell) != map.rock and not map.is_open_ocean(map.region_at(pos.cell))):
 		_add(inside, Lang.t("Control of this tile"), _control())
@@ -208,6 +208,20 @@ func _workers(site: SiteState, def: SiteDef) -> VBoxContainer:
 func _thralls(site: SiteState, thralls: SiteDef.Thralls) -> VBoxContainer:
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
+	if thralls.spent or not thralls.weaves.is_empty() or thralls.dreams:
+		column.add_child(told("stars" if thralls.dreams else ("swords" if thralls.gate == false else "pressure"), LandWindow.thrall_text(thralls)))
+	if thralls.spent:
+		return column
+	if not thralls.weaves.is_empty():
+		column.add_child(told("soldier", Lang.t("%d small Deep Ones stand here") % Cult.strands(Game.content, Game.core.state, site).size()))
+		for weave: SiteDef.Weave in thralls.weaves:
+			var made: HBoxContainer = HBoxContainer.new()
+			made.add_theme_constant_override("separation", 10)
+			made.add_child(Parchment.portrait(weave.unit, 40.0))
+			made.add_child(_order(site, CultOrderCommand.WEAVE + weave.unit, Lang.t("%s, of %d") % [Game.content.get_unit(weave.unit).name, weave.takes], false))
+			made.add_child(ResourceIcon.amounts(weave.cost, Parchment.INK))
+			column.add_child(made)
+		return column
 	var here: int = Horde.count(site.captives)
 	var near: int = Cult.held_near(Game.content, Game.core.state, site)
 	var line: HBoxContainer = told("slave", Lang.t("%d of %d work here, %d more are held near") % [mini(here, thralls.most), thralls.most, near] if thralls.each > 0
@@ -222,6 +236,8 @@ func _thralls(site: SiteState, thralls: SiteDef.Thralls) -> VBoxContainer:
 		orders.add_child(_order(site, CultOrderCommand.BRING, Lang.t("Bring %d") % thralls.each, false))
 	if thralls.offers > 0:
 		orders.add_child(_order(site, CultOrderCommand.WORK, Lang.t("Offer %d a month") % thralls.offers, site.order != CultOrderCommand.REST))
+	if thralls.is_pool() and Cult.reads_stars(Game.content, Game.core.state, site.owner):
+		column.add_child(told("stars", Lang.t("Next month they will ask for %d") % Cult.asked(Game.core.state, thralls, 1)))
 	if thralls.is_pool():
 		column.add_child(told("stars", Lang.t("The stars ask for %d captives this month") % Cult.asked(Game.core.state, thralls)))
 		orders.add_child(_order(site, CultOrderCommand.OFFER, Lang.t("Offer %d captives") % Cult.asked(Game.core.state, thralls), false, LandWindow.thrall_text(thralls)))

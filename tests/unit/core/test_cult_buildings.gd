@@ -197,3 +197,97 @@ func test_only_elders_and_the_queen_have_mental_fortitude() -> void:
 		if def.has_rule(TraitDef.MENTAL_FORTITUDE):
 			firm.append(def.id)
 	assert_eq(firm, ["naga_queen", "naga_elder"] as Array[String])
+
+
+# --- For every way to play ---
+
+func test_the_loom_makes_one_large_of_the_weakest_small_ones() -> void:
+	var loom: SiteState = _built("flesh_loom")
+	assert_false(core.submit(CultOrderCommand.create(0, loom.id, "weave:deep_one_devourer")).ok, "nobody stands there")
+	var guard: ArmyState = Leadership.guard_on(state, loom.pos, 0)
+	for unit_id: String in ["deep_one_reefguard", "deep_one_ravager", "deep_one_ravager", "deep_one_ravager", "deep_one_ravager", "deep_one_ravager", "undead_servant"]:
+		guard.units.append(UnitState.create(state.new_id(), content.get_unit(unit_id)))
+	assert_eq(Cult.strands(content, state, loom).size(), 6, "no undead")
+	assert_false(core.submit(CultOrderCommand.create(0, loom.id, "weave:abyssal_behemoth")).ok, "it takes 8")
+	assert_false(core.submit(CultOrderCommand.create(0, loom.id, "weave:militia")).ok)
+	assert_true(core.submit(CultOrderCommand.create(0, loom.id, "weave:deep_one_devourer")).ok)
+	var left: Dictionary[String, int] = {}
+	for army: ArmyState in state.armies_at(loom.pos):
+		for unit: UnitState in army.units:
+			left[unit.def_id] = (left[unit.def_id] if left.has(unit.def_id) else 0) + 1
+	assert_eq(left["deep_one_devourer"], 1)
+	assert_eq(left["deep_one_reefguard"], 1, "the strongest stays")
+	assert_false(left.has("deep_one_ravager"))
+	for _more: int in 8:
+		guard.units.append(UnitState.create(state.new_id(), content.get_unit("deep_one_ravager")))
+	assert_false(core.submit(CultOrderCommand.create(0, loom.id, "weave:abyssal_behemoth")).ok, "one a month")
+
+
+func test_a_reef_guards_what_is_near_against_others() -> void:
+	var nets: SiteState = _built(NETS)
+	var reef: SiteState = _built("bone_reef")
+	assert_eq(_held(reef), 0, "the captives are the reef")
+	reef.pos = WorldPos.at(sea, nets.pos.cell + Vector2i(2, 0))
+	var foe: ArmyState = TestFixtures.add_army(core, 1, home.pos.cell, {"captain": 1})
+	var foes: Array[ArmyState] = [foe]
+	assert_eq(Battle.Setting.at(content, state, nets.pos, foes).layout_id, "bone_reef")
+	reef.pos = WorldPos.at(sea, nets.pos.cell + Vector2i(3, 0))
+	assert_eq(Battle.Setting.at(content, state, nets.pos, foes).layout_id, "", "too far away")
+	reef.pos = WorldPos.at(sea, nets.pos.cell + Vector2i(1, 0))
+	nets.owner = 1
+	assert_eq(Battle.Setting.at(content, state, nets.pos, state.armies_of(0).slice(0, 1)).layout_id, "", "it does not guard others")
+	assert_eq(Array(content.battle_objects["bone_stinger"].spares), ["deep_one", "cultist", "undead"])
+
+
+func test_a_gate_keeps_the_pressure_off_its_holders_armies() -> void:
+	home.captives = {"human": 60}
+	var gate: SiteState = _built("deep_gate")
+	var deep: WorldPos = null
+	var map: WorldMap = state.worlds[sea]
+	for tile: int in map.tiles.size():
+		if content.get_terrain(map.palette[map.tiles[tile]]).harm_type == Perils.PRESSURE:
+			deep = WorldPos.at(sea, Vector2i(tile % map.width, floori(float(tile) / map.width)))
+			break
+	if deep == null:
+		map.palette[map.tiles[gate.pos.cell.y * map.width + gate.pos.cell.x]] = "abyssal_plain"
+		deep = gate.pos.duplicate_pos()
+	var army: ArmyState = TestFixtures.add_army(core, 0, deep.cell, {"captain": 1})
+	army.pos = deep
+	gate.pos = WorldPos.at(sea, (deep.cell + Vector2i(30, 30)) % 64)
+	assert_not_null(Perils.exposed_to(content, state, army))
+	gate.pos = WorldPos.at(sea, deep.cell + (Vector2i(8, 0) if deep.cell.x < 32 else Vector2i(-8, 0)))
+	assert_null(Perils.exposed_to(content, state, army))
+	army.owner = 1
+	assert_not_null(Perils.exposed_to(content, state, army), "others feel it")
+
+
+func test_sleepers_dream_of_far_places_and_the_stars() -> void:
+	var cradle: SiteState = _built("dream_cradle")
+	state.fog = true
+	cradle.captives = {"human": 20}
+	var known: int = player.known_sites.size()
+	var dreams: Array[GameEvent] = Cult.month_passed(content, state).filter(func(event: GameEvent) -> bool: return event.type == GameEvent.DREAMT)
+	assert_eq(dreams.size(), 2, "one for every ten")
+	assert_gt(player.known_sites.size(), known)
+	for dream: GameEvent in dreams:
+		assert_true(Sight.explored(state, 0, WorldPos.from_dict(DictRead.get_dict(dream.data, "pos"))))
+	var thralls: SiteDef.Thralls = content.get_site(POOL).thralls
+	assert_true(Cult.reads_stars(content, state, 0))
+	var next: int = Cult.asked(state, thralls, 1)
+	state.turn += 1
+	assert_eq(Cult.asked(state, thralls), next)
+	cradle.captives.clear()
+	assert_false(Cult.reads_stars(content, state, 0), "nobody sleeps there")
+
+
+func test_a_hulk_holds_a_hundred_and_only_the_cult_builds_it() -> void:
+	var army: ArmyState = TestFixtures.add_army(core, 0, home.pos.cell, {"lesser_cultist": 1, "undead_servant": 4, "slave_hulk": 1})
+	assert_eq(Cult.room_of(content, army), 106)
+	assert_eq(Cult._drag_off(content, army, "human", 300), 106)
+	assert_true(BuildShipCommand.known_to(content, state, 0, content.get_unit("slave_hulk")))
+	assert_false(BuildShipCommand.known_to(content, state, 1, content.get_unit("slave_hulk")))
+	assert_true(BuildShipCommand.known_to(content, state, 1, content.get_unit("ship")))
+	builder.pos = home.pos.duplicate_pos()
+	builder.rest(content)
+	player.resources["iron"] = 50
+	assert_true(core.submit(BuildShipCommand.create(0, home.id, "slave_hulk")).ok)

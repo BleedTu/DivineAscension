@@ -43,8 +43,26 @@ class Thralls:
 	var offers: int = 0
 	var gain: Dictionary[String, int] = {}
 
+	## The captives brought for it are used up when it is begun.
+	var spent: bool = false
+	## A loom: the large units it makes of small Deep Ones, one a month.
+	var weaves: Array[Weave] = []
+	## A reef: its holder's armies and sites on the tiles so near fight behind this layout (data/battlefield.json) beneath the sea.
+	var layout: String = ""
+	## A reef or a gate: how many tiles it reaches. A gate keeps the weight of the deep sea off its holder's armies there.
+	var guards: int = 0
+	var gate: bool = false
+	## A cradle: every load of sleepers dreams of one far place a month, and next month's stars are known.
+	var dreams: bool = false
+
 	func is_pool() -> bool:
 		return not lots.is_empty()
+
+## So many small Deep Ones become one of these in a loom.
+class Weave:
+	var unit: String = ""
+	var takes: int = 1
+	var cost: Dictionary[String, int] = {}
 
 ## What may come out of a pool: so many (least, most) of these units (id -> share), as often as its weight among the lots.
 class Lot:
@@ -227,6 +245,17 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 			lot.units = _int_dict(DictRead.get_dict(given, "units"))
 			def.thralls.lots.append(lot)
 		def.thralls.fee = _int_dict(DictRead.get_dict(held, "fee"))
+		def.thralls.spent = DictRead.get_bool(held, "spent", false)
+		def.thralls.layout = DictRead.get_string(held, "layout")
+		def.thralls.guards = maxi(DictRead.get_int(held, "guards"), 0)
+		def.thralls.gate = DictRead.get_bool(held, "gate", false)
+		def.thralls.dreams = DictRead.get_bool(held, "dreams", false)
+		for given: Dictionary in DictRead.get_dict_array(held, "weaves"):
+			var weave: Weave = Weave.new()
+			weave.unit = DictRead.get_string(given, "unit")
+			weave.takes = maxi(DictRead.get_int(given, "takes", 1), 1)
+			weave.cost = _int_dict(DictRead.get_dict(given, "cost"))
+			def.thralls.weaves.append(weave)
 		def.thralls.offers = maxi(DictRead.get_int(held, "offers"), 0)
 		def.thralls.gain = _int_dict(DictRead.get_dict(held, "gain"))
 	if data.has("ships"):

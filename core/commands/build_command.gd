@@ -161,6 +161,8 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	Population.hire(content, state, site)
 	if building.thralls != null:
 		Cult.bring(content, state, site, building.thralls.build)
+		if building.thralls.spent:
+			site.captives.clear()
 	army.spend_all()
 	return [GameEvent.make(GameEvent.BUILDING_STARTED, {"player": player, "site": site.id, "army": army_id, "months": site.building})]
 

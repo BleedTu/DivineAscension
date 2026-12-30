@@ -101,6 +101,18 @@ static func explore(content: ContentDB, state: GameState, viewer: int, events: A
 					player.known_sites[site.id] = site.owner
 
 
+## [param player] learns what lies up to [param far] tiles around [param pos], and who holds it, as it is now.
+static func reveal(state: GameState, player: PlayerState, pos: WorldPos, far: int) -> void:
+	_fit(state, player.explored)
+	_mark(state, player.explored, [Vector4i(pos.cell.x, pos.cell.y, pos.world, far)] as Array[Vector4i])
+	for y: int in range(pos.cell.y - far, pos.cell.y + far + 1):
+		var half: int = _half_width(far, y - pos.cell.y)
+		for x: int in range(pos.cell.x - half, pos.cell.x + half + 1):
+			var site: SiteState = state.site_at(WorldPos.at(pos.world, Vector2i(x, y)))
+			if site != null:
+				player.known_sites[site.id] = site.owner
+
+
 ## Works out what [param player] sees, unless nothing changed since it was last asked.
 static func _look_around(content: ContentDB, state: GameState, player: PlayerState) -> void:
 	var key: Vector4i = Vector4i(ArmyState.moves, SiteState.changes, state.armies.size(), state.sites.size())

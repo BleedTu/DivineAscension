@@ -27,12 +27,19 @@ static func builds_at(content: ContentDB, site: SiteState) -> bool:
 	return def != null and def.ships != null and site.building == 0
 
 
+## Whether [param player_id] builds ships of kind [param def] at all: only a cult has some for captives.
+static func known_to(content: ContentDB, state: GameState, player_id: int, def: UnitDef) -> bool:
+	return def.holds == 0 or Cult.of(content, state.players[player_id]) != null
+
+
 func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var site: SiteState = state.get_site(site_id)
 	if site == null or site.owner != player:
 		return CommandResult.refused(Lang.t("You do not hold that site."))
 	var def: UnitDef = content.get_unit(unit_id)
 	if not builds_at(content, site) or def == null or def.carries == 0 or not content.get_site(site.def_id).ships.kinds.has(unit_id):
+		return CommandResult.refused(Lang.t("That ship cannot be built here."))
+	if not known_to(content, state, player, def):
 		return CommandResult.refused(Lang.t("That ship cannot be built here."))
 	if site.ship_turn == state.turn:
 		return CommandResult.refused(Lang.t("One ship a month is built here."))

@@ -128,6 +128,9 @@ const WATER_TURNED: String = "water_turned"
 ## count, pos}; an altar offered some: {player, site, count, pos}. The hero made a cultist of captives: {player, army, count, unit}. A cultist
 ## sacrificed some himself: {player, army, count (all since he last rose), unit (what he became, "": nothing yet)}.
 const POOL_SPAWNED: String = "pool_spawned"
+## A loom made a large Deep One of small ones: {player, site, count, unit, pos}. Somebody in a cradle dreamt of a place: {player, site, pos}.
+const FLESH_WOVEN: String = "flesh_woven"
+const DREAMT: String = "dreamt"
 const STARS_ASK: String = "stars_ask"
 const ALTAR_FED: String = "altar_fed"
 const CULTIST_MADE: String = "cultist_made"

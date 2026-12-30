@@ -119,8 +119,8 @@ func show_for(army: int) -> void:
 	_show_air(state, shown)
 	_show_aboard(state, shown)
 	_captives.visible = not shown.captives.is_empty()
-	_captives.text = Lang.t("Captives: %d / %d") % [Horde.count(shown.captives), shown.size()]
-	_captives.tooltip_text = Lang.t("Each soldier drags one along. At a dock of yours they are held when the month ends. Whoever beats this army sets them free.")
+	_captives.text = Lang.t("Captives: %d / %d") % [Horde.count(shown.captives), Cult.room_of(Game.content, shown)]
+	_captives.tooltip_text = Lang.t("Each soldier drags one along, a Slave Hulk holds 100. At a dock or pens of yours they are held when the month ends. Whoever beats this army sets them free.")
 	_move.visible = led and planned
 	_move.text = Lang.t("Go on with the plans (M)") if shown.waits else Lang.t("Move (M)")
 	_move.tooltip_text = Lang.t("This builder was sent away and waits. Now they go on with what is planned.") if shown.waits \

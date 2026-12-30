@@ -658,7 +658,7 @@ func _fill_battle() -> void:
 	_terrain_pick.tooltip_text = "Where it is fought. At sea, add a ship to a side"
 	setting.add_child(_terrain_pick)
 	var walls: OptionButton = _plain_picker()
-	for named: String in ["No wall", "Palisade (town)", "Stone wall (citadel)", "Guard tower", "Anemones (Naga city)", "Anemones (outpost)"]:
+	for named: String in ["No wall", "Palisade (town)", "Stone wall (citadel)", "Guard tower", "Anemones (Naga city)", "Anemones (outpost)", "Bone Reef (cult)"]:
 		walls.add_item(named)
 	walls.tooltip_text = "What the defenders stand behind"
 	setting.add_child(walls)
@@ -668,7 +668,7 @@ func _fill_battle() -> void:
 	var charge: Switch = Switch.new("Defenders charge from the gate", false)
 	_add(made_up, made_up.grid(1), charge)
 	_add(made_up, made_up.grid(1), _tile("swords", "Fight", "Shows the test battle", func() -> void:
-		arena.call(_attackers.text, _defenders.text, _picked(_terrain_pick), ["", "town_palisade", "citadel_walls", "guard_tower", "anemone_garden", "anemone_belt"][walls.selected], int(_battle_seed.value),
+		arena.call(_attackers.text, _defenders.text, _picked(_terrain_pick), ["", "town_palisade", "citadel_walls", "guard_tower", "anemone_garden", "anemone_belt", "bone_reef"][walls.selected], int(_battle_seed.value),
 			ArmyState.ORDER_SORTIE if charge.button_pressed else ArmyState.ORDER_AUTO)))
 	var again: Section = _section("Battle", "Replays")
 	_add(again, again.grid(1), _tile("restart", "Show the last battle again", "", func() -> void:

@@ -928,7 +928,7 @@ func _on_events(events: Array[GameEvent]) -> void:
 					var ritual: RitualDef = Game.content.get_ritual(DictRead.get_string(event.data, "ritual"))
 					_say("%s: %s" % [ritual.name, RitualMenu.describe(ritual)] if ritual != null else Lang.t("Ritual cast."))
 			GameEvent.CAPTIVES_TAKEN, GameEvent.WATER_TURNED, GameEvent.HERALD_CHANGED, GameEvent.CUBE_LOST, GameEvent.CUBE_RISEN, GameEvent.POOL_SPAWNED, GameEvent.ALTAR_FED, \
-					GameEvent.STARS_ASK, GameEvent.CULTIST_MADE, GameEvent.CULTIST_RITE:
+					GameEvent.STARS_ASK, GameEvent.CULTIST_MADE, GameEvent.CULTIST_RITE, GameEvent.FLESH_WOVEN, GameEvent.DREAMT:
 				if player_id == human:
 					var dreamt: String = cult_text(event)
 					_say(dreamt)
@@ -1668,6 +1668,12 @@ static func cult_text(event: GameEvent) -> String:
 			for unit_id: Variant in made:
 				came.append("%d x %s" % [DictRead.get_int(made, str(unit_id)), Game.content.get_unit(str(unit_id)).name])
 			return Lang.t("%d captives go into the pool. Out of it come: %s.") % [count, ", ".join(came)]
+		GameEvent.FLESH_WOVEN:
+			return Lang.t("%d Deep Ones go into the loom, and one comes out: %s.") % [count, Game.content.get_unit(DictRead.get_string(event.data, "unit")).name]
+		GameEvent.DREAMT:
+			var dreamt: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
+			return Lang.t("A sleeper dreams of a place he never saw: %s, at (%d, %d).") % [
+				Game.content.get_site(dreamt.def_id).name if dreamt != null else Lang.t("a ruin"), at.cell.x, at.cell.y]
 		GameEvent.STARS_ASK:
 			return Lang.t("The stars have moved: they ask the pool at (%d, %d) for %d captives.") % [at.cell.x, at.cell.y, count]
 		GameEvent.CULTIST_MADE:
