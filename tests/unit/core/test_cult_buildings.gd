@@ -59,6 +59,10 @@ func before_each() -> void:
 	state.fog = false
 	player = state.players[0]
 	home = state.get_site(player.home_site)
+	# These tests count what they put up themselves.
+	for pens: SiteState in state.sites_of(0):
+		if pens.def_id == "drowned_pens":
+			state.remove_site(pens.id)
 	builder = state.armies_of(0).filter(func(army: ArmyState) -> bool: return Builders.leads(content, army))[0]
 	sea = Depths.beneath(state, home.pos.world)
 	for resource: String in ["gold", "wood", "stone", "blue_gems"]:

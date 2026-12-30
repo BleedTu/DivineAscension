@@ -46,6 +46,9 @@ extends Node
 
 var _map_view: MapView
 var _camera: MapCamera
+## The world the camera looks at, and where it looked last on each: world -> tile.
+var _world_seen: int = -1
+var _looked_at: Dictionary[int, Vector2i] = {}
 var _hud: Hud
 var _replay: BattleReplay
 var _army_bar: ArmyBar
@@ -330,17 +333,25 @@ func _cast(command: CastRitualCommand) -> void:
 
 
 func _on_game_started() -> void:
+	_world_seen = -1
+	_looked_at.clear()
 	_on_world_changed(_map_view.world_index)
 
 
-## Fits the camera to the shown world and centres it on the selected army when it is there.
+## Fits the camera to the shown world and centres it on the selected army when it is there, else where the player finds their way ([Bearings]).
 func _on_world_changed(world: int) -> void:
 	if Game.core == null:
 		return
+	var from: Vector2i = Vector2i((_camera.position / MapView.TILE).floor())
+	if _world_seen >= 0:
+		_looked_at[_world_seen] = from
 	_camera.bounds = Rect2(Vector2.ZERO, _map_view.world_size())
 	var army: ArmyState = Game.core.state.get_army(_map_view.selected_army)
 	var on_this_world: bool = army != null and army.pos.world == world
-	_camera.focus(_map_view.cell_center(army.pos.cell) if on_this_world else _map_view.world_size() * 0.5)
+	var cell: Vector2i = army.pos.cell if on_this_world else Bearings.landing(Game.content, Game.core.state, world, _world_seen, from if _world_seen >= 0 else Bearings.NOWHERE,
+		_looked_at[world] if _looked_at.has(world) else Bearings.NOWHERE)
+	_world_seen = world
+	_camera.focus(_map_view.cell_center(cell))
 
 
 ## Shows [param army_id]'s troops with your other armies on its tile, lined up on the tile's battlefield.

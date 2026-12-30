@@ -26,6 +26,11 @@ extends RefCounted
 ##   Whoever uses it becomes the Herald ([method awaken]): at his first level and with none of the sacrifices, but with all his experience.
 
 
+## Where a cult has its first places beneath the sea, tried in this order: at least so many tiles from the sites of others (x), at most so many from its
+## home (y), and in no region that somebody else commands (z: 1).
+const BELOW: Array[Vector3i] = [Vector3i(4, 10, 1), Vector3i(2, 16, 1), Vector3i(3, 40, 1), Vector3i(1, 60, 0)]
+
+
 ## The cult of [param player]; null for every other faction.
 static func of(content: ContentDB, player: PlayerState) -> CultDef:
 	var faction: FactionDef = content.get_faction(player.faction_id) if player != null else null
@@ -50,6 +55,52 @@ static func start(content: ContentDB, state: GameState) -> void:
 			if leader != null and cult.is_hero(leader.def_id):
 				_hand_over(content, state, cult, army, leader)
 				break
+
+
+## What a cult has beneath the sea from the start ([member CultDef.below]): on free ground nearest to its home, away from the sites of others, finished and
+## with captives. Run when everything else beneath the sea is there.
+static func start_below(content: ContentDB, state: GameState) -> void:
+	for player: PlayerState in state.players:
+		var cult: CultDef = of(content, player)
+		var home: SiteState = state.get_site(player.home_site) if cult != null else null
+		var below: int = Depths.beneath(state, home.pos.world) if home != null else -1
+		if below < 0 or cult.below.is_empty():
+			continue
+		# The others stand near the first.
+		var near: WorldPos = WorldPos.at(below, home.pos.cell)
+		for site_id: String in cult.below:
+			for _one: int in cult.below[site_id]:
+				var at: WorldPos = _free_below(content, state, player.id, content.get_site(site_id), near)
+				if at == null:
+					break
+				var site: SiteState = SiteState.create(state.new_id(), content.get_site(site_id), at)
+				site.owner = player.id
+				if cult.below_captives > 0:
+					site.captives[content.regions.people_race] = cult.below_captives
+				state.sites[site.id] = site
+				near = at
+		if state.regions:
+			RegionControl.settle(content, state, player.id)
+
+
+## The free tile nearest to [param near] on which [param kind] can stand, with no site beside it, by the rules of [constant BELOW]; null for none.
+static func _free_below(content: ContentDB, state: GameState, player: int, kind: SiteDef, near: WorldPos) -> WorldPos:
+	var map: WorldMap = state.worlds[near.world]
+	for rule: Vector3i in BELOW:
+		for ring: int in rule.y + 1:
+			for y: int in range(-ring, ring + 1):
+				for x: int in range(-ring, ring + 1) if absi(y) == ring else ([-ring, ring] as Array[int]):
+					var at: WorldPos = WorldPos.at(near.world, near.cell + Vector2i(x, y))
+					if not map.in_bounds(at.cell) or not kind.build.terrain.has(map.terrain_at(at.cell)) or not state.armies_at(at).is_empty() \
+							or not state.sites_within(at.world, Rect2i(at.cell - Vector2i.ONE, Vector2i(3, 3))).is_empty():
+						continue
+					var ruler: int = Population.commander_of(content, state, at.world, state.worlds[at.world].regions.region_at(at.cell)) if rule.z == 1 and state.regions else player
+					if ruler != player and ruler != GameState.NOBODY:
+						continue
+					var around: Rect2i = Rect2i(at.cell - Vector2i.ONE * rule.x, Vector2i.ONE * (rule.x * 2 + 1))
+					if state.sites_within(at.world, around).all(func(other: SiteState) -> bool: return other.owner == player):
+						return at
+	return null
 
 
 static func _hand_over(content: ContentDB, state: GameState, cult: CultDef, army: ArmyState, unit: UnitState) -> void:

@@ -509,7 +509,24 @@ func focus(pos: WorldPos) -> void:
 	focus_changed.emit()
 
 
-## Selects the current player's next army (in id order), wrapping around.
+## Goes to the selected army, wherever it is; without one to the nearest army or site of the player on this world, else to their home.
+func find_own() -> void:
+	var state: GameState = Game.core.state
+	var army: ArmyState = state.get_army(selected_army)
+	if army != null and army.owner == state.current().id:
+		go_to(army.pos)
+		return
+	var camera: Camera2D = get_viewport().get_camera_2d()
+	var here: Vector2i = Vector2i((to_local(camera.global_position) / TILE).floor()) if camera != null else Vector2i.ZERO
+	var place: WorldPos = Bearings.nearest(Bearings.own_places(state, world_index), here)
+	var home: SiteState = state.get_site(state.current().home_site)
+	if place == null and home != null and home.owner == state.current().id:
+		place = home.pos
+	if place != null:
+		go_to(place)
+
+
+## Selects the current player's next army (in id order), wrapping around, and shows where it is.
 func select_next_army() -> void:
 	var own: Array[ArmyState] = Game.core.state.armies_of(Game.core.state.current().id)
 	if own.is_empty():
@@ -519,6 +536,7 @@ func select_next_army() -> void:
 		if own[i].id == selected_army:
 			next_index = (i + 1) % own.size()
 	select_army(own[next_index].id)
+	go_to(own[next_index].pos)
 
 
 func _on_game_started() -> void:

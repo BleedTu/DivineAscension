@@ -114,8 +114,24 @@ func tooltip_of(index: int) -> String:
 		var extra: String = describe.call(index)
 		if not extra.is_empty():
 			lines.append(extra)
+	var own: String = own_text(index)
+	if not own.is_empty():
+		lines.append(own)
 	lines.append(Lang.t("Left click: go there.  Right click: about this world."))
 	return "\n".join(lines)
+
+
+## How many armies and sites the player has on world [param index]; "" for none.
+static func own_text(index: int) -> String:
+	var state: GameState = Game.core.state
+	var armies: int = state.armies_of(state.current().id).filter(func(army: ArmyState) -> bool: return army.pos.world == index).size()
+	var sites: int = state.sites_of(state.current().id).filter(func(site: SiteState) -> bool: return site.pos.world == index).size()
+	var parts: PackedStringArray = PackedStringArray()
+	if armies > 0:
+		parts.append(Lang.n("%d army of yours", "%d armies of yours", armies) % armies)
+	if sites > 0:
+		parts.append(Lang.n("%d site of yours", "%d sites of yours", sites) % sites)
+	return ", ".join(parts)
 
 
 ## "Above the Mortal Realm" for a subworld, "" for a world of its own.
@@ -162,5 +178,9 @@ class Planet:
 		if texture != null:
 			var tint: Color = Color.WHITE if shown or _hovered else Color(0.8, 0.8, 0.8)
 			draw_texture_rect(texture, Rect2(Vector2.ZERO, size), false, tint)
+		if not WorldBar.own_text(world).is_empty():
+			# Somebody of the player is there.
+			draw_circle(Vector2(size.x - 9.0, size.y - 9.0), 6.0, Color(0.1, 0.09, 0.08))
+			draw_circle(Vector2(size.x - 9.0, size.y - 9.0), 4.0, Color(0.55, 0.95, 0.5))
 		if shown:
 			draw_arc(middle, size.x * 0.5 - 1.0, 0.0, TAU, 40, Color(1.0, 0.85, 0.45), 2.0, true)

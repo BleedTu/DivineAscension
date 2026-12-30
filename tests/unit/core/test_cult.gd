@@ -61,6 +61,17 @@ func test_newly_turned_guard_the_dock_and_the_herald_stays_veiled() -> void:
 	assert_true(Veil.hides(core.content, state, herald), "nobody sees the Herald")
 
 
+func test_two_pens_beneath_the_sea_belong_to_it_from_the_start() -> void:
+	var pens: Array[SiteState] = state.sites_of(0).filter(func(site: SiteState) -> bool: return site.def_id == "drowned_pens")
+	assert_eq(pens.size(), 2)
+	for site: SiteState in pens:
+		assert_eq(site.pos.world, Depths.beneath(state, home.pos.world))
+		assert_eq([site.building, Horde.count(site.captives)], [0, 10])
+		var map: RegionMap = state.worlds[site.pos.world].regions
+		assert_gt(map.share_at(0, map.tile_of(site.pos.cell)), 50, "the ground is theirs")
+	assert_lt(Bands._gap(pens[0].pos, pens[1].pos), 12, "near each other")
+
+
 func test_nobody_gets_the_cult_as_an_opponent_unasked() -> void:
 	for faction_id: String in content.faction_order:
 		assert_ne(Game.default_setup(1, faction_id, 64).seats[1].faction_id, "sunken_cult")
