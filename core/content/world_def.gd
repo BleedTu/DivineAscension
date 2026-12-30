@@ -145,6 +145,8 @@ var noise_frequency: float = 0.09
 var edge_sea: bool = true
 var elevation_bands: Array[Band] = []
 var lowland_bands: Array[Band] = []
+## The islands in the ocean around the land; null for none.
+var islands: IslandsDef = null
 ## Heat from north to south and the biomes it brings; null for none.
 var climate: ClimateDef = null
 ## Terrain players prefer to start on.
@@ -212,6 +214,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldDef:
 	def.lowland_bands = read_bands(generator, "lowland_bands")
 	if generator.has("climate"):
 		def.climate = ClimateDef.from_dict(DictRead.get_dict(generator, "climate"), def.id, errors)
+	if generator.has("islands"):
+		def.islands = IslandsDef.from_dict(DictRead.get_dict(generator, "islands"), def.id, errors)
 	def.start_terrain = DictRead.get_string(generator, "start_terrain")
 	def.min_land_share = DictRead.get_float(generator, "min_land_share", 0.35)
 	def.start_site = DictRead.get_string(generator, "start_site")
@@ -306,6 +310,10 @@ func referenced_sites() -> PackedStringArray:
 		ids.append_array(rule.ring)
 	if not start_site.is_empty():
 		ids.append(start_site)
+	if islands != null:
+		for kind: IslandsDef.Kind in islands.kinds:
+			for place: IslandsDef.Place in kind.places:
+				ids.append_array(place.sites)
 	return ids
 
 

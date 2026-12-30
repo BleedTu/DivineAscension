@@ -56,6 +56,8 @@ var fuses: String = ""
 var makes_commander: bool = false
 ## Whoever uses it, a commander, becomes the hero of a cult ([method Cult.awaken]).
 var makes_hero: bool = false
+## The hero of a cult who uses it reaches his next level ([member CultDef.Level.item]).
+var raises_hero: bool = false
 ## A shovel: an army digs up with it what is buried where it stands ([Treasures]).
 var digs: bool = false
 ## A map: it marks for its reader where something of this kind of site is buried ([Treasures]).
@@ -88,6 +90,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> ItemDef:
 	def.fuses = DictRead.get_string(data, "fuses")
 	def.makes_commander = DictRead.get_bool(data, "makes_commander", false)
 	def.makes_hero = DictRead.get_bool(data, "makes_hero", false)
+	def.raises_hero = DictRead.get_bool(data, "raises_hero", false)
 	def.digs = DictRead.get_bool(data, "digs", false)
 	def.shows = DictRead.get_string(data, "shows")
 	def.description = DictRead.get_string(data, "description")

@@ -9,6 +9,8 @@ const PATH: String = "user://settings.cfg"
 static var preview_attacks: bool = true
 ## Whether the key help shows along the bottom of the map (F1).
 static var show_controls: bool = false
+## Whether the overview map shows in the corner of the map (N).
+static var overview_map: bool = true
 ## The language text is shown in ([Lang]): "en", or a locale with a lang/<locale>.json file.
 static var language: String = Lang.ENGLISH
 
@@ -23,6 +25,8 @@ static func load_settings() -> void:
 	language = locale if locale is String else Lang.ENGLISH
 	var controls: Variant = file.get_value("interface", "show_controls", false)
 	show_controls = controls if controls is bool else false
+	var overview: Variant = file.get_value("interface", "overview_map", true)
+	overview_map = overview if overview is bool else true
 
 
 static func save_settings() -> void:
@@ -31,4 +35,5 @@ static func save_settings() -> void:
 	file.set_value("battle", "preview_attacks", preview_attacks)
 	file.set_value("interface", "language", language)
 	file.set_value("interface", "show_controls", show_controls)
+	file.set_value("interface", "overview_map", overview_map)
 	file.save(PATH)

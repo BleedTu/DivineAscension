@@ -27,6 +27,8 @@ var inlet_width: Vector2 = Vector2(2, 8)
 ## many tiles broad the one bridge of land across it is.
 var strait: Vector2 = Vector2.ZERO
 var bridge: int = 6
+## How many islands there are, least and most, instead of the usual number ([IslandsDef]); (0, 0): that.
+var islands: Vector2i = Vector2i.ZERO
 
 
 static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldTypeDef:
@@ -52,6 +54,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> WorldTypeD
 	var parting: Dictionary = DictRead.get_dict(data, "strait")
 	def.strait = _span(parting, "size", 0.5)
 	def.bridge = clampi(DictRead.get_int(parting, "bridge", def.bridge), 1, 40)
+	def.islands = IslandsDef.span(data, "islands", def.islands)
 	if def.id.is_empty():
 		errors.append("world type without an id")
 	if def.channels > 1 and def.ford.is_empty():

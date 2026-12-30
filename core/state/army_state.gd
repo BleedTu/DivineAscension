@@ -108,9 +108,15 @@ var posse: int = 0
 var within: bool = false
 ## People a cult's army drags along, by race ([Cult]); bands have theirs in [member BandState.captives].
 var captives: Dictionary[String, int] = {}
+## The long ritual its commander is in the middle of ([Rites]); null for none.
+var rite: RiteState = null
 ## Whether its Deep Ones eat the people around it each month, and whether they drag them off ([Hunger]).
 var eats: bool = false
 var takes: bool = false
+## The last month in which everybody sees it although it is veiled ([Veil]).
+var bared: int = -1
+## Action points more this month, by the favour of the tide ([method Offering.turn_tides]).
+var tide: int = 0
 ## Traits every unit of the army has while in it (data/traits.json id -> months left, 0: for good; [Traits]).
 var traits: Dictionary[String, int] = {}
 ## For independents that move over the map: what they are up to ([Bands]). Null for everyone else. Setting it keeps [GameState]'s list of them right.
@@ -305,7 +311,7 @@ func max_ap(content: ContentDB) -> int:
 	var unladen: bool = plain and bearers.is_empty()
 	var seen: String = ""
 	if unladen and asleep():
-		return pace_asleep(content)
+		return pace_asleep(content) + tide
 	for unit: UnitState in units:
 		# Experience makes nobody faster ([method UnitDef.raised]).
 		if unladen and unit.def_id == seen and unit.traits.is_empty():
@@ -328,7 +334,7 @@ func max_ap(content: ContentDB) -> int:
 	if ship > 0:
 		slowest = ship
 	slowest += Items.army_move(content, self)
-	return maxi(slowest, 1) if not is_empty() else 0
+	return maxi(slowest, 1) + tide if not is_empty() else 0
 
 
 ## [method max_ap] while its units are only counted and nothing but their kinds decides it.
@@ -362,7 +368,7 @@ func _own_ap(content: ContentDB, pace: int) -> int:
 	var base: UnitDef = content.get_unit(leader.def_id)
 	var now: UnitDef = Traits.fighting_def(content, self, leader)
 	var own: int = maxi(base.move if base != null else 1, now.move if now != null else 1)
-	return maxi(own + Items.army_move(content, self), pace)
+	return maxi(own + Items.army_move(content, self) + tide, pace)
 
 
 ## Points left this month for rituals and building: those to walk with and the restricted ones.
@@ -525,12 +531,18 @@ func to_dict() -> Dictionary:
 		data["waits"] = true
 	if not traits.is_empty():
 		data["traits"] = traits.duplicate()
+	if rite != null:
+		data["rite"] = rite.to_dict()
 	if not captives.is_empty():
 		data["captives"] = captives.duplicate()
 	if eats:
 		data["eats"] = true
 	if takes:
 		data["takes"] = true
+	if tide > 0:
+		data["tide"] = tide
+	if bared >= 0:
+		data["bared"] = bared
 	if posse > 0:
 		data["posse"] = posse
 	if band != null:
@@ -581,7 +593,11 @@ static func from_dict(data: Dictionary) -> ArmyState:
 	army.traits = UnitState.traits_from(DictRead.get_dict(data, "traits"))
 	army.eats = DictRead.get_bool(data, "eats")
 	army.takes = DictRead.get_bool(data, "takes")
+	army.tide = maxi(DictRead.get_int(data, "tide"), 0)
+	army.bared = DictRead.get_int(data, "bared", -1)
 	army.posse = maxi(DictRead.get_int(data, "posse"), 0)
+	if data.has("rite"):
+		army.rite = RiteState.from_dict(DictRead.get_dict(data, "rite"))
 	army.captives = RegionMap.people_from(DictRead.get_dict(data, "captives"))
 	if data.has("band"):
 		army.band = BandState.from_dict(DictRead.get_dict(data, "band"))

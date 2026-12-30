@@ -53,6 +53,9 @@ var _help: Label
 var _help_button: Button
 ## Picks the map view ([MapVision], C), and what its colours mean above it; shown only in games with regions.
 var _vision_button: MenuButton
+## The overview map in the lower left corner, and the button on it that hides it and shows it (N).
+var _overview: OverviewMap
+var _overview_button: IconButton
 var _legend: PanelContainer
 var _legend_text: Label
 var _legend_scale: TextureRect
@@ -95,6 +98,8 @@ func _ready() -> void:
 	# Only the world bar and the status bar change with the world shown.
 	map_view.world_changed.connect(func(_world: int) -> void:
 		_world_bar.refresh()
+		_place_visions()
+		_overview.refresh()
 		_on_hover(_hovered))
 
 
@@ -112,8 +117,23 @@ func _place_message() -> void:
 	_layout.place_message()
 
 
+## [param text] in as many lines as it takes to stay well inside the window.
+func _in_lines(text: String) -> String:
+	var font: Font = _message.get_theme_font("font")
+	var font_size: int = _message.get_theme_font_size("font_size")
+	var widest: float = get_viewport().get_visible_rect().size.x * 0.75
+	var lines: PackedStringArray = PackedStringArray([""])
+	for word: String in text.split(" "):
+		var longer: String = word if lines[-1].is_empty() else lines[-1] + " " + word
+		if font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > widest and not lines[-1].is_empty():
+			lines.append(word)
+		else:
+			lines[-1] = longer
+	return "\n".join(lines)
+
+
 func show_message(text: String) -> void:
-	_message.text = text
+	_message.text = _in_lines(text)
 	_message.visible = true
 	_message_time = MESSAGE_SECONDS
 	_place_message()
@@ -137,6 +157,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			return
 		KEY_TAB:
 			map_view.select_next_army()
+		KEY_SPACE:
+			map_view.find_own()
 		KEY_PAGEUP:
 			map_view.step_world(-1)
 		KEY_PAGEDOWN:
@@ -158,6 +180,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_C:
 			var visions: PackedStringArray = MapVision.ids()
 			show_vision(visions[(visions.find(map_view.regions.vision) + 1) % visions.size()])
+		KEY_N:
+			show_overview(not UserSettings.overview_map)
 		KEY_F1:
 			show_controls(not _help.visible)
 		KEY_P:
@@ -258,6 +282,11 @@ func _build() -> void:
 	end_turn_button = _button(Lang.t("End turn"), _end_turn, "Enter")
 	bar.add_child(end_turn_button)
 
+	# Beneath everything else on the map screen.
+	var pointers: WayPointers = WayPointers.new()
+	pointers.map_view = map_view
+	root.add_child(pointers)
+	root.move_child(pointers, 0)
 	_world_bar = WorldBar.new()
 	_world_bar.map_view = map_view
 	_world_bar.describe = wilds_line
@@ -316,7 +345,7 @@ func _build() -> void:
 	_help = _outlined_label(12)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	_help.text = Lang.t("Right click: select an army, again: its troops, others' troops: look at them, a site: all about it, on the ground: drop the way or the selection   Left click: look at a tile, or draw the way there, again: go   Shift+click: select more armies   WASD / arrows / middle drag: pan\nTab: next army   M: move on   Q / T / U / I / E: rituals, troops, equipment, stats, through a portal   B: recruit   V: build   K: economy   R: report   G: goals   O: relations   P: Empire   C: map view   L: chronicle   PgUp / PgDn: switch world   Wheel: zoom   F3: fps")
+	_help.text = Lang.t("Right click: select an army, again: its troops, others' troops: look at them, a site: all about it, on the ground: drop the way or the selection   Left click: look at a tile, or draw the way there, again: go   Shift+click: select more armies   WASD / arrows / middle drag: pan\nTab: next army   Space: back to your army   N: overview map   M: move on   Q / T / U / I / E: rituals, troops, equipment, stats, through a portal   B: recruit   V: build   K: economy   R: report   G: goals   O: relations   P: Empire   C: map view   L: chronicle   PgUp / PgDn: switch world   Wheel: zoom   F3: fps")
 	root.add_child(_help)
 	_help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 	_help_button = _button(Lang.t("Controls (F1)"), func() -> void: show_controls(not _help.visible))
@@ -325,11 +354,13 @@ func _build() -> void:
 	_help_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_help_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
 	_build_visions(root)
+	_build_overview(root)
 	show_controls(UserSettings.show_controls, false)
 
 	_fps = FpsLabel.add_to(root, 58)
 
 	_message = _outlined_label(20)
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.visible = false
 	root.add_child(_message)
 
@@ -396,11 +427,12 @@ func _build_layout(root: Control) -> void:
 	_layout = HudLayout.new()
 	_layout.root = root
 	_layout.rebellion = _rebellion_bars
-	_layout.corner = _vision_button
+	_layout.corner = (_overview as Control) if _overview.visible else (_vision_button as Control)
 	_layout.inspector = _tile_info
 	_layout.goals = _goal_banner
 	_layout.help = _help
 	_layout.message = _message
+	root.resized.connect(_place_visions)
 	for moved: Control in [root, _rebellion_bars, _tile_info]:
 		moved.resized.connect(_place_soon)
 	_tile_info.visibility_changed.connect(_place_soon)
@@ -414,6 +446,50 @@ func _place_soon() -> void:
 
 
 ## The map view button and its legend, bottom left.
+func _build_overview(root: Control) -> void:
+	_overview = OverviewMap.new()
+	_overview.map_view = map_view
+	_overview.visible = UserSettings.overview_map
+	root.add_child(_overview)
+	_overview.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_overview_button = IconButton.make("overview_map", 26.0, func() -> void: show_overview(not UserSettings.overview_map))
+	_overview_button.explain(Lang.t("Overview map"), Lang.t("The whole world, as far as you know it. Click in it to look there. Gold: your armies, the others: your sites."), "N")
+	_overview_button.lit = UserSettings.overview_map
+	root.add_child(_overview_button)
+	_overview_button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+
+
+## Shows or hides the overview map, now and ([param remember]) in later games.
+func show_overview(on: bool, remember: bool = true) -> void:
+	_overview.visible = on
+	_overview_button.lit = on
+	UserSettings.overview_map = on
+	if remember:
+		UserSettings.save_settings()
+	_place_visions()
+	_overview.refresh()
+	_layout.place()
+
+
+## Above the buttons in the lower left corner; its button on it, or alone in its place.
+func _place_overview() -> void:
+	var tiles: Vector2i = map_view.map_size_tiles() if Game.core != null else Vector2i.ONE
+	var big: Vector2 = OverviewMap.size_for(get_viewport().get_visible_rect().size.y, tiles)
+	var bottom: float = _help_button.offset_top - 8.0
+	_overview.offset_left = 10.0
+	_overview.offset_right = 10.0 + big.x
+	_overview.offset_bottom = bottom
+	_overview.offset_top = bottom - big.y
+	_overview.queue_redraw()
+	var side: float = 26.0
+	_overview_button.offset_left = _overview.offset_right - side if _overview.visible else 8.0
+	_overview_button.offset_right = _overview_button.offset_left + side
+	_overview_button.offset_top = _overview.offset_top if _overview.visible else bottom + 2.0 - side
+	_overview_button.offset_bottom = _overview_button.offset_top + side
+	if _layout != null:
+		_layout.corner = (_overview as Control) if _overview.visible else (_vision_button as Control)
+
+
 func _build_visions(root: Control) -> void:
 	_vision_button = MenuButton.new()
 	_vision_button.flat = false
@@ -496,7 +572,9 @@ func _place_visions() -> void:
 	_legend.reset_size()
 	_legend.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
 	var height: float = _legend.size.y
-	_legend.offset_bottom = _help_button.offset_top - 6.0
+	if _overview_button != null:
+		_place_overview()
+	_legend.offset_bottom = (_overview_button.offset_top if _overview_button != null else _help_button.offset_top) - 6.0
 	_legend.offset_top = _legend.offset_bottom - height
 
 
@@ -592,6 +670,8 @@ func _refresh() -> void:
 	_vision_button.visible = state.regions
 	_show_vision_choice()
 	_world_bar.refresh()
+	_place_visions()
+	_overview.refresh()
 	_rebellion_bars.refresh()
 	if _rebellion_window.visible:
 		_rebellion_window.refresh()
@@ -769,7 +849,8 @@ func _on_events(events: Array[GameEvent]) -> void:
 			GameEvent.ATTACK_ORDERED:
 				if DictRead.get_int(event.data, "owner") == human:
 					show_message(Lang.t("Attack ordered: the battle is fought when the month ends."))
-				elif DictRead.get_int(event.data, "owner") == GameState.NEUTRAL or _are_rebels(DictRead.get_int(event.data, "owner")):
+				elif DictRead.get_int(event.data, "owner") == GameState.NEUTRAL or _are_rebels(DictRead.get_int(event.data, "owner")) \
+						or Pirates.is_seat(Game.content, Game.core.state, DictRead.get_int(event.data, "owner")):
 					var warning: String = _threat_text(event.data, human)
 					if not warning.is_empty():
 						_say(warning)
@@ -818,6 +899,17 @@ func _on_events(events: Array[GameEvent]) -> void:
 				if player_id == human:
 					var gone: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
 					_say(Lang.t("The kelp caravan of %s did not come back. The next one is bigger and better guarded.") % (TownNames.of(Game.content, gone) if gone != null else ""))
+			GameEvent.MERCHANTS_PAID, GameEvent.CARAVAN_HOME, GameEvent.MERCHANTS_BANNED, GameEvent.CARAVAN_RAISED, GameEvent.MERCHANTS_BACK:
+				if player_id == human:
+					var trade_news: String = trade_text(event)
+					if event.type != GameEvent.MERCHANTS_PAID:
+						_say(trade_news)
+					_chronicle.add(trade_news)
+			GameEvent.PIRATES_PAID, GameEvent.PIRATES_HIRED, GameEvent.SLAVES_BOUGHT, GameEvent.PIRATES_BACK:
+				if player_id == human:
+					var pirate_news: String = pirate_text(event)
+					_say(pirate_news)
+					_chronicle.add(pirate_news)
 			GameEvent.SHIP_BUILT:
 				if player_id == human:
 					var berth: WorldPos = WorldPos.from_dict(DictRead.get_dict(event.data, "pos"))
@@ -932,15 +1024,29 @@ func _on_events(events: Array[GameEvent]) -> void:
 			GameEvent.RITUAL_CAST:
 				if player_id == human:
 					var ritual: RitualDef = Game.content.get_ritual(DictRead.get_string(event.data, "ritual"))
-					_say("%s: %s" % [ritual.name, RitualMenu.describe(ritual)] if ritual != null else Lang.t("Ritual cast."))
+					var caster: ArmyState = Game.core.state.get_army(DictRead.get_int(event.data, "army"))
+					if ritual != null and ritual.kind == RitualDef.WAKE and caster != null and caster.rite != null:
+						_say("%s: %s" % [ritual.name, RitualMenu.rite_going(caster)])
+					else:
+						_say("%s: %s" % [ritual.name, RitualMenu.describe(ritual)] if ritual != null else Lang.t("Ritual cast."))
 			GameEvent.CAPTIVES_TAKEN, GameEvent.WATER_TURNED, GameEvent.HERALD_CHANGED, GameEvent.CUBE_LOST, GameEvent.CUBE_RISEN, GameEvent.POOL_SPAWNED, GameEvent.ALTAR_FED, \
-					GameEvent.STARS_ASK, GameEvent.CULTIST_MADE, GameEvent.CULTIST_RITE, GameEvent.FLESH_WOVEN, GameEvent.DREAMT:
+					GameEvent.STARS_ASK, GameEvent.CULTIST_MADE, GameEvent.CULTIST_RITE, GameEvent.FLESH_WOVEN, GameEvent.DREAMT, \
+					GameEvent.STARS_READ, GameEvent.OFFERING_ANSWERED, GameEvent.GOD_TOOK_BACK, GameEvent.ANCIENTS_JOINED, GameEvent.LOST_JOINED, GameEvent.GHOULS_ROSE, GameEvent.RITE_BROKEN, \
+					GameEvent.RUINS_SEARCHED:
+				if event.type == GameEvent.LOST_JOINED and DictRead.get_int(event.data, "from", -99) == human:
+					var gone_over: int = DictRead.get_int(event.data, "count")
+					var bad_news: String = Lang.n("%d of your soldiers lost his mind in battle. He is a Deep One now and fights for %s.",
+						"%d of your soldiers lost their minds in battle. They are Deep Ones now and fight for %s.", gone_over) % [gone_over, _owner_name(player_id)]
+					_say(bad_news)
+					_chronicle.add(bad_news)
 				if player_id == human:
 					var dreamt: String = cult_text(event)
 					_say(dreamt)
-					if not [GameEvent.CAPTIVES_TAKEN, GameEvent.ALTAR_FED, GameEvent.STARS_ASK].has(event.type):
+					var in_vain: bool = event.type == GameEvent.RUINS_SEARCHED and DictRead.get_string(event.data, "item").is_empty()
+					if not in_vain and not [GameEvent.CAPTIVES_TAKEN, GameEvent.ALTAR_FED, GameEvent.STARS_ASK, GameEvent.STARS_READ].has(event.type):
 						_chronicle.add(dreamt)
-			GameEvent.AGENT_HID, GameEvent.SECRET_SITE_FOUND, GameEvent.AGENT_FOUND, GameEvent.TOWN_RISES:
+			GameEvent.AGENT_HID, GameEvent.SECRET_SITE_FOUND, GameEvent.AGENT_FOUND, GameEvent.TOWN_RISES, GameEvent.CHANGING_CAME, GameEvent.CHANGING_ROSE, \
+					GameEvent.SITE_SABOTAGED, GameEvent.CHANGING_FOUND, GameEvent.CHANGING_PURGED, GameEvent.VEIL_PIERCED, GameEvent.DOCK_FOUND, GameEvent.STRANGER_FELT:
 				var whispered: String = secret_text(event, human)
 				if not whispered.is_empty():
 					_say(whispered)
@@ -1333,7 +1439,41 @@ static func secret_text(event: GameEvent, human: int) -> String:
 	var mine: bool = DictRead.get_int(event.data, "player") == human
 	var hurt_us: bool = DictRead.get_int(event.data, "by", -1) == human
 	var cult: String = state.players[DictRead.get_int(event.data, "player")].name
+	var some: int = DictRead.get_int(event.data, "count")
+	var land: String = RegionInfo.name_of(DictRead.get_int(event.data, "world"), DictRead.get_int(event.data, "region")) if event.data.has("region") else ""
 	match event.type:
+		GameEvent.CHANGING_CAME when mine:
+			return Lang.n("%d person from %s has come to you in the night, and is a Deep One now.", "%d people from %s have come to you in the night, and are Deep Ones now.", some) % [some, land]
+		GameEvent.CHANGING_ROSE:
+			if mine:
+				return Lang.t("%s rises: %d Deep Ones stand beside your commander.") % [land, some]
+			if hurt_us:
+				return Lang.t("Horror in %s: %d of your people have become monsters, and fight for %s.") % [land, some, cult]
+		GameEvent.SITE_SABOTAGED:
+			if mine:
+				return Lang.t("%s lies in ruins and cannot be used until it is repaired.") % named
+			if hurt_us:
+				return Lang.t("Somebody set fire to %s in the night. A builder has to repair it. Who did it? Nobody knows.") % named
+		GameEvent.CHANGING_FOUND:
+			if mine:
+				return Lang.t("The ruler of %s has discovered those who are changing: %d of them.") % [land, some]
+			if hurt_us:
+				return Lang.t("%d people in %s are turning into something else, for %s. Click the region to decide what happens to them.") % [some, land, cult]
+		GameEvent.CHANGING_PURGED:
+			if mine:
+				return (Lang.t("%d of your changing were driven out of %s. They come to you.") if DictRead.get_bool(event.data, "out") else Lang.t("%d of your changing were killed in %s.")) % [some, land]
+		GameEvent.VEIL_PIERCED when mine:
+			return Lang.t("Somebody walked into your veiled army at (%d, %d), and sees it until the month ends.") % [at.cell.x, at.cell.y]
+		GameEvent.DOCK_FOUND:
+			if mine:
+				return Lang.t("Your hidden dock at (%d, %d) has been found. Everybody sees it now.") % [at.cell.x, at.cell.y]
+			if hurt_us:
+				return Lang.t("At (%d, %d) your people stumbled upon a dock nobody had seen before. It belongs to %s.") % [at.cell.x, at.cell.y, cult]
+		GameEvent.STRANGER_FELT:
+			if mine:
+				return Lang.t("The ruler of %s feels that somebody is there, but not who.") % land
+			if hurt_us:
+				return Lang.t("Somebody unknown wins influence in %s. Nobody has seen anyone.") % land
 		GameEvent.AGENT_HID when mine:
 			return Lang.t("He takes a room in %s, and a new name.") % named
 		GameEvent.SECRET_SITE_FOUND:
@@ -1564,6 +1704,8 @@ func worn_text(event: GameEvent) -> String:
 			told = Lang.t("The land dries out your Naga at (%d, %d): they need the sea.")
 		"eaten":
 			told = Lang.t("Something here eats your people, at (%d, %d).")
+		"salt":
+			told = Lang.t("Away from the sea the Herald withers, at (%d, %d).")
 		"drowning":
 			told = Lang.t("Your army at (%d, %d) has run out of air and drowns: it must come up at once.")
 		"water":
@@ -1696,6 +1838,42 @@ static func dynasty_text(event: GameEvent, viewer: int) -> String:
 	return Lang.t("%s have found the %s and brought it home.") % [seat.name, item.name] if by == seat.id else Lang.t("%s brought the %s home to %s.") % [state.players[by].name if by >= 0 else "", item.name, seat.name]
 
 
+## The news of merchants ([Merchants]) for the player they concern.
+static func trade_text(event: GameEvent) -> String:
+	var site: SiteState = Game.core.state.get_site(DictRead.get_int(event.data, "site"))
+	var place: String = TownNames.of(Game.content, site) if site != null else ""
+	match event.type:
+		GameEvent.MERCHANTS_PAID:
+			return Lang.t("Merchants trade in %s: %d gold for you.") % [place, DictRead.get_int(event.data, "gold")]
+		GameEvent.CARAVAN_HOME:
+			var goods: Dictionary[String, int] = {}
+			var held: Dictionary = DictRead.get_dict(event.data, "goods")
+			for good: Variant in held:
+				goods[str(good)] = DictRead.get_int(held, str(good))
+			return Lang.t("Your caravan is back at the %s and brings %s.") % [place, Economy.describe(goods)]
+		GameEvent.CARAVAN_RAISED:
+			return Lang.t("Your caravan is ready and sets out next month.")
+		GameEvent.MERCHANTS_BACK:
+			return Lang.t("The Merchant Guild has forgiven you. Its merchants come to you again.")
+	return Lang.t("You took the %s from the merchants. Their guild trades with you no more.") % place
+
+
+## The news of deals with the pirates ([Pirates]) for the player who made them.
+static func pirate_text(event: GameEvent) -> String:
+	var until: int = DictRead.get_int(event.data, "until")
+	match event.type:
+		GameEvent.PIRATES_PAID:
+			return Lang.t("The pirates take your gold and leave you alone until %s, Year %d.") % [Game.content.month_for_turn(until).name, Game.content.year_for_turn(until)]
+		GameEvent.PIRATES_HIRED:
+			return Lang.t("The pirates take your gold. Until %s, Year %d they go for %s.") % [Game.content.month_for_turn(until).name, Game.content.year_for_turn(until),
+				Game.core.state.players[DictRead.get_int(event.data, "against")].name]
+		GameEvent.SLAVES_BOUGHT:
+			var count: int = DictRead.get_int(event.data, "count")
+			return Lang.n("You bought %d slave from the pirates.", "You bought %d slaves from the pirates.", count) % count
+	return Lang.t("You attacked the pirates: your peace with them is over.") if DictRead.get_bool(event.data, "broken") \
+		else Lang.t("The peace you paid the pirates for is over. They come again, unless you pay again.")
+
+
 ## The news of how an NPC faction guards its land and lives in it ([Heartland], [Alarm], [Caravans], [Settlers]) for [param viewer]; "" when it does not
 ## concern them and they do not see it.
 static func realm_text(event: GameEvent, viewer: int) -> String:
@@ -1797,6 +1975,35 @@ static func cult_text(event: GameEvent) -> String:
 				Game.content.get_site(dreamt.def_id).name if dreamt != null else Lang.t("a ruin"), at.cell.x, at.cell.y]
 		GameEvent.STARS_ASK:
 			return Lang.t("The stars have moved: they ask the pool at (%d, %d) for %d captives.") % [at.cell.x, at.cell.y, count]
+		GameEvent.RUINS_SEARCHED:
+			var relic: ItemDef = Game.content.get_item(DictRead.get_string(event.data, "item"))
+			return Lang.t("The Herald has searched the ruins all month and found nothing.") if relic == null \
+				else Lang.t("The Herald has found it in the ruins: %s. Open his equipment and let him use it.") % relic.name
+		GameEvent.STARS_READ:
+			var phase: String = DictRead.get_string(event.data, "phase")
+			return Lang.t("The Deep One looks up for a long time. The stars tell it nothing.") if phase.is_empty() else RitualMenu.phase_text(phase, DictRead.get_int(event.data, "months"))
+		GameEvent.OFFERING_ANSWERED:
+			var given: TraitDef = Game.content.get_trait(DictRead.get_string(event.data, "trait"))
+			var answer: String = Lang.t("The god takes the Offering and is silent.")
+			if given != null:
+				answer = (Lang.t("The god blesses the Herald: %s.") if DictRead.get_bool(event.data, "good") else Lang.t("The god curses the Herald: %s.")) % given.name
+			return (Lang.t("The god hungers no more.") + " " if DictRead.get_bool(event.data, "fed") else "") + answer
+		GameEvent.GOD_TOOK_BACK:
+			var lost: TraitDef = Game.content.get_trait(DictRead.get_string(event.data, "trait"))
+			return Lang.t("The god has waited too long for another Offering and takes a blessing back: %s.") % lost.name if lost != null \
+				else Lang.t("The god has waited too long for another Offering, but the Herald has no blessing to lose.")
+		GameEvent.ANCIENTS_JOINED:
+			return Lang.n("%d of the ancient Deep Ones knew the Herald and follows him now.", "%d of the ancient Deep Ones knew the Herald and follow him now.", count) % count
+		GameEvent.RITE_BROKEN:
+			return Lang.t("The ritual is broken off. Nobody stands up again.")
+		GameEvent.GHOULS_ROSE:
+			var died: int = DictRead.get_int(event.data, "died")
+			if died < 0:
+				return Lang.n("%d of the dead stands up again: a ghoul.", "%d of the dead stand up again: ghouls.", count) % count
+			return Lang.n("The ritual is done: %d ghoul stands up.", "The ritual is done: %d ghouls stand up.", count) % count \
+				+ (" " + Lang.n("%d only died.", "%d only died.", died) % died if died > 0 else "")
+		GameEvent.LOST_JOINED:
+			return Lang.n("%d enemy lost his mind in battle. He is a Deep One now and fights for you.", "%d enemies lost their minds in battle. They are Deep Ones now and fight for you.", count) % count
 		GameEvent.CULTIST_MADE:
 			return Lang.t("%d captives die, and one stands up again: %s.") % [count, Game.content.get_unit(DictRead.get_string(event.data, "unit")).name]
 		GameEvent.CULTIST_RITE:
@@ -1813,7 +2020,9 @@ static func cult_text(event: GameEvent) -> String:
 		GameEvent.HERALD_CHANGED:
 			if DictRead.get_bool(event.data, "again"):
 				return Lang.t("He opens his eyes, and they are the Herald's. He remembers every ritual. The Cube begins to count anew.")
-			return Lang.t("The Cube has had enough. The Herald changes: level %d.") % DictRead.get_int(event.data, "level")
+			var level: int = DictRead.get_int(event.data, "level")
+			return Lang.t("The Cube has had enough. The Herald changes: level %d.") % level if level < 3 \
+				else Lang.t("The Cube takes it in. The Herald changes: he is a Deep One now, level %d.") % level
 		GameEvent.CUBE_LOST:
 			var months: int = DictRead.get_int(event.data, "months")
 			return Lang.n("The Herald is dead, and the Cube is gone. In %d month it swims up again, at a dock of yours or in the depths. Have a commander there.",
@@ -1926,6 +2135,9 @@ func _band_text(event: GameEvent, viewer: int) -> String:
 		parts.append(Lang.t("They took: %s.") % Economy.describe(taken))
 	if died > 0:
 		parts.append(Lang.n("%d person was killed.", "%d people were killed.", died) % died)
+	var dragged: int = DictRead.get_int(event.data, "people")
+	if dragged > 0:
+		parts.append(Lang.n("%d person was dragged off, to be sold as a slave.", "%d people were dragged off, to be sold as slaves.", dragged) % dragged)
 	if DictRead.get_bool(event.data, "lost"):
 		parts.append(Lang.t("You no longer hold it."))
 	return " ".join(parts)

@@ -33,6 +33,13 @@ class Region:
 	var moods: Dictionary[String, ClassMood] = {}
 	## How far each cult has corrupted it in secret, by player, in tenths of a percent ([Infiltration]).
 	var corruption: Dictionary[int, int] = {}
+	## Those who are changing, by player whose cult they belong to ([Changing]): how many tenths of a percent the ruler discovered, whether they come to
+	## the cult (1), and the month in which they last wrecked something.
+	var known: Dictionary[int, int] = {}
+	var comes: Dictionary[int, int] = {}
+	var struck: Dictionary[int, int] = {}
+	## Those whose control of it nobody else can put a name to, by player: whether its ruler felt it (1) ([Veil]).
+	var masked: Dictionary[int, int] = {}
 	## Points of happiness its people hold against each player whose Deep Ones ate of them; they fade ([Hunger]).
 	var eaten_by: Dictionary[int, int] = {}
 	## The last player the people obeyed (or nobody), [constant UNKNOWN_MASTER] when never looked at.
@@ -260,7 +267,7 @@ func to_dict() -> Dictionary:
 		for region: Region in list:
 			people.append([region.free.duplicate(), region.grown.duplicate(), 0, Array(region.history), region.start, region.fed,
 				region.hungry, region.elites.duplicate(), ClassMood.told(region.moods), region.obeys, Array(region.ruled), region.moved, Array(region.bound), _pairs(region.corruption),
-				_pairs(region.eaten_by)])
+				_pairs(region.eaten_by), [] if region.known.is_empty() and region.comes.is_empty() and region.struck.is_empty() and region.masked.is_empty() else [_pairs(region.known), _pairs(region.comes), _pairs(region.struck), _pairs(region.masked)]])
 		data["people"] = people
 	return data
 
@@ -270,6 +277,13 @@ static func _pairs(numbers: Dictionary[int, int]) -> Array:
 	for key: int in numbers:
 		told.append_array([key, numbers[key]])
 	return told
+
+
+## Reads what [method _pairs] wrote.
+static func _read_pairs(told: Variant, into: Dictionary[int, int]) -> void:
+	var numbers: Array = told if told is Array else []
+	for at: int in range(0, numbers.size() - 1, 2):
+		into[roundi(DictRead.to_float(numbers[at]))] = roundi(DictRead.to_float(numbers[at + 1]))
 
 
 ## People by race as saved.
@@ -358,14 +372,18 @@ static func from_dict(data: Dictionary, tile_count: int) -> RegionMap:
 				var races: Array = told[12]
 				for race: Variant in races:
 					made.list[index].bound.append(str(race))
-			if told.size() > 13 and told[13] is Array:
-				var secrets: Array = told[13]
-				for at: int in range(0, secrets.size() - 1, 2):
-					made.list[index].corruption[roundi(DictRead.to_float(secrets[at]))] = roundi(DictRead.to_float(secrets[at + 1]))
-			if told.size() > 14 and told[14] is Array:
-				var hated: Array = told[14]
-				for at: int in range(0, hated.size() - 1, 2):
-					made.list[index].eaten_by[roundi(DictRead.to_float(hated[at]))] = roundi(DictRead.to_float(hated[at + 1]))
+			if told.size() > 13:
+				_read_pairs(told[13], made.list[index].corruption)
+			if told.size() > 14:
+				_read_pairs(told[14], made.list[index].eaten_by)
+			if told.size() > 15 and told[15] is Array:
+				var orders: Array = told[15]
+				if orders.size() >= 3:
+					_read_pairs(orders[0], made.list[index].known)
+					_read_pairs(orders[1], made.list[index].comes)
+					_read_pairs(orders[2], made.list[index].struck)
+				if orders.size() > 3:
+					_read_pairs(orders[3], made.list[index].masked)
 			# Saves from before the numbers were remembered have none.
 			if told.size() > 3 and told[3] is Array:
 				var before: Array = told[3]
