@@ -1241,6 +1241,19 @@ func _fight(round_number: int) -> void:
 					turned["face"] = -DictRead.get_int(turned, "face", 1)
 					_snap_dirty = true
 					_flashes.append({"from": turned["to"], "to": turned["to"], "text": Lang.t("knows him"), "color": Color(0.55, 0.95, 0.8)})
+			"turn":
+				var lost: Dictionary = _unit(DictRead.get_int(action, "unit"))
+				if not lost.is_empty():
+					lost["side"] = 1 - DictRead.get_int(lost, "side")
+					lost["army"] = DictRead.get_int(action, "army")
+					lost["face"] = -DictRead.get_int(lost, "face", 1)
+					_when(_lands_at(lost), func() -> void:
+						lost["def"] = DictRead.get_string(action, "def")
+						lost["hp"] = DictRead.get_int(action, "hp")
+						lost["max_hp"] = DictRead.get_int(action, "max_hp", 1)
+						_snap_dirty = true)
+					var over: Vector2 = lost["to"] + Vector2(0.0, -0.4)
+					_flashes.append({"from": over, "to": over, "text": Lang.t("Lost to the deep"), "color": Color(0.55, 0.95, 0.8)})
 			"mimic":
 				var changed: Dictionary = _unit(DictRead.get_int(action, "unit"))
 				if not changed.is_empty():

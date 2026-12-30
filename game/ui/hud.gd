@@ -963,8 +963,14 @@ func _on_events(events: Array[GameEvent]) -> void:
 					_say("%s: %s" % [ritual.name, RitualMenu.describe(ritual)] if ritual != null else Lang.t("Ritual cast."))
 			GameEvent.CAPTIVES_TAKEN, GameEvent.WATER_TURNED, GameEvent.HERALD_CHANGED, GameEvent.CUBE_LOST, GameEvent.CUBE_RISEN, GameEvent.POOL_SPAWNED, GameEvent.ALTAR_FED, \
 					GameEvent.STARS_ASK, GameEvent.CULTIST_MADE, GameEvent.CULTIST_RITE, GameEvent.FLESH_WOVEN, GameEvent.DREAMT, \
-					GameEvent.STARS_READ, GameEvent.OFFERING_ANSWERED, GameEvent.GOD_TOOK_BACK, GameEvent.ANCIENTS_JOINED, \
+					GameEvent.STARS_READ, GameEvent.OFFERING_ANSWERED, GameEvent.GOD_TOOK_BACK, GameEvent.ANCIENTS_JOINED, GameEvent.LOST_JOINED, \
 					GameEvent.RUINS_SEARCHED:
+				if event.type == GameEvent.LOST_JOINED and DictRead.get_int(event.data, "from", -99) == human:
+					var gone_over: int = DictRead.get_int(event.data, "count")
+					var bad_news: String = Lang.n("%d of your soldiers lost his mind in battle. He is a Deep One now and fights for %s.",
+						"%d of your soldiers lost their minds in battle. They are Deep Ones now and fight for %s.", gone_over) % [gone_over, _owner_name(player_id)]
+					_say(bad_news)
+					_chronicle.add(bad_news)
 				if player_id == human:
 					var dreamt: String = cult_text(event)
 					_say(dreamt)
@@ -1920,6 +1926,8 @@ static func cult_text(event: GameEvent) -> String:
 				else Lang.t("The god has waited too long for another Offering, but the Herald has no blessing to lose.")
 		GameEvent.ANCIENTS_JOINED:
 			return Lang.n("%d of the ancient Deep Ones knew the Herald and follows him now.", "%d of the ancient Deep Ones knew the Herald and follow him now.", count) % count
+		GameEvent.LOST_JOINED:
+			return Lang.n("%d enemy lost his mind in battle. He is a Deep One now and fights for you.", "%d enemies lost their minds in battle. They are Deep Ones now and fight for you.", count) % count
 		GameEvent.CULTIST_MADE:
 			return Lang.t("%d captives die, and one stands up again: %s.") % [count, Game.content.get_unit(DictRead.get_string(event.data, "unit")).name]
 		GameEvent.CULTIST_RITE:

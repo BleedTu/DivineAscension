@@ -70,6 +70,39 @@ func test_the_madness_counts_when_the_month_ends() -> void:
 	assert_eq(army.units[1].madness, 0)
 
 
+func test_an_enemy_who_loses_his_mind_in_battle_fights_for_the_cult() -> void:
+	for holder: int in [1, GameState.NEUTRAL]:
+		core.state.armies.clear()
+		var cult: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), {"tentacle_cultist": 2, "deep_one_reefguard": 14})
+		for unit: UnitState in cult.units:
+			unit.spells = PackedStringArray(["whispers_from_below"]) if unit.def_id == "tentacle_cultist" else PackedStringArray()
+			unit.chose_spells = true
+		var foes: ArmyState = TestFixtures.add_army(core, holder, Vector2i(1, 0), {"captain": 1, "militia": 20})
+		for unit: UnitState in foes.units:
+			unit.madness = 120
+		var known: Dictionary[int, bool] = {}
+		for unit: UnitState in foes.units:
+			known[unit.id] = true
+		cult.attack_target = foes.pos.duplicate_pos()
+		cult.attack_order = 1
+		var events: Array[GameEvent] = ConquestRules.resolve_attacks(content, state)
+		var battle: GameEvent = events.filter(func(event: GameEvent) -> bool: return event.type == GameEvent.BATTLE)[0]
+		var turned: Array[Dictionary] = DictRead.get_dict_array(battle.data, "actions").filter(func(action: Dictionary) -> bool: return DictRead.get_string(action, "kind") == "turn")
+		assert_gt(turned.size(), 0)
+		var dead: Array = battle.data["dead"]
+		for action: Dictionary in turned:
+			var id: int = DictRead.get_int(action, "unit")
+			assert_true(known.has(id))
+			var now: Array[UnitState] = cult.units.filter(func(unit: UnitState) -> bool: return unit.id == id)
+			assert_eq(now.size(), 0 if dead.has(id) else 1, "he is in the cult's army")
+			if not now.is_empty():
+				assert_eq(now[0].def_id, DictRead.get_string(action, "def"))
+				assert_true(content.get_unit(now[0].def_id).tags.has("deep_one"))
+				assert_eq(now[0].madness, 0)
+				assert_between(now[0].hp, 1, content.get_unit(now[0].def_id).hp)
+		assert_eq(events.filter(func(event: GameEvent) -> bool: return event.type == GameEvent.LOST_JOINED).size(), 1)
+
+
 func test_a_glimpse_makes_them_strike_each_other() -> void:
 	var blows: int = 0
 	for number: int in 3:

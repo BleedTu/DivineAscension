@@ -66,6 +66,8 @@ var color: Color = Color.WHITE
 var commander: String = ""
 ## Starting troops as unit id -> count, in file order.
 var start_units: Dictionary[String, int] = {}
+## Troops that stand guard at its home at the start instead of going with its commander, likewise.
+var start_guard: Dictionary[String, int] = {}
 var start_resources: Dictionary[String, int] = {}
 ## Units this faction can recruit at its sites (commanders included).
 var recruits: PackedStringArray = PackedStringArray()
@@ -143,6 +145,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 	def.commander = DictRead.get_string(data, "commander")
 	for entry: Dictionary in DictRead.get_dict_array(data, "start_units"):
 		def.start_units[DictRead.get_string(entry, "unit")] = DictRead.get_int(entry, "count", 1)
+	for entry: Dictionary in DictRead.get_dict_array(data, "start_guard"):
+		def.start_guard[DictRead.get_string(entry, "unit")] = DictRead.get_int(entry, "count", 1)
 	var resources: Dictionary = DictRead.get_dict(data, "start_resources")
 	for key: Variant in resources.keys():
 		var resource_id: String = str(key)

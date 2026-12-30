@@ -166,6 +166,26 @@ class Fighter:
 				fighter.shots[index] = fighting_def.weapons[index].ammo
 		return fighter
 
+	## It is a [param kind] from now on, with as large a part of its hit points left as before.
+	func become(kind: UnitDef, in_water: bool) -> void:
+		hp = clampi(roundi(kind.hp * hp / float(maxi(def.hp, 1))), 1, kind.hp)
+		unit.hp = hp
+		def = kind
+		flies = kind.has_rule(TraitDef.FLYING) or (in_water and kind.has_rule(TraitDef.MARINE))
+		crosses = flies or kind.has_rule(TraitDef.SWIMMING)
+		slotted = []
+		shots.clear()
+		charger = false
+		for index: int in kind.weapons.size():
+			charger = charger or (not kind.weapons[index].ranged and kind.weapons[index].charge > 0)
+			if kind.weapons[index].ranged and kind.weapons[index].ammo > 0:
+				shots[index] = kind.weapons[index].ammo
+		hit_and_run = false
+		falling_back = 0
+		returning = false
+		unhinged = 0
+		commanded = true
+
 	func timer(spell_id: String) -> SpellTimer:
 		if not timers.has(spell_id):
 			timers[spell_id] = SpellTimer.new()
@@ -316,6 +336,7 @@ class Report:
 	## mimic {unit, def} (it looks and fights like this kind now) · hatch {actor, unit: as in [member units]} (joins the battle; it is in no army and none of the other lists) · recover {unit, effect} (wore off) · gate {open, objects} · abandon {units} (the
 	## gate closed before they were back) · surrender {unit} (gives itself up and is out of the battle) ·
 	## alarm {unit} (it sounds its shell: [Swarm]) · join {actor, unit, army} (it changes sides and fights for that army now) ·
+	## turn {actor, unit, army, def, hp, max_hp} (it lost its mind, is a Deep One now and fights for that army) ·
 	## murk {actor, x, y, size, rounds} (a dark cloud lies there from now on).
 	var actions: Array[Dictionary] = []
 	var dead: Array[int] = []
@@ -323,6 +344,8 @@ class Report:
 	var routed: Array[int] = []
 	## Who changed sides (unit id), and the army it fought for in the end ([Offering]).
 	var joined: Dictionary[int, int] = {}
+	## Who lost its mind in the battle (unit id), and the Deep One it became ([Madness]). They are among [member joined] too.
+	var turned: Dictionary[int, String] = {}
 	## Points of madness (by unit id) from spells ([member SpellDef.madness]).
 	var madness: Dictionary[int, int] = {}
 	## Wounds the survivors keep ([Wounds]): {unit, trait}.
@@ -1081,9 +1104,10 @@ static func _cast(strike: Strike, fighter: Fighter) -> bool:
 		strike.report.actions.append({"round": now, "kind": "cast", "actor": fighter.unit.id, "spell": spell.name,
 			"target": aim.unit.id, "type": spell.strike.damage_type, "friendly": spell.target != SpellDef.ENEMY}.merged(_pictures(spell.strike, false)))
 		if spell.target == SpellDef.ENEMY:
-			if spell.madness > 0:
-				_madden(strike, fighter, aim, spell)
 			_attack(strike, fighter, aim, spell.strike)
+			if spell.madness > 0:
+				# Last: whom it turns is no enemy any more.
+				_madden(strike, fighter, aim, spell)
 		else:
 			for friend: Fighter in _spell_friends(strike, aim, spell):
 				_bless(strike, fighter, friend, spell)
@@ -1199,14 +1223,29 @@ static func _worst_shot_at(strike: Strike, fighter: Fighter, spell: SpellDef) ->
 	return best
 
 
-## Everyone [param spell] strikes when aimed at [param aim] hears the Void: points of madness, which count after the battle.
+## Everyone [param spell] strikes when aimed at [param aim] hears the Void: points of madness, which count after the battle. An enemy whose mind is lost
+## by it becomes a Deep One at once, when [param fighter]'s army commands the corrupted, and fights for it. (Giants change only when the month ends.)
 static func _madden(strike: Strike, fighter: Fighter, aim: Fighter, spell: SpellDef) -> void:
 	var struck: Array[Fighter] = [aim]
 	if spell.strike.area != WeaponDef.SINGLE:
 		struck = _in_area(strike, fighter, aim, spell.strike)
 	for other: Fighter in struck:
 		if other.on_field() and not other.hatched and not Madness.immune(other.def):
-			strike.report.madness[other.unit.id] = (strike.report.madness[other.unit.id] if strike.report.madness.has(other.unit.id) else 0) + spell.madness
+			var points: int = (strike.report.madness[other.unit.id] if strike.report.madness.has(other.unit.id) else 0) + spell.madness
+			strike.report.madness[other.unit.id] = points
+			if fighter.commanded and other.side != fighter.side and other.active() and other.size <= 2 and Madness.is_lost(other.unit.madness + points):
+				_turn_deep(strike, fighter, other)
+
+
+## The mind of [param other] is lost: it is a Deep One now, and fights for the army of [param fighter] from now on.
+static func _turn_deep(strike: Strike, fighter: Fighter, other: Fighter) -> void:
+	var def: UnitDef = strike.content.get_unit(Madness.deep_one_of(strike.content, strike.content.get_unit(other.unit.def_id)))
+	other.become(def, strike.in_water)
+	_win_over(strike, fighter, other, 0)
+	strike.report.turned[other.unit.id] = def.id
+	strike.report.actions.append({"round": strike.round_number, "kind": "turn", "actor": fighter.unit.id, "unit": other.unit.id, "army": fighter.army_id, "def": def.id,
+		"hp": other.hp, "max_hp": def.hp})
+	_forget_friends(strike)
 
 
 ## How much [param spell] would help [param friend]: hit points it would heal, and 2 for each effect it lacks
@@ -1301,18 +1340,27 @@ static func _call(strike: Strike, fighter: Fighter, spell: SpellDef) -> void:
 		return gap(fighter, a) < gap(fighter, b) or (gap(fighter, a) == gap(fighter, b) and a.order < b.order))
 	var some: int = maxi(roundi(able.size() * strike.rng.range_int(spell.calls_min, spell.calls_max) / 100.0), 1)
 	for other: Fighter in able.slice(0, some):
-		other.spared = strike.round_number + spell.calls_spared if spell.calls_spared > 0 else 0
-		strike.crowd.change_sides(other)
-		for army_id: int in [other.army_id, fighter.army_id]:
-			if strike.start_counts.has(army_id):
-				strike.start_counts[army_id] += 1 if army_id == fighter.army_id else -1
-		other.army_id = fighter.army_id
-		other.focus = fighter.focus
-		other.holding = false
-		other.waits = false
-		strike.report.joined[other.unit.id] = fighter.army_id
+		_win_over(strike, fighter, other, spell.calls_spared)
 		strike.report.actions.append({"round": strike.round_number, "kind": "join", "actor": fighter.unit.id, "unit": other.unit.id, "army": fighter.army_id})
-	# Nobody goes on after somebody who is a friend now.
+	_forget_friends(strike)
+
+
+## [param other] changes sides: it belongs to the army of [param fighter] now. Nobody strikes at it for [param spared] rounds.
+static func _win_over(strike: Strike, fighter: Fighter, other: Fighter, spared: int) -> void:
+	other.spared = strike.round_number + spared if spared > 0 else 0
+	strike.crowd.change_sides(other)
+	for army_id: int in [other.army_id, fighter.army_id]:
+		if strike.start_counts.has(army_id):
+			strike.start_counts[army_id] += 1 if army_id == fighter.army_id else -1
+	other.army_id = fighter.army_id
+	other.focus = fighter.focus
+	other.holding = false
+	other.waits = false
+	strike.report.joined[other.unit.id] = fighter.army_id
+
+
+## Nobody goes on after somebody who is a friend now.
+static func _forget_friends(strike: Strike) -> void:
 	for other: Fighter in strike.fighters:
 		if other.seen != null and other.seen.side == other.side:
 			other.seen = null

@@ -71,6 +71,8 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup, progr
 				army.units.append(UnitState.create(initial.new_id(), game_content.get_unit(unit_id)))
 		army.rest(game_content)
 		initial.armies[army.id] = army
+		if not faction.start_guard.is_empty():
+			NpcFactions.raise(game_content, initial, player.id, start, faction.start_guard)
 	for world_index: int in results.size():
 		if initial.worlds[world_index].above >= 0:
 			continue

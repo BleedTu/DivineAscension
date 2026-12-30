@@ -193,6 +193,8 @@ const RUINS_SEARCHED: String = "ruins_searched"
 const OFFERING_ANSWERED: String = "offering_answered"
 const GOD_TOOK_BACK: String = "god_took_back"
 const ANCIENTS_JOINED: String = "ancients_joined"
+## Units lost their minds in a battle against a cult and fight for it as Deep Ones now ([Madness]): player, army, from (their old owner), count.
+const LOST_JOINED: String = "lost_joined"
 const ALTAR_FED: String = "altar_fed"
 const CULTIST_MADE: String = "cultist_made"
 const CULTIST_RITE: String = "cultist_rite"

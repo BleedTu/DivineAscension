@@ -161,12 +161,14 @@ static func ancients(content: ContentDB, state: GameState, armies: Array[ArmySta
 
 
 ## Those who changed sides in a battle ([param joined], [member Battle.Report.joined]) belong to the army they fought for from now on, the fallen
-## ([param dead]) too. Returns the news.
-static func recognised(state: GameState, joined: Dictionary[int, int], armies: Array[ArmyState], dead: Array[int]) -> Array[GameEvent]:
+## ([param dead]) too. [param turned]: those among them who lost their minds ([Madness]). Returns the news.
+static func recognised(state: GameState, joined: Dictionary[int, int], armies: Array[ArmyState], dead: Array[int], turned: Array[int] = []) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	if joined.is_empty():
 		return events
 	var came: Dictionary[int, int] = {}
+	# The Lost by the player they came from and the army they came to.
+	var lost: Dictionary[Vector2i, int] = {}
 	for army: ArmyState in armies:
 		var stay: Array[UnitState] = []
 		for unit: UnitState in army.units:
@@ -175,12 +177,18 @@ static func recognised(state: GameState, joined: Dictionary[int, int], armies: A
 				stay.append(unit)
 				continue
 			to.units.append(unit)
-			came[to.id] = (came[to.id] if came.has(to.id) else 0) + (0 if dead.has(unit.id) else 1)
+			if turned.has(unit.id):
+				var way: Vector2i = Vector2i(army.owner, to.id)
+				lost[way] = (lost[way] if lost.has(way) else 0) + 1
+			else:
+				came[to.id] = (came[to.id] if came.has(to.id) else 0) + (0 if dead.has(unit.id) else 1)
 		if stay.size() < army.units.size():
 			army.units = stay
 	for army_id: int in came:
 		if came[army_id] > 0:
 			events.append(GameEvent.make(GameEvent.ANCIENTS_JOINED, {"player": state.get_army(army_id).owner, "army": army_id, "count": came[army_id]}))
+	for way: Vector2i in lost:
+		events.append(GameEvent.make(GameEvent.LOST_JOINED, {"player": state.get_army(way.y).owner, "army": way.y, "from": way.x, "count": lost[way]}))
 	return events
 
 

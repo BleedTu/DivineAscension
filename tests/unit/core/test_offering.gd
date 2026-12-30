@@ -23,6 +23,10 @@ func before_each() -> void:
 	herald.pos = home.pos.duplicate_pos()
 	herald.rest(content)
 	home.captives = {"human": 500}
+	# The guard it starts with would be counted among those who join.
+	for army: ArmyState in state.armies_of(0, true).duplicate():
+		if army.leaderless():
+			state.remove_army(army.id)
 
 
 func _stars(kind: String) -> void:

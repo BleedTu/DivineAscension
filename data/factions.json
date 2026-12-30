@@ -48,6 +48,7 @@
 		},
 		{ "id": "sunken_cult", "name": "Children of the Sunken City", "color": "#3f8f86", "commander": "dream_herald", "start_site": "old_dock", "rival": false,
 		  "start_units": [ { "unit": "lesser_cultist", "count": 1 } ],
+		  "start_guard": [ { "unit": "deep_one_ravager", "count": 4 }, { "unit": "deep_one_spearfisher", "count": 2 }, { "unit": "undead_servant", "count": 4 } ],
 		  "start_resources": { "gold": 80, "food": 60, "wood": 20, "blue_gems": 4 },
 		  "recruits": ["lesser_cultist", "tidewright"], "start_builders": ["tidewright"],
 		  "relations": { "naga": "irredeemable" },

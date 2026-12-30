@@ -1343,7 +1343,7 @@ func _check_references() -> void:
 			errors.append("faction '%s' names unknown commander '%s'" % [faction.id, faction.commander])
 		elif not commander.commander:
 			errors.append("faction '%s': unit '%s' is not a commander" % [faction.id, faction.commander])
-		for unit_id: String in faction.start_units:
+		for unit_id: String in faction.start_units.keys() + faction.start_guard.keys():
 			if not units.has(unit_id):
 				errors.append("faction '%s' names unknown unit '%s'" % [faction.id, unit_id])
 		if faction.subject != null and (not factions.has(faction.subject.of) or not factions[faction.subject.of].npc):
