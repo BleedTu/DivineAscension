@@ -53,6 +53,9 @@ var _help: Label
 var _help_button: Button
 ## Picks the map view ([MapVision], C), and what its colours mean above it; shown only in games with regions.
 var _vision_button: MenuButton
+## The overview map in the lower left corner, and the button on it that hides it and shows it (N).
+var _overview: OverviewMap
+var _overview_button: IconButton
 var _legend: PanelContainer
 var _legend_text: Label
 var _legend_scale: TextureRect
@@ -95,6 +98,8 @@ func _ready() -> void:
 	# Only the world bar and the status bar change with the world shown.
 	map_view.world_changed.connect(func(_world: int) -> void:
 		_world_bar.refresh()
+		_place_visions()
+		_overview.refresh()
 		_on_hover(_hovered))
 
 
@@ -175,6 +180,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_C:
 			var visions: PackedStringArray = MapVision.ids()
 			show_vision(visions[(visions.find(map_view.regions.vision) + 1) % visions.size()])
+		KEY_N:
+			show_overview(not UserSettings.overview_map)
 		KEY_F1:
 			show_controls(not _help.visible)
 		KEY_P:
@@ -338,7 +345,7 @@ func _build() -> void:
 	_help = _outlined_label(12)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	_help.text = Lang.t("Right click: select an army, again: its troops, others' troops: look at them, a site: all about it, on the ground: drop the way or the selection   Left click: look at a tile, or draw the way there, again: go   Shift+click: select more armies   WASD / arrows / middle drag: pan\nTab: next army   Space: back to your army   M: move on   Q / T / U / I / E: rituals, troops, equipment, stats, through a portal   B: recruit   V: build   K: economy   R: report   G: goals   O: relations   P: Empire   C: map view   L: chronicle   PgUp / PgDn: switch world   Wheel: zoom   F3: fps")
+	_help.text = Lang.t("Right click: select an army, again: its troops, others' troops: look at them, a site: all about it, on the ground: drop the way or the selection   Left click: look at a tile, or draw the way there, again: go   Shift+click: select more armies   WASD / arrows / middle drag: pan\nTab: next army   Space: back to your army   N: overview map   M: move on   Q / T / U / I / E: rituals, troops, equipment, stats, through a portal   B: recruit   V: build   K: economy   R: report   G: goals   O: relations   P: Empire   C: map view   L: chronicle   PgUp / PgDn: switch world   Wheel: zoom   F3: fps")
 	root.add_child(_help)
 	_help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 	_help_button = _button(Lang.t("Controls (F1)"), func() -> void: show_controls(not _help.visible))
@@ -347,6 +354,7 @@ func _build() -> void:
 	_help_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_help_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
 	_build_visions(root)
+	_build_overview(root)
 	show_controls(UserSettings.show_controls, false)
 
 	_fps = FpsLabel.add_to(root, 58)
@@ -419,11 +427,12 @@ func _build_layout(root: Control) -> void:
 	_layout = HudLayout.new()
 	_layout.root = root
 	_layout.rebellion = _rebellion_bars
-	_layout.corner = _vision_button
+	_layout.corner = (_overview as Control) if _overview.visible else (_vision_button as Control)
 	_layout.inspector = _tile_info
 	_layout.goals = _goal_banner
 	_layout.help = _help
 	_layout.message = _message
+	root.resized.connect(_place_visions)
 	for moved: Control in [root, _rebellion_bars, _tile_info]:
 		moved.resized.connect(_place_soon)
 	_tile_info.visibility_changed.connect(_place_soon)
@@ -437,6 +446,50 @@ func _place_soon() -> void:
 
 
 ## The map view button and its legend, bottom left.
+func _build_overview(root: Control) -> void:
+	_overview = OverviewMap.new()
+	_overview.map_view = map_view
+	_overview.visible = UserSettings.overview_map
+	root.add_child(_overview)
+	_overview.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_overview_button = IconButton.make("overview_map", 26.0, func() -> void: show_overview(not UserSettings.overview_map))
+	_overview_button.explain(Lang.t("Overview map"), Lang.t("The whole world, as far as you know it. Click in it to look there. Gold: your armies, the others: your sites."), "N")
+	_overview_button.lit = UserSettings.overview_map
+	root.add_child(_overview_button)
+	_overview_button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+
+
+## Shows or hides the overview map, now and ([param remember]) in later games.
+func show_overview(on: bool, remember: bool = true) -> void:
+	_overview.visible = on
+	_overview_button.lit = on
+	UserSettings.overview_map = on
+	if remember:
+		UserSettings.save_settings()
+	_place_visions()
+	_overview.refresh()
+	_layout.place()
+
+
+## Above the buttons in the lower left corner; its button on it, or alone in its place.
+func _place_overview() -> void:
+	var tiles: Vector2i = map_view.map_size_tiles() if Game.core != null else Vector2i.ONE
+	var big: Vector2 = OverviewMap.size_for(get_viewport().get_visible_rect().size.y, tiles)
+	var bottom: float = _help_button.offset_top - 8.0
+	_overview.offset_left = 10.0
+	_overview.offset_right = 10.0 + big.x
+	_overview.offset_bottom = bottom
+	_overview.offset_top = bottom - big.y
+	_overview.queue_redraw()
+	var side: float = 26.0
+	_overview_button.offset_left = _overview.offset_right - side if _overview.visible else 8.0
+	_overview_button.offset_right = _overview_button.offset_left + side
+	_overview_button.offset_top = _overview.offset_top if _overview.visible else bottom + 2.0 - side
+	_overview_button.offset_bottom = _overview_button.offset_top + side
+	if _layout != null:
+		_layout.corner = (_overview as Control) if _overview.visible else (_vision_button as Control)
+
+
 func _build_visions(root: Control) -> void:
 	_vision_button = MenuButton.new()
 	_vision_button.flat = false
@@ -519,7 +572,9 @@ func _place_visions() -> void:
 	_legend.reset_size()
 	_legend.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
 	var height: float = _legend.size.y
-	_legend.offset_bottom = _help_button.offset_top - 6.0
+	if _overview_button != null:
+		_place_overview()
+	_legend.offset_bottom = (_overview_button.offset_top if _overview_button != null else _help_button.offset_top) - 6.0
 	_legend.offset_top = _legend.offset_bottom - height
 
 
@@ -615,6 +670,8 @@ func _refresh() -> void:
 	_vision_button.visible = state.regions
 	_show_vision_choice()
 	_world_bar.refresh()
+	_place_visions()
+	_overview.refresh()
 	_rebellion_bars.refresh()
 	if _rebellion_window.visible:
 		_rebellion_window.refresh()

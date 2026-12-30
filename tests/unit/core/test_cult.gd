@@ -61,6 +61,22 @@ func test_newly_turned_guard_the_dock_and_the_herald_stays_veiled() -> void:
 	assert_true(Veil.hides(core.content, state, herald), "nobody sees the Herald")
 
 
+func test_its_port_lies_at_the_open_sea_and_at_no_lake() -> void:
+	for game_seed: int in [2, 12]:
+		var setup: GameSetup = GameSetup.create(game_seed, content.world_order[0])
+		setup.map_size = 64
+		setup.regions = true
+		setup.add_seat("A", "sunken_cult", false).add_seat("B", "dawn_covenant", false)
+		var other: GameState = GameCore.new_game(content, setup).state
+		var port: SiteState = other.get_site(other.players[0].home_site)
+		var map: WorldMap = other.worlds[port.pos.world]
+		var waters: PackedInt32Array = Landmass.of(content, map, Merchants._open(content, true))
+		assert_gt(waters[0], 0)
+		assert_true(Pathfinder.STRAIGHT.any(func(step: Vector2i) -> bool:
+			var beside: Vector2i = port.pos.cell + step
+			return map.in_bounds(beside) and waters[beside.y * map.width + beside.x] == waters[0]), "seed %d" % game_seed)
+
+
 func test_two_pens_beneath_the_sea_belong_to_it_from_the_start() -> void:
 	var pens: Array[SiteState] = state.sites_of(0).filter(func(site: SiteState) -> bool: return site.def_id == "drowned_pens")
 	assert_eq(pens.size(), 2)

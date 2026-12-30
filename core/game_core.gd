@@ -139,8 +139,8 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup, progr
 	return initial
 
 
-## The place nearest to [param start] on its land, beside open sea, with nothing on it: where those begin whose home is a dock. [param start] itself
-## when there is none.
+## The place nearest to [param start] on its land, beside the open sea, with nothing on it: where those begin whose home is a dock. A lake will do only
+## where that land has no such coast. [param start] itself when there is no water at all.
 static func _at_the_coast(game_content: ContentDB, initial: GameState, start: WorldPos, generated: WorldGenerator.Result) -> WorldPos:
 	var map: WorldMap = initial.worlds[start.world]
 	var taken: Dictionary[Vector2i, bool] = {}
@@ -151,13 +151,24 @@ static func _at_the_coast(game_content: ContentDB, initial: GameState, start: Wo
 	var walks: Dictionary[String, int] = {}
 	for terrain_id: String in game_content.terrain_order:
 		walks[terrain_id] = 1 if game_content.get_terrain(terrain_id).passable else -1
-	for least: int in [30, 8]:
+	# The open sea is the water at the border of the map ([Landmass] numbers each water by itself).
+	var waters: PackedInt32Array = Landmass.of(game_content, map, Merchants._open(game_content, true))
+	var ocean: int = waters[0]
+	# How much sea there must be around, and whether it must be the open one.
+	for wanted: Vector2i in [Vector2i(30, 1), Vector2i(8, 1), Vector2i(30, 0), Vector2i(8, 0)] as Array[Vector2i]:
+		if wanted.y == 1 and ocean == 0:
+			continue
+		var least: int = wanted.x
 		for ring: int in maxi(map.width, map.height):
 			for dy: int in range(-ring, ring + 1):
 				for dx: int in range(-ring, ring + 1) if absi(dy) == ring else [-ring, ring]:
 					var at: WorldPos = WorldPos.at(start.world, start.cell + Vector2i(dx, dy))
 					if not map.in_bounds(at.cell) or (taken.has(at.cell) and taken[at.cell]) or Ships.wet_sides(game_content, initial, at) == 0 \
 							or not Landmass.joined(game_content, map, walks, start.cell, at.cell):
+						continue
+					if wanted.y == 1 and not Pathfinder.STRAIGHT.any(func(step: Vector2i) -> bool:
+							var beside: Vector2i = at.cell + step
+							return map.in_bounds(beside) and waters[beside.y * map.width + beside.x] == ocean):
 						continue
 					# No pond: so many of the tiles around are sea.
 					var sea: int = 0
