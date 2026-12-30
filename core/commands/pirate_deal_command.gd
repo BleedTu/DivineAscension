@@ -55,10 +55,9 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		SLAVES:
 			if Pirates.for_sale(content, state, seat) == 0:
 				return CommandResult.refused(Lang.t("They have nobody for sale."))
-			if not Pirates.keeps_slaves(content, state.players[player]):
+			if not Pirates.buys(content, state.players[player]):
 				return CommandResult.refused(Lang.t("Your people keep no slaves."))
-			var home: SiteState = state.get_site(state.players[player].home_site)
-			if home == null or home.owner != player or Population.region_at(state, home.pos) == null:
+			if Pirates.place_for(content, state, state.players[player]) == null:
 				return CommandResult.refused(Lang.t("You have no home to bring them to."))
 			if count(content, state) == 0:
 				return CommandResult.refused(Lang.t("Not enough gold."))

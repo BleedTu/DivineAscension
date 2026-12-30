@@ -181,7 +181,7 @@ func test_who_commands_the_corrupted_keeps_them_all_and_gains_deep_ones() -> voi
 		kinds.append(unit.def_id)
 		assert_eq(unit.madness, 0)
 	assert_eq(kinds.count("maddened_militiaman"), 3, "only just turned")
-	for unit_id: String in ["captain", "hollow_crossbowman", "deep_one_devourer"]:
+	for unit_id: String in ["captain", "hollow_crossbowman", "brine_swollen"]:
 		assert_has(kinds, unit_id)
 	assert_eq(army.owner, 0)
 

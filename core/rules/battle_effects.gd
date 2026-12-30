@@ -97,6 +97,8 @@ static func apply(fighter: Battle.Fighter, kind: String, power: int, rounds: int
 ## Whether [param kind], one of the effects of the Void, can do nothing to [param fighter].
 static func immune(fighter: Battle.Fighter, kind: String) -> bool:
 	match kind:
+		ASLEEP:
+			return fighter.def.tags.has("undead")
 		DISHEARTENED:
 			return fighter.def.morale >= UnitDef.FEARLESS or fighter.def.has_rule(TraitDef.UNSHAKEN) or fighter.def.has_rule(TraitDef.MENTAL_FORTITUDE)
 		MADDENED:

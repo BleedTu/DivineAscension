@@ -24,6 +24,7 @@ extends RefCounted
 ##   and the cultist who sacrifices them may rise himself. With boon: exactly so many, and the god answers with a blessing or a curse ([Offering]).
 ## - waking: captives here, as many as the caster chooses, die and stand up again as effect unit, but effect fails (least, most) percent of them who only
 ##   die. It costs the caster a hit point for every effect blood people, and its movement is paid over several months ([Rites]).
+## - calling: on the water something answers out of the deep and joins the army, or only fish come; the stars decide ([CallingDef], [Calling]).
 ## - dreaming: until the next month ends the player sees a region they pick, through the dreams of the people there ([member PlayerState.dreams]).
 ## - reading: a Deep One of the army reads the stars for captives (effect: count; [Stars]).
 ## - changing: for effect months the captives at the dock where the army stands drink changed water and become Deep Ones ([Cult]).
@@ -45,10 +46,11 @@ const CLOAK: String = "cloaking"
 const READ: String = "reading"
 const DREAM: String = "dreaming"
 const WAKE: String = "waking"
+const CALL: String = "calling"
 ## travel effect world: the caster chooses the world.
 const ANY_WORLD: String = "any"
 ## In the order the ritual menu lists them.
-const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "bestowal", "opening", "travel", "training", "sacrifice", "waking", "changing", "cloaking", "reading", "dreaming", "razing"]
+const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "bestowal", "opening", "travel", "training", "sacrifice", "waking", "calling", "changing", "cloaking", "reading", "dreaming", "razing"]
 ## Older names of the types, still read.
 const OLD_NAMES: Dictionary[String, String] = {"summon": "summoning", "raise": "summoning", "heal": "healing",
 	"gain": "blessing", "item": "forging", "open_way": "opening"}
@@ -77,6 +79,8 @@ var count: int = 1
 var others: int = 0
 ## sacrifice: the caster does it for himself ([member CultDef.paths]).
 var rises: bool = false
+## calling: who may answer; null for all other rituals.
+var calling: CallingDef = null
 ## waking: how many people one hit point of the caster is enough for.
 var blood: int = 0
 ## sacrifice: the god answers it.
@@ -151,6 +155,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	var dying: Array = DictRead.get_array(effect, "deaths" if def.kind != WAKE else "fails")
 	if dying.size() == 2:
 		def.deaths = Vector2i(clampi(roundi(DictRead.to_float(dying[0])), 0, 100), clampi(roundi(DictRead.to_float(dying[1])), 0, 100))
+	if def.kind == CALL:
+		def.calling = CallingDef.from_dict(effect)
 	if def.kind == WAKE and (def.unit.is_empty() or def.blood == 0):
 		errors.append("ritual '%s': waking needs effect unit and blood" % def.id)
 	if def.kind == TRAIN and (def.from.is_empty() or def.unit.is_empty()):

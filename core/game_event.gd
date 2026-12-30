@@ -125,6 +125,8 @@ const PIRATES_PAID: String = "pirates_paid"
 const PIRATES_HIRED: String = "pirates_hired"
 const SLAVES_BOUGHT: String = "slaves_bought"
 const PIRATES_BACK: String = "pirates_back"
+## Pirates who had lost all their ports have a new one ([Pirates]): site, pos.
+const PIRATES_RETURNED: String = "pirates_returned"
 ## An NPC faction pays a player back ([Vengeance]): player, faction, what (hunters and raid: they set out; ashore: they came onto the land; left: they go
 ## home), count, pos.
 const VENGEANCE: String = "vengeance"
@@ -195,6 +197,9 @@ const GOD_TOOK_BACK: String = "god_took_back"
 const ANCIENTS_JOINED: String = "ancients_joined"
 ## Units lost their minds in a battle against a cult and fight for it as Deep Ones now ([Madness]): player, army, from (their old owner), count.
 const LOST_JOINED: String = "lost_joined"
+## Something answered the Call of the Depths ([Calling]): player, army, pos, answer ("fish": food; else unit, count and left, how many of them stand guard
+## because nobody can lead them).
+const DEEP_ANSWERED: String = "deep_answered"
 ## People who were sacrificed stand up again as ghouls ([Rites]): player, army, count, died (who only died; -1: a by-product of another ritual), unit, pos. The
 ## long ritual of an army is over before it was done: player, army, pos.
 const GHOULS_ROSE: String = "ghouls_rose"

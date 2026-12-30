@@ -104,6 +104,8 @@ var tributes: Dictionary[int, int] = {}
 var hired_by: int = -1
 var hired_against: int = -1
 var hired_until: int = 0
+## The month in which they have a new cove, when they have lost all of them (0: they have some).
+var cove_at: int = 0
 ## And whom they raided -> the last time.
 var raided: Dictionary[int, int] = {}
 ## The towns of other races it rules send no caravans ([Caravans]).
@@ -174,6 +176,8 @@ func to_dict() -> Dictionary:
 		data["barred"] = barred.duplicate()
 	if not tributes.is_empty():
 		data["tributes"] = _pairs(tributes)
+	if cove_at > 0:
+		data["cove_at"] = cove_at
 	if not raided.is_empty():
 		data["raided"] = _pairs(raided)
 	if hired_by >= 0:
@@ -335,6 +339,7 @@ static func from_dict(data: Dictionary) -> PlayerState:
 		player.barred.append(roundi(DictRead.to_float(who)))
 	player.tributes = _read_pairs(data, "tributes")
 	player.raided = _read_pairs(data, "raided")
+	player.cove_at = maxi(DictRead.get_int(data, "cove_at"), 0)
 	var hired: Array = DictRead.get_array(data, "hired")
 	if hired.size() == 3:
 		player.hired_by = roundi(DictRead.to_float(hired[0]))

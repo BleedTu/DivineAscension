@@ -1288,6 +1288,8 @@ func _check_references() -> void:
 		for site_id: String in ritual.sites:
 			if not sites.has(site_id):
 				errors.append("ritual '%s' needs unknown site '%s'" % [ritual.id, site_id])
+		if ritual.calling != null:
+			ritual.calling.check(self, "ritual '%s'" % ritual.id)
 		if ritual.kind == RitualDef.SUMMON and not units.has(ritual.unit):
 			errors.append("ritual '%s' summons unknown unit '%s'" % [ritual.id, ritual.unit])
 		if ritual.kind == RitualDef.TRAVEL and ritual.world != RitualDef.ANY_WORLD and not worlds.has(ritual.world):

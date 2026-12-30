@@ -13,6 +13,9 @@ extends RefCounted
 ##   broken, they come again. **Who hires them** names an enemy who is not stronger than they are, the dearer the stronger it is: for some months
 ##   they go for that one's coasts, and leave their employer alone. Nobody gives them orders.
 ##
+## **When all their coves are taken** they are gone, but not for ever: after some years they have a new one, on an island if there is a free one
+## ([method _come_back]).
+##
 ## Their state is a [BandState]: errand [constant BandState.REST], [constant BandState.RAID] or [constant BandState.HOME]; home the cove, mark the site
 ## or the army they are after, looked the months they are out, ships where theirs lie while they are ashore.
 
@@ -86,6 +89,27 @@ static func keeps_slaves(content: ContentDB, who: PlayerState) -> bool:
 	return faction != null and Array(faction.recruits).any(func(unit_id: String) -> bool: return Classes.is_slave(content.get_unit(unit_id)))
 
 
+## Whether player [param who] buys captives from them: those who keep slaves, and cults, which hold them for their rituals ([Cult]).
+static func buys(content: ContentDB, who: PlayerState) -> bool:
+	return keeps_slaves(content, who) or Cult.of(content, who) != null
+
+
+## Where [param buyer] has the captives brought: a cult to its home, else to the first of its docks and pens; everybody else to their home, where people
+## live. Null for nowhere.
+static func place_for(content: ContentDB, state: GameState, buyer: PlayerState) -> SiteState:
+	var home: SiteState = state.get_site(buyer.home_site)
+	home = home if home != null and home.owner == buyer.id else null
+	var cult: CultDef = Cult.of(content, buyer)
+	if cult == null:
+		return home if home != null and Population.region_at(state, home.pos) != null else null
+	if home != null and cult.homes.has(home.def_id):
+		return home
+	for site: SiteState in state.sites_of(buyer.id):
+		if cult.homes.has(site.def_id) and site.building == 0:
+			return site
+	return null
+
+
 ## How many captives they have for sale.
 static func for_sale(content: ContentDB, state: GameState, seat: PlayerState) -> int:
 	var count: int = 0
@@ -94,20 +118,25 @@ static func for_sale(content: ContentDB, state: GameState, seat: PlayerState) ->
 	return count
 
 
-## Player [param buyer] gets [param some] of their captives for gold: they become slaves in the region of its home. Returns how many.
+## Player [param buyer] gets [param some] of their captives for gold: a cult holds them, for all others they become slaves in the region of its home.
+## Returns how many.
 static func sell_to(content: ContentDB, state: GameState, seat: PlayerState, buyer: PlayerState, some: int) -> int:
-	var home: SiteState = state.get_site(buyer.home_site)
-	var region: RegionMap.Region = Population.region_at(state, home.pos) if home != null and home.owner == buyer.id else null
+	var place: SiteState = place_for(content, state, buyer)
 	var price: int = content.pirates.piracy.price
 	var gold: int = buyer.resources["gold"] if buyer.resources.has("gold") else 0
 	var left: int = mini(some, floori(gold / float(price))) if price > 0 else some
-	if region == null or left <= 0:
+	if place == null or left <= 0:
 		return 0
 	var sold: Dictionary[String, int] = {}
 	for cove: SiteState in coves_of(content, state, seat):
 		left -= Cult._take(cove.captives, left, sold)
 	var count: int = Horde.count(sold)
-	region.free[Classes.SLAVE] = (region.free[Classes.SLAVE] if region.free.has(Classes.SLAVE) else 0) + count
+	if Cult.of(content, buyer) != null:
+		for race: String in sold:
+			place.captives[race] = (place.captives[race] if place.captives.has(race) else 0) + sold[race]
+	else:
+		var region: RegionMap.Region = Population.region_at(state, place.pos)
+		region.free[Classes.SLAVE] = (region.free[Classes.SLAVE] if region.free.has(Classes.SLAVE) else 0) + count
 	Economy.pay(buyer, {"gold": count * price} as Dictionary[String, int])
 	Economy.add(seat, {"gold": count * price} as Dictionary[String, int])
 	return count
@@ -147,6 +176,10 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 	events.append_array(_keep_word(content, state, seat))
 	_growl(content, state, seat)
 	var coves: Array[SiteState] = coves_of(content, state, seat)
+	if coves.is_empty():
+		events.append_array(_come_back(content, state, seat))
+	else:
+		seat.cove_at = 0
 	var fleets: Array[ArmyState] = fleets_of(content, state, seat)
 	for cove: SiteState in coves:
 		if not fleets.any(func(army: ArmyState) -> bool: return army.band.home == cove.id):
@@ -177,6 +210,62 @@ static func _growl(content: ContentDB, state: GameState, seat: PlayerState) -> v
 	for other: PlayerState in state.players:
 		if other != seat and not other.eliminated and not seat.tributes.has(other.id) and not Relations.at_war(content, state, seat.id, other.id):
 			Relations.set_level(content, state, seat.id, other.id, Relations.HOSTILE)
+
+
+## They have no cove: the time runs until they have a new one, with its guard and some gold. A fleet follows when they can pay for it.
+static func _come_back(content: ContentDB, state: GameState, seat: PlayerState) -> Array[GameEvent]:
+	var rules: PiracyDef = content.pirates.piracy
+	if seat.cove_at == 0:
+		seat.cove_at = state.turn + maxi(state.rng.range_int(rules.returns.x, rules.returns.y), 1)
+	if state.turn < seat.cove_at:
+		return []
+	var kind: SiteDef = content.get_site(rules.coves[0])
+	var at: WorldPos = _new_place(content, state)
+	if at == null:
+		# Everything is taken: they look again next month.
+		return []
+	var cove: SiteState = SiteState.create(state.new_id(), kind, at)
+	cove.owner = seat.id
+	state.sites[cove.id] = cove
+	TownNames.fill(content, state)
+	NpcFactions.raise(content, state, seat.id, at, kind.post)
+	seat.resources["gold"] = maxi(seat.resources["gold"] if seat.resources.has("gold") else 0, rules.fresh_gold)
+	seat.cove_at = 0
+	return [GameEvent.make(GameEvent.PIRATES_RETURNED, {"site": cove.id, "pos": at.to_dict()})]
+
+
+## So many tiles are looked at for a new cove, and an island is land of at most so many.
+const LOOKED_AT: int = 1500
+const ISLAND: int = 300
+## No site of anybody is nearer to a new cove than this; with no such place left, than the second.
+const ALONE: Array[int] = [4, 2, 1]
+
+
+## Where a new cove can be: beside the open sea, in no region that somebody commands, with nobody near; on an island if one is found. Null for nowhere.
+static func _new_place(content: ContentDB, state: GameState) -> WorldPos:
+	var world: int = state.world_index_of(content.pirates.worlds[0])
+	if world < 0:
+		return null
+	var map: WorldMap = state.worlds[world]
+	var seas: PackedInt32Array = Landmass.of(content, map, Merchants._open(content, true))
+	var lands: PackedInt32Array = Landmass.of(content, map, Merchants._open(content, false))
+	for alone: int in ALONE:
+		var second: WorldPos = null
+		for _try: int in LOOKED_AT:
+			var at: WorldPos = WorldPos.at(world, Vector2i(state.rng.range_int(1, map.width - 2), state.rng.range_int(1, map.height - 2)))
+			var land: int = lands[at.cell.y * map.width + at.cell.x]
+			if land == 0 or not Pathfinder.STRAIGHT.any(func(step: Vector2i) -> bool: return seas[0] > 0 and seas[(at.cell.y + step.y) * map.width + at.cell.x + step.x] == seas[0]):
+				continue
+			if not state.sites_within(world, Bands._square(at.cell, alone)).is_empty() or not state.armies_within(world, Bands._square(at.cell, 1)).is_empty():
+				continue
+			if state.regions and Population.commander_of(content, state, world, map.regions.region_at(at.cell)) != GameState.NOBODY:
+				continue
+			if lands.count(land) <= ISLAND:
+				return at
+			second = at if second == null else second
+		if second != null:
+			return second
+	return null
 
 
 ## A fleet for [param cove]: free when the game begins, else for gold, whole or not at all.

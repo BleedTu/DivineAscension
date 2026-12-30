@@ -143,9 +143,10 @@ func _list_deals(state: GameState, me: int, seat: PlayerState) -> void:
 		row.add_child(_hire_button(state, me, rules))
 	var slaves: PirateDealCommand = PirateDealCommand.create(me, PirateDealCommand.SLAVES)
 	var held: int = Pirates.for_sale(Game.content, state, seat)
-	if held > 0 and Pirates.keeps_slaves(Game.content, state.players[me]):
+	if held > 0 and Pirates.buys(Game.content, state.players[me]):
 		_order(row, "%d (%d)" % [maxi(slaves.count(Game.content, state), 1), maxi(slaves.price(Game.content, state), rules.price)], "slave", slaves,
-			Lang.t("They have %d captives for sale, %d gold each. You buy as many as you can pay for: slaves for the region of your home.") % [held, rules.price])
+			(Lang.t("They have %d captives for sale, %d gold each. You buy as many as you can pay for: they are held at your dock.") if Cult.of(Game.content, state.players[me]) != null
+				else Lang.t("They have %d captives for sale, %d gold each. You buy as many as you can pay for: slaves for the region of your home.")) % [held, rules.price])
 
 
 ## Opens a list of those they can be sent against.

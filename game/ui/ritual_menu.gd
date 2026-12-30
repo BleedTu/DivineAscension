@@ -141,7 +141,8 @@ func _row(state: GameState, army: ArmyState, ritual: RitualDef, world_id: String
 	row.focus_mode = Control.FOCUS_NONE
 	row.custom_minimum_size = Vector2(0, 28)
 	row.disabled = not check.ok and not going_on
-	var says: String = describe(ritual) + ("\n" + rite_text(Cult.of_army(Game.content, state, army), army.commander()) if ritual.rises else "")
+	var says: String = describe(ritual) + ("\n" + rite_text(Cult.of_army(Game.content, state, army), army.commander()) if ritual.rises else "") \
+		+ ("\n" + call_text(state, army.owner, ritual.calling) if ritual.kind == RitualDef.CALL else "")
 	row.tooltip_text = says if check.ok else "%s\n%s" % [says, check.reason]
 	if going_on:
 		row.tooltip_text = "%s\n%s" % [rite_going(army), Lang.t("Click to stop it. The blood is lost, and nobody dies.")]
@@ -217,6 +218,28 @@ func _amount_row(state: GameState, army: ArmyState, ritual: RitualDef) -> HBoxCo
 	ModalPanel.solid(begin)
 	row.add_child(begin)
 	return row
+
+
+## What may answer a call now, and how likely, as far as player [param viewer] knows the stars.
+static func call_text(state: GameState, viewer: int, def: CallingDef) -> String:
+	if not Stars.known(Game.content, state, viewer):
+		return Lang.t("You do not know how the stars stand.")
+	var chances: Dictionary[String, int] = Calling.percents(def, Stars.phase(Game.content, state).kind)
+	var parts: PackedStringArray = PackedStringArray()
+	for answer: String in chances:
+		parts.append("%s %d%%" % [answer_name(answer), chances[answer]])
+	return Lang.t("As the stars stand now: %s.") % ", ".join(parts)
+
+
+static func answer_name(answer: String) -> String:
+	match answer:
+		"fish":
+			return Lang.t("fish")
+		"creatures":
+			return Lang.t("creatures of the sea")
+		"turned":
+			return Lang.t("Deep Ones")
+	return Lang.t("ancient Deep Ones")
 
 
 ## How far the long ritual of [param army] is.
@@ -314,6 +337,8 @@ static func describe(ritual: RitualDef) -> String:
 				"For %d months the captives at this dock drink changed water. Nobody knows what each becomes: mostly weak Deep Ones who have only just turned, seldom something strong.", ritual.months) % ritual.months
 		RitualDef.DREAM:
 			return Lang.t("You see a region of your choice, however far away, until the next month ends: through the dreams of the people who sleep there.")
+		RitualDef.CALL:
+			return Lang.t("Only on the water or beneath it. Something answers and joins this army: creatures of the sea, Deep Ones, or even some of the ancient ones. Or only a swarm of fish. It depends on the stars. Whoever comes can be seen, also beside a veiled Herald.")
 		RitualDef.WAKE:
 			var risen: UnitDef = Game.content.get_unit(ritual.unit)
 			return Lang.t("You choose how many captives die here. Each of them stands up again as a %s, but %d to %d%% only die. It costs him 1 hit point for every %d people, at once, and all his movement until %d are spent. The Cube does not count them.") % [

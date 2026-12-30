@@ -39,6 +39,9 @@ var peace: int = 24
 var hire: int = 150
 var per_power: int = 50
 var job: int = 12
+## When they have lost every cove, they have a new one after so many months (least, most), and so much gold to begin with again.
+var returns: Vector2i = Vector2i(36, 60)
+var fresh_gold: int = 300
 
 
 static func from_dict(data: Dictionary) -> PiracyDef:
@@ -70,6 +73,8 @@ static func from_dict(data: Dictionary) -> PiracyDef:
 	def.hire = maxi(DictRead.get_int(hired, "gold", def.hire), 0)
 	def.per_power = maxi(DictRead.get_int(hired, "per_power", def.per_power), 0)
 	def.job = maxi(DictRead.get_int(hired, "months", def.job), 1)
+	def.returns = IslandsDef.span(data, "returns", def.returns)
+	def.fresh_gold = maxi(DictRead.get_int(data, "fresh_gold", def.fresh_gold), 0)
 	return def
 
 

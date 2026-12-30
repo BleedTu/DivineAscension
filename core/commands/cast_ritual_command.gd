@@ -76,6 +76,10 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		var why: String = Cult.refusal(content, state, army, ritual)
 		if not why.is_empty():
 			return CommandResult.refused(why)
+	if ritual.kind == RitualDef.CALL:
+		var ashore: String = Calling.refusal(content, state, army)
+		if not ashore.is_empty():
+			return CommandResult.refused(ashore)
 	if ritual.kind == RitualDef.READ:
 		var hidden: String = Stars.refusal(content, state, army, ritual)
 		if not hidden.is_empty():
@@ -185,6 +189,8 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			data["to"] = army.pos.to_dict()
 		RitualDef.SACRIFICE:
 			events.append_array(Cult.offer(content, state, army, ritual, data))
+		RitualDef.CALL:
+			events.append(Calling.call_out(content, state, army, ritual.calling))
 		RitualDef.WAKE:
 			data["count"] = victims
 			events.append_array(Rites.begin(content, state, army, ritual, victims))

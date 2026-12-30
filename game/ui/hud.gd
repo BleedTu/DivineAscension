@@ -905,6 +905,11 @@ func _on_events(events: Array[GameEvent]) -> void:
 					if event.type != GameEvent.MERCHANTS_PAID:
 						_say(trade_news)
 					_chronicle.add(trade_news)
+			GameEvent.PIRATES_RETURNED:
+				if not Game.core.state.players[human].is_ai:
+					var sails: String = Lang.t("Black sails are seen again: the pirates have a new hideout somewhere by the sea.")
+					_say(sails)
+					_chronicle.add(sails)
 			GameEvent.PIRATES_PAID, GameEvent.PIRATES_HIRED, GameEvent.SLAVES_BOUGHT, GameEvent.PIRATES_BACK:
 				if player_id == human:
 					var pirate_news: String = pirate_text(event)
@@ -1031,7 +1036,7 @@ func _on_events(events: Array[GameEvent]) -> void:
 						_say("%s: %s" % [ritual.name, RitualMenu.describe(ritual)] if ritual != null else Lang.t("Ritual cast."))
 			GameEvent.CAPTIVES_TAKEN, GameEvent.WATER_TURNED, GameEvent.HERALD_CHANGED, GameEvent.CUBE_LOST, GameEvent.CUBE_RISEN, GameEvent.POOL_SPAWNED, GameEvent.ALTAR_FED, \
 					GameEvent.STARS_ASK, GameEvent.CULTIST_MADE, GameEvent.CULTIST_RITE, GameEvent.FLESH_WOVEN, GameEvent.DREAMT, \
-					GameEvent.STARS_READ, GameEvent.OFFERING_ANSWERED, GameEvent.GOD_TOOK_BACK, GameEvent.ANCIENTS_JOINED, GameEvent.LOST_JOINED, GameEvent.GHOULS_ROSE, GameEvent.RITE_BROKEN, \
+					GameEvent.STARS_READ, GameEvent.OFFERING_ANSWERED, GameEvent.GOD_TOOK_BACK, GameEvent.ANCIENTS_JOINED, GameEvent.LOST_JOINED, GameEvent.GHOULS_ROSE, GameEvent.RITE_BROKEN, GameEvent.DEEP_ANSWERED, \
 					GameEvent.RUINS_SEARCHED:
 				if event.type == GameEvent.LOST_JOINED and DictRead.get_int(event.data, "from", -99) == human:
 					var gone_over: int = DictRead.get_int(event.data, "count")
@@ -1869,6 +1874,8 @@ static func pirate_text(event: GameEvent) -> String:
 				Game.core.state.players[DictRead.get_int(event.data, "against")].name]
 		GameEvent.SLAVES_BOUGHT:
 			var count: int = DictRead.get_int(event.data, "count")
+			if Cult.of(Game.content, Game.core.state.players[DictRead.get_int(event.data, "player")]) != null:
+				return Lang.n("The pirates bring you %d captive.", "The pirates bring you %d captives.", count) % count
 			return Lang.n("You bought %d slave from the pirates.", "You bought %d slaves from the pirates.", count) % count
 	return Lang.t("You attacked the pirates: your peace with them is over.") if DictRead.get_bool(event.data, "broken") \
 		else Lang.t("The peace you paid the pirates for is over. They come again, unless you pay again.")
@@ -1994,6 +2001,12 @@ static func cult_text(event: GameEvent) -> String:
 				else Lang.t("The god has waited too long for another Offering, but the Herald has no blessing to lose.")
 		GameEvent.ANCIENTS_JOINED:
 			return Lang.n("%d of the ancient Deep Ones knew the Herald and follows him now.", "%d of the ancient Deep Ones knew the Herald and follow him now.", count) % count
+		GameEvent.DEEP_ANSWERED:
+			if DictRead.get_string(event.data, "answer") == CallingDef.FISH:
+				return Lang.t("Only a swarm of fish answers the call: %d food.") % DictRead.get_int(event.data, "food")
+			var answered: String = Lang.t("The deep answers: %d x %s join the army.") % [count, Game.content.get_unit(DictRead.get_string(event.data, "unit")).name]
+			var waiting: int = DictRead.get_int(event.data, "left")
+			return answered if waiting == 0 else answered + " " + Lang.n("%d of them waits here: nobody can lead it.", "%d of them wait here: nobody can lead them.", waiting) % waiting
 		GameEvent.RITE_BROKEN:
 			return Lang.t("The ritual is broken off. Nobody stands up again.")
 		GameEvent.GHOULS_ROSE:

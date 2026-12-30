@@ -107,6 +107,7 @@ func test_some_stand_up_after_every_sacrifice() -> void:
 func test_ghouls_do_not_heal() -> void:
 	var ghoul: UnitDef = content.get_unit("undead_servant")
 	assert_eq(ghoul.resist_to("poison"), 100)
+	assert_true(BattleEffects.immune(Battle.Fighter.of(UnitState.create(1, ghoul), ghoul, 1, 0, false), BattleEffects.ASLEEP), "the dead do not sleep")
 	var army: ArmyState = TestFixtures.add_army(core, 0, home.pos.cell, {"undead_servant": 1, "whispered_villager": 1})
 	for unit: UnitState in army.units:
 		unit.hp = 1
@@ -117,7 +118,8 @@ func test_ghouls_do_not_heal() -> void:
 
 
 func test_the_newly_turned_grow_into_the_old_kinds() -> void:
-	var older: Dictionary[String, String] = {"whispered_villager": "deep_one_ravager", "maddened_militiaman": "deep_one_reefguard", "hollow_crossbowman": "deep_one_spearfisher"}
+	var older: Dictionary[String, String] = {"whispered_villager": "deep_one_ravager", "maddened_militiaman": "deep_one_reefguard", "hollow_crossbowman": "deep_one_spearfisher",
+		"tide_skulker": "deep_one_lurker", "brine_swollen": "deep_one_devourer"}
 	for unit_id: String in older:
 		var def: UnitDef = content.get_unit(unit_id)
 		assert_true(def.tags.has("deep_one"))

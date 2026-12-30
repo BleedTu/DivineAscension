@@ -27,7 +27,7 @@ func _dread(horrors: Array[Battle.Fighter], enemies: Array[Battle.Fighter]) -> A
 
 func test_every_deep_one_is_hideous_the_large_ones_more() -> void:
 	for def: UnitDef in content.units.values():
-		if ["whispered_villager", "maddened_militiaman", "hollow_crossbowman"].has(def.id):
+		if ["whispered_villager", "maddened_militiaman", "hollow_crossbowman", "tide_skulker", "brine_swollen"].has(def.id):
 			assert_eq(def.rule(TraitDef.HIDEOUS), 0, "they have only just turned")
 		elif def.tags.has("deep_one"):
 			assert_eq(def.rule(TraitDef.HIDEOUS), 2 if def.size > 1 else 1, def.id)

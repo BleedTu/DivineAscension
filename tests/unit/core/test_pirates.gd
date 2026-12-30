@@ -246,6 +246,54 @@ func test_captives_are_dragged_off_sold_and_freed() -> void:
 	assert_eq(_of(ConquestRules.enter(content, state, taker), GameEvent.CAPTIVES_FREED).size(), 1 if left > 0 else 0)
 
 
+func test_a_cult_gets_captives_and_no_slaves() -> void:
+	var setup: GameSetup = GameSetup.create(5, content.world_order[0])
+	setup.map_size = 64
+	setup.regions = true
+	setup.add_seat("Cult", "sunken_cult", false)
+	setup.add_seat("Dawn", "dawn_covenant", false)
+	core = GameCore.new_game(content, setup)
+	state = core.state
+	seat = Pirates.seat_of(content, state)
+	Pirates.coves_of(content, state, seat)[0].captives = {"human": 20}
+	var home: SiteState = state.get_site(state.players[0].home_site)
+	var held: int = Horde.count(home.captives)
+	state.players[0].resources["gold"] = rules.price * 8
+	assert_true(core.submit(PirateDealCommand.create(0, PirateDealCommand.SLAVES)).ok)
+	assert_eq(Horde.count(home.captives), held + 8)
+	assert_eq(_gold(0), 0)
+	assert_eq(Pirates.for_sale(content, state, seat), 12)
+
+
+func test_when_all_their_ports_are_gone_they_come_back_after_years() -> void:
+	var setup: GameSetup = GameSetup.create(7, content.world_order[0])
+	setup.map_size = 64
+	setup.regions = true
+	setup.add_seat("A", "senator", false)
+	setup.add_seat("B", "dawn_covenant", false)
+	core = GameCore.new_game(content, setup)
+	state = core.state
+	seat = Pirates.seat_of(content, state)
+	for cove: SiteState in Pirates.coves_of(content, state, seat):
+		cove.owner = 0
+	for army: ArmyState in state.armies_of(seat.id, true).duplicate():
+		state.remove_army(army.id)
+	seat.resources["gold"] = 0
+	assert_true(_of(Pirates.month_passed(content, state), GameEvent.PIRATES_RETURNED).is_empty())
+	assert_between(seat.cove_at - state.turn, rules.returns.x, rules.returns.y)
+	assert_false(PirateDealCommand.create(0, PirateDealCommand.TRIBUTE).validate(content, state).ok, "nobody to pay")
+	state.turn = seat.cove_at - 1
+	assert_true(_of(Pirates.month_passed(content, state), GameEvent.PIRATES_RETURNED).is_empty())
+	state.turn += 1
+	assert_eq(_of(Pirates.month_passed(content, state), GameEvent.PIRATES_RETURNED).size(), 1)
+	var coves: Array[SiteState] = Pirates.coves_of(content, state, seat)
+	assert_eq(coves.size(), 1)
+	assert_gt(Ships.wet_sides(content, state, coves[0].pos), 0, "by the sea")
+	assert_gt(state.armies_at(coves[0].pos).size(), 0, "guarded")
+	Pirates.month_passed(content, state)
+	assert_eq(Pirates.fleets_of(content, state, seat).size(), 1, "and they sail again")
+
+
 func test_the_merchants_forgive_for_gold_and_their_port() -> void:
 	_on(PackedStringArray(["~~~~~~~~", "~p~~ppp~", "~~~~~~~~"]), Vector2i(1, 1))
 	var guild: PlayerState = _seat(content.guild)
