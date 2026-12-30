@@ -30,10 +30,13 @@ func before_each() -> void:
 	Game.start_new_game(Game.default_setup(4242, "", 128))
 
 
-func test_every_tab_opens() -> void:
-	for title: String in ["Cheats", "Units", "Map", "Time", "Battle", "Display"]:
-		panel.open_tab(title)
-		assert_eq(panel._tabs.get_tab_title(panel._tabs.current_tab), title)
+func test_every_page_opens_alone() -> void:
+	for title: String in DebugPanel.PAGES:
+		panel.open_tab(title.to_lower())
+		assert_eq(panel.page, title)
+		assert_eq(panel._pages.values().filter(func(sheet: Control) -> bool: return sheet.visible), [panel._pages[title]])
+	panel.open_tab("Cheats")
+	assert_eq(panel.page, "Realm", "the names of before still work")
 	assert_true(panel.visible)
 	assert_eq(panel._worlds.get_child_count(), Game.core.state.worlds.size(), "a button for every world")
 
@@ -57,8 +60,8 @@ func test_a_unit_from_the_list_goes_onto_the_map() -> void:
 	assert_eq(panel._unit_rows.size(), Game.content.units.size(), "every unit")
 	panel._spawn_on_map()
 	assert_false(view.picking.is_valid(), "none chosen yet")
-	panel._unit_search.text = "starm"
-	panel._filter_units()
+	panel._search.text = "starm"
+	panel._show_page()
 	var shown: Array[DebugPanel.UnitRow] = panel._unit_rows.filter(func(row: DebugPanel.UnitRow) -> bool: return row.visible)
 	assert_eq(shown.size(), 1)
 	shown[0].pressed.emit()
@@ -69,6 +72,54 @@ func test_a_unit_from_the_list_goes_onto_the_map() -> void:
 	view.picking.call(home)
 	assert_eq(Game.core.state.armies_of(0).size(), before + 1)
 	assert_eq(Game.core.state.armies_at(home)[-1].units.filter(func(unit: UnitState) -> bool: return unit.def_id == "starmaw").size(), 3)
+
+
+func _found(words: String) -> PackedStringArray:
+	panel._search.text = words
+	panel._show_page()
+	var names: PackedStringArray = PackedStringArray()
+	for section: DebugPanel.Section in panel._sections:
+		for thing: Control in section.words:
+			if thing is Button and section.visible and thing.visible:
+				names.append((thing as Button).text)
+	return names
+
+
+func test_the_search_looks_through_every_page() -> void:
+	panel.open_tab("Units")
+	assert_has(Array(_found("teleport")), "Teleport")
+	assert_has(Array(_found("rebellion")), "Slaves", "by what it does, not only by its name")
+	assert_has(Array(_found("the naga")), "Marry the Queen", "a heading brings all that is under it")
+	assert_eq(_found("no such cheat").size(), 0)
+	assert_true(panel._nothing.visible)
+	_found("")
+	assert_true(panel._pages["Units"].visible, "back where one was")
+	assert_false(panel._pages["Army"].visible)
+
+
+func test_the_menu_folds_up_while_a_tile_is_picked() -> void:
+	panel.open_tab("World")
+	panel._pick_tile("Click a site", func(_pos: WorldPos) -> void: pass)
+	assert_false(panel._body.visible)
+	assert_true(panel._waiting.visible)
+	view.picking = Callable()
+	panel._process(0.0)
+	assert_true(panel._body.visible)
+
+
+func test_cheats_for_an_army_need_one() -> void:
+	panel.open_tab("Army")
+	assert_false(panel._for_army.any(func(button: Button) -> bool: return button.disabled))
+	view.selected_army = -1
+	panel._refresh()
+	assert_true(panel._for_army.all(func(button: Button) -> bool: return button.disabled))
+
+
+func test_the_player_chosen_stays_chosen() -> void:
+	panel.open_tab("World")
+	panel._owner_pick.select(1)
+	panel._refresh()
+	assert_eq(panel._owner_pick.selected, 1)
 
 
 func test_a_test_battle_goes_to_the_arena() -> void:
