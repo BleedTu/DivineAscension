@@ -1075,6 +1075,7 @@ static func _arrive(content: ContentDB, state: GameState, army: ArmyState, joine
 		band.goal = null
 		return events
 	var site: SiteState = state.site_at(army.pos)
+	site = null if site != null and site.hidden else site
 	var there: bool = band.goal != null and band.goal.equals(army.pos)
 	if site == null:
 		if there and band.errand == BandState.RAID and def.seeks.has(BandDef.ITEMS):

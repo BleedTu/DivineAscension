@@ -56,8 +56,8 @@ func refresh() -> void:
 	var state: GameState = Game.core.state if Game.core != null else null
 	if state == null or _region < 0 or Population.on(state, _world) == null:
 		body.add_child(Parchment.label(Lang.t("Nobody lives here who could work for you."), Color(0.9, 0.85, 0.7)))
-		if state != null and Cult.of(Game.content, state.current()) != null:
-			# Their captives do.
+		if state != null and (Cult.of(Game.content, state.current()) != null or _in_leviathan(state)):
+			# Their captives do, and in the Leviathan nobody is needed.
 			var alone: VBoxContainer = VBoxContainer.new()
 			alone.add_child(Parchment.box(_buildings(state)))
 			add_scrolled(alone, WIDTH)
@@ -143,9 +143,8 @@ func _buildings(state: GameState) -> VBoxContainer:
 			told.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		captions.add_child(told)
 	list.add_child(captions)
-	var sea: bool = Depths.sea_of(Game.content, state, army.pos.world) != null
 	for building: SiteDef in Game.content.sites.values():
-		if BuildCommand.known_to(Game.content, state, army.owner, building) and stands_in(building, sea):
+		if BuildCommand.known_to(Game.content, state, army.owner, building) and stands_on(building, state.worlds[army.pos.world]):
 			list.add_child(_building_row(state, army, building))
 	return list
 
@@ -160,7 +159,7 @@ func _building_row(state: GameState, army: ArmyState, building: SiteDef) -> Butt
 	row.custom_minimum_size = Vector2(0, 50)
 	row.tooltip_text = Lang.t("Stands on: %s. Choose the tile on the map; hold Shift there to plan several. It is paid for when the work begins, and the builder stays until it is finished.") % ", ".join(BuildCommand.ground_names(Game.content, building))
 	if building.thralls != null:
-		row.tooltip_text = thrall_text(building.thralls) + "\n" + Lang.t("On land the people there must obey you. Beneath the sea it stands anywhere.") + "\n" + row.tooltip_text
+		row.tooltip_text = thrall_text(building.thralls) + "\n" + (Lang.t("It stands in regions of others too.") if building.secret else Lang.t("On land the people there must obey you. Beneath the sea it stands anywhere.")) + "\n" + row.tooltip_text
 	var ink: Color = Parchment.INK if check.ok else Parchment.FADED_INK
 	var columns: HBoxContainer = HBoxContainer.new()
 	columns.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -182,7 +181,7 @@ func _building_row(state: GameState, army: ArmyState, building: SiteDef) -> Butt
 		if amounts.is_empty() and building.thralls != null:
 			goods.free()
 			goods = HBoxContainer.new()
-			goods.add_child(Parchment.label(makes_text(building.thralls), ink, 14))
+			goods.add_child(Parchment.label(makes_text(building.thralls) if building.ships == null else Lang.t("ships"), ink, 14))
 		elif amounts == building.build.cost and building.thralls != null:
 			goods.add_child(TileBar.icon("slave", 18.0))
 			goods.add_child(Parchment.label("%d" % building.thralls.build, ink, 15))
@@ -219,9 +218,15 @@ static func _why_not(state: GameState, army: ArmyState, building: SiteDef) -> St
 	return Lang.t("No free ground for it in your regions: %s.") % ", ".join(BuildCommand.ground_names(Game.content, building))
 
 
-## Whether [param building] has any ground beneath the sea, or on land.
-static func stands_in(building: SiteDef, sea: bool) -> bool:
-	return Array(building.build.terrain).any(func(terrain_id: String) -> bool: return Game.content.get_terrain(terrain_id).underwater == sea)
+## Whether there is any ground for [param building] on world [param map].
+static func stands_on(building: SiteDef, map: WorldMap) -> bool:
+	return Array(building.build.terrain).any(func(terrain_id: String) -> bool: return map.palette.has(terrain_id))
+
+
+## Whether the builder is in the Leviathan.
+func _in_leviathan(state: GameState) -> bool:
+	var army: ArmyState = state.get_army(army_id)
+	return army != null and state.leviathan != null and army.pos.world == state.leviathan.world
 
 
 static func _told_of(building: SiteDef) -> String:
@@ -244,6 +249,8 @@ static func makes_text(thralls: SiteDef.Thralls) -> String:
 		return Lang.t("large Deep Ones")
 	if not thralls.layout.is_empty():
 		return Lang.t("defence")
+	if thralls.corrupts > 0:
+		return Lang.t("corruption")
 	if thralls.gate:
 		return Lang.t("no pressure")
 	if thralls.lures > 0:
@@ -261,6 +268,10 @@ static func thrall_text(thralls: SiteDef.Thralls) -> String:
 		return Lang.t("Once a month small Deep Ones who stand here become a large one, the weakest go first. %s.") % "; ".join(parts)
 	if not thralls.layout.is_empty():
 		return Lang.t("Whoever attacks your armies or sites up to %d tiles away beneath the sea has to come through stinging bones. Deep Ones and cultists do not mind them. The captives become the reef.") % thralls.guards
+	if thralls.corrupts > 0:
+		return Lang.t("Hidden: nobody but you sees it, until it is discovered. Every month it wins %d%% of its region for the cult, in secret.") % floori(thralls.corrupts / 10.0)
+	if thralls.each == 0 and thralls.offers == 0 and not thralls.is_pool() and not thralls.gate and not thralls.dreams and thralls.lures == 0:
+		return Lang.t("A dock nobody but you sees, until it is discovered. Ships are built here, and captives held.")
 	if thralls.gate:
 		return Lang.t("The weight of the deep sea does not harm your armies up to %d tiles away. The captives become the gate.") % thralls.guards
 	if thralls.lures > 0:

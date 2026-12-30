@@ -8,6 +8,56 @@ class Level:
 	var unit: String = ""
 	var sacrifices: int = 0
 
+## What it does in secret ([Infiltration]). Corruption and hold count in tenths of a percent, everything else in percent.
+class Secrets:
+	## Who can hide in a town, and from how much corruption of the region on.
+	var spies: PackedStringArray = PackedStringArray()
+	var town_from: int = 30
+	## What one adds each month: to the region, and to his hold on the town, there also so many percent of the region's corruption.
+	var agent_region: int = 20
+	var agent_town: int = 40
+	var region_helps: int = 5
+	## What a region loses each month without chapels and cultists.
+	var fades: int = 10
+	## The monthly risk of being discovered; more for a site with troops of others at most so many tiles away; more for a cultist by 1 for
+	## every so many soldiers in the town, up to so much.
+	var risk: int = 5
+	var near: int = 2
+	var risk_near: int = 5
+	var risk_each: int = 5
+	var risk_troops: int = 15
+	## Who hunts him when he flees: how many, under whom, and for how many months.
+	var hunters: int = 8
+	var captain: String = ""
+	var hunt_months: int = 2
+	## From how much of a town on it can be called to arms, how many percent of those people fight, as what, and who helps to lead them.
+	var rises_from: int = 50
+	var fights: int = 50
+	var commoner: String = ""
+	var helper: String = ""
+
+	static func from_dict(data: Dictionary) -> Secrets:
+		var made: Secrets = Secrets.new()
+		made.spies = DictRead.get_string_array(data, "spies")
+		made.town_from = clampi(DictRead.get_int(data, "town_from", made.town_from), 0, 100)
+		made.agent_region = maxi(DictRead.get_int(data, "agent_region", made.agent_region), 0)
+		made.agent_town = maxi(DictRead.get_int(data, "agent_town", made.agent_town), 0)
+		made.region_helps = maxi(DictRead.get_int(data, "region_helps", made.region_helps), 0)
+		made.fades = maxi(DictRead.get_int(data, "fades", made.fades), 0)
+		made.risk = clampi(DictRead.get_int(data, "risk", made.risk), 0, 100)
+		made.near = maxi(DictRead.get_int(data, "near", made.near), 0)
+		made.risk_near = clampi(DictRead.get_int(data, "risk_near", made.risk_near), 0, 100)
+		made.risk_each = maxi(DictRead.get_int(data, "risk_each", made.risk_each), 1)
+		made.risk_troops = clampi(DictRead.get_int(data, "risk_troops", made.risk_troops), 0, 100)
+		made.hunters = maxi(DictRead.get_int(data, "hunters", made.hunters), 1)
+		made.captain = DictRead.get_string(data, "captain")
+		made.hunt_months = maxi(DictRead.get_int(data, "hunt_months", made.hunt_months), 1)
+		made.rises_from = clampi(DictRead.get_int(data, "rises_from", made.rises_from), 1, 100)
+		made.fights = clampi(DictRead.get_int(data, "fights", made.fights), 1, 100)
+		made.commoner = DictRead.get_string(data, "commoner")
+		made.helper = DictRead.get_string(data, "helper")
+		return made
+
 ## How a cultist rises by the captives he sacrifices.
 class Path:
 	var into: String = ""
@@ -41,6 +91,8 @@ var conquest: int = 10
 var changed: Dictionary[String, int] = {}
 ## Who rises by sacrifices of his own: unit id -> how.
 var paths: Dictionary[String, Path] = {}
+## Null for a cult without secrets.
+var secrets: Secrets = null
 
 
 static func from_dict(data: Dictionary, where: String, errors: PackedStringArray) -> CultDef:
@@ -61,6 +113,8 @@ static func from_dict(data: Dictionary, where: String, errors: PackedStringArray
 	var kinds: Dictionary = DictRead.get_dict(data, "changed")
 	for unit_id: Variant in kinds:
 		def.changed[str(unit_id)] = maxi(DictRead.get_int(kinds, str(unit_id)), 0)
+	if data.has("secrets"):
+		def.secrets = Secrets.from_dict(DictRead.get_dict(data, "secrets"))
 	var rising: Dictionary = DictRead.get_dict(data, "paths")
 	for unit_id: Variant in rising:
 		var told: Dictionary = DictRead.get_dict(rising, str(unit_id))
@@ -86,6 +140,9 @@ func check(content: ContentDB, where: String) -> void:
 	for unit_id: String in changed.keys() + paths.keys() + paths.values().map(func(path: Path) -> String: return path.into) + levels.map(func(level: Level) -> String: return level.unit):
 		if content.get_unit(unit_id) == null:
 			content.errors.append("%s: unknown unit '%s'" % [where, unit_id])
+	for unit_id: String in Array(secrets.spies) + [secrets.captain, secrets.commoner, secrets.helper] if secrets != null else []:
+		if content.get_unit(unit_id) == null:
+			content.errors.append("%s: unknown unit '%s' in the secrets of its cult" % [where, unit_id])
 	for site_id: String in homes:
 		if content.get_site(site_id) == null:
 			content.errors.append("%s: unknown site '%s'" % [where, site_id])

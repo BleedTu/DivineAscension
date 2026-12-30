@@ -309,7 +309,7 @@ static func enter(content: ContentDB, state: GameState, army: ArmyState) -> Arra
 	if Builders.leads(content, army):
 		return events
 	var site: SiteState = state.site_at(army.pos)
-	if site == null or site.owner == army.owner or not Relations.can_attack(content, state, army.owner, site.owner):
+	if site == null or site.hidden or site.owner == army.owner or not Relations.can_attack(content, state, army.owner, site.owner):
 		return events
 	var def: SiteDef = content.get_site(site.def_id)
 	if def != null and not def.capturable:

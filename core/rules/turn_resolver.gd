@@ -33,8 +33,10 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	var events: Array[GameEvent] = []
 	step_usec.clear()
 	var clock: int = Time.get_ticks_usec()
+	events.append_array(Infiltration.rise(content, state))
 	var fought: Array[GameEvent] = ConquestRules.resolve_attacks(content, state)
 	events.append_array(fought)
+	Infiltration.risen(state)
 	Imperium.record_damage(content, state, fought)
 	events.append_array(Decrees.record(content, state, fought))
 	events.append_array(Coalitions.record(content, state, fought))
@@ -58,6 +60,7 @@ static func resolve_month(content: ContentDB, state: GameState) -> Array[GameEve
 	events.append_array(Vengeance.month_passed(content, state))
 	events.append_array(Horde.month_passed(content, state))
 	events.append_array(Cult.month_passed(content, state))
+	events.append_array(Infiltration.month_passed(content, state))
 	events.append_array(Settlers.month_passed(content, state))
 	events.append_array(RoyalJourney.month_passed(content, state))
 	clock = _lap("NPC factions", clock)

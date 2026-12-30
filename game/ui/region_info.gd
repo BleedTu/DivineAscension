@@ -285,6 +285,11 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 		if dragged > 0 and not Stealth.hidden_from(Game.content, state, state.current().id, army) and Sight.sees(Game.content, state, state.current().id, pos):
 			found.append(Note.make("slave", Lang.n("%s drag %d captive along. Whoever beats them sets the captive free", "%s drag %d captives along. Whoever beats them sets the captives free",
 				dragged) % [Bands.name_of(Game.content, army) if army.band != null else owner_name(army.owner), dragged], dragged))
+	if Infiltration.rules_of(Game.content, state, state.current().id) != null:
+		var rot: int = floori(Infiltration.corruption_at(state, state.current().id, pos) / 10.0)
+		if rot > 0:
+			found.append(Note.make("unseen", Lang.t("%d%% of this region is secretly yours. From %d%% on a Tentacle Cultist can hide in its towns") % [
+				rot, Infiltration.rules_of(Game.content, state, state.current().id).town_from], rot))
 	if site != null:
 		var def: SiteDef = Game.content.get_site(site.def_id)
 		var status: String = site_status(site)
@@ -328,6 +333,8 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 			else:
 				found.append(Note.make("slave", Lang.n("%d captive is held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free",
 					"%d captives are held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free", held) % held, held))
+		if site.hidden and site.owner == state.current().id and site.building == 0:
+			found.append(Note.make("hidden", Lang.t("Nobody else knows of this place. Each month it is discovered with %d%%") % Infiltration.site_risk(Game.content, state, site)))
 		if site.water > 0 and site.owner == state.current().id:
 			found.append(Note.make("ocean", Lang.n("The water here is changed for %d more month", "The water here is changed for %d more months", site.water) % site.water, site.water))
 		if def.plunder != null:

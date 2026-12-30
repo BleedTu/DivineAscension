@@ -31,6 +31,8 @@ class Region:
 	var bound: PackedStringArray = PackedStringArray()
 	## How commoners and elites feel, by class ([Classes]).
 	var moods: Dictionary[String, ClassMood] = {}
+	## How far each cult has corrupted it in secret, by player, in tenths of a percent ([Infiltration]).
+	var corruption: Dictionary[int, int] = {}
 	## The last player the people obeyed (or nobody), [constant UNKNOWN_MASTER] when never looked at.
 	var obeys: int = UNKNOWN_MASTER
 	## Who else they obeyed before; and how many more people came than left last month ([Migration]).
@@ -255,9 +257,16 @@ func to_dict() -> Dictionary:
 		var people: Array[Array] = []
 		for region: Region in list:
 			people.append([region.free.duplicate(), region.grown.duplicate(), 0, Array(region.history), region.start, region.fed,
-				region.hungry, region.elites.duplicate(), ClassMood.told(region.moods), region.obeys, Array(region.ruled), region.moved, Array(region.bound)])
+				region.hungry, region.elites.duplicate(), ClassMood.told(region.moods), region.obeys, Array(region.ruled), region.moved, Array(region.bound), _pairs(region.corruption)])
 		data["people"] = people
 	return data
+
+
+static func _pairs(numbers: Dictionary[int, int]) -> Array:
+	var told: Array = []
+	for key: int in numbers:
+		told.append_array([key, numbers[key]])
+	return told
 
 
 ## People by race as saved.
@@ -346,6 +355,10 @@ static func from_dict(data: Dictionary, tile_count: int) -> RegionMap:
 				var races: Array = told[12]
 				for race: Variant in races:
 					made.list[index].bound.append(str(race))
+			if told.size() > 13 and told[13] is Array:
+				var secrets: Array = told[13]
+				for at: int in range(0, secrets.size() - 1, 2):
+					made.list[index].corruption[roundi(DictRead.to_float(secrets[at]))] = roundi(DictRead.to_float(secrets[at + 1]))
 			# Saves from before the numbers were remembered have none.
 			if told.size() > 3 and told[3] is Array:
 				var before: Array = told[3]

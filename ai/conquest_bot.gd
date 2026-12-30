@@ -792,6 +792,8 @@ static func _pick_target(core: GameCore, player_id: int, army: ArmyState, far: P
 	var grounded: bool = stays_grounded(core.content, state, player_id, army)
 	for site_id: int in state.site_ids_sorted():
 		var site: SiteState = state.sites[site_id]
+		if site.hidden:
+			continue
 		if grounded and not state.worlds[site.pos.world].drifts.is_empty():
 			continue
 		if far.cost_to(Pathfinder.node(site.pos)) < 0 or not _willing(core, player_id, site.owner):
@@ -886,7 +888,7 @@ static func _ride(core: GameCore, player_id: int, far: Pathfinder.Reach, power: 
 		var wanted: Array[Vector2i] = []
 		var ways: Array[Vector2i] = []
 		for site: SiteState in state.sites.values():
-			if site.pos.world != world or far.cost_to(Pathfinder.node(site.pos)) >= 0:
+			if site.hidden or site.pos.world != world or far.cost_to(Pathfinder.node(site.pos)) >= 0:
 				continue
 			if _willing(core, player_id, site.owner) and _beatable(core, player_id, site, power):
 				wanted.append_array(_firm_ground(core.content, map, site.pos.cell))

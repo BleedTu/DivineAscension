@@ -57,6 +57,8 @@ func refresh() -> void:
 			_add(inside, Lang.t("Workers and upkeep"), _workers(site, def))
 		if def.thralls != null and site.owner == me and site.building == 0 and Cult.of(Game.content, state.current()) != null:
 			_add(inside, Lang.t("What it does") if def.thralls.spent or def.thralls.lures > 0 or not def.thralls.weaves.is_empty() else Lang.t("Captives"), _thralls(site, def.thralls))
+	if site != null and Infiltration.agent_in(site, me) != null:
+		_add(inside, Lang.t("Your cultist in there"), _agent(state, site, Infiltration.agent_in(site, me)))
 	var map: RegionMap = RegionControl.on(state, pos.world) if explored else null
 	if map != null and (map.region_at(pos.cell) != map.rock and not map.is_open_ocean(map.region_at(pos.cell))):
 		_add(inside, Lang.t("Control of this tile"), _control())
@@ -209,6 +211,35 @@ func _workers(site: SiteState, def: SiteDef) -> VBoxContainer:
 	return column
 
 
+## The cultist who hides in this town, how much of it is his, the risk, and what he can do ([Infiltration]).
+func _agent(state: GameState, site: SiteState, agent: AgentState) -> VBoxContainer:
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	column.add_child(told("unseen", Lang.t("%d%% of the town is his. From %d%% on it can be called to arms.") % [
+		floori(agent.hold / 10.0), Infiltration.rules_of(Game.content, state, agent.player).rises_from]))
+	column.add_child(told("hidden", Lang.t("Each month he is discovered with %d%%, more with more soldiers here. Then he flees with %d%%, and is hunted, or he dies.") % [
+		Infiltration.agent_risk(Game.content, state, site, agent.player), floori(agent.hold / 10.0)]))
+	if agent.rises:
+		column.add_child(told("swords", Lang.t("When this month ends, the town rises.")))
+		return column
+	column.add_child(told("people", Lang.t("%d people would take up arms now") % Infiltration.fighters(Game.content, state, site, agent)))
+	var orders: HBoxContainer = HBoxContainer.new()
+	orders.add_theme_constant_override("separation", 8)
+	for order: Array in [[InfiltrateCommand.CALL, Lang.t("Call the town to arms"), Lang.t("They attack from within when the month ends. Until then nobody notices.")],
+			[InfiltrateCommand.LEAVE, Lang.t("Leave the town"), Lang.t("He comes out beside it. What he has won there is lost.")]]:
+		var what: String = order[0]
+		var named: String = order[1]
+		var hint: String = order[2]
+		var command: InfiltrateCommand = InfiltrateCommand.create(agent.player, what, site.id)
+		var check: CommandResult = command.validate(Game.content, state)
+		var choice: Button = ModalPanel.button(named, func() -> void: Game.submit(command))
+		choice.disabled = not check.ok
+		choice.tooltip_text = hint if check.ok else check.reason
+		orders.add_child(choice)
+	column.add_child(orders)
+	return column
+
+
 ## What one knows of the Leviathan, and what its owner can let it do.
 func _leviathan(state: GameState, me: int) -> VBoxContainer:
 	var column: VBoxContainer = VBoxContainer.new()
@@ -265,7 +296,7 @@ func _thralls(site: SiteState, thralls: SiteDef.Thralls) -> VBoxContainer:
 					RegionInfo.owner_name(army.owner), site.lured[fleet]]))
 		return column
 	if thralls.spent or not thralls.weaves.is_empty() or thralls.dreams:
-		column.add_child(told("stars" if thralls.dreams else ("swords" if thralls.gate == false else "pressure"), LandWindow.thrall_text(thralls)))
+		column.add_child(told("stars" if thralls.dreams else ("unseen" if site.hidden else ("swords" if thralls.gate == false else "pressure")), LandWindow.thrall_text(thralls)))
 	if thralls.spent:
 		return column
 	if not thralls.weaves.is_empty():

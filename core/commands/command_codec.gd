@@ -63,6 +63,8 @@ static func from_dict(data: Dictionary) -> Command:
 			return CultOrderCommand.from_fields(data)
 		LeviathanCommand.TYPE:
 			return LeviathanCommand.from_fields(data)
+		InfiltrateCommand.TYPE:
+			return InfiltrateCommand.from_fields(data)
 		SetShareCommand.TYPE:
 			return SetShareCommand.from_fields(data)
 		GrowCommand.TYPE:

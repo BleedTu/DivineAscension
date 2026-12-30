@@ -33,6 +33,7 @@ var _stats: Button
 var _portal: Button
 var _feed: Button
 var _cross: Button
+var _hide: Button
 var _build: Button
 var _move: Button
 var _offer: Button
@@ -93,6 +94,11 @@ func _ready() -> void:
 	column.add_child(_feed)
 	_cross = _button("", func() -> void: Game.submit(LeviathanCommand.create(Game.core.state.current().id, LeviathanCommand.CROSS, army_id)))
 	column.add_child(_cross)
+	_hide = _button("", func() -> void:
+		var town: SiteState = Infiltration.town_for(Game.content, Game.core.state, Game.core.state.get_army(army_id))
+		if town != null:
+			Game.submit(InfiltrateCommand.create(Game.core.state.current().id, InfiltrateCommand.ENTER, town.id, army_id)))
+	column.add_child(_hide)
 	visible = false
 
 
@@ -144,6 +150,13 @@ func show_for(army: int) -> void:
 		_offer.text = Lang.t("Offer the %s") % treasure.name
 		_offer.tooltip_text = Lang.t("Give it back at the temple. You lose it for good, and %s are your friends, whatever was before.") % taker.name
 	_show_leviathan(state, shown, led)
+	var town: SiteState = Infiltration.town_for(Game.content, state, shown) if led else null
+	_hide.visible = town != null
+	if town != null:
+		var refused: String = Infiltration.refusal(Game.content, state, shown, town)
+		_hide.text = Lang.t("Hide in %s") % TownNames.of(Game.content, town)
+		_hide.disabled = not refused.is_empty()
+		_hide.tooltip_text = refused if not refused.is_empty() else Lang.t("He vanishes from the map and wins the town for the cult, month by month. Click on the town to see how far he is.")
 	var way: WorldPos = way_out(state, shown)
 	_portal.visible = way != null
 	if way != null:

@@ -1127,7 +1127,7 @@ func _draw_sites() -> void:
 	_canvas = _sites
 	var state: GameState = Game.core.state
 	_site_cells.clear()
-	for site: SiteState in state.sites_on(world_index):
+	for site: SiteState in state.sites_on(world_index, true):
 		var held: int = Sight.known_owner(Game.content, state, state.current().id, site)
 		if held == Sight.UNKNOWN:
 			continue
@@ -1466,6 +1466,11 @@ func _draw_site(site: SiteState, held: int) -> void:
 		_draw_site_face(kind, rect, 0.5 if closed or site.building > 0 else 1.0)
 		var border: Color = owner_color(held) if held >= 0 else Color(0, 0, 0, 0.45)
 		_canvas.draw_rect(rect, border, false, 4.0 if held >= 0 else 1.5)
+		var agent: AgentState = Infiltration.agent_in(site, Game.core.state.current().id)
+		if agent != null:
+			_draw_site_mark(rect, "unseen", "%d" % floori(agent.hold / 10.0))
+		elif site.hidden and site.building == 0:
+			_draw_site_mark(rect, "unseen", "")
 		if closed:
 			_draw_site_mark(rect, "lock", "")
 		elif site.building > 0:
