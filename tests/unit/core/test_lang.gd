@@ -31,13 +31,13 @@ func test_text_made_by_core_and_content_is_translated() -> void:
 	var other: int = core.state.players[1].id
 	assert_eq(core.submit(EndTurnCommand.create(other)).reason, "Du bist nicht am Zug.")
 	assert_eq(Economy.describe({"gold": 5} as Dictionary[String, int]), "5 Gold")
-	assert_eq(ContentDB.load_from_dir().get_unit("militia").name, "Miliz (Platzhalter)", "names, when content loads")
+	assert_eq(ContentDB.load_from_dir().get_unit("militia").name, "Miliz", "names, when content loads")
 
 
 func test_mods_bring_and_change_translations() -> void:
 	var mods: Array[ModList.Mod] = ModList.find("res://tests/mods")
 	assert_eq(Lang.use("de", mods, DIR), PackedStringArray())
-	assert_eq(Lang.t("Militia (placeholder)"), "Bauernwehr", "a mod's text replaces the game's")
+	assert_eq(Lang.t("Militia"), "Bauernwehr", "a mod's text replaces the game's")
 	assert_eq(Lang.t("End turn"), "Zug beenden", "the game's own stays")
 	assert_eq(ContentDB.load_from_dir(ContentDB.DEFAULT_DIR, mods).get_unit("mod_pikeman").name, "Pikeman",
 			"the later mod replaced the pikeman with a name the translation does not know")

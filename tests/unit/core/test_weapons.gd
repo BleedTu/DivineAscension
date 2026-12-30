@@ -40,7 +40,7 @@ func test_units_take_their_weapons_from_the_shared_list() -> void:
 	var militia: UnitDef = content.get_unit("militia")
 	assert_eq(militia.weapons[0].damage_max, 4, "a unit may change a listed weapon")
 	assert_eq(militia.weapons[0].damage_type, DamageTypes.PIERCING, "and keeps what it does not change")
-	assert_eq(content.weapons["pitchfork"].damage_max, 3, "the listed weapon stays as it was")
+	assert_eq(content.weapons["short_sword"].damage_max, 5, "the listed weapon stays as it was")
 
 
 func test_unknown_weapons_and_types_are_errors() -> void:

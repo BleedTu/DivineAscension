@@ -21,8 +21,13 @@ extends RefCounted
 ##   (effect: world, or "any" to choose any world of the game when casting).
 ## - sacrifice: captives here die for the Cube of the caster ([Cult]; effect: count, the most at once; others: who dies besides, and
 ##   resources gained). With a unit it takes exactly so many and makes one of them, a commander, whom no Cube counts. With rises: exactly so many,
-##   and the cultist who sacrifices them may rise himself.
+##   and the cultist who sacrifices them may rise himself. With boon: exactly so many, and the god answers with a blessing or a curse ([Offering]).
+## - waking: captives here, as many as the caster chooses, die and stand up again as effect unit, but effect fails (least, most) percent of them who only
+##   die. It costs the caster a hit point for every effect blood people, and its movement is paid over several months ([Rites]).
+## - dreaming: until the next month ends the player sees a region they pick, through the dreams of the people there ([member PlayerState.dreams]).
+## - reading: a Deep One of the army reads the stars for captives (effect: count; [Stars]).
 ## - changing: for effect months the captives at the dock where the army stands drink changed water and become Deep Ones ([Cult]).
+## - cloaking: the dock the army stands on is hidden from everybody else until somebody comes near ([Veil]).
 ## - razing: the camp the army stands on, held by its player, is destroyed for good, and the tile is free again.
 
 const SUMMON: String = "summoning"
@@ -36,10 +41,14 @@ const TRAIN: String = "training"
 const RAZE: String = "razing"
 const SACRIFICE: String = "sacrifice"
 const CHANGE: String = "changing"
+const CLOAK: String = "cloaking"
+const READ: String = "reading"
+const DREAM: String = "dreaming"
+const WAKE: String = "waking"
 ## travel effect world: the caster chooses the world.
 const ANY_WORLD: String = "any"
 ## In the order the ritual menu lists them.
-const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "bestowal", "opening", "travel", "training", "sacrifice", "changing", "razing"]
+const TYPES: PackedStringArray = ["summoning", "healing", "blessing", "forging", "bestowal", "opening", "travel", "training", "sacrifice", "waking", "changing", "cloaking", "reading", "dreaming", "razing"]
 ## Older names of the types, still read.
 const OLD_NAMES: Dictionary[String, String] = {"summon": "summoning", "raise": "summoning", "heal": "healing",
 	"gain": "blessing", "item": "forging", "open_way": "opening"}
@@ -47,7 +56,7 @@ const OLD_NAMES: Dictionary[String, String] = {"summon": "summoning", "raise": "
 var id: String = ""
 var name: String = ""
 ## Training: every unit of kind [member from] in the army becomes [member unit], when there are at least
-## [member at_least]; [member cost_each] more per unit trained; [member deaths] percent (a range, rolled) die.
+## [member at_least]; [member cost_each] more per unit trained; [member deaths] percent (a range, rolled) die, also of those a waking makes.
 var from: String = ""
 var at_least: int = 0
 var cost_each: Dictionary[String, int] = {}
@@ -68,6 +77,10 @@ var count: int = 1
 var others: int = 0
 ## sacrifice: the caster does it for himself ([member CultDef.paths]).
 var rises: bool = false
+## waking: how many people one hit point of the caster is enough for.
+var blood: int = 0
+## sacrifice: the god answers it.
+var boon: bool = false
 ## summoning: how many by the kind of site the army stands on (site id -> count); [member count] elsewhere.
 var counts: Dictionary[String, int] = {}
 ## summoning: they are people of the region the army stands in ([Population]), like recruits (levies).
@@ -121,6 +134,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	def.count = maxi(DictRead.get_int(effect, "count", 1), 1)
 	if def.kind == SACRIFICE:
 		def.count = maxi(DictRead.get_int(effect, "count"), 0)
+		def.boon = DictRead.get_bool(effect, "boon", false)
 		def.rises = DictRead.get_bool(effect, "rises", false)
 		def.others = maxi(DictRead.get_int(effect, "others"), 0)
 	def.counts = _int_dict(DictRead.get_dict(effect, "counts"))
@@ -133,9 +147,12 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> RitualDef:
 	def.from = DictRead.get_string(effect, "from")
 	def.at_least = maxi(DictRead.get_int(effect, "at_least", 1), 1)
 	def.cost_each = _int_dict(DictRead.get_dict(effect, "cost_each"))
-	var dying: Array = DictRead.get_array(effect, "deaths")
+	def.blood = maxi(DictRead.get_int(effect, "blood"), 0)
+	var dying: Array = DictRead.get_array(effect, "deaths" if def.kind != WAKE else "fails")
 	if dying.size() == 2:
 		def.deaths = Vector2i(clampi(roundi(DictRead.to_float(dying[0])), 0, 100), clampi(roundi(DictRead.to_float(dying[1])), 0, 100))
+	if def.kind == WAKE and (def.unit.is_empty() or def.blood == 0):
+		errors.append("ritual '%s': waking needs effect unit and blood" % def.id)
 	if def.kind == TRAIN and (def.from.is_empty() or def.unit.is_empty()):
 		errors.append("ritual '%s': training needs effect from and unit" % def.id)
 	def.cures = DictRead.get_string(effect, "cures", "rest")
