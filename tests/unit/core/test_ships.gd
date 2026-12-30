@@ -110,6 +110,28 @@ func test_a_route_leads_aboard_and_ashore() -> void:
 	assert_eq(route.length(), 2)
 
 
+func test_a_far_voyage_looks_only_for_the_landing_it_wants() -> void:
+	var army: ArmyState = _aboard(0, Vector2i(2, 1), HERE)
+	army.ap = 0
+	var goal: Vector3i = Vector3i(6, 1, 0)
+	var reach: Pathfinder.Reach = Route._far_reach(content, state, army, goal)
+	assert_eq(reach.last_from.size(), 1, "not for every other shore on the way: on an ocean there are thousands")
+	assert_eq(reach.cost_to(goal), 4)
+	assert_eq(reach.path_to(goal)[-1], goal)
+	TestFixtures.add_army(core, 1, Vector2i(6, 1), {"militia": 2})
+	var route: Route = Route.find(content, state, army, WorldPos.at(0, Vector2i(6, 1)))
+	assert_true(route.attacking, "a landing against enemies too")
+	assert_eq(route.cost, 4)
+
+
+func test_a_far_way_leads_to_a_waiting_ship() -> void:
+	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 1), HERE)
+	army.ap = 0
+	assert_null(Route.find(content, state, army, WorldPos.at(0, Vector2i(2, 1))))
+	_ship(0, Vector2i(2, 1))
+	assert_eq(Route.find(content, state, army, WorldPos.at(0, Vector2i(2, 1))).steps.size(), 2)
+
+
 # --- Whose ship is it? ---
 
 func test_an_unguarded_ship_is_stolen_a_guarded_one_is_not() -> void:

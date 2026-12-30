@@ -140,6 +140,8 @@ var _placed: SiteDef = null
 var _places: Dictionary[Vector2i, int] = {}
 ## The ways of the selected armies there, worked out when first asked for ([method route_of]).
 var _routes: Dictionary[int, Route] = {}
+## The ways [method plan] found and orders now: only the orders change by that, so they need not be looked for again to be drawn.
+var _just_found: Dictionary[int, Route] = {}
 ## Drawn above everything and redrawn every frame: the blinking and the flash after [method go_to].
 var _overlay: Node2D
 ## The building chosen under the mouse while its place is picked: on its own, as it blinks.
@@ -575,6 +577,7 @@ func _refresh_reach() -> void:
 	_reach = null
 	_reaches.clear()
 	_routes.clear()
+	_routes.merge(_just_found)
 	for army_id: int in movers():
 		_reaches[army_id] = Game.core.reach_of(army_id)
 	if _reaches.has(selected_army):
@@ -627,8 +630,10 @@ func plan(here: WorldPos) -> void:
 			return
 		found[army_id] = route
 	var me: int = Game.core.state.current().id
+	_just_found = found
 	for army_id: int in armies:
 		Game.submit(PlanWayCommand.create(me, army_id, here if found.has(army_id) else null))
+	_just_found.clear()
 	_overlay.queue_redraw()
 	routes_changed.emit()
 
