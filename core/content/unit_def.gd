@@ -284,10 +284,14 @@ func add_trait(trait_def: TraitDef, weapon_list: Dictionary[String, WeaponDef], 
 		if weapon_list.has(weapon_id):
 			weapons.append(weapon_list[weapon_id])
 	var slots_full: bool = spell_slots >= spells.size()
+	var extra_slots: int = trait_def.stats["spell_slots"] if trait_def.stats.has("spell_slots") else 0
 	for spell_id: String in trait_def.spells:
 		if spell_list.has(spell_id) and known_spell(spell_id) == null:
-			spells.append(spell_list[spell_id])
-	var extra_slots: int = trait_def.stats["spell_slots"] if trait_def.stats.has("spell_slots") else 0
+			# A slot that comes with the spell is for that spell.
+			if extra_slots > 0:
+				spells.push_front(spell_list[spell_id])
+			else:
+				spells.append(spell_list[spell_id])
 	spell_slots = clampi(spell_slots + extra_slots + (spells.size() - spell_slots if slots_full else 0), 0, spells.size())
 
 

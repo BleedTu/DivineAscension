@@ -66,6 +66,8 @@ var color: Color = Color.WHITE
 var commander: String = ""
 ## Starting troops as unit id -> count, in file order.
 var start_units: Dictionary[String, int] = {}
+## Troops that stand guard at its home at the start instead of going with its commander, likewise.
+var start_guard: Dictionary[String, int] = {}
 var start_resources: Dictionary[String, int] = {}
 ## Units this faction can recruit at its sites (commanders included).
 var recruits: PackedStringArray = PackedStringArray()
@@ -110,6 +112,11 @@ var prices: Dictionary[String, Dictionary] = {}
 var patrol_count: int = 0
 var patrol_units: Dictionary[String, int] = {}
 var patrol_from: PackedStringArray = PackedStringArray()
+## A guild of merchants ([Merchants]); null for everyone else. And an NPC faction that is only in games where a site names it.
+var trade: TradeDef = null
+var needs_site: bool = false
+## How pirates live ([Pirates]); null for everyone else.
+var piracy: PiracyDef = null
 ## Its bands that gather elsewhere; null for none.
 var gathering: Gathering = null
 ## Its bands that hunt.
@@ -138,6 +145,8 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 	def.commander = DictRead.get_string(data, "commander")
 	for entry: Dictionary in DictRead.get_dict_array(data, "start_units"):
 		def.start_units[DictRead.get_string(entry, "unit")] = DictRead.get_int(entry, "count", 1)
+	for entry: Dictionary in DictRead.get_dict_array(data, "start_guard"):
+		def.start_guard[DictRead.get_string(entry, "unit")] = DictRead.get_int(entry, "count", 1)
 	var resources: Dictionary = DictRead.get_dict(data, "start_resources")
 	for key: Variant in resources.keys():
 		var resource_id: String = str(key)
@@ -231,6 +240,11 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> FactionDef
 		def.relic.temple = DictRead.get_string(given, "temple")
 		def.relic.hidden_in = DictRead.get_string_array(given, "hidden_in")
 		def.relic.standing = clampi(DictRead.get_int(given, "standing", 50), 0, 100)
+	if data.has("trade"):
+		def.trade = TradeDef.from_dict(DictRead.get_dict(data, "trade"))
+	if data.has("piracy"):
+		def.piracy = PiracyDef.from_dict(DictRead.get_dict(data, "piracy"))
+	def.needs_site = DictRead.get_bool(data, "needs_site", false)
 	if data.has("gathering"):
 		var given: Dictionary = DictRead.get_dict(data, "gathering")
 		def.gathering = Gathering.new()

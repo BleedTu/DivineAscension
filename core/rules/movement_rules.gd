@@ -41,7 +41,7 @@ static func blocked_for(content: ContentDB, state: GameState, owner: int, near: 
 static func closed_for(content: ContentDB, state: GameState, army: ArmyState, near: Array[Area] = []) -> Dictionary[Vector3i, bool]:
 	var closed: Dictionary[Vector3i, bool] = {}
 	for site: SiteState in _sites_in(state, near):
-		if site.owner < 0 or site.owner == army.owner or Relations.can_attack(content, state, army.owner, site.owner):
+		if site.owner < 0 or site.unseen_by(army.owner) or site.owner == army.owner or Relations.can_attack(content, state, army.owner, site.owner):
 			continue
 		var def: SiteDef = content.get_site(site.def_id)
 		var forbidden: bool = def != null and def.forbidden and not Imperium.may_enter(content, state, army.owner, def)

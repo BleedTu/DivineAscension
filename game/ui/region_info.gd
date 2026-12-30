@@ -111,6 +111,13 @@ static func army_name(army: ArmyState) -> String:
 	return leader.name if leader != null else Lang.t("Guard without a commander")
 
 
+## Where merchants are going and what they carry ([Merchants]).
+static func journey_text(state: GameState, army: ArmyState) -> String:
+	var aim: SiteState = state.get_site(army.band.home if army.band.errand == BandState.HOME else army.band.mark)
+	var says: String = "%s: %s" % [Bands.name_of(Game.content, army), Lang.t("on the way to %s") % TownNames.of(Game.content, aim) if aim != null else Lang.t("resting")]
+	return says if army.band.goods.is_empty() else "%s. %s" % [says, Lang.t("They carry %s") % Economy.describe(army.band.goods)]
+
+
 ## How many captives [param army] drags along: the Deep Ones ([Horde]) and rebelling elites ([EliteRaids]) do.
 static func captives_of(army: ArmyState) -> int:
 	if not army.captives.is_empty():
@@ -248,6 +255,7 @@ static func reasons(parts: RegionControl.Parts) -> Array[Array]:
 	return [["crown", parts.centre, Lang.t("From holding the main tile of the region")],
 		["castle", parts.fort, Lang.t("From your home or a fort nearby")],
 		["swords", parts.troops, Lang.t("From your troops nearby")],
+		["unseen", parts.herald, Lang.t("From your veiled Herald in this region. Nobody knows whose it is")],
 		["flag", parts.held, Lang.t("From holding the site here")],
 		["ocean", parts.water, Lang.t("Through the water: half of your strength above or beneath")]]
 
@@ -281,6 +289,10 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 	if state.current().marks.has(Pathfinder.node(pos)):
 		found.append(Note.make("chest", Lang.t("Your map has a cross here: an army on this tile can dig with a shovel (U)")))
 	for army: ArmyState in state.armies_at(pos):
+		if Merchants.are(Game.content, army) and not Stealth.hidden_from(Game.content, state, state.current().id, army) and Sight.sees(Game.content, state, state.current().id, pos):
+			found.append(Note.make("chest", journey_text(state, army)))
+		elif Pirates.are(Game.content, army) and not army.band.goods.is_empty() and Sight.sees(Game.content, state, state.current().id, pos):
+			found.append(Note.make("chest", Lang.t("%s with their loot: %s. Whoever beats them has it") % [Bands.name_of(Game.content, army), Economy.describe(army.band.goods)]))
 		var dragged: int = captives_of(army)
 		if dragged > 0 and not Stealth.hidden_from(Game.content, state, state.current().id, army) and Sight.sees(Game.content, state, state.current().id, pos):
 			found.append(Note.make("slave", Lang.n("%s drag %d captive along. Whoever beats them sets the captive free", "%s drag %d captives along. Whoever beats them sets the captives free",
@@ -288,7 +300,7 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 	if Infiltration.rules_of(Game.content, state, state.current().id) != null:
 		var rot: int = floori(Infiltration.corruption_at(state, state.current().id, pos) / 10.0)
 		if rot > 0:
-			found.append(Note.make("unseen", Lang.t("%d%% of this region is secretly yours. From %d%% on a Tentacle Cultist can hide in its towns") % [
+			found.append(Note.make("unseen", Lang.t("%d%% of this region is secretly yours. From %d%% on a Tentacle Cultist can hide in its towns. Click the region for your orders") % [
 				rot, Infiltration.rules_of(Game.content, state, state.current().id).town_from], rot))
 	if site != null:
 		var def: SiteDef = Game.content.get_site(site.def_id)
@@ -334,7 +346,9 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 				found.append(Note.make("slave", Lang.n("%d captive is held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free",
 					"%d captives are held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free", held) % held, held))
 		if site.hidden and site.owner == state.current().id and site.building == 0:
-			found.append(Note.make("hidden", Lang.t("Nobody else knows of this place. Each month it is discovered with %d%%") % Infiltration.site_risk(Game.content, state, site)))
+			found.append(Note.make("unseen", Lang.t("Nobody else knows of this place. Each month it is discovered with %d%%") % Infiltration.site_risk(Game.content, state, site)))
+		if site.cloaked and site.owner == state.current().id:
+			found.append(Note.make("unseen", Lang.t("Hidden: nobody else sees this dock until somebody comes within one tile of it")))
 		if site.water > 0 and site.owner == state.current().id:
 			found.append(Note.make("ocean", Lang.n("The water here is changed for %d more month", "The water here is changed for %d more months", site.water) % site.water, site.water))
 		if def.plunder != null:

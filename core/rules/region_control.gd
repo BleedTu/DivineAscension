@@ -25,13 +25,15 @@ class Parts:
 	## Their home or a fort nearby, the strongest.
 	var fort: int = 0
 	var troops: int = 0
+	## The veiled Herald in the region ([Veil]).
+	var herald: int = 0
 	## Holding the site on the tile.
 	var held: int = 0
 	## Through the water, from the tile above or beneath.
 	var water: int = 0
 
 	func total() -> int:
-		return mini(centre + fort + troops + held + water, 100)
+		return mini(centre + fort + troops + herald + held + water, 100)
 
 # How much of its strength a source has around it, by how far it reaches: (x, y, thousandths).
 static var _discs: Dictionary[int, Array] = {}
@@ -239,7 +241,14 @@ static func _own_goals(content: ContentDB, state: GameState, map: RegionMap, wor
 				goals[tile] = mini(goals[tile] + rules.held, 100)
 	var troops: Dictionary[int, int] = {}
 	for army: ArmyState in state.armies_of(player):
-		if army.pos.world != world or not _counts(content, state, map, army):
+		if army.pos.world != world:
+			continue
+		var whispered: int = Veil.whispers(content, state, army)
+		if whispered > 0:
+			for tile: int in map.tiles_of(map.region_at(army.pos.cell)):
+				goals[tile] = mini(goals[tile] + whispered, 100)
+			continue
+		if not _counts(content, state, map, army):
 			continue
 		var strength: int = _strength_of(rules, army)
 		for spot: Vector3i in _disc(rules.troop_reach):
@@ -293,7 +302,10 @@ static func _own_parts(content: ContentDB, state: GameState, player: int, world:
 				parts.held = rules.held
 	if with_troops:
 		for army: ArmyState in state.armies_of(player):
-			if army.pos.world == world and _counts(content, state, map, army):
+			var whispered: int = Veil.whispers(content, state, army) if army.pos.world == world else 0
+			if whispered > 0:
+				parts.herald += whispered if map.region_at(army.pos.cell) == region else 0
+			elif army.pos.world == world and _counts(content, state, map, army):
 				parts.troops += _faded(_strength_of(rules, army), rules.troop_reach, cell - army.pos.cell)
 		parts.troops = mini(parts.troops, rules.troops_most)
 	return parts
@@ -326,7 +338,7 @@ static func strongest(content: ContentDB, state: GameState, viewer: int, world: 
 	var map: RegionMap = state.worlds[world].regions
 	_sum_up(content, state, map, world)
 	for player: int in map.control.size():
-		if map.control[player][region] > 0:
+		if map.control[player][region] > 0 and not Veil.unfelt(content, state, viewer, world, region, player):
 			found.append(player)
 	found.sort_custom(func(a: int, b: int) -> bool:
 		return map.control[a][region] > map.control[b][region] or (map.control[a][region] == map.control[b][region] and a < b))
@@ -340,7 +352,7 @@ static func strongest_at(content: ContentDB, state: GameState, viewer: int, worl
 	var known: bool = known_to(content, state, viewer, world, map.region_at(cell)) or Sight.sees(content, state, viewer, WorldPos.at(world, cell))
 	var tile: int = map.tile_of(cell)
 	for player: int in map.strength.size():
-		if map.share_at(player, tile) > 0 and (known or player == viewer):
+		if map.share_at(player, tile) > 0 and (known or player == viewer) and not Veil.unfelt(content, state, viewer, world, map.region_at(cell), player):
 			found.append(player)
 	found.sort_custom(func(a: int, b: int) -> bool:
 		var of_a: int = map.strength[a][tile]

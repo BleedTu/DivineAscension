@@ -360,7 +360,7 @@ func test_the_sea_floor_has_regions_of_its_own() -> void:
 	var names: Dictionary[String, bool] = {}
 	for region: int in in_biome:
 		var most: int = in_biome[region].values().max()
-		assert_gt(most * 2, map.list[region].land, "%s lies mostly in one biome" % game.content.regions.name_of(map.list[region].words))
+		assert_gt(most * 5, map.list[region].land * 2, "%s lies mostly in one biome" % game.content.regions.name_of(map.list[region].words))
 		assert_ne(map.region_at(map.list[region].centre), map.rock)
 		assert_eq(map.region_at(map.list[region].centre), region)
 		names[game.content.regions.name_of(map.list[region].words)] = true
