@@ -71,6 +71,8 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup, progr
 				army.units.append(UnitState.create(initial.new_id(), game_content.get_unit(unit_id)))
 		army.rest(game_content)
 		initial.armies[army.id] = army
+		if not faction.start_guard.is_empty():
+			NpcFactions.raise(game_content, initial, player.id, start, faction.start_guard)
 	for world_index: int in results.size():
 		if initial.worlds[world_index].above >= 0:
 			continue
@@ -81,7 +83,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup, progr
 				continue
 			var site: SiteState = SiteState.create(initial.new_id(), def, WorldPos.at(world_index, placement.cell))
 			initial.sites[site.id] = site
-			if not def.guard.is_empty():
+			if not def.guard.is_empty() and (def.guard_chance >= 100 or initial.rng.range_int(1, 100) <= def.guard_chance):
 				Independents.spawn_group(game_content, initial, def.guard, site.pos)
 	_make_gates(game_content, initial, world_ids, results)
 	NpcFactions.add_seats(game_content, initial, world_ids)
@@ -122,6 +124,7 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup, progr
 			Swarm.start(game_content, initial, world_index)
 			Hive.start(game_content, initial, world_index)
 			Horde.start(game_content, initial, world_index)
+	Cult.start_below(game_content, initial)
 	if initial.roaming:
 		for world_index: int in initial.worlds.size():
 			if initial.worlds[world_index].above >= 0:
@@ -130,6 +133,8 @@ static func _initial_state(game_content: ContentDB, game_setup: GameSetup, progr
 		for world_index: int in initial.worlds.size():
 			if initial.worlds[world_index].above >= 0:
 				Leviathan.start(game_content, initial, world_index)
+	Merchants.start(game_content, initial)
+	Pirates.start(game_content, initial)
 	Sight.explore_all(game_content, initial)
 	return initial
 

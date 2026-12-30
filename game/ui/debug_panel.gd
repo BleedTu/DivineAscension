@@ -453,6 +453,15 @@ func _fill_realm() -> void:
 		var command: DebugCommand = _army_cheat("sacrifices")
 		command.amount = 500
 		Game.submit(command)))
+	_add(cult, sunken, _army_tile("unseen", "+20% corruption", "The region where the army stands is 20 percent more corrupted. Open the region's window (click its name below) for the orders", func() -> void:
+		var command: DebugCommand = _army_cheat("corrupt")
+		command.amount = 20
+		Game.submit(command)))
+	for phase: String in Stars.PHASES:
+		_add(cult, sunken, _tile("stars", "Stars: " + phase, "The stars stand like this from this month on, and you know it", func() -> void:
+			var command: DebugCommand = _cheat("stars")
+			command.def_id = phase
+			Game.submit(command)))
 	var empire: Section = _section("Realm", "The Empire (playing the Senator)")
 	var favors: GridContainer = empire.grid(3)
 	for step: int in [-100, 100, 500]:
@@ -608,6 +617,7 @@ func _fill_world() -> void:
 		Game.submit(command)))
 	_add(wild, creatures, _tile("carapace_brood", "Every nest raids", "The Carapace Legion sets out from every nest", func() -> void: Game.submit(_cheat("send_nests"))))
 	_add(wild, creatures, _tile("deep_view", "Dreamseers set out", "When this month ends, one circle of Deep Ones of every Sunken City goes to take people from the Naga", func() -> void: Game.submit(_cheat("send_horde"))))
+	_add(wild, creatures, _tile("swords", "Pirates come", "Every pirate fleet goes for the nearest place of yours it can get to and beat; not while you pay them", func() -> void: Game.submit(_cheat("send_pirates"))))
 	_add(wild, creatures, _tile("ocean", "A dead giant sinks", "Whale fall, somewhere in the Abyss; turn the fog of war off to find it", func() -> void: Game.submit(_cheat("sink_whale"))))
 	_add(wild, wild.grid(1), _tile("close", "Kill every army on a tile", "Then click the tile to clear", func() -> void:
 		_pick_tile("Click a tile to clear", func(pos: WorldPos) -> void:

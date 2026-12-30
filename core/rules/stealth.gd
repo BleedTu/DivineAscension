@@ -8,6 +8,7 @@ extends RefCounted
 ##   ambush by that.
 ## - Rebelling elites ([EliteRaids]) hide anywhere: those they fight see them only from near by ([member RebellionsDef.Kind.seen]), or from a
 ##   site that sees far, such as a Guard Tower with its soldiers ([method Sight.far_of]). They lay no ambush by that.
+## - The veiled are seen by nobody but their player, wherever they are, but for True Sight ([Veil]). They lay no ambush by that.
 ## - Nobody knows of an army they cannot see: it does not block the way shown to them. An army walking into one
 ##   stops in front of it ([MoveCommand]).
 ## - A hidden army fighting one that stands (or comes from) outside such terrain ambushes it: the battle starts at
@@ -20,7 +21,7 @@ const SPOTTING_RANGE: int = 1
 
 ## Whether the land hides [param army] where it stands, or it hides itself.
 static func concealed(content: ContentDB, state: GameState, army: ArmyState) -> bool:
-	return _concealing(content, state, army.pos) or lurks(content, army)
+	return _concealing(content, state, army.pos) or lurks(content, army) or Veil.hides(content, state, army)
 
 
 ## Whether all units of [param army] lurk by their nature.
@@ -46,6 +47,8 @@ static func hidden_from(content: ContentDB, state: GameState, viewer: int, army:
 		return false
 	if state.fog and not Sight.sees(content, state, viewer, army.pos):
 		return true
+	if Veil.hides(content, state, army):
+		return not Veil.seen_through(content, state, viewer, army)
 	var lurking: bool = army.owner >= 0 and EliteRaids.runs(state.players[army.owner])
 	if not (lurking or concealed(content, state, army)) or not Relations.can_attack(content, state, viewer, army.owner):
 		return false

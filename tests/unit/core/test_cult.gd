@@ -54,6 +54,24 @@ func test_the_cult_starts_at_a_dock_by_the_open_sea_without_its_region() -> void
 	assert_eq(Relations.level(content, state, 0, NpcFactions.seat_of(state, "naga").id), Relations.IRREDEEMABLE)
 
 
+func test_newly_turned_guard_the_dock_and_the_herald_stays_veiled() -> void:
+	var guards: Array[ArmyState] = state.armies_at(home.pos).filter(func(army: ArmyState) -> bool: return army.owner == 0 and army.leaderless())
+	assert_eq(guards.size(), 1)
+	assert_eq([guards[0].count_of("whispered_villager"), guards[0].count_of("maddened_militiaman"), guards[0].count_of("hollow_crossbowman")], [5, 3, 2])
+	assert_true(Veil.hides(core.content, state, herald), "nobody sees the Herald")
+
+
+func test_two_pens_beneath_the_sea_belong_to_it_from_the_start() -> void:
+	var pens: Array[SiteState] = state.sites_of(0).filter(func(site: SiteState) -> bool: return site.def_id == "drowned_pens")
+	assert_eq(pens.size(), 2)
+	for site: SiteState in pens:
+		assert_eq(site.pos.world, Depths.beneath(state, home.pos.world))
+		assert_eq([site.building, Horde.count(site.captives)], [0, 10])
+		var map: RegionMap = state.worlds[site.pos.world].regions
+		assert_gt(map.share_at(0, map.tile_of(site.pos.cell)), 50, "the ground is theirs")
+	assert_lt(Bands._gap(pens[0].pos, pens[1].pos), 12, "near each other")
+
+
 func test_nobody_gets_the_cult_as_an_opponent_unasked() -> void:
 	for faction_id: String in content.faction_order:
 		assert_ne(Game.default_setup(1, faction_id, 64).seats[1].faction_id, "sunken_cult")
@@ -79,7 +97,7 @@ func test_the_changed_water_turns_every_captive_within_its_months() -> void:
 	for army: ArmyState in state.armies_at(home.pos):
 		for unit_id: String in cult.changed:
 			made += army.count_of(unit_id)
-	assert_eq(made, cult.captives)
+	assert_eq(made, cult.captives + 10, "and the guard from the start")
 
 
 func test_the_water_needs_captives_and_a_dock() -> void:
@@ -212,7 +230,7 @@ func test_all_of_it_is_in_a_saved_game() -> void:
 
 func test_captives_turn_at_random_the_strong_seldom_commanders_least() -> void:
 	var drawn: Dictionary[String, int] = HordeDef.draw(cult.changed, 20000, GameRng.from_seed(3))
-	assert_gt(drawn["deep_one_ravager"], drawn["deep_one_reefguard"])
+	assert_gt(drawn["whispered_villager"], drawn["deep_one_ravager"])
 	assert_gt(drawn["deep_one_reefguard"], drawn["deep_one_devourer"])
 	assert_gt(drawn["deep_one_devourer"], drawn["deep_one_tidecaller"])
 	assert_gt(drawn["deep_one_tidecaller"], 0)

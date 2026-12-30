@@ -4,13 +4,15 @@ extends RefCounted
 ## creatures, and each [constant STEP] of them raise its madness by one level, a trait it holds ([constant TRAITS], data/traits.json).
 ## Numbers: data/rules.json "madness".
 ##
-## - Sources: a month in the Drowned Ruins or the Abyss, or beside certain sites (only the worst counts), and battles against Deep Ones.
+## - Sources: a month in the Drowned Ruins or the Abyss, or beside certain sites (only the worst counts), battles against Deep Ones, and spells of the Void.
 ## - The first two levels fade in months away from all that. From the third on it stays until a ritual that heals every wound treats it.
 ## - Haunted units heal at half speed ([method Economy.heal_units]); Unhinged ones may strike a friend in battle ([Battle]); Broken soldiers
 ##   may walk off when the month ends, toward the Ruins. A Lost one becomes a Deep One and leaves to join the ancient ones; a commander counts
 ##   as dead then, but never walks off before.
 ## - Who commands the corrupted ([constant TraitDef.COMMANDS_CORRUPTED], a unit in the army or what it wears) loses nobody: the mad strike
 ##   only enemies and stay, and the Lost serve on as Deep Ones, without any ritual.
+## - **Enemies whom a battle against such an army drives mad join it.** Who is Lost by a spell of the Void becomes a Deep One in the middle of the battle and
+##   fights on for that army ([method Battle._turn_deep]), independents too; who is Lost by the horror of it goes over when the month ends.
 ## - Immune are those at home in the sea ([constant TraitDef.MARINE]), those who cannot go mad ([constant TraitDef.UNSHAKEN]: the Deep Ones,
 ##   the undead, things) and the mindless. Independents do not count.
 
@@ -26,6 +28,10 @@ const WANDERERS: String = "lost_minds"
 
 static func level_of(unit: UnitState) -> int:
 	return clampi(floori(unit.madness / float(STEP)), 0, LOST)
+
+
+static func is_lost(points: int) -> bool:
+	return points >= LOST * STEP
 
 
 static func immune(def: UnitDef) -> bool:
@@ -56,6 +62,7 @@ static func source_at(content: ContentDB, state: GameState, pos: WorldPos) -> in
 static func month_passed(content: ContentDB, state: GameState, fought: Array[GameEvent]) -> Array[GameEvent]:
 	var events: Array[GameEvent] = []
 	var horrors: Dictionary[int, int] = _battles(content, fought)
+	var masters: Dictionary[int, int] = _masters(content, state, fought) if not horrors.is_empty() else ({} as Dictionary[int, int])
 	# Kinds of units whom nothing here can harm.
 	var safe: Dictionary[String, bool] = {}
 	for army: ArmyState in state.owned_armies():
@@ -70,8 +77,32 @@ static func month_passed(content: ContentDB, state: GameState, fought: Array[Gam
 		for unit: UnitState in army.units:
 			touched = touched or unit.madness > 0 or horrors.has(unit.id)
 		if touched:
-			_army_month(content, state, army, here, horrors, events)
+			_army_month(content, state, army, here, horrors, masters, events)
 	return events
+
+
+## Unit id -> the army that commands the corrupted (id) it fought against this month, where that one still stands.
+static func _masters(content: ContentDB, state: GameState, fought: Array[GameEvent]) -> Dictionary[int, int]:
+	var found: Dictionary[int, int] = {}
+	for event: GameEvent in fought:
+		if event.type != GameEvent.BATTLE:
+			continue
+		var units: Array[Dictionary] = DictRead.get_dict_array(event.data, "units")
+		var master: Array[int] = [-1, -1]
+		var looked: Dictionary[int, bool] = {}
+		for unit: Dictionary in units:
+			var army_id: int = DictRead.get_int(unit, "army", -1)
+			if looked.has(army_id):
+				continue
+			looked[army_id] = true
+			var army: ArmyState = state.get_army(army_id)
+			if army != null and army.owner >= 0 and commanded(content, army):
+				master[clampi(DictRead.get_int(unit, "side"), 0, 1)] = army_id
+		for unit: Dictionary in units:
+			var other: int = master[1 - clampi(DictRead.get_int(unit, "side"), 0, 1)]
+			if other >= 0:
+				found[DictRead.get_int(unit, "uid")] = other
+	return found
 
 
 ## Unit id -> the points it gets from battles against those who drive others mad.
@@ -90,10 +121,15 @@ static func _battles(content: ContentDB, fought: Array[GameEvent]) -> Dictionary
 			if horror[1 - clampi(DictRead.get_int(unit, "side"), 0, 1)]:
 				var id: int = DictRead.get_int(unit, "uid")
 				found[id] = (found[id] if found.has(id) else 0) + content.madness_battle
+		# What spells of the Void put into their minds.
+		var heard: Dictionary = DictRead.get_dict(event.data, "madness")
+		for unit_id: Variant in heard:
+			var id: int = roundi(DictRead.to_float(unit_id))
+			found[id] = (found[id] if found.has(id) else 0) + roundi(DictRead.to_float(heard[unit_id]))
 	return found
 
 
-static func _army_month(content: ContentDB, state: GameState, army: ArmyState, here: int, horrors: Dictionary[int, int], events: Array[GameEvent]) -> void:
+static func _army_month(content: ContentDB, state: GameState, army: ArmyState, here: int, horrors: Dictionary[int, int], masters: Dictionary[int, int], events: Array[GameEvent]) -> void:
 	var kept: bool = commanded(content, army)
 	var rose: Dictionary[String, int] = {}
 	var turned: Array[UnitState] = []
@@ -126,8 +162,26 @@ static func _army_month(content: ContentDB, state: GameState, army: ArmyState, h
 	events.append(GameEvent.make(GameEvent.MINDS_SLIPPED, {"army": army.id, "owner": army.owner, "pos": army.pos.to_dict(), "rose": rose,
 		"turned": turned.size(), "kept": kept, "left": leaving.size()}))
 	if not kept:
-		leaving.append_array(turned)
+		leaving.append_array(_go_over(content, state, army, turned, masters, events))
 	_walk_off(content, state, army, leaving, events)
+
+
+## Those of [param turned] whom an army that commands the corrupted drove mad this month ([param masters]) leave [param army] for it. Returns the others.
+static func _go_over(content: ContentDB, state: GameState, army: ArmyState, turned: Array[UnitState], masters: Dictionary[int, int], events: Array[GameEvent]) -> Array[UnitState]:
+	var joined: Dictionary[int, int] = {}
+	for unit: UnitState in turned:
+		if masters.has(unit.id) and state.get_army(masters[unit.id]) != null:
+			joined[unit.id] = masters[unit.id]
+	if joined.is_empty():
+		return turned
+	var led: bool = not army.leaderless()
+	events.append_array(Offering.recognised(state, joined, [army], [], joined.keys()))
+	Offering.settle(content, state, joined)
+	Items.drop_from_dead(army)
+	var others: Array[UnitState] = turned.filter(func(unit: UnitState) -> bool: return not joined.has(unit.id))
+	if others.is_empty() and (army.is_empty() or (led and army.leaderless() and not Leadership.take_lead(content, army))):
+		events.append(ConquestRules.leave_behind(state, army))
+	return others
 
 
 ## Gives [param unit] the trait of its level, and takes those of the others.
@@ -153,6 +207,16 @@ static func become_deep_one(content: ContentDB, unit: UnitState) -> void:
 		unit.traits.erase(trait_id)
 	unit.spells = PackedStringArray()
 	unit.chose_spells = false
+
+
+## Those who became Deep Ones in a battle ([member Battle.Report.turned]) stay it, with the hit points they have now.
+static func keep_turned(content: ContentDB, armies: Array[ArmyState], turned: Dictionary[int, String]) -> void:
+	for army: ArmyState in armies if not turned.is_empty() else ([] as Array[ArmyState]):
+		for unit: UnitState in army.units:
+			if turned.has(unit.id):
+				var left: int = unit.hp
+				become_deep_one(content, unit)
+				unit.hp = clampi(left, 1, content.get_unit(unit.def_id).hp)
 
 
 ## Which Deep One a unit of kind [param def] becomes: the huge and the large by their size, others by how they fight.

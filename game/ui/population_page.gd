@@ -567,6 +567,8 @@ static func cause_text(reason: Classes.Reason) -> String:
 			return Lang.t("Your Deep Ones ate of them (fades)")
 		Classes.DEGRADED:
 			return Lang.t("Their rights were taken (fades)")
+		Classes.PURGED:
+			return Lang.t("You had people killed (fades)")
 		Classes.CONQUERED:
 			return Lang.t("New masters (fades)")
 		Classes.DEFEAT:

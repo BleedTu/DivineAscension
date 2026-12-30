@@ -45,6 +45,8 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 	var free: int = Population.region_at(state, site.pos).free_people()
 	if def.workers > 0 and free < more:
 		return CommandResult.refused(Lang.t("It takes %d more free people; the region has %d.") % [more, free])
+	if def.workers > 0 and not Cult.can_build(content, state.players[player], content.get_site(def.grows.into)):
+		return CommandResult.refused(Lang.t("Your builders do not know how to build that."))
 	if def.workers > 0 and Builders.at(content, state, site) == null:
 		return CommandResult.refused(Lang.t("A builder must stand there."))
 	if not Economy.can_afford(state.players[player], def.grows.cost):

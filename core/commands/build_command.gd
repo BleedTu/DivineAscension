@@ -8,6 +8,7 @@ extends Command
 ##
 ## The buildings of a cult ([member SiteDef.thralls]) take captives instead of people, from the nearest docks and pens. Beneath the sea they
 ## need no control of the region and nobody who lives there; on land they do like all others, but for what is built in secret ([Infiltration]).
+## The builders of a cult put up hardly anything else ([method Cult.can_build]).
 ## In the Leviathan nothing needs control, but it must obey nobody else.
 
 const TYPE: String = "build"
@@ -81,19 +82,19 @@ static func _in_leviathan(state: GameState, world: int) -> bool:
 	return state.leviathan != null and world == state.leviathan.world
 
 
-## Why [param player_id] can have [param building] of a cult nowhere; "" when they can, and for every other building.
+## Why [param player_id] can have [param building] nowhere, because its builders do not know it or it lacks the captives; "" when they can.
 static func _cult_refusal(content: ContentDB, state: GameState, player_id: int, building: SiteDef) -> String:
+	if not known_to(content, state, player_id, building):
+		return Lang.t("Your builders do not know how to build that.")
 	if building.thralls == null:
 		return ""
-	if not known_to(content, state, player_id, building):
-		return Lang.t("That cannot be built.")
 	var held: int = Cult.held_by(content, state, player_id)
 	return "" if held >= building.thralls.build else Lang.t("It takes %d captives; your docks and pens hold %d.") % [building.thralls.build, held]
 
 
-## Whether [param player_id] knows how to put up [param building]: only a cult builds what is made for captives.
+## Whether [param player_id] knows how to put up [param building] ([method Cult.can_build]).
 static func known_to(content: ContentDB, state: GameState, player_id: int, building: SiteDef) -> bool:
-	return building.build != null and (building.thralls == null or Cult.of(content, state.players[player_id]) != null)
+	return building.build != null and Cult.can_build(content, state.players[player_id], building)
 
 
 ## [method places] for a building that needs no control: beneath the sea, in the Leviathan and in secret.
@@ -124,7 +125,7 @@ static func _places_at_sea(content: ContentDB, state: GameState, player_id: int,
 ## people or too much room, or it cannot be paid.
 static func places(content: ContentDB, state: GameState, player_id: int, world: int, building: SiteDef) -> Array[Vector2i]:
 	var found: Array[Vector2i] = []
-	if building == null or building.build == null:
+	if building == null or not known_to(content, state, player_id, building):
 		return found
 	if building.secret or _free_at_sea(content, state, world, building):
 		return _places_at_sea(content, state, player_id, world, building)

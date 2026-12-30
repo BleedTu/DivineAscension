@@ -112,6 +112,8 @@ var kills: int = 0
 var ground: int = 0
 ## A raided site that is no fortress is lost to its holder.
 var drives_out: bool = false
+## Its raiders go for merchants they see within so many tiles ([Merchants]); 0: not.
+var robs: int = 0
 ## Its camps lie beneath the sea and its raiders climb out of it: to sites at most so many tiles from the sea (0: they stay on their world).
 var climbs: int = 0
 ## Units that never leave the camp.
@@ -145,6 +147,7 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> BandDef:
 	def.takes = _numbers(DictRead.get_dict(data, "takes"))
 	def.kills = maxi(DictRead.get_int(data, "kills"), 0)
 	def.ground = clampi(DictRead.get_int(data, "ground"), 0, 12)
+	def.robs = clampi(DictRead.get_int(data, "robs"), 0, 12)
 	def.drives_out = DictRead.get_bool(data, "drives_out", false)
 	def.climbs = clampi(DictRead.get_int(data, "climbs"), 0, 20)
 	def.stays = DictRead.get_string_array(data, "stays")

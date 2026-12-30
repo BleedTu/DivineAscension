@@ -54,7 +54,13 @@ func test_every_biome_site_finds_its_place_on_an_ordinary_map() -> void:
 	for game_seed: int in SEEDS:
 		var result: WorldGenerator.Result = _map(game_seed)
 		var counts: Dictionary[String, int] = {}
+		var on_islands: Dictionary[Vector2i, bool] = {}
+		for island: IslandMaker.Island in result.islands:
+			for cell: Vector2i in island.tiles:
+				on_islands[cell] = true
 		for placement: WorldGenerator.Placement in result.placements:
+			if on_islands.has(placement.cell):
+				continue
 			counts[placement.site] = (counts[placement.site] if counts.has(placement.site) else 0) + 1
 		for rule: WorldDef.SiteRule in _world().site_rules:
 			var expected: int = roundi(_world().site_count(rule, result.ratio, true) * rule.regions_percent / 100.0)
