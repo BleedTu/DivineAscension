@@ -46,6 +46,10 @@ var _changed_by: Dictionary[String, String] = {}
 var terrain: Dictionary[String, TerrainDef] = {}
 ## Terrain ids in file order: the order the map view lists them in and saves use for their palette.
 var terrain_order: PackedStringArray = PackedStringArray()
+## The NPC faction of the merchants ([Merchants]); null for none.
+var guild: FactionDef = null
+## The NPC faction of the pirates ([Pirates]); null for none.
+var pirates: FactionDef = null
 var worlds: Dictionary[String, WorldDef] = {}
 var world_order: PackedStringArray = PackedStringArray()
 ## The kinds of world a new game can be played on ([WorldTypeDef]), and their ids in file order: the first is the default.
@@ -93,6 +97,8 @@ var madness_fades: int = 3
 var madness_deserts: int = 10
 var madness_becomes: Dictionary[String, String] = {}
 var madness_faction: String = ""
+## How the stars move ([Stars]).
+var stars: StarsDef = StarsDef.new()
 ## How the Game Director paces what they do to the players (data/rules.json "director").
 var director: DirectorDef = DirectorDef.new()
 var wildlife_chance: int = 0
@@ -195,6 +201,11 @@ var middle_gap: int = 14
 ## The fog of war ([Sight]): how many tiles around them a player's armies and sites see.
 var sight_army: int = 3
 var sight_site: int = 2
+## What boats get above ground that others hold beneath the sea, in percent ([Fishing]).
+var fishing_held: int = 50
+## The sites whose boats fish ([member SiteDef.fishing]), and those with something to fish above them: ids.
+var fishing_docks: PackedStringArray = PackedStringArray()
+var fishing_grounds: PackedStringArray = PackedStringArray()
 ## What a building with workers makes in percent with no good ground around it, and how much more for each good tile ([Yields]).
 var ground_least: int = 60
 var ground_each: int = 10
@@ -445,6 +456,10 @@ static func load_from_dir(dir: String = DEFAULT_DIR, with_mods: Array[ModList.Mo
 		db._add(db.factions, def.id, def, "faction")
 		if def.npc:
 			db.npc_faction_order.append(def.id)
+			if def.trade != null and db.guild == null:
+				db.guild = def
+			if def.piracy != null and db.pirates == null:
+				db.pirates = def
 		else:
 			db.faction_order.append(def.id)
 	for entry: Dictionary in db._read_list(dir, "sites.json", "sites"):
@@ -886,6 +901,7 @@ func _read_rules(dir: String) -> void:
 	var becomes: Dictionary = DictRead.get_dict(madness, "becomes")
 	for key: Variant in becomes:
 		madness_becomes[str(key)] = DictRead.get_string(becomes, str(key))
+	stars = StarsDef.from_dict(DictRead.get_dict(data, "stars"))
 	director = DirectorDef.from_dict(DictRead.get_dict(data, "director"))
 	var sight: Dictionary = DictRead.get_dict(data, "sight")
 	sight_army = clampi(DictRead.get_int(sight, "army", 3), 1, 20)
@@ -893,6 +909,7 @@ func _read_rules(dir: String) -> void:
 	var good_ground: Dictionary = DictRead.get_dict(data, "ground")
 	ground_least = clampi(DictRead.get_int(good_ground, "least", 60), 0, 100)
 	ground_each = clampi(DictRead.get_int(good_ground, "each", 10), 0, 100)
+	fishing_held = clampi(DictRead.get_int(DictRead.get_dict(data, "fishing"), "held", 50), 1, 100)
 	ambush_gap = clampi(DictRead.get_int(combat, "ambush_gap", 2), 2, 100)
 	var beneath: Dictionary = DictRead.get_dict(combat, "beneath_the_sea")
 	sea_shots = clampi(DictRead.get_int(beneath, "shots", 10), 0, 100)
@@ -1027,6 +1044,10 @@ func _check_bands() -> void:
 			errors.append("faction '%s': its dynasty names an unknown unit or site" % faction.id)
 		if faction.realm != null:
 			_check_realm(faction.id, faction.realm)
+		if faction.trade != null:
+			_check_trade(faction.id, faction.trade)
+		if faction.piracy != null:
+			_check_piracy(faction.id, faction.piracy)
 		if faction.cult != null:
 			faction.cult.check(self, "faction '%s'" % faction.id)
 		if faction.horde != null:
@@ -1080,6 +1101,9 @@ func _translate() -> void:
 	for race: RaceDef in races.values():
 		for class_id: String in race.classes:
 			race.classes[class_id] = Lang.t(race.classes[class_id])
+	for site: SiteDef in sites.values():
+		if site.above != null:
+			defs.append(site.above)
 	for def: Object in defs:
 		for field: String in ["name", "description", "text"]:
 			var value: Variant = def.get(field)
@@ -1119,6 +1143,11 @@ func _check_references() -> void:
 		_check_resources(unit.cost, "unit '%s'" % unit.id)
 	for site: SiteDef in sites.values():
 		_check_resources(site.income, "site '%s'" % site.id)
+		if site.fishing > 0:
+			fishing_docks.append(site.id)
+		if site.above != null and not site.above.catch_each.is_empty():
+			_check_resources(site.above.catch_each, "what is fished above site '%s'" % site.id)
+			fishing_grounds.append(site.id)
 		_check_resources(site.bounty, "site '%s'" % site.id)
 	for ritual: RitualDef in rituals.values():
 		_check_resources(ritual.cost, "ritual '%s'" % ritual.id)
@@ -1265,12 +1294,16 @@ func _check_references() -> void:
 			errors.append("ritual '%s' gives unknown item '%s'" % [ritual.id, ritual.item])
 		if ritual.kind == RitualDef.BESTOW and not traits.has(ritual.trait_id):
 			errors.append("ritual '%s' bestows unknown trait '%s'" % [ritual.id, ritual.trait_id])
+		if ritual.boon and (get_faction(ritual.faction) == null or get_faction(ritual.faction).cult == null or get_faction(ritual.faction).cult.offering == null):
+			errors.append("ritual '%s' is an offering for a faction without a god who answers" % ritual.id)
 		for site_id: String in ritual.counts:
 			if not sites.has(site_id):
 				errors.append("ritual '%s' counts units for unknown site '%s'" % [ritual.id, site_id])
 		for site_id: String in ritual.sites:
 			if not sites.has(site_id):
 				errors.append("ritual '%s' needs unknown site '%s'" % [ritual.id, site_id])
+		if ritual.calling != null:
+			ritual.calling.check(self, "ritual '%s'" % ritual.id)
 		if ritual.kind == RitualDef.SUMMON and not units.has(ritual.unit):
 			errors.append("ritual '%s' summons unknown unit '%s'" % [ritual.id, ritual.unit])
 		if ritual.kind == RitualDef.TRAVEL and ritual.world != RitualDef.ANY_WORLD and not worlds.has(ritual.world):
@@ -1326,7 +1359,7 @@ func _check_references() -> void:
 			errors.append("faction '%s' names unknown commander '%s'" % [faction.id, faction.commander])
 		elif not commander.commander:
 			errors.append("faction '%s': unit '%s' is not a commander" % [faction.id, faction.commander])
-		for unit_id: String in faction.start_units:
+		for unit_id: String in faction.start_units.keys() + faction.start_guard.keys():
 			if not units.has(unit_id):
 				errors.append("faction '%s' names unknown unit '%s'" % [faction.id, unit_id])
 		if faction.subject != null and (not factions.has(faction.subject.of) or not factions[faction.subject.of].npc):
@@ -1356,13 +1389,13 @@ func _check_references() -> void:
 		errors.append("no factions defined")
 
 
-## The ground of buildings with workers ([member SiteDef.ground]): what the smallest of each kind is built on.
+## The ground of buildings with workers ([member SiteDef.ground]): what the smallest of each kind is built on. Boats care for no land.
 func _find_ground() -> void:
 	for first: SiteDef in sites.values():
 		if first.build == null:
 			continue
 		var def: SiteDef = first
-		while def != null and def.workers > 0 and def.ground.is_empty():
+		while def != null and def.workers > 0 and def.ground.is_empty() and def.fishing == 0:
 			def.ground = first.build.terrain
 			def = sites[def.grows.into] if def.grows != null and sites.has(def.grows.into) else null
 
@@ -1383,6 +1416,42 @@ func _check_horde(faction_id: String, horde: HordeDef) -> void:
 	for terrain_id: String in Array(horde.ground) + Array(horde.deep_ground) + Array(horde.hunt_ground) + Array(horde.take_ground):
 		if not terrain.has(terrain_id):
 			errors.append("faction '%s': unknown terrain '%s' in its horde" % [faction_id, terrain_id])
+
+
+## The sites, units, bands and resources that the "piracy" of faction [param faction_id] names must exist.
+func _check_piracy(faction_id: String, piracy: PiracyDef) -> void:
+	for site_id: String in piracy.coves:
+		if get_site(site_id) == null:
+			errors.append("faction '%s': unknown site '%s' in its piracy" % [faction_id, site_id])
+	for band_id: String in [piracy.band, piracy.stranded] as Array[String]:
+		if not bands.has(band_id):
+			errors.append("faction '%s': unknown band '%s' in its piracy" % [faction_id, band_id])
+	for unit_id: String in piracy.crew.keys() + [piracy.ship]:
+		if get_unit(unit_id) == null:
+			errors.append("faction '%s': unknown unit '%s' in its piracy" % [faction_id, unit_id])
+		elif get_unit(unit_id).commander or (get_unit(unit_id).carries > 0) != (unit_id == piracy.ship):
+			errors.append("faction '%s': '%s' in its piracy: a ship that carries people, and a crew without commanders" % [faction_id, unit_id])
+	_check_resources(piracy.takes, "faction '%s'" % faction_id)
+
+
+## The sites, units, bands and resources that the "trade" of faction [param faction_id] names must exist.
+func _check_trade(faction_id: String, trade: TradeDef) -> void:
+	for site_id: String in trade.pays.keys() + Array(trade.bans):
+		if get_site(site_id) == null:
+			errors.append("faction '%s': unknown site '%s' in its trade" % [faction_id, site_id])
+	for party: TradeDef.Party in [trade.caravans, trade.ships, trade.own] as Array[TradeDef.Party]:
+		if not bands.has(party.band):
+			errors.append("faction '%s': unknown band '%s' in its trade" % [faction_id, party.band])
+		for unit_id: String in party.units:
+			if get_unit(unit_id) == null:
+				errors.append("faction '%s': unknown unit '%s' in its trade" % [faction_id, unit_id])
+			elif get_unit(unit_id).commander:
+				errors.append("faction '%s': '%s' in its trade is a commander: merchants take no orders" % [faction_id, unit_id])
+		for good: String in party.goods:
+			if not resources.has(good):
+				errors.append("faction '%s': unknown resource '%s' in its trade" % [faction_id, good])
+	_check_resources(trade.cost, "faction '%s'" % faction_id)
+	_check_resources(trade.atone, "faction '%s'" % faction_id)
 
 
 ## The units, sites, bands and terrain that the "realm" of faction [param faction_id] names must exist.

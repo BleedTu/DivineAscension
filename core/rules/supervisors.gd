@@ -23,6 +23,9 @@ static func shared_out(content: ContentDB, state: GameState, place: Vector2i) ->
 		var made: float = 0.0
 		for resource_id: String in def.income:
 			made += def.income[resource_id] * content.resource_value(resource_id)
+		var caught: Dictionary[String, int] = Fishing.catch_of(content, state, site.pos, def) if def.fishing > 0 else ({} as Dictionary[String, int])
+		for resource_id: String in caught:
+			made += caught[resource_id] * content.resource_value(resource_id)
 		worth[site.id] = made / def.supervisors
 	sites.sort_custom(func(a: SiteState, b: SiteState) -> bool:
 		if (a.owner == region.obeys) != (b.owner == region.obeys):

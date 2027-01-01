@@ -23,6 +23,7 @@ var _title: Label
 var _leadership: Label
 var _aboard: Label
 var _captives: Label
+var _rite: Label
 ## What its Deep Ones do to the people around them ([Hunger]): eat them, take them off.
 var _hunger: HBoxContainer
 var _eat: Button
@@ -77,6 +78,12 @@ func _ready() -> void:
 	_captives.add_theme_font_size_override("font_size", 13)
 	_captives.mouse_filter = Control.MOUSE_FILTER_PASS
 	column.add_child(_captives)
+	_rite = Label.new()
+	_rite.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rite.add_theme_font_size_override("font_size", 13)
+	_rite.add_theme_color_override("font_color", Color(0.9, 0.45, 0.4))
+	_rite.mouse_filter = Control.MOUSE_FILTER_PASS
+	column.add_child(_rite)
 	_hunger = HBoxContainer.new()
 	_hunger.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(_hunger)
@@ -142,6 +149,10 @@ func show_for(army: int) -> void:
 	_captives.visible = not shown.captives.is_empty()
 	_captives.text = Lang.t("Captives: %d / %d") % [Horde.count(shown.captives), Cult.room_of(Game.content, shown)]
 	_captives.tooltip_text = Lang.t("Each soldier drags one along, a Slave Hulk holds 100. At a dock or pens of yours they are held when the month ends. Whoever beats this army sets them free.")
+	_rite.visible = shown.rite != null
+	if shown.rite != null:
+		_rite.text = Lang.t("%s: %d move to go") % [Game.content.get_ritual(shown.rite.ritual).name, shown.rite.left]
+		_rite.tooltip_text = RitualMenu.rite_going(shown)
 	_show_hunger(state, shown)
 	_move.visible = led and planned
 	_move.text = Lang.t("Go on with the plans (M)") if shown.waits else Lang.t("Move (M)")

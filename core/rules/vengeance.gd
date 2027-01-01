@@ -232,7 +232,7 @@ static func _prey(content: ContentDB, state: GameState, army: ArmyState, party: 
 		if own >= party.odds * _defence(content, state, other.pos, army.owner):
 			best = other.pos
 	for site: SiteState in state.sites_within(army.pos.world, near):
-		if site.owner == army.band.grudge and not army.band.known.has(site.id) and content.get_site(site.def_id).capturable \
+		if site.owner == army.band.grudge and not site.unseen_by(army.owner) and not army.band.known.has(site.id) and content.get_site(site.def_id).capturable \
 				and (best == null or Gatherers._gap(site.pos, army.pos) < Gatherers._gap(best, army.pos)) \
 				and not ConquestRules.garrisoned_against(content, state, site, army.owner) and own >= party.odds * _defence(content, state, site.pos, army.owner):
 			best = site.pos
@@ -394,7 +394,7 @@ static func _land_target(content: ContentDB, state: GameState, player: PlayerSta
 	var near: Array[SiteState] = []
 	var gaps: Dictionary[int, int] = {}
 	for site: SiteState in state.sites_of(against):
-		if site.hidden or state.worlds[site.pos.world].above >= 0 or Depths.beneath(state, site.pos.world) < 0 or not content.get_site(site.def_id).capturable \
+		if site.unseen_by(player.id) or state.worlds[site.pos.world].above >= 0 or Depths.beneath(state, site.pos.world) < 0 or not content.get_site(site.def_id).capturable \
 				or (army != null and (army.band.known.has(site.id) or (state.worlds[army.pos.world].above < 0 and army.pos.world != site.pos.world))) \
 				or not Bands._by_the_sea(content, state, site.pos, INLAND) or ConquestRules.garrisoned_against(content, state, site, player.id):
 			continue

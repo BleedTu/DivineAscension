@@ -130,8 +130,8 @@ static func sight_of(content: ContentDB, state: GameState, army: ArmyState) -> i
 	for unit: UnitState in army.units:
 		var def: UnitDef = Traits.fighting_def(content, army, unit)
 		if def != null and def.has_rule(TraitDef.GLOWING):
-			return maxi(content.sight_army, biome.sight)
-	return biome.sight
+			return maxi(maxi(content.sight_army, biome.sight), Offering.gift(content, army, TraitDef.DEEP_SIGHT))
+	return maxi(biome.sight, Offering.gift(content, army, TraitDef.DEEP_SIGHT))
 
 
 ## The biome of [param pos]; null when it is not beneath a sea, or rock.

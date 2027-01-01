@@ -60,11 +60,15 @@ static func _dry_out(content: ContentDB, state: GameState, army: ArmyState, even
 		var def: UnitDef = content.get_unit(unit.def_id)
 		if def == null or not def.has_rule(TraitDef.DRIES_OUT):
 			continue
-		var monthly: float = def.hp * def.rule(TraitDef.DRIES_OUT) / 100.0
-		var offset: float = fmod(unit.id * 0.618034, 1.0)
-		losses[unit.id] = floori(monthly * (state.turn + 1) + offset) - floori(monthly * state.turn + offset)
+		losses[unit.id] = month_share(state, unit, def.hp * def.rule(TraitDef.DRIES_OUT) / 100.0)
 	if not losses.is_empty():
 		hurt(content, state, army, losses, {"why": "dry"}, events)
+
+
+## What [param unit] loses this month when it loses [param monthly] hit points every month: parts of one add up, and not for every unit in the same month.
+static func month_share(state: GameState, unit: UnitState, monthly: float) -> int:
+	var offset: float = fmod(unit.id * 0.618034, 1.0)
+	return floori(monthly * (state.turn + 1) + offset) - floori(monthly * state.turn + offset)
 
 
 ## The share of its most hit points (percent) a unit like [param def] loses to [param percent] of [param type] harm.
@@ -89,9 +93,7 @@ static func wear_down(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			var share: float = share_for(def, terrain.harm_type, terrain.harm_percent)
 			if share <= 0.0:
 				continue
-			var monthly: float = def.hp * share / 100.0
-			var offset: float = fmod(unit.id * 0.618034, 1.0)
-			losses[unit.id] = floori(monthly * (state.turn + 1) + offset) - floori(monthly * state.turn + offset)
+			losses[unit.id] = month_share(state, unit, def.hp * share / 100.0)
 		if losses.is_empty():
 			continue
 		hurt(content, state, army, losses, {"why": terrain.harm_type, "terrain": terrain.id}, events)

@@ -14,6 +14,12 @@ var army_id: int = 0
 var ritual_id: String = ""
 ## Travel rituals open to any world: the world id chosen.
 var target: String = ""
+## Dreaming rituals: a tile of the region to see.
+var place: WorldPos = null
+## Waking rituals: how many people are sacrificed.
+var victims: int = 0
+## Not cast yet: whether it could be, wherever the place is (the ritual menu asks before the player picks one; never sent).
+var asking: bool = false
 
 
 static func create(player_id: int, army: int, ritual: String, target_world: String = "") -> CastRitualCommand:
@@ -51,7 +57,13 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		var site: SiteState = state.site_at(army.pos)
 		if site == null or site.owner != player or not ritual.sites.has(site.def_id):
 			return CommandResult.refused(Lang.t("The army must stand on a %s of yours.") % _site_names(content, ritual.sites))
-	if army.points_left() < ritual.ap:
+	if ritual.kind == RitualDef.WAKE:
+		var not_now: String = Rites.refusal(content, state, army, ritual, victims)
+		if not_now.is_empty() and victims <= 0 and not asking:
+			not_now = Lang.t("Choose how many are sacrificed.")
+		if not not_now.is_empty():
+			return CommandResult.refused(not_now)
+	elif army.points_left() < ritual.ap:
 		return CommandResult.refused(Lang.t("The army needs %d movement points to cast that.") % ritual.ap)
 	if ritual.whole_month and (army.points_left() < army.own_ap(content) or army.attack_target != null):
 		return CommandResult.refused(Lang.t("That takes a whole month: the army must not have done anything this month."))
@@ -64,6 +76,22 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		var why: String = Cult.refusal(content, state, army, ritual)
 		if not why.is_empty():
 			return CommandResult.refused(why)
+	if ritual.kind == RitualDef.CALL:
+		var ashore: String = Calling.refusal(content, state, army)
+		if not ashore.is_empty():
+			return CommandResult.refused(ashore)
+	if ritual.kind == RitualDef.READ:
+		var hidden: String = Stars.refusal(content, state, army, ritual)
+		if not hidden.is_empty():
+			return CommandResult.refused(hidden)
+	if ritual.kind == RitualDef.BESTOW and content.get_trait(ritual.trait_id).rules.has(TraitDef.VEILED):
+		var veil: String = Veil.refusal(content, army, content.get_trait(ritual.trait_id))
+		if not veil.is_empty():
+			return CommandResult.refused(veil)
+	if ritual.kind == RitualDef.CLOAK:
+		var seen: String = Veil.dock_refusal(state, army)
+		if not seen.is_empty():
+			return CommandResult.refused(seen)
 	if ritual.kind == RitualDef.TRAIN and ritual.trainees(army).size() < ritual.at_least:
 		var raw: UnitDef = content.get_unit(ritual.from)
 		return CommandResult.refused(Lang.t("The army needs at least %d %s.") % [ritual.at_least, raw.name if raw != null else ritual.from])
@@ -99,6 +127,10 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 			return CommandResult.refused(Lang.t("Choose another world to go to."))
 		if landing(content, state, army, world_index) == Vector2i(-1, -1):
 			return CommandResult.refused(Lang.t("There is no open ground to arrive on there."))
+	if ritual.kind == RitualDef.DREAM and not asking:
+		var why_not: String = Sight.dream_refusal(content, state, player, place)
+		if not why_not.is_empty():
+			return CommandResult.refused(why_not)
 	return CommandResult.accepted()
 
 
@@ -109,7 +141,7 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	Economy.pay(owner, ritual.cost_with(army))
 	if ritual.whole_month:
 		army.spend_all()
-	else:
+	elif ritual.kind != RitualDef.WAKE:
 		army.act(ritual.ap)
 	if ritual.once:
 		owner.rituals_done.append(ritual.id)
@@ -157,8 +189,22 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 			data["to"] = army.pos.to_dict()
 		RitualDef.SACRIFICE:
 			events.append_array(Cult.offer(content, state, army, ritual, data))
+		RitualDef.CALL:
+			events.append(Calling.call_out(content, state, army, ritual.calling))
+		RitualDef.WAKE:
+			data["count"] = victims
+			events.append_array(Rites.begin(content, state, army, ritual, victims))
+		RitualDef.DREAM:
+			Sight.dream_of(state, owner, place)
+			data["seen"] = place.to_dict()
+		RitualDef.READ:
+			Cult.spend_captives(content, state, army, ritual.count)
+			events.append(Stars.read(content, state, player))
 		RitualDef.CHANGE:
 			Cult.change_water(content, state, army, ritual.months)
+		RitualDef.CLOAK:
+			state.site_at(army.pos).cloaked = true
+			Veil.mask(content, state, events)
 		RitualDef.RAZE:
 			var camp: SiteState = state.site_at(army.pos)
 			data["site"] = camp.def_id
@@ -226,9 +272,17 @@ func _fields() -> Dictionary:
 	var fields: Dictionary = {"army": army_id, "ritual": ritual_id}
 	if not target.is_empty():
 		fields["target"] = target
+	if victims > 0:
+		fields["victims"] = victims
+	if place != null:
+		fields["place"] = place.to_dict()
 	return fields
 
 
 static func from_fields(data: Dictionary) -> CastRitualCommand:
-	return CastRitualCommand.create(DictRead.get_int(data, "player"), DictRead.get_int(data, "army"), DictRead.get_string(data, "ritual"),
+	var command: CastRitualCommand = CastRitualCommand.create(DictRead.get_int(data, "player"), DictRead.get_int(data, "army"), DictRead.get_string(data, "ritual"),
 		DictRead.get_string(data, "target"))
+	command.victims = maxi(DictRead.get_int(data, "victims"), 0)
+	if data.has("place"):
+		command.place = WorldPos.from_dict(DictRead.get_dict(data, "place"))
+	return command

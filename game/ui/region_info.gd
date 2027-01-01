@@ -111,6 +111,13 @@ static func army_name(army: ArmyState) -> String:
 	return leader.name if leader != null else Lang.t("Guard without a commander")
 
 
+## Where merchants are going and what they carry ([Merchants]).
+static func journey_text(state: GameState, army: ArmyState) -> String:
+	var aim: SiteState = state.get_site(army.band.home if army.band.errand == BandState.HOME else army.band.mark)
+	var says: String = "%s: %s" % [Bands.name_of(Game.content, army), Lang.t("on the way to %s") % TownNames.of(Game.content, aim) if aim != null else Lang.t("resting")]
+	return says if army.band.goods.is_empty() else "%s. %s" % [says, Lang.t("They carry %s") % Economy.describe(army.band.goods)]
+
+
 ## How many captives [param army] drags along: the Deep Ones ([Horde]) and rebelling elites ([EliteRaids]) do.
 static func captives_of(army: ArmyState) -> int:
 	if not army.captives.is_empty():
@@ -248,6 +255,7 @@ static func reasons(parts: RegionControl.Parts) -> Array[Array]:
 	return [["crown", parts.centre, Lang.t("From holding the main tile of the region")],
 		["castle", parts.fort, Lang.t("From your home or a fort nearby")],
 		["swords", parts.troops, Lang.t("From your troops nearby")],
+		["unseen", parts.herald, Lang.t("From your veiled Herald in this region. Nobody knows whose it is")],
 		["flag", parts.held, Lang.t("From holding the site here")],
 		["ocean", parts.water, Lang.t("Through the water: half of your strength above or beneath")]]
 
@@ -273,6 +281,7 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 		var cold: bool = terrain.harm_type == "cold"
 		found.append(Note.make("cold" if cold else "heat", (Lang.t("Bitter cold: armies without a shelter lose %d%% a month") if cold
 			else Lang.t("Scorching heat: armies without a shelter lose %d%% a month")) % terrain.harm_percent))
+	found.append_array(_sea_notes(pos, site))
 	if terrain.conceals:
 		found.append(Note.make("hidden", Lang.t("Hides armies")))
 	var lying: int = Items.on_ground(state, pos).size()
@@ -281,6 +290,10 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 	if state.current().marks.has(Pathfinder.node(pos)):
 		found.append(Note.make("chest", Lang.t("Your map has a cross here: an army on this tile can dig with a shovel (U)")))
 	for army: ArmyState in state.armies_at(pos):
+		if Merchants.are(Game.content, army) and not Stealth.hidden_from(Game.content, state, state.current().id, army) and Sight.sees(Game.content, state, state.current().id, pos):
+			found.append(Note.make("chest", journey_text(state, army)))
+		elif Pirates.are(Game.content, army) and not army.band.goods.is_empty() and Sight.sees(Game.content, state, state.current().id, pos):
+			found.append(Note.make("chest", Lang.t("%s with their loot: %s. Whoever beats them has it") % [Bands.name_of(Game.content, army), Economy.describe(army.band.goods)]))
 		var dragged: int = captives_of(army)
 		if dragged > 0 and not Stealth.hidden_from(Game.content, state, state.current().id, army) and Sight.sees(Game.content, state, state.current().id, pos):
 			found.append(Note.make("slave", Lang.n("%s drag %d captive along. Whoever beats them sets the captive free", "%s drag %d captives along. Whoever beats them sets the captives free",
@@ -288,7 +301,7 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 	if Infiltration.rules_of(Game.content, state, state.current().id) != null:
 		var rot: int = floori(Infiltration.corruption_at(state, state.current().id, pos) / 10.0)
 		if rot > 0:
-			found.append(Note.make("unseen", Lang.t("%d%% of this region is secretly yours. From %d%% on a Tentacle Cultist can hide in its towns") % [
+			found.append(Note.make("unseen", Lang.t("%d%% of this region is secretly yours. From %d%% on a Tentacle Cultist can hide in its towns. Click the region for your orders") % [
 				rot, Infiltration.rules_of(Game.content, state, state.current().id).town_from], rot))
 	if site != null:
 		var def: SiteDef = Game.content.get_site(site.def_id)
@@ -334,7 +347,9 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 				found.append(Note.make("slave", Lang.n("%d captive is held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free",
 					"%d captives are held here. Every month some are turned, until nobody is left. Whoever takes the place sets them free", held) % held, held))
 		if site.hidden and site.owner == state.current().id and site.building == 0:
-			found.append(Note.make("hidden", Lang.t("Nobody else knows of this place. Each month it is discovered with %d%%") % Infiltration.site_risk(Game.content, state, site)))
+			found.append(Note.make("unseen", Lang.t("Nobody else knows of this place. Each month it is discovered with %d%%") % Infiltration.site_risk(Game.content, state, site)))
+		if site.cloaked and site.owner == state.current().id:
+			found.append(Note.make("unseen", Lang.t("Hidden: nobody else sees this dock until somebody comes within one tile of it")))
 		if site.water > 0 and site.owner == state.current().id:
 			found.append(Note.make("ocean", Lang.n("The water here is changed for %d more month", "The water here is changed for %d more months", site.water) % site.water, site.water))
 		if def.plunder != null:
@@ -412,6 +427,42 @@ static func tile_goods(world: int, cell: Vector2i) -> Goods:
 	if known < 0:
 		found.got.clear()
 	return found
+
+
+## What shows on the sea at [param pos] of what lies beneath it, what boats catch there, and how far those of a dock go ([Fishing]).
+static func _sea_notes(pos: WorldPos, site: SiteState) -> Array[Note]:
+	var state: GameState = Game.core.state
+	var me: int = state.current().id
+	var found: Array[Note] = []
+	var def: SiteDef = Game.content.get_site(site.def_id) if site != null else null
+	if def != null and def.fishing > 0:
+		var near: Array[Fishing.Ground] = Fishing.in_reach(Game.content, state, pos, def.fishing, me)
+		found.append(Note.make("fish", (Lang.n("Its boats fish %d ground on the sea, up to %d tiles away", "Its boats fish %d grounds on the sea, up to %d tiles away", near.size())
+			% [near.size(), def.fishing]) if not near.is_empty() else Lang.t("You know no fishing or pearl ground near it: its boats go up to %d tiles far") % def.fishing, near.size()))
+	if def != null and def.above != null and not def.above.catch_each.is_empty():
+		found.append(Note.make("fish", Lang.t("Boats fish on the sea above it. Whoever holds it lowers what the boats of others get to %d%%") % Game.content.fishing_held))
+	match Fishing.sign_at(Game.content, state, me, pos):
+		Fishing.BUBBLES:
+			found.append(Note.make("bubbles", Lang.t("The water bubbles: hot vents lie beneath")))
+		Fishing.GLOW:
+			found.append(Note.make("green_glow", Lang.t("A green glow from the deep: a Sunken City lies beneath")))
+		Fishing.BIRDS, Fishing.GLIMMER:
+			var ground: Fishing.Ground = Fishing.ground_at(Game.content, state, pos)
+			if ground != null:
+				found.append(Note.make("pearl" if ground.above.shows == Fishing.GLIMMER else "fish", ground_told(ground)))
+	return found
+
+
+## "Fishing ground: 10 food a month for the docks that reach it", and who shares it or lowers it.
+static func ground_told(ground: Fishing.Ground) -> String:
+	var state: GameState = Game.core.state
+	var parts: PackedStringArray = PackedStringArray([Lang.t("%s: %s a month for a dock near it") % [ground.above.name, Economy.describe(ground.above.catch_each)]])
+	var docks: int = Fishing.fished_by(Game.content, state, ground, state.current().id).size()
+	if docks > 1:
+		parts.append(Lang.n("%d dock shares it", "%d docks share it", docks) % docks)
+	if Fishing.is_held(ground, state.current().id):
+		parts.append(Lang.t("others hold the sea floor here, so your boats get only %d%%") % Game.content.fishing_held)
+	return ", ".join(parts)
 
 
 ## What a building of kind [param def] would make on a tile with all its workers, and what the current player would get of it with
