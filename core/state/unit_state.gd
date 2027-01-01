@@ -33,6 +33,8 @@ var loyalty: int = -1
 
 ## No place set: the battle places it (by its rank, beside its army).
 const NO_SPOT: Vector2i = Vector2i(-1, 0)
+## Spots in a battle among ships are counted from here ([method Decks.spot_of]): they mean nothing on land, and those on land nothing there.
+const AT_SEA: int = 1000
 
 
 static func create(unit_id: int, def: UnitDef) -> UnitState:
@@ -85,6 +87,11 @@ func to_dict() -> Dictionary:
 	if loyalty >= 0:
 		data["loyalty"] = loyalty
 	return data
+
+
+## Whether its spot is one in a battle among ships ([constant AT_SEA]).
+func spot_at_sea() -> bool:
+	return spot.x * 2 > AT_SEA
 
 
 func has_spot() -> bool:

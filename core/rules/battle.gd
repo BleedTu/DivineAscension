@@ -2136,8 +2136,8 @@ static func formation(content: ContentDB, armies: Array[ArmyState]) -> Array[Pac
 
 
 ## Where the players placed their units ([member UnitState.spot]): the armies with the highest-ranked commander
-## placed first (keeping their spots when two armies want the same squares), then in their line's order.
-static func _placing(content: ContentDB, attackers: Array[ArmyState], defenders: Array[ArmyState]) -> Battlefield.Placing:
+## placed first ([param at_sea]: among ships, where spots on land mean nothing, and the other way round; keeping their spots when two armies want the same squares), then in their line's order.
+static func _placing(content: ContentDB, attackers: Array[ArmyState], defenders: Array[ArmyState], at_sea: bool = false) -> Battlefield.Placing:
 	var placing: Battlefield.Placing = Battlefield.Placing.new()
 	var by_id: Dictionary[int, ArmyState] = {}
 	var keys: Dictionary[int, PackedInt32Array] = {}
@@ -2155,7 +2155,7 @@ static func _placing(content: ContentDB, attackers: Array[ArmyState], defenders:
 			for unit: UnitState in army.units:
 				placing.army_of[unit.id] = army.id
 				placing.kind_of[unit.id] = unit.def_id
-				if unit.has_spot():
+				if unit.has_spot() and unit.spot_at_sea() == at_sea:
 					placing.spots[unit.id] = unit.spot
 				var def: UnitDef = content.get_unit(unit.def_id)
 				if def != null:
@@ -2226,7 +2226,7 @@ static func _line_up(content: ContentDB, rng: GameRng, attackers: Array[ArmyStat
 	if wet:
 		for army: ArmyState in attackers + defenders:
 			where.flanks[army.id] = army.flank
-		field = Decks.lay(content, where, attackers, defenders, fighters, _placing(content, attackers, defenders))
+		field = Decks.lay(content, where, attackers, defenders, fighters, _placing(content, attackers, defenders, true))
 	if field == null:
 		field = Battlefield.build_bands(content, rng, where.terrain_id, where.layout_id,
 			_bands_of(content, attackers, ranks), _bands_of(content, defenders, ranks), sizes,

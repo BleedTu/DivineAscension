@@ -746,6 +746,12 @@ func _load_units() -> void:
 	_units.clear()
 	for unit_data: Dictionary in DictRead.get_dict_array(_battle, "units"):
 		_units[DictRead.get_int(unit_data, "uid")] = _card_of(unit_data)
+	# At sea not every attacker stands left of the enemy.
+	var ground: Battlefield = Battlefield.frame_of(DictRead.get_dict(_battle, "field"))
+	if ground.among_ships():
+		for unit: Dictionary in _units.values():
+			var middle: Vector2 = unit["from"]
+			unit["face"] = ground.decks.face_at(middle, DictRead.get_int(unit, "side"))
 	_color_armies()
 
 

@@ -38,7 +38,7 @@ func validate(_content: ContentDB, state: GameState) -> CommandResult:
 		if seen.has(unit_id):
 			return CommandResult.refused(Lang.t("A unit can stand in one place only."))
 		seen[unit_id] = true
-		if place != UnitState.NO_SPOT and (place.x < 0 or place.x > MAX_SPOT or absi(place.y) > MAX_SPOT):
+		if place != UnitState.NO_SPOT and (not (place.x >= 0 and place.x <= MAX_SPOT or absi(place.x - UnitState.AT_SEA) <= MAX_SPOT) or absi(place.y) > MAX_SPOT):
 			return CommandResult.refused(Lang.t("That place is off the field."))
 		if SetFormationCommand.under_attack(state, holders[unit_id]):
 			return CommandResult.refused(Lang.t("An attack on this army is ordered: too late to change its line."))
