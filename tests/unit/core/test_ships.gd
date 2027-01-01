@@ -52,7 +52,7 @@ func test_an_army_goes_aboard_sails_and_lands_and_its_ship_waits() -> void:
 	_ship(0, Vector2i(2, 1))
 	var reach: Pathfinder.Reach = core.reach_of(army.id)
 	assert_true(reach.can_reach(Vector3i(2, 1, 0)))
-	assert_false(reach.costs.has(Vector3i(2, 1, 0)), "computer players do not know how to sail")
+	assert_false(reach.costs.has(Vector3i(2, 1, 0)), "no way a search on foot would find")
 	assert_true(_go(army, Vector2i(2, 1)).ok)
 	assert_eq(army.count_of("ship"), 1)
 	assert_eq(army.ap, 0, "going aboard ends its month")

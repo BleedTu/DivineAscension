@@ -6,6 +6,8 @@ extends RefCounted
 static var changes: int = 0
 ## Some site was hidden since the program started: only then are they looked for.
 static var any_hidden: bool = false
+## The same for docks a ritual hides ([member cloaked]).
+static var any_cloaked: bool = false
 ## The sites of the last changes, one entry a change, so those indexes can file these anew instead of all (as [ArmyState] does). The first entry is
 ## change number [member _logged_from] + 1. Whoever raises [member changes] by hand is not in it: then the indexes are made whole.
 static var _log: Array[SiteState] = []
@@ -82,6 +84,12 @@ var hidden: bool = false:
 		hidden = value
 		any_hidden = any_hidden or value
 		_changed()
+## A ritual hides this dock from everybody else until somebody comes near ([Veil]). Unlike a [member hidden] site it is ruled like any other.
+var cloaked: bool = false:
+	set(value):
+		cloaked = value
+		any_cloaked = any_cloaked or value
+		_changed()
 ## Cultists of others who hide in this town ([Infiltration]).
 var agents: Array[AgentState] = []
 ## A false light ([Cult]): the fleets (army id) that follow it, and for how many months; -1: it woke, and does not look again while it is near.
@@ -99,6 +107,11 @@ var link: WorldPos = null
 
 
 const NO_LARDER: int = -100
+
+
+## Whether player [param viewer] knows nothing of it although it may be in their sight.
+func unseen_by(viewer: int) -> bool:
+	return owner != viewer and (hidden or cloaked)
 
 
 ## It left the game ([method GameState.remove_site]).
@@ -187,6 +200,8 @@ func to_dict() -> Dictionary:
 		data["water"] = water
 	if hidden:
 		data["hidden"] = true
+	if cloaked:
+		data["cloaked"] = true
 	if not agents.is_empty():
 		data["agents"] = agents.map(func(agent: AgentState) -> Dictionary: return agent.to_dict())
 	if not lured.is_empty():
@@ -246,6 +261,8 @@ static func from_dict(data: Dictionary) -> SiteState:
 	site.water = maxi(DictRead.get_int(data, "water"), 0)
 	if data.has("hidden"):
 		site.hidden = true
+	if data.has("cloaked"):
+		site.cloaked = true
 	for agent: Dictionary in DictRead.get_dict_array(data, "agents"):
 		site.agents.append(AgentState.from_dict(agent))
 	for entry: Variant in DictRead.get_array(data, "lured"):

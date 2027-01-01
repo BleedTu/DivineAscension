@@ -73,6 +73,8 @@ const LATER_COLOR: Color = Color(1.0, 0.76, 0.32)
 ## The borders of the land whose control a site strengthens, and of what it sees.
 const CONTROL_REACH: Color = Color(0.86, 0.6, 1.0, 0.45)
 const SIGHT_REACH: Color = Color(1.0, 1.0, 1.0, 0.45)
+## The grounds the boats of a dock fish.
+const FISHED: Color = Color(1.0, 0.92, 0.62, 0.9)
 const ATTACK_COLOR: Color = Color(1, 0.35, 0.3, 0.95)
 const SELECT_COLOR: Color = Color(1, 1, 1)
 const NEUTRAL_COLOR: Color = Color(0.55, 0.55, 0.55)
@@ -181,6 +183,7 @@ var _puff: GradientTexture2D
 var _clouds: CloudLayer
 ## The currents of a world beneath the sea, on its floor.
 var _currents: CurrentLayer
+var _signs: SeaSigns
 ## The fog of war over the land and the sites.
 var fog: FogLayer
 ## The regions' borders, names and control, under the fog.
@@ -210,6 +213,9 @@ func _ready() -> void:
 	_currents = CurrentLayer.new()
 	_currents.show_behind_parent = true
 	add_child(_currents)
+	_signs = SeaSigns.new()
+	_signs.show_behind_parent = true
+	add_child(_signs)
 	_sites = Node2D.new()
 	_sites.show_behind_parent = true
 	add_child(_sites)
@@ -509,7 +515,24 @@ func focus(pos: WorldPos) -> void:
 	focus_changed.emit()
 
 
-## Selects the current player's next army (in id order), wrapping around.
+## Goes to the selected army, wherever it is; without one to the nearest army or site of the player on this world, else to their home.
+func find_own() -> void:
+	var state: GameState = Game.core.state
+	var army: ArmyState = state.get_army(selected_army)
+	if army != null and army.owner == state.current().id:
+		go_to(army.pos)
+		return
+	var camera: Camera2D = get_viewport().get_camera_2d()
+	var here: Vector2i = Vector2i((to_local(camera.global_position) / TILE).floor()) if camera != null else Vector2i.ZERO
+	var place: WorldPos = Bearings.nearest(Bearings.own_places(state, world_index), here)
+	var home: SiteState = state.get_site(state.current().home_site)
+	if place == null and home != null and home.owner == state.current().id:
+		place = home.pos
+	if place != null:
+		go_to(place)
+
+
+## Selects the current player's next army (in id order), wrapping around, and shows where it is.
 func select_next_army() -> void:
 	var own: Array[ArmyState] = Game.core.state.armies_of(Game.core.state.current().id)
 	if own.is_empty():
@@ -519,6 +542,7 @@ func select_next_army() -> void:
 		if own[i].id == selected_army:
 			next_index = (i + 1) % own.size()
 	select_army(own[next_index].id)
+	go_to(own[next_index].pos)
 
 
 func _on_game_started() -> void:
@@ -550,6 +574,7 @@ func _on_events(events: Array[GameEvent]) -> void:
 			continue
 		if not _drifted.has(drifted):
 			_drifted.append(drifted)
+	_signs.show_world(Game.content, Game.core.state, world_index)
 	_redraw()
 	var state: GameState = Game.core.state
 	var me: int = state.current().id
@@ -885,9 +910,30 @@ func _draw_site_reach() -> void:
 func _draw_reaches(cell: Vector2i, site_id: String, force: Vector2i) -> void:
 	if force.x > 0 and RegionControl.on(Game.core.state, world_index) != null:
 		_draw_area(cell, force.y + 1, func(away: Vector2i) -> bool: return RegionControl.reaches(force, away), CONTROL_REACH)
+	_draw_fished(cell, Game.content.get_site(site_id).fishing)
 	var far: int = Sight.far_of(Game.content, site_id)
 	if far > Game.content.sight_site:
 		_draw_area(cell, far, func(away: Vector2i) -> bool: return Sight.reaches(far, away), SIGHT_REACH)
+
+
+## Lines to the grounds on the sea that the boats of a dock on tile [param cell] reach, [param reach] tiles away at most ([Fishing]).
+func _draw_fished(cell: Vector2i, reach: int) -> void:
+	if reach <= 0:
+		return
+	var state: GameState = Game.core.state
+	var wide: float = _zoomed_out(3.0)
+	var half: Vector2 = Vector2(TILE, TILE) * 0.5
+	for ground: Fishing.Ground in Fishing.in_reach(Game.content, state, WorldPos.at(world_index, cell), reach, state.current().id):
+		var from: Vector2 = Vector2(cell * TILE) + half
+		var to: Vector2 = Vector2(ground.pos.cell * TILE) + half
+		var ring: float = TILE * 0.62
+		var start: Vector2 = from + from.direction_to(to) * TILE * 0.7
+		var end: Vector2 = to - from.direction_to(to) * ring
+		for pen: Array in [[Color(0, 0, 0, 0.35), 7.0], [FISHED, 3.5]]:
+			var color: Color = pen[0]
+			var broad: float = pen[1]
+			_overlay.draw_arc(to, ring, 0.0, TAU, 32, color, broad * wide, true)
+			_overlay.draw_dashed_line(start, end, color, broad * wide, TILE * 0.22)
 
 
 ## A border around the tiles near [param cell] (at most [param most] away) that [param inside] says yes to; see-through, so the map stays readable.
@@ -1260,9 +1306,13 @@ func _add_chest(cell: Vector2i, count: int, taken: bool) -> void:
 ## Crossed swords on every tile that will be attacked when the month ends.
 func _draw_attacks() -> void:
 	var marked: Dictionary[Vector2i, bool] = {}
-	for army: ArmyState in Game.core.state.attacking_armies():
+	var state: GameState = Game.core.state
+	for army: ArmyState in state.attacking_armies():
+		# The veiled give nothing away before they strike.
+		if army.owner != state.current().id and Veil.hides(Game.content, state, army) and not Veil.seen_through(Game.content, state, state.current().id, army):
+			continue
 		if army.attack_target.world == world_index and not marked.has(army.attack_target.cell) \
-				and (army.owner == Game.core.state.current().id or _in_sight(army.attack_target.cell)):
+				and (army.owner == state.current().id or _in_sight(army.attack_target.cell)):
 			marked[army.attack_target.cell] = true
 			MiniIcon.draw_icon(_canvas, MiniIcon.Kind.SWORDS, _inner(army.attack_target.cell).grow(-2), SWORD_COLOR)
 
@@ -1359,6 +1409,7 @@ func _show_art() -> void:
 	_show_fog(false)
 	light_changed.emit()
 	_currents.show_world(Game.core.state, world_index)
+	_signs.show_world(Game.content, Game.core.state, world_index)
 
 
 ## Shows the regions and the fog of war of the current player ([param fade]: fading from what they saw before).
@@ -1469,7 +1520,7 @@ func _draw_site(site: SiteState, held: int) -> void:
 		var agent: AgentState = Infiltration.agent_in(site, Game.core.state.current().id)
 		if agent != null:
 			_draw_site_mark(rect, "unseen", "%d" % floori(agent.hold / 10.0))
-		elif site.hidden and site.building == 0:
+		elif (site.hidden or site.cloaked) and site.building == 0:
 			_draw_site_mark(rect, "unseen", "")
 		if closed:
 			_draw_site_mark(rect, "lock", "")
@@ -1776,7 +1827,7 @@ func _selected_among(armies: Array[ArmyState]) -> bool:
 
 ## Troops without a commander in [param loose] on a tile ([param card] is its inner square): no card, just one
 ## of them standing there, the most common kind, with a shadow at its feet and a small count when there are
-## several. [param selected] adds the corner brackets.
+## several; at sea their ship. [param selected] adds the corner brackets.
 func _draw_loose(loose: Array[ArmyState], card: Rect2, selected: bool) -> void:
 	var counts: Dictionary[String, int] = {}
 	var total: int = 0
@@ -1788,6 +1839,9 @@ func _draw_loose(loose: Array[ArmyState], card: Rect2, selected: bool) -> void:
 	for def_id: String in counts:
 		if most.is_empty() or counts[def_id] > counts[most] or (counts[def_id] == counts[most] and def_id < most):
 			most = def_id
+	for army: ArmyState in loose:
+		var ship: String = Ships.first_of(Game.content, army)
+		most = ship if not ship.is_empty() else most
 	var feet: Vector2 = Vector2(card.get_center().x, card.end.y - 3.0)
 	_canvas.draw_set_transform(feet, 0.0, Vector2(1.0, 0.3))
 	_canvas.draw_circle(Vector2.ZERO, card.size.x * 0.22, Color(0, 0, 0, 0.35))
@@ -1862,6 +1916,10 @@ func _draw_army(army: ArmyState, card: Rect2, behind: int = 0) -> void:
 	if site != null and site.owner == army.owner and Builders.work_at(Game.content, site):
 		_draw_work_badge(card, Builders.months_left(Game.content, site),
 			Builders.missing_at(Game.content, Game.core.state, site) or Population.is_closed(Game.content, Game.core.state, site))
+	if army.owner == Game.core.state.current().id and Veil.hides(Game.content, Game.core.state, army):
+		# Nobody else sees it.
+		_canvas.draw_rect(Rect2(card.position + Vector2(1, card.size.y - 19), Vector2(20, 18)), Color(0.07, 0.06, 0.06, 0.85))
+		_canvas.draw_texture_rect(PlaceholderArt.smooth_texture("ui", "unseen"), Rect2(card.position + Vector2(3, card.size.y - 18), Vector2(16, 16)), false)
 	# Unit count badge.
 	var badge: Vector2 = card.end - Vector2(9, 9)
 	_canvas.draw_circle(badge, 9.5, Color(0.1, 0.1, 0.12, 0.9))

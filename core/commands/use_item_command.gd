@@ -52,6 +52,9 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		if not Cult.can_awaken(content, Items.unit_in(army, unit_id)):
 			return CommandResult.refused(Lang.t("Only a commander can use it."))
 		return CommandResult.accepted()
+	if def.raises_hero:
+		return CommandResult.accepted() if Cult.can_rise(content, state, army, Items.unit_in(army, unit_id), def.id) \
+			else CommandResult.refused(Lang.t("Only the Herald can use it, once he has thrown back his hood."))
 	if def.slot == ItemDef.SCROLL:
 		return CommandResult.refused(Lang.t("Spells are learned from scrolls in a library, and there is none yet."))
 	return CommandResult.refused(Lang.t("That cannot be used."))
@@ -71,6 +74,9 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 	army.items.erase(item)
 	if def.makes_hero:
 		return Cult.awaken(content, state, army, Items.unit_in(army, unit_id))
+	if def.raises_hero:
+		var herald: UnitState = Items.unit_in(army, unit_id)
+		return [Cult.raise_to(content, state, army, herald, Cult.of_army(content, state, army).after(herald.def_id))]
 	if not def.shows.is_empty():
 		told["pos"] = Treasures.show_one(state, player, def.shows).to_dict()
 	elif def.makes_commander:

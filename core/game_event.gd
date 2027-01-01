@@ -111,6 +111,22 @@ const STANDING_SET: String = "standing_set"
 const QUEEN_WED: String = "queen_wed"
 ## A caravan did not come back in time ([Caravans]): player, site (its home), step (how much bigger the next ones are).
 const CARAVAN_LOST: String = "caravan_lost"
+## Merchants reached a place or came from there ([Merchants]): player (its holder), site, gold, pos. A player's own caravan was outfitted: player,
+## site, army, pos; it is home again: player, site, goods, pos. The guild trades no more with a player: player, site (what they took), pos;
+## and it does again: player, sites (what they gave back).
+const MERCHANTS_PAID: String = "merchants_paid"
+const CARAVAN_RAISED: String = "caravan_raised"
+const CARAVAN_HOME: String = "caravan_home"
+const MERCHANTS_BANNED: String = "merchants_banned"
+const MERCHANTS_BACK: String = "merchants_back"
+## Deals with pirates ([Pirates]): a player paid to be left alone: player, gold, until (month); hired them: player, gold, against, until; bought captives:
+## player, gold, count. They leave a player alone no more: player, broken (whether that one broke the peace).
+const PIRATES_PAID: String = "pirates_paid"
+const PIRATES_HIRED: String = "pirates_hired"
+const SLAVES_BOUGHT: String = "slaves_bought"
+const PIRATES_BACK: String = "pirates_back"
+## Pirates who had lost all their ports have a new one ([Pirates]): site, pos.
+const PIRATES_RETURNED: String = "pirates_returned"
 ## An NPC faction pays a player back ([Vengeance]): player, faction, what (hunters and raid: they set out; ashore: they came onto the land; left: they go
 ## home), count, pos.
 const VENGEANCE: String = "vengeance"
@@ -136,6 +152,14 @@ const DREAMT: String = "dreamt"
 const HUNGER_SET: String = "hunger_set"
 const PEOPLE_EATEN: String = "people_eaten"
 const DEAD_EATEN: String = "dead_eaten"
+## Those who are changing in a region for the cult of player ([Changing]); by = whom the region obeys (-1: nobody). They reached a dock (pos) of the cult,
+## rose beside its commander, wrecked a site (count: how many of them it cost), were discovered, and killed or driven out: {player, by, world, region,
+## count, pos, and site or out}.
+const CHANGING_CAME: String = "changing_came"
+const CHANGING_ROSE: String = "changing_rose"
+const SITE_SABOTAGED: String = "site_sabotaged"
+const CHANGING_FOUND: String = "changing_found"
+const CHANGING_PURGED: String = "changing_purged"
 ## A false light of player: a fleet of owner follows it, woke from it, or was wrecked (count: captives of its crew): {player, owner, army, pos, count}.
 const FLEET_LURED: String = "fleet_lured"
 const FLEET_WOKE: String = "fleet_woke"
@@ -154,9 +178,32 @@ const LEVIATHAN_FREE: String = "leviathan_free"
 ## pos}; a cultist in a town was: {player, by, site, pos, fled, hunters (how many)}. A town took up arms: {player, by, site, count, pos}.
 const AGENT_HID: String = "agent_hid"
 const SECRET_SITE_FOUND: String = "secret_site_found"
+## Of the veiled ([Veil]). An army of others walked into them: {player, army, by, pos}. Somebody came near a hidden dock: {player, by, site, pos}. The
+## ruler of a region feels that somebody without a name controls a part of it: {player (who), by (the ruler), world, region, pos}.
+const VEIL_PIERCED: String = "veil_pierced"
+const DOCK_FOUND: String = "dock_found"
+const STRANGER_FELT: String = "stranger_felt"
 const AGENT_FOUND: String = "agent_found"
 const TOWN_RISES: String = "town_rises"
 const STARS_ASK: String = "stars_ask"
+## Somebody of a player read the stars: {player, phase ([constant Stars.PHASES]; "": they told nothing), months (it lasts, this one included)}.
+const STARS_READ: String = "stars_read"
+## The Offering to the Cube ([Offering]). The god answered: {player, army, good, trait ("": he had them all), fed (he hungered and does no more)}. He
+## got nothing for too long: {player, army, trait (the blessing he took back, "" for none)}. Ancient Deep Ones changed sides in a battle: {player, army, count}.
+## The Herald spent a month searching ruins: {player, army, item ("": he found nothing), pos}.
+const RUINS_SEARCHED: String = "ruins_searched"
+const OFFERING_ANSWERED: String = "offering_answered"
+const GOD_TOOK_BACK: String = "god_took_back"
+const ANCIENTS_JOINED: String = "ancients_joined"
+## Units lost their minds in a battle against a cult and fight for it as Deep Ones now ([Madness]): player, army, from (their old owner), count.
+const LOST_JOINED: String = "lost_joined"
+## Something answered the Call of the Depths ([Calling]): player, army, pos, answer ("fish": food; else unit, count and left, how many of them stand guard
+## because nobody can lead them).
+const DEEP_ANSWERED: String = "deep_answered"
+## People who were sacrificed stand up again as ghouls ([Rites]): player, army, count, died (who only died; -1: a by-product of another ritual), unit, pos. The
+## long ritual of an army is over before it was done: player, army, pos.
+const GHOULS_ROSE: String = "ghouls_rose"
+const RITE_BROKEN: String = "rite_broken"
 const ALTAR_FED: String = "altar_fed"
 const CULTIST_MADE: String = "cultist_made"
 const CULTIST_RITE: String = "cultist_rite"

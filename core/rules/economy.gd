@@ -154,6 +154,8 @@ static func heal_units(content: ContentDB, state: GameState) -> void:
 				harsh = Perils.exposed_to(content, state, army)
 			if def.has_rule(TraitDef.DRIES_OUT) and Perils.dries(content, state, army):
 				continue
+			if def.has_rule(TraitDef.RESTLESS) or (def.has_rule(TraitDef.SALT_BLOOD) and not Offering.by_water(content, state, army.pos)):
+				continue
 			if harsh != null and Perils.share_for(def, harsh.harm_type, harsh.harm_percent) > 0.0:
 				continue
 			var healed: float = def.hp * percent / (100.0 if not def.has_rule(TraitDef.HALF_HEALING) else 200.0)

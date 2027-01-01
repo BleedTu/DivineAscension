@@ -114,10 +114,22 @@ func _place(terrain: TerrainDef, site: SiteState) -> HBoxContainer:
 		else Lang.t("%s, nobody can enter") % terrain.name))
 	for note: RegionInfo.Note in RegionInfo.notes(pos, terrain, site):
 		words.add_child(told(note.symbol, note.text))
+	var level: CultDef.Level = Cult.sought(Game.content, state, state.current()) if site != null else null
+	if level != null and level.seek.has(Leviathan.seen_as(Game.content, state, state.current().id, site)):
+		var hunt: HBoxContainer = told("chest", Lang.t("The Herald can search inside: %d%% a month") % level.chance)
+		hunt.tooltip_text = search_text(level)
+		hunt.mouse_filter = Control.MOUSE_FILTER_STOP
+		words.add_child(hunt)
 	var recruits: Vector2i = RegionInfo.recruits_left(site) if site != null else Vector2i.ZERO
 	if recruits.y > 0:
 		words.add_child(told("recruits", Lang.t("%d of %d recruitments left this month") % [recruits.x, recruits.y]))
 	return line
+
+
+## What the Herald looks for to reach [param level], and how he finds it.
+static func search_text(level: CultDef.Level) -> String:
+	return Lang.t("The Cube lacks something. The Herald may find it in the ruins of a %s: each whole month he spends inside, with %d%%.") % [
+		Game.content.get_site(level.seek[0]).name, level.chance]
 
 
 ## A symbol and what it means, in ink.
@@ -138,7 +150,7 @@ func _goods(site: SiteState, def: SiteDef) -> Control:
 	var goods: RegionInfo.Goods = RegionInfo.tile_goods(pos.world, pos.cell)
 	if goods.made.is_empty():
 		var column: VBoxContainer = VBoxContainer.new()
-		var idle: bool = not def.income.is_empty()
+		var idle: bool = not def.income.is_empty() or (def.fishing > 0 and not WorldRules.full_income(Game.content, state, site).is_empty())
 		column.add_child(Parchment.label(Lang.t("Nothing now. With its workers and finished it makes:") if idle else Lang.t("It makes nothing.")))
 		if idle:
 			column.add_child(ResourceIcon.amounts(WorldRules.full_income(Game.content, state, site), Parchment.INK))
@@ -297,6 +309,8 @@ func _thralls(site: SiteState, thralls: SiteDef.Thralls) -> VBoxContainer:
 		return column
 	if thralls.spent or not thralls.weaves.is_empty() or thralls.dreams:
 		column.add_child(told("stars" if thralls.dreams else ("unseen" if site.hidden else ("swords" if thralls.gate == false else "pressure")), LandWindow.thrall_text(thralls)))
+	if thralls.dreams and Cult.reads_stars(Game.content, Game.core.state, site.owner):
+		column.add_child(told("stars", RitualMenu.stars_text(Game.core.state, site.owner)))
 	if thralls.spent:
 		return column
 	if not thralls.weaves.is_empty():

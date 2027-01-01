@@ -265,31 +265,46 @@ func square_of(spot: Vector2i, footprint: int, side: int) -> Vector2i:
 ## The spot ([member UnitState.spot]) of a unit [param footprint] squares wide standing on [param cell] on
 ## [param side].
 func spot_of(cell: Vector2i, footprint: int, side: int) -> Vector2i:
+	if among_ships():
+		return decks.spot_of(cell)
 	var row: int = cell.y - floori(height / 2.0)
 	if side == 0:
 		return Vector2i(zones[0].y - (cell.x + footprint - 1), row)
 	return Vector2i(cell.x - zones[1].x, row)
 
 
+## Whether the battle is fought among ships, or from the shore: then not the zones say where units may be placed, but the ships ([method Decks.holds]).
+func among_ships() -> bool:
+	return decks != null and not (decks.hulls.is_empty() and decks.shore_to < 0)
+
+
 ## Whether a unit [param footprint] squares wide may stand on [param cell] (its top-left) at the start: inside
-## [param side]'s zone, on no obstacle and no other unit ([param taken]: squares already stood on).
-func fits(cell: Vector2i, footprint: int, side: int, taken: Dictionary[Vector2i, bool]) -> bool:
-	if cell.x < zones[side].x or cell.x + footprint - 1 > zones[side].y or cell.y < 0 or cell.y + footprint > height:
+## [param side]'s zone, on no obstacle and no other unit ([param taken]: squares already stood on). Among ships [param afloat]
+## says whether it swims.
+func fits(cell: Vector2i, footprint: int, side: int, taken: Dictionary[Vector2i, bool], afloat: bool = false) -> bool:
+	var columns: Vector2i = _columns(side)
+	if cell.x < columns.x or cell.x + footprint - 1 > columns.y or cell.y < 0 or cell.y + footprint > height:
 		return false
 	for dx: int in footprint:
 		for dy: int in footprint:
 			var square: Vector2i = cell + Vector2i(dx, dy)
 			if taken.has(square) or obstacles.has(square):
 				return false
-	return decks == null or decks.hulls.is_empty() or decks.holds(cell, footprint, side)
+	return not among_ships() or decks.holds(cell, footprint, side, afloat)
+
+
+## The columns [param side] may stand in: its zone, or among ships any.
+func _columns(side: int) -> Vector2i:
+	return zones[side] if not among_ships() else Vector2i(0, width - 1)
 
 
 ## The free square nearest [param target] where a unit [param footprint] squares wide fits in [param side]'s
 ## zone, searching outward ring by ring; [param target] itself when nothing fits (a full zone).
-func nearest_free(target: Vector2i, footprint: int, side: int, taken: Dictionary[Vector2i, bool]) -> Vector2i:
-	var start: Vector2i = Vector2i(clampi(target.x, zones[side].x, zones[side].y - footprint + 1),
+func nearest_free(target: Vector2i, footprint: int, side: int, taken: Dictionary[Vector2i, bool], afloat: bool = false) -> Vector2i:
+	var columns: Vector2i = _columns(side)
+	var start: Vector2i = Vector2i(clampi(target.x, columns.x, columns.y - footprint + 1),
 		clampi(target.y, 0, height - footprint))
-	var reach: int = maxi(zones[side].y - zones[side].x, height) + 1
+	var reach: int = maxi(columns.y - columns.x, height) + 1
 	for ring: int in reach:
 		var best: Vector2i = Vector2i(-1, -1)
 		var best_distance: int = 1 << 30
@@ -299,7 +314,7 @@ func nearest_free(target: Vector2i, footprint: int, side: int, taken: Dictionary
 					continue
 				var cell: Vector2i = start + Vector2i(dx, dy)
 				var distance: int = (cell.x - target.x) * (cell.x - target.x) + (cell.y - target.y) * (cell.y - target.y)
-				if distance < best_distance and fits(cell, footprint, side, taken):
+				if distance < best_distance and fits(cell, footprint, side, taken, afloat):
 					best = cell
 					best_distance = distance
 		if best.x >= 0:

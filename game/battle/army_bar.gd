@@ -540,7 +540,7 @@ func _add_orders(index: int) -> void:
 	rows.add_child(third)
 	for at: int in ArmyState.FLANKS.size():
 		var flank: String = ArmyState.FLANKS[at]
-		var button: IconButton = _small(third, FLANK_ICONS[at], _send_orders.bind(index, lead.battle_order, lead.battle_focus, flank), false)
+		var button: IconButton = _small(third, FLANK_ICONS[at], _send_side.bind(index, flank), false)
 		button.lit = lead.flank == flank
 		button.explain(sides[at][0], sides[at][1])
 
@@ -575,6 +575,23 @@ func _send_orders(index: int, order: String, focus: String, flank: String = "-")
 		Game.submit(SetBattleOrderCommand.create(player, army_id, order, focus, _army(army_id).flank if flank == "-" else flank))
 	busy = false
 	changed.emit()
+
+
+## Every army of band [param index] comes from [param flank] in a battle at sea: who was placed by hand gives up that place.
+func _send_side(index: int, flank: String) -> void:
+	var ids: Array[int] = []
+	var spots: Array[Vector2i] = []
+	for army_id: int in _groups[index]:
+		for unit: UnitState in _army(army_id).units:
+			if unit.spot_at_sea():
+				ids.append(unit.id)
+				spots.append(UnitState.NO_SPOT)
+	busy = true
+	if not ids.is_empty():
+		Game.submit(PlaceUnitsCommand.create(Game.core.state.current().id, ids, spots))
+	busy = false
+	var lead: ArmyState = _army(_groups[index][0])
+	_send_orders(index, lead.battle_order, lead.battle_focus, flank)
 
 
 ## The army's commander by name.

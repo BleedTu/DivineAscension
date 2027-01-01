@@ -194,3 +194,122 @@ func test_the_side_is_an_order_and_is_saved() -> void:
 	assert_true(core.submit(SetBattleOrderCommand.create(0, army.id, ArmyState.ORDER_AUTO, "", ArmyState.FLANK_LEFT)).ok)
 	assert_false(core.submit(SetBattleOrderCommand.create(0, army.id, ArmyState.ORDER_AUTO, "", "above")).ok)
 	assert_eq(ArmyState.from_dict(army.to_dict()).flank, ArmyState.FLANK_LEFT)
+
+
+# --- Placing units by hand ---
+
+func _muster(attackers: Array[ArmyState], defenders: Array[ArmyState], where: Battle.Setting = null) -> Battle.Report:
+	return Battle.muster(content, GameRng.from_seed(1), attackers, defenders, where if where != null else Battle.Setting.of("sea"))
+
+
+func _at(report: Battle.Report, unit: UnitState) -> Vector2i:
+	for shown: Dictionary in report.units:
+		if shown["uid"] == unit.id:
+			return Vector2i(DictRead.get_int(shown, "x"), DictRead.get_int(shown, "y"))
+	return Vector2i(-1, -1)
+
+
+func test_swimmers_can_be_placed_on_both_sides_of_the_ship() -> void:
+	var swimmers: ArmyState = _army(0, {"naga_spearmaster": 1, "naga_guard": 10})
+	var prey: ArmyState = _army(1, MEN)
+	for turned: bool in [false, true]:
+		swimmers.owner = 1 if turned else 0
+		var attackers: Array[ArmyState] = [prey if turned else swimmers]
+		var defenders: Array[ArmyState] = [swimmers if turned else prey]
+		var side: int = Battle.DEFENDER if turned else Battle.ATTACKER
+		var frame: Battlefield = Battlefield.frame_of(_muster(attackers, defenders).field)
+		var waters: Array[Rect2i] = frame.decks.waters()
+		assert_eq(waters.size(), 2, "left and right of the ship")
+		assert_eq(frame.decks.grounds_of(side, false, true), waters)
+		var wanted: Dictionary[int, Vector2i] = {}
+		for index: int in 2:
+			for row: int in 5:
+				var cell: Vector2i = Vector2i(waters[index].position.x + row % 2, 2 + row * 3)
+				assert_true(frame.fits(cell, 1, side, {} as Dictionary[Vector2i, bool], true), "%s" % cell)
+				wanted[index * 5 + row] = cell
+				swimmers.units[index * 5 + row].spot = frame.spot_of(cell, 1, side)
+		assert_false(frame.fits(frame.decks.hulls[0].at + Vector2i(4, 8), 1, side, {} as Dictionary[Vector2i, bool], true), "not on the enemy's deck")
+		var report: Battle.Report = _muster(attackers, defenders)
+		for index: int in wanted:
+			assert_eq(_at(report, swimmers.units[index]), wanted[index], "where its player put it")
+		# The water grows with more swimmers: they keep their places at the ship.
+		var crowd: ArmyState = _army(swimmers.owner, {"naga_guard": 150})
+		if turned:
+			defenders.append(crowd)
+		else:
+			attackers.append(crowd)
+		report = _muster(attackers, defenders)
+		var more: Battlefield = Battlefield.frame_of(report.field)
+		assert_gt(more.width, frame.width)
+		for index: int in wanted:
+			assert_eq(_at(report, swimmers.units[index]).x - more.decks.hulls[0].at.x, wanted[index].x - frame.decks.hulls[0].at.x)
+
+
+func test_everybody_looks_toward_the_enemy() -> void:
+	var report: Battle.Report = _muster([_army(0, {"naga_spearmaster": 1, "naga_guard": 10})] as Array[ArmyState], [_army(1, MEN)] as Array[ArmyState])
+	var decks: Decks = _decks(report)
+	for unit: Dictionary in report.units:
+		if unit["side"] == Battle.ATTACKER:
+			var at: Vector2 = Vector2(DictRead.get_float(unit, "x"), DictRead.get_float(unit, "y"))
+			assert_eq(decks.face_at(at, Battle.ATTACKER), 1 if at.x < decks.hulls[0].at.x else -1)
+	# Two ships board one from both sides: the crew on its right looks left.
+	report = _muster([_army(0, MEN), _army(0, MEN)] as Array[ArmyState], [_army(1, MEN)] as Array[ArmyState])
+	decks = _decks(report)
+	var prey: int = decks.hulls.filter(func(hull: Decks.Hull) -> bool: return hull.side == 1)[0].at.x
+	for hull: Decks.Hull in decks.hulls:
+		if hull.side == 0:
+			assert_eq(decks.face_at(Vector2(hull.at + Vector2i(4, 10)), 0), 1 if hull.at.x < prey else -1)
+
+
+func test_crews_can_be_placed_on_every_ship_of_theirs() -> void:
+	var fleet: Array[ArmyState] = [_army(0, MEN), _army(0, MEN)]
+	var prey: Array[ArmyState] = [_army(1, MEN)]
+	var frame: Battlefield = Battlefield.frame_of(_muster(fleet, prey).field)
+	var index: int = 0
+	var wanted: Dictionary[int, Vector2i] = {}
+	for hull: Decks.Hull in frame.decks.hulls:
+		if hull.side == 0:
+			wanted[index] = hull.at + Vector2i(6, 11)
+			fleet[0].units[index].spot = frame.spot_of(wanted[index], 1, 0)
+			index += 1
+	assert_eq(index, 2)
+	var report: Battle.Report = _muster(fleet, prey)
+	for number: int in wanted:
+		assert_eq(_at(report, fleet[0].units[number]), wanted[number])
+
+
+func test_attackers_from_the_coast_can_be_placed_on_the_shore() -> void:
+	var core: GameCore = TestFixtures.arena(PackedStringArray(["pp~~", "pp~~"]))
+	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(1, 0), {"dawn_herald": 1, "dawn_swordsman": 30})
+	var guards: ArmyState = TestFixtures.add_army(core, 1, Vector2i(2, 0), {"ship": 1, "militia": 5})
+	guards.leader_id = 0
+	var where: Battle.Setting = Battle.Setting.at(content, core.state, guards.pos, [army] as Array[ArmyState])
+	var frame: Battlefield = Battlefield.frame_of(_muster([army] as Array[ArmyState], [guards] as Array[ArmyState], where).field)
+	var cell: Vector2i = Vector2i(1, 3)
+	assert_true(frame.fits(cell, 1, 0, {} as Dictionary[Vector2i, bool]))
+	army.units[5].spot = frame.spot_of(cell, 1, 0)
+	assert_eq(_at(_muster([army] as Array[ArmyState], [guards] as Array[ArmyState], where), army.units[5]), cell)
+
+
+func test_places_on_land_mean_nothing_at_sea_and_the_other_way_round() -> void:
+	var army: ArmyState = _army(0, {"naga_spearmaster": 1, "naga_guard": 10})
+	var prey: Array[ArmyState] = [_army(1, MEN)]
+	var plain: Battle.Report = _muster([army] as Array[ArmyState], prey)
+	var dry: Battle.Report = _muster([army] as Array[ArmyState], prey, Battle.Setting.of("plains"))
+	army.units[2].spot = Vector2i(3, 5)
+	assert_eq(_at(_muster([army] as Array[ArmyState], prey), army.units[2]), _at(plain, army.units[2]))
+	army.units[2].spot = Vector2i(UnitState.AT_SEA + 12, 5)
+	assert_true(army.units[2].spot_at_sea())
+	assert_eq(_at(_muster([army] as Array[ArmyState], prey, Battle.Setting.of("plains")), army.units[2]), _at(dry, army.units[2]))
+
+
+func test_a_place_at_sea_can_be_ordered_and_is_saved() -> void:
+	var core: GameCore = TestFixtures.arena(PackedStringArray(["~~"]))
+	var army: ArmyState = TestFixtures.add_army(core, 0, Vector2i(0, 0), {"naga_spearmaster": 1, "naga_guard": 3})
+	var unit: UnitState = army.units[1]
+	for x: int in [-9, 14]:
+		var spot: Vector2i = Vector2i(UnitState.AT_SEA + x, -4)
+		assert_true(core.submit(PlaceUnitsCommand.create(0, [unit.id] as Array[int], [spot] as Array[Vector2i])).ok)
+		assert_eq(ArmyState.from_dict(army.to_dict()).units[1].spot, spot)
+	assert_false(core.submit(PlaceUnitsCommand.create(0, [unit.id] as Array[int], [Vector2i(-7, 0)] as Array[Vector2i])).ok)
+	assert_false(core.submit(PlaceUnitsCommand.create(0, [unit.id] as Array[int], [Vector2i(3000, 0)] as Array[Vector2i])).ok)

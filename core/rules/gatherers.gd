@@ -123,7 +123,7 @@ static func _month(content: ContentDB, state: GameState, player: PlayerState, fa
 			_go_home(band, home)
 		return events
 	var worked: SiteState = state.site_at(army.pos)
-	var made: Dictionary[String, int] = WorldRules.full_income(content, state, worked) if worked != null else {} as Dictionary[String, int]
+	var made: Dictionary[String, int] = WorldRules.full_income(content, state, worked) if worked != null else ({} as Dictionary[String, int])
 	for good: String in made:
 		band.goods[good] = (band.goods[good] if band.goods.has(good) else 0) + made[good]
 	band.idle -= 1
@@ -189,7 +189,8 @@ static func _in_danger(content: ContentDB, state: GameState, army: ArmyState) ->
 static func _is_foe(content: ContentDB, state: GameState, army: ArmyState, other: ArmyState) -> bool:
 	if other.owner < 0:
 		return other.band != null
-	return other.owner != army.owner and Relations.at_war(content, state, army.owner, other.owner)
+	return other.owner != army.owner and Relations.at_war(content, state, army.owner, other.owner) \
+		and (not Veil.hides(content, state, other) or Veil.pierces(content, state, army, other))
 
 
 ## A month's walk toward [member BandState.goal]: past other sites and armies, stopping only where nobody is. The way is planned once.
