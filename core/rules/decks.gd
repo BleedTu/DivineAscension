@@ -9,6 +9,8 @@ extends RefCounted
 ##   attack from the coast has the shore in place of the attackers' ships.
 ## - The soldiers are spread over their side's ships by the places these have. Who has no ship comes from the water, on the side their army
 ##   chose ([member ArmyState.flank]). A ship stops nobody who swims.
+## - Players may place their units before the battle ([method holds]): crews on any of their own ships, those from the coast on the shore, and
+##   swimmers in the open water on both sides of the ships.
 ## - A ship belongs to the side that alone has fighters on it. One with nobody left to fight beside it casts off and docks at the nearest
 ##   enemy with a free side ([method _sail]).
 ## - Who falls into the water and cannot swim is overboard ([method drop]): they neither move nor fight, and try to climb onto the nearest
@@ -137,10 +139,16 @@ static func lay(content: ContentDB, where: Battle.Setting, attackers: Array[Army
 			field.sizes[fighter.unit.id] = fighter.size
 	for hull: Hull in decks.hulls:
 		taken[hull.at + HELM] = true
+	# Who was placed by hand first, so that nobody else stands there.
+	for hull: Hull in crews:
+		crews[hull] = decks._put(Array(crews[hull], TYPE_OBJECT, "RefCounted", Battle.Fighter), placing, taken, false)
+	swimmers = decks._put(swimmers, placing, taken, true)
+	landed = decks._put(landed, placing, taken, false)
+	for hull: Hull in decks.hulls:
 		if crews.has(hull):
 			var crew: Array[Battle.Fighter] = []
 			crew.assign(crews[hull])
-			decks._man(hull, crew, placing, taken, swimmers)
+			decks._man(hull, crew, taken, swimmers)
 	decks._line_the_shore(landed, taken)
 	decks._launch(swimmers, where, taken)
 	return field
@@ -324,22 +332,85 @@ func _join_all(round_number: int) -> bool:
 	return joined != before
 
 
-## Puts [param crew] on [param hull]: where their player placed them, else by rank, the front at the rail toward the enemy and commanders in the
-## middle. Who finds no room goes to [param others].
-func _man(hull: Hull, crew: Array[Battle.Fighter], placing: Battlefield.Placing, taken: Dictionary[Vector2i, bool],
-		others: Array[Battle.Fighter]) -> void:
+## Puts those of [param fighters] where their player placed them, or as near as they can stand ([method holds]; [param afloat]: in the water).
+## Returns the others.
+func _put(fighters: Array[Battle.Fighter], placing: Battlefield.Placing, taken: Dictionary[Vector2i, bool], afloat: bool) -> Array[Battle.Fighter]:
+	var others: Array[Battle.Fighter] = []
+	for fighter: Battle.Fighter in fighters:
+		var id: int = fighter.unit.id
+		if not placing.spots.has(id):
+			others.append(fighter)
+			continue
+		var cell: Vector2i = _field.nearest_free(square_of(placing.spots[id]), fighter.size, fighter.side, taken, afloat)
+		if not _field.fits(cell, fighter.size, fighter.side, taken, afloat) or not _stand(fighter, cell, taken):
+			others.append(fighter)
+	return others
+
+
+## The spot ([member UnitState.spot]) of a unit whose top-left square is [param cell]: counted from the ships farthest left and the middle row,
+## so that it stays the same place when the field grows.
+func spot_of(cell: Vector2i) -> Vector2i:
+	return Vector2i(UnitState.AT_SEA + cell.x - _berths_from(), cell.y - floori(_field.height / 2.0))
+
+
+func square_of(spot: Vector2i) -> Vector2i:
+	return Vector2i(spot.x - UnitState.AT_SEA + _berths_from(), spot.y + floori(_field.height / 2.0))
+
+
+func _berths_from() -> int:
+	return _ships_span().x if not hulls.is_empty() else shore_to
+
+
+## The columns from the ship farthest left to the one farthest right; all shore when there is none.
+func _ships_span() -> Vector2i:
+	var span: Vector2i = Vector2i(_field.width, shore_to)
+	for hull: Hull in hulls:
+		span = Vector2i(mini(span.x, hull.at.x), maxi(span.y, hull.at.x + WIDE - 1))
+	return span
+
+
+## The open water beside the ships, where swimmers begin: left of them (not where the shore is) and right of them.
+func waters() -> Array[Rect2i]:
+	var span: Vector2i = _ships_span()
+	var found: Array[Rect2i] = []
+	if shore_to < 0 and span.x > 1:
+		found.append(Rect2i(0, 0, span.x - 1, _field.height))
+	if span.y + 2 < _field.width:
+		found.append(Rect2i(span.y + 2, 0, _field.width - span.y - 2, _field.height))
+	return found
+
+
+## Where [param side] may place its units, for showing it: its ships and its shore ([param aboard]), and the water ([param afloat]).
+func grounds_of(side: int, aboard: bool, afloat: bool) -> Array[Rect2i]:
+	var found: Array[Rect2i] = []
+	if aboard:
+		for hull: Hull in hulls:
+			if hull.side == side:
+				found.append(hull.rect())
+		if side == Battle.ATTACKER and shore_to >= 0:
+			found.append(Rect2i(0, 0, shore_to + 1, _field.height))
+	if afloat:
+		found.append_array(waters())
+	return found
+
+
+## Which way a unit of [param side] with its middle at [param at] looks before the battle: crews as their ship does, swimmers toward the ships; 1 is
+## to the right.
+func face_at(at: Vector2, side: int) -> int:
+	var aboard: int = hull_at(Vector2i(at.round()))
+	if aboard >= 0:
+		return hulls[aboard].face
+	var span: Vector2i = _ships_span()
+	if at.x < span.x:
+		return 1
+	return -1 if at.x > span.y else (1 if side == Battle.ATTACKER else -1)
+
+
+## Puts [param loose] on [param hull] by rank, the front at the rail toward the enemy and commanders in the middle. Who finds no room goes to
+## [param others].
+func _man(hull: Hull, loose: Array[Battle.Fighter], taken: Dictionary[Vector2i, bool], others: Array[Battle.Fighter]) -> void:
 	var free: Array[Vector2i] = cells_of(hull)
 	var middle: float = hull.at.y + LONG / 2.0
-	var loose: Array[Battle.Fighter] = []
-	for fighter: Battle.Fighter in crew:
-		if not placing.spots.has(fighter.unit.id):
-			loose.append(fighter)
-			continue
-		var spot: Vector2i = placing.spots[fighter.unit.id]
-		var x: int = hull.at.x + WIDE - 1 - spot.x - fighter.size + 1 if hull.face > 0 else hull.at.x + spot.x
-		var wanted: Vector2i = Vector2i(x, floori(middle) + spot.y)
-		if not _stand(fighter, _nearest(free, wanted, fighter.size, taken), taken):
-			others.append(fighter)
 	var depth: int = 0
 	for rank: String in ["front", "mid", "back"]:
 		var line: Array[Battle.Fighter] = loose.filter(func(fighter: Battle.Fighter) -> bool: return fighter.def.rank == rank)
@@ -465,14 +536,6 @@ func _clear(cell: Vector2i, size: int, taken: Dictionary[Vector2i, bool]) -> boo
 	return true
 
 
-func _nearest(cells: Array[Vector2i], wanted: Vector2i, size: int, taken: Dictionary[Vector2i, bool]) -> Vector2i:
-	var best: Vector2i = Vector2i(-1, -1)
-	for cell: Vector2i in cells:
-		if (best.x < 0 or cell.distance_squared_to(wanted) < best.distance_squared_to(wanted)) and _open(cell, size, taken):
-			best = cell
-	return best
-
-
 # --- What is where ---
 
 ## Whether any square a unit [param size] squares wide covers at [param cell] is water, or off the field.
@@ -499,8 +562,11 @@ func hull_at(cell: Vector2i) -> int:
 	return deck[_field.number_of(cell)] - 1 if _field.in_bounds(cell) else -1
 
 
-## Whether the units of [param side] may be placed at [param cell] before the battle: on their own ships or shore.
-func holds(cell: Vector2i, size: int, side: int) -> bool:
+## Whether the units of [param side] may be placed at [param cell] before the battle: on their own ships or shore, or ([param afloat]) in the
+## water beside the ships.
+func holds(cell: Vector2i, size: int, side: int, afloat: bool = false) -> bool:
+	if afloat:
+		return waters().any(func(water: Rect2i) -> bool: return water.encloses(Rect2i(cell, Vector2i.ONE * size)))
 	for y: int in size:
 		for x: int in size:
 			var index: int = hull_at(cell + Vector2i(x, y))
@@ -851,7 +917,7 @@ func _planks_told() -> Array[Array]:
 func to_dict() -> Dictionary:
 	var ships: Array[Dictionary] = []
 	for hull: Hull in hulls:
-		ships.append({"id": hull.unit.id, "def": hull.unit.def_id, "side": hull.side, "x": hull.at.x, "y": hull.at.y, "hp": hull.hp, "max_hp": hull.max_hp})
+		ships.append({"id": hull.unit.id, "def": hull.unit.def_id, "side": hull.side, "x": hull.at.x, "y": hull.at.y, "face": hull.face, "hp": hull.hp, "max_hp": hull.max_hp})
 	return {"ships": ships, "planks": _planks_told(), "shore": shore_to, "shore_terrain": shore_terrain}
 
 
@@ -864,6 +930,7 @@ static func read(data: Dictionary, field: Battlefield) -> Decks:
 		var hull: Hull = Hull.new()
 		hull.side = DictRead.get_int(told, "side")
 		hull.at = Vector2i(DictRead.get_int(told, "x"), DictRead.get_int(told, "y"))
+		hull.face = DictRead.get_int(told, "face", 1 if hull.side == Battle.ATTACKER else -1)
 		decks.hulls.append(hull)
 	decks.chart()
 	return decks

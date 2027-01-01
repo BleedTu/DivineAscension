@@ -52,6 +52,10 @@ static func income_on(content: ContentDB, state: GameState, def: SiteDef, pos: W
 		var gathered: Dictionary[String, int] = faction.gathered_at(def.id)
 		for resource_id: String in gathered:
 			amounts[resource_id] = (amounts[resource_id] if amounts.has(resource_id) else 0) + gathered[resource_id]
+	if def.fishing > 0:
+		var caught: Dictionary[String, int] = Fishing.catch_of(content, state, pos, def, viewer)
+		for resource_id: String in caught:
+			amounts[resource_id] = (amounts[resource_id] if amounts.has(resource_id) else 0) + caught[resource_id]
 	var ground: int = Yields.percent(content, state, pos, def, viewer)
 	for resource_id: String in amounts:
 		paid[resource_id] = world.scale_income(resource_id, amounts[resource_id]) if world != null else amounts[resource_id]

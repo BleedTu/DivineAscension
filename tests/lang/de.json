@@ -2,7 +2,7 @@
 	"language": "Deutsch",
 	"texts": {
 		"End turn": "Zug beenden",
-		"Militia (placeholder)": "Miliz (Platzhalter)",
+		"Militia": "Miliz",
 		"It is not your turn.": "Du bist nicht am Zug.",
 		"%d %s": "%d %s",
 		"gold": "Gold",

@@ -39,6 +39,8 @@ var wind: bool = false
 ## How they move instead of in the wind: "surge" (long plants that the water swings to and fro) or "steam" (they stand still, and
 ## steam rises from the mouths assets/decor/<terrain id>_steam.json names); "" for neither.
 var motion: String = ""
+## What shows on the sea above it ([constant Fishing.SIGNS]); "" for nothing.
+var sign_above: String = ""
 const SURGE: String = "surge"
 const STEAM: String = "steam"
 ## How much larger than its tile each map decoration is drawn (it stands in the tile's lower part and reaches
@@ -92,6 +94,9 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> TerrainDef
 	def.conceals = DictRead.get_bool(data, "conceals")
 	def.ground = DictRead.get_string(data, "ground")
 	def.wind = DictRead.get_bool(data, "wind")
+	def.sign_above = DictRead.get_string(data, "sign_above")
+	if not def.sign_above.is_empty() and not Fishing.SIGNS.has(def.sign_above):
+		errors.append("terrain '%s': unknown sign_above '%s' (%s)" % [def.id, def.sign_above, ", ".join(Fishing.SIGNS)])
 	def.motion = DictRead.get_string(data, "motion")
 	if not def.motion.is_empty() and not [SURGE, STEAM].has(def.motion):
 		errors.append("terrain '%s': unknown motion '%s' (%s or %s)" % [def.id, def.motion, SURGE, STEAM])

@@ -6,7 +6,8 @@ extends RefCounted
 ##   soldier ([member ArmyState.captives]). At a dock of theirs they are held ([member SiteState.captives]). Who beats the army or takes the
 ##   place sets them free ([method Horde.set_free]).
 ## - The changed water ([constant RitualDef.CHANGE]): for some months the captives of a dock drink it. Each month a part of them become Deep
-##   Ones, some of them undead servants; at the end nobody is left.
+##   Ones, newly turned and weak for the most part; at the end nobody is left.
+## - Of those who die in its rituals a few stand up again as ghouls, and a ritual of its own makes many of them ([Rites]).
 ## - Their buildings ([member SiteDef.thralls]) have captives for workers, who come from the nearest docks and pens when one is begun. Black
 ##   Nets and Drowned Pens make goods by their work; a Tide Altar offers some to the Cube each month, wherever it is, unless told to rest. A
 ##   Spawning Pool stands in for hiring: each month the stars ask for a number of captives, and nobody knows what comes out ([method asked],
@@ -20,8 +21,14 @@ extends RefCounted
 ##   baseline on each offering may be the one, and with every milestone it is likelier ([member CultDef.paths], [member UnitState.offered]).
 ## - The Perfect Cube: their hero, the Herald, carries it and cannot lay it down. It counts who is sacrificed to it
 ##   ([constant RitualDef.SACRIFICE], [member ItemState.count]). With enough of them he becomes something else ([member CultDef.levels]).
+##   His third level takes an item instead: he finds it himself in the Sunken Cities, month by month ([method _search]).
 ## - When the Herald dies the Cube is gone. Some months later it comes back to a commander at one of their docks, or in the depths of the sea.
 ##   Whoever uses it becomes the Herald ([method awaken]): at his first level and with none of the sacrifices, but with all his experience.
+
+
+## Where a cult has its first places beneath the sea, tried in this order: at least so many tiles from the sites of others (x), at most so many from its
+## home (y), and in no region that somebody else commands (z: 1).
+const BELOW: Array[Vector3i] = [Vector3i(4, 10, 1), Vector3i(2, 16, 1), Vector3i(3, 40, 1), Vector3i(1, 60, 0)]
 
 
 ## The cult of [param player]; null for every other faction.
@@ -48,6 +55,52 @@ static func start(content: ContentDB, state: GameState) -> void:
 			if leader != null and cult.is_hero(leader.def_id):
 				_hand_over(content, state, cult, army, leader)
 				break
+
+
+## What a cult has beneath the sea from the start ([member CultDef.below]): on free ground nearest to its home, away from the sites of others, finished and
+## with captives. Run when everything else beneath the sea is there.
+static func start_below(content: ContentDB, state: GameState) -> void:
+	for player: PlayerState in state.players:
+		var cult: CultDef = of(content, player)
+		var home: SiteState = state.get_site(player.home_site) if cult != null else null
+		var below: int = Depths.beneath(state, home.pos.world) if home != null else -1
+		if below < 0 or cult.below.is_empty():
+			continue
+		# The others stand near the first.
+		var near: WorldPos = WorldPos.at(below, home.pos.cell)
+		for site_id: String in cult.below:
+			for _one: int in cult.below[site_id]:
+				var at: WorldPos = _free_below(content, state, player.id, content.get_site(site_id), near)
+				if at == null:
+					break
+				var site: SiteState = SiteState.create(state.new_id(), content.get_site(site_id), at)
+				site.owner = player.id
+				if cult.below_captives > 0:
+					site.captives[content.regions.people_race] = cult.below_captives
+				state.sites[site.id] = site
+				near = at
+		if state.regions:
+			RegionControl.settle(content, state, player.id)
+
+
+## The free tile nearest to [param near] on which [param kind] can stand, with no site beside it, by the rules of [constant BELOW]; null for none.
+static func _free_below(content: ContentDB, state: GameState, player: int, kind: SiteDef, near: WorldPos) -> WorldPos:
+	var map: WorldMap = state.worlds[near.world]
+	for rule: Vector3i in BELOW:
+		for ring: int in rule.y + 1:
+			for y: int in range(-ring, ring + 1):
+				for x: int in range(-ring, ring + 1) if absi(y) == ring else ([-ring, ring] as Array[int]):
+					var at: WorldPos = WorldPos.at(near.world, near.cell + Vector2i(x, y))
+					if not map.in_bounds(at.cell) or not kind.build.terrain.has(map.terrain_at(at.cell)) or not state.armies_at(at).is_empty() \
+							or not state.sites_within(at.world, Rect2i(at.cell - Vector2i.ONE, Vector2i(3, 3))).is_empty():
+						continue
+					var ruler: int = Population.commander_of(content, state, at.world, state.worlds[at.world].regions.region_at(at.cell)) if rule.z == 1 and state.regions else player
+					if ruler != player and ruler != GameState.NOBODY:
+						continue
+					var around: Rect2i = Rect2i(at.cell - Vector2i.ONE * rule.x, Vector2i.ONE * (rule.x * 2 + 1))
+					if state.sites_within(at.world, around).all(func(other: SiteState) -> bool: return other.owner == player):
+						return at
+	return null
 
 
 static func _hand_over(content: ContentDB, state: GameState, cult: CultDef, army: ArmyState, unit: UnitState) -> void:
@@ -120,6 +173,18 @@ static func held_by(content: ContentDB, state: GameState, owner: int) -> int:
 	return count
 
 
+## All captives of player [param owner], by where they are: "held" in docks and pens, "working" in other buildings (those being put up
+## included), "dragged" along by armies.
+static func whereabouts(content: ContentDB, state: GameState, owner: int) -> Dictionary[String, int]:
+	var found: Dictionary[String, int] = {"held": held_by(content, state, owner), "working": 0, "dragged": 0}
+	for site: SiteState in state.sites_of(owner):
+		found["working"] += Horde.count(site.captives)
+	found["working"] -= found["held"]
+	for army: ArmyState in state.armies_of(owner):
+		found["dragged"] += Horde.count(army.captives)
+	return found
+
+
 ## How many captives other docks and pens in reach of [param place] hold.
 static func held_near(content: ContentDB, state: GameState, place: SiteState) -> int:
 	var count: int = 0
@@ -135,6 +200,13 @@ static func bring(content: ContentDB, state: GameState, place: SiteState, some: 
 		if site != place and brought < some:
 			brought += _take(site.captives, some - brought, place.captives)
 	return brought
+
+
+## Whether the builders of [param player] know how to put up [param building], or to enlarge something into it. Those of a cult know what is made for
+## captives and little else ([member CultDef.builds]); everybody else knows all the rest.
+static func can_build(content: ContentDB, player: PlayerState, building: SiteDef) -> bool:
+	var cult: CultDef = of(content, player)
+	return (cult == null) == (building.thralls == null) or (cult != null and cult.builds.has(building.id))
 
 
 ## How many times the captives at [param site] make its income.
@@ -238,7 +310,11 @@ static func _told_taken(army: ArmyState, count: int) -> GameEvent:
 
 ## Why [param army] cannot cast [param ritual] here; "" when it can.
 static func refusal(content: ContentDB, state: GameState, army: ArmyState, ritual: RitualDef) -> String:
-	if ritual.kind == RitualDef.SACRIFICE and (ritual.rises or not ritual.unit.is_empty()):
+	if ritual.kind == RitualDef.SACRIFICE and (ritual.rises or ritual.boon or not ritual.unit.is_empty()):
+		if ritual.boon and cube_of(content, state, army) == null:
+			return Lang.t("Only whoever carries the Cube can do that.")
+		if ritual.boon and not Offering.holy_here(content, state, army):
+			return Lang.t("The army must stand at a dock or pens of yours, or in the Drowned Ruins.")
 		var there: int = captives_at(content, state, army)
 		return "" if there >= ritual.count else Lang.t("It takes %d captives; %d are here.") % [ritual.count, there]
 	if ritual.kind == RitualDef.SACRIFICE:
@@ -255,22 +331,35 @@ static func refusal(content: ContentDB, state: GameState, army: ArmyState, ritua
 	return "" if captives_at(content, state, army) > 0 else Lang.t("There are no captives here who could drink it.")
 
 
+## Up to [param some] of the captives [param army] can use here die, its own first. Returns how many.
+static func spend_captives(content: ContentDB, state: GameState, army: ArmyState, some: int) -> int:
+	var home: SiteState = home_at(content, state, army.pos, army.owner)
+	var given: int = _take(army.captives, some)
+	return given + (_take(home.captives, some - given) if home != null and given < some else 0)
+
+
 ## Offers up to [param ritual]'s number of captives to the Cube of [param army], and those who die once and for all with the first offering; or
 ## makes a cultist of them, or the cultist who leads the army sacrifices them for himself. Returns
 ## the events; [param told] gets how many.
 static func offer(content: ContentDB, state: GameState, army: ArmyState, ritual: RitualDef, told: Dictionary) -> Array[GameEvent]:
-	var home: SiteState = home_at(content, state, army.pos, army.owner)
-	var given: int = _take(army.captives, ritual.count)
-	if home != null and given < ritual.count:
-		given += _take(home.captives, ritual.count - given)
+	var given: int = spend_captives(content, state, army, ritual.count)
 	told["count"] = given + ritual.others
+	var remains: GameEvent = Rites.by_chance(content, state, army, given)
+	var ghouls: Array[GameEvent] = []
+	if remains != null:
+		ghouls.append(remains)
 	if not ritual.unit.is_empty():
 		Builders.raise(content, state, army.pos, army.owner, content.get_unit(ritual.unit))
-		return [GameEvent.make(GameEvent.CULTIST_MADE, {"player": army.owner, "army": army.id, "count": given, "unit": ritual.unit})]
+		ghouls.push_front(GameEvent.make(GameEvent.CULTIST_MADE, {"player": army.owner, "army": army.id, "count": given, "unit": ritual.unit}))
+		return ghouls
 	if ritual.rises:
-		return [_rise_by(content, state, army, given)]
+		ghouls.push_front(_rise_by(content, state, army, given))
+		return ghouls
+	if ritual.boon:
+		var answered: Array[GameEvent] = [Offering.answer(content, state, army)]
+		return answered + _feed(content, state, army, given) + ghouls
 	Economy.add(state.players[army.owner], ritual.gain)
-	return _feed(content, state, army, given + ritual.others)
+	return _feed(content, state, army, given + ritual.others) + ghouls
 
 
 ## The commander of [param army] sacrificed [param some] captives himself, and may become more than he was.
@@ -294,19 +383,69 @@ static func _feed(content: ContentDB, state: GameState, army: ArmyState, some: i
 	cube.count += some
 	var bearer: UnitState = Items.unit_in(army, cube.bearer)
 	var reached: CultDef.Level = cult.levels[0]
+	var now: int = -1
 	for level: CultDef.Level in cult.levels:
-		reached = level if cube.count >= level.sacrifices else reached
-	if bearer == null or bearer.def_id == reached.unit:
+		reached = level if level.item.is_empty() and cube.count >= level.sacrifices else reached
+		if bearer != null and level.unit == bearer.def_id:
+			now = cult.levels.find(level)
+	if bearer == null or cult.levels.find(reached) <= now:
 		return []
-	Training.become(content, bearer, content.get_unit(reached.unit))
+	return [raise_to(content, state, army, bearer, reached)]
+
+
+## [param bearer] of the Cube in [param army] becomes what he is at [param level].
+static func raise_to(content: ContentDB, state: GameState, army: ArmyState, bearer: UnitState, level: CultDef.Level) -> GameEvent:
+	Training.become(content, bearer, content.get_unit(level.unit))
 	bearer.hp = Traits.fighting_def(content, army, bearer).hp
-	return [GameEvent.make(GameEvent.HERALD_CHANGED, {"player": army.owner, "army": army.id, "level": cult.levels.find(reached) + 1, "unit": reached.unit})]
+	return GameEvent.make(GameEvent.HERALD_CHANGED, {"player": army.owner, "army": army.id, "level": of_army(content, state, army).levels.find(level) + 1,
+		"unit": level.unit})
+
+
+# --- The search in the ruins ---
+
+## Whether [param unit] of [param army] reaches his next level by using [param item_id].
+static func can_rise(content: ContentDB, state: GameState, army: ArmyState, unit: UnitState, item_id: String) -> bool:
+	var cult: CultDef = of_army(content, state, army)
+	var next: CultDef.Level = cult.after(unit.def_id) if cult != null and unit != null else null
+	return next != null and next.item == item_id
+
+
+## The level whose item the hero of [param player] can look for now: his next one, unless somebody of theirs has the item already. Null for none.
+static func sought(content: ContentDB, state: GameState, player: PlayerState) -> CultDef.Level:
+	var cult: CultDef = of(content, player)
+	var army: ArmyState = bearer_army(content, state, player) if cult != null else null
+	var herald: UnitState = Items.unit_in(army, cube_of(content, state, army).bearer) if army != null else null
+	var next: CultDef.Level = cult.after(herald.def_id) if herald != null else null
+	if next == null or next.item.is_empty():
+		return null
+	for other: ArmyState in state.armies_of(player.id, true):
+		if other.items.any(func(item: ItemState) -> bool: return item.def_id == next.item):
+			return null
+	return next
+
+
+## Whether there is something to search for [param level] at [param pos]: only inside, so whoever holds the place has to be beaten first.
+static func ruins_at(state: GameState, pos: WorldPos, level: CultDef.Level) -> bool:
+	var site: SiteState = state.site_at(pos)
+	return site != null and level.seek.has(site.def_id)
+
+
+## The Herald of [param player] searches the ruins where he stands, when he did nothing else all month.
+static func _search(content: ContentDB, state: GameState, player: PlayerState) -> Array[GameEvent]:
+	var level: CultDef.Level = sought(content, state, player)
+	var army: ArmyState = bearer_army(content, state, player) if level != null else null
+	if army == null or army.ap < army.max_ap(content) or not ruins_at(state, army.pos, level):
+		return []
+	var found: bool = state.rng.derived(["search", state.turn, army.id]).range_int(1, 100) <= level.chance
+	if found:
+		Items.give(content, state, army, level.item)
+	return [GameEvent.make(GameEvent.RUINS_SEARCHED, {"player": player.id, "army": army.id, "item": level.item if found else "", "pos": army.pos.to_dict()})]
 
 
 ## The water of the dock where [param army] stands is changed for [param months] months; its captives stay there.
 static func change_water(content: ContentDB, state: GameState, army: ArmyState, months: int) -> void:
 	var home: SiteState = home_at(content, state, army.pos, army.owner)
-	home.water = months
+	home.water = maxi(months - Offering.gift(content, army, TraitDef.QUICK_CHANGE), 1)
 	_unload(army, home)
 
 
@@ -338,6 +477,7 @@ static func month_passed(content: ContentDB, state: GameState) -> Array[GameEven
 				events.append_array(_dream(content, state, player, site, loads(thralls, site)))
 			if site.water > 0:
 				events.append_array(_drink(content, state, player, cult, site))
+		events.append_array(_search(content, state, player))
 		events.append_array(_follow_the_cube(content, state, player, cult))
 	return events
 

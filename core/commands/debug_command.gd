@@ -28,11 +28,14 @@ extends Command
 ## - regions: regions and control go off, or on ([RegionControl]); a game without regions is divided into them now.
 ## - madden: every unit of the army gets [member amount] points of madness ([Madness]).
 ## - feed_nests: every nest that grows by food ([Broods]) gets [member amount] food; send_nests: each sends raiders now ([Bands]).
+## - send_pirates: every fleet of the pirates goes for the nearest place of the player it can get to and beat ([Pirates]).
 ## - send_horde: from every home of a horde ([Horde]) one circle sets out when this month ends.
 ## - sink_whale: a dead giant sinks into the deep of every sea ([Abyss]).
 ## - take_region: the region at [member pos] goes to player [member owner] with all its sites and full control; whoever guards them is gone.
 ## - anger: every people that pays back who harasses it ([Vengeance]) is as angry with the player as for a raid on the land, and has the means.
 ## - captives: [member amount] captives for the army. sacrifices: the Cube it carries has counted so many more ([Cult]).
+## - corrupt: the region where army [member army_id] stands is [member amount] percent more corrupted by its player ([Infiltration]).
+## - stars: they stand as [member def_id] says ([constant Stars.PHASES]) from this month on.
 ## - marry: the first queen who still reigns marries into the player's faction ([Marriage]).
 ## - people: [member amount] more free people in the region where army [member army_id] stands ([Population]).
 ## - rebellion: the commoners of the region where army [member army_id] stands rise up when this month ends ([Rebellions]);
@@ -45,9 +48,9 @@ extends Command
 const TYPE: String = "debug"
 const ACTIONS: PackedStringArray = ["resources", "add_units", "spawn_units", "heal", "kill", "refill", "teleport", "give_item", "take_site",
 	"spawn_group", "refill_slots", "give_trait", "level_up", "madden", "set_relation", "add_favor", "add_damage", "decree", "frost", "fog", "regions",
-	"people", "finish_buildings", "rebellion", "feed_nests", "send_nests", "send_horde", "sink_whale", "take_region", "marry", "anger", "captives", "sacrifices"]
+	"people", "finish_buildings", "rebellion", "feed_nests", "send_nests", "send_pirates", "send_horde", "sink_whale", "take_region", "marry", "anger", "captives", "sacrifices", "corrupt", "stars"]
 ## Actions that act on an army.
-const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up", "madden", "people", "rebellion", "captives", "sacrifices"]
+const ON_ARMY: PackedStringArray = ["add_units", "heal", "kill", "refill", "teleport", "give_item", "give_trait", "level_up", "madden", "people", "rebellion", "captives", "sacrifices", "corrupt"]
 ## Actions that act on a place.
 const ON_PLACE: PackedStringArray = ["teleport", "take_site", "take_region", "spawn_group", "spawn_units"]
 
@@ -104,6 +107,9 @@ func validate(content: ContentDB, state: GameState) -> CommandResult:
 		"give_trait":
 			if content.get_trait(def_id) == null:
 				return CommandResult.refused(Lang.t("No trait '%s'.") % def_id)
+		"stars":
+			if not Stars.PHASES.has(def_id):
+				return CommandResult.refused(Lang.t("Unknown cheat '%s'.") % def_id)
 		"take_site":
 			if state.site_at(pos) == null:
 				return CommandResult.refused(Lang.t("There is no site on that tile."))
@@ -224,6 +230,14 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 				seat.wronged_at[player] = state.sites_of(seat.id)[0].pos.duplicate_pos()
 				seat.resources["gold"] = maxi(seat.resources["gold"], 1500)
 				seat.resources["food"] = maxi(seat.resources["food"], 500)
+		"corrupt":
+			var region: RegionMap.Region = Population.region_at(state, army.pos)
+			if region != null:
+				region.corruption[army.owner] = clampi((region.corruption[army.owner] if region.corruption.has(army.owner) else 0) + amount * 10, 1, Infiltration.ALL)
+		"stars":
+			while Stars.phase(content, state).kind != def_id:
+				state.sky += 1
+			state.players[player].stars_until = Stars.phase(content, state).until
 		"captives":
 			army.captives[content.regions.people_race] = (army.captives[content.regions.people_race] if army.captives.has(content.regions.people_race) else 0) + amount
 		"sacrifices":
@@ -270,6 +284,8 @@ func apply(content: ContentDB, state: GameState) -> Array[GameEvent]:
 				else:
 					site.store += amount
 					site.eaten += amount
+		"send_pirates":
+			Pirates.send_against(content, state, player)
 		"fog":
 			state.fog = not state.fog
 		"regions":

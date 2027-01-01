@@ -436,14 +436,36 @@ func _landing(square: Vector2i, moved: Dictionary[int, bool]) -> Dictionary[int,
 		var footprint: int = DictRead.get_int(units[unit_id], "size", 1)
 		var target: Vector2i = _top_left(units[unit_id]) + shift
 		var cell: Vector2i = target
-		if not frame.fits(target, footprint, _side, taken):
-			cell = frame.nearest_free(target, footprint, _side, taken)
+		var afloat: bool = _swims(frame, units[unit_id])
+		if not frame.fits(target, footprint, _side, taken, afloat):
+			cell = frame.nearest_free(target, footprint, _side, taken, afloat)
 			moved[unit_id] = true
 		landed[unit_id] = cell
 		for dx: int in footprint:
 			for dy: int in footprint:
 				taken[cell + Vector2i(dx, dy)] = true
 	return landed
+
+
+## Whether [param unit] begins in the water of a battle among ships: it can be placed anywhere beside them, on both sides.
+func _swims(frame: Battlefield, unit: Dictionary) -> bool:
+	return frame.among_ships() and frame.decks.wet_at(_top_left(unit), DictRead.get_int(unit, "size", 1))
+
+
+## Where your units may stand, on [param frame]: your zone; among ships your ships and the water beside them, for who is there.
+func _grounds(frame: Battlefield) -> Array[Rect2i]:
+	if not frame.among_ships():
+		return [Rect2i(frame.zones[_side].x, 0, frame.zones[_side].y - frame.zones[_side].x + 1, frame.height)]
+	var aboard: bool = false
+	var afloat: bool = false
+	var units: Dictionary[int, Dictionary] = _replay.shown_units()
+	for unit_id: int in units:
+		if _mine.has(unit_id) and not _gone(units[unit_id]):
+			if _swims(frame, units[unit_id]):
+				afloat = true
+			else:
+				aboard = true
+	return frame.decks.grounds_of(_side, aboard, afloat)
 
 
 ## Moves the chosen units so the anchor lands on [param square]: every unit of yours gets its spot saved.
@@ -484,18 +506,20 @@ func _draw() -> void:
 		return
 	var field: Dictionary = _replay.shown_field()
 	var frame: Battlefield = Battlefield.frame_of(field)
-	var tall: int = frame.height
 	if _troops:
 		_draw_swaps()
 		return
 	# Between the bars at the top and bottom of the screen only.
 	var view: Rect2 = _replay.open_view()
-	# The zones: yours lit with an edge, the strip between them darker.
-	var strip_from: int = frame.zones[0].y + 1
-	draw_rect(_replay.screen_rect(Vector2i(strip_from, 0), Vector2i(frame.zones[1].x - strip_from, tall)).intersection(view), STRIP_COLOR)
-	var zone: Rect2 = _replay.screen_rect(Vector2i(frame.zones[_side].x, 0), Vector2i(frame.zones[_side].y - frame.zones[_side].x + 1, tall))
-	draw_rect(zone.intersection(view), ZONE_COLOR)
-	draw_rect(zone.intersection(view), ZONE_EDGE, false, 2.0)
+	# The zones: yours lit with an edge, the strip between them darker (none among ships).
+	if not frame.among_ships():
+		var strip_from: int = frame.zones[0].y + 1
+		draw_rect(_replay.screen_rect(Vector2i(strip_from, 0), Vector2i(frame.zones[1].x - strip_from, frame.height)).intersection(view), STRIP_COLOR)
+	for ground: Rect2i in _grounds(frame):
+		var zone: Rect2 = _replay.screen_rect(ground.position, ground.size).intersection(view)
+		if zone.has_area():
+			draw_rect(zone, ZONE_COLOR)
+			draw_rect(zone, ZONE_EDGE, false, 2.0)
 	var units: Dictionary[int, Dictionary] = _replay.shown_units()
 	for unit_id: int in _chosen:
 		if units.has(unit_id):

@@ -15,6 +15,39 @@ var builder: ArmyState
 var sea: int
 
 
+func test_his_builders_know_no_buildings_of_ordinary_people() -> void:
+	var known: Array[String] = []
+	for building: SiteDef in content.sites.values():
+		if building.build != null and building.thralls == null and BuildCommand.known_to(content, state, 0, building):
+			known.append(building.id)
+		if building.build != null and building.thralls == null:
+			assert_true(BuildCommand.known_to(content, state, 1, building), "%s: others know it" % building.id)
+	assert_eq(known, ["dock"] as Array[String])
+	assert_false(BuildCommand.refusal_at(content, state, 0, home.pos, content.get_site("farm")).is_empty())
+	var cult: CultDef = Cult.of(content, state.players[0])
+	for site_id: String in ["harbour", "port"]:
+		assert_true(cult.builds.has(site_id), "docks can be enlarged")
+	assert_false(Cult.can_build(content, state.players[0], content.get_site("farm_2")), "farms cannot")
+
+
+func test_captives_in_the_pens_bring_wood() -> void:
+	var pens: SiteState = TestFixtures.add_site(core, "drowned_pens", home.pos.cell + Vector2i(0, 1), 0)
+	pens.captives = {"human": 45}
+	assert_eq(Cult.loads(content.get_site("drowned_pens").thralls, pens), 4)
+	assert_eq(content.get_site("drowned_pens").income["wood"], 1)
+	var before: int = Economy.income_of(content, state, 0)["wood"]
+	pens.captives = {"human": 65}
+	assert_eq(Economy.income_of(content, state, 0)["wood"], before + 2)
+
+
+func test_it_can_begin_with_what_it_has_on_the_first_day() -> void:
+	player.resources = content.get_faction("sunken_cult").start_resources.duplicate()
+	builder.pos = _ground("drowned_pens")
+	builder.rest(content)
+	var order: BuildCommand = BuildCommand.create(0, builder.id, "drowned_pens")
+	assert_true(core.submit(order).ok, order.validate(content, state).reason)
+
+
 func before_each() -> void:
 	content = TestFixtures.content()
 	var setup: GameSetup = GameSetup.create(5, content.world_order[0])
@@ -26,6 +59,10 @@ func before_each() -> void:
 	state.fog = false
 	player = state.players[0]
 	home = state.get_site(player.home_site)
+	# These tests count what they put up themselves.
+	for pens: SiteState in state.sites_of(0):
+		if pens.def_id == "drowned_pens":
+			state.remove_site(pens.id)
 	builder = state.armies_of(0).filter(func(army: ArmyState) -> bool: return Builders.leads(content, army))[0]
 	sea = Depths.beneath(state, home.pos.world)
 	for resource: String in ["gold", "wood", "stone", "blue_gems"]:
@@ -78,7 +115,7 @@ func test_on_land_the_people_must_obey() -> void:
 
 func test_nobody_else_builds_them() -> void:
 	var tile: WorldPos = _ground(PENS)
-	assert_eq(BuildCommand.refusal_at(content, state, 1, tile, content.get_site(PENS)), "That cannot be built.")
+	assert_eq(BuildCommand.refusal_at(content, state, 1, tile, content.get_site(PENS)), "Your builders do not know how to build that.")
 	assert_false(BuildCommand.known_to(content, state, 1, content.get_site(PENS)))
 	assert_true(BuildCommand.known_to(content, state, 1, content.get_site("farm")))
 
@@ -173,6 +210,21 @@ func test_the_altar_feeds_the_cube_from_afar_but_not_while_it_is_gone() -> void:
 	carrier.items.clear()
 	Cult.month_passed(content, state)
 	assert_eq(_held(altar), 10)
+
+
+func test_all_captives_are_counted_by_where_they_are() -> void:
+	var at_home: int = _held(home)
+	assert_eq(Cult.whereabouts(content, state, 0), {"held": at_home, "working": 0, "dragged": 0} as Dictionary[String, int])
+	var nets: SiteState = TestFixtures.add_site(core, NETS, home.pos.cell + Vector2i(0, 1), 0)
+	nets.captives = {"human": 7, "naga": 2}
+	var pens: SiteState = TestFixtures.add_site(core, PENS, home.pos.cell + Vector2i(0, 2), 0)
+	pens.captives = {"human": 20}
+	var rising: SiteState = TestFixtures.add_site(core, PENS, home.pos.cell + Vector2i(0, 3), 0)
+	rising.captives = {"human": 10}
+	rising.building = 2
+	builder.captives = {"human": 3}
+	assert_eq(Cult.whereabouts(content, state, 0), {"held": at_home + 20, "working": 19, "dragged": 3} as Dictionary[String, int])
+	assert_eq(Cult.whereabouts(content, state, 1), {"held": 0, "working": 0, "dragged": 0} as Dictionary[String, int], "others have none")
 
 
 func test_armies_leave_their_captives_there_and_whoever_takes_it_frees_them() -> void:
