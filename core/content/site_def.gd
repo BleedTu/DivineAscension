@@ -20,6 +20,14 @@ class Yard:
 	## Only with a builder on the spot.
 	var builder: bool = false
 
+## What shows on the sea above a site ([Fishing]).
+class Above:
+	## One of [constant Fishing.SIGNS].
+	var shows: String = ""
+	## Of a ground to fish: what it is called and what it gives each month.
+	var name: String = ""
+	var catch_each: Dictionary[String, int] = {}
+
 ## A raiding party a camp sends out, one at a time of each.
 class Party:
 	## How many go (least, most), and with how many percent a month.
@@ -138,6 +146,10 @@ var secret: bool = false
 var coast: bool = false
 ## Null when no ships are built there.
 var ships: Yard = null
+## How many tiles away its boats fish ([Fishing]); 0: it has none.
+var fishing: int = 0
+## Of a site beneath the sea: what shows on the water above it; null for nothing.
+var above: Above = null
 ## Its holder outfits caravans there ([RaiseCaravanCommand]).
 var market: bool = false
 ## The terrain around it that makes it earn more ([Yields]): what it, or the smaller building it grew from, is built on. Only of
@@ -280,6 +292,15 @@ static func from_dict(data: Dictionary, errors: PackedStringArray) -> SiteDef:
 		def.ships = Yard.new()
 		def.ships.kinds = DictRead.get_string_array(yard, "kinds")
 		def.ships.builder = DictRead.get_bool(yard, "builder", false)
+	def.fishing = clampi(DictRead.get_int(data, "fishing"), 0, 20)
+	if data.has("above"):
+		var over: Dictionary = DictRead.get_dict(data, "above")
+		def.above = Above.new()
+		def.above.shows = DictRead.get_string(over, "sign")
+		def.above.name = DictRead.get_string(over, "name")
+		def.above.catch_each = _int_dict(DictRead.get_dict(over, "catch"))
+		if not Fishing.SIGNS.has(def.above.shows):
+			errors.append("site '%s': unknown sign '%s' above it (%s)" % [def.id, def.above.shows, ", ".join(Fishing.SIGNS)])
 	def.market = DictRead.get_bool(data, "market", false)
 	def.secret = DictRead.get_bool(data, "secret", false)
 	def.coast = DictRead.get_bool(data, "coast", false)

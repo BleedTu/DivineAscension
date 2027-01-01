@@ -455,7 +455,7 @@ static func _index(content: ContentDB, state: GameState, map: RegionMap, world: 
 			continue
 		if site.pos.cell == map.list[region].centre and content.regions.weight_of(def) > 0:
 			map.centre_owner[region] = site.owner
-		if def.capturable and not def.income.is_empty():
+		if def.capturable and (not def.income.is_empty() or def.fishing > 0):
 			var worth: float = 0.0
 			for resource_id: String in def.income:
 				worth += def.income[resource_id] * content.resource_value(resource_id)

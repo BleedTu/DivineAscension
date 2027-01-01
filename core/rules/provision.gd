@@ -386,7 +386,8 @@ static func own_food(content: ContentDB, state: GameState, world: int, region: i
 		return 100
 	var made: int = 0
 	for site: SiteState in RegionControl.paying_sites(content, state, world, region):
-		if not content.get_site(site.def_id).income.has("food"):
+		var def: SiteDef = content.get_site(site.def_id)
+		if not def.income.has("food") and def.fishing == 0:
 			continue
 		var income: Dictionary[String, int] = WorldRules.site_income(content, state, site)
 		made += income["food"] if income.has("food") else 0

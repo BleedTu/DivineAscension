@@ -201,6 +201,11 @@ var middle_gap: int = 14
 ## The fog of war ([Sight]): how many tiles around them a player's armies and sites see.
 var sight_army: int = 3
 var sight_site: int = 2
+## What boats get above ground that others hold beneath the sea, in percent ([Fishing]).
+var fishing_held: int = 50
+## The sites whose boats fish ([member SiteDef.fishing]), and those with something to fish above them: ids.
+var fishing_docks: PackedStringArray = PackedStringArray()
+var fishing_grounds: PackedStringArray = PackedStringArray()
 ## What a building with workers makes in percent with no good ground around it, and how much more for each good tile ([Yields]).
 var ground_least: int = 60
 var ground_each: int = 10
@@ -904,6 +909,7 @@ func _read_rules(dir: String) -> void:
 	var good_ground: Dictionary = DictRead.get_dict(data, "ground")
 	ground_least = clampi(DictRead.get_int(good_ground, "least", 60), 0, 100)
 	ground_each = clampi(DictRead.get_int(good_ground, "each", 10), 0, 100)
+	fishing_held = clampi(DictRead.get_int(DictRead.get_dict(data, "fishing"), "held", 50), 1, 100)
 	ambush_gap = clampi(DictRead.get_int(combat, "ambush_gap", 2), 2, 100)
 	var beneath: Dictionary = DictRead.get_dict(combat, "beneath_the_sea")
 	sea_shots = clampi(DictRead.get_int(beneath, "shots", 10), 0, 100)
@@ -1095,6 +1101,9 @@ func _translate() -> void:
 	for race: RaceDef in races.values():
 		for class_id: String in race.classes:
 			race.classes[class_id] = Lang.t(race.classes[class_id])
+	for site: SiteDef in sites.values():
+		if site.above != null:
+			defs.append(site.above)
 	for def: Object in defs:
 		for field: String in ["name", "description", "text"]:
 			var value: Variant = def.get(field)
@@ -1134,6 +1143,11 @@ func _check_references() -> void:
 		_check_resources(unit.cost, "unit '%s'" % unit.id)
 	for site: SiteDef in sites.values():
 		_check_resources(site.income, "site '%s'" % site.id)
+		if site.fishing > 0:
+			fishing_docks.append(site.id)
+		if site.above != null and not site.above.catch_each.is_empty():
+			_check_resources(site.above.catch_each, "what is fished above site '%s'" % site.id)
+			fishing_grounds.append(site.id)
 		_check_resources(site.bounty, "site '%s'" % site.id)
 	for ritual: RitualDef in rituals.values():
 		_check_resources(ritual.cost, "ritual '%s'" % ritual.id)
@@ -1375,13 +1389,13 @@ func _check_references() -> void:
 		errors.append("no factions defined")
 
 
-## The ground of buildings with workers ([member SiteDef.ground]): what the smallest of each kind is built on.
+## The ground of buildings with workers ([member SiteDef.ground]): what the smallest of each kind is built on. Boats care for no land.
 func _find_ground() -> void:
 	for first: SiteDef in sites.values():
 		if first.build == null:
 			continue
 		var def: SiteDef = first
-		while def != null and def.workers > 0 and def.ground.is_empty():
+		while def != null and def.workers > 0 and def.ground.is_empty() and def.fishing == 0:
 			def.ground = first.build.terrain
 			def = sites[def.grows.into] if def.grows != null and sites.has(def.grows.into) else null
 

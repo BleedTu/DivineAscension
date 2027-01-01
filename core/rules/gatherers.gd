@@ -123,7 +123,7 @@ static func _month(content: ContentDB, state: GameState, player: PlayerState, fa
 			_go_home(band, home)
 		return events
 	var worked: SiteState = state.site_at(army.pos)
-	var made: Dictionary[String, int] = WorldRules.full_income(content, state, worked) if worked != null else {} as Dictionary[String, int]
+	var made: Dictionary[String, int] = WorldRules.full_income(content, state, worked) if worked != null else ({} as Dictionary[String, int])
 	for good: String in made:
 		band.goods[good] = (band.goods[good] if band.goods.has(good) else 0) + made[good]
 	band.idle -= 1

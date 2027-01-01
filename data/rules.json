@@ -16,6 +16,10 @@
 		"event_chance": 12,
 		"event_chance_per_chaos": 0.4
 	},
+	"fishing": {
+		"_comment": "The grounds on the sea above shoals and pearl beds (above in data/sites.json), fished by the boats of docks (fishing: how many tiles away). held = what the boats get, in percent, while somebody else holds the site beneath.",
+		"held": 50
+	},
 	"ground": {
 		"_comment": "The ground around a building with workers: it makes least percent, and each percent more for every one of the 8 tiles around it that is ground of its kind (the terrain it is built on: build in data/sites.json) with no site on it.",
 		"least": 60,

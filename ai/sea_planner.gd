@@ -28,6 +28,8 @@ const FASTER: float = 1.5
 ## its builders.
 const DOCK_TROOPS: int = 30
 const DOCK_NEAR: int = 3
+## At how many grounds on the sea it looks for a place to fish them from.
+const GROUNDS_TRIED: int = 3
 const OPEN_SEA: int = 150
 const DOCK_WORTH: float = 60.0
 ## The most ships it has built.
@@ -300,18 +302,14 @@ static func _docks(core: GameCore, player_id: int) -> Array[SiteState]:
 	return core.state.sites_of(player_id).filter(func(site: SiteState) -> bool: return core.content.get_site(site.def_id).ships != null)
 
 
-## Adds to [param found] the best place for a first dock: beside open sea and one of its sites, the nearer to its home the better, once it has troops to
-## send.
+## Adds to [param found] the best place for a first dock: beside open sea and one of its sites, the nearer to its home the better, but first
+## of all where its boats find something to fish ([Fishing]), once it has troops to send.
 static func add_dock(core: GameCore, player_id: int, found: Array[LandPlanner.Spot]) -> void:
 	var state: GameState = core.state
 	var home: SiteState = state.get_site(state.players[player_id].home_site)
 	if home == null or home.owner != player_id or LandPlanner._troops(core, player_id) < DOCK_TROOPS or not _docks(core, player_id).is_empty():
 		return
-	var kind: SiteDef = null
-	for building: SiteDef in core.content.sites.values():
-		if building.build != null and building.ships != null and building.thralls == null and not building.secret:
-			kind = building
-			break
+	var kind: SiteDef = _first_dock(core.content)
 	var map: WorldMap = state.worlds[home.pos.world]
 	if kind == null:
 		return
@@ -321,25 +319,72 @@ static func add_dock(core: GameCore, player_id: int, found: Array[LandPlanner.Sp
 		var one: int = Bands._gap(a.pos, home.pos)
 		var other: int = Bands._gap(b.pos, home.pos)
 		return one < other or (one == other and a.id < b.id))
+	var best: WorldPos = null
 	for site: SiteState in sites:
-		var at: WorldPos = _dock_near(core, player_id, site.pos, kind, seas)
-		if at == null:
+		var near: WorldPos = _dock_near(core, player_id, site.pos, kind, seas)
+		var fishes: bool = near != null and not Fishing.in_reach(core.content, state, near, kind.fishing, player_id).is_empty()
+		if fishes or best == null:
+			best = near
+		if fishes:
+			break
+	if best != null:
+		var spot: LandPlanner.Spot = LandPlanner.Spot.new()
+		spot.pos = best
+		spot.building = kind
+		spot.cost = kind.build.cost
+		spot.months = maxi(kind.build.months, 1)
+		spot.region = state.worlds[best.world].regions.region_at(best.cell)
+		spot.value = DOCK_WORTH
+		found.append(spot)
+
+
+## Adds to [param found] places for docks at grounds on the sea ([Fishing]) that none of its own fishes yet: the [constant GROUNDS_TRIED] it knows
+## nearest to its home, each worth what the boats would catch there.
+static func add_fishers(core: GameCore, player_id: int, income: Dictionary[String, int], found: Array[LandPlanner.Spot]) -> void:
+	var state: GameState = core.state
+	var home: SiteState = state.get_site(state.players[player_id].home_site)
+	var kind: SiteDef = _first_dock(core.content)
+	if home == null or home.owner != player_id or kind == null or kind.fishing == 0:
+		return
+	var open: Array[Fishing.Ground] = Fishing.grounds_on(core.content, state, home.pos.world, player_id).filter(func(ground: Fishing.Ground) -> bool:
+		return not _docks(core, player_id).any(func(dock: SiteState) -> bool:
+			return dock.pos.world == ground.pos.world and Bands._gap(dock.pos, ground.pos) <= core.content.get_site(dock.def_id).fishing))
+	open.sort_custom(func(a: Fishing.Ground, b: Fishing.Ground) -> bool:
+		var one: int = Bands._gap(a.pos, home.pos)
+		var other: int = Bands._gap(b.pos, home.pos)
+		return one < other or (one == other and a.beneath.id < b.beneath.id))
+	if open.is_empty():
+		return
+	var map: WorldMap = state.worlds[home.pos.world]
+	var seas: PackedInt32Array = Landmass.of(core.content, map, _ship_costs(core.content))
+	for ground: Fishing.Ground in open.slice(0, GROUNDS_TRIED):
+		var at: WorldPos = _dock_near(core, player_id, ground.pos, kind, seas, kind.fishing)
+		if at == null or found.any(func(other: LandPlanner.Spot) -> bool: return other.pos.equals(at)):
 			continue
 		var spot: LandPlanner.Spot = LandPlanner.Spot.new()
 		spot.pos = at
 		spot.building = kind
 		spot.cost = kind.build.cost
 		spot.months = maxi(kind.build.months, 1)
-		spot.region = state.worlds[at.world].regions.region_at(at.cell)
-		spot.value = DOCK_WORTH
-		found.append(spot)
-		return
+		spot.region = map.regions.region_at(at.cell)
+		var control: int = mini(map.regions.share_at(player_id, map.regions.tile_of(at.cell)) + core.content.regions.held, 100)
+		spot.value = LandPlanner._worth_of(core, player_id, WorldRules.income_on(core.content, state, kind, at, 0, null, player_id), income) * control / 100.0
+		if spot.value > 0.0:
+			found.append(spot)
+
+
+## The dock anyone can build; null for none.
+static func _first_dock(content: ContentDB) -> SiteDef:
+	for building: SiteDef in content.sites.values():
+		if building.build != null and building.ships != null and building.thralls == null and not building.secret:
+			return building
+	return null
 
 
 ## The nearest place to [param pos] where [param kind] can stand, money aside; null for none.
-static func _dock_near(core: GameCore, player_id: int, pos: WorldPos, kind: SiteDef, seas: PackedInt32Array) -> WorldPos:
+static func _dock_near(core: GameCore, player_id: int, pos: WorldPos, kind: SiteDef, seas: PackedInt32Array, near: int = DOCK_NEAR) -> WorldPos:
 	var map: WorldMap = core.state.worlds[pos.world]
-	for ring: int in range(1, DOCK_NEAR + 1):
+	for ring: int in range(1, near + 1):
 		for y: int in range(pos.cell.y - ring, pos.cell.y + ring + 1):
 			for x: int in range(pos.cell.x - ring, pos.cell.x + ring + 1):
 				var at: WorldPos = WorldPos.at(pos.world, Vector2i(x, y))

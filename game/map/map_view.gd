@@ -73,6 +73,8 @@ const LATER_COLOR: Color = Color(1.0, 0.76, 0.32)
 ## The borders of the land whose control a site strengthens, and of what it sees.
 const CONTROL_REACH: Color = Color(0.86, 0.6, 1.0, 0.45)
 const SIGHT_REACH: Color = Color(1.0, 1.0, 1.0, 0.45)
+## The grounds the boats of a dock fish.
+const FISHED: Color = Color(1.0, 0.92, 0.62, 0.9)
 const ATTACK_COLOR: Color = Color(1, 0.35, 0.3, 0.95)
 const SELECT_COLOR: Color = Color(1, 1, 1)
 const NEUTRAL_COLOR: Color = Color(0.55, 0.55, 0.55)
@@ -181,6 +183,7 @@ var _puff: GradientTexture2D
 var _clouds: CloudLayer
 ## The currents of a world beneath the sea, on its floor.
 var _currents: CurrentLayer
+var _signs: SeaSigns
 ## The fog of war over the land and the sites.
 var fog: FogLayer
 ## The regions' borders, names and control, under the fog.
@@ -210,6 +213,9 @@ func _ready() -> void:
 	_currents = CurrentLayer.new()
 	_currents.show_behind_parent = true
 	add_child(_currents)
+	_signs = SeaSigns.new()
+	_signs.show_behind_parent = true
+	add_child(_signs)
 	_sites = Node2D.new()
 	_sites.show_behind_parent = true
 	add_child(_sites)
@@ -568,6 +574,7 @@ func _on_events(events: Array[GameEvent]) -> void:
 			continue
 		if not _drifted.has(drifted):
 			_drifted.append(drifted)
+	_signs.show_world(Game.content, Game.core.state, world_index)
 	_redraw()
 	var state: GameState = Game.core.state
 	var me: int = state.current().id
@@ -903,9 +910,30 @@ func _draw_site_reach() -> void:
 func _draw_reaches(cell: Vector2i, site_id: String, force: Vector2i) -> void:
 	if force.x > 0 and RegionControl.on(Game.core.state, world_index) != null:
 		_draw_area(cell, force.y + 1, func(away: Vector2i) -> bool: return RegionControl.reaches(force, away), CONTROL_REACH)
+	_draw_fished(cell, Game.content.get_site(site_id).fishing)
 	var far: int = Sight.far_of(Game.content, site_id)
 	if far > Game.content.sight_site:
 		_draw_area(cell, far, func(away: Vector2i) -> bool: return Sight.reaches(far, away), SIGHT_REACH)
+
+
+## Lines to the grounds on the sea that the boats of a dock on tile [param cell] reach, [param reach] tiles away at most ([Fishing]).
+func _draw_fished(cell: Vector2i, reach: int) -> void:
+	if reach <= 0:
+		return
+	var state: GameState = Game.core.state
+	var wide: float = _zoomed_out(3.0)
+	var half: Vector2 = Vector2(TILE, TILE) * 0.5
+	for ground: Fishing.Ground in Fishing.in_reach(Game.content, state, WorldPos.at(world_index, cell), reach, state.current().id):
+		var from: Vector2 = Vector2(cell * TILE) + half
+		var to: Vector2 = Vector2(ground.pos.cell * TILE) + half
+		var ring: float = TILE * 0.62
+		var start: Vector2 = from + from.direction_to(to) * TILE * 0.7
+		var end: Vector2 = to - from.direction_to(to) * ring
+		for pen: Array in [[Color(0, 0, 0, 0.35), 7.0], [FISHED, 3.5]]:
+			var color: Color = pen[0]
+			var broad: float = pen[1]
+			_overlay.draw_arc(to, ring, 0.0, TAU, 32, color, broad * wide, true)
+			_overlay.draw_dashed_line(start, end, color, broad * wide, TILE * 0.22)
 
 
 ## A border around the tiles near [param cell] (at most [param most] away) that [param inside] says yes to; see-through, so the map stays readable.
@@ -1381,6 +1409,7 @@ func _show_art() -> void:
 	_show_fog(false)
 	light_changed.emit()
 	_currents.show_world(Game.core.state, world_index)
+	_signs.show_world(Game.content, Game.core.state, world_index)
 
 
 ## Shows the regions and the fog of war of the current player ([param fade]: fading from what they saw before).

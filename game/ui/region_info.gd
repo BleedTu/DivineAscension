@@ -281,6 +281,7 @@ static func notes(pos: WorldPos, terrain: TerrainDef, site: SiteState) -> Array[
 		var cold: bool = terrain.harm_type == "cold"
 		found.append(Note.make("cold" if cold else "heat", (Lang.t("Bitter cold: armies without a shelter lose %d%% a month") if cold
 			else Lang.t("Scorching heat: armies without a shelter lose %d%% a month")) % terrain.harm_percent))
+	found.append_array(_sea_notes(pos, site))
 	if terrain.conceals:
 		found.append(Note.make("hidden", Lang.t("Hides armies")))
 	var lying: int = Items.on_ground(state, pos).size()
@@ -426,6 +427,42 @@ static func tile_goods(world: int, cell: Vector2i) -> Goods:
 	if known < 0:
 		found.got.clear()
 	return found
+
+
+## What shows on the sea at [param pos] of what lies beneath it, what boats catch there, and how far those of a dock go ([Fishing]).
+static func _sea_notes(pos: WorldPos, site: SiteState) -> Array[Note]:
+	var state: GameState = Game.core.state
+	var me: int = state.current().id
+	var found: Array[Note] = []
+	var def: SiteDef = Game.content.get_site(site.def_id) if site != null else null
+	if def != null and def.fishing > 0:
+		var near: Array[Fishing.Ground] = Fishing.in_reach(Game.content, state, pos, def.fishing, me)
+		found.append(Note.make("fish", (Lang.n("Its boats fish %d ground on the sea, up to %d tiles away", "Its boats fish %d grounds on the sea, up to %d tiles away", near.size())
+			% [near.size(), def.fishing]) if not near.is_empty() else Lang.t("You know no fishing or pearl ground near it: its boats go up to %d tiles far") % def.fishing, near.size()))
+	if def != null and def.above != null and not def.above.catch_each.is_empty():
+		found.append(Note.make("fish", Lang.t("Boats fish on the sea above it. Whoever holds it lowers what the boats of others get to %d%%") % Game.content.fishing_held))
+	match Fishing.sign_at(Game.content, state, me, pos):
+		Fishing.BUBBLES:
+			found.append(Note.make("bubbles", Lang.t("The water bubbles: hot vents lie beneath")))
+		Fishing.GLOW:
+			found.append(Note.make("green_glow", Lang.t("A green glow from the deep: a Sunken City lies beneath")))
+		Fishing.BIRDS, Fishing.GLIMMER:
+			var ground: Fishing.Ground = Fishing.ground_at(Game.content, state, pos)
+			if ground != null:
+				found.append(Note.make("pearl" if ground.above.shows == Fishing.GLIMMER else "fish", ground_told(ground)))
+	return found
+
+
+## "Fishing ground: 10 food a month for the docks that reach it", and who shares it or lowers it.
+static func ground_told(ground: Fishing.Ground) -> String:
+	var state: GameState = Game.core.state
+	var parts: PackedStringArray = PackedStringArray([Lang.t("%s: %s a month for a dock near it") % [ground.above.name, Economy.describe(ground.above.catch_each)]])
+	var docks: int = Fishing.fished_by(Game.content, state, ground, state.current().id).size()
+	if docks > 1:
+		parts.append(Lang.n("%d dock shares it", "%d docks share it", docks) % docks)
+	if Fishing.is_held(ground, state.current().id):
+		parts.append(Lang.t("others hold the sea floor here, so your boats get only %d%%") % Game.content.fishing_held)
+	return ", ".join(parts)
 
 
 ## What a building of kind [param def] would make on a tile with all its workers, and what the current player would get of it with

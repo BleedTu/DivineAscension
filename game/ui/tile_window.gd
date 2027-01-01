@@ -150,7 +150,7 @@ func _goods(site: SiteState, def: SiteDef) -> Control:
 	var goods: RegionInfo.Goods = RegionInfo.tile_goods(pos.world, pos.cell)
 	if goods.made.is_empty():
 		var column: VBoxContainer = VBoxContainer.new()
-		var idle: bool = not def.income.is_empty()
+		var idle: bool = not def.income.is_empty() or (def.fishing > 0 and not WorldRules.full_income(Game.content, state, site).is_empty())
 		column.add_child(Parchment.label(Lang.t("Nothing now. With its workers and finished it makes:") if idle else Lang.t("It makes nothing.")))
 		if idle:
 			column.add_child(ResourceIcon.amounts(WorldRules.full_income(Game.content, state, site), Parchment.INK))

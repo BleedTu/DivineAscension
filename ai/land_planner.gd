@@ -280,6 +280,7 @@ static func spots(core: GameCore, player_id: int) -> Array[Spot]:
 			if enlarges:
 				_add_larger(core, player_id, Vector2i(world, region), income, found)
 	SeaPlanner.add_dock(core, player_id, found)
+	SeaPlanner.add_fishers(core, player_id, income, found)
 	TradePlanner.add_market(core, player_id, found)
 	_ship_dock = SeaPlanner.ship_wanted(core, player_id)
 	return found

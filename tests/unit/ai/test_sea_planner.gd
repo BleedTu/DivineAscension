@@ -162,3 +162,43 @@ func test_a_rich_one_builds_a_dock_and_ships() -> void:
 		var builder: ArmyState = TestFixtures.add_army(core, 0, dock.pos.cell, {"builder": 1}, home.pos.world)
 		assert_gt(SeaPlanner.build_ship(core, builder, dock).size(), 0)
 		assert_true(SeaPlanner.ships_wait(core, 0))
+
+
+func test_computer_players_build_docks_to_fish() -> void:
+	var content: ContentDB = TestFixtures.content()
+	var setup: GameSetup = GameSetup.create(5, content.world_order[0])
+	setup.map_size = 64
+	setup.regions = true
+	setup.world_type = "great_ocean"
+	setup.add_seat("A", "dawn_covenant", true).add_seat("B", "dusk_conclave", true)
+	core = GameCore.new_game(content, setup)
+	state = core.state
+	var home: SiteState = state.get_site(state.players[0].home_site)
+	var spots: Array[LandPlanner.Spot] = []
+	var map: WorldMap = state.worlds[home.pos.world]
+	var seas: PackedInt32Array = Landmass.of(content, map, SeaPlanner._ship_costs(content))
+	var dock: SiteDef = content.get_site("dock")
+	var below: int = Depths.beneath(state, home.pos.world)
+	# A shoal beside the coast of its home region, which it knows of.
+	for tile: int in map.regions.tiles_of(map.regions.region_at(home.pos.cell)):
+		var at: WorldPos = WorldPos.at(home.pos.world, Vector2i(tile % map.width, floori(tile / float(map.width))))
+		if not SeaPlanner._open_sea(core, seas, at) or not Population.obey(content, state, 0, at):
+			continue
+		for step: Vector2i in Pathfinder.STRAIGHT:
+			var wet: WorldPos = WorldPos.at(at.world, at.cell + step)
+			if Ships.on_water(content, state, wet) and state.site_at(WorldPos.at(below, wet.cell)) == null:
+				TestFixtures.add_site(core, "fish_shoals", wet.cell, GameState.NOBODY, below)
+				Sight.reveal(state, state.players[0], wet, 2)
+				break
+		break
+	SeaPlanner.add_fishers(core, 0, {} as Dictionary[String, int], spots)
+	assert_gt(spots.size(), 0)
+	if spots.is_empty():
+		return
+	assert_eq(spots[0].building, dock)
+	assert_gt(spots[0].value, 0.0)
+	assert_gt(Fishing.in_reach(content, state, spots[0].pos, dock.fishing, 0).size(), 0)
+	TestFixtures.add_site(core, "dock", spots[0].pos.cell, 0, home.pos.world)
+	spots.clear()
+	SeaPlanner.add_fishers(core, 0, {} as Dictionary[String, int], spots)
+	assert_eq(spots.size(), 0, "fished already")
