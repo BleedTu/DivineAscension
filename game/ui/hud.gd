@@ -638,6 +638,29 @@ func _stock(resource_id: String, amount: int, made: int, missed: int, tapped: in
 	return cell
 
 
+## All captives of the player of a cult, behind the resources; the tooltip tells where they are.
+func _captives(player: PlayerState) -> HBoxContainer:
+	var places: Dictionary[String, int] = Cult.whereabouts(Game.content, Game.core.state, player.id)
+	var all: int = places["held"] + places["working"] + places["dragged"]
+	var cell: HBoxContainer = HBoxContainer.new()
+	cell.add_theme_constant_override("separation", 2)
+	cell.mouse_filter = Control.MOUSE_FILTER_PASS
+	cell.tooltip_text = Lang.t("Captives: %d") % all
+	if places["held"] > 0:
+		cell.tooltip_text += "\n" + Lang.t("In docks and pens: %d") % places["held"]
+	if places["working"] > 0:
+		cell.tooltip_text += "\n" + Lang.t("In other buildings: %d") % places["working"]
+	if places["dragged"] > 0:
+		cell.tooltip_text += "\n" + Lang.t("With your armies: %d") % places["dragged"]
+	cell.add_child(TileBar.icon("slave", 20.0))
+	var number: Label = Label.new()
+	number.text = "%d" % all
+	number.add_theme_font_size_override("font_size", 14)
+	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cell.add_child(number)
+	return cell
+
+
 func _button(text: String, action: Callable, key: String = "") -> Button:
 	var button: Button = Button.new()
 	button.text = text
@@ -667,6 +690,8 @@ func _refresh() -> void:
 			income[resource_id] if income.has(resource_id) else 0,
 			missed[resource_id] if missed.has(resource_id) else 0, tapped[resource_id] if tapped.has(resource_id) else 0,
 			used[resource_id] if used.has(resource_id) else 0))
+	if Cult.of(Game.content, player) != null:
+		_treasury.add_child(_captives(player))
 	_vision_button.visible = state.regions
 	_show_vision_choice()
 	_world_bar.refresh()

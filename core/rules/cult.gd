@@ -173,6 +173,18 @@ static func held_by(content: ContentDB, state: GameState, owner: int) -> int:
 	return count
 
 
+## All captives of player [param owner], by where they are: "held" in docks and pens, "working" in other buildings (those being put up
+## included), "dragged" along by armies.
+static func whereabouts(content: ContentDB, state: GameState, owner: int) -> Dictionary[String, int]:
+	var found: Dictionary[String, int] = {"held": held_by(content, state, owner), "working": 0, "dragged": 0}
+	for site: SiteState in state.sites_of(owner):
+		found["working"] += Horde.count(site.captives)
+	found["working"] -= found["held"]
+	for army: ArmyState in state.armies_of(owner):
+		found["dragged"] += Horde.count(army.captives)
+	return found
+
+
 ## How many captives other docks and pens in reach of [param place] hold.
 static func held_near(content: ContentDB, state: GameState, place: SiteState) -> int:
 	var count: int = 0

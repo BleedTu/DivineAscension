@@ -212,6 +212,21 @@ func test_the_altar_feeds_the_cube_from_afar_but_not_while_it_is_gone() -> void:
 	assert_eq(_held(altar), 10)
 
 
+func test_all_captives_are_counted_by_where_they_are() -> void:
+	var at_home: int = _held(home)
+	assert_eq(Cult.whereabouts(content, state, 0), {"held": at_home, "working": 0, "dragged": 0} as Dictionary[String, int])
+	var nets: SiteState = TestFixtures.add_site(core, NETS, home.pos.cell + Vector2i(0, 1), 0)
+	nets.captives = {"human": 7, "naga": 2}
+	var pens: SiteState = TestFixtures.add_site(core, PENS, home.pos.cell + Vector2i(0, 2), 0)
+	pens.captives = {"human": 20}
+	var rising: SiteState = TestFixtures.add_site(core, PENS, home.pos.cell + Vector2i(0, 3), 0)
+	rising.captives = {"human": 10}
+	rising.building = 2
+	builder.captives = {"human": 3}
+	assert_eq(Cult.whereabouts(content, state, 0), {"held": at_home + 20, "working": 19, "dragged": 3} as Dictionary[String, int])
+	assert_eq(Cult.whereabouts(content, state, 1), {"held": 0, "working": 0, "dragged": 0} as Dictionary[String, int], "others have none")
+
+
 func test_armies_leave_their_captives_there_and_whoever_takes_it_frees_them() -> void:
 	var pens: SiteState = _built(PENS)
 	var army: ArmyState = TestFixtures.add_army(core, 0, pens.pos.cell, {"lesser_cultist": 1, "tentacle_cultist": 5})
